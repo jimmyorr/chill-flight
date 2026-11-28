@@ -123,6 +123,26 @@ export function pursuitDriveChase(gap) {
     (PURSUIT_DRIVE_CATCHUP_SPEED - PURSUIT_DRIVE_CHASE_SPEED) * t
   );
 }
+// Plane cops rubber-band too: PURSUIT_CHASE_SPEED close in, rising to
+// PURSUIT_FLY_CATCHUP_SPEED from PURSUIT_FLY_NEAR to PURSUIT_FLY_FAR behind
+// (about 1.17 of a player's top with the cop boost), so a pack left behind
+// by the dash to the crate, or shaken off, is back on the runner's tail in
+// well under a round
+export const PURSUIT_FLY_CATCHUP_SPEED = 1.1;
+const PURSUIT_FLY_NEAR = 250;
+const PURSUIT_FLY_FAR = 1000;
+
+/** A bot cop's share of top speed in a plane pursuit, `gap` behind. */
+export function pursuitFlyChase(gap) {
+  const t = clamp(
+    (gap - PURSUIT_FLY_NEAR) / (PURSUIT_FLY_FAR - PURSUIT_FLY_NEAR),
+    0,
+    1
+  );
+  return (
+    PURSUIT_CHASE_SPEED + (PURSUIT_FLY_CATCHUP_SPEED - PURSUIT_CHASE_SPEED) * t
+  );
+}
 export const PURSUIT_DRIVE_RUN_SPEED = 0.86;
 // Bot cops' speed while a new runner has their head start after a bust
 export const PURSUIT_GRACE_EASE = 0.8;
@@ -664,7 +684,7 @@ function stepChaser(bot, dt, ctx) {
   const chaseMult = ctx.tag.pursuit
     ? ctx.driving
       ? pursuitDriveChase(gap)
-      : PURSUIT_CHASE_SPEED
+      : pursuitFlyChase(gap)
     : CHASE_SPEED;
   const ease = ctx.tag.pursuit && ctx.tag.grace ? PURSUIT_GRACE_EASE : 1;
   move(

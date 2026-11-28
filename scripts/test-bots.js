@@ -30,6 +30,7 @@ import {
   newBot,
   driveYawLimit,
   pursuitDriveChase,
+  pursuitFlyChase,
   pursuitSpot,
   rejoin,
   stepBot,
@@ -546,6 +547,37 @@ const driving = (surface, leader, tag = null, topSpeed = 240) => ({
     caughtAt !== null && caughtAt < 45,
     caughtAt === null ? 'not caught in 60 s' : `(${caughtAt.toFixed(1)} s)`
   );
+
+  {
+    // A pack left 1.5 km behind (the dash to the crate) is back on a
+    // runner flying flat out within the round, three cops' boost
+    const cop = newBot(0, lead, 'biplane');
+    Object.assign(cop, {x: 0, y: 260, z: 1500, heading: 0, speed: 260});
+    const runner = {id: 'runner', ...player(0, 260, 0, 0, 280)};
+    let at = null;
+    for (let i = 0; i < 120 * 60 && at === null; i++) {
+      stepPlayer(runner, DT, flat);
+      stepBot(cop, DT, {
+        elevationAt: flat,
+        waterLevel: WATER,
+        leader: lead,
+        topSpeed: 280 * pursuitCopBoost(3),
+        tag: {it: true, pursuit: true, targets: [runner]},
+      });
+      if (dist(cop, runner) < TAG_RADIUS) at = i / 60;
+    }
+    check(
+      'plane bot cops left far behind catch a runner flying straight',
+      at !== null && at < 60,
+      at === null ? 'not caught in 120 s' : `(${at.toFixed(1)} s)`
+    );
+    check(
+      'plane bot cops rubber-band: fast far back, settling close in',
+      pursuitFlyChase(100) === pursuitFlyChase(250) &&
+        pursuitFlyChase(2000) * pursuitCopBoost(3) > 1.15 &&
+        pursuitFlyChase(600) > pursuitFlyChase(250)
+    );
+  }
 
   const runnerBot = newBot(1, lead, 'biplane');
   Object.assign(runnerBot, {x: 0, y: 260, z: -280, heading: 0, speed: 260});
