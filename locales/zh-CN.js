@@ -1064,4 +1064,101 @@ export default {
   Crate: '木箱',
   "You got the crate! You're on the run": '你拿到了木箱！你正在逃亡',
   '{name} got the crate and is on the run': '{name} 拿到了木箱，正在逃亡',
+  DISCOVERED: '发现',
+  'RUMOR FOUND': '找到传闻之地',
+  'Tell them at {airport}': '去{airport}讲给他们听',
+  LOGBOOK: '探索日志',
+  'See them on the People screen, under Logbook':
+    '在人物界面的“探索日志”里查看',
+  '{n} sq mi charted': '已绘制 {n} 平方英里',
+  '{n} km² charted': '已绘制 {n} 平方公里',
+  'Today: {n} of {total} found · {charted}':
+    '今天：已找到 {n}/{total} · {charted}',
+  'Somewhere out there': '就在外面某处',
+  'Found once': '找到 1 次',
+  'Found {n} times': '找到 {n} 次',
+  'Not found yet': '还没找到',
+  "Today's finds": '今天的发现',
+  'Kinds found: {n} of {total}': '已找到的种类：{n}/{total}',
+  Logbook: '探索日志',
+  'Rumors show on your map as a dotted circle.':
+    '传闻会在你的地图上显示为一个虚线圆圈。',
+  'Beached seaplane': '搁浅的水上飞机',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    '浮筒里灌满了沙子，还有人在驾驶舱里种了花。',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    '座位上的日志写着“周二回来”。没写哪一年。',
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    '有个渔夫跟我说，这儿{dir}的一片沙滩上冲上来一架旧水上飞机。',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    '有人在这儿{dir}的沙滩上看到一架飞机。不是停在那儿的，就那么待在那儿。',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    '你找到那架水上飞机了？希望开它的人平安回家了。',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    '沙滩上一整架水上飞机！真想知道它是怎么到那儿的。',
+  "Hermit's cabin": '隐士的小屋',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    '烟囱冒着烟，旁边一堆柴火，还有一只看着你飞过的山羊。',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    '门上的牌子写着“钓鱼去了，山羊看家”。',
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    '大家在这儿{dir}的山丘上看到过烟囱冒烟。没人知道谁住在那儿。',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    '听说这儿{dir}的山丘里藏着一间小屋。还有人看到过一只山羊。',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    '有山羊的小屋！我就知道。那只山羊看起来友好吗？',
+  'So someone really does live out there. I hope they like visitors.':
+    '原来真的有人住在那儿。希望他喜欢有人来访。',
+  'Standing stones': '立石阵',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    '九块古老的石头围成一圈。没人知道是谁立的。',
+  'The grass inside the ring is greener than the grass outside it.':
+    '圈里的草比圈外的更绿。',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    '有个徒步的姑娘发誓，她在这儿{dir}的田野里找到了一圈高高的石头。',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    '这儿{dir}有个关于石头阵的老故事。我自己从没见过。',
+  'The stone circle is real? I always thought that was just a story!':
+    '石头阵是真的？我一直以为那只是个故事！',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    '田野中间的一圈石头。真想从空中看看。',
+  Shipwreck: '沉船',
+  'She ran aground long ago. Fish live in her hull now.':
+    '它很久以前就搁浅了。现在鱼住在它的船身里。',
+  'The name on her bow has worn away, all but an S.':
+    '船头的名字磨掉了，只剩一个 S。',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    '划船的人说，这儿{dir}的水里有一艘旧沉船。桅杆还露在外面。',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    '这儿{dir}的某个地方有一艘沉船。没人记得它叫什么了。',
+  'You saw the wreck! Is the mast still standing?':
+    '你看到沉船了！桅杆还立着吗？',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    '一艘真正的沉船。那旧船身里肯定有不少故事。',
+  'Old fire lookout': '旧火情瞭望塔',
+  'An empty tower on tall legs. The view from up there must be something.':
+    '高高支架上的一座空塔。从上面看出去的风景一定很美。',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    '窗户都没了，但墙上的旧地图还标着那些小路。',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    '这儿{dir}的一座山丘上有一座旧火情瞭望塔。好多年没人在上面守望了。',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    '以前护林员会在这儿{dir}山丘上的一座塔里守望。',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    '那座旧瞭望塔还立着？太好了。真该有人把它修一修。',
+  'I bet you can see the whole valley from that tower.':
+    '从那座塔上一定能看到整个山谷。',
+  'Hot spring': '温泉',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    '寒冷高处冒着热气的温水。长途飞行后正合适。',
+  'Someone left a towel folded on the rocks.':
+    '有人在石头上留了一条叠好的毛巾。',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    '有个登山的姑娘跟我说，这儿{dir}的高山上有个冒热气的水池。',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    '听说这儿{dir}的山里有个温泉。雪地里的热水！',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    '温泉！下次带上我。毛巾我来带。',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    '寒冷里的一池温水。听起来是最美好的那种秘密。',
 };

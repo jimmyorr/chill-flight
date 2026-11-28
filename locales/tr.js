@@ -1125,4 +1125,101 @@ export default {
   Crate: 'Sandık',
   "You got the crate! You're on the run": 'Sandık senin! Firardasın',
   '{name} got the crate and is on the run': '{name} sandığı aldı ve firarda',
+  DISCOVERED: 'KEŞFEDİLDİ',
+  'RUMOR FOUND': 'SÖYLENTİ BULUNDU',
+  'Tell them at {airport}': '{airport} sakinlerine anlat',
+  LOGBOOK: 'SEYİR DEFTERİ',
+  'See them on the People screen, under Logbook':
+    'Kişiler ekranında, Seyir defteri sekmesinde',
+  '{n} sq mi charted': '{n} mil² haritalandı',
+  '{n} km² charted': '{n} km² haritalandı',
+  'Today: {n} of {total} found · {charted}':
+    'Bugün: {total} buluntudan {n} tanesi · {charted}',
+  'Somewhere out there': 'Bir yerlerde',
+  'Found once': 'Bir kez bulundu',
+  'Found {n} times': '{n} kez bulundu',
+  'Not found yet': 'Henüz bulunmadı',
+  "Today's finds": 'Bugünün buluntuları',
+  'Kinds found: {n} of {total}': 'Bulunan türler: {total} türden {n}',
+  Logbook: 'Seyir defteri',
+  'Rumors show on your map as a dotted circle.':
+    'Söylentiler haritanda noktalı bir daire olarak görünür.',
+  'Beached seaplane': 'Karaya vurmuş deniz uçağı',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    'Şamandıraları kumla dolu ve biri kokpite çiçek dikmiş.',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    "Koltuktaki seyir defterinde 'Salıya dönerim.' yazıyor. Yıl yok.",
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    'Bir balıkçı, buranın {dir} tarafında bir sahile eski bir deniz uçağının vurduğunu söyledi.',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    'Biri buranın {dir} tarafında bir sahilde bir uçak görmüş. Park edilmemiş. Öylece duruyor.',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    'Deniz uçağını buldun mu? Umarım onu uçuran kişi evine sağ salim dönmüştür.',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    'Sahilde koca bir deniz uçağı! Oraya nasıl gittiğini çok merak ediyorum.',
+  "Hermit's cabin": 'Münzevinin kulübesi',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    'Bacadan tüten duman, bir odun yığını ve seni izleyen bir keçi.',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    "Kapıdaki tabelada 'Balığa çıktım. Keçi sorumlu.' yazıyor.",
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    'Millet buranın {dir} tarafındaki tepelerde baca dumanı görmüş. Orada kimin yaşadığını kimse bilmiyor.',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    'Buranın {dir} tarafındaki tepelerde gizli bir kulübe varmış. Biri bir keçi bile görmüş.',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    'Keçili bir kulübe! Biliyordum. Keçi dost canlısı mıydı?',
+  'So someone really does live out there. I hope they like visitors.':
+    'Demek orada gerçekten biri yaşıyor. Umarım misafir sever.',
+  'Standing stones': 'Dikili taşlar',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    'Halka şeklinde dokuz eski taş. Onları oraya kimin koyduğunu kimse bilmiyor.',
+  'The grass inside the ring is greener than the grass outside it.':
+    'Halkanın içindeki çimen dışındakinden daha yeşil.',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    'Bir yürüyüşçü, buranın {dir} tarafındaki tarlalarda uzun taşlardan bir halka bulduğuna yemin ediyor.',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    'Buranın {dir} tarafındaki bir taş çemberiyle ilgili eski bir hikâye var. Ben hiç görmedim.',
+  'The stone circle is real? I always thought that was just a story!':
+    'Taş çember gerçek mi? Hep sadece bir hikâye sanmıştım!',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    'Tarlaların ortasında bir taş halkası. Onu havadan görmeyi çok isterdim.',
+  Shipwreck: 'Batık gemi',
+  'She ran aground long ago. Fish live in her hull now.':
+    'Uzun zaman önce karaya oturmuş. Şimdi gövdesinde balıklar yaşıyor.',
+  'The name on her bow has worn away, all but an S.':
+    'Pruvadaki adı silinmiş, bir S dışında.',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    'Denizciler buranın {dir} tarafında suda eski bir batık olduğunu söylüyor. Direği hâlâ dışarıda.',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    'Buranın {dir} tarafında bir yerde batık bir gemi var. Adını kimse hatırlamıyor.',
+  'You saw the wreck! Is the mast still standing?':
+    'Batığı gördün! Direği hâlâ ayakta mı?',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    'Gerçek bir batık. O eski gövdede kim bilir ne hikâyeler vardır.',
+  'Old fire lookout': 'Eski yangın gözetleme kulesi',
+  'An empty tower on tall legs. The view from up there must be something.':
+    'Uzun ayaklar üstünde boş bir kule. Yukarıdan manzara harika olmalı.',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    'Camlar yok ama duvardaki eski harita hâlâ patikaları gösteriyor.',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    'Buranın {dir} tarafında bir tepede eski bir yangın gözetleme kulesi var. Yıllardır kimse oradan nöbet tutmuyor.',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    'Korucular eskiden buranın {dir} tarafındaki tepelerde bir kuleden nöbet tutarmış.',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    'Eski kule hâlâ ayakta mı? Güzel. Biri onu onarmalı.',
+  'I bet you can see the whole valley from that tower.':
+    'Eminim o kuleden bütün vadi görünüyordur.',
+  'Hot spring': 'Kaplıca',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    'Soğuğun ortasında, yükseklerde sıcak ve buharlı su. Uzun bir uçuştan sonra birebir.',
+  'Someone left a towel folded on the rocks.':
+    'Biri kayaların üstüne katlanmış bir havlu bırakmış.',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    'Bir dağcı bana buranın {dir} tarafında, dağların yükseklerinde buharı tüten bir havuzdan bahsetti.',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    'Buranın {dir} tarafındaki dağlarda bir kaplıca varmış. Karın içinde sıcak su!',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    'Bir kaplıca! Bir dahaki sefere beni de götür. Havluları ben getiririm.',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    'Soğuğun ortasında sıcak su. En güzel türden bir sır gibi.',
 };

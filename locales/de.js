@@ -1129,4 +1129,101 @@ export default {
     'Du hast die Kiste! Du bist auf der Flucht',
   '{name} got the crate and is on the run':
     '{name} hat die Kiste und ist auf der Flucht',
+  DISCOVERED: 'ENTDECKT',
+  'RUMOR FOUND': 'GERÜCHT GEFUNDEN',
+  'Tell them at {airport}': 'Erzähl es in {airport}',
+  LOGBOOK: 'LOGBUCH',
+  'See them on the People screen, under Logbook':
+    'Du findest sie im Personen-Bildschirm unter Logbuch',
+  '{n} sq mi charted': '{n} Quadratmeilen kartiert',
+  '{n} km² charted': '{n} km² kartiert',
+  'Today: {n} of {total} found · {charted}':
+    'Heute: {n} von {total} gefunden · {charted}',
+  'Somewhere out there': 'Irgendwo da draußen',
+  'Found once': 'Einmal gefunden',
+  'Found {n} times': '{n}-mal gefunden',
+  'Not found yet': 'Noch nicht gefunden',
+  "Today's finds": 'Heutige Funde',
+  'Kinds found: {n} of {total}': 'Arten gefunden: {n} von {total}',
+  Logbook: 'Logbuch',
+  'Rumors show on your map as a dotted circle.':
+    'Gerüchte erscheinen auf deiner Karte als gepunkteter Kreis.',
+  'Beached seaplane': 'Gestrandetes Wasserflugzeug',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    'Die Schwimmer sind voller Sand, und jemand hat Blumen ins Cockpit gepflanzt.',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    "Im Logbuch auf dem Sitz steht 'Bin Dienstag zurück.' Ohne Jahr.",
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    'Ein Fischer hat mir erzählt, dass {dir} von hier ein altes Wasserflugzeug an einem Strand angespült wurde.',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    'Jemand hat {dir} von hier ein Flugzeug an einem Strand gesehen. Nicht geparkt. Es steht einfach da.',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    'Du hast das Wasserflugzeug gefunden? Hoffentlich ist der Pilot gut nach Hause gekommen.',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    'Ein ganzes Wasserflugzeug am Strand! Ich wüsste zu gern, wie es da hingekommen ist.',
+  "Hermit's cabin": 'Einsiedlerhütte',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    'Rauch aus dem Schornstein, ein Holzstapel und eine Ziege, die dir nachschaut.',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    "Auf einem Schild an der Tür steht 'Bin angeln. Die Ziege hat das Sagen.'",
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    'Leute haben {dir} von hier oben in den Hügeln Rauch aus einem Schornstein gesehen. Keiner weiß, wer dort wohnt.',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    'Angeblich gibt es {dir} von hier eine versteckte Hütte in den Hügeln. Jemand hat sogar eine Ziege gesehen.',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    'Eine Hütte mit Ziege! Ich wusste es. Sah die Ziege freundlich aus?',
+  'So someone really does live out there. I hope they like visitors.':
+    'Da draußen wohnt also wirklich jemand. Hoffentlich mag er Besuch.',
+  'Standing stones': 'Steinkreis',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    'Neun alte Steine im Kreis. Keiner weiß, wer sie dort aufgestellt hat.',
+  'The grass inside the ring is greener than the grass outside it.':
+    'Das Gras im Kreis ist grüner als das Gras draußen.',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    'Eine Wanderin schwört, sie hat {dir} von hier draußen auf den Feldern einen Kreis aus hohen Steinen gefunden.',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    'Es gibt eine alte Geschichte über einen Steinkreis {dir} von hier. Ich habe ihn selbst nie gesehen.',
+  'The stone circle is real? I always thought that was just a story!':
+    'Den Steinkreis gibt es wirklich? Ich dachte immer, das ist nur eine Geschichte!',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    'Ein Steinkreis draußen auf den Feldern. Das würde ich gern mal von oben sehen.',
+  Shipwreck: 'Schiffswrack',
+  'She ran aground long ago. Fish live in her hull now.':
+    'Es ist vor langer Zeit auf Grund gelaufen. Jetzt wohnen Fische in seinem Rumpf.',
+  'The name on her bow has worn away, all but an S.':
+    'Der Name am Bug ist verwittert, bis auf ein S.',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    'Bootsleute sagen, {dir} von hier liegt ein altes Wrack im Wasser. Der Mast ragt noch heraus.',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    'Irgendwo {dir} von hier liegt ein Schiffswrack. Keiner weiß mehr, wie es hieß.',
+  'You saw the wreck! Is the mast still standing?':
+    'Du hast das Wrack gesehen! Steht der Mast noch?',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    'Ein echtes Schiffswrack. In dem alten Rumpf stecken bestimmt Geschichten.',
+  'Old fire lookout': 'Alter Feuerwachturm',
+  'An empty tower on tall legs. The view from up there must be something.':
+    'Ein leerer Turm auf hohen Beinen. Die Aussicht da oben muss toll sein.',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    'Die Fenster sind weg, aber die alte Karte an der Wand zeigt noch die Wanderwege.',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    'Auf einem Hügel {dir} von hier steht ein alter Feuerwachturm. Seit Jahren hält dort niemand mehr Wache.',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    'Früher haben Förster {dir} von hier von einem Turm in den Hügeln Wache gehalten.',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    'Der alte Wachturm steht noch? Gut. Den sollte mal jemand herrichten.',
+  'I bet you can see the whole valley from that tower.':
+    'Von dem Turm sieht man bestimmt das ganze Tal.',
+  'Hot spring': 'Heiße Quelle',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    'Warmes, dampfendes Wasser hoch oben in der Kälte. Perfekt nach einem langen Flug.',
+  'Someone left a towel folded on the rocks.':
+    'Jemand hat ein Handtuch gefaltet auf die Felsen gelegt.',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    'Eine Kletterin hat mir von einem dampfenden Becken hoch oben in den Bergen {dir} von hier erzählt.',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    'Man sagt, {dir} von hier gibt es oben in den Bergen eine heiße Quelle. Warmes Wasser im Schnee!',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    'Eine heiße Quelle! Nimm mich nächstes Mal mit. Ich bringe Handtücher mit.',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    'Warmes Wasser oben in der Kälte. Das klingt nach dem schönsten Geheimnis überhaupt.',
 };

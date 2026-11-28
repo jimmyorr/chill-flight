@@ -1064,4 +1064,101 @@ export default {
   Crate: '木箱',
   "You got the crate! You're on the run": '你拿到了木箱！你正在逃亡',
   '{name} got the crate and is on the run': '{name} 拿到了木箱，正在逃亡',
+  DISCOVERED: '發現',
+  'RUMOR FOUND': '找到傳聞之地',
+  'Tell them at {airport}': '去{airport}講給他們聽',
+  LOGBOOK: '探索日誌',
+  'See them on the People screen, under Logbook':
+    '在人物畫面的「探索日誌」裡查看',
+  '{n} sq mi charted': '已繪製 {n} 平方英里',
+  '{n} km² charted': '已繪製 {n} 平方公里',
+  'Today: {n} of {total} found · {charted}':
+    '今天：已找到 {n}/{total} · {charted}',
+  'Somewhere out there': '就在外面某處',
+  'Found once': '找到 1 次',
+  'Found {n} times': '找到 {n} 次',
+  'Not found yet': '還沒找到',
+  "Today's finds": '今天的發現',
+  'Kinds found: {n} of {total}': '已找到的種類：{n}/{total}',
+  Logbook: '探索日誌',
+  'Rumors show on your map as a dotted circle.':
+    '傳聞會在你的地圖上顯示為一個虛線圓圈。',
+  'Beached seaplane': '擱淺的水上飛機',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    '浮筒裡灌滿了沙子，還有人在駕駛艙裡種了花。',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    '座位上的日誌寫著「週二回來」。沒寫哪一年。',
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    '有個漁夫跟我說，這裡{dir}的一片沙灘上沖上來一架舊水上飛機。',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    '有人在這裡{dir}的沙灘上看到一架飛機。不是停在那裡的，就那樣待在那裡。',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    '你找到那架水上飛機了？希望開它的人平安回家了。',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    '沙灘上一整架水上飛機！真想知道它是怎麼到那裡的。',
+  "Hermit's cabin": '隱士的小屋',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    '煙囪冒著煙，旁邊一堆柴火，還有一隻看著你飛過的山羊。',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    '門上的牌子寫著「釣魚去了，山羊看家」。',
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    '大家在這裡{dir}的山丘上看過煙囪冒煙。沒人知道誰住在那裡。',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    '聽說這裡{dir}的山丘裡藏著一間小屋。還有人看過一隻山羊。',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    '有山羊的小屋！我就知道。那隻山羊看起來友善嗎？',
+  'So someone really does live out there. I hope they like visitors.':
+    '原來真的有人住在那裡。希望他喜歡有人來訪。',
+  'Standing stones': '立石陣',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    '九塊古老的石頭圍成一圈。沒人知道是誰立的。',
+  'The grass inside the ring is greener than the grass outside it.':
+    '圈裡的草比圈外的更綠。',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    '有個健行的女生發誓，她在這裡{dir}的田野裡找到了一圈高高的石頭。',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    '這裡{dir}有個關於石頭陣的老故事。我自己從沒見過。',
+  'The stone circle is real? I always thought that was just a story!':
+    '石頭陣是真的？我一直以為那只是個故事！',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    '田野中間的一圈石頭。真想從空中看看。',
+  Shipwreck: '沉船',
+  'She ran aground long ago. Fish live in her hull now.':
+    '它很久以前就擱淺了。現在魚住在它的船身裡。',
+  'The name on her bow has worn away, all but an S.':
+    '船頭的名字磨掉了，只剩一個 S。',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    '划船的人說，這裡{dir}的水裡有一艘舊沉船。桅杆還露在外面。',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    '這裡{dir}的某個地方有一艘沉船。沒人記得它叫什麼了。',
+  'You saw the wreck! Is the mast still standing?':
+    '你看到沉船了！桅杆還立著嗎？',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    '一艘真正的沉船。那舊船身裡一定有不少故事。',
+  'Old fire lookout': '舊火警瞭望塔',
+  'An empty tower on tall legs. The view from up there must be something.':
+    '高高支架上的一座空塔。從上面看出去的風景一定很美。',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    '窗戶都沒了，但牆上的舊地圖還標著那些小路。',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    '這裡{dir}的一座山丘上有一座舊火警瞭望塔。好多年沒人在上面守望了。',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    '以前護林員會在這裡{dir}山丘上的一座塔裡守望。',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    '那座舊瞭望塔還立著？太好了。真該有人把它修一修。',
+  'I bet you can see the whole valley from that tower.':
+    '從那座塔上一定能看到整個山谷。',
+  'Hot spring': '溫泉',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    '寒冷高處冒著熱氣的溫水。長途飛行後正合適。',
+  'Someone left a towel folded on the rocks.':
+    '有人在石頭上留了一條摺好的毛巾。',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    '有個登山的女生跟我說，這裡{dir}的高山上有個冒熱氣的水池。',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    '聽說這裡{dir}的山裡有個溫泉。雪地裡的熱水！',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    '溫泉！下次帶上我。毛巾我來帶。',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    '寒冷裡的一池溫水。聽起來是最美好的那種祕密。',
 };

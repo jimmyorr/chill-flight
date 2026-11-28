@@ -1130,4 +1130,101 @@ export default {
     'Kamu dapat petinya! Kamu dalam pelarian',
   '{name} got the crate and is on the run':
     '{name} dapat petinya dan sedang kabur',
+  DISCOVERED: 'DITEMUKAN',
+  'RUMOR FOUND': 'RUMOR DITEMUKAN',
+  'Tell them at {airport}': 'Ceritakan di {airport}',
+  LOGBOOK: 'BUKU CATATAN',
+  'See them on the People screen, under Logbook':
+    'Lihat di layar Orang, di bagian Buku catatan',
+  '{n} sq mi charted': '{n} mil² terpetakan',
+  '{n} km² charted': '{n} km² terpetakan',
+  'Today: {n} of {total} found · {charted}':
+    'Hari ini: {n} dari {total} ditemukan · {charted}',
+  'Somewhere out there': 'Di suatu tempat di luar sana',
+  'Found once': 'Ditemukan sekali',
+  'Found {n} times': 'Ditemukan {n} kali',
+  'Not found yet': 'Belum ditemukan',
+  "Today's finds": 'Temuan hari ini',
+  'Kinds found: {n} of {total}': 'Jenis ditemukan: {n} dari {total}',
+  Logbook: 'Buku catatan',
+  'Rumors show on your map as a dotted circle.':
+    'Rumor muncul di petamu sebagai lingkaran putus-putus.',
+  'Beached seaplane': 'Pesawat amfibi terdampar',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    'Pelampungnya penuh pasir, dan seseorang menanam bunga di kokpitnya.',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    "Buku catatan di kursinya bertuliskan 'Kembali hari Selasa.' Tanpa tahun.",
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    'Seorang nelayan bilang ada pesawat amfibi tua terdampar di pantai di sebelah {dir} dari sini.',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    'Seseorang melihat pesawat di pantai di sebelah {dir} dari sini. Bukan diparkir. Diam saja di sana.',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    'Kamu menemukan pesawat amfibinya? Semoga pilotnya pulang dengan selamat.',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    'Pesawat amfibi utuh di pantai! Aku ingin tahu bagaimana bisa sampai di sana.',
+  "Hermit's cabin": 'Pondok pertapa',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    'Asap dari cerobong, tumpukan kayu, dan seekor kambing yang memperhatikanmu lewat.',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    "Papan di pintunya bertuliskan 'Sedang memancing. Kambing yang berjaga.'",
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    'Orang-orang melihat asap cerobong di perbukitan di sebelah {dir} dari sini. Tak ada yang tahu siapa tinggal di sana.',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    'Katanya ada pondok tersembunyi di perbukitan di sebelah {dir} dari sini. Ada yang bahkan melihat kambing.',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    'Pondok dengan kambing! Sudah kuduga. Kambingnya kelihatan ramah?',
+  'So someone really does live out there. I hope they like visitors.':
+    'Jadi memang ada yang tinggal di sana. Semoga dia suka tamu.',
+  'Standing stones': 'Batu tegak',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    'Sembilan batu tua membentuk lingkaran. Tak ada yang tahu siapa yang menaruhnya.',
+  'The grass inside the ring is greener than the grass outside it.':
+    'Rumput di dalam lingkaran lebih hijau daripada di luarnya.',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    'Seorang pendaki bersumpah dia menemukan lingkaran batu tinggi di ladang di sebelah {dir} dari sini.',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    'Ada cerita lama tentang lingkaran batu di sebelah {dir} dari sini. Aku sendiri belum pernah melihatnya.',
+  'The stone circle is real? I always thought that was just a story!':
+    'Lingkaran batunya sungguhan? Kukira itu cuma cerita!',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    'Lingkaran batu di tengah ladang. Aku ingin melihatnya dari udara.',
+  Shipwreck: 'Kapal karam',
+  'She ran aground long ago. Fish live in her hull now.':
+    'Kapal ini kandas sudah lama sekali. Sekarang ikan tinggal di lambungnya.',
+  'The name on her bow has worn away, all but an S.':
+    'Nama di haluannya sudah pudar, tinggal huruf S.',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    'Para pelaut bilang ada bangkai kapal tua di air di sebelah {dir} dari sini. Tiangnya masih mencuat.',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    'Ada kapal karam di suatu tempat di sebelah {dir} dari sini. Tak ada yang ingat namanya.',
+  'You saw the wreck! Is the mast still standing?':
+    'Kamu melihat kapal karamnya! Tiangnya masih berdiri?',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    'Kapal karam sungguhan. Pasti lambung tua itu menyimpan banyak cerita.',
+  'Old fire lookout': 'Menara pengawas kebakaran tua',
+  'An empty tower on tall legs. The view from up there must be something.':
+    'Menara kosong di atas kaki-kaki tinggi. Pemandangan dari atas pasti luar biasa.',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    'Jendelanya sudah hilang, tapi peta tua di dinding masih menunjukkan jalur-jalurnya.',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    'Ada menara pengawas kebakaran tua di sebuah bukit di sebelah {dir} dari sini. Sudah bertahun-tahun tak ada yang berjaga di sana.',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    'Dulu para jagawana berjaga dari sebuah menara di perbukitan di sebelah {dir} dari sini.',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    'Menara tuanya masih berdiri? Bagus. Seseorang harus memperbaikinya.',
+  'I bet you can see the whole valley from that tower.':
+    'Pasti dari menara itu kamu bisa melihat seluruh lembah.',
+  'Hot spring': 'Mata air panas',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    'Air hangat beruap tinggi di tengah dingin. Sempurna setelah penerbangan panjang.',
+  'Someone left a towel folded on the rocks.':
+    'Seseorang meninggalkan handuk terlipat di atas batu.',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    'Seorang pendaki gunung bercerita tentang kolam beruap tinggi di pegunungan di sebelah {dir} dari sini.',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    'Katanya ada mata air panas di pegunungan di sebelah {dir} dari sini. Air hangat di tengah salju!',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    'Mata air panas! Lain kali ajak aku. Aku bawa handuknya.',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    'Air hangat di tengah dingin. Kedengarannya seperti rahasia terbaik.',
 };

@@ -1101,4 +1101,101 @@ export default {
   Crate: '木箱',
   "You got the crate! You're on the run": '木箱をゲット！あなたが逃走者',
   '{name} got the crate and is on the run': '{name}が木箱をゲットして逃走中',
+  DISCOVERED: '発見',
+  'RUMOR FOUND': 'うわさの場所を発見',
+  'Tell them at {airport}': '{airport}で話してあげよう',
+  LOGBOOK: 'ログブック',
+  'See them on the People screen, under Logbook':
+    '人物画面の「ログブック」で見られます',
+  '{n} sq mi charted': '{n} 平方マイルを地図に記録',
+  '{n} km² charted': '{n} km² を地図に記録',
+  'Today: {n} of {total} found · {charted}':
+    '今日: {total}か所中 {n}か所発見 · {charted}',
+  'Somewhere out there': 'どこかにある',
+  'Found once': '1回発見',
+  'Found {n} times': '{n}回発見',
+  'Not found yet': 'まだ見つけていない',
+  "Today's finds": '今日の発見',
+  'Kinds found: {n} of {total}': '見つけた種類: {total}種類中 {n}種類',
+  Logbook: 'ログブック',
+  'Rumors show on your map as a dotted circle.':
+    'うわさは地図に点線の円で表示されます。',
+  'Beached seaplane': '打ち上げられた水上機',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    'フロートは砂でいっぱいで、誰かが操縦席に花を植えている。',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    '座席のログブックには「火曜日に戻る」とある。年は書いていない。',
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    '漁師さんが言ってたんだけど、ここから{dir}のほうの浜辺に古い水上機が打ち上げられてるんだって。',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    'ここから{dir}のほうの浜辺に飛行機があるのを見た人がいるよ。駐機じゃない。ただそこにあるんだ。',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    '水上機を見つけたの？乗ってた人が無事に帰れているといいな。',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    '浜辺に水上機が丸ごと！どうやってそこに来たのか知りたいなあ。',
+  "Hermit's cabin": '世捨て人の小屋',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    '煙突から上がる煙、薪の山、そして通り過ぎるきみを見つめるヤギ。',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    'ドアの札には「釣りに出かけています。留守はヤギに任せた」とある。',
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    'ここから{dir}のほうの丘で煙突の煙を見た人たちがいるんだ。誰が住んでいるのかは誰も知らない。',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    'ここから{dir}のほうの丘に隠れた小屋があるらしいよ。ヤギまで見た人がいるんだ。',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    'ヤギのいる小屋！やっぱりね。ヤギは人なつっこそうだった？',
+  'So someone really does live out there. I hope they like visitors.':
+    '本当にあそこに誰か住んでいるんだね。お客さんが好きな人だといいな。',
+  'Standing stones': 'ストーンサークル',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    '輪になって立つ九つの古い石。誰が置いたのかは誰も知らない。',
+  'The grass inside the ring is greener than the grass outside it.':
+    '輪の内側の草は外側より緑が濃い。',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    'ハイカーの女性が、ここから{dir}のほうの野原で背の高い石の輪を見つけたって言い張ってるんだ。',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    'ここから{dir}のほうにストーンサークルがあるっていう昔話があるんだ。わたしは見たことがないけど。',
+  'The stone circle is real? I always thought that was just a story!':
+    'ストーンサークルは本当にあったの？ずっとただの昔話だと思ってた！',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    '野原の真ん中に石の輪かあ。空から見てみたいな。',
+  Shipwreck: '難破船',
+  'She ran aground long ago. Fish live in her hull now.':
+    'ずっと昔に座礁した船。今では船体に魚が住んでいる。',
+  'The name on her bow has worn away, all but an S.':
+    '船首の名前はすり減って、Sの文字だけが残っている。',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    'ボート乗りの話だと、ここから{dir}のほうの水の中に古い難破船があるんだって。マストがまだ突き出てるらしい。',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    'ここから{dir}のほうのどこかに難破船があるんだ。船の名前はもう誰も覚えていない。',
+  'You saw the wreck! Is the mast still standing?':
+    '難破船を見たんだね！マストはまだ立ってた？',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    '本物の難破船かあ。あの古い船体にはきっといろんな物語があるね。',
+  'Old fire lookout': '古い火の見やぐら',
+  'An empty tower on tall legs. The view from up there must be something.':
+    '高い脚の上の、からっぽのやぐら。上からの眺めはきっとすばらしい。',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    '窓はなくなったけれど、壁の古い地図にはまだ山道が描かれている。',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    'ここから{dir}のほうの丘に古い火の見やぐらがあるんだ。もう何年も誰も見張りをしていないよ。',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    '昔はレンジャーが、ここから{dir}のほうの丘にあるやぐらから見張っていたんだって。',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    'あの古いやぐら、まだ立ってるの？よかった。誰か直してあげればいいのに。',
+  'I bet you can see the whole valley from that tower.':
+    'あのやぐらからなら谷全体が見渡せるだろうね。',
+  'Hot spring': '温泉',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    '寒い高地に湧く、湯気の立つ温かいお湯。長いフライトのあとにぴったり。',
+  'Someone left a towel folded on the rocks.':
+    '誰かが岩の上にたたんだタオルを置いていった。',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    '登山家の女性が、ここから{dir}のほうの山の上に湯気の立つ池があるって教えてくれたよ。',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    'ここから{dir}のほうの山に温泉があるらしいよ。雪の中に温かいお湯！',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    '温泉！今度はわたしも連れてって。タオルは持っていくから。',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    '寒い山の上の温かいお湯。最高の秘密って感じだね。',
 };

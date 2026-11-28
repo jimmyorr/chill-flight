@@ -1118,4 +1118,101 @@ export default {
   "You got the crate! You're on the run": 'Você pegou a caixa! Está em fuga',
   '{name} got the crate and is on the run':
     '{name} pegou a caixa e está em fuga',
+  DISCOVERED: 'DESCOBERTO',
+  'RUMOR FOUND': 'BOATO ENCONTRADO',
+  'Tell them at {airport}': 'Conte em {airport}',
+  LOGBOOK: 'DIÁRIO DE BORDO',
+  'See them on the People screen, under Logbook':
+    'Veja na tela de Pessoas, em Diário de bordo',
+  '{n} sq mi charted': '{n} mi² mapeadas',
+  '{n} km² charted': '{n} km² mapeados',
+  'Today: {n} of {total} found · {charted}':
+    'Hoje: {n} de {total} encontrados · {charted}',
+  'Somewhere out there': 'Em algum lugar por aí',
+  'Found once': 'Encontrado uma vez',
+  'Found {n} times': 'Encontrado {n} vezes',
+  'Not found yet': 'Ainda não encontrado',
+  "Today's finds": 'Achados de hoje',
+  'Kinds found: {n} of {total}': 'Tipos encontrados: {n} de {total}',
+  Logbook: 'Diário de bordo',
+  'Rumors show on your map as a dotted circle.':
+    'Boatos aparecem no seu mapa como um círculo pontilhado.',
+  'Beached seaplane': 'Hidroavião encalhado',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    'Os flutuadores estão cheios de areia, e alguém plantou flores na cabine.',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    "O diário de bordo no banco diz 'Volto na terça.' Sem ano.",
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    'Um pescador me contou que tem um velho hidroavião encalhado numa praia {dir} daqui.',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    'Alguém viu um avião numa praia {dir} daqui. Não estacionado. Só parado lá.',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    'Você achou o hidroavião? Espero que quem pilotava tenha chegado bem em casa.',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    'Um hidroavião inteiro na praia! Eu adoraria saber como ele foi parar lá.',
+  "Hermit's cabin": 'Cabana do eremita',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    'Fumaça na chaminé, uma pilha de lenha e uma cabra que te olha passar.',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    "Uma placa na porta diz 'Fui pescar. A cabra está no comando.'",
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    'O pessoal viu fumaça de chaminé nas colinas {dir} daqui. Ninguém sabe quem mora lá.',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    'Dizem que tem uma cabana escondida nas colinas {dir} daqui. Alguém até viu uma cabra.',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    'Uma cabana com uma cabra! Eu sabia. A cabra parecia simpática?',
+  'So someone really does live out there. I hope they like visitors.':
+    'Então alguém mora mesmo lá. Espero que goste de visitas.',
+  'Standing stones': 'Círculo de pedras',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    'Nove pedras antigas em círculo. Ninguém sabe quem as colocou lá.',
+  'The grass inside the ring is greener than the grass outside it.':
+    'A grama dentro do círculo é mais verde que a de fora.',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    'Uma trilheira jura que encontrou um círculo de pedras altas nos campos {dir} daqui.',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    'Tem uma história antiga sobre um círculo de pedras {dir} daqui. Eu nunca vi.',
+  'The stone circle is real? I always thought that was just a story!':
+    'O círculo de pedras existe? Sempre achei que era só uma história!',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    'Um círculo de pedras no meio dos campos. Eu adoraria ver isso lá de cima.',
+  Shipwreck: 'Naufrágio',
+  'She ran aground long ago. Fish live in her hull now.':
+    'Encalhou há muito tempo. Agora os peixes moram no casco.',
+  'The name on her bow has worn away, all but an S.':
+    'O nome na proa se apagou, só sobrou um S.',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    'Os barqueiros dizem que tem um velho naufrágio na água {dir} daqui. O mastro ainda aparece.',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    'Tem um naufrágio em algum lugar {dir} daqui. Ninguém lembra o nome dele.',
+  'You saw the wreck! Is the mast still standing?':
+    'Você viu o naufrágio! O mastro ainda está de pé?',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    'Um naufrágio de verdade. Aposto que aquele casco velho tem histórias.',
+  'Old fire lookout': 'Velha torre de vigia',
+  'An empty tower on tall legs. The view from up there must be something.':
+    'Uma torre vazia sobre pernas altas. A vista lá de cima deve ser incrível.',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    'As janelas sumiram, mas o mapa velho na parede ainda mostra as trilhas.',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    'Tem uma velha torre de vigia de incêndio num morro {dir} daqui. Faz anos que ninguém vigia de lá.',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    'Os guardas florestais vigiavam de uma torre nas colinas {dir} daqui.',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    'A velha torre ainda está de pé? Que bom. Alguém devia reformá-la.',
+  'I bet you can see the whole valley from that tower.':
+    'Aposto que dá para ver o vale inteiro daquela torre.',
+  'Hot spring': 'Fonte termal',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    'Água quentinha e fumegante lá no alto, no frio. Perfeita depois de um voo longo.',
+  'Someone left a towel folded on the rocks.':
+    'Alguém deixou uma toalha dobrada nas pedras.',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    'Uma escaladora me contou de uma piscina fumegante no alto das montanhas {dir} daqui.',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    'Dizem que tem uma fonte termal nas montanhas {dir} daqui. Água quente na neve!',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    'Uma fonte termal! Da próxima vez, me leve junto. Eu levo as toalhas.',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    'Água quente lá no frio. Parece o melhor tipo de segredo.',
 };

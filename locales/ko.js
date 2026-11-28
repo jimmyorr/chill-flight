@@ -1087,4 +1087,101 @@ export default {
   Crate: '상자',
   "You got the crate! You're on the run": '상자 획득! 도주 시작',
   '{name} got the crate and is on the run': '{name} 님이 상자를 얻고 도주 중',
+  DISCOVERED: '발견',
+  'RUMOR FOUND': '소문의 장소 발견',
+  'Tell them at {airport}': '{airport}에 가서 이야기해 주세요',
+  LOGBOOK: '탐험 일지',
+  'See them on the People screen, under Logbook':
+    '사람 화면의 탐험 일지에서 볼 수 있어요',
+  '{n} sq mi charted': '{n}제곱마일 지도 작성',
+  '{n} km² charted': '{n}km² 지도 작성',
+  'Today: {n} of {total} found · {charted}':
+    '오늘: {total}곳 중 {n}곳 발견 · {charted}',
+  'Somewhere out there': '어딘가에 있어요',
+  'Found once': '1번 발견',
+  'Found {n} times': '{n}번 발견',
+  'Not found yet': '아직 못 찾았어요',
+  "Today's finds": '오늘의 발견',
+  'Kinds found: {n} of {total}': '찾은 종류: {total}종 중 {n}종',
+  Logbook: '탐험 일지',
+  'Rumors show on your map as a dotted circle.':
+    '소문은 지도에 점선 원으로 표시돼요.',
+  'Beached seaplane': '떠밀려 온 수상비행기',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    '플로트에는 모래가 가득하고, 누군가 조종석에 꽃을 심어 놓았어요.',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    "좌석 위 비행 일지에는 '화요일에 돌아옴'이라고 적혀 있어요. 연도는 없어요.",
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    '어부가 그러는데, 여기서 {dir} 해변에 오래된 수상비행기가 떠밀려 와 있대.',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    '누가 여기서 {dir} 해변에서 비행기를 봤대. 세워 둔 게 아니라, 그냥 거기 있대.',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    '수상비행기를 찾았어? 조종사가 무사히 집에 갔으면 좋겠다.',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    '해변에 수상비행기가 통째로! 어떻게 거기까지 갔는지 정말 궁금해.',
+  "Hermit's cabin": '은둔자의 오두막',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    '굴뚝에서 피어오르는 연기, 장작더미, 그리고 지나가는 너를 지켜보는 염소.',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    "문에 달린 팻말에는 '낚시하러 감. 염소가 책임자.'라고 적혀 있어요.",
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    '사람들이 여기서 {dir} 언덕에서 굴뚝 연기를 봤대. 누가 사는지는 아무도 몰라.',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    '여기서 {dir} 언덕에 숨겨진 오두막이 있다던데. 누구는 염소까지 봤대.',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    '염소가 있는 오두막! 그럴 줄 알았어. 염소는 순해 보였어?',
+  'So someone really does live out there. I hope they like visitors.':
+    '정말 저기 누가 살고 있구나. 손님을 좋아하는 사람이면 좋겠다.',
+  'Standing stones': '선돌',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    '둥글게 선 아홉 개의 오래된 돌. 누가 세웠는지는 아무도 몰라요.',
+  'The grass inside the ring is greener than the grass outside it.':
+    '원 안쪽의 풀이 바깥보다 더 푸르러요.',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    '한 등산객이 여기서 {dir} 들판에서 높은 돌들로 된 원을 찾았다고 맹세하더라.',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    '여기서 {dir}에 돌로 된 원이 있다는 옛날이야기가 있어. 난 직접 본 적은 없어.',
+  'The stone circle is real? I always thought that was just a story!':
+    '돌로 된 원이 진짜였어? 그냥 옛날이야기인 줄 알았는데!',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    '들판 한가운데 돌로 된 원이라니. 하늘에서 꼭 보고 싶다.',
+  Shipwreck: '난파선',
+  'She ran aground long ago. Fish live in her hull now.':
+    '아주 오래전에 좌초한 배예요. 이제는 선체에 물고기들이 살아요.',
+  'The name on her bow has worn away, all but an S.':
+    '뱃머리의 이름은 닳아 없어지고 S 한 글자만 남았어요.',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    '뱃사람들 말로는 여기서 {dir} 물속에 오래된 난파선이 있대. 돛대가 아직 솟아 있대.',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    '여기서 {dir} 어딘가에 난파선이 있어. 배 이름은 아무도 기억 못 해.',
+  'You saw the wreck! Is the mast still standing?':
+    '난파선을 봤구나! 돛대는 아직 서 있어?',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    '진짜 난파선이라니. 저 낡은 선체엔 이야기가 많을 거야.',
+  'Old fire lookout': '오래된 산불 감시탑',
+  'An empty tower on tall legs. The view from up there must be something.':
+    '높은 다리 위의 텅 빈 탑. 위에서 보는 경치가 정말 멋지겠죠.',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    '창문은 없어졌지만, 벽에 걸린 낡은 지도에는 아직 산길이 보여요.',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    '여기서 {dir} 언덕에 오래된 산불 감시탑이 있어. 몇 년째 아무도 거기서 망을 보지 않아.',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    '예전엔 산림 감시원들이 여기서 {dir} 언덕의 탑에서 망을 봤대.',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    '그 오래된 감시탑이 아직 서 있어? 다행이다. 누가 좀 고쳐 줬으면.',
+  'I bet you can see the whole valley from that tower.':
+    '그 탑에서라면 골짜기 전체가 보이겠다.',
+  'Hot spring': '온천',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    '추운 높은 곳에서 김이 오르는 따뜻한 물. 긴 비행 뒤에 딱이에요.',
+  'Someone left a towel folded on the rocks.':
+    '누군가 바위 위에 수건을 개어 두고 갔어요.',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    '한 등반가가 여기서 {dir} 높은 산에 김이 오르는 웅덩이가 있다고 알려 줬어.',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    '여기서 {dir} 산에 온천이 있대. 눈 속의 따뜻한 물이라니!',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    '온천이라니! 다음엔 나도 데려가 줘. 수건은 내가 챙길게.',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    '추운 곳의 따뜻한 물. 최고의 비밀 같은 느낌이야.',
 };

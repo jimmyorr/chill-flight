@@ -1116,4 +1116,101 @@ export default {
   Crate: 'Ящик',
   "You got the crate! You're on the run": 'Ящик твій! Ти в бігах',
   '{name} got the crate and is on the run': '{name} має ящик і в бігах',
+  DISCOVERED: 'ЗНАЙДЕНО',
+  'RUMOR FOUND': 'ЧУТКУ ПЕРЕВІРЕНО',
+  'Tell them at {airport}': 'Розкажіть про це в {airport}',
+  LOGBOOK: 'ЖУРНАЛ',
+  'See them on the People screen, under Logbook':
+    'Дивіться на екрані «Люди», у вкладці «Журнал»',
+  '{n} sq mi charted': '{n} кв. миль на карті',
+  '{n} km² charted': '{n} км² на карті',
+  'Today: {n} of {total} found · {charted}':
+    'Сьогодні: знайдено {n} з {total} · {charted}',
+  'Somewhere out there': 'Десь там',
+  'Found once': 'Знайдено один раз',
+  'Found {n} times': 'Знайдено {n} разів',
+  'Not found yet': 'Ще не знайдено',
+  "Today's finds": 'Сьогоднішні знахідки',
+  'Kinds found: {n} of {total}': 'Знайдено видів: {n} з {total}',
+  Logbook: 'Журнал',
+  'Rumors show on your map as a dotted circle.':
+    'Чутки з’являються на карті як пунктирне коло.',
+  'Beached seaplane': 'Гідроплан на березі',
+  'Its floats are full of sand, and someone has planted flowers in the cockpit.':
+    'Поплавці повні піску, а хтось посадив квіти в кабіні.',
+  "The logbook on the seat says 'Back by Tuesday.' No year.":
+    "У бортжурналі на сидінні написано: 'Повернуся у вівторок.' Без року.",
+  "A fisherman told me there's an old seaplane washed up on a beach {dir} of here.":
+    'Рибалка розповів мені, що десь {dir} звідси на пляж викинуло старий гідроплан.',
+  'Someone saw a plane sitting on a beach {dir} of here. Not parked. Just sitting there.':
+    'Хтось бачив літак на пляжі {dir} звідси. Не припаркований. Просто стоїть.',
+  'You found the seaplane? I hope whoever flew it got home okay.':
+    'Ти знайшов гідроплан? Сподіваюся, його пілот щасливо дістався додому.',
+  "A whole seaplane on the beach! I'd love to know how it got there.":
+    'Цілий гідроплан на пляжі! Хотів би я знати, як він туди потрапив.',
+  "Hermit's cabin": 'Хатина відлюдника',
+  'Smoke from the chimney, a woodpile, and a goat that watches you go by.':
+    'Дим із комина, купа дров і коза, яка дивиться тобі вслід.',
+  "A sign on the door says 'Gone fishing. Goat in charge.'":
+    "Табличка на дверях: 'Пішов на риболовлю. За головну коза.'",
+  'Folks have seen chimney smoke up in the hills {dir} of here. Nobody knows who lives there.':
+    'Люди бачили дим із комина на пагорбах {dir} звідси. Ніхто не знає, хто там живе.',
+  "There's supposed to be a cabin hidden in the hills {dir} of here. Someone even saw a goat.":
+    'Кажуть, на пагорбах {dir} звідси є схована хатина. Хтось навіть бачив козу.',
+  'A cabin with a goat! I knew it. Did the goat look friendly?':
+    'Хатина з козою! Я так і знав. Коза була привітна?',
+  'So someone really does live out there. I hope they like visitors.':
+    'Отже, там справді хтось живе. Сподіваюся, він любить гостей.',
+  'Standing stones': 'Кам’яне коло',
+  'Nine old stones in a ring. Nobody knows who put them there.':
+    'Дев’ять старих каменів у колі. Ніхто не знає, хто їх там поставив.',
+  'The grass inside the ring is greener than the grass outside it.':
+    'Трава всередині кола зеленіша, ніж зовні.',
+  'A hiker swears she found a ring of tall stones out in the fields {dir} of here.':
+    'Одна туристка клянеться, що знайшла коло з високих каменів у полях {dir} звідси.',
+  "There's an old story about a stone circle {dir} of here. I've never seen it myself.":
+    'Є стара легенда про кам’яне коло {dir} звідси. Сам я його ніколи не бачив.',
+  'The stone circle is real? I always thought that was just a story!':
+    'Кам’яне коло справжнє? Я завжди думав, що це просто легенда!',
+  "A ring of stones out in the fields. I'd love to see that from the air.":
+    'Коло з каменів посеред полів. Хотів би я побачити це згори.',
+  Shipwreck: 'Затонулий корабель',
+  'She ran aground long ago. Fish live in her hull now.':
+    'Він сів на мілину давно. Тепер у його корпусі живуть риби.',
+  'The name on her bow has worn away, all but an S.':
+    'Назва на носі стерлася, лишилася тільки літера S.',
+  "Boaters say there's an old wreck in the water {dir} of here. Her mast still sticks up.":
+    'Човнярі кажуть, що {dir} звідси у воді лежить старий корабель. Його щогла досі стирчить.',
+  "There's a shipwreck somewhere {dir} of here. Nobody remembers her name.":
+    'Десь {dir} звідси є затонулий корабель. Ніхто не пам’ятає його назви.',
+  'You saw the wreck! Is the mast still standing?':
+    'Ти бачив корабель! Щогла ще стоїть?',
+  'A real shipwreck. I bet there are stories in that old hull.':
+    'Справжній затонулий корабель. Певно, той старий корпус береже чимало історій.',
+  'Old fire lookout': 'Стара пожежна вежа',
+  'An empty tower on tall legs. The view from up there must be something.':
+    'Порожня вежа на високих ногах. Звідти, мабуть, чудовий краєвид.',
+  'The windows are gone, but the old map on the wall still shows the trails.':
+    'Вікон уже немає, але стара карта на стіні досі показує стежки.',
+  "There's an old fire lookout tower on a hill {dir} of here. Nobody's kept watch from it in years.":
+    'На пагорбі {dir} звідси стоїть стара пожежна вежа. Ніхто не чатує там уже багато років.',
+  'Rangers used to keep watch from a tower in the hills {dir} of here.':
+    'Колись лісники чатували з вежі на пагорбах {dir} звідси.',
+  "The old lookout's still standing? Good. Someone should fix it up.":
+    'Стара вежа ще стоїть? Добре. Хтось мав би її полагодити.',
+  'I bet you can see the whole valley from that tower.':
+    'Певно, з тієї вежі видно всю долину.',
+  'Hot spring': 'Гаряче джерело',
+  'Warm, steaming water high up in the cold. Perfect after a long flight.':
+    'Тепла, парувальна вода високо серед холоду. Ідеально після довгого польоту.',
+  'Someone left a towel folded on the rocks.':
+    'Хтось залишив складений рушник на каменях.',
+  'A climber told me about a steaming pool high up in the mountains {dir} of here.':
+    'Одна альпіністка розповіла мені про паруюче озерце високо в горах {dir} звідси.',
+  "They say there's a hot spring up in the mountains {dir} of here. Warm water in the snow!":
+    'Кажуть, у горах {dir} звідси є гаряче джерело. Тепла вода серед снігу!',
+  "A hot spring! Next time, take me with you. I'll bring towels.":
+    'Гаряче джерело! Наступного разу візьми мене з собою. Я принесу рушники.',
+  'Warm water up in the cold. That sounds like the best kind of secret.':
+    'Тепла вода серед холоду. Звучить як найкращий секрет.',
 };

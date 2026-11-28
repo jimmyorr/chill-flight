@@ -150,6 +150,23 @@ for (const p of PEOPLE) {
     lines(j.thanks).forEach((l) => add(l, 'people.js'));
   }
 }
+// People's own lines about finds, and the finds (finds.js)
+for (const p of PEOPLE) {
+  for (const field of ['rumours', 'reactions']) {
+    for (const said of Object.values(p[field] || {})) {
+      lines(said).forEach((l) => add(l, 'people.js'));
+    }
+  }
+}
+const {FIND_KINDS} = await import(path.join(rootDir, 'finds.js'));
+for (const k of FIND_KINDS) {
+  add(k.name, 'finds.js');
+  (k.notes || []).forEach((l) => add(l, 'finds.js'));
+  lines(k.rumours).forEach((l) => add(l, 'finds.js'));
+  lines(k.reactions).forEach((l) => add(l, 'finds.js'));
+}
+const {RUMOUR_TIP} = await import(path.join(rootDir, 'finds-logic.js'));
+add(RUMOUR_TIP, 'finds-logic.js');
 // achievements.js and landmarks.js need a browser; their tables are read
 // from the source instead
 const achievements = read('achievements.js');
