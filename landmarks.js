@@ -146,10 +146,12 @@ export const LANDMARKS = [
 ];
 
 // The landmark nearest (x, z) within maxDist (world units), or null
-export function nearestLandmark(x, z, maxDist) {
+// keep(lm): only landmarks it's true for (the ones the map shows)
+export function nearestLandmark(x, z, maxDist, keep = null) {
   let best = null;
   let bestDist = maxDist;
   for (const lm of LANDMARKS) {
+    if (keep && !keep(lm)) continue;
     const dist = Math.hypot(lm.x - x, lm.z - z);
     if (dist <= bestDist) {
       best = lm;

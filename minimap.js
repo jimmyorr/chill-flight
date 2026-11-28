@@ -304,7 +304,8 @@ import {uiImpactHaptic} from './haptics.js';
         const place = nearestLandmark(
           fsViewCenterX,
           fsViewCenterZ,
-          SNAP_MOUSE * unitsPerPixel
+          SNAP_MOUSE * unitsPerPixel,
+          onMap
         );
         setWarpPin(
           place
@@ -922,7 +923,7 @@ import {uiImpactHaptic} from './haptics.js';
     const showFullLandmarks = visibleWorldW <= 30000;
     LANDMARKS.forEach((lm) => {
       // Hidden under the uncharted cloud (?explore=1), airports aside
-      if (lm.color !== AIRPORT_COLOR && !isCharted(lm.x, lm.z)) return;
+      if (!onMap(lm)) return;
       const lx = (lm.x - vMinX) / worldUnitsPerPixel;
       const lz = (lm.z - vMinZ) / worldUnitsPerPixel;
 
@@ -1261,22 +1262,41 @@ import {uiImpactHaptic} from './haptics.js';
   const SNAP_TOUCH = 24;
   let tapStart = null;
 
-  // "Doug is here", "Ray and someone new are here": who's at the airport
-  // called name, by name once you've met them (as on the People screen)
+  // "Doug is here", "Ray is here · one more to meet", "Someone to meet
+  // here": who's at the airport called name, by name once you've met them
+  // (as on the People screen)
   function whoIsHere(name) {
     const here = PEOPLE.filter((p) => p.airport === name);
     const names = here
       .filter((p) => progress.met[p.name])
       .map((p) => t(p.name));
     const unmet = here.length - names.length;
-    if (unmet === 1) names.push(t('someone new'));
-    else if (unmet > 1) names.push(t("{n} people you haven't met", {n: unmet}));
-    if (!names.length) return '';
+    if (!names.length) {
+      if (!unmet) return '';
+      return unmet === 1
+        ? t('Someone to meet here')
+        : t('{n} people to meet here', {n: unmet});
+    }
     const list = joinList(names);
     const who = `${list[0].toUpperCase()}${list.slice(1)}`;
-    return here.length === 1
-      ? t('{who} is here', {who})
-      : t('{who} are here', {who});
+    const met =
+      names.length === 1
+        ? t('{who} is here', {who})
+        : t('{who} are here', {who});
+    if (!unmet) return met;
+    const more =
+      unmet === 1 ? t('one more to meet') : t('{n} more to meet', {n: unmet});
+    return `${met} · ${more}`;
+  }
+
+  // Whether the map shows a landmark: under the uncharted cloud
+  // (?explore=1) only the airports do
+  function onMap(lm) {
+    return lm.color === AIRPORT_COLOR || isCharted(lm.x, lm.z);
+  }
+  // With ?explore=1 you can only warp to land you've charted today
+  function canWarpTo(spot) {
+    return !!spot && !inGameMode() && isCharted(spot.x, spot.z);
   }
 
   function setWarpPin(pin) {
@@ -1304,7 +1324,12 @@ import {uiImpactHaptic} from './haptics.js';
     }
     const people = document.getElementById('fullscreen-map-warp-people');
     if (people) {
-      people.textContent = spot.name ? whoIsHere(spot.name) : '';
+      people.textContent =
+        warpPin && !inGameMode() && !canWarpTo(warpPin)
+          ? t('Fly there first to warp here')
+          : spot.name
+            ? whoIsHere(spot.name)
+            : '';
       people.hidden = !people.textContent;
     }
     const waypointBtn = document.getElementById('fullscreen-map-waypoint-btn');
@@ -1323,6 +1348,8 @@ import {uiImpactHaptic} from './haptics.js';
     // No warping during a multiplayer game; the pin can still be a waypoint
     const warpBtn = document.getElementById('fullscreen-map-warp-btn');
     if (warpBtn && inGameMode()) warpBtn.hidden = true;
+    // Uncharted land (?explore=1): greyed out
+    if (warpBtn) warpBtn.disabled = !!warpPin && !canWarpTo(warpPin);
   }
 
   function groundAt(x, z) {
@@ -1534,7 +1561,7 @@ import {uiImpactHaptic} from './haptics.js';
     attachButtonAction(
       document.getElementById('fullscreen-map-warp-btn'),
       () => {
-        if (!warpPin || inGameMode()) return;
+        if (!canWarpTo(warpPin)) return;
         warpTo(warpPin);
         // Straight into flight at the new spot
         closeFullscreenMap();
@@ -1694,7 +1721,12 @@ import {uiImpactHaptic} from './haptics.js';
           const unitsPerPixel = (fsViewRadius * 2) / minDim;
           const x = fsViewCenterX + (e.clientX - vpW / 2) * unitsPerPixel;
           const z = fsViewCenterZ + (e.clientY - vpH / 2) * unitsPerPixel;
-          const place = nearestLandmark(x, z, tapStart.snap * unitsPerPixel);
+          const place = nearestLandmark(
+            x,
+            z,
+            tapStart.snap * unitsPerPixel,
+            onMap
+          );
           setWarpPin(
             place ? {x: place.x, z: place.z, name: place.name} : {x, z}
           );
@@ -1805,7 +1837,7 @@ import {uiImpactHaptic} from './haptics.js';
       const unitsPerPixel = (vrViewRadius * 2) / minDim;
       const x = vrCenterX + normX * vpW * unitsPerPixel;
       const z = vrCenterZ + normY * vpH * unitsPerPixel;
-      const place = nearestLandmark(x, z, SNAP_VR * unitsPerPixel);
+      const place = nearestLandmark(x, z, SNAP_VR * unitsPerPixel, onMap);
       vrPin = place ? {x: place.x, z: place.z, name: place.name} : {x, z};
       return true;
     },
@@ -1815,7 +1847,7 @@ import {uiImpactHaptic} from './haptics.js';
       return true;
     },
     applyWarp() {
-      if (!vrPin || inGameMode()) return false;
+      if (!canWarpTo(vrPin)) return false;
       warpTo(vrPin);
       vrPin = null;
       return true;

@@ -4020,6 +4020,8 @@ input[type='number'].customization-input {
   flex: 1;
   min-width: 0;
   order: 1;
+  /* Long lines wrap rather than run under the buttons */
+  white-space: normal;
 }
 
 .fullscreen-map-warp-name {
@@ -4071,6 +4073,13 @@ input[type='number'].customization-input {
 
 .fullscreen-map-warp-btn:active {
   transform: scale(0.97);
+}
+
+/* Warp here, over uncharted land (?explore=1) */
+.fullscreen-map-warp-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
 }
 
 .fullscreen-map-warp-btn.secondary {
