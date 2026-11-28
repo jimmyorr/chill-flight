@@ -27,6 +27,7 @@ import {
 import {state} from './state.js';
 import {clearWaypoint, getWaypoint, setWaypoint} from './waypoint.js';
 import {
+  AIRPORT_COLOR,
   LANDMARKS,
   arrivalAt,
   buggyArrivalAt,
@@ -34,7 +35,7 @@ import {
 } from './landmarks.js';
 import {cancelJob, progress} from './jobs.js';
 import {drawFinds} from './discoveries.js';
-import {drawCharting} from './charting.js';
+import {drawCharting, isCharted} from './charting.js';
 import {PEOPLE} from './people.js';
 import {friendsOnMap, inGameMode} from './multiplayer.js';
 import {trackScreen} from './analytics.js';
@@ -920,6 +921,8 @@ import {uiImpactHaptic} from './haptics.js';
     // 3. Landmarks (with LOD: compact pins at distance, full cards when zoomed in)
     const showFullLandmarks = visibleWorldW <= 30000;
     LANDMARKS.forEach((lm) => {
+      // Hidden under the uncharted cloud (?explore=1), airports aside
+      if (lm.color !== AIRPORT_COLOR && !isCharted(lm.x, lm.z)) return;
       const lx = (lm.x - vMinX) / worldUnitsPerPixel;
       const lz = (lm.z - vMinZ) / worldUnitsPerPixel;
 
