@@ -2977,6 +2977,7 @@ input[type='number'].customization-input {
    Flight tab's height */
 .fly-room-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -2999,8 +3000,35 @@ input[type='number'].customization-input {
 
 .fly-room-head .fly-btn {
   height: 32px;
-  padding: 0 11px;
+  padding: 0 12px;
   font-size: 13px;
+}
+
+/* Leave: a square button with an exit arrow */
+.fly-room-head .fly-leave-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  padding: 0;
+}
+
+.fly-leave-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Centred, not on the text baseline like the room code, so the icon-only
+   Leave lines up with Share link */
+.fly-room-head > .fly-room-head-btns {
+  align-items: center;
+  margin-left: auto;
 }
 
 .fly-room-actions {
