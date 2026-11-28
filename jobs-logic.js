@@ -14,28 +14,16 @@
 // No DOM or three.js, so scripts/test-jobs.js can run it in Node.
 import {PEOPLE} from './people.js';
 import {t} from './i18n.js';
+import {DIRECTIONS, directionOf as directionTo} from './finds-logic.js';
 
 export const KINDS = ['round trip', 'one way', 'sightseeing', 'retrieval'];
 
 // Where a retrieval job's package can lie (people.js `where`): any of these
 export const WHERE = ['land', 'water'];
 // The way a package lies from the airport, for {to} in a retrieval job's
-// lines ("somewhere {to} of here"). +x is east, +z south.
-export const DIRECTIONS = [
-  'north',
-  'northeast',
-  'east',
-  'southeast',
-  'south',
-  'southwest',
-  'west',
-  'northwest',
-];
-export function directionTo(dx, dz) {
-  // 0 north, clockwise, in eighths
-  const turn = Math.atan2(dx, -dz) / (Math.PI / 4);
-  return DIRECTIONS[(Math.round(turn) + 8) % 8];
-}
+// lines ("somewhere {to} of here"): as rumours of finds say it
+// (finds-logic.js). +x is east, +z south.
+export {DIRECTIONS, directionTo};
 // What the waypoint and HUD call a package on the way out
 export const PACKAGE_PLACE = 'Flare';
 // Picking it up (world units): a pass within PICKUP_RADIUS across the
@@ -77,7 +65,7 @@ function lines(field, rng) {
 
 // A line starting with a {word} gets a capital letter ("{to} has a
 // crate"); others keep theirs (Purrple Cat's "meow...")
-function fill(text, words) {
+export function fill(text, words) {
   const filled = text.replace(/\{(\w+)\}/g, (_, key) => words[key] ?? '');
   if (!text.startsWith('{')) return filled;
   return filled.charAt(0).toUpperCase() + filled.slice(1);
@@ -204,13 +192,17 @@ function greet(progress, field, people, rng) {
 // package near the airport named field, on `where` ('land', 'water' or
 // null for either), or null if there's none; without it, no retrieval job
 // is offered.
+// talk(person): more for whoever's talking to say (their lines, already
+// in the player's language), after their hello or their thanks: what they
+// say about finds (discoveries.js). Without it, nothing more.
 export function land(
   progress,
   field,
   rng = Math.random,
   people = PEOPLE,
   sights = null,
-  findSpot = null
+  findSpot = null,
+  talk = null
 ) {
   const none = {
     progress,
@@ -254,6 +246,7 @@ export function land(
       person,
       dialog: [
         ...say(person, greeting, progress, to, rng),
+        ...(talk?.(person) || []),
         ...say(person, job.offer, progress, to, rng),
       ],
       offer: spot
@@ -297,7 +290,10 @@ export function land(
   return {
     progress: next,
     person,
-    dialog: say(person, spec.thanks, next, job.to, rng),
+    dialog: [
+      ...say(person, spec.thanks, next, job.to, rng),
+      ...(talk?.(person) || []),
+    ],
     offer: null,
     outfit: spec.outfit || null,
     toast: {

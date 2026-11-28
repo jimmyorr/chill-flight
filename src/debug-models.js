@@ -37,6 +37,7 @@ import {
   stepPoliceStrobes,
 } from '../biplane.js';
 import {createJetModel} from '../jet.js';
+import {buildFindModel} from '../find-models.js';
 import {
   createAirportSign,
   createControlTower,
@@ -658,6 +659,16 @@ function viewModel(type, e, colorSeed = 0) {
         break;
       case 'windsock':
         previewGroup.add(createWindsock());
+        break;
+      // The hidden finds (finds.js, ?explore=1), at their own size: the
+      // game draws them twice as big (discoveries.js)
+      case 'find_seaplaneWreck':
+      case 'find_hermitCabin':
+      case 'find_standingStones':
+      case 'find_shipwreck':
+      case 'find_fireLookout':
+      case 'find_hotSpring':
+        previewGroup.add(buildFindModel(type.slice('find_'.length)));
         break;
       case 'airport_sign':
         previewGroup.add(createAirportSign('Mesa Field', 1));

@@ -2956,6 +2956,37 @@ input[type='number'].customization-input {
   width: 100%;
 }
 
+/* The Logbook tab on the People screen (logbook-screen.js, ?explore=1) */
+.logbook-tabs {
+  margin-right: 10px;
+  max-width: 260px;
+}
+.logbook-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.logbook-heading {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.logbook-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+.logbook-panel[hidden],
+#people-overlay #people-grid[hidden],
+#people-overlay #people-progress[hidden] {
+  display: none;
+}
+
 /* Fly together (multiplayer.js) */
 /* The Together tab's dot while you're in a room */
 .fly-tab-dot {

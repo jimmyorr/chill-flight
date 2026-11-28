@@ -33,6 +33,8 @@ import {
   nearestLandmark,
 } from './landmarks.js';
 import {cancelJob, progress} from './jobs.js';
+import {drawFinds} from './discoveries.js';
+import {drawCharting} from './charting.js';
 import {PEOPLE} from './people.js';
 import {friendsOnMap, inGameMode} from './multiplayer.js';
 import {trackScreen} from './analytics.js';
@@ -820,6 +822,17 @@ import {uiImpactHaptic} from './haptics.js';
       pixelRatio
     );
 
+    // 1.5 Land not yet charted today, and today's trail (?explore=1)
+    drawCharting(
+      targetCtx,
+      vMinX,
+      vMinZ,
+      worldUnitsPerPixel,
+      screenW,
+      screenH,
+      uiScale
+    );
+
     // 2. Coordinate Grid Lines & Lat/Long Labels with Dynamic Step Scaling
     const LAT_SCALE = 5000;
     let gridStepDeg;
@@ -946,6 +959,18 @@ import {uiImpactHaptic} from './haptics.js';
         targetCtx.restore();
       }
     });
+
+    // 3.2 Today's finds and the rumour's circle (?explore=1)
+    drawFinds(
+      targetCtx,
+      vMinX,
+      vMinZ,
+      worldUnitsPerPixel,
+      screenW,
+      screenH,
+      uiScale,
+      showFullLandmarks
+    );
 
     // 3.4 The waypoint: a gold diamond
     const waypoint = getWaypoint();

@@ -410,6 +410,16 @@ People wait at the airports with jobs for you, always there but never in the way
 
 Progress is saved between visits. The people, their lines and their jobs are in `people.js` (the format is described at its top) and their faces in `faces.js`, one each under their name, with any outfits a job can put them in (a job's `outfit`); their SVGs are exported to `assets/faces/` with `npm run export:faces`; the rules are in `jobs-logic.js` (tested by `scripts/test-jobs.js`, which also checks `people.js` is filled in and points at real airports, everyone has a face of their own, and the SVGs in `assets/faces/` match `faces.js`); the dialog box is `dialog.js`, the HUD and landing check `jobs.js`, and the People screen `people-screen.js`.
 
+### Finds, the charted map and rumors (prototype)
+
+With `?explore=1`, the world rewards wandering. It's a prototype, off unless the URL asks for it.
+
+- **Finds:** each day's world (its seed) hides a dozen or so things out in the country, 2 to 10 km from the airports, each on the ground it needs: a beached seaplane on a shore, a hermit's cabin up in the hills (its chimney smokes, and a goat watches), standing stones on a flat meadow, a shipwreck in the shallows, an old fire lookout on a hill and a steaming hot spring high in the mountains. Fly or drive within 650 m of one (in a straight line, so high overhead doesn't count) and it's found: a chime, a toast, and a pin on the map. Trees and other props are kept off them.
+- **Logbook:** a second tab on the People screen: today's finds (found ones with a line about them, the rest "???"), how much of the map you've charted today, and every kind of find with how many of each you've ever found. Today's finds and chart start over with each day's world; the kinds you've found are kept.
+- **Charted map:** land you haven't seen today is greyed out on the full map. Flying (or driving) charts a swath round you, from 400 m wide low down to 2.2 km high up; the airports start charted. Your route today draws on the map as a gold trail. Warping charts only where you arrive, and the trail breaks there.
+- **Rumors:** when you land at an airport and someone talks to you, they may mention a find near their airport you haven't found yet ("Folks have seen chimney smoke up in the hills north of here"), and a dotted circle on the map marks roughly where. No waypoint. Find it, land back at that airport, and whoever's there reacts. One rumor at a time.
+- **Adding a kind of find:** the kinds are in `finds.js` (the format is described at its top: where it lies, how many, its model, its notes, rumors and reactions), their models in `find-models.js` (previewed on the model debug page). Someone in `people.js` can have their own `rumours` or `reactions` for a kind. The rules are in `finds-logic.js` (tested by `scripts/test-finds.js`), the finds in the world in `discoveries.js`, the chart in `charting.js` and the Logbook tab in `logbook-screen.js`. `?logbook=reset` starts the logbook and today's chart over.
+
 ## Controls
 
 Multiple control methods are supported: keyboard, mouse or trackpad, and gamepad.
@@ -657,6 +667,7 @@ The game supports various URL query parameters for deep linking to specific loca
 - **`palette`**: Force a specific sky palette preset seed (e.g., `42`) or custom zenith,horizon[,day] hex colors (e.g., `1a2b3c,ff7e67` or `1a2b3c,ff7e67,4ca1f0`).
 - **`zenith`**, **`horizon`**, & **`day`** (or **`dayBlue`**): Force custom sky zenith, horizon, and day blue hex colors (e.g., `zenith=1a2b3c&horizon=ff7e67&day=4ca1f0` or `day=4ca1f0`).
 - **`objects`**: Set to `none` to disable all spawned objects (trees, houses, etc.).
+- **`explore`**: `1` turns on the finds, the charted map and rumors (see [Finds, the charted map and rumors](#finds-the-charted-map-and-rumors-prototype)); with it, **`logbook=reset`** starts the logbook and today's chart over.
 
 ### Camera and system
 
@@ -748,7 +759,7 @@ The game is made of ES modules in the repository root. `src/main.js` is the entr
 npm test
 ```
 
-Runs ESLint, syntax checks, procedural terrain invariant tests, HTML script reference checks, a check that no code reads a `window` property that nothing assigns, the module import-order check, and tests for the network timeout helpers, the fog model, the terrain worker pool (dead or failing workers, and custom maps reaching every worker), the day's cloud mood (`scripts/test-cloud-moods.js`), the Christmas season's dates and overrides (`scripts/test-season.js`), people and their jobs (`scripts/test-jobs.js`), flying together (`scripts/test-multiplayer.js`: the relay's rules, invite links and smoothing other planes through late, lost and bunched-up updates), and headless autopilot and flight simulation (`scripts/test-sim.js`: airport approach and departure clearance, runway touch-and-go rollout, ridge avoidance, orbit stability, stall recovery, and job reachability).
+Runs ESLint, syntax checks, procedural terrain invariant tests, HTML script reference checks, a check that no code reads a `window` property that nothing assigns, the module import-order check, and tests for the network timeout helpers, the fog model, the terrain worker pool (dead or failing workers, and custom maps reaching every worker), the day's cloud mood (`scripts/test-cloud-moods.js`), the Christmas season's dates and overrides (`scripts/test-season.js`), people and their jobs (`scripts/test-jobs.js`), the hidden finds and rumors (`scripts/test-finds.js`), flying together (`scripts/test-multiplayer.js`: the relay's rules, invite links and smoothing other planes through late, lost and bunched-up updates), and headless autopilot and flight simulation (`scripts/test-sim.js`: airport approach and departure clearance, runway touch-and-go rollout, ridge avoidance, orbit stability, stall recovery, and job reachability).
 
 ```bash
 npm run test:browser

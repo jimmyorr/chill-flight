@@ -6,6 +6,7 @@
 
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex} from './noise.js';
+import {outsideClearings} from './finds-logic.js';
 import {
   XMAS_VILLAGE_RADIUS,
   xmasToWorld,
@@ -3462,6 +3463,7 @@ export function generateChunkData({
   xmasDay,
   enableObjects,
   morphGrid,
+  findClearings = null,
 }) {
   if (worldSeed !== undefined) {
     ChillFlightLogic.WORLD_SEED = worldSeed;
@@ -7710,7 +7712,7 @@ export function generateChunkData({
       }
       arr.length = kept;
     };
-    [
+    const keptOff = [
       treePositions,
       deciduousTreePositions,
       tallDeciduousTreePositions,
@@ -7753,7 +7755,28 @@ export function generateChunkData({
       landmarkPositions,
       stoneWallPositions,
       xmasYardPositions,
-    ].forEach(keepOffPyramids);
+    ];
+    keptOff.forEach(keepOffPyramids);
+    // Nor round the hidden finds (finds-logic.js clearingsNear)
+    if (findClearings?.length) {
+      const keepOffFinds = (arr) => {
+        let kept = 0;
+        for (const p of arr) {
+          const wx = worldOffsetX + p.x;
+          const wz = worldOffsetZ + p.z;
+          if (outsideClearings(findClearings, wx, wz)) arr[kept++] = p;
+        }
+        arr.length = kept;
+      };
+      [
+        ...keptOff,
+        hayBalePositions,
+        fallenLogPositions,
+        sheepPositions,
+        herdPositions,
+        pierPositions,
+      ].forEach(keepOffFinds);
+    }
   }
 
   // Trees and bushes off cliff faces. Dropped here, after all the rolls, so

@@ -264,6 +264,7 @@ import {planeGroup} from './airplane.js';
 import {terrainWorkerManager} from './terrain-worker-manager.js';
 import {ALIEN_PROPS_AT, BREAKABLE, generateChunkData} from './terrain-gen.js';
 import {hooks} from './hooks.js';
+import {EXPLORE, clearingsNear, findSites} from './finds-logic.js';
 import {state} from './state.js';
 
 // Geese whose chunk has unloaded fly on in the scene, animated with the rest
@@ -2531,6 +2532,15 @@ function chunkGenParams(chunkX, chunkZ) {
     xmasDay: ChillFlightLogic.XMAS_DAY,
     enableObjects: state._enableObjects,
     morphGrid: {cell: FAR_CELL, segments: FAR_SEGMENTS},
+    // Props are kept off the hidden finds (with ?explore=1)
+    findClearings: EXPLORE
+      ? clearingsNear(
+          findSites(),
+          chunkX * CHUNK_SIZE,
+          chunkZ * CHUNK_SIZE,
+          CHUNK_SIZE / 2
+        )
+      : null,
   };
 }
 

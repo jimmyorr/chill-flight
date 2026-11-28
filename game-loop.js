@@ -178,6 +178,8 @@ import {updateWallScrape} from './wall-scrape.js';
 import {updateCrash} from './crash.js';
 import {updateWaypoint} from './waypoint.js';
 import {updateJobs} from './jobs.js';
+import {updateDiscoveries} from './discoveries.js';
+import {updateCharting} from './charting.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {ART_CLOUDS} from './art-style.js';
 import {updateAirportLights, updateWindsocks} from './airports.js';
@@ -487,6 +489,8 @@ function performFrame(timestamp) {
   updateThrottle(now);
 
   if (state.isPaused) {
+    // Finds show round the camera while paused too (the free camera)
+    updateDiscoveries(delta);
     const loadingOverlay = getCachedElement('loading-overlay');
     if (
       loadingOverlay &&
@@ -780,6 +784,8 @@ function performFrame(timestamp) {
 
   updateFlightCamera(delta, nowTime);
   updateJobs();
+  updateDiscoveries(delta);
+  updateCharting(delta);
   updateWaypoint();
   updateTraffic(delta);
   updateRoadTraffic(delta);
