@@ -1122,4 +1122,12 @@ export default {
   west: 'barat',
   northwest: 'barat laut',
   Flare: 'Suar',
+  'First to the crate goes on the run':
+    'Yang pertama sampai di peti jadi buronan',
+  '{name} started a pursuit': '{name} memulai pengejaran',
+  Crate: 'Peti',
+  "You got the crate! You're on the run":
+    'Kamu dapat petinya! Kamu dalam pelarian',
+  '{name} got the crate and is on the run':
+    '{name} dapat petinya dan sedang kabur',
 };

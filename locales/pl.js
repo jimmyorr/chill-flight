@@ -1113,4 +1113,10 @@ export default {
   west: 'na zachód',
   northwest: 'na północny zachód',
   Flare: 'Raca',
+  'First to the crate goes on the run':
+    'Kto pierwszy dotrze do skrzyni, ucieka',
+  '{name} started a pursuit': '{name} rozpoczyna pościg',
+  Crate: 'Skrzynia',
+  "You got the crate! You're on the run": 'Masz skrzynię! Uciekasz',
+  '{name} got the crate and is on the run': '{name} ma skrzynię i ucieka',
 };

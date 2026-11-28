@@ -1110,4 +1110,10 @@ export default {
   west: 'на захід',
   northwest: 'на північний захід',
   Flare: 'Фальшфеєр',
+  'First to the crate goes on the run':
+    'Хто перший дістанеться ящика, той тікає',
+  '{name} started a pursuit': '{name} починає погоню',
+  Crate: 'Ящик',
+  "You got the crate! You're on the run": 'Ящик твій! Ти в бігах',
+  '{name} got the crate and is on the run': '{name} має ящик і в бігах',
 };

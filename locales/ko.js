@@ -1082,4 +1082,9 @@ export default {
   west: '서쪽',
   northwest: '북서쪽',
   Flare: '신호탄',
+  'First to the crate goes on the run': '상자에 먼저 도착하면 도주자',
+  '{name} started a pursuit': '{name} 님이 추격전을 시작했어요',
+  Crate: '상자',
+  "You got the crate! You're on the run": '상자 획득! 도주 시작',
+  '{name} got the crate and is on the run': '{name} 님이 상자를 얻고 도주 중',
 };

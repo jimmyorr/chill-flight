@@ -40,9 +40,13 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {COMPANY, IN_THE_WAY, flyAll} from './bot-company.js';
 import {simplex} from '../noise.js';
 import {
+  DASH_SECONDS,
   RACE_SECONDS,
   botRaceSpeed,
+  dashCourse,
+  grabsCrate,
   gridSpot,
+  roadDashCourse,
   passesGate,
   planeCourse,
   roadCourse,
@@ -719,6 +723,95 @@ function runRace(course, plane, ctxFor, limit) {
     'a racing buggy bot drives the highway under every arch',
     took !== null && took < RACE_SECONDS * 1.4,
     took === null ? 'missed an arch' : `(${took.toFixed(0)} s)`
+  );
+}
+// A bot off the grid to a dash's crate: seconds it took to grab it, or null
+function runDash(course, plane, ctx, limit) {
+  const spot = gridSpot(course, 0, 0, 0);
+  const bot = newBot(0, {...spot, speed: 0}, plane);
+  Object.assign(bot, spot, {speed: plane === 'buggy' ? 0 : 100});
+  const gate = course.gates[0];
+  for (let i = 0; i < limit * 60; i++) {
+    const prev = {x: bot.x, y: bot.y, z: bot.z};
+    stepBot(bot, DT, {...ctx, race: {...ctx.race, gate}});
+    if (grabsCrate(gate, course.kind, prev, bot)) return i / 60;
+  }
+  return null;
+}
+{
+  // Real terrain, every plane: a racing bot gets to the crate in about the
+  // dash's time
+  ChillFlightLogic.WORLD_SEED = 20260101;
+  simplex.seed(20260101);
+  const consts = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
+  const ground = (x, z) => ChillFlightLogic.getElevation(x, z, simplex, consts);
+  const tops = {biplane: 280, seaplane: 380, twin: 480, jet: 1100};
+  for (const [plane, top] of Object.entries(tops)) {
+    let slowest = 0;
+    let where = '';
+    for (let k = 0; k < 12; k++) {
+      const a = k * 2.39996;
+      const r = 4000 + k * 2500;
+      const from = {x: Math.sin(a) * r, z: Math.cos(a) * r, heading: a * 3};
+      const course = dashCourse(from, top, k + 1, ground, 40);
+      const took = runDash(
+        course,
+        plane,
+        {
+          elevationAt: ground,
+          waterLevel: 40,
+          leader: player(0, 0, 0, 0, 0),
+          topSpeed: top,
+          tag: null,
+          race: {
+            hold: false,
+            holdSpeed: 80,
+            road: null,
+            speed: botRaceSpeed(k),
+          },
+        },
+        DASH_SECONDS * 4
+      );
+      if (took === null || took > slowest) {
+        slowest = took ?? Infinity;
+        where = `dash ${k}`;
+      }
+    }
+    check(
+      `a racing ${plane} bot gets to a dash's crate on real terrain`,
+      slowest < DASH_SECONDS * 2,
+      `(slowest ${slowest.toFixed(1)} s, ${where})`
+    );
+  }
+  const z0 = 10000;
+  const x0 = ChillFlightLogic.getRoadCenterX(z0, 0);
+  const course = roadDashCourse({x: x0, z: z0, heading: 0}, 300, (n, a) =>
+    ChillFlightLogic.highwayRunsAt(n, a, simplex, consts)
+  );
+  const took = runDash(
+    course,
+    'buggy',
+    {
+      elevationAt: ground,
+      waterLevel: 40,
+      driving: true,
+      surfaceAt: (x, z) => Math.max(ground(x, z), 40),
+      leader: player(0, 0, 0, 0, 0),
+      topSpeed: 300,
+      tag: null,
+      race: {
+        hold: false,
+        holdSpeed: 0,
+        road: course.road,
+        speed: botRaceSpeed(0),
+      },
+    },
+    DASH_SECONDS * 4
+  );
+  check(
+    "a racing buggy bot drives the highway to a dash's crate",
+    took !== null && took < DASH_SECONDS * 2,
+    took === null ? 'never got there' : `(${took.toFixed(1)} s)`
   );
 }
 {

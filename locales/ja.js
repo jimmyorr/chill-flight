@@ -1096,4 +1096,9 @@ export default {
   west: '西',
   northwest: '北西',
   Flare: '発煙筒',
+  'First to the crate goes on the run': '最初に木箱に着いた人が逃走者',
+  '{name} started a pursuit': '{name}がチェイスを始めました',
+  Crate: '木箱',
+  "You got the crate! You're on the run": '木箱をゲット！あなたが逃走者',
+  '{name} got the crate and is on the run': '{name}が木箱をゲットして逃走中',
 };

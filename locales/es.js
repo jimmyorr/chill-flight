@@ -1114,4 +1114,10 @@ export default {
   west: 'al oeste',
   northwest: 'al noroeste',
   Flare: 'Bengala',
+  'First to the crate goes on the run': 'Quien llegue primero a la caja huye',
+  '{name} started a pursuit': '{name} ha empezado una persecución',
+  Crate: 'Caja',
+  "You got the crate! You're on the run": '¡Tienes la caja! Estás en fuga',
+  '{name} got the crate and is on the run':
+    '{name} tiene la caja y está en fuga',
 };

@@ -3,9 +3,12 @@
 // planes and arches over the road for buggies. Only the next gate shows,
 // glowing gold and seen from any distance, with the one after it faint
 // behind; the finish is chequered. A marker at the screen's edge points
-// to the next gate when it's out of view, with how far it is.
+// to the next gate when it's out of view, with how far it is. A pursuit's
+// dash to the crate (race-logic.js dashCourse) shows a red smoke crate
+// (package-flare.js) instead of its one gate.
 import * as THREE from 'three';
 import {scene} from './scene.js';
+import {makeFlareCrate} from './package-flare.js';
 import {formatDistance, screenPlacement} from './waypoint.js';
 import {ARCH_HALF, ARCH_HEIGHT, RING_RADIUS} from './race-logic.js';
 import {t} from './i18n.js';
@@ -82,6 +85,8 @@ function buildGate(kind, material) {
 
 // The course showing: {course, slots: [{group, i}], next}
 let shown = null;
+// A dash's crate (made the first time one shows)
+let dashCrate = null;
 let marker = null;
 let markerText = null;
 let markerKey = '';
@@ -103,6 +108,7 @@ function ensureMarker() {
 }
 
 function disposeGate(group) {
+  if (!group) return;
   scene.remove(group);
   group.traverse((child) => {
     if (child.isMesh) {
@@ -120,10 +126,11 @@ export function showCourse(course) {
   setNextGate(0);
 }
 
-/** Takes the course away. */
-export function hideCourse() {
+/** Takes the course away (a dash's crate picked up, with a puff). */
+export function hideCourse(picked = false) {
   if (shown) for (const s of shown.slots) disposeGate(s.group);
   shown = null;
+  dashCrate?.hide(picked);
   if (marker) marker.hidden = true;
   markerKey = '';
 }
@@ -144,6 +151,11 @@ export function setNextGate(i) {
     [i + 1, false],
   ]) {
     if (k > last) continue;
+    if (course.dash) {
+      dashCrate ??= makeFlareCrate('dash-crate');
+      shown.slots.push({group: null, i: k, next});
+      continue;
+    }
     const group = buildGate(course.kind, gateMaterial(next, k === last));
     shown.slots.push({group, i: k, next});
   }
@@ -163,6 +175,14 @@ export function updateGates(from, heightAt, timeS) {
   let nextGate = null;
   for (const s of shown.slots) {
     const g = course.gates[s.i];
+    if (course.dash) {
+      // On the ground or water under where planes aim, or the road's deck
+      if (course.kind === 'air') dashCrate.show(g.x, g.z);
+      else dashCrate.show(g.x, g.z, heightAt(g.x, g.z));
+      const y = dashCrate.spot()?.y ?? g.y;
+      nextGate = {x: g.x, y: y + 8, z: g.z, i: s.i};
+      continue;
+    }
     const y = course.kind === 'air' ? g.y : heightAt(g.x, g.z);
     s.group.position.set(g.x, y, g.z);
     s.group.rotation.y = g.heading;
@@ -196,7 +216,11 @@ export function updateGates(from, heightAt, timeS) {
   _pos.set(nextGate.x, nextGate.y, nextGate.z);
   const dist = formatDistance(from.distanceTo(_pos));
   const last = nextGate.i === course.gates.length - 1;
-  const name = last ? t('Finish') : t('Gate {n}', {n: nextGate.i + 1});
+  const name = course.dash
+    ? t('Crate')
+    : last
+      ? t('Finish')
+      : t('Gate {n}', {n: nextGate.i + 1});
   const key = `${name}|${dist}`;
   if (key === markerKey) return;
   markerKey = key;

@@ -1120,4 +1120,9 @@ export default {
   west: 'batı',
   northwest: 'kuzeybatı',
   Flare: 'İşaret fişeği',
+  'First to the crate goes on the run': 'Sandığa ilk varan firar eder',
+  '{name} started a pursuit': '{name} bir kovalamaca başlattı',
+  Crate: 'Sandık',
+  "You got the crate! You're on the run": 'Sandık senin! Firardasın',
+  '{name} got the crate and is on the run': '{name} sandığı aldı ve firarda',
 };

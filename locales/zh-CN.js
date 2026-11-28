@@ -1059,4 +1059,9 @@ export default {
   west: '西边',
   northwest: '西北边',
   Flare: '信号弹',
+  'First to the crate goes on the run': '最先到达木箱的人逃亡',
+  '{name} started a pursuit': '{name} 发起了追缉',
+  Crate: '木箱',
+  "You got the crate! You're on the run": '你拿到了木箱！你正在逃亡',
+  '{name} got the crate and is on the run': '{name} 拿到了木箱，正在逃亡',
 };

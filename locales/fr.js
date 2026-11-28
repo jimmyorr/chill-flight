@@ -1119,4 +1119,10 @@ export default {
   west: "à l'ouest",
   northwest: 'au nord-ouest',
   Flare: 'Fusée',
+  'First to the crate goes on the run': 'Le premier à la caisse part en cavale',
+  '{name} started a pursuit': '{name} a lancé une poursuite',
+  Crate: 'Caisse',
+  "You got the crate! You're on the run": 'Tu as la caisse ! Tu es en cavale',
+  '{name} got the crate and is on the run':
+    '{name} a la caisse et est en cavale',
 };

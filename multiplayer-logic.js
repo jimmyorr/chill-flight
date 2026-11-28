@@ -570,6 +570,7 @@ export const NO_TAG = Object.freeze({
   by: '',
   bustedBy: '',
   road: null,
+  dash: 0,
   left: 0,
   points: Object.freeze({}),
 });
@@ -620,6 +621,10 @@ export function readTag(msg) {
     by: typeof msg.by === 'string' ? msg.by : '',
     bustedBy: typeof msg.bustedBy === 'string' ? msg.bustedBy : '',
     road: mode === 'pursuit' ? readRoad(msg.road) : null,
+    // A pursuit starting from its dash to the crate: 1 someone got it, 2
+    // nobody did (the closest goes on the run)
+    dash:
+      mode === 'pursuit' && (msg.dash === 1 || msg.dash === 2) ? msg.dash : 0,
     left,
     points: readPoints(msg.points),
   };

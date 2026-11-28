@@ -66,6 +66,16 @@ export const SLIP_HOLD = 0.8;
 // Racing bots: this much of top speed, a little different for each
 export const BOT_RACE_SPEED = 0.92;
 const BOT_JITTER = [0.97, 1.02, 1.0];
+// A pursuit's dash to the crate (dashCourse): everyone off a race grid for
+// a red smoke crate about DASH_SECONDS ahead at RACE_PACE, and whoever gets
+// to it first goes on the run. Planes aim DASH_AIM over it and grab it
+// within DASH_GRAB.air of there (3D, so a low pass or landing by it);
+// buggies drive within DASH_GRAB.road of it (any height). Nobody by
+// DASH_MAX_MS after the start: whoever's closest goes on the run.
+export const DASH_SECONDS = 15;
+export const DASH_AIM = 40;
+export const DASH_GRAB = {air: 110, road: 60};
+export const DASH_MAX_MS = 45 * 1000;
 
 export const NO_RACE = Object.freeze({
   n: 0,
@@ -91,9 +101,12 @@ function rng(seed) {
   };
 }
 
-/** How long (units) a course is for a vehicle with top speed topKts. */
-export function courseLength(topKts) {
-  return topKts * RACE_SECONDS * RACE_PACE;
+/**
+ * How long (units) a course is for a vehicle with top speed topKts
+ * (`seconds` of racing).
+ */
+export function courseLength(topKts, seconds = RACE_SECONDS) {
+  return topKts * seconds * RACE_PACE;
 }
 
 /**
@@ -157,6 +170,119 @@ function wrap(a) {
   while (a > Math.PI) a -= Math.PI * 2;
   while (a < -Math.PI) a += Math.PI * 2;
   return a;
+}
+
+// --- A PURSUIT'S DASH TO THE CRATE ---
+
+/**
+ * A plane pursuit's dash: a grid start like a ring race's, and one "gate",
+ * the crate, about DASH_SECONDS ahead (a little either side, `seed`
+ * choosing), on the flattest and then lowest ground of a few spots there
+ * (open water will do: it bobs), clear of high ground round it. Its y is DASH_AIM over the ground, where
+ * bots aim and grabs are measured from. {kind: 'air', dash: true, start,
+ * gates: [crate]}
+ */
+export function dashCourse(from, topKts, seed, elevationAt, waterLevel) {
+  const random = rng(seed);
+  const ground = (x, z) => Math.max(elevationAt(x, z), waterLevel);
+  const f0 = forwardOf(from.heading);
+  const sx = from.x + f0.x * START_AHEAD;
+  const sz = from.z + f0.z * START_AHEAD;
+  let top = ground(sx, sz);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    top = Math.max(top, ground(sx + Math.sin(a) * 150, sz + Math.cos(a) * 150));
+  }
+  const start = {x: sx, y: top + RING_CLEAR, z: sz, heading: from.heading};
+  const reach = courseLength(topKts, DASH_SECONDS);
+  let best = null;
+  for (let i = 0; i < 24; i++) {
+    const h = from.heading + (random() * 2 - 1) * 0.5;
+    const d = reach * (0.85 + random() * 0.3);
+    const f = forwardOf(h);
+    const x = sx + f.x * d;
+    const z = sz + f.z * d;
+    const g = ground(x, z);
+    let rough = 0;
+    for (const [ox, oz] of [
+      [30, 0],
+      [-30, 0],
+      [0, 30],
+      [0, -30],
+    ]) {
+      rough = Math.max(rough, Math.abs(ground(x + ox, z + oz) - g));
+    }
+    // Open ground round it too, so it isn't down in a pit a plane can't
+    // dive into in time
+    let walls = 0;
+    for (const r of [300, 600]) {
+      for (let j = 0; j < 8; j++) {
+        const a = (j / 8) * Math.PI * 2;
+        const w = ground(x + Math.sin(a) * r, z + Math.cos(a) * r) - g;
+        walls = Math.max(walls, w * (300 / r));
+      }
+    }
+    const score = rough * 4 + walls + (g - waterLevel) * 0.05;
+    if (!best || score < best.score) best = {x, z, g, score};
+  }
+  const heading = Math.atan2(-(best.x - sx), -(best.z - sz));
+  return {
+    kind: 'air',
+    dash: true,
+    start,
+    gates: [{x: best.x, y: best.g + DASH_AIM, z: best.z, heading}],
+  };
+}
+
+/**
+ * A buggy pursuit's dash: the nearest highway (as roadCourse), with the
+ * crate on it about DASH_SECONDS along; or null with no highway near.
+ */
+export function roadDashCourse(from, topKts, runsAt, reach, onGround) {
+  const course = roadCourse(from, topKts, runsAt, reach, onGround, {
+    seconds: DASH_SECONDS,
+    gates: 1,
+  });
+  return course ? {...course, dash: true} : null;
+}
+
+/**
+ * Whether going from a to b ({x, y, z}) grabs the crate (a dash's gate):
+ * passing within DASH_GRAB of it (3D for planes, across the ground for
+ * buggies).
+ */
+export function grabsCrate(crate, kind, a, b) {
+  const air = kind === 'air';
+  const dx = b.x - a.x;
+  const dy = air ? b.y - a.y : 0;
+  const dz = b.z - a.z;
+  const len2 = dx * dx + dy * dy + dz * dz;
+  const ox = crate.x - a.x;
+  const oy = air ? crate.y - a.y : 0;
+  const oz = crate.z - a.z;
+  const t = len2 > 0 ? clamp((ox * dx + oy * dy + oz * dz) / len2, 0, 1) : 0;
+  const d = Math.hypot(ox - dx * t, oy - dy * t, oz - dz * t);
+  return d <= (air ? DASH_GRAB.air : DASH_GRAB.road);
+}
+
+/**
+ * Who of `spots` ([{id, x, y, z, paused?}]) is closest to the crate (3D
+ * for planes, across the ground for buggies), ties to the lowest id; or
+ * null with nobody there.
+ */
+export function closestToCrate(crate, kind, spots) {
+  let best = null;
+  let bestD = Infinity;
+  for (const p of [...spots].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (p.paused) continue;
+    const dy = kind === 'air' ? p.y - crate.y : 0;
+    const d = Math.hypot(p.x - crate.x, dy, p.z - crate.z);
+    if (d < bestD) {
+      bestD = d;
+      best = p.id;
+    }
+  }
+  return best;
 }
 
 // --- ROAD COURSES ---
@@ -236,9 +362,10 @@ export function roadCourse(
   topKts,
   runsAt,
   reach = 20000,
-  onGround = null
+  onGround = null,
+  {seconds = RACE_SECONDS, gates = RACE_GATES} = {}
 ) {
-  const length = courseLength(topKts);
+  const length = courseLength(topKts, seconds);
   const f = forwardOf(from.heading);
   let fallback = null;
   for (const r of roadsNear(from.x, from.z)) {
@@ -263,7 +390,7 @@ export function roadCourse(
       const points = traceRoad(r.n, a1, d, length, runsAt);
       const got = points[points.length - 1].arc;
       if (got >= length - STEP)
-        return buildRoadCourse(r.n, a1, d, points, length);
+        return buildRoadCourse(r.n, a1, d, points, length, gates);
       if (!fallback || got > fallback.got) {
         fallback = {n: r.n, a0: a1, d, points, got};
       }
@@ -273,7 +400,7 @@ export function roadCourse(
   // least half as long
   if (fallback && fallback.got >= length / 2) {
     const {n, a0, d, points, got} = fallback;
-    return buildRoadCourse(n, a0, d, points, got);
+    return buildRoadCourse(n, a0, d, points, got, gates);
   }
   return null;
 }
@@ -300,7 +427,7 @@ function groundStart(n, along, d, runsAt, onGround) {
   return along;
 }
 
-function buildRoadCourse(n, a0, d, points, length) {
+function buildRoadCourse(n, a0, d, points, length, count = RACE_GATES) {
   const at = (arc) => {
     let i = 1;
     while (i < points.length - 1 && points[i].arc < arc) i++;
@@ -311,8 +438,8 @@ function buildRoadCourse(n, a0, d, points, length) {
     return {x: p.x, y: 0, z: p.z, heading: roadHeading(n, along, d)};
   };
   const gates = [];
-  for (let i = 1; i <= RACE_GATES; i++) {
-    gates.push(gate(at((length * i) / RACE_GATES)));
+  for (let i = 1; i <= count; i++) {
+    gates.push(gate(at((length * i) / count)));
   }
   return {kind: 'road', road: {n, a: a0, d}, start: gate(a0), gates};
 }
@@ -528,6 +655,7 @@ export function packCourse(course) {
   };
   if (course.road)
     out.road = [course.road.n, round1(course.road.a), course.road.d];
+  if (course.dash) out.dash = 1;
   return out;
 }
 
@@ -540,6 +668,7 @@ export function readCourse(c) {
   const gates = c.gates.map(readGate);
   if (gates.some((g) => !g)) return null;
   const course = {kind: c.kind, start, gates};
+  if (c.dash === 1 && gates.length === 1) course.dash = true;
   if (c.kind === 'road') {
     const r = c.road;
     if (!Array.isArray(r) || r.length !== 3 || !r.every(num)) return null;

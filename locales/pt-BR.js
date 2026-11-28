@@ -1112,4 +1112,10 @@ export default {
   west: 'ao oeste',
   northwest: 'ao noroeste',
   Flare: 'Sinalizador',
+  'First to the crate goes on the run': 'Quem chegar primeiro à caixa foge',
+  '{name} started a pursuit': '{name} começou uma perseguição',
+  Crate: 'Caixa',
+  "You got the crate! You're on the run": 'Você pegou a caixa! Está em fuga',
+  '{name} got the crate and is on the run':
+    '{name} pegou a caixa e está em fuga',
 };

@@ -23,6 +23,10 @@
 //   {t: 'race', n, plane, course, grid, go}  a race (race-logic.js); with
 //                                      rg and rf (gates passed, finish ms)
 //                                      in 's' while it's on
+//                                      A pursuit opens with one: a dash
+//                                      to a crate (course.dash), and the
+//                                      'tag' that ends it has dash: 1 (got
+//                                      it) or 2 (nobody did: the closest)
 // A player's bots have ids "<their id>~<k>". {t: 'bot', k, hello} (as a
 // hello's name, plane, livery), {t: 'bot', k, waggle: true} and {t: 'bot',
 // k, bye: true} speak for one; their positions ride along in the player's
@@ -70,6 +74,7 @@ import {notificationHaptic} from './haptics.js';
 import {forEachTrafficPlane} from './traffic.js';
 import {forwardOf} from './traffic-logic.js';
 import {
+  DASH_MAX_MS,
   NO_RACE,
   RACE_COUNT_MS,
   RACE_GATES,
@@ -77,7 +82,12 @@ import {
   SLIP,
   SLIP_HOLD,
   botRaceSpeed,
+  closestToCrate,
+  dashCourse,
   formatRaceTime,
+  grabsCrate,
+  roadAlong,
+  roadDashCourse,
   gridSpot,
   inSlipstream,
   isNewerRace,
@@ -824,6 +834,9 @@ function setTag(next) {
   const wasPursuit = tag.mode === 'pursuit';
   if (next.it !== was) tagBefore = was;
   const starting = !was && !!next.it;
+  // Started by the dash to the crate this player was in: everyone's
+  // already there, so nobody's lined up or gathered
+  const fromDash = starting && !!next.dash && !!race.course?.dash;
   tag = next;
   myOffRoad = false;
   tagSince = performance.now();
@@ -832,7 +845,8 @@ function setTag(next) {
     myPoints = 0;
     lastBustAward = null;
     for (const peer of peers.values()) peer.points = 0;
-    // Any race gives way (and its results go)
+    // Any race gives way (and its results go); a dash's crate is picked up
+    if (fromDash && next.dash === 1) hideCourse(true);
     if (race.n > 0) clearRace();
   }
   // Award +25 bust bounty to whoever landed the catch in pursuit (rolling back
@@ -863,7 +877,11 @@ function setTag(next) {
     }
     if (room) myPoints = Math.max(myPoints, tag.points[room.id] || 0);
   }
-  if (starting && tag.mode === 'pursuit' && tag.road) {
+  if (fromDash) {
+    gatherToId = null;
+    gatherBotsPending = false;
+    roadLineUpPending = false;
+  } else if (starting && tag.mode === 'pursuit' && tag.road) {
     // Everyone to their places on the highway (pursuitLineUp)
     gatherToId = null;
     gatherBotsPending = false;
@@ -915,7 +933,15 @@ function setTag(next) {
         toast(pursuitMsg ? t('Pursuit over') : t('Tag is over'));
       }
     } else if (pursuitMsg) {
-      if (tag.bustedBy === room?.id && was) {
+      if (fromDash && next.dash === 1) {
+        toast(
+          tag.it === room?.id
+            ? t("You got the crate! You're on the run")
+            : t('{name} got the crate and is on the run', {
+                name: nameOf(tag.it),
+              })
+        );
+      } else if (tag.bustedBy === room?.id && was) {
         toast(t("Busted {name}! You're on the run", {name: nameOf(was)}));
         Achievements.unlock('tag_youre_it');
       } else if (was === room?.id && tag.bustedBy) {
@@ -964,13 +990,22 @@ function applyTag(next) {
 }
 
 // Says who's it now (null ends the game)
-function sendTag(it, {mode = null, bustedBy = '', road = null} = {}) {
+function sendTag(
+  it,
+  {
+    mode = null,
+    bustedBy = '',
+    road = null,
+    plane: startPlane = null,
+    dash = 0,
+  } = {}
+) {
   if (!room) return;
   const starting = !tag.it && !!it;
   const gameMode = mode || (tag.mode === 'pursuit' ? 'pursuit' : 'tag');
   const plane = it
     ? starting
-      ? tagPlane(activePlaneType)
+      ? tagPlane(startPlane || activePlaneType)
       : tag.plane || tagPlane(activePlaneType)
     : null;
   const next = {
@@ -981,6 +1016,7 @@ function sendTag(it, {mode = null, bustedBy = '', road = null} = {}) {
     by: room.id,
     bustedBy: it ? bustedBy : '',
     road: it && gameMode === 'pursuit' ? (starting ? road : tag.road) : null,
+    dash: starting && gameMode === 'pursuit' ? dash : 0,
     left: starting ? TAG_ROUND_MS : it ? Math.round(timeLeft()) : 0,
     points: starting ? {} : currentPoints(),
   };
@@ -988,24 +1024,69 @@ function sendTag(it, {mode = null, bustedBy = '', road = null} = {}) {
   send({t: 'tag', ...next});
 }
 
+// A pursuit starts with a dash to a red smoke crate: everyone on a race's
+// grid behind this player, in their vehicle, and whoever gets to the crate
+// first goes on the run (claimCrate). In buggies the crate's on the
+// nearest highway, and the chase goes on along it; with none near, the
+// runner's picked at random and the chase is anywhere.
 function startPursuit() {
   if (!room) return;
-  const ids = [room.id];
-  for (const peer of peers.values()) if (peer.name) ids.push(peer.id);
-  const runner = pickPursuitRunner(ids) || room.id;
-  // In buggies, the chase is on the nearest highway (none near: anywhere)
-  let road = null;
-  if (tagPlane(activePlaneType) === 'buggy') {
-    const course = roadCourse(
-      leaderNow(),
-      PLANE_HANDLING.buggy.topKts,
-      highwayRuns,
-      undefined,
-      highwayOnGround
-    );
-    if (course) road = {...course.road};
+  const plane = tagPlane(activePlaneType);
+  const topKts = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const lead = leaderNow();
+  const course =
+    plane === 'buggy'
+      ? roadDashCourse(lead, topKts, highwayRuns, undefined, highwayOnGround)
+      : dashCourse(
+          lead,
+          topKts,
+          Math.floor(Math.random() * 2 ** 31),
+          getElevation,
+          WATER_LEVEL
+        );
+  if (!course) {
+    const ids = [room.id];
+    for (const peer of peers.values()) if (peer.name) ids.push(peer.id);
+    sendTag(pickPursuitRunner(ids) || room.id, {mode: 'pursuit'});
+    return;
   }
-  sendTag(runner, {mode: 'pursuit', road});
+  if (tag.it) sendTag(null);
+  const grid = [room.id];
+  for (const peer of peers.values()) if (peer.name) grid.push(peer.id);
+  grid.sort();
+  setRace({
+    n: race.n + 1,
+    by: room.id,
+    plane,
+    course,
+    grid,
+    go: RACE_SETTLE_MS + RACE_COUNT_MS,
+    results: null,
+  });
+  send({t: 'race', ...raceMessage()});
+}
+
+// The crate's been got by `id` (this player or one of their bots; or with
+// `closest`, nobody got it in time and they were nearest): they go on the
+// run, the chase starting there. Two at once: the tag message with the
+// lower sender wins on every screen (isNewerTag)
+function claimCrate(id, closest = false) {
+  if (!room || !race.course?.dash || tag.it) return;
+  const {course} = race;
+  const crate = course.gates[0];
+  const road = course.road
+    ? {
+        n: course.road.n,
+        a: roadAlong(course.road.n, crate.x, crate.z),
+        d: course.road.d,
+      }
+    : null;
+  sendTag(id, {
+    mode: 'pursuit',
+    road,
+    plane: race.plane,
+    dash: closest ? 2 : 1,
+  });
 }
 
 // A buggy pursuit on a highway: whether (x, z) is on it (any highway counts)
@@ -1318,14 +1399,19 @@ function setRace(next) {
     showCourse(race.course);
     const racing = race.grid.includes(room.id);
     lineUpPending = racing && race.go > 0;
-    if (!racing) toast(t('A race is on · join the next one'));
+    if (race.course.dash) {
+      if (race.by === room.id) toast(t('First to the crate goes on the run'));
+      else toast(t('{name} started a pursuit', {name: nameOf(race.by)}));
+    } else if (!racing) toast(t('A race is on · join the next one'));
     else if (race.by === room.id) toast(t('Race! Get ready'));
     else toast(t('{name} started a race', {name: nameOf(race.by)}));
   } else {
     hideCourse();
     lineUpPending = false;
     showCount('');
-    if (was.course) {
+    if (was.course?.dash) {
+      toast(t('Pursuit over'));
+    } else if (was.course) {
       const standings = raceStandings(
         Object.entries(race.results || {}).map(([id, r]) => ({id, ...r}))
       );
@@ -1473,9 +1559,24 @@ function slipOthers(spots, id) {
 function stepRace(rawNow) {
   if (!room || !race.course) return;
   const sinceGo = rawNow - raceGoAt;
-  const racing = race.grid.includes(room.id);
+  const dash = !!race.course.dash;
+  // Anyone can go for a dash's crate, even arriving after it started
+  const racing = dash || race.grid.includes(room.id);
   const pos = planeGroup.position;
-  if (racing && sinceGo >= 0 && myRace.finish === null && racePrevSet) {
+  if (dash) {
+    const crate = race.course.gates[0];
+    if (
+      sinceGo >= 0 &&
+      racePrevSet &&
+      !state.isPaused &&
+      !state.isCrashed &&
+      grabsCrate(crate, race.course.kind, racePrev, pos)
+    ) {
+      racePrev.copy(pos);
+      claimCrate(room.id);
+      return;
+    }
+  } else if (racing && sinceGo >= 0 && myRace.finish === null && racePrevSet) {
     if (checkGate(myRace, racePrev, pos, sinceGo)) {
       setNextGate(myRace.gates);
       playChime();
@@ -1516,6 +1617,27 @@ function stepRace(rawNow) {
   else showCount('');
   updateGates(pos, gateHeight, rawNow / 1000);
   if (state.isVRPresenting) hideGateMarker();
+  // A dash nobody's won in time: whoever's closest goes on the run (sent by
+  // the starter, or anyone should they not)
+  if (dash) {
+    if (sinceGo >= DASH_MAX_MS) {
+      const late = sinceGo - DASH_MAX_MS;
+      const delay =
+        race.by === room.id || !peers.has(race.by)
+          ? TAG_END_MS
+          : TAG_END_LATE_MS;
+      if (late > delay) {
+        const id = closestToCrate(
+          race.course.gates[0],
+          race.course.kind,
+          playerSpots(rawNow)
+        );
+        if (id) claimCrate(id, true);
+      }
+    }
+    renderTagChip();
+    return;
+  }
   // Over: whoever started it ends it, or anyone should they not
   if (sinceGo >= 0 && raceOver(racers(), sinceGo)) {
     raceOverSince ??= rawNow;
@@ -1550,7 +1672,12 @@ function renderRaceChip() {
   const n = race.course.gates.length;
   const sinceGo = performance.now() - raceGoAt;
   let text;
-  if (!race.grid.includes(room.id)) {
+  if (race.course.dash) {
+    text =
+      sinceGo < 0
+        ? t('First to the crate goes on the run')
+        : `${t('Crate')} · ${formatRaceTime(sinceGo, true)}`;
+  } else if (!race.grid.includes(room.id)) {
     text = t('Race on · join the next one');
   } else if (sinceGo < 0) {
     text = t('Race · {n} gates and the finish', {n: n - 1});
@@ -1913,7 +2040,8 @@ function stepMyBots(delta, rawNow) {
     }
     const driving = plane === 'buggy';
     const away = Math.hypot(bot.x - leader.x, bot.z - leader.z);
-    const racing = !!race.course && race.grid.includes(peer.id);
+    const dash = !!race.course?.dash;
+    const racing = !!race.course && (dash || race.grid.includes(peer.id));
     // Back beside the player after a warp, or when stuck in the terrain;
     // stuck in a race, back at the last gate it passed
     if (racing && bot.needsRescue) {
@@ -1952,8 +2080,11 @@ function stepMyBots(delta, rawNow) {
         gates: peer.raceGates || 0,
         finish: peer.raceFinish ?? null,
       };
-      const gate =
-        progress.finish === null ? race.course.gates[progress.gates] : null;
+      const gate = dash
+        ? race.course.gates[0]
+        : progress.finish === null
+          ? race.course.gates[progress.gates]
+          : null;
       raceCtx = {
         hold: sinceGo < 0,
         holdSpeed: holdKts(plane),
@@ -2029,8 +2160,13 @@ function stepMyBots(delta, rawNow) {
       surfaceAt,
       others: others.filter((o) => o.id !== peer.id),
     });
-    // Through a gate
-    if (racing && sinceGo >= 0) {
+    // To the crate first: on the run
+    if (dash && sinceGo >= 0 && !tag.it) {
+      if (grabsCrate(race.course.gates[0], race.course.kind, prev, bot)) {
+        claimCrate(peer.id);
+        return;
+      }
+    } else if (racing && sinceGo >= 0) {
       const progress = {
         gates: peer.raceGates || 0,
         finish: peer.raceFinish ?? null,

@@ -14,6 +14,14 @@ import {simplex} from '../noise.js';
 import {forwardOf} from '../traffic-logic.js';
 import {
   ARCH_PASS,
+  DASH_AIM,
+  DASH_GRAB,
+  DASH_SECONDS,
+  closestToCrate,
+  dashCourse,
+  grabsCrate,
+  readCourse,
+  roadDashCourse,
   RACE_GATES,
   RING_CLEAR,
   RING_PASS,
@@ -304,6 +312,129 @@ const runsAt = (n, along) =>
     readRace({n: 1, course: {kind: 'boat'}}) === null
   );
   check('A later race replaces an earlier one', isNewerRace(end, race));
+}
+
+// --- A PURSUIT'S DASH TO THE CRATE ---
+{
+  const tops = {biplane: 280, jet: 1100};
+  for (const [plane, top] of Object.entries(tops)) {
+    let near = true;
+    let flat = true;
+    let aim = true;
+    let ahead = true;
+    for (let k = 0; k < 12; k++) {
+      const a = k * 2.39996;
+      const r = 4000 + k * 2500;
+      const from = {x: Math.sin(a) * r, z: Math.cos(a) * r, heading: a * 3};
+      const c = dashCourse(from, top, k + 1, elevationAt, 40);
+      const crate = c.gates[0];
+      const d = Math.hypot(crate.x - c.start.x, crate.z - c.start.z);
+      const want = courseLength(top, DASH_SECONDS);
+      if (d < want * 0.8 || d > want * 1.2) near = false;
+      const g = Math.max(elevationAt(crate.x, crate.z), 40);
+      const rough = Math.abs(
+        Math.max(elevationAt(crate.x + 30, crate.z), 40) - g
+      );
+      if (rough > 15) flat = false;
+      if (Math.abs(crate.y - g - DASH_AIM) > 0.01) aim = false;
+      const f = forwardOf(from.heading);
+      const along = (crate.x - from.x) * f.x + (crate.z - from.z) * f.z;
+      if (along < d * 0.8) ahead = false;
+      if (!c.dash || c.gates.length !== 1 || c.kind !== 'air') near = false;
+    }
+    check(
+      `A ${plane} dash's crate is about ${DASH_SECONDS} s ahead`,
+      near && ahead
+    );
+    check(`A ${plane} dash's crate lies on flat ground or water`, flat);
+    check(`Planes aim ${DASH_AIM} over a dash's crate`, aim);
+  }
+  const z0 = 10000;
+  const x0 = ChillFlightLogic.getRoadCenterX(z0, 0) + 300;
+  const road = roadDashCourse({x: x0, z: z0, heading: 0}, 300, runsAt);
+  check(
+    "A buggy dash's crate is on the nearest highway, a dash along it",
+    road &&
+      road.dash &&
+      road.kind === 'road' &&
+      road.road.n === 0 &&
+      road.gates.length === 1 &&
+      Math.abs(
+        road.gates[0].x - ChillFlightLogic.getRoadCenterX(road.gates[0].z, 0)
+      ) < 20 &&
+      Math.abs(road.gates[0].z - road.start.z) >
+        courseLength(300, DASH_SECONDS) * 0.8
+  );
+  check(
+    'No highway near: no buggy dash',
+    roadDashCourse({x: 60000, z: -200000, heading: 0}, 300, runsAt) === null
+  );
+  const crate = {x: 0, y: 140, z: 0, heading: 0};
+  check(
+    'A low pass by the crate grabs it',
+    grabsCrate(crate, 'air', {x: -500, y: 150, z: 60}, {x: 500, y: 150, z: 60})
+  );
+  check(
+    'Flying high over the crate does not',
+    !grabsCrate(crate, 'air', {x: -500, y: 300, z: 0}, {x: 500, y: 300, z: 0})
+  );
+  check(
+    'Stopped by the crate grabs it',
+    grabsCrate(crate, 'air', {x: 50, y: 100, z: 0}, {x: 50, y: 100, z: 0})
+  );
+  check(
+    'Driving by within reach of the crate grabs it (any height)',
+    grabsCrate(
+      crate,
+      'road',
+      {x: -100, y: 0, z: DASH_GRAB.road - 5},
+      {x: 100, y: 0, z: DASH_GRAB.road - 5}
+    ) &&
+      !grabsCrate(
+        crate,
+        'road',
+        {x: -100, y: 0, z: DASH_GRAB.road + 5},
+        {x: 100, y: 0, z: DASH_GRAB.road + 5}
+      )
+  );
+  check(
+    'Nobody got it: the closest goes, paused players left out',
+    closestToCrate(crate, 'air', [
+      {id: 'a', x: 900, y: 140, z: 0},
+      {id: 'b', x: 400, y: 140, z: 0},
+      {id: 'c', x: 10, y: 140, z: 0, paused: true},
+    ]) === 'b'
+  );
+  check(
+    'Equally close: the lowest id goes',
+    closestToCrate(crate, 'air', [
+      {id: 'b', x: 400, y: 140, z: 0},
+      {id: 'a', x: -400, y: 140, z: 0},
+    ]) === 'a'
+  );
+  const sent = readCourse(
+    JSON.parse(
+      JSON.stringify(
+        packCourse(
+          dashCourse({x: 0, z: 0, heading: 1}, 280, 3, elevationAt, 40)
+        )
+      )
+    )
+  );
+  check(
+    'A dash course comes back a dash',
+    !!sent?.dash && sent.gates.length === 1
+  );
+  const full = readCourse(
+    JSON.parse(
+      JSON.stringify(
+        packCourse(
+          planeCourse({x: 0, z: 0, heading: 1}, 280, 3, elevationAt, 40)
+        )
+      )
+    )
+  );
+  check('A ring course is not a dash', full && !full.dash);
 }
 
 if (failed) process.exit(1);

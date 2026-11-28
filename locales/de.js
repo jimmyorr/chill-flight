@@ -1122,4 +1122,11 @@ export default {
   west: 'westlich',
   northwest: 'nordwestlich',
   Flare: 'Leuchtfackel',
+  'First to the crate goes on the run': 'Wer zuerst bei der Kiste ist, flieht',
+  '{name} started a pursuit': '{name} hat eine Verfolgung gestartet',
+  Crate: 'Kiste',
+  "You got the crate! You're on the run":
+    'Du hast die Kiste! Du bist auf der Flucht',
+  '{name} got the crate and is on the run':
+    '{name} hat die Kiste und ist auf der Flucht',
 };
