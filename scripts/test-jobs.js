@@ -190,6 +190,44 @@ check(
       onJob.progress.job?.id === busy.job.id,
     JSON.stringify([first.dialog, again.dialog, onJob.dialog])
   );
+  // Talk about finds (discoveries.js) comes only after a hello or thanks:
+  // never with an intro or a job offer
+  const talk = () => ['rumour'];
+  const tFirst = land(
+    newProgress(),
+    'Coral Field',
+    () => 0,
+    people,
+    null,
+    null,
+    talk
+  );
+  const tAgain = land(
+    tFirst.progress,
+    'Coral Field',
+    () => 0,
+    people,
+    null,
+    null,
+    talk
+  );
+  const tOffer = land(
+    newProgress(),
+    'Meadow Field',
+    () => 0,
+    people,
+    null,
+    null,
+    talk
+  );
+  check(
+    'talk of finds waits for a hello, never with an intro or a job offer',
+    !tFirst.dialog.includes('rumour') &&
+      tAgain.dialog.at(-1) === 'rumour' &&
+      !!tOffer.offer &&
+      !tOffer.dialog.includes('rumour'),
+    JSON.stringify([tFirst.dialog, tAgain.dialog, tOffer.dialog])
+  );
 }
 
 // Bo wears an apron for the pie job: offering it and thanking you, not

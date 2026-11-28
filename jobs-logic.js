@@ -169,14 +169,19 @@ function asker(progress, field, people, rng) {
 
 // Someone at field with no jobs to offer says hello (their intro the first
 // time), and that's them met. null when there's nobody like that there.
-function greet(progress, field, people, rng) {
+// talk: as for land, after a hello (not an intro: meeting them is enough).
+function greet(progress, field, people, rng, talk = null) {
   const person = people.find((p) => p.airport === field && !p.jobs?.length);
   if (!person) return null;
-  const greeting = progress.met[person.name] ? person.hello : person.intro;
+  const met = !!progress.met[person.name];
+  const greeting = met ? person.hello : person.intro;
   return {
     progress: {...progress, met: {...progress.met, [person.name]: true}},
     person,
-    dialog: say(person, greeting, progress, null, rng),
+    dialog: [
+      ...say(person, greeting, progress, null, rng),
+      ...((met && talk?.(person)) || []),
+    ],
     offer: null,
     outfit: null,
     toast: null,
@@ -193,8 +198,10 @@ function greet(progress, field, people, rng) {
 // null for either), or null if there's none; without it, no retrieval job
 // is offered.
 // talk(person): more for whoever's talking to say (their lines, already
-// in the player's language), after their hello or their thanks: what they
-// say about finds (discoveries.js). Without it, nothing more.
+// in the player's language): what they say about finds (discoveries.js).
+// Only after their thanks for a job, or a plain hello from someone with no
+// jobs, so it's never mixed in with meeting them or a job offer. Without
+// it, nothing more.
 export function land(
   progress,
   field,
@@ -216,7 +223,7 @@ export function land(
   // No job on: someone here offers one
   if (!progress.job) {
     const person = asker(progress, field, people, rng);
-    if (!person) return greet(progress, field, people, rng) || none;
+    if (!person) return greet(progress, field, people, rng, talk) || none;
     const open = person.jobs.filter((j) =>
       j.kind === 'retrieval' ? !!findSpot : places(j, field, sights).length
     );
@@ -246,7 +253,6 @@ export function land(
       person,
       dialog: [
         ...say(person, greeting, progress, to, rng),
-        ...(talk?.(person) || []),
         ...say(person, job.offer, progress, to, rng),
       ],
       offer: spot
@@ -258,7 +264,7 @@ export function land(
   }
 
   if (field !== destination(progress, people)) {
-    return greet(progress, field, people, rng) || none;
+    return greet(progress, field, people, rng, talk) || none;
   }
   const {job} = progress;
   const person = personNamed(job.person, people);

@@ -187,7 +187,7 @@ const rumour = r.log.rumour;
 check('landing with no rumour on hears one', !!rumour && r.lines.length > 0);
 check(
   'the first rumour comes with the map tip',
-  r.lines.at(-1).text === RUMOUR_TIP && r.log.tipped
+  r.tip === true && r.log.tipped && !r.lines.some((l) => l.text === RUMOUR_TIP)
 );
 const target = rumour && sites[rumour.site];
 check(
@@ -229,9 +229,7 @@ check(
 const again = talk(r.log, sites, ray, home, rng);
 check(
   'then the next rumour, without the tip',
-  !!again.log.rumour &&
-    again.log.rumour.site !== target.i &&
-    !again.lines.some((l) => l.text === RUMOUR_TIP)
+  !!again.log.rumour && again.log.rumour.site !== target.i && !again.tip
 );
 const own = {
   ...ray,

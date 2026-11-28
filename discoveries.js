@@ -25,8 +25,10 @@ import {t} from './i18n.js';
 import {FIND_KINDS} from './finds.js';
 import {buildFindModel} from './find-models.js';
 import {fill} from './jobs-logic.js';
+import {isDialogOpen} from './dialog.js';
 import {
   EXPLORE,
+  RUMOUR_TIP,
   discover,
   findSites,
   isFound,
@@ -136,6 +138,8 @@ function puff(g, delta) {
 
 // --- FINDING ---
 let lookDue = 0;
+// The first rumour's map tip: a toast once they've finished talking
+let tipDue = false;
 
 function found(s) {
   const kind = kindOf(s.kind);
@@ -179,6 +183,14 @@ export function updateDiscoveries(delta) {
     if (g.visible && d < SMOKE_RANGE && !state.isPaused) puff(g, delta);
   }
   if (state.isPaused) return;
+  if (tipDue && !isDialogOpen()) {
+    tipDue = false;
+    Achievements.toast({
+      emoji: '💬',
+      label: t('NEW RUMOR'),
+      title: t(RUMOUR_TIP),
+    });
+  }
   lookDue -= delta;
   if (lookDue > 0) return;
   lookDue = LOOK_EVERY;
@@ -197,6 +209,7 @@ export function talkAbout(person, field) {
   if (!airport) return [];
   const said = talk(findLog, sites, person, airport);
   setLog(said.log);
+  if (said.tip) tipDue = true;
   if (said.lines.length) log.info(`[Finds] ${person.name} talked about finds`);
   return said.lines.map(({text, words}) =>
     fill(t(text), {

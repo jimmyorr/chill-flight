@@ -361,8 +361,9 @@ export function talk(
   const dir = directionOf(x - airport.x, z - airport.z);
   const said = person.rumours?.[s.kind] || kind?.rumours;
   const out = lines(said, rng).map((text) => ({text, words: {dir}}));
-  if (!log.tipped) out.push({text: RUMOUR_TIP, words: {}});
   return {
+    // The first rumour ever: show RUMOUR_TIP (a toast, not a line)
+    tip: !log.tipped,
     log: {
       ...log,
       tipped: true,
