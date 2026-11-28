@@ -5,12 +5,10 @@
 // find with how many you've ever found. discoveries.js keeps the logbook,
 // charting.js the chart.
 import {EXPLORE, FIND_KINDS, findLog, sites} from './discoveries.js';
-import {chartedKm2} from './charting.js';
+import {chartedPercent} from './charting.js';
 import {isFound, kindOf} from './finds-logic.js';
 import {hooks} from './hooks.js';
-import {IMPERIAL, t} from './i18n.js';
-
-const KM2_TO_MI2 = 0.386102;
+import {t} from './i18n.js';
 
 const overlay = document.getElementById('people-overlay');
 const openBtn = document.getElementById('people-btn');
@@ -23,10 +21,7 @@ let panel = null;
 let showing = 'people';
 
 function chartedText() {
-  const km2 = chartedKm2();
-  return IMPERIAL
-    ? t('{n} sq mi charted', {n: Math.round(km2 * KM2_TO_MI2)})
-    : t('{n} km² charted', {n: km2});
+  return t('{n}% charted', {n: chartedPercent()});
 }
 
 function card(emoji, name, hint, unlocked) {

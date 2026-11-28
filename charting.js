@@ -23,11 +23,15 @@ const N = 1280;
 const MIN = -(N * CELL) / 2;
 // Round where you start, charted as the game begins (world units)
 const START_CHART = 2500;
-// The swath charted round you: REACH_MIN low down, growing with height
-// above the ground, up to REACH_MAX
-const REACH_MIN = 400;
-const REACH_PER_HEIGHT = 0.9;
-const REACH_MAX = 2200;
+// The swath charted round you (its radius): REACH_MIN low down, growing
+// with height above the ground, up to REACH_MAX, so a flight across the
+// world charts a broad band
+const REACH_MIN = 2500;
+const REACH_PER_HEIGHT = 4;
+const REACH_MAX = 8000;
+// The world there is to chart, for the share charted: the box round the
+// airports, WORLD_MARGIN past the outermost each way (the rest is open sea)
+const WORLD_MARGIN = 15000;
 // Seconds between charting where you are
 const CHART_EVERY = 0.5;
 // The trail: a point every TRAIL_EVERY seconds once you've moved
@@ -39,11 +43,23 @@ const TRAIL_BREAK = 3000;
 const TRAIL_MAX = 3000;
 // Seconds between saves while something's changed
 const SAVE_EVERY = 15;
-// Square km in a cell
-export const CELL_KM2 = (CELL / 1000) ** 2;
 
 const charted = new Uint8Array(N * N);
-let chartedCount = 0;
+// The world's box, in cells, and how many of its cells are charted
+const box = (() => {
+  const xs = ChillFlightLogic.AIRPORTS.map((a) => a.x);
+  const zs = ChillFlightLogic.AIRPORTS.map((a) => a.z);
+  const cell = (v) =>
+    Math.max(0, Math.min(N - 1, Math.floor((v - MIN) / CELL)));
+  return {
+    c0: cell(Math.min(...xs) - WORLD_MARGIN),
+    c1: cell(Math.max(...xs) + WORLD_MARGIN),
+    r0: cell(Math.min(...zs) - WORLD_MARGIN),
+    r1: cell(Math.max(...zs) + WORLD_MARGIN),
+  };
+})();
+const boxCells = (box.c1 - box.c0 + 1) * (box.r1 - box.r0 + 1);
+let boxCharted = 0;
 // The trail: [x, z, x, z, ...], with null, null at a break
 let trail = [];
 const seed = ChillFlightLogic.WORLD_SEED;
@@ -113,7 +129,11 @@ function makeFog() {
 function mark(i) {
   if (charted[i]) return false;
   charted[i] = 1;
-  chartedCount++;
+  const col = i % N;
+  const row = (i - col) / N;
+  if (col >= box.c0 && col <= box.c1 && row >= box.r0 && row <= box.r1) {
+    boxCharted++;
+  }
   if (fogImage) fogImage.data[i * 4 + 3] = 0;
   return true;
 }
@@ -262,9 +282,12 @@ export function isCharted(x, z) {
   return charted[row * N + col] === 1;
 }
 
-// How much of today's world you've charted (square km)
-export function chartedKm2() {
-  return Math.round(chartedCount * CELL_KM2);
+// How much of today's world (its box) you've charted, in percent
+export function chartedPercent() {
+  if (!boxCharted) return 0;
+  // Never 0% once you've charted something, nor 100% till it's all done
+  const pct = Math.round((boxCharted / boxCells) * 100);
+  return Math.max(1, Math.min(boxCharted < boxCells ? 99 : 100, pct));
 }
 
 /**
