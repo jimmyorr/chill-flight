@@ -25,6 +25,7 @@ import {playChime} from './sfx-events.js';
 import {notificationHaptic} from './haptics.js';
 import {hooks} from './hooks.js';
 import {PEOPLE} from './people.js';
+import {talkAbout} from './discoveries.js';
 import {AIRPORT_COLOR, LANDMARKS} from './landmarks.js';
 import {
   accept,
@@ -249,7 +250,8 @@ function landedAt(a) {
     Math.random,
     PEOPLE,
     SIGHT_NAMES,
-    findSpot
+    findSpot,
+    (person) => talkAbout(person, a.name)
   );
   if (result.offer && state.isVRPresenting) {
     visiting = null;
