@@ -199,6 +199,7 @@ function calm() {
     document.hidden ||
     state.isIntroTransitionActive ||
     state.isFreeCamera ||
+    state.photoMode ||
     state.isCrashed ||
     state.autopilotEnabled ||
     state.scriptedFlight ||
@@ -247,6 +248,8 @@ setInterval(() => {
     return;
   }
   if (current?.practice && state.isPaused) stopHint();
+  // Photo mode (photo-mode.js) puts any hint away
+  if (current && state.photoMode) stopHint();
   // Calm has to be unbroken: a pause (to switch vehicle, say) starts it over
   if (state.isPaused || document.hidden) {
     calmSeconds = 0;
@@ -311,6 +314,7 @@ function stoppedCalmly() {
     !document.hidden &&
     !state.isIntroTransitionActive &&
     !state.isFreeCamera &&
+    !state.photoMode &&
     !state.isCrashed &&
     !state.autopilotEnabled &&
     !state.scriptedFlight &&
