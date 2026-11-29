@@ -20,6 +20,7 @@ import {playShutter} from './sfx-events.js';
 import {uiImpactHaptic} from './haptics.js';
 import {collapseQuickMenu} from './game-ui.js';
 import {EXPLORE, photoTargets, photographed} from './discoveries.js';
+import {addPhoto} from './photo-album.js';
 import {FOV, MAX_DISTANCE, bestShot, stepCamera} from './photo-logic.js';
 
 // How far a stick's knob travels (pixels) for full deflection
@@ -30,6 +31,8 @@ const DRAG_TURN = 0.004;
 const ZOOM_RATE = 30;
 // The photo kept for the Logbook: this wide (pixels), as a JPEG
 const THUMB_WIDTH = 360;
+// The album's copy (photo-album.js): bigger, to look at on its own
+const ALBUM_WIDTH = 640;
 const THUMB_QUALITY = 0.72;
 
 let active = false;
@@ -92,6 +95,7 @@ function label() {
 }
 
 let hintTimer = 0;
+let toldLeash = false;
 function say(text, ms = 2600) {
   hint.textContent = text;
   hint.classList.add('show');
@@ -308,6 +312,7 @@ export function enter() {
   savedFov = camera.fov;
   fov = Math.max(FOV.MIN, Math.min(FOV.MAX, camera.fov));
   held.clear();
+  toldLeash = false;
   document.body.classList.add('photo-mode');
   root.hidden = false;
   say(t('Find something worth a photo'));
@@ -390,6 +395,11 @@ hooks.photoCamera = (delta) => {
     planeGroup.position,
     ground
   );
+  // At the end of the leash, say so (once each time in photo mode) so it isn't a wall
+  if (cam.leashed && !toldLeash) {
+    toldLeash = true;
+    say(t('The camera stays near your vehicle'));
+  }
   camera.position.set(cam.x, cam.y, cam.z);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(cam.pitch, cam.yaw, 0);
@@ -412,12 +422,12 @@ function takePhoto() {
   shotDue = true;
 }
 
-function thumbnail() {
+function thumbnail(width = THUMB_WIDTH) {
   const src = renderer.domElement;
   if (!src.width || !src.height) return null;
   const c = document.createElement('canvas');
-  c.width = THUMB_WIDTH;
-  c.height = Math.round((THUMB_WIDTH * src.height) / src.width);
+  c.width = Math.min(width, src.width);
+  c.height = Math.round((c.width * src.height) / src.width);
   try {
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', THUMB_QUALITY);
@@ -450,9 +460,13 @@ hooks.afterRender = () => {
   if (!shotDue) return;
   shotDue = false;
   const {best, why} = judgeNow();
+  // Every photo goes in the album; one that shows a find logs it too
+  const kept = addPhoto(thumbnail(ALBUM_WIDTH));
   if (best) {
     photographed(best.site, thumbnail());
   } else if (why) {
     say(WHY[why]());
+  } else if (kept) {
+    say(t('Saved to your Logbook'));
   }
 };

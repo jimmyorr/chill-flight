@@ -126,6 +126,7 @@ import '../jobs-logic.js';
 import '../dialog.js';
 import '../find-models.js';
 import '../discoveries.js';
+import '../photo-album.js';
 import '../charting.js';
 import '../jobs.js';
 import '../people-screen.js';

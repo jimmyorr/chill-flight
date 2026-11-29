@@ -41,8 +41,8 @@ import {
 
 export {EXPLORE};
 const LOG_KEY = 'chill_flight_logbook';
-// Your photos of finds (photo-mode.js): today's, by site, and the latest of
-// each kind, kept across days for the Logbook
+// Your photos of today's finds (photo-mode.js), by site, for the Logbook
+// (photo-album.js keeps every photo)
 const PHOTOS_KEY = 'chill_flight_photos';
 // How big a find is for a photo (world units round its middle), at
 // MODEL_SCALE
@@ -85,18 +85,14 @@ if (EXPLORE && ChillFlightLogic.urlParams?.get('logbook') !== 'reset') {
   findLog = validLog(load(), seed, sites);
 }
 
-let photos = {seed, sites: {}, kinds: {}};
+let photos = {seed, sites: {}};
 function loadPhotos() {
   try {
     const saved = JSON.parse(localStorage.getItem(PHOTOS_KEY));
     if (!saved || typeof saved !== 'object') return;
-    const kinds =
-      saved.kinds && typeof saved.kinds === 'object' ? saved.kinds : {};
-    const today =
-      saved.seed === seed && saved.sites && typeof saved.sites === 'object'
-        ? saved.sites
-        : {};
-    photos = {seed, sites: today, kinds};
+    if (saved.seed !== seed || !saved.sites) return;
+    if (typeof saved.sites !== 'object') return;
+    photos = {seed, sites: saved.sites};
   } catch {
     /* nothing saved, or storage unavailable */
   }
@@ -111,12 +107,9 @@ function savePhotos() {
 if (EXPLORE && ChillFlightLogic.urlParams?.get('logbook') !== 'reset') {
   loadPhotos();
 }
-// Your photo of today's site i, or of a kind (its latest), or null
+// Your photo of today's site i, or null
 export function photoOf(i) {
   return photos.sites[i] || null;
-}
-export function kindPhoto(kind) {
-  return photos.kinds[kind] || null;
 }
 
 function setLog(next) {
@@ -187,7 +180,6 @@ function found(s, photo = null) {
   const kind = kindOf(s.kind);
   if (photo) {
     photos.sites[s.i] = photo;
-    photos.kinds[s.kind] = photo;
     savePhotos();
   }
   const wasRumour = findLog.rumour?.site === s.i;

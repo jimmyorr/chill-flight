@@ -1129,6 +1129,13 @@ export default {
   Rise: 'Вгору',
   Sink: 'Вниз',
   'Find something worth a photo': 'Знайди щось вартісне для фото',
+  Photos: 'Фото',
+  'Open photo': 'Відкрити фото',
+  'Photos you take show up here': 'Тут з’являться твої фото',
+  'Saved to your Logbook': 'Збережено в журналі',
+  Delete: 'Видалити',
+  'The camera stays near your vehicle':
+    'Камера тримається біля твого транспорту',
   'Get closer or zoom in': 'Підійди ближче або наблизь',
   'Too far away': 'Надто далеко',
   'Something is in the way': 'Щось заважає',

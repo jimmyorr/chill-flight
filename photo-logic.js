@@ -7,7 +7,7 @@
 
 // How far the camera may wander from the vehicle (world units, straight
 // line), and how close to the ground (or water) it may go
-export const LEASH = 400;
+export const LEASH = 800;
 export const MIN_CLEARANCE = 1.5;
 // Top speed (units/s) at full stick, and how fast the view turns (radians/s
 // at full stick)
@@ -32,7 +32,8 @@ export const MIN_SIZE = 0.12;
  * move {x: right, y: forward} and look {x: right, y: up}, each -1..1,
  * climb -1..1. Moving is along the ground, the way the camera faces;
  * climbing is straight up. Kept within LEASH of `anchor` {x, y, z} and
- * MIN_CLEARANCE over ground(x, z). Returns the new camera.
+ * MIN_CLEARANCE over ground(x, z). Returns the new camera, with
+ * `leashed` true when the leash stopped it.
  */
 export function stepCamera(cam, input, delta, anchor, ground) {
   const {move = {x: 0, y: 0}, look = {x: 0, y: 0}, climb = 0} = input;
@@ -55,14 +56,15 @@ export function stepCamera(cam, input, delta, anchor, ground) {
   const dy = y - anchor.y;
   const dz = z - anchor.z;
   const d = Math.hypot(dx, dy, dz);
-  if (d > LEASH) {
+  const leashed = d > LEASH;
+  if (leashed) {
     const k = LEASH / d;
     x = anchor.x + dx * k;
     y = anchor.y + dy * k;
     z = anchor.z + dz * k;
   }
   y = Math.max(y, ground(x, z) + MIN_CLEARANCE);
-  return {x, y, z, yaw, pitch};
+  return {x, y, z, yaw, pitch, leashed};
 }
 
 /**

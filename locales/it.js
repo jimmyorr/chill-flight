@@ -1134,6 +1134,13 @@ export default {
   Rise: 'Sali',
   Sink: 'Scendi',
   'Find something worth a photo': 'Trova qualcosa da fotografare',
+  Photos: 'Foto',
+  'Open photo': 'Apri foto',
+  'Photos you take show up here': 'Le tue foto compaiono qui',
+  'Saved to your Logbook': 'Salvata nel diario di bordo',
+  Delete: 'Elimina',
+  'The camera stays near your vehicle':
+    'La fotocamera resta vicino al tuo veicolo',
   'Get closer or zoom in': 'Avvicinati o fai zoom',
   'Too far away': 'Troppo lontano',
   'Something is in the way': "C'è qualcosa in mezzo",

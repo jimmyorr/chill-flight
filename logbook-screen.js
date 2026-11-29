@@ -2,16 +2,11 @@
 // With ?explore=1, the People screen gets a second tab, Logbook: how much
 // of today's world you've found and charted, a card for each of today's
 // finds (found, or "???" still out there), and a card for every kind of
-// find with how many you've ever found. discoveries.js keeps the logbook,
-// charting.js the chart.
-import {
-  EXPLORE,
-  FIND_KINDS,
-  findLog,
-  kindPhoto,
-  photoOf,
-  sites,
-} from './discoveries.js';
+// find with how many you've ever found, and your photos (tap one to see it
+// big, or delete it). discoveries.js keeps the logbook, charting.js the
+// chart, photo-album.js the photos.
+import {EXPLORE, FIND_KINDS, findLog, photoOf, sites} from './discoveries.js';
+import {album, deletePhoto} from './photo-album.js';
 import {chartedPercent} from './charting.js';
 import {isFound, kindOf} from './finds-logic.js';
 import {hooks} from './hooks.js';
@@ -106,14 +101,36 @@ function render() {
           : n
             ? t('Found {n} times', {n})
             : t('Not found yet'),
-        n > 0,
-        kindPhoto(kind.id)
+        n > 0
       )
     );
+  }
+  const shots = document.createElement('div');
+  shots.className = 'logbook-album';
+  for (const p of album) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'logbook-shot';
+    b.setAttribute('aria-label', t('Open photo'));
+    const img = document.createElement('img');
+    img.src = p.url;
+    img.alt = '';
+    img.loading = 'lazy';
+    b.append(img);
+    b.addEventListener('click', () => view(p));
+    shots.append(b);
+  }
+  if (!album.length) {
+    const none = document.createElement('div');
+    none.className = 'achievement-card-hint';
+    none.textContent = t('Photos you take show up here');
+    shots.append(none);
   }
   const everKinds = FIND_KINDS.filter((k) => findLog.kinds[k.id]).length;
   panel.replaceChildren(
     progress,
+    heading(t('Photos')),
+    shots,
     heading(t("Today's finds")),
     today,
     heading(
@@ -124,6 +141,50 @@ function render() {
     ),
     kinds
   );
+}
+
+// One photo, big, over the Logbook
+let viewer = null;
+function view(p) {
+  if (!viewer) {
+    viewer = document.createElement('div');
+    viewer.className = 'photo-viewer';
+    viewer.hidden = true;
+    viewer.innerHTML =
+      '<img alt=""><div class="photo-viewer-bar">' +
+      '<button type="button" class="photo-viewer-delete"></button>' +
+      '<button type="button" class="photo-viewer-close"></button></div>';
+    viewer.addEventListener('click', (e) => {
+      if (e.target === viewer) viewer.hidden = true;
+    });
+    viewer
+      .querySelector('.photo-viewer-close')
+      .addEventListener('click', () => {
+        viewer.hidden = true;
+      });
+    viewer
+      .querySelector('.photo-viewer-delete')
+      .addEventListener('click', () => {
+        viewer.hidden = true;
+        deletePhoto(Number(viewer.dataset.at));
+      });
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && !viewer.hidden) {
+          e.stopPropagation();
+          viewer.hidden = true;
+        }
+      },
+      true
+    );
+    overlay.append(viewer);
+  }
+  viewer.querySelector('.photo-viewer-delete').textContent = t('Delete');
+  viewer.querySelector('.photo-viewer-close').textContent = t('Close');
+  viewer.querySelector('img').src = p.url;
+  viewer.dataset.at = String(p.at);
+  viewer.hidden = false;
 }
 
 function show(which) {

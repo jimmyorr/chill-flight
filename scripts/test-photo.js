@@ -61,6 +61,11 @@ check(
   'kept on the leash',
   close(Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z), LEASH, 1e-3)
 );
+check('says when the leash stopped it', c.leashed === true);
+check(
+  'not leashed close in',
+  stepCamera(start, {move: {x: 0, y: 1}}, 1, anchor, flat).leashed === false
+);
 c = stepCamera({...start, y: 5}, {climb: -1}, 5, anchor, () => 20);
 check('never into the ground', close(c.y, 20 + MIN_CLEARANCE));
 

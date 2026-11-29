@@ -1141,6 +1141,13 @@ export default {
   Rise: 'Steigen',
   Sink: 'Sinken',
   'Find something worth a photo': 'Such dir ein schönes Motiv',
+  Photos: 'Fotos',
+  'Open photo': 'Foto öffnen',
+  'Photos you take show up here': 'Deine Fotos erscheinen hier',
+  'Saved to your Logbook': 'Im Logbuch gespeichert',
+  Delete: 'Löschen',
+  'The camera stays near your vehicle':
+    'Die Kamera bleibt in der Nähe deines Fahrzeugs',
   'Get closer or zoom in': 'Geh näher ran oder zoom rein',
   'Too far away': 'Zu weit weg',
   'Something is in the way': 'Da ist etwas im Weg',

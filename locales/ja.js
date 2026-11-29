@@ -1113,6 +1113,13 @@ export default {
   Rise: '上昇',
   Sink: '下降',
   'Find something worth a photo': '撮りたいものを探そう',
+  Photos: '写真',
+  'Open photo': '写真を開く',
+  'Photos you take show up here': '撮った写真はここに表示されます',
+  'Saved to your Logbook': 'ログブックに保存しました',
+  Delete: '削除',
+  'The camera stays near your vehicle':
+    'カメラは乗り物の近くまでしか行けません',
   'Get closer or zoom in': 'もっと近づくかズームしよう',
   'Too far away': '遠すぎる',
   'Something is in the way': '何かがじゃまをしている',
