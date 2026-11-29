@@ -34,6 +34,9 @@ const M = {
     flatShading: true,
   }),
   flower: mat(0xe8708a),
+  leaf: mat(0x4f7a3a),
+  soil: mat(0x5e4630),
+  sky: mat(0x5b8fc4),
 };
 
 function box(w, h, d, m, x = 0, y = 0, z = 0) {
@@ -95,59 +98,69 @@ function seaplaneWreck() {
   return g;
 }
 
-// A log cabin with a stone chimney (smoke rises from it), a woodpile and a
-// goat watching you go by
+// A hermit's log cabin, nothing like a village house: walls of round
+// stacked logs, a grass roof with a little pine growing out of it and the
+// goat standing on top, a crooked stone chimney (smoke rises from it), a
+// red door, a fenced vegetable patch, washing on a line and a woodpile
 function hermitCabin() {
   const g = new THREE.Group();
-  g.add(box(12, 6.5, 9, M.log, 0, 3.25, 0));
-  // Log ends at the corners
-  for (const [x, z] of [
-    [-6, -4.5],
-    [6, -4.5],
-    [-6, 4.5],
-    [6, 4.5],
-  ]) {
-    g.add(box(1, 6.6, 1, M.logDark, x, 3.3, z));
+  const W = 12;
+  const D = 9;
+  // A stone footing, and the wall's core behind the logs
+  g.add(box(W + 1, 0.8, D + 1, M.stoneDark, 0, 0.4, 0));
+  g.add(box(W - 0.6, 6, D - 0.6, M.logDark, 0, 3.8, 0));
+  // Round logs, crossing at the corners with their ends sticking out
+  const R = 0.55;
+  for (let row = 0; row < 6; row++) {
+    const y = 1.3 + row * 1.0;
+    const lift = (row % 2) * 0.5;
+    for (const side of [-1, 1]) {
+      const front = cyl(R, R, W + 1.6, row % 3 ? M.log : M.wood, 7);
+      front.rotation.z = Math.PI / 2;
+      front.position.set(0, y + lift, side * (D / 2));
+      g.add(front);
+      const end = cyl(R, R, D + 1.6, row % 3 ? M.wood : M.log, 7);
+      end.rotation.x = Math.PI / 2;
+      end.position.set(side * (W / 2), y + 0.5 - lift, 0);
+      g.add(end);
+    }
   }
-  // A pitched roof: two slabs meeting along the ridge
+  // A thick grass roof, sagging a little, with tufts
   for (const side of [-1, 1]) {
-    const slab = box(13.5, 0.6, 6.4, M.roof, 0, 8.4, side * 2.55);
-    slab.rotation.x = side * 0.62;
+    const slab = box(W + 2.4, 1, 6.6, M.moss, 0, 9.1, side * 2.6);
+    slab.rotation.x = side * 0.58;
     g.add(slab);
+    for (const [x, z] of [
+      [-4, 1.6],
+      [1.5, 3.2],
+      [4.5, 1.2],
+    ]) {
+      const tuft = cyl(0, 0.6, 1, M.leaf, 5);
+      tuft.position.set(x, 9.6 + (3.6 - z) * 0.62, side * z);
+      g.add(tuft);
+    }
   }
-  // Gable ends
-  const gable = new THREE.Shape();
-  gable.moveTo(-6, 0);
-  gable.lineTo(6, 0);
-  gable.lineTo(0, 3.6);
-  gable.closePath();
-  const gableGeo = new THREE.ShapeGeometry(gable);
-  for (const z of [4.51, -4.51]) {
-    const end = new THREE.Mesh(gableGeo, M.log);
-    end.position.set(0, 6.5, z);
-    if (z < 0) end.rotation.y = Math.PI;
-    g.add(end);
+  // A little pine growing out of the roof
+  const trunk = cyl(0.2, 0.25, 1.4, M.logDark, 5);
+  trunk.position.set(-3.6, 10.6, 1.4);
+  g.add(trunk);
+  for (const [r, y] of [
+    [1.4, 11.6],
+    [1, 12.6],
+  ]) {
+    const cone = cyl(0, r, 1.6, M.leaf, 6);
+    cone.position.set(-3.6, y, 1.4);
+    g.add(cone);
   }
-  g.add(box(2, 4, 0.3, M.plank, -2.5, 2, 4.6));
-  g.add(box(2, 1.6, 0.3, M.glass, 2.6, 3.6, 4.6));
-  // The chimney
-  g.add(box(1.8, 9, 1.8, M.stone, 4.5, 6.5, -1.5));
-  g.userData.smoke = [{x: 4.5, y: 11.2, z: -1.5, kind: 'smoke'}];
-  // Woodpile
-  for (let i = 0; i < 3; i++) {
-    const pile = cyl(0.5, 0.5, 4, M.wood, 6);
-    pile.rotation.x = Math.PI / 2;
-    pile.position.set(-8 - (i % 2) * 0.9, 0.5 + Math.floor(i / 2) * 0.9, 1);
-    g.add(pile);
-  }
-  // The goat
+  // The goat, up on the ridge
   const goat = new THREE.Group();
-  goat.position.set(-4, 0, 9);
-  goat.rotation.y = 0.7;
+  goat.position.set(2, 10.9, 0);
+  goat.rotation.y = 0.35;
   goat.add(box(1.2, 1.1, 2.4, M.goat, 0, 1.6, 0));
   goat.add(box(0.8, 0.9, 1, M.goat, 0, 2.4, 1.5));
   goat.add(box(0.2, 0.6, 0.2, M.goatDark, -0.25, 3.1, 1.3));
   goat.add(box(0.2, 0.6, 0.2, M.goatDark, 0.25, 3.1, 1.3));
+  goat.add(box(0.3, 0.5, 0.3, M.goat, 0, 1.7, 2.1));
   for (const [x, z] of [
     [-0.4, -0.9],
     [0.4, -0.9],
@@ -157,6 +170,73 @@ function hermitCabin() {
     goat.add(box(0.3, 1.1, 0.3, M.goatDark, x, 0.55, z));
   }
   g.add(goat);
+  // A crooked stone chimney up the east end
+  const chimney = new THREE.Group();
+  chimney.position.set(W / 2 + 0.9, 0, -1.5);
+  chimney.rotation.z = -0.06;
+  for (let i = 0; i < 6; i++) {
+    const w = 2.4 - i * 0.18;
+    const stones = box(w, 2, w, i % 2 ? M.stone : M.stoneDark);
+    stones.position.set(((i * 5) % 3) * 0.12 - 0.12, 1 + i * 2, 0);
+    stones.rotation.y = i * 0.25;
+    chimney.add(stones);
+  }
+  g.add(chimney);
+  g.userData.smoke = [{x: W / 2 + 0.2, y: 12.4, z: -1.5, kind: 'smoke'}];
+  // A red door and a round window
+  g.add(box(2.2, 4, 0.3, M.hullRed, -2.6, 2.8, D / 2 + 0.6));
+  const porthole = cyl(0.9, 0.9, 0.3, M.glass, 8);
+  porthole.rotation.x = Math.PI / 2;
+  porthole.position.set(2.6, 4.2, D / 2 + 0.65);
+  g.add(porthole);
+  // The vegetable patch, fenced
+  const patch = new THREE.Group();
+  patch.position.set(-1, 0, D / 2 + 7);
+  patch.add(box(10, 0.3, 6, M.soil, 0, 0.15, 0));
+  for (let i = 0; i < 4; i++) {
+    patch.add(box(8.4, 0.7, 0.7, M.leaf, 0, 0.6, -2.1 + i * 1.4));
+  }
+  for (const [x, z, w, d] of [
+    [0, -3.2, 10.4, 0.2],
+    [0, 3.2, 10.4, 0.2],
+    [-5.2, 0, 0.2, 6.4],
+    [5.2, 0, 0.2, 6.4],
+  ]) {
+    patch.add(box(w, 0.2, d, M.plank, x, 1.2, z));
+  }
+  for (const x of [-5.2, 0, 5.2]) {
+    for (const z of [-3.2, 3.2]) {
+      patch.add(box(0.35, 1.6, 0.35, M.plank, x, 0.8, z));
+    }
+  }
+  g.add(patch);
+  // Washing on a line
+  for (const x of [-12, -4]) {
+    g.add(box(0.3, 4.5, 0.3, M.plank, x, 2.25, -D / 2 - 4));
+  }
+  g.add(box(8, 0.08, 0.08, M.goatDark, -8, 4.2, -D / 2 - 4));
+  for (const [x, m, h] of [
+    [-10.6, M.hullRed, 2],
+    [-8.8, M.goat, 1.6],
+    [-6.9, M.sky, 2.2],
+    [-5.3, M.flower, 1.4],
+  ]) {
+    g.add(box(1.3, h, 0.15, m, x, 4.15 - h / 2, -D / 2 - 4));
+  }
+  // The woodpile against the west wall, and a chopping block
+  for (let i = 0; i < 7; i++) {
+    const log = cyl(0.5, 0.5, 4, M.wood, 6);
+    log.rotation.x = Math.PI / 2;
+    log.position.set(
+      -W / 2 - 1.2 - (i % 3) * 1,
+      0.5 + Math.floor(i / 3) * 0.9,
+      1.5
+    );
+    g.add(log);
+  }
+  const block = cyl(0.8, 0.9, 1.2, M.logDark, 7);
+  block.position.set(-W / 2 - 3, 0.6, 5);
+  g.add(block);
   return g;
 }
 
