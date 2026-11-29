@@ -2,10 +2,9 @@
 // The map fills in as you fly (with ?explore=1): land you haven't seen
 // today is hidden under cloud on the full map, and flying (or driving) over it
 // charts a swath round you, wider the higher you are, so the blank parts
-// invite you to go and look. Your route today draws on the map as a trail.
-// Warping charts only where you arrive; the land skipped stays blank, and
-// the trail breaks there. Both are kept for the day (each day's world
-// starts uncharted, round where you start aside). minimap.js draws them
+// invite you to go and look. Warping charts only where you arrive; the
+// land skipped stays blank. The chart is kept for the day (each day's world
+// starts uncharted, round where you start aside). minimap.js draws it
 // (drawCharting) under the pins: uncharted land is hidden under cloud,
 // with only the airports' pins showing through (isCharted).
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -34,13 +33,6 @@ const REACH_MAX = 8000;
 const WORLD_MARGIN = 15000;
 // Seconds between charting where you are
 const CHART_EVERY = 0.5;
-// The trail: a point every TRAIL_EVERY seconds once you've moved
-// TRAIL_STEP, broken where you jump more than TRAIL_BREAK (a warp, a
-// respawn), at most TRAIL_MAX points (the oldest go first)
-const TRAIL_EVERY = 2;
-const TRAIL_STEP = 120;
-const TRAIL_BREAK = 3000;
-const TRAIL_MAX = 3000;
 // Seconds between saves while something's changed
 const SAVE_EVERY = 15;
 
@@ -60,8 +52,6 @@ const box = (() => {
 })();
 const boxCells = (box.c1 - box.c0 + 1) * (box.r1 - box.r0 + 1);
 let boxCharted = 0;
-// The trail: [x, z, x, z, ...], with null, null at a break
-let trail = [];
 const seed = ChillFlightLogic.WORLD_SEED;
 
 // The fog drawn over the map: an N x N mask, solid where uncharted and
@@ -193,10 +183,7 @@ function save() {
   changed = false;
   saveDue = SAVE_EVERY;
   try {
-    localStorage.setItem(
-      CHART_KEY,
-      JSON.stringify({seed, runs: encode(), trail})
-    );
+    localStorage.setItem(CHART_KEY, JSON.stringify({seed, runs: encode()}));
   } catch {
     /* storage unavailable or full: it lasts this visit */
   }
@@ -212,9 +199,6 @@ function load() {
   // Another day's world starts over
   if (!saved || saved.seed !== seed) return;
   decode(saved.runs);
-  if (Array.isArray(saved.trail) && saved.trail.length % 2 === 0) {
-    trail = saved.trail.filter((v) => v === null || Number.isFinite(v));
-  }
 }
 
 if (EXPLORE) {
@@ -228,23 +212,7 @@ if (EXPLORE) {
 
 // --- FLYING ---
 let chartDue = 0;
-let trailDue = 0;
 let started = false;
-
-function addTrailPoint(x, z) {
-  const n = trail.length;
-  const lastX = trail[n - 2];
-  const lastZ = trail[n - 1];
-  if (n && lastX !== null) {
-    const d = Math.hypot(x - lastX, z - lastZ);
-    if (d < TRAIL_STEP) return;
-    if (d > TRAIL_BREAK) trail.push(null, null);
-  }
-  trail.push(Math.round(x), Math.round(z));
-  if (trail.length > TRAIL_MAX * 2)
-    trail.splice(0, trail.length - TRAIL_MAX * 2);
-  changed = true;
-}
 
 export function updateCharting(delta) {
   if (!EXPLORE || !planeGroup || state.isPaused) return;
@@ -263,11 +231,6 @@ export function updateCharting(delta) {
       REACH_MIN + Math.max(0, y - ground) * REACH_PER_HEIGHT
     );
     if (reveal(x, z, reach)) changed = true;
-  }
-  trailDue -= delta;
-  if (trailDue <= 0) {
-    trailDue = TRAIL_EVERY;
-    addTrailPoint(x, z);
   }
   saveDue -= delta;
   if (changed && saveDue <= 0) save();
@@ -291,7 +254,7 @@ export function chartedPercent() {
 }
 
 /**
- * Draws the fog over uncharted land and today's trail onto the map's
+ * Draws the fog over uncharted land onto the map's
  * canvas (ctx), whose view starts at world (vMinX, vMinZ) with upp world
  * units a pixel, screenW x screenH pixels.
  */
@@ -342,44 +305,4 @@ export function drawCharting(ctx, vMinX, vMinZ, upp, screenW, screenH, ui = 1) {
   lc.fillRect(0, 0, screenW, screenH);
   lc.restore();
   ctx.drawImage(layer, 0, 0);
-
-  // Today's trail
-  if (trail.length < 4) return;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 224, 130, 0.8)';
-  ctx.lineWidth = 2 * ui;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-  ctx.shadowBlur = 3;
-  ctx.beginPath();
-  let pen = false;
-  for (let i = 0; i < trail.length; i += 2) {
-    if (trail[i] === null) {
-      pen = false;
-      continue;
-    }
-    const px = (trail[i] - vMinX) / upp;
-    const pz = (trail[i + 1] - vMinZ) / upp;
-    if (pen) ctx.lineTo(px, pz);
-    else ctx.moveTo(px, pz);
-    pen = true;
-  }
-  // On to where you are now (unless you've just warped)
-  const n = trail.length;
-  if (
-    pen &&
-    planeGroup &&
-    Math.hypot(
-      planeGroup.position.x - trail[n - 2],
-      planeGroup.position.z - trail[n - 1]
-    ) < TRAIL_BREAK
-  ) {
-    ctx.lineTo(
-      (planeGroup.position.x - vMinX) / upp,
-      (planeGroup.position.z - vMinZ) / upp
-    );
-  }
-  ctx.stroke();
-  ctx.restore();
 }
