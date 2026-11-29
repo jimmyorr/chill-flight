@@ -121,26 +121,7 @@ export const Achievements = (function () {
       emoji: '🎆',
       hint: 'Fly through a night fireworks show',
     },
-    // 5. Buggy
-    {
-      id: 'bunny_hop',
-      title: 'Bunny hop',
-      emoji: '🐇',
-      hint: 'Hop the rally car',
-    },
-    {
-      id: 'tokyo_drift',
-      title: 'Tokyo drift',
-      emoji: '🏎️',
-      hint: 'Hold a power slide',
-    },
-    {
-      id: 'walk_on_water',
-      title: 'Amphibious',
-      emoji: '🛥️',
-      hint: 'Drive out over water',
-    },
-    // 6. People and friends
+    // 5. People and friends
     {
       id: 'odd_jobs',
       title: 'Odd jobs',
@@ -159,7 +140,7 @@ export const Achievements = (function () {
       emoji: '🤝',
       hint: 'Fly with friends or bots',
     },
-    // 7. The long haul
+    // 6. The long haul
     {
       id: 'frequent_flyer',
       title: 'Frequent flyer',
