@@ -1,5 +1,5 @@
 // --- LOGBOOK SCREEN ---
-// With ?explore=1, the People screen gets a second tab, Logbook: how much
+// With ?explore=1, the Journal (journal-screen.js) gets a Logbook tab: how much
 // of today's world you've found and charted, a card for each of today's
 // finds (found, or "???" still out there), and a card for every kind of
 // find with how many you've ever found, and your photos (tap one to see it
@@ -9,18 +9,10 @@ import {EXPLORE, FIND_KINDS, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
 import {chartedPercent} from './charting.js';
 import {isFound, kindOf} from './finds-logic.js';
-import {hooks} from './hooks.js';
 import {t} from './i18n.js';
 
-const overlay = document.getElementById('people-overlay');
-const openBtn = document.getElementById('people-btn');
-const title = document.getElementById('people-dialog-title');
-const peopleProgress = document.getElementById('people-progress');
-const peopleGrid = document.getElementById('people-grid');
-
-let tabs = null;
-let panel = null;
-let showing = 'people';
+const overlay = document.getElementById('achievements-overlay');
+const panel = document.querySelector('.journal-panel[data-panel="logbook"]');
 
 function chartedText() {
   return t('{n}% charted', {n: chartedPercent()});
@@ -58,8 +50,8 @@ function heading(text) {
   return el;
 }
 
-function render() {
-  if (!panel) return;
+export function renderLogbook() {
+  if (!EXPLORE || !panel) return;
   const progress = document.createElement('div');
   progress.className = 'achievements-progress';
   progress.textContent = t('Today: {n} of {total} found · {charted}', {
@@ -185,49 +177,4 @@ function view(p) {
   viewer.querySelector('img').src = p.url;
   viewer.dataset.at = String(p.at);
   viewer.hidden = false;
-}
-
-function show(which) {
-  showing = which;
-  const logbook = which === 'logbook';
-  for (const b of tabs.querySelectorAll('.pause-tab')) {
-    const on = b.dataset.tab === which;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', String(on));
-  }
-  if (peopleProgress) peopleProgress.hidden = logbook;
-  if (peopleGrid) peopleGrid.hidden = logbook;
-  panel.hidden = !logbook;
-  if (logbook) render();
-}
-
-function tab(which, label) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'pause-tab';
-  b.dataset.tab = which;
-  b.setAttribute('role', 'tab');
-  b.textContent = label;
-  b.addEventListener('click', () => show(which));
-  return b;
-}
-
-if (EXPLORE && overlay && peopleGrid) {
-  tabs = document.createElement('div');
-  tabs.className = 'pause-tabs logbook-tabs';
-  tabs.setAttribute('role', 'tablist');
-  tabs.append(tab('people', t('People')), tab('logbook', t('Logbook')));
-  // The tabs stand in for the title
-  if (title) {
-    title.hidden = true;
-    title.after(tabs);
-  }
-  panel = document.createElement('div');
-  panel.className = 'logbook-panel';
-  panel.hidden = true;
-  peopleGrid.after(panel);
-  openBtn?.addEventListener('click', () => show(showing));
-  hooks.onFindLog = () => {
-    if (!panel.hidden) render();
-  };
 }

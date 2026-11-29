@@ -65,7 +65,6 @@ export function togglePause() {
     // Also close any sub-overlay if it was open
     for (const id of [
       'achievements-overlay',
-      'people-overlay',
       'help-overlay',
       'language-overlay',
     ]) {

@@ -1120,6 +1120,7 @@ export default {
   "Today's finds": 'Trouvailles du jour',
   'Kinds found: {n} of {total}': 'Types trouvés : {n} sur {total}',
   Logbook: 'Carnet de bord',
+  Journal: 'Journal',
   'Beached seaplane': 'Hydravion échoué',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     "Ses flotteurs sont pleins de sable, et quelqu'un a planté des fleurs dans le cockpit.",

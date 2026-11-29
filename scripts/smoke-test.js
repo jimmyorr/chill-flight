@@ -868,12 +868,20 @@ async function exerciseControls(page, tag, onDebugEnabled) {
     false,
     'close achievements'
   );
-  await clickAndCheck('#people-btn', '#people-overlay', true, 'open people');
+  // The Journal's People tab
+  await page.click('#achievements-btn');
+  await wait(200);
   await clickAndCheck(
-    '#people-close-btn',
-    '#people-overlay',
+    '#journal-tabs [data-tab="people"]',
+    '#people-grid',
+    true,
+    'show the People tab'
+  );
+  await clickAndCheck(
+    '#achievements-close-btn',
+    '#achievements-overlay',
     false,
-    'close people'
+    'close the Journal'
   );
   // Together -> Fly with bots supports choosing 1..3 bots and changing mid-flight
   await page.click('#fly-tab');

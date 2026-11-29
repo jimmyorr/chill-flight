@@ -1916,7 +1916,6 @@ if (renderer && renderer.xr) {
       for (const id of [
         'pause-overlay',
         'achievements-overlay',
-        'people-overlay',
         'help-overlay',
         'language-overlay',
       ]) {

@@ -363,7 +363,6 @@ textarea {
    dark) */
 body:has(
     #achievements-overlay[style*='flex'],
-    #people-overlay[style*='flex'],
     #help-overlay[style*='flex'],
     #language-overlay[style*='flex']
   )
@@ -374,7 +373,6 @@ body:has(
 }
 body:has(
     #achievements-overlay[style*='flex'],
-    #people-overlay[style*='flex'],
     #help-overlay[style*='flex'],
     #language-overlay[style*='flex']
   )
@@ -385,7 +383,6 @@ body:has(
 }
 body:has(
     #achievements-overlay[style*='flex'],
-    #people-overlay[style*='flex'],
     #help-overlay[style*='flex'],
     #language-overlay[style*='flex']
   )
@@ -2757,7 +2754,6 @@ input[type='number'].customization-input {
    ============================================================ */
 
 #achievements-overlay,
-#people-overlay,
 #help-overlay,
 #language-overlay {
   position: fixed;
@@ -2957,13 +2953,12 @@ input[type='number'].customization-input {
 }
 
 /* The Logbook tab on the People screen (logbook-screen.js, ?explore=1) */
-.logbook-tabs {
+.journal-tabs {
   margin-right: 10px;
-  max-width: 260px;
+  max-width: 340px;
 }
-.logbook-panel {
-  display: flex;
-  flex-direction: column;
+.journal-panel[data-panel='logbook'] {
+  align-items: stretch;
   gap: 10px;
   width: 100%;
 }
@@ -2981,9 +2976,14 @@ input[type='number'].customization-input {
   gap: 10px;
   width: 100%;
 }
-.logbook-panel[hidden],
-#people-overlay #people-grid[hidden],
-#people-overlay #people-progress[hidden] {
+.journal-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+}
+.journal-panel[hidden] {
   display: none;
 }
 
@@ -5572,7 +5572,6 @@ body.ui-hidden > canvas {
   }
 
   #achievements-overlay,
-  #people-overlay,
   #help-overlay,
   #language-overlay {
     justify-content: flex-end;
@@ -5584,7 +5583,7 @@ body.ui-hidden > canvas {
       0 var(--kb-inset, 0px);
   }
 
-  :is(#achievements-overlay, #people-overlay, #help-overlay, #language-overlay)
+  :is(#achievements-overlay, #help-overlay, #language-overlay)
     .achievements-content {
     width: 100%;
     max-width: 100%;

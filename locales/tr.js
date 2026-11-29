@@ -1119,6 +1119,7 @@ export default {
   "Today's finds": 'Bugünün buluntuları',
   'Kinds found: {n} of {total}': 'Bulunan türler: {total} türden {n}',
   Logbook: 'Seyir defteri',
+  Journal: 'Günlük',
   'Beached seaplane': 'Karaya vurmuş deniz uçağı',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Şamandıraları kumla dolu ve biri kokpite çiçek dikmiş.',

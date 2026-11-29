@@ -131,6 +131,7 @@ import '../charting.js';
 import '../jobs.js';
 import '../people-screen.js';
 import '../logbook-screen.js';
+import '../journal-screen.js';
 import '../photo-logic.js';
 import '../photo-mode.js';
 import '../tap-help.js';

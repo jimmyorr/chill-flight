@@ -1082,6 +1082,7 @@ export default {
   "Today's finds": '오늘의 발견',
   'Kinds found: {n} of {total}': '찾은 종류: {total}종 중 {n}종',
   Logbook: '탐험 일지',
+  Journal: '저널',
   'Beached seaplane': '떠밀려 온 수상비행기',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     '플로트에는 모래가 가득하고, 누군가 조종석에 꽃을 심어 놓았어요.',

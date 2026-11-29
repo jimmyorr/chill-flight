@@ -1114,6 +1114,7 @@ export default {
   "Today's finds": 'Dzisiejsze znaleziska',
   'Kinds found: {n} of {total}': 'Znalezione rodzaje: {n} z {total}',
   Logbook: 'Dziennik',
+  Journal: 'Dziennik',
   'Beached seaplane': 'Wyrzucony wodnosamolot',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Pływaki są pełne piasku, a ktoś posadził kwiaty w kokpicie.',

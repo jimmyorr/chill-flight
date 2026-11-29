@@ -46,7 +46,6 @@ const CHROME_OVERLAY_IDS = [
   'loading-overlay',
   'fullscreen-map-overlay',
   'achievements-overlay',
-  'people-overlay',
   'help-overlay',
   'language-overlay',
   'pause-overlay',
@@ -58,7 +57,6 @@ const CHROME_OVERLAY_IDS = [
 const LIGHT_CHROME_OVERLAYS = new Set([
   'pause-overlay',
   'achievements-overlay',
-  'people-overlay',
   'help-overlay',
   'language-overlay',
 ]);

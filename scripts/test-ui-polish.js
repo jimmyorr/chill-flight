@@ -791,9 +791,11 @@ async function runWebPolishPass(browser) {
     );
     await page.keyboard.press('Tab');
     assert.equal(
-      await page.evaluate(() => document.activeElement?.id),
-      'achievements-close-btn',
-      'Tab at end of Achievements dialog should wrap to close button'
+      await page.evaluate(
+        () => document.activeElement?.dataset.tab || document.activeElement?.id
+      ),
+      'people',
+      'Tab at end of the Journal should wrap to its first tab'
     );
 
     await page.keyboard.press('Escape');
@@ -1166,8 +1168,7 @@ async function runNativePolishPass(browser) {
         throw new Error('Back on Settings did not return to Flight tab');
       }
 
-      // Chronological LIFO sub-sheet order + armed reset disarm
-      document.getElementById('people-btn').click();
+      // Armed reset disarm, then Back closes the Journal
       document.getElementById('achievements-btn').click();
       await flush();
       window.__capCalls.haptics.length = 0;
@@ -1190,14 +1191,8 @@ async function runNativePolishPass(browser) {
         throw new Error('Back did not disarm CONFIRM RESET? in place');
       }
       window.__triggerNativeBack();
-      if (isVisible('achievements-overlay') || !isVisible('people-overlay')) {
-        throw new Error(
-          'LIFO failed: expected Achievements closed, People open'
-        );
-      }
-      window.__triggerNativeBack();
-      if (isVisible('people-overlay') || !isVisible('pause-overlay')) {
-        throw new Error('LIFO failed: expected People closed, Pause open');
+      if (isVisible('achievements-overlay') || !isVisible('pause-overlay')) {
+        throw new Error('Back did not close the Journal back to Pause');
       }
 
       // Pause-opened map -> Enter places pin (LIGHT haptic) -> Back clears pin -> Back returns to Pause

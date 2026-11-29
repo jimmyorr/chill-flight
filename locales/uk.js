@@ -1112,6 +1112,7 @@ export default {
   "Today's finds": 'Сьогоднішні знахідки',
   'Kinds found: {n} of {total}': 'Знайдено видів: {n} з {total}',
   Logbook: 'Журнал',
+  Journal: 'Щоденник',
   'Beached seaplane': 'Гідроплан на березі',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Поплавці повні піску, а хтось посадив квіти в кабіні.',

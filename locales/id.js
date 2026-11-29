@@ -1124,6 +1124,7 @@ export default {
   "Today's finds": 'Temuan hari ini',
   'Kinds found: {n} of {total}': 'Jenis ditemukan: {n} dari {total}',
   Logbook: 'Buku catatan',
+  Journal: 'Jurnal',
   'Beached seaplane': 'Pesawat amfibi terdampar',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Pelampungnya penuh pasir, dan seseorang menanam bunga di kokpitnya.',

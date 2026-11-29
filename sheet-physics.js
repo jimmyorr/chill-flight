@@ -137,15 +137,6 @@ if (typeof document !== 'undefined') {
       timer: null,
     },
     {
-      id: 'people-overlay',
-      getContainer: () => document.getElementById('people-overlay'),
-      getSheet: () =>
-        document.querySelector('#people-overlay .achievements-content'),
-      isOpen: (c) => isVisibleOverlay(c),
-      dismiss: () => document.getElementById('people-close-btn')?.click(),
-      timer: null,
-    },
-    {
       id: 'help-overlay',
       getContainer: () => document.getElementById('help-overlay'),
       getSheet: () =>

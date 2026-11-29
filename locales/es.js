@@ -1116,6 +1116,7 @@ export default {
   "Today's finds": 'Hallazgos de hoy',
   'Kinds found: {n} of {total}': 'Tipos encontrados: {n} de {total}',
   Logbook: 'Bitácora',
+  Journal: 'Diario',
   'Beached seaplane': 'Hidroavión varado',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Sus flotadores están llenos de arena, y alguien plantó flores en la cabina.',

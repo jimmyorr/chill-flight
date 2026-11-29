@@ -1096,6 +1096,7 @@ export default {
   "Today's finds": '今日の発見',
   'Kinds found: {n} of {total}': '見つけた種類: {total}種類中 {n}種類',
   Logbook: 'ログブック',
+  Journal: 'ジャーナル',
   'Beached seaplane': '打ち上げられた水上機',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'フロートは砂でいっぱいで、誰かが操縦席に花を植えている。',

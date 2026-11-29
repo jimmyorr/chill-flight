@@ -1,9 +1,10 @@
-// --- GAME HUD & ACHIEVEMENTS OVERLAY ---
+// --- GAME HUD & JOURNAL OVERLAY (achievements, people, logbook) ---
 import {Achievements} from './achievements.js';
 import {state} from './state.js';
 import {t} from './i18n.js';
 import {trackScreen} from './analytics.js';
 import {notificationHaptic} from './haptics.js';
+import {hooks} from './hooks.js';
 
 var achievementsOverlay = document.getElementById('achievements-overlay');
 var achievementsBtn = document.getElementById('achievements-btn');
@@ -16,9 +17,7 @@ function openAchievementsOverlay() {
   if (!achievementsOverlay) return;
   // Render the grid and update progress text
 
-  trackScreen('achievements');
-  Achievements.renderAchievementsOverlay();
-
+  // (journal-screen.js picks the tab, renders it and tracks the screen)
   achievementsOverlay.style.display = 'flex';
 }
 
@@ -47,6 +46,7 @@ function closeAchievementsOverlay() {
   if (achievementsOverlay) {
     achievementsOverlay.style.display = 'none';
     resetAchievementsResetBtn();
+    hooks.onJournalClosed?.();
     trackScreen(state.isPaused ? 'pause' : 'flight');
   }
 }

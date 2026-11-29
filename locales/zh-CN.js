@@ -1057,6 +1057,7 @@ export default {
   "Today's finds": '今天的发现',
   'Kinds found: {n} of {total}': '已找到的种类：{n}/{total}',
   Logbook: '探索日志',
+  Journal: '日志',
   'Beached seaplane': '搁浅的水上飞机',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     '浮筒里灌满了沙子，还有人在驾驶舱里种了花。',

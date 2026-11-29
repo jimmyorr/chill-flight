@@ -17,7 +17,7 @@ export const hooks = {
   minimap: null, // minimap.js: {toggle, isVisible}
   clearFarTerrain: null, // far-terrain.js: drops the distant terrain ring
   onResume: null, // zen.js: called when flight starts or the game unpauses
-  onJobProgress: null, // people-screen.js: called by jobs.js when progress changes
+  onJobProgress: null, // journal-screen.js: called by jobs.js when progress changes
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there
   parkBuggy: null, // buggy.js: sets the buggy down where it is, stopped
   syncSmokeUI: null, // game-ui.js: updates the smoke button when forced on/off

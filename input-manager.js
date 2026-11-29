@@ -633,7 +633,7 @@ export class InputManager {
     return !!target.closest?.(
       '#loading-overlay, #cockpit-ui, #hud-vr-btn, #npc-dialog, #debug-menu, .title, ' +
         '#mobile-controls, #pause-overlay, ' +
-        '#achievements-overlay, #people-overlay, #help-overlay, #language-overlay, ' +
+        '#achievements-overlay, #help-overlay, #language-overlay, ' +
         '#fullscreen-map-overlay, #mobile-action-menu, #minimap-container, ' +
         '.mobile-btn, .sub-btn, button, input, select, a'
     );
@@ -726,7 +726,6 @@ export class InputManager {
         target.closest('#hud-vr-btn') ||
         target.closest('#pause-overlay') ||
         target.closest('#achievements-overlay') ||
-        target.closest('#people-overlay') ||
         target.closest('#help-overlay') ||
         target.closest('#language-overlay') ||
         target.closest('#fullscreen-map-overlay') ||
@@ -875,7 +874,6 @@ export class InputManager {
         target.closest('#hud-vr-btn') ||
         target.closest('#pause-overlay') ||
         target.closest('#achievements-overlay') ||
-        target.closest('#people-overlay') ||
         target.closest('#help-overlay') ||
         target.closest('#language-overlay') ||
         target.closest('#fullscreen-map-overlay') ||
