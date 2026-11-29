@@ -2988,6 +2988,12 @@ input[type='number'].customization-input {
 .journal-panel[hidden] {
   display: none;
 }
+/* The Journal keeps one height whichever tab is showing (phones: near
+   full screen, below) */
+#achievements-overlay .achievements-content {
+  height: min(760px, calc(100dvh - 40px));
+  overflow-y: auto;
+}
 
 /* Fly together (multiplayer.js) */
 /* The Together tab's dot while you're in a room */
@@ -5605,6 +5611,13 @@ body.ui-hidden > canvas {
 
   #language-overlay .language-picker-content {
     overflow: hidden;
+  }
+
+  /* The Journal keeps one height whichever tab is showing */
+  #achievements-overlay .achievements-content {
+    height: calc(
+      var(--vvh, 100dvh) - max(20px, env(safe-area-inset-top, 0px) + 10px)
+    );
   }
 
   #fullscreen-map-warp {
