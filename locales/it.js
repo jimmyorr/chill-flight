@@ -728,8 +728,6 @@ export default {
     'Atterraggio perfetto! Le racchette ti ringraziano. E anch’io!',
   'Welcome to Chill Flight': 'Benvenuto in Chill Flight',
   'Take your first flight': 'Fai il tuo primo volo',
-  'Beam me up': 'Teletrasportami',
-  'Warp to 3 places from the map': 'Spostati in 3 luoghi dalla mappa',
   'To the moon': 'Verso la luna',
   'Steep climb': 'Cabrata ripida',
   'Nose dive': 'In picchiata',

@@ -712,8 +712,6 @@ export default {
     '完璧な着陸！ラケットたちがお礼を言ってる。私もね！',
   'Welcome to Chill Flight': 'Chill Flight へようこそ',
   'Take your first flight': '初フライトをする',
-  'Beam me up': '転送して',
-  'Warp to 3 places from the map': 'マップから3か所にワープする',
   'To the moon': '月まで',
   'Steep climb': '急上昇',
   'Nose dive': '急降下',

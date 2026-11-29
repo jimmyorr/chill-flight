@@ -19,13 +19,6 @@ export const Achievements = (function () {
       emoji: '✈️',
       hint: 'Take your first flight',
     },
-    {
-      id: 'beam_me_up',
-      title: 'Beam me up',
-      emoji: '🌀',
-      hint: 'Warp to 3 places from the map',
-      goal: 3,
-    },
     // 2. Flying: the moves, roughly in the order they are learned
     {
       id: 'to_the_moon',

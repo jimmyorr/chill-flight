@@ -700,8 +700,6 @@ export default {
     '완벽한 착륙! 라켓들이 고마워해. 나도!',
   'Welcome to Chill Flight': 'Chill Flight에 오신 걸 환영해요',
   'Take your first flight': '첫 비행을 하세요',
-  'Beam me up': '전송해 줘',
-  'Warp to 3 places from the map': '지도에서 3곳으로 워프하세요',
   'To the moon': '달까지',
   'Steep climb': '급상승',
   'Nose dive': '급강하',

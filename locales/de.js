@@ -728,8 +728,6 @@ export default {
     'Perfekte Landung! Die Schläger danken dir. Ich auch!',
   'Welcome to Chill Flight': 'Willkommen bei Chill Flight',
   'Take your first flight': 'Mach deinen ersten Flug',
-  'Beam me up': 'Beam mich hoch',
-  'Warp to 3 places from the map': 'Spring über die Karte an 3 Orte',
   'To the moon': 'Zum Mond',
   'Steep climb': 'Steiler Steigflug',
   'Nose dive': 'Sturzflug',

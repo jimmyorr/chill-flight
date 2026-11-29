@@ -680,8 +680,6 @@ export default {
     '降落完美！球拍們感謝你。我也是！',
   'Welcome to Chill Flight': '歡迎來到 Chill Flight',
   'Take your first flight': '完成你的第一次飛行',
-  'Beam me up': '傳送我吧',
-  'Warp to 3 places from the map': '從地圖傳送到 3 個地方',
   'To the moon': '飛向月球',
   'Steep climb': '陡峭爬升',
   'Nose dive': '俯衝',

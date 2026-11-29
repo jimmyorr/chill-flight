@@ -728,8 +728,6 @@ export default {
     'Pendaratan sempurna! Raket-raketnya berterima kasih padamu. Aku juga!',
   'Welcome to Chill Flight': 'Selamat datang di Chill Flight',
   'Take your first flight': 'Lakukan penerbangan pertamamu',
-  'Beam me up': 'Teleportasi',
-  'Warp to 3 places from the map': 'Pindah cepat ke 3 tempat dari peta',
   'To the moon': 'Menuju bulan',
   'Steep climb': 'Menanjak tajam',
   'Nose dive': 'Menukik tajam',

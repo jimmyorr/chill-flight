@@ -725,8 +725,6 @@ export default {
     'Idealne lądowanie! Rakiety ci dziękują. Ja też!',
   'Welcome to Chill Flight': 'Witaj w Chill Flight',
   'Take your first flight': 'Odbądź swój pierwszy lot',
-  'Beam me up': 'Teleportacja',
-  'Warp to 3 places from the map': 'Skocz z mapy w 3 miejsca',
   'To the moon': 'Aż do księżyca',
   'Steep climb': 'Strome wznoszenie',
   'Nose dive': 'Lot nurkowy',

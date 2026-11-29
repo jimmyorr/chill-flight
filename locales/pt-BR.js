@@ -724,8 +724,6 @@ export default {
     'Pouso perfeito! As raquetes agradecem. E eu também!',
   'Welcome to Chill Flight': 'Bem-vindo ao Chill Flight',
   'Take your first flight': 'Faça seu primeiro voo',
-  'Beam me up': 'Me teletransporta',
-  'Warp to 3 places from the map': 'Teleporte para 3 lugares pelo mapa',
   'To the moon': 'Rumo à lua',
   'Steep climb': 'Subida íngreme',
   'Nose dive': 'De bico',

@@ -727,8 +727,6 @@ export default {
     'Mükemmel iniş! Raketler sana teşekkür ediyor. Ben de öyle!',
   'Welcome to Chill Flight': 'Chill Flight’a hoş geldin',
   'Take your first flight': 'İlk uçuşuna çık',
-  'Beam me up': 'Işınla beni',
-  'Warp to 3 places from the map': 'Haritadan 3 yere ışınlan',
   'To the moon': 'Ay’a doğru',
   'Steep climb': 'Dik tırmanış',
   'Nose dive': 'Burun üstü dalış',

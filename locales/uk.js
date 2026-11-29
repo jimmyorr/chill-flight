@@ -725,8 +725,6 @@ export default {
     'Бездоганна посадка! Ракетки дякують. І я теж!',
   'Welcome to Chill Flight': 'Ласкаво просимо у Chill Flight',
   'Take your first flight': 'Здійсни свій перший політ',
-  'Beam me up': 'Телепортуй мене',
-  'Warp to 3 places from the map': 'Перемістися з карти в 3 місця',
   'To the moon': 'До Місяця',
   'Steep climb': 'Крутий набір висоти',
   'Nose dive': 'Круте піке',

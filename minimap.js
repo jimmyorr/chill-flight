@@ -12,7 +12,6 @@ import {activePlaneType, planeGroup, planeHandling} from './airplane.js';
 import {suppressPauseClick, togglePause} from './game-state.js';
 import {hooks} from './hooks.js';
 import {resetSteering} from './game-ui.js';
-import {Achievements} from './achievements.js';
 import {mapColor} from './map-palette.js';
 import {MapTiles, MAX_LEVEL, TILE_PX} from './map-tiles.js';
 import {updateChunks} from './terrain-chunks.js';
@@ -1361,11 +1360,6 @@ import {uiImpactHaptic} from './haptics.js';
     }
   }
 
-  // Beam me up counts different places: a named one by its name, a spot
-  // tapped on the map by the kilometre square it is in
-  const warpKey = (place) =>
-    place.name || `${Math.round(place.x / 1000)},${Math.round(place.z / 1000)}`;
-
   function warpTo(place) {
     uiImpactHaptic('MEDIUM');
     const from = planeGroup.position;
@@ -1380,7 +1374,6 @@ import {uiImpactHaptic} from './haptics.js';
       );
       movePlane(at.x, at.y, at.z, at.yaw, 0);
       hooks.parkBuggy?.();
-      Achievements.addDistinct('beam_me_up', warpKey(place));
       log.info(
         `[Warp] Buggy to ${place.name ? `${place.name}, ` : ''}X = ${at.x.toFixed(0)}, Z = ${at.z.toFixed(0)}`
       );
@@ -1394,7 +1387,6 @@ import {uiImpactHaptic} from './haptics.js';
         ? undefined
         : (speed * planeHandling().levelKts) / 100;
     movePlane(x, y, z, yaw, approach);
-    Achievements.addDistinct('beam_me_up', warpKey(place));
     log.info(
       `[Warp] To ${place.name ? `${place.name}, ` : ''}X = ${x.toFixed(0)}, Z = ${z.toFixed(0)} (${formatLatLon(x, z)})`
     );
