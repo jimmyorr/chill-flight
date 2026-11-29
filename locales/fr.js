@@ -316,8 +316,6 @@ export default {
   Doug: 'Doug',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     "Salut, moi c'est Doug ! Les meilleures frites au fromage du désert, ici même sur la Mesa.",
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    'Pose-toi et arrête-toi sur la piste pour charger ou livrer les commandes. Simple comme bonjour.',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     "Tu as raté la soirée karaoké ! J'ai poussé une note aiguë qui a fait peur à un cactus.",
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -375,8 +373,8 @@ export default {
   Bonnie: 'Bonnie',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     "Bonjour, moi c'est Bonnie ! Bienvenue à Dune-Dorée.",
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    "Ici, sous les étoiles du désert, l'eau de lune se recharge presque toute seule. Pose-toi et arrête-toi sur une piste pour charger ou livrer.",
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    "Ici, sous les étoiles du désert, l'eau de lune se recharge presque toute seule.",
   "Hi! Oh, your airplane's aura is sparkling today!":
     "Salut ! Oh, l'aura de ton avion scintille aujourd'hui !",
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -434,8 +432,6 @@ export default {
   Esther: 'Esther',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     "Salut, moi c'est Esther ! Bienvenue à Pinède-Haute. J'étudie les protéines, et je fais des cookies quand les expériences traînent.",
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    'Pose-toi et arrête-toi sur une piste pour charger ou livrer. Facile, non ?',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hé, toi ! Prends un cookie, validé par les pairs pour un moelleux maximal !',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -491,8 +487,8 @@ export default {
   Tim: 'Tim',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     "Salut, moi c'est Tim ! Bienvenue à Lagune-Claire.",
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    'Quand je ne travaille pas, je suis sur le green. Pose-toi et arrête-toi sur une piste pour charger ou livrer.',
+  "If I'm not working, I'm out on the green.":
+    'Quand je ne travaille pas, je suis sur le green.',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     "Hé ! Regarde ce swing d'entraînement, j'ai à peine arraché la pelouse !",
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -548,8 +544,8 @@ export default {
   'purr...': 'ronron...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     "Salut, moi c'est Marielle ! Bienvenue à Corail-Bleu. Je lis, je bois du thé, et en général je fais les deux en même temps.",
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    "Pose-toi et arrête-toi sur une piste pour charger ou livrer. J'ai toujours une théière prête, si tu veux une tasse.",
+  'I always have a pot of tea on, if you want a cup.':
+    "J'ai toujours une théière prête, si tu veux une tasse.",
   "Hi! I'm two chapters from the end and I can't put it down.":
     "Salut ! Il me reste deux chapitres et je n'arrive pas à le lâcher.",
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -619,8 +615,6 @@ export default {
   Erin: 'Erin',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     "Salut, moi c'est Erin ! Bienvenue à Sauge-Grise. Je joue au tennis et je tricote, donc j'ai toujours en main un truc pointu ou un truc qui rebondit.",
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    'Pose-toi et arrête-toi sur une piste pour charger ou livrer. Zéro partout !',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     "Hé, toi ! Je viens de faire un ace contre un virevoltant. Il n'a pas renvoyé le service.",
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -678,8 +672,6 @@ export default {
   Lauren: 'Lauren',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     "Salut, moi c'est Lauren ! Bienvenue à Givre-Blanc. Je tricote, je fais des volées, et je parle à ma laine. Elle écoute mieux que les gens.",
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    'Pose-toi et arrête-toi sur une piste pour charger ou livrer. Fastoche.',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     "Oh, salut ! J'ai tricoté une écharpe si longue qu'elle a son propre code postal.",
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

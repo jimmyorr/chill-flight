@@ -178,7 +178,6 @@ export const PEOPLE = [
     airport: 'Mesa Field',
     intro: [
       "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.",
-      'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.',
     ],
     hello: [
       ['You missed karaoke night! I hit a high note that scared a cactus.'],
@@ -301,7 +300,7 @@ export const PEOPLE = [
     airport: 'Dune Field',
     intro: [
       "Hi there, I'm Bonnie! Welcome to Dune Field.",
-      'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.',
+      'Out here under the desert stars, the moonwater practically charges itself.',
     ],
     hello: [
       ["Hi! Oh, your airplane's aura is sparkling today!"],
@@ -432,7 +431,6 @@ export const PEOPLE = [
     airport: 'Pinewood Field',
     intro: [
       "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.",
-      'Land and roll to a stop on a runway to pick up or drop off. Easy, right?',
     ],
     hello: [
       ['Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!'],
@@ -560,7 +558,7 @@ export const PEOPLE = [
     airport: 'Lagoon Field',
     intro: [
       "Hey, I'm Tim! Welcome to Lagoon Field.",
-      "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.",
+      "If I'm not working, I'm out on the green.",
     ],
     hello: [
       [
@@ -681,7 +679,7 @@ export const PEOPLE = [
     airport: 'Coral Field',
     intro: [
       "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.",
-      'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.',
+      'I always have a pot of tea on, if you want a cup.',
     ],
     hello: [
       ["Hi! I'm two chapters from the end and I can't put it down."],
@@ -843,7 +841,6 @@ export const PEOPLE = [
     airport: 'Sagebrush Field',
     intro: [
       "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.",
-      'Land and roll to a stop on a runway to pick up or drop off. Love-love!',
     ],
     hello: [
       ['Hey, you! I just aced a tumbleweed. It did not return the serve.'],
@@ -981,7 +978,6 @@ export const PEOPLE = [
     airport: 'Frost Field',
     intro: [
       "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.",
-      'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.',
     ],
     hello: [
       ['Oh hi! I knit a scarf so long it has its own zip code.'],

@@ -315,8 +315,6 @@ export default {
   Doug: 'Doug',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     'Selam, ben Doug! Çöldeki en iyi peynirli patates kızartması tam burada, Mesa Meydanı’nda.',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    'Siparişleri almak veya bırakmak için piste inip durman yeterli. Çocuk oyuncağı.',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     'Karaoke gecesini kaçırdın! Öyle tiz bir notaya çıktım ki kaktüs korktu.',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -374,8 +372,8 @@ export default {
   Bonnie: 'Bonnie',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     'Merhaba, ben Bonnie! Kumul Meydanı’na hoş geldin.',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    'Burada, çöl yıldızlarının altında ay suyu neredeyse kendi kendine şarj oluyor. Bir şey almak ya da bırakmak için piste inip durman yeterli.',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    'Burada, çöl yıldızlarının altında ay suyu neredeyse kendi kendine şarj oluyor.',
   "Hi! Oh, your airplane's aura is sparkling today!":
     'Merhaba! Ooo, uçağının aurası bugün ışıl ışıl parlıyor!',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -433,8 +431,6 @@ export default {
   Esther: 'Esther',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     'Merhaba, ben Esther! Çamlık Meydanı’na hoş geldin. Proteinleri inceliyorum ve deneyler uzadığında kurabiye pişiriyorum.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    'Bir şey almak ya da bırakmak için piste inip durman yeterli. Kolay, değil mi?',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hey, sen! Bir kurabiye al - maksimum yumuşaklık için hakem onaylı!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -489,8 +485,8 @@ export default {
   Tim: 'Tim',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     'Selam, ben Tim! Lagün Meydanı’na hoş geldin.',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    'Çalışmıyorsam golf sahasındayımdır. Bir şey almak ya da bırakmak için piste inip durman yeterli.',
+  "If I'm not working, I'm out on the green.":
+    'Çalışmıyorsam golf sahasındayımdır.',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     'Hey! Şu deneme vuruşuna bak - çimi sadece 아주 azıcık kaldırdım!',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -546,8 +542,8 @@ export default {
   'purr...': 'mırr...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     'Merhaba, ben Marielle! Mercan Meydanı’na hoş geldin. Kitap okurum, çay içerim ve genelde ikisini aynı anda yaparım.',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    'Bir şey almak ya da bırakmak için piste inip durman yeterli. Bir fincan istersen her zaman demli çayım vardır.',
+  'I always have a pot of tea on, if you want a cup.':
+    'Bir fincan istersen her zaman demli çayım vardır.',
   "Hi! I'm two chapters from the end and I can't put it down.":
     'Merhaba! Kitabın bitmesine iki bölüm kaldı ve elimden bırakamıyorum.',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -618,8 +614,6 @@ export default {
   Erin: 'Erin',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     'Merhaba, ben Erin! Adaçayı Meydanı’na hoş geldin. Tenis oynarım ve örgü örerim, yani ellerimde her zaman ya sivri ya da zıplayan bir şey vardır.',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    'Bir şey almak ya da bırakmak için piste inip durman yeterli. Sıfıra sıfır!',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     'Hey, sen! Az önce bir çöl çalısına ace attım. Servisi karşılayamadı.',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -677,8 +671,6 @@ export default {
   Lauren: 'Lauren',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     'Merhaba, ben Lauren! Kırağı Meydanı’na hoş geldin. Örgü örerim, vole vururum ve yumağımla konuşurum. İnsanlardan daha iyi dinliyor.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    'Bir şey almak ya da bırakmak için piste inip durman yeterli. Çok kolay.',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     'Aa merhaba! O kadar uzun bir atkı ördüm ki kendi posta kodu var.',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

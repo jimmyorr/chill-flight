@@ -302,8 +302,6 @@ export default {
   Doug: '道格',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     '嘿，我是道格！沙漠里最好吃的芝士薯条，就在台地这儿。',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    '在跑道上降落并停稳，就能取单或送单。小菜一碟。',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     '你错过了卡拉 OK 之夜！我飙了个高音，把一棵仙人掌都吓到了。',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -360,8 +358,8 @@ export default {
   Bonnie: '邦妮',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     '你好呀，我是邦妮！欢迎来到沙丘机场。',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    '在这片沙漠的星空下，月光水几乎会自己充能。在跑道上降落并停稳，就能取货或送货。',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    '在这片沙漠的星空下，月光水几乎会自己充能。',
   "Hi! Oh, your airplane's aura is sparkling today!":
     '嗨！哇，你的飞机今天气场闪闪发光！',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -416,8 +414,6 @@ export default {
   Esther: '埃丝特',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     '嗨，我是埃丝特！欢迎来到松林机场。我研究蛋白质，实验拖得久的时候就烤饼干。',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    '在跑道上降落并停稳，就能取货或送货。很简单吧？',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     '嘿，你！拿块饼干吧，经同行评审，嚼劲最佳！',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -467,8 +463,7 @@ export default {
     '又一罐送达，又多一个快乐的朋友。谢谢！',
   Tim: '蒂姆',
   "Hey, I'm Tim! Welcome to Lagoon Field.": '嘿，我是蒂姆！欢迎来到泻湖机场。',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    '不工作的时候，我就在果岭上。在跑道上降落并停稳，就能取货或送货。',
+  "If I'm not working, I'm out on the green.": '不工作的时候，我就在果岭上。',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     '嘿！看我这一下练习挥杆，只把草皮削掉了一点点！',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -516,8 +511,8 @@ export default {
   'purr...': '呼噜...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     '嗨，我是玛丽埃尔！欢迎来到珊瑚机场。我爱看书，爱喝茶，通常两件事一起做。',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    '在跑道上降落并停稳，就能取货或送货。我这儿总泡着一壶茶，想喝就来一杯。',
+  'I always have a pot of tea on, if you want a cup.':
+    '我这儿总泡着一壶茶，想喝就来一杯。',
   "Hi! I'm two chapters from the end and I can't put it down.":
     '嗨！我还差两章就看完了，根本放不下。',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -583,8 +578,6 @@ export default {
   Erin: '艾琳',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     '嗨，我是艾琳！欢迎来到山艾机场。我打网球，也织毛线，所以手里总是拿着尖尖的或者弹弹的东西。',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    '在跑道上降落并停稳，就能取货或送货。零比零，开打！',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     '嘿，你！我刚对一团风滚草发了个 ACE 球。它没接住。',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -638,8 +631,6 @@ export default {
   Lauren: '劳伦',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     '嗨，我是劳伦！欢迎来到寒霜机场。我织毛线，打排球，还会跟我的毛线聊天。它比人更会倾听。',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    '在跑道上降落并停稳，就能取货或送货。简简单单。',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     '哦，嗨！我织了一条围巾，长到都有自己的邮编了。',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

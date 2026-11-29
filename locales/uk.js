@@ -315,8 +315,6 @@ export default {
   Doug: 'Даг',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     'Привіт, я Даг! Найкраща картопля фрі з сиром у всій пустелі, просто тут, на Полі Меса.',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    'Просто сідай і зупиняйся на смузі, щоб забрати або віддати замовлення. Простіше простого.',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     'Ти не уявляєш, який був вечір караоке! Я взяв таку високу ноту, що аж кактус здригнувся.',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -375,8 +373,8 @@ export default {
   Bonnie: 'Бонні',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     'Привіт, я Бонні! Ласкаво просимо на Дюнне Поле.',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    'Тут, під зорями пустелі, місячна вода заряджається майже сама. Сідай і зупиняйся на смузі, щоб забрати або доставити вантаж.',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    'Тут, під зорями пустелі, місячна вода заряджається майже сама.',
   "Hi! Oh, your airplane's aura is sparkling today!":
     'Привіт! Ой, аура твого літака сьогодні просто іскриться!',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -435,8 +433,6 @@ export default {
   Esther: 'Естер',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     'Привіт, я Естер! Ласкаво просимо на Соснове Поле. Я досліджую білки й печу печиво, коли експерименти затягуються.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    'Сідай і зупиняйся на смузі, щоб забрати або віддати вантаж. Легко ж, правда?',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Агов! Пригощайся печивом: пройшло наукове рецензування на максимальну ніжність!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -491,8 +487,8 @@ export default {
   Tim: 'Тім',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     'Привіт, я Тім! Ласкаво просимо на Лагунне Поле.',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    'Коли я не працюю, то я на гольф-полі. Сідай і зупиняйся на смузі, щоб забрати або доставити замовлення.',
+  "If I'm not working, I'm out on the green.":
+    'Коли я не працюю, то я на гольф-полі.',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     'Гей! Заціни цей пробний замах: майже не зрізав дерен на газоні!',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -548,8 +544,8 @@ export default {
   'purr...': 'мррр...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     'Привіт, я Маріель! Ласкаво просимо на Коралове Поле. Я читаю книжки, п’ю чай і зазвичай роблю це одночасно.',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    'Сідай і зупиняйся на смузі, щоб забрати або доставити замовлення. У мене завжди заварений чайник, якщо захочеш чашечку.',
+  'I always have a pot of tea on, if you want a cup.':
+    'У мене завжди заварений чайник, якщо захочеш чашечку.',
   "Hi! I'm two chapters from the end and I can't put it down.":
     'Привіт! До фіналу лишилося два розділи, і я не можу відірватися.',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -618,8 +614,6 @@ export default {
   Erin: 'Ерін',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     'Привіт, я Ерін! Ласкаво просимо на Полинове Поле. Я граю в теніс і в’яжу, тож у руках у мене завжди або щось гостреньке, або щось стрибуче.',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    'Сідай і зупиняйся на смузі, щоб забрати або доставити вантаж. Рахунок нуль-нуль!',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     'Привіт! Я щойно подала ейс кущу перекотиполя. Подачу він не відбив.',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -676,8 +670,6 @@ export default {
   Lauren: 'Лорен',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     'Привіт, я Лорен! Ласкаво просимо на Морозне Поле. Я в’яжу, граю з льоту й розмовляю зі своєю пряжею. Вона слухає уважніше за людей.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    'Сідай і зупиняйся на смузі, щоб забрати або віддати замовлення. Раз плюнути.',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     'О, привіт! Я зв’язала такий довгий шарф, що в нього вже власний поштовий індекс.',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

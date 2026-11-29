@@ -313,8 +313,6 @@ export default {
   Doug: 'Doug',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     'Hej, jestem Doug! Najlepsze frytki z serem na pustyni, prosto z Pola Mesa.',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    'Po prostu wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić zamówienia. Prościzna.',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     'Ominął cię wieczór karaoke! Wyciągnąłem tak wysoką nutę, że wystraszyłem kaktusa.',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -373,8 +371,8 @@ export default {
   Bonnie: 'Bonnie',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     'Cześć, jestem Bonnie! Witaj na Wydmowym Polu.',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    'Tutaj, pod pustynnymi gwiazdami, księżycowa woda ładuje się niemal sama. Wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić ładunek.',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    'Tutaj, pod pustynnymi gwiazdami, księżycowa woda ładuje się niemal sama.',
   "Hi! Oh, your airplane's aura is sparkling today!":
     'Cześć! Och, aura twojego samolotu aż dziś iskrzy!',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -433,8 +431,6 @@ export default {
   Esther: 'Esther',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     'Cześć, jestem Esther! Witaj na Sosnowym Polu. Badam białka i piekę ciasteczka, gdy eksperymenty się przeciągają.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    'Wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić ładunek. Proste, prawda?',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hej, ty! Weź ciasteczko - zrecenzowane naukowo pod kątem idealnej miękkości!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -488,8 +484,8 @@ export default {
   Tim: 'Tim',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     'Hej, jestem Tim! Witaj na Lagunowym Polu.',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    'Jeśli nie pracuję, jestem na polu golfowym. Wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić ładunek.',
+  "If I'm not working, I'm out on the green.":
+    'Jeśli nie pracuję, jestem na polu golfowym.',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     'Hej! Zobacz ten próbny zamach - wyrwałem tylko odrobinę trawnika!',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -545,8 +541,8 @@ export default {
   'purr...': 'mrrr...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     'Cześć, jestem Marielle! Witaj na Koralowym Polu. Czytam, piję herbatę i zazwyczaj robię jedno i drugie naraz.',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    'Wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić ładunek. Zawsze mam zaparzoną herbatę, jeśli masz ochotę na filiżankę.',
+  'I always have a pot of tea on, if you want a cup.':
+    'Zawsze mam zaparzoną herbatę, jeśli masz ochotę na filiżankę.',
   "Hi! I'm two chapters from the end and I can't put it down.":
     'Cześć! Zostały mi dwa rozdziały do końca i nie mogę się oderwać.',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -616,8 +612,6 @@ export default {
   Erin: 'Erin',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     'Cześć, jestem Erin! Witaj na Bylicowym Polu. Gram w tenisa i robię na drutach, więc zawsze trzymam w rękach coś szpiczastego albo coś skocznego.',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    'Wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić ładunek. Zero do zera!',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     'Hej, ty! Właśnie zaserwowałam asa prosto w biegacza pustynnego. Nie odebrał serwisu.',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -675,8 +669,6 @@ export default {
   Lauren: 'Lauren',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     'Cześć, jestem Lauren! Witaj na Mroźnym Polu. Robię na drutach, gram wolejem i rozmawiam z moją włóczką. Słucha lepiej niż ludzie.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    'Wyląduj i zatrzymaj się na pasie, żeby odebrać albo zostawić ładunek. Bułka z masłem.',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     'O, cześć! Zrobiłam na drutach szalik tak długi, że ma własny kod pocztowy.',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

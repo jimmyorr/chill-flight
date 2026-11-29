@@ -317,8 +317,6 @@ export default {
   Doug: 'Doug',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     'Hai, aku Doug! Kentang goreng keju terenak di gurun, tepat di sini di Mesa.',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    'Cukup mendarat dan berhenti di landasan untuk mengambil atau mengantar pesanan. Gampang sekali.',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     'Kamu melewatkan malam karaoke! Aku mencapai nada tinggi yang membuat kaktus kaget.',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -377,8 +375,8 @@ export default {
   Bonnie: 'Bonnie',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     'Halo, aku Bonnie! Selamat datang di Lapangan Gumuk Pasir.',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    'Di sini, di bawah bintang-bintang gurun, air rembulan praktis mengisi energinya sendiri. Mendarat dan berhentilah di landasan untuk mengambil atau mengantar muatan.',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    'Di sini, di bawah bintang-bintang gurun, air rembulan praktis mengisi energinya sendiri.',
   "Hi! Oh, your airplane's aura is sparkling today!":
     'Hai! Wah, aura pesawatmu berkilau sekali hari ini!',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -436,8 +434,6 @@ export default {
   Esther: 'Esther',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     'Hai, aku Esther! Selamat datang di Lapangan Hutan Pinus. Aku meneliti protein, dan aku memanggang kue kering kalau eksperimennya berlangsung lama.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    'Mendarat dan berhentilah di landasan untuk mengambil atau mengantar muatan. Gampang, kan?',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hai, kamu! Ambil kue keringnya - sudah ditinjau sejawat untuk kelembutan maksimal!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -491,8 +487,8 @@ export default {
   Tim: 'Tim',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     'Hai, aku Tim! Selamat datang di Lapangan Laguna.',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    'Kalau sedang tidak bekerja, aku ada di lapangan golf. Mendarat dan berhentilah di landasan untuk mengambil atau mengantar muatan.',
+  "If I'm not working, I'm out on the green.":
+    'Kalau sedang tidak bekerja, aku ada di lapangan golf.',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     'Hai! Lihat ayunan latihanku ini - cuma mencungkil rumput sedikit saja!',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -548,8 +544,8 @@ export default {
   'purr...': 'prrr...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     'Hai, aku Marielle! Selamat datang di Lapangan Karang. Aku suka membaca, minum teh, dan biasanya melakukan keduanya sekaligus.',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    'Mendarat dan berhentilah di landasan untuk mengambil atau mengantar muatan. Aku selalu menyeduh sepoci teh kalau kamu mau secangkir.',
+  'I always have a pot of tea on, if you want a cup.':
+    'Aku selalu menyeduh sepoci teh kalau kamu mau secangkir.',
   "Hi! I'm two chapters from the end and I can't put it down.":
     'Hai! Tinggal dua bab lagi sampai tamat dan aku tidak bisa berhenti membaca.',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -620,8 +616,6 @@ export default {
   Erin: 'Erin',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     'Hai, aku Erin! Selamat datang di Lapangan Semak Sage. Aku bermain tenis dan merajut, jadi tanganku selalu memegang sesuatu yang runcing atau yang memantul.',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    'Mendarat dan berhentilah di landasan untuk mengambil atau mengantar muatan. Skor kosong-kosong!',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     'Hai, kamu! Aku baru saja melakukan servis ace ke gulma gurun. Dia tidak membalas servisku.',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -678,8 +672,6 @@ export default {
   Lauren: 'Lauren',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     'Hai, aku Lauren! Selamat datang di Lapangan Embun Beku. Aku merajut, memukul voli, dan mengobrol dengan benangku. Benang lebih pintar mendengarkan daripada manusia.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    'Mendarat dan berhentilah di landasan untuk mengambil atau mengantar muatan. Gampang sekali.',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     'Oh hai! Aku merajut syal yang panjang sekali sampai punya kode pos sendiri.',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

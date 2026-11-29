@@ -306,8 +306,6 @@ export default {
   Doug: '더그',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     '안녕, 난 더그야! 사막 최고의 치즈 감자튀김이 바로 여기 메사에 있지.',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    '활주로에 착륙해서 멈추면 주문을 받거나 배달할 수 있어. 식은 죽 먹기야.',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     '노래방 밤에 안 왔더라! 내가 고음을 질렀더니 선인장이 겁먹었어.',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -364,8 +362,8 @@ export default {
   Bonnie: '보니',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     '안녕, 난 보니야! 듄 비행장에 온 걸 환영해.',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    '여기 사막 별빛 아래선 달빛 물이 거의 저절로 충전돼. 활주로에 착륙해서 멈추면 물건을 받거나 전해줄 수 있어.',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    '여기 사막 별빛 아래선 달빛 물이 거의 저절로 충전돼.',
   "Hi! Oh, your airplane's aura is sparkling today!":
     '안녕! 어머, 오늘 네 비행기 기운이 반짝반짝해!',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -422,8 +420,6 @@ export default {
   Esther: '에스더',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     '안녕, 난 에스더야! 파인우드 비행장에 온 걸 환영해. 단백질을 연구하고, 실험이 길어지면 쿠키를 구워.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    '활주로에 착륙해서 멈추면 물건을 받거나 전해줄 수 있어. 쉽지?',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     '안녕! 쿠키 하나 가져가. 쫀득함 최대로 동료 검토 마쳤어!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -476,8 +472,8 @@ export default {
   Tim: '팀',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     '안녕, 난 팀이야! 라군 비행장에 온 걸 환영해.',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    '일 안 할 때는 그린에 나가 있어. 활주로에 착륙해서 멈추면 물건을 받거나 전해줄 수 있어.',
+  "If I'm not working, I'm out on the green.":
+    '일 안 할 때는 그린에 나가 있어.',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     '안녕! 이 연습 스윙 좀 봐. 잔디는 아주 조금만 팠어!',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -529,8 +525,8 @@ export default {
   'purr...': '그르릉...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     '안녕, 난 마리엘이야! 코럴 비행장에 온 걸 환영해. 책 읽고, 차 마시고, 보통 둘 다 동시에 해.',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    '활주로에 착륙해서 멈추면 물건을 받거나 전해줄 수 있어. 늘 차 한 주전자 끓여두니까 한 잔 하고 싶으면 말해.',
+  'I always have a pot of tea on, if you want a cup.':
+    '늘 차 한 주전자 끓여두니까 한 잔 하고 싶으면 말해.',
   "Hi! I'm two chapters from the end and I can't put it down.":
     '안녕! 두 장만 더 읽으면 끝인데 도저히 못 내려놓겠어.',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -597,8 +593,6 @@ export default {
   Erin: '에린',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     '안녕, 난 에린이야! 세이지브러시 비행장에 온 걸 환영해. 테니스도 치고 뜨개질도 해서, 손에는 늘 뾰족한 거나 통통 튀는 걸 들고 있어.',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    '활주로에 착륙해서 멈추면 물건을 받거나 전해줄 수 있어. 러브 올!',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     '안녕! 방금 회전초한테 서브 에이스 넣었어. 받아치지 못하더라.',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -652,8 +646,6 @@ export default {
   Lauren: '로렌',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     '안녕, 난 로렌이야! 프로스트 비행장에 온 걸 환영해. 뜨개질하고, 배구하고, 털실이랑 대화해. 사람보다 잘 들어주거든.',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    '활주로에 착륙해서 멈추면 물건을 받거나 전해줄 수 있어. 식은 죽 먹기야.',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     '어, 안녕! 목도리를 너무 길게 떠서 우편번호까지 생겼어.',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":

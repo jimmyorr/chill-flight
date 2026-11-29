@@ -310,8 +310,6 @@ export default {
   Doug: 'ダグ',
   "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.":
     'やあ、ダグだよ！砂漠一のチーズフライは、ここメサにあり。',
-  'Just land and roll to a stop on the runway to pick up or drop off orders. Easy as pie.':
-    '滑走路に着陸して止まれば、注文の受け取りも配達もできるよ。朝飯前さ。',
   'You missed karaoke night! I hit a high note that scared a cactus.':
     'カラオケナイトに来なかったな！俺の高音でサボテンがびびってたぞ。',
   "Look who's back! Careful, the fryer is bubbling with pure joy.":
@@ -369,8 +367,8 @@ export default {
   Bonnie: 'ボニー',
   "Hi there, I'm Bonnie! Welcome to Dune Field.":
     'こんにちは、ボニーよ！デューン飛行場へようこそ。',
-  'Out here under the desert stars, the moonwater practically charges itself. Land and roll to a stop on a runway to pick up or drop off.':
-    'この砂漠の星空の下じゃ、月の水はほとんど勝手にチャージされるの。滑走路に着陸して止まれば、受け取りも配達もできるわ。',
+  'Out here under the desert stars, the moonwater practically charges itself.':
+    'この砂漠の星空の下じゃ、月の水はほとんど勝手にチャージされるの。',
   "Hi! Oh, your airplane's aura is sparkling today!":
     'こんにちは！まあ、今日はあなたの飛行機のオーラがきらきらしてる！',
   'Good to see you! The moonwater is crisp and the vibes are immaculate.':
@@ -428,8 +426,6 @@ export default {
   Esther: 'エスター',
   "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
     'こんにちは、エスターよ！パインウッド飛行場へようこそ。タンパク質の研究をしてて、実験が長引くとクッキーを焼くの。',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy, right?':
-    '滑走路に着陸して止まれば、受け取りも配達もできるわ。簡単でしょ？',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'やあ！クッキーをどうぞ。もちもち度は査読済みよ！',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -482,8 +478,8 @@ export default {
   Tim: 'ティム',
   "Hey, I'm Tim! Welcome to Lagoon Field.":
     'やあ、ティムだよ！ラグーン飛行場へようこそ。',
-  "If I'm not working, I'm out on the green. Land and roll to a stop on a runway to pick up or drop off.":
-    '仕事じゃないときはグリーンに出てるんだ。滑走路に着陸して止まれば、受け取りも配達もできるよ。',
+  "If I'm not working, I'm out on the green.":
+    '仕事じゃないときはグリーンに出てるんだ。',
   'Hey! Check out this practice swing - only divoted the lawn a little bit!':
     'やあ！この素振り見てよ。芝はちょっとしか削ってないよ！',
   'Good to see you! My 9-iron is polished and my optimism is dangerously high.':
@@ -537,8 +533,8 @@ export default {
   'purr...': 'ゴロゴロ...',
   "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.":
     'こんにちは、マリエルよ！コーラル飛行場へようこそ。本を読んで、お茶を飲んで、たいてい両方いっしょにやってるの。',
-  'Land and roll to a stop on a runway to pick up or drop off. I always have a pot of tea on, if you want a cup.':
-    '滑走路に着陸して止まれば、受け取りも配達もできるわ。いつもポットにお茶があるから、よかったら一杯どうぞ。',
+  'I always have a pot of tea on, if you want a cup.':
+    'いつもポットにお茶があるから、よかったら一杯どうぞ。',
   "Hi! I'm two chapters from the end and I can't put it down.":
     'こんにちは！あと2章で終わりなの、もう止まらない。',
   'Welcome back! The kettle just boiled. Perfect timing.':
@@ -607,8 +603,6 @@ export default {
   Erin: 'エリン',
   "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.":
     'こんにちは、エリンよ！セージブラッシュ飛行場へようこそ。テニスと編み物をしてるから、手にはいつもとがった物かはずむ物を持ってるの。',
-  'Land and roll to a stop on a runway to pick up or drop off. Love-love!':
-    '滑走路に着陸して止まれば、受け取りも配達もできるわ。ラブオール！',
   'Hey, you! I just aced a tumbleweed. It did not return the serve.':
     'やあ！今、回転草にサービスエースを決めたところ。返してこなかったわ。',
   "Welcome back! I'm knitting a little cozy for my racquet. It has a pom-pom.":
@@ -663,8 +657,6 @@ export default {
   Lauren: 'ローレン',
   "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.":
     'こんにちは、ローレンよ！フロスト飛行場へようこそ。編み物をして、バレーをして、毛糸と話すの。人より聞き上手なのよ。',
-  'Land and roll to a stop on a runway to pick up or drop off. Easy peasy.':
-    '滑走路に着陸して止まれば、受け取りも配達もできるわ。ちょろいもんよ。',
   'Oh hi! I knit a scarf so long it has its own zip code.':
     'あら！長すぎて自分の郵便番号まであるマフラーを編んだの。',
   "Look who flew in! I'm on row 4,000. Or maybe 400. I lost count.":
