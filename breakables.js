@@ -1314,7 +1314,7 @@ function breakProp(group, index, i, dx, dz, kts, mine, buggy) {
     else if (stoneWall) playStoneWallSound(1);
     else playSmashSound(house, 1, fallTime);
     if (kind === BREAKABLE.TREE && parts.some((p) => TREE_PART.test(p.type))) {
-      Achievements.unlock('timber');
+      Achievements.addProgress('timber');
     }
   } else {
     const d = getCameraWorldPosition().distanceTo(_v.set(x, base, z));

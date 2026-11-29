@@ -255,8 +255,23 @@ let hasCrashed = false;
 // for To the moon / Nose dive (seconds)
 const STUNT_PITCH_GRACE = 2;
 let stuntPitchGrace = 0;
+// To the moon / Nose dive / Free falling: 1000 m gained in one steep climb,
+// lost in one steep dive, or fallen with the engine off. A climb or dive
+// starts past 45 degrees and carries on while the nose stays past 30.
+const STEEP_ACHIEVEMENT_M = 1000;
+const STEEP_START = Math.PI / 4;
+const STEEP_KEEP = Math.PI / 6;
+// Height changes bigger than this in one frame are warps, not flying
+const STEEP_MAX_STEP_M = 100;
+let steepClimbM = null;
+let steepDiveM = null;
+let engineOffFallM = null;
+let steepLastY = null;
 // Frequent flyer: lifetime distance travelled (units; 1000 to a km)
 const FREQUENT_FLYER_DISTANCE = 100000;
+// Otto: this far on autopilot in one go (units)
+const OTTO_DISTANCE = 10000;
+let ottoDistance = 0;
 const PORTAL_SITES = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL});
 let portalCooldown = 0;
 let portalFlash = 0;
@@ -599,11 +614,32 @@ function performFrame(timestamp) {
     } else if (stuntPitchGrace > 0) {
       stuntPitchGrace -= delta;
     } else if (planeGroup.rotation.x > Math.PI / 4) {
-      Achievements.unlock('to_the_moon');
       noteMove('climb');
     } else if (planeGroup.rotation.x < -Math.PI / 4) {
-      Achievements.unlock('nose_dive');
       noteMove('dive');
+    }
+    const pitch = planeGroup.rotation.x;
+    const y = planeGroup.position.y;
+    const dy = steepLastY === null ? 0 : y - steepLastY;
+    steepLastY = y;
+    const stepOk = Math.abs(dy) < STEEP_MAX_STEP_M;
+    const stunting =
+      state.isLooping || state.isDoingImmelmann || stuntPitchGrace > 0;
+    if (stunting || state.isCrashed || !stepOk) {
+      steepClimbM = steepDiveM = null;
+    } else {
+      if (steepClimbM === null ? pitch > STEEP_START : pitch > STEEP_KEEP) {
+        steepClimbM = (steepClimbM ?? 0) + dy;
+        if (steepClimbM >= STEEP_ACHIEVEMENT_M) {
+          Achievements.unlock('to_the_moon');
+        }
+      } else steepClimbM = null;
+      if (steepDiveM === null ? pitch < -STEEP_START : pitch < -STEEP_KEEP) {
+        steepDiveM = (steepDiveM ?? 0) - dy;
+        if (steepDiveM >= STEEP_ACHIEVEMENT_M) {
+          Achievements.unlock('nose_dive');
+        }
+      } else steepDiveM = null;
     }
 
     const currentKTS =
@@ -614,18 +650,16 @@ function performFrame(timestamp) {
       Achievements.unlock('mach_1');
     }
 
-    // 4. Free falling plummet (engine cut/idle, steep pitch down or stalling,
-    // high altitude): under its stall speed the plane falls
-    // (flight-physics.js)
-    const isFallingOutSky = currentKTS < planeHandling().stallKts - 5;
-
-    if (
-      state.targetFlightSpeed <= 0.05 &&
-      (planeGroup.rotation.x < -Math.PI / 6 || isFallingOutSky) &&
-      planeGroup.position.y > 80
-    ) {
-      Achievements.unlock('free_falling');
-    }
+    // 4. Free falling: 1000 m down with the engine cut (counted from the
+    // cut, so a long fall needs a high start)
+    if (state.targetFlightSpeed <= 0.05 && !state.isCrashed && stepOk) {
+      engineOffFallM = Math.max(0, (engineOffFallM ?? 0) - dy);
+      if (engineOffFallM >= STEEP_ACHIEVEMENT_M) {
+        Achievements.unlock('free_falling');
+      }
+    } else engineOffFallM = null;
+  } else {
+    steepClimbM = steepDiveM = engineOffFallM = steepLastY = null;
   }
   state.wasLooping = state.isLooping;
   state.wasDoingFullLoop = state.isDoingFullLoop;
@@ -655,7 +689,11 @@ function performFrame(timestamp) {
         const dist = Math.sqrt(distSq);
         state.sessionDistanceTravelled += dist;
         state.distanceSinceLastSave += dist;
+        // (a warp's jump doesn't count)
+        if (state.autopilotEnabled && dist < 500) ottoDistance += dist;
       }
+      if (!state.autopilotEnabled) ottoDistance = 0;
+      else if (ottoDistance >= OTTO_DISTANCE) Achievements.unlock('otto');
 
       if (state.distanceSinceLastSave > 1000) {
         state.lifetimeDistanceTravelled += state.distanceSinceLastSave;

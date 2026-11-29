@@ -738,7 +738,7 @@ export default {
   'Welcome to Chill Flight': 'Selamat datang di Chill Flight',
   'Take your first flight': 'Lakukan penerbangan pertamamu',
   'Beam me up': 'Teleportasi',
-  'Warp from the map': 'Pindah cepat dari peta',
+  'Warp to 3 places from the map': 'Pindah cepat ke 3 tempat dari peta',
   Otto: 'Otto',
   'Otto, take the wheel': 'Otto, ambil alih kemudi',
   'To the moon': 'Menuju bulan',
@@ -763,7 +763,7 @@ export default {
   'Geese police': 'Polisi angsa',
   'Startle a goose': 'Kagetkan seekor angsa',
   Treehugger: 'Pencinta pohon',
-  'Knock over a tree': 'Robohkan sebatang pohon',
+  'Knock over 100 trees': 'Robohkan 100 pohon',
   Wingman: 'Rekan terbang',
   'Fly alongside a plane': 'Terbang di sisi pesawat',
   'Bunny hop': 'Lompatan kelinci',
@@ -968,8 +968,8 @@ export default {
   'Steering sensitivity': 'Sensitivitas kemudi',
   'World map': 'Peta dunia',
   'Ruffling feathers': 'Bulu berhamburan',
-  'Scatter a flock of ground birds':
-    'Kejutkan kawanan burung di darat hingga terbang',
+  'Scatter 10 flocks of ground birds':
+    'Kejutkan 10 kawanan burung di darat hingga terbang',
   'Grand finale': 'Puncak pertunjukan',
   'Fly through a night fireworks show':
     'Terbang menembus pertunjukan kembang api malam',

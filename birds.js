@@ -33,6 +33,9 @@ import {playGooseStartle} from './sfx-events.js';
 const STRAY_MAX_DIST_SQ = 15000 * 15000;
 // Max distance from camera at which diving seabirds emit water-splash particles
 const SPLASH_VISIBLE_DIST_SQ = 900 * 900;
+// Ruffling feathers: flushes closer together than this (seconds) are one flock
+const FLOCK_GAP = 4;
+let lastFlushAt = -Infinity;
 // Max distance from camera at which startled geese honk audibly
 const GOOSE_AUDIO_DIST = 520;
 const GOOSE_AUDIO_DIST_SQ = GOOSE_AUDIO_DIST * GOOSE_AUDIO_DIST;
@@ -358,9 +361,14 @@ export function updateBirds(delta, elapsed, camPos) {
         }
       }
 
-      // Achievement check: startling a grounded/marsh/beach flock ('ruffling_feathers')
+      // Ruffling feathers counts grounded/marsh/beach flocks scattered: a
+      // flock lifts as a wave of birds, so flushes within FLOCK_GAP seconds
+      // of the last one are the same flock
       if (_pose.flushed && _aircraft.active) {
-        Achievements.unlock('ruffling_feathers');
+        if (elapsed - lastFlushAt > FLOCK_GAP) {
+          Achievements.addProgress('ruffling_feathers');
+        }
+        lastFlushAt = elapsed;
       }
 
       // Startled geese honk and unlock 'geese_police' ('Startle a goose')

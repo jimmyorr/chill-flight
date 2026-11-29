@@ -738,7 +738,7 @@ export default {
   'Welcome to Chill Flight': 'Willkommen bei Chill Flight',
   'Take your first flight': 'Mach deinen ersten Flug',
   'Beam me up': 'Beam mich hoch',
-  'Warp from the map': 'Spring über die Karte',
+  'Warp to 3 places from the map': 'Spring über die Karte an 3 Orte',
   Otto: 'Otto',
   'Otto, take the wheel': 'Otto, übernimm das Steuer',
   'To the moon': 'Zum Mond',
@@ -763,7 +763,7 @@ export default {
   'Geese police': 'Gänsepolizei',
   'Startle a goose': 'Erschrecke eine Gans',
   Treehugger: 'Baumumarmer',
-  'Knock over a tree': 'Fäll einen Baum um',
+  'Knock over 100 trees': 'Fäll 100 Bäume um',
   Wingman: 'Flügelmann',
   'Fly alongside a plane': 'Flieg neben einem Flugzeug',
   'Bunny hop': 'Hasenhüpfer',
@@ -967,8 +967,8 @@ export default {
   'Steering sensitivity': 'Steuerempfindlichkeit',
   'World map': 'Weltkarte',
   'Ruffling feathers': 'Aufgescheucht',
-  'Scatter a flock of ground birds':
-    'Scheuche einen Schwarm Vögel vom Boden auf',
+  'Scatter 10 flocks of ground birds':
+    'Scheuche 10 Schwärme Vögel vom Boden auf',
   'Grand finale': 'Großes Finale',
   'Fly through a night fireworks show':
     'Fliege nachts durch ein Feuerwerk am Himmel',

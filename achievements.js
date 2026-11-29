@@ -8,7 +8,9 @@ import {notificationHaptic} from './haptics.js';
 
 export const Achievements = (function () {
   // --- ACHIEVEMENT REGISTRY ---
-  // Each achievement has: id (snake_case key), title (display name), emoji, hint (shown after unlock)
+  // Each achievement has: id (snake_case key), title (display name), emoji,
+  // hint (shown after unlock) and, for ones that count up, goal (shown as
+  // "12 / 100" on the card; addProgress, addDistinct)
   const ACHIEVEMENTS = [
     // 1. Getting started: the controls and menus
     {
@@ -21,7 +23,8 @@ export const Achievements = (function () {
       id: 'beam_me_up',
       title: 'Beam me up',
       emoji: '🌀',
-      hint: 'Warp from the map',
+      hint: 'Warp to 3 places from the map',
+      goal: 3,
     },
     {
       id: 'otto',
@@ -96,13 +99,15 @@ export const Achievements = (function () {
       id: 'ruffling_feathers',
       title: 'Ruffling feathers',
       emoji: '🦆',
-      hint: 'Scatter a flock of ground birds',
+      hint: 'Scatter 10 flocks of ground birds',
+      goal: 10,
     },
     {
       id: 'timber',
       title: 'Treehugger',
       emoji: '🌲',
-      hint: 'Knock over a tree',
+      hint: 'Knock over 100 trees',
+      goal: 100,
     },
     {
       id: 'wingman',
@@ -185,6 +190,53 @@ export const Achievements = (function () {
 
   // In-memory cache so we don't parse JSON on every check
   let unlockedMap = loadUnlocked();
+
+  // Counts toward the ones with a goal: {id: number} or {id: [keys]}. They
+  // keep counting after the unlock, so the card shows the running total.
+  const PROGRESS_KEY = 'chill_flight_achievement_progress';
+  let progressMap = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+    } catch {
+      return {};
+    }
+  })();
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressMap));
+    } catch {
+      // Storage full or unavailable - silently ignore
+    }
+  }
+
+  /** How far along an achievement with a goal is (a count) */
+  function getProgress(id) {
+    const p = progressMap[id];
+    return Array.isArray(p) ? p.length : p || 0;
+  }
+
+  function checkGoal(id) {
+    const achievement = ACHIEVEMENTS.find((a) => a.id === id);
+    if (achievement?.goal && getProgress(id) >= achievement.goal) unlock(id);
+  }
+
+  /** Count one more (a tree, a flock) toward an achievement's goal */
+  function addProgress(id, amount = 1) {
+    const p = progressMap[id];
+    progressMap[id] = (typeof p === 'number' ? p : 0) + amount;
+    saveProgress();
+    checkGoal(id);
+  }
+
+  /** Count `key` toward an achievement's goal, once per different key */
+  function addDistinct(id, key) {
+    const list = Array.isArray(progressMap[id]) ? progressMap[id] : [];
+    if (list.includes(key)) return;
+    progressMap[id] = [...list, key];
+    saveProgress();
+    checkGoal(id);
+  }
 
   // --- PUBLIC API ---
 
@@ -367,6 +419,17 @@ export const Achievements = (function () {
         hintEl.textContent = t(achievement.hint);
         card.appendChild(hintEl);
       }
+      // The count toward a goal: "12 / 100" while locked, the running total
+      // once unlocked
+      if (achievement.goal) {
+        const n = getProgress(achievement.id);
+        const countEl = document.createElement('div');
+        countEl.className = 'achievement-card-count';
+        countEl.textContent = unlocked
+          ? n.toLocaleString()
+          : `${Math.min(n, achievement.goal).toLocaleString()} / ${achievement.goal.toLocaleString()}`;
+        card.appendChild(countEl);
+      }
 
       grid.appendChild(card);
     });
@@ -382,7 +445,9 @@ export const Achievements = (function () {
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem('chill_flight_play_count');
+      localStorage.removeItem(PROGRESS_KEY);
       unlockedMap = {};
+      progressMap = {};
       log.info('[Achievements] Reset successfully.');
       updateButtonCounter();
     } catch (e) {
@@ -408,6 +473,9 @@ export const Achievements = (function () {
     getUnlockedCount,
     getTotalCount,
     unlock,
+    addProgress,
+    addDistinct,
+    getProgress,
     reset,
     renderAchievementsOverlay,
     updateButtonCounter,

@@ -37,8 +37,8 @@ const SPAWN_DELAY_MIN = 15;
 const SPAWN_DELAY_MAX = 45;
 const FIRST_SPAWN_DELAY = 5;
 // Wingman: fly within this distance of another plane for this long
-const WINGMAN_DISTANCE = 250;
-const WINGMAN_SECONDS = 3;
+const WINGMAN_DISTANCE = 150;
+const WINGMAN_SECONDS = 15;
 
 let enabled = ChillFlightLogic.TRAFFIC_PARAM ?? true;
 const planes = [];

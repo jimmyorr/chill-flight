@@ -53,7 +53,6 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {hooks} from './hooks.js';
-import {Achievements} from './achievements.js';
 import {getChunkLoadingProgress} from './terrain-chunks.js';
 import {performanceMonitor} from './game-performance.js';
 import {resetAutopilot} from './autopilot.js';
@@ -111,10 +110,6 @@ export function toggleAutopilot(forceState) {
   if (autoToggle) {
     autoToggle.classList.toggle('active', state.autopilotEnabled);
     autoToggle.setAttribute('aria-pressed', String(state.autopilotEnabled));
-  }
-
-  if (state.autopilotEnabled) {
-    Achievements.unlock('otto');
   }
 
   const flightStatusEl = document.getElementById('flight-status');
