@@ -1,5 +1,5 @@
 // --- PHOTO MODE ---
-// 📷 in the quick (caret) menu, with ?explore=1: time holds still for your
+// The camera in the quick (caret) menu: time holds still for your
 // vehicle (the world keeps moving: water, clouds, birds) while a camera
 // floats free round it, on a leash, to frame a shot. Twin sticks on a
 // phone: the left one moves, the right one looks; ▲ ▼ rise and sink, + −
@@ -19,7 +19,7 @@ import {log} from './logger.js';
 import {playShutter} from './sfx-events.js';
 import {uiImpactHaptic} from './haptics.js';
 import {collapseQuickMenu} from './game-ui.js';
-import {EXPLORE, photoTargets, photographed} from './discoveries.js';
+import {photoTargets, photographed} from './discoveries.js';
 import {addPhoto} from './photo-album.js';
 import {FOV, MAX_DISTANCE, bestShot, stepCamera} from './photo-logic.js';
 
@@ -292,7 +292,7 @@ export function isPhotoMode() {
 }
 
 export function enter() {
-  if (active || !EXPLORE || !planeGroup || state.isVRPresenting) return;
+  if (active || !planeGroup || state.isVRPresenting) return;
   if (state.isPaused) return;
   active = true;
   state.photoMode = true;
@@ -361,7 +361,7 @@ shutterBtn.addEventListener('click', (e) => {
 
 // The 📷 in the quick menu
 const menuBtn = document.getElementById('mobile-photo-btn');
-if (menuBtn && EXPLORE) {
+if (menuBtn) {
   menuBtn.hidden = false;
   menuBtn.addEventListener('click', (e) => {
     e.preventDefault();

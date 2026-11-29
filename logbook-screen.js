@@ -1,5 +1,6 @@
 // --- LOGBOOK SCREEN ---
-// With ?explore=1, the Journal (journal-screen.js) gets a Logbook tab: how much
+// The Journal's (journal-screen.js) Logbook tab: your photos and, with
+// ?explore=1, how much
 // of today's world you've found and charted, a card for each of today's
 // finds (found, or "???" still out there), and a card for every kind of
 // find with how many you've ever found, and your photos (tap one to see it
@@ -51,7 +52,7 @@ function heading(text) {
 }
 
 export function renderLogbook() {
-  if (!EXPLORE || !panel) return;
+  if (!panel) return;
   const progress = document.createElement('div');
   progress.className = 'achievements-progress';
   progress.textContent = t('Today: {n} of {total} found · {charted}', {
@@ -119,6 +120,11 @@ export function renderLogbook() {
     shots.append(none);
   }
   const everKinds = FIND_KINDS.filter((k) => findLog.kinds[k.id]).length;
+  // Without ?explore=1 there are no finds: just your photos
+  if (!EXPLORE) {
+    panel.replaceChildren(heading(t('Photos')), shots);
+    return;
+  }
   panel.replaceChildren(
     progress,
     heading(t('Photos')),

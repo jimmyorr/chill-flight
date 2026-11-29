@@ -4,7 +4,6 @@
 // the newest MAX_PHOTOS, oldest dropped first (and sooner if storage is
 // full).
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {EXPLORE} from './finds-logic.js';
 import {hooks} from './hooks.js';
 
 const ALBUM_KEY = 'chill_flight_album';
@@ -49,7 +48,7 @@ function save() {
   }
 }
 
-if (EXPLORE && ChillFlightLogic.urlParams?.get('logbook') !== 'reset') load();
+if (ChillFlightLogic.urlParams?.get('logbook') !== 'reset') load();
 
 // Keeps a photo (a data URL); whether it was
 export function addPhoto(url) {

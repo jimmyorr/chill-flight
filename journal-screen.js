@@ -1,10 +1,9 @@
 // --- JOURNAL ---
 // One screen behind the 📖 pause-menu button (and the book in the quick
-// menu, which pauses while it's open, like the map), with tabs: Logbook (with
-// ?explore=1, logbook-screen.js), People (people-screen.js) and
+// menu, which pauses while it's open, like the map), with tabs: Logbook (your photos
+// and, with ?explore=1, finds; logbook-screen.js), People (people-screen.js) and
 // Achievements (game-hud.js and achievements.js). It opens on the tab you last
 // looked at.
-import {EXPLORE} from './finds-logic.js';
 import {renderPeople} from './people-screen.js';
 import {renderLogbook} from './logbook-screen.js';
 import {Achievements} from './achievements.js';
@@ -28,7 +27,7 @@ const RENDER = {
 };
 
 // The first tab till you pick another
-let showing = EXPLORE ? 'logbook' : 'people';
+let showing = 'logbook';
 
 function isOpen() {
   return overlay?.style.display === 'flex';
@@ -36,7 +35,6 @@ function isOpen() {
 
 export function showJournalTab(which) {
   if (!overlay || !RENDER[which]) return;
-  if (which === 'logbook' && !EXPLORE) which = 'people';
   showing = which;
   for (const b of tabs.querySelectorAll('.pause-tab')) {
     const on = b.dataset.tab === which;
@@ -52,7 +50,6 @@ export function showJournalTab(which) {
 }
 
 if (overlay && tabs) {
-  tabs.querySelector('[data-tab="logbook"]').hidden = !EXPLORE;
   tabs.addEventListener('click', (e) => {
     const b = e.target.closest('.pause-tab');
     if (b) showJournalTab(b.dataset.tab);
