@@ -943,7 +943,6 @@ function setTag(next) {
         );
       } else if (tag.bustedBy === room?.id && was) {
         toast(t("Busted {name}! You're on the run", {name: nameOf(was)}));
-        Achievements.unlock('tag_youre_it');
       } else if (was === room?.id && tag.bustedBy) {
         toast(t('{name} busted you!', {name: nameOf(tag.bustedBy)}));
       } else if (tag.it === room?.id) {
@@ -954,7 +953,6 @@ function setTag(next) {
     } else if (tag.it === room?.id) toast(t("You're it"));
     else if (was === room?.id) {
       toast(t('You tagged {name}', {name: nameOf(tag.it)}));
-      Achievements.unlock('tag_youre_it');
     } else toast(t('{name} is it', {name: nameOf(tag.it)}));
   }
   refreshTag();
@@ -1593,9 +1591,6 @@ function stepRace(rawNow) {
             time: formatRaceTime(myRace.finish),
           })
         );
-        if (place === 1 && racers().length > 1) {
-          Achievements.unlock('checkered_flag');
-        }
       }
     }
   }

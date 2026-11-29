@@ -1239,8 +1239,6 @@ import {uiImpactHaptic} from './haptics.js';
     fsAnimFrameId = requestAnimationFrame(fsAnimationLoop);
 
     updateFsMapUrlParams(true);
-
-    Achievements.unlock('cartographer');
   }
 
   // --- WARP AND WAYPOINT ---
@@ -1805,7 +1803,6 @@ import {uiImpactHaptic} from './haptics.js';
       }
       vrPin = null;
       trackScreen('map');
-      Achievements.unlock('cartographer');
     },
     close() {
       vrPin = null;

@@ -8,7 +8,9 @@
 // Each move: id, vehicle ('plane' or 'buggy'), zone ('up', 'down' or 'side':
 // up and down are pitch, so with Invert y axis on they swap for the planes),
 // taps (2 or 3), hold (the move needs the last tap held), achievement (the
-// one that already says it's been done, if any) and name().
+// one that already says it's been done, if any; barrel_roll, froot_loops and
+// u_turn are no longer on the list but stay saved for those who got them)
+// and name().
 import {t} from './i18n.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';

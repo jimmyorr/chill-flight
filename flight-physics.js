@@ -19,7 +19,6 @@ import {
   thinAirAt,
 } from './flight-physics-logic.js';
 import {keys} from './game-input-bindings.js';
-import {Achievements} from './achievements.js';
 import {hooks} from './hooks.js';
 import {rushTarget} from './crystal-rush.js';
 
@@ -571,9 +570,6 @@ export function updateFlightPhysics(delta, nowTime) {
     (onLandableGround &&
       (followingGround || planeGroup.position.y <= restingHeight + 0.1))
   ) {
-    if (state.isOnWater && !state.isFreeCamera) {
-      Achievements.unlock('splash_down');
-    }
     // Water (or rolling) drag: after touching down the throttle eases back
     // to idle, so the plane slows to a gentle stop. Once it's opened again
     // on the surface, it stays open for the takeoff run.

@@ -32,7 +32,6 @@ import {
   thinAirAt,
   throttleSpeed,
 } from './flight-physics-logic.js';
-import {LANDMARKS} from './landmarks.js';
 import {
   _daySky,
   camera,
@@ -258,9 +257,6 @@ const STUNT_PITCH_GRACE = 2;
 let stuntPitchGrace = 0;
 // Frequent flyer: lifetime distance travelled (units; 1000 to a km)
 const FREQUENT_FLYER_DISTANCE = 100000;
-// Tomb raider: within this of the middle pyramid, across the ground (units)
-const PYRAMIDS = LANDMARKS.find((l) => l.name === 'Pyramids');
-const TOMB_RAIDER_RANGE = 900;
 const PORTAL_SITES = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL});
 let portalCooldown = 0;
 let portalFlash = 0;
@@ -587,16 +583,11 @@ function performFrame(timestamp) {
   // --- MANEUVER & PITCH ACHIEVEMENTS ---
   if (!state.isFreeCamera && !driving && !replaying) {
     // 1. Maneuver completions
-    if (state.wasDoingFullLoop && !state.isDoingFullLoop) {
-      Achievements.unlock('froot_loops');
-      noteMove('loop');
-    }
+    if (state.wasDoingFullLoop && !state.isDoingFullLoop) noteMove('loop');
     if (state.wasDoingFullBarrelRoll && !state.isDoingFullBarrelRoll) {
-      Achievements.unlock('barrel_roll');
       noteMove('roll');
     }
     if (state.wasDoingImmelmann && !state.isDoingImmelmann) {
-      Achievements.unlock('u_turn');
       noteMove('immelmann');
     }
 
@@ -722,17 +713,6 @@ function performFrame(timestamp) {
     const distToVolcanoSq = planeGroup.position.distanceToSquared(_volcanoPos);
     if (distToVolcanoSq < 640000) {
       Achievements.unlock('pura_vida');
-    }
-
-    // Pyramids (Tomb raider), in worlds that have them
-    if (
-      PYRAMIDS &&
-      Math.hypot(
-        planeGroup.position.x - PYRAMIDS.x,
-        planeGroup.position.z - PYRAMIDS.z
-      ) < TOMB_RAIDER_RANGE
-    ) {
-      Achievements.unlock('tomb_raider');
     }
 
     // 2. Alien Lands - East (X > 50000) for Xen, West (X < -50000) for Westworld
@@ -1436,8 +1416,6 @@ function flyVRSimStick(delta, inAirGripTurn) {
   state.isBarrelRolling = Math.abs(_vrSimStickState.rollRate) > 1.2;
 
   if (out.notched) pulseXRControllers(0.14, 10);
-  if (out.rolled) Achievements.unlock('barrel_roll');
-  if (out.looped) Achievements.unlock('froot_loops');
 }
 
 function updatePhysicsAndControls(delta, nowTime) {

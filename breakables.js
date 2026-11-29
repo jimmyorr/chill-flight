@@ -1996,9 +1996,6 @@ function sweep(a, b, r, mine, buggy) {
           ) {
             if (critter) {
               scatter(group, index, i, b.x, b.z, ux, uz);
-              if (mine && /^penguin/.test(propParts(group, i)[0].type)) {
-                Achievements.unlock('penguin_parade');
-              }
               continue;
             }
             // Some props have gaps you can pass through (a rock arch) or thin

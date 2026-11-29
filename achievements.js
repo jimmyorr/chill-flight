@@ -18,18 +18,6 @@ export const Achievements = (function () {
       hint: 'Take your first flight',
     },
     {
-      id: 'directors_cut',
-      title: "Director's cut",
-      emoji: '🎬',
-      hint: 'Cycle the camera views',
-    },
-    {
-      id: 'cartographer',
-      title: 'Cartographer',
-      emoji: '🗺️',
-      hint: 'Open the map',
-    },
-    {
       id: 'beam_me_up',
       title: 'Beam me up',
       emoji: '🌀',
@@ -40,18 +28,6 @@ export const Achievements = (function () {
       title: 'Otto',
       emoji: '🤖',
       hint: 'Otto, take the wheel',
-    },
-    {
-      id: 'night_vision',
-      title: 'Night vision',
-      emoji: '🔦',
-      hint: 'Toggle your headlights',
-    },
-    {
-      id: 'smoke_show',
-      title: 'Smoke show',
-      emoji: '💨',
-      hint: 'Turn on airshow smoke',
     },
     // 2. Flying: the moves, roughly in the order they are learned
     {
@@ -67,40 +43,10 @@ export const Achievements = (function () {
       hint: 'Steep dive',
     },
     {
-      id: 'barrel_roll',
-      title: 'Do a barrel roll',
-      emoji: '🔄',
-      hint: 'Do it for Peppy',
-    },
-    {
-      id: 'froot_loops',
-      title: 'Froot loops',
-      emoji: '🫠',
-      hint: 'Perform a vertical loop',
-    },
-    {
-      id: 'u_turn',
-      title: 'U-turn',
-      emoji: '↩️',
-      hint: 'Fly an Immelmann turn',
-    },
-    {
       id: 'free_falling',
       title: 'Free falling',
       emoji: '🪂',
       hint: 'Cut engine mid flight',
-    },
-    {
-      id: 'splash_down',
-      title: 'Splash down',
-      emoji: '💦',
-      hint: 'Land in water',
-    },
-    {
-      id: 'close_shave',
-      title: 'Close shave',
-      emoji: '✨',
-      hint: 'Skim a cliff and fly on',
     },
     {
       id: 'mach_1',
@@ -128,12 +74,6 @@ export const Achievements = (function () {
       hint: 'How low can you go?',
     },
     {
-      id: 'tomb_raider',
-      title: 'Tomb raider',
-      emoji: '🔺',
-      hint: 'Fly over the pyramids',
-    },
-    {
       id: 'xen',
       title: 'Xen',
       emoji: '👽',
@@ -145,7 +85,7 @@ export const Achievements = (function () {
       emoji: '🤠',
       hint: 'Reach the alien West',
     },
-    // 4. Out and about: birds, penguins, trees, other planes
+    // 4. Out and about: birds, trees, other planes
     {
       id: 'geese_police',
       title: 'Geese police',
@@ -157,12 +97,6 @@ export const Achievements = (function () {
       title: 'Ruffling feathers',
       emoji: '🦆',
       hint: 'Scatter a flock of ground birds',
-    },
-    {
-      id: 'penguin_parade',
-      title: 'Happy feet',
-      emoji: '🐧',
-      hint: 'Send penguins diving',
     },
     {
       id: 'timber',
@@ -201,7 +135,7 @@ export const Achievements = (function () {
       emoji: '🛥️',
       hint: 'Drive out over water',
     },
-    // 6. People and games
+    // 6. People and friends
     {
       id: 'odd_jobs',
       title: 'Odd jobs',
@@ -219,18 +153,6 @@ export const Achievements = (function () {
       title: 'Squadron',
       emoji: '🤝',
       hint: 'Fly with friends or bots',
-    },
-    {
-      id: 'tag_youre_it',
-      title: 'It',
-      emoji: '🏷️',
-      hint: 'Tag another player',
-    },
-    {
-      id: 'checkered_flag',
-      title: 'Speed racer',
-      emoji: '🏁',
-      hint: 'Win a race',
     },
     // 7. The long haul
     {

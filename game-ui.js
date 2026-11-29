@@ -217,8 +217,6 @@ if (hdgtSub) {
       headlightGlow.intensity = HEADLIGHT_GLOW_INTENSITY;
       hdgtSub.classList.add('active');
       hdgtSub.setAttribute('aria-pressed', 'true');
-
-      Achievements.unlock('night_vision');
     } else {
       headlight.intensity = 0;
       headlightGlow.intensity = 0;
@@ -239,7 +237,7 @@ function syncSmokeUI() {
 }
 function toggleSmokeTrail() {
   if (state.mpForceSmoke) return;
-  if (toggleSmoke()) Achievements.unlock('smoke_show');
+  toggleSmoke();
   syncSmokeUI();
 }
 hooks.syncSmokeUI = syncSmokeUI;

@@ -21,7 +21,6 @@ import {
 import {InputManager} from './input-manager.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
-import {Achievements} from './achievements.js';
 
 if (ChillFlightLogic.START_TOD !== null) {
   state.manualTimeOfDay = ChillFlightLogic.START_TOD;
@@ -46,7 +45,6 @@ inputManager.onCameraToggle = () => {
   if (checkVRPresenting()) {
     state.cameraMode =
       state.cameraMode === 'follow' ? 'first-person' : 'follow';
-    Achievements.unlock('directors_cut');
     return;
   }
   if (state.cameraMode === 'follow') state.cameraMode = 'first-person';
@@ -60,7 +58,6 @@ inputManager.onCameraToggle = () => {
     state.cameraMode = 'follow';
     state.cameraTransitionProgress = 0;
   }
-  Achievements.unlock('directors_cut');
 };
 export const hdgtSub = document.getElementById('mobile-hdgt-sub');
 inputManager.onHeadlightToggle = () => {
@@ -68,7 +65,6 @@ inputManager.onHeadlightToggle = () => {
     headlight.intensity = HEADLIGHT_INTENSITY;
     headlightGlow.intensity = HEADLIGHT_GLOW_INTENSITY;
     if (hdgtSub) hdgtSub.classList.add('active');
-    Achievements.unlock('night_vision');
   } else {
     headlight.intensity = 0;
     headlightGlow.intensity = 0;
