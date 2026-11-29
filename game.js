@@ -663,13 +663,6 @@ export const _boatHash = boatHash;
 // --- PRE-ALLOCATED SCRATCH OBJECTS FOR ANIMATE() LOOP TO PREVENT GC CHURN ---
 export const _immelmannForward = new THREE.Vector3();
 export const _volcanoPos = new THREE.Vector3(-5000, 0, 5000);
-export const _rockArchPos = new THREE.Vector3(
-  3000,
-  0,
-  ChillFlightLogic.WORLD_SEED
-    ? ChillFlightLogic.mulberry32(ChillFlightLogic.WORLD_SEED)() * 10000 - 5000
-    : 0
-);
 export const _lighthouseBeamWorldPos = new THREE.Vector3();
 export const _rainbowSunDir = new THREE.Vector3();
 export const _rainbowAntiSunDir = new THREE.Vector3();

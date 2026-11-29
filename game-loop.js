@@ -10,8 +10,6 @@ import {
   tripleTap,
 } from './game-input-bindings.js';
 import {syncChunkBorders} from './debug-ui.js';
-import {arches} from './arches.js';
-import {archCeiling} from './arches-logic.js';
 import {
   ABOVE_CLOUDS,
   CEILING,
@@ -79,7 +77,6 @@ import {
   _moonVZ,
   _rainbowAntiSunDir,
   _rainbowSunDir,
-  _rockArchPos,
   _shadowRight,
   _shadowSunDir,
   _shadowUp,
@@ -268,10 +265,7 @@ let steepDiveM = null;
 let engineOffFallM = null;
 let steepLastY = null;
 // Frequent flyer: lifetime distance travelled (units; 1000 to a km)
-const FREQUENT_FLYER_DISTANCE = 100000;
-// Otto: this far on autopilot in one go (units)
-const OTTO_DISTANCE = 10000;
-let ottoDistance = 0;
+const FREQUENT_FLYER_DISTANCE = 1000000;
 const PORTAL_SITES = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL});
 let portalCooldown = 0;
 let portalFlash = 0;
@@ -689,11 +683,7 @@ function performFrame(timestamp) {
         const dist = Math.sqrt(distSq);
         state.sessionDistanceTravelled += dist;
         state.distanceSinceLastSave += dist;
-        // (a warp's jump doesn't count)
-        if (state.autopilotEnabled && dist < 500) ottoDistance += dist;
       }
-      if (!state.autopilotEnabled) ottoDistance = 0;
-      else if (ottoDistance >= OTTO_DISTANCE) Achievements.unlock('otto');
 
       if (state.distanceSinceLastSave > 1000) {
         state.lifetimeDistanceTravelled += state.distanceSinceLastSave;
@@ -764,31 +754,6 @@ function performFrame(timestamp) {
       if (Achievements.unlock('westworld')) {
         log.info(
           `[Alien lands entered] Position: X = ${planeGroup.position.x.toFixed(1)}, Z = ${planeGroup.position.z.toFixed(1)} (${(planeGroup.position.x / 5000).toFixed(2)} West, ${(-planeGroup.position.z / 5000).toFixed(2)} ${planeGroup.position.z <= 0 ? 'North' : 'South'})`
-        );
-      }
-    }
-
-    // 3. Rock Arch (Limbo) - Arch center is X = 3000, Z = _rockArchPos.z
-    if (_rockArchPos.y === 0) {
-      _rockArchPos.y = Math.max(40, getElevation(3000, _rockArchPos.z)) + 80;
-    }
-    const distToRockArchSq =
-      planeGroup.position.distanceToSquared(_rockArchPos);
-    // ...or under any of the arches and bridges (arches.js)
-    const underAnArch =
-      archCeiling(
-        arches,
-        planeGroup.position.x,
-        planeGroup.position.z,
-        planeGroup.position.y
-      ) !== null;
-    if (
-      underAnArch ||
-      (distToRockArchSq < 62500 && planeGroup.position.y < _rockArchPos.y + 120)
-    ) {
-      if (Achievements.unlock('limbo')) {
-        log.info(
-          `[Limbo unlocked] Position: X = ${planeGroup.position.x.toFixed(1)}, Z = ${planeGroup.position.z.toFixed(1)} (${(planeGroup.position.x / 5000).toFixed(2)} ${planeGroup.position.x >= 0 ? 'East' : 'West'}, ${(-planeGroup.position.z / 5000).toFixed(2)} ${planeGroup.position.z <= 0 ? 'North' : 'South'})`
         );
       }
     }

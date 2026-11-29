@@ -26,12 +26,6 @@ export const Achievements = (function () {
       hint: 'Warp to 3 places from the map',
       goal: 3,
     },
-    {
-      id: 'otto',
-      title: 'Otto',
-      emoji: '🤖',
-      hint: 'Otto, take the wheel',
-    },
     // 2. Flying: the moves, roughly in the order they are learned
     {
       id: 'to_the_moon',
@@ -71,12 +65,6 @@ export const Achievements = (function () {
       hint: 'Volcano flyover',
     },
     {
-      id: 'limbo',
-      title: 'Limbo',
-      emoji: '🪨',
-      hint: 'How low can you go?',
-    },
-    {
       id: 'xen',
       title: 'Xen',
       emoji: '👽',
@@ -96,13 +84,6 @@ export const Achievements = (function () {
       hint: 'Startle a goose',
     },
     {
-      id: 'ruffling_feathers',
-      title: 'Ruffling feathers',
-      emoji: '🦆',
-      hint: 'Scatter 10 flocks of ground birds',
-      goal: 10,
-    },
-    {
       id: 'timber',
       title: 'Treehugger',
       emoji: '🌲',
@@ -119,7 +100,7 @@ export const Achievements = (function () {
       id: 'grand_finale',
       title: 'Grand finale',
       emoji: '🎆',
-      hint: 'Fly through a night fireworks show',
+      hint: 'Fly through fireworks',
     },
     // 5. People and friends
     {
@@ -145,7 +126,7 @@ export const Achievements = (function () {
       id: 'frequent_flyer',
       title: 'Frequent flyer',
       emoji: '🎖️',
-      hint: 'Travel 100 km in all',
+      hint: 'Travel 1,000 km in all',
     },
   ];
 
