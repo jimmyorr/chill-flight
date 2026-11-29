@@ -1883,16 +1883,18 @@ input[type='number'].customization-input {
   position: absolute;
   left: 0;
   bottom: 48px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(54px, 60px));
+  /* Two columns filled from the bottom row up, so the first buttons sit
+     nearest the thumb and an odd one out goes at the top */
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
   gap: 8px;
   pointer-events: none;
-  width: max-content;
+  width: 128px;
   padding-bottom: 10px;
 }
-
-#mobile-sub-menu #mobile-pause-trigger {
-  grid-column: 1;
+.menu-items > .sub-btn {
+  width: 60px;
 }
 
 .menu-container.expanded .menu-items {
@@ -5253,18 +5255,17 @@ body.ui-hidden > canvas {
     bottom: 44px;
     display: flex;
     flex-direction: row;
+    flex-wrap: nowrap;
     width: calc(300% + 16px);
     gap: 8px;
     padding-bottom: 8px;
   }
 
-  #mobile-sub-menu #mobile-pause-trigger {
-    grid-column: auto;
-  }
-
-  .sub-btn {
+  .sub-btn,
+  .menu-items > .sub-btn {
     height: 44px;
     flex: 1 1 0%;
+    width: auto;
     min-width: 0;
   }
 
