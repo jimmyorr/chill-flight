@@ -210,7 +210,8 @@ check(
 {
   const TURN = Math.PI * 2;
   for (const [name, h] of Object.entries(PLANE_HANDLING)) {
-    const rate = h.rollRate;
+    // The rate a barrel roll actually goes at (BARREL_ROLL_SPEED in game-loop.js)
+    const rate = h.rollRate * 0.7;
     if (!rate) continue;
     for (const deg of [10, 60, 100, 150, 220, 300, 350]) {
       const results = [30, 60, 120].map((fps) => {

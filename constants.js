@@ -151,7 +151,7 @@ export const PLANE_HANDLING = {
     decelKts: 35,
     diveGain: 0.3,
     agility: 1,
-    rollRate: 3,
+    rollRate: 4.1,
     loopRate: 2.45,
     loopSwing: 0.28,
     loopDip: 0.12,
