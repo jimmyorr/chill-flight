@@ -250,8 +250,7 @@ export default {
   'Meadow Field': 'Campo Pradaria',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     'E aí, parceiro, é o Ray! Se minhas mãos estão tremendo, é só empolgação. E quatro espressos.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Eu torro, você voa. É só pousar e parar em qualquer pista para coletar ou entregar!',
+  'I roast, you fly.': 'Eu torro, você voa.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'E aí, parceiro! Guardei uma xícara pra você. É forte o bastante para descongelar uma asa.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

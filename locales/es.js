@@ -249,8 +249,7 @@ export default {
   'Meadow Field': 'Campo Pradera',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     '¡Hola, colega, soy Ray! Si me tiemblan las manos, es solo la emoción. Y cuatro espressos.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Yo tuesto, tú vuelas. ¡Aterriza y detente en cualquier pista para recoger o entregar!',
+  'I roast, you fly.': 'Yo tuesto, tú vuelas.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     '¡Hola, colega! Te guardé una taza. Está tan cargado que deshiela un ala.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

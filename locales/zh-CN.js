@@ -237,8 +237,7 @@ export default {
   'Meadow Field': '草甸机场',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     '嘿，伙计，我是雷！我手要是在抖，那只是因为太兴奋了。还有四杯浓缩咖啡。',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    '我烘豆子，你来飞。在任意跑道上降落并停稳，就能取货或送货！',
+  'I roast, you fly.': '我烘豆子，你来飞。',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     '嘿，伙计！我给你留了一杯。浓到能给机翼除冰。',
   'Buddy! Pull up a chair. Tell me about the clouds!':

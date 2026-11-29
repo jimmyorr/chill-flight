@@ -249,8 +249,7 @@ export default {
   'Meadow Field': 'Wiesenfeld',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     "Hey Kumpel, ich bin's, Ray! Wenn meine Hände zittern, ist das nur Vorfreude. Und vier Espressos.",
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Ich röste, du fliegst. Lande einfach und roll auf einer Piste aus, um etwas abzuholen oder abzugeben!',
+  'I roast, you fly.': 'Ich röste, du fliegst.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'Hey, Kumpel! Ich hab dir eine Tasse aufgehoben. Stark genug, um eine Tragfläche zu enteisen.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

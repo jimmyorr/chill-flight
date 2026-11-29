@@ -244,8 +244,7 @@ export default {
   'Meadow Field': 'メドウ飛行場',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     'よう相棒、レイだ！手が震えてたら、それはワクワクしてるだけ。あとエスプレッソ4杯のせい。',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    '俺が焙煎して、きみが飛ぶ。どの滑走路でも着陸して止まれば、荷物の受け取りも配達もできるよ！',
+  'I roast, you fly.': '俺が焙煎して、きみが飛ぶ。',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'よう相棒！一杯取っといたよ。翼の霜も溶かせるくらい濃いやつ。',
   'Buddy! Pull up a chair. Tell me about the clouds!':

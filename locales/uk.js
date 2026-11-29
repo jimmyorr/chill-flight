@@ -247,8 +247,7 @@ export default {
   'Meadow Field': 'Лугове Поле',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     'Привіт, друже, я Рей! Якщо в мене тремтять руки, це просто від захвату. Ну й від чотирьох еспресо.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Я обсмажую каву, ти літаєш. Просто сідай і зупиняйся на будь-якій смузі, щоб забрати або доставити вантаж!',
+  'I roast, you fly.': 'Я обсмажую каву, ти літаєш.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'Привіт, друже! Я приберіг тобі чашку. Така міцна, що розтопить лід на крилі.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

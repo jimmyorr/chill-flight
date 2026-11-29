@@ -50,7 +50,7 @@ export const PEOPLE = [
     airport: 'Meadow Field',
     intro: [
       "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.",
-      'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!',
+      'I roast, you fly.',
     ],
     hello: [
       ["Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing."],

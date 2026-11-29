@@ -249,8 +249,7 @@ export default {
   'Meadow Field': 'Lapangan Padang Rumput',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     'Hai kawan, aku Ray! Kalau tanganku gemetar, itu cuma karena antusias. Ditambah empat gelas espresso.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Aku yang menyangrai kopi, kamu yang terbang. Cukup mendarat dan berhenti di landasan mana saja untuk mengambil atau mengantar muatan!',
+  'I roast, you fly.': 'Aku yang menyangrai kopi, kamu yang terbang.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'Hai, kawan! Aku menyisakan secangkir untukmu. Cukup pekat untuk mencairkan es di sayap pesawat.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

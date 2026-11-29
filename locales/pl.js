@@ -245,8 +245,7 @@ export default {
   'Meadow Field': 'Łąkowe Pole',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     'Hej, kumplu, tu Ray! Jeśli trzęsą mi się ręce, to tylko z ekscytacji. I po czterech espresso.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Ja palę kawę, ty latasz. Po prostu wyląduj i zatrzymaj się na dowolnym pasie, żeby odebrać albo zostawić ładunek!',
+  'I roast, you fly.': 'Ja palę kawę, ty latasz.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'Hej, kumplu! Zostawiłem ci kubek. Jest tak mocna, że odmroziłaby skrzydło.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

@@ -240,8 +240,7 @@ export default {
   'Meadow Field': '메도우 비행장',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     '안녕 친구, 나 레이야! 손이 떨리면 그냥 신나서 그래. 그리고 에스프레소 네 잔 때문이고.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    '내가 볶고, 넌 날아. 아무 활주로에나 착륙해서 멈추면 물건을 받거나 전해줄 수 있어!',
+  'I roast, you fly.': '내가 볶고, 넌 날아.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     '안녕 친구! 한 잔 남겨뒀어. 날개 얼음도 녹일 만큼 진하지.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

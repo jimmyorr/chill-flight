@@ -247,8 +247,7 @@ export default {
   'Meadow Field': 'Çayır Meydanı',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     'Selam dostum, ben Ray! Ellerim titriyorsa heyecandandır. Bir de dört espressodan.',
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    'Ben kahve kavururum, sen uçarsın. Bir şey almak ya da bırakmak için herhangi bir piste inip durman yeterli!',
+  'I roast, you fly.': 'Ben kahve kavururum, sen uçarsın.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     'Selam dostum! Sana bir fincan ayırdım. Kanattaki buzu çözecek kadar sert.',
   'Buddy! Pull up a chair. Tell me about the clouds!':

@@ -248,8 +248,7 @@ export default {
   'Meadow Field': 'Pré-Fleuri',
   "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.":
     "Salut l'ami, c'est Ray ! Si mes mains tremblent, c'est juste l'excitation. Et quatre expressos.",
-  'I roast, you fly. Just land and roll to a stop on any runway to pick up or drop off!':
-    "Je torréfie, tu voles. Pose-toi et arrête-toi sur n'importe quelle piste pour charger ou livrer !",
+  'I roast, you fly.': 'Je torréfie, tu voles.',
   "Hey, buddy! I saved you a cup. It's strong enough to de-ice a wing.":
     "Salut, l'ami ! Je t'ai gardé une tasse. Assez forte pour dégivrer une aile.",
   'Buddy! Pull up a chair. Tell me about the clouds!':
