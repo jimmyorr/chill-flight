@@ -1128,13 +1128,10 @@ export default {
   Crate: 'Sandık',
   "You got the crate! You're on the run": 'Sandık senin! Firardasın',
   '{name} got the crate and is on the run': '{name} sandığı aldı ve firarda',
-  DISCOVERED: 'KEŞFEDİLDİ',
   'RUMOR FOUND': 'SÖYLENTİ BULUNDU',
+  'NEW LOGBOOK ENTRY': 'SEYİR DEFTERİNE YENİ KAYIT',
+  'Marked on your map': 'Haritanda işaretlendi',
   'NEW RUMOR': 'YENİ SÖYLENTİ',
-  'Tell them at {airport}': '{airport} sakinlerine anlat',
-  LOGBOOK: 'SEYİR DEFTERİ',
-  'See them on the People screen, under Logbook':
-    'Kişiler ekranında, Seyir defteri sekmesinde',
   '{n}% charted': '%{n} haritalandı',
   'Today: {n} of {total} found · {charted}':
     'Bugün: {total} buluntudan {n} tanesi · {charted}',
@@ -1145,8 +1142,6 @@ export default {
   "Today's finds": 'Bugünün buluntuları',
   'Kinds found: {n} of {total}': 'Bulunan türler: {total} türden {n}',
   Logbook: 'Seyir defteri',
-  'Rumors show on your map as a dotted circle.':
-    'Söylentiler haritanda noktalı bir daire olarak görünür.',
   'Beached seaplane': 'Karaya vurmuş deniz uçağı',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Şamandıraları kumla dolu ve biri kokpite çiçek dikmiş.',

@@ -1133,13 +1133,10 @@ export default {
     'Kamu dapat petinya! Kamu dalam pelarian',
   '{name} got the crate and is on the run':
     '{name} dapat petinya dan sedang kabur',
-  DISCOVERED: 'DITEMUKAN',
   'RUMOR FOUND': 'RUMOR DITEMUKAN',
+  'NEW LOGBOOK ENTRY': 'CATATAN BARU DI JURNAL',
+  'Marked on your map': 'Ditandai di petamu',
   'NEW RUMOR': 'RUMOR BARU',
-  'Tell them at {airport}': 'Ceritakan di {airport}',
-  LOGBOOK: 'BUKU CATATAN',
-  'See them on the People screen, under Logbook':
-    'Lihat di layar Orang, di bagian Buku catatan',
   '{n}% charted': '{n}% terpetakan',
   'Today: {n} of {total} found · {charted}':
     'Hari ini: {n} dari {total} ditemukan · {charted}',
@@ -1150,8 +1147,6 @@ export default {
   "Today's finds": 'Temuan hari ini',
   'Kinds found: {n} of {total}': 'Jenis ditemukan: {n} dari {total}',
   Logbook: 'Buku catatan',
-  'Rumors show on your map as a dotted circle.':
-    'Rumor muncul di petamu sebagai lingkaran putus-putus.',
   'Beached seaplane': 'Pesawat amfibi terdampar',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Pelampungnya penuh pasir, dan seseorang menanam bunga di kokpitnya.',

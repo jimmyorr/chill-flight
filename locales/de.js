@@ -1132,13 +1132,10 @@ export default {
     'Du hast die Kiste! Du bist auf der Flucht',
   '{name} got the crate and is on the run':
     '{name} hat die Kiste und ist auf der Flucht',
-  DISCOVERED: 'ENTDECKT',
   'RUMOR FOUND': 'GERÜCHT GEFUNDEN',
+  'NEW LOGBOOK ENTRY': 'NEUER LOGBUCHEINTRAG',
+  'Marked on your map': 'Auf deiner Karte markiert',
   'NEW RUMOR': 'NEUES GERÜCHT',
-  'Tell them at {airport}': 'Erzähl es in {airport}',
-  LOGBOOK: 'LOGBUCH',
-  'See them on the People screen, under Logbook':
-    'Du findest sie im Personen-Bildschirm unter Logbuch',
   '{n}% charted': '{n} % kartiert',
   'Today: {n} of {total} found · {charted}':
     'Heute: {n} von {total} gefunden · {charted}',
@@ -1149,8 +1146,6 @@ export default {
   "Today's finds": 'Heutige Funde',
   'Kinds found: {n} of {total}': 'Arten gefunden: {n} von {total}',
   Logbook: 'Logbuch',
-  'Rumors show on your map as a dotted circle.':
-    'Gerüchte erscheinen auf deiner Karte als gepunkteter Kreis.',
   'Beached seaplane': 'Gestrandetes Wasserflugzeug',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Die Schwimmer sind voller Sand, und jemand hat Blumen ins Cockpit gepflanzt.',

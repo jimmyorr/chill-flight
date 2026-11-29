@@ -1122,13 +1122,10 @@ export default {
   Crate: 'Skrzynia',
   "You got the crate! You're on the run": 'Masz skrzynię! Uciekasz',
   '{name} got the crate and is on the run': '{name} ma skrzynię i ucieka',
-  DISCOVERED: 'ODKRYTO',
   'RUMOR FOUND': 'PLOTKA ZNALEZIONA',
+  'NEW LOGBOOK ENTRY': 'NOWY WPIS W DZIENNIKU',
+  'Marked on your map': 'Zaznaczone na mapie',
   'NEW RUMOR': 'NOWA PLOTKA',
-  'Tell them at {airport}': 'Opowiedz o tym w {airport}',
-  LOGBOOK: 'DZIENNIK',
-  'See them on the People screen, under Logbook':
-    'Znajdziesz je na ekranie Ludzie, w zakładce Dziennik',
   '{n}% charted': '{n}% na mapie',
   'Today: {n} of {total} found · {charted}':
     'Dziś: {n} z {total} znalezionych · {charted}',
@@ -1139,8 +1136,6 @@ export default {
   "Today's finds": 'Dzisiejsze znaleziska',
   'Kinds found: {n} of {total}': 'Znalezione rodzaje: {n} z {total}',
   Logbook: 'Dziennik',
-  'Rumors show on your map as a dotted circle.':
-    'Plotki pojawiają się na mapie jako kropkowany okrąg.',
   'Beached seaplane': 'Wyrzucony wodnosamolot',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Pływaki są pełne piasku, a ktoś posadził kwiaty w kokpicie.',

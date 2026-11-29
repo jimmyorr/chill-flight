@@ -1090,13 +1090,10 @@ export default {
   Crate: '상자',
   "You got the crate! You're on the run": '상자 획득! 도주 시작',
   '{name} got the crate and is on the run': '{name} 님이 상자를 얻고 도주 중',
-  DISCOVERED: '발견',
   'RUMOR FOUND': '소문의 장소 발견',
+  'NEW LOGBOOK ENTRY': '탐험 일지에 새 기록',
+  'Marked on your map': '지도에 표시됨',
   'NEW RUMOR': '새로운 소문',
-  'Tell them at {airport}': '{airport}에 가서 이야기해 주세요',
-  LOGBOOK: '탐험 일지',
-  'See them on the People screen, under Logbook':
-    '사람 화면의 탐험 일지에서 볼 수 있어요',
   '{n}% charted': '{n}% 지도 작성',
   'Today: {n} of {total} found · {charted}':
     '오늘: {total}곳 중 {n}곳 발견 · {charted}',
@@ -1107,8 +1104,6 @@ export default {
   "Today's finds": '오늘의 발견',
   'Kinds found: {n} of {total}': '찾은 종류: {total}종 중 {n}종',
   Logbook: '탐험 일지',
-  'Rumors show on your map as a dotted circle.':
-    '소문은 지도에 점선 원으로 표시돼요.',
   'Beached seaplane': '떠밀려 온 수상비행기',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     '플로트에는 모래가 가득하고, 누군가 조종석에 꽃을 심어 놓았어요.',

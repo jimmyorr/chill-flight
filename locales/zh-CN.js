@@ -1067,13 +1067,10 @@ export default {
   Crate: '木箱',
   "You got the crate! You're on the run": '你拿到了木箱！你正在逃亡',
   '{name} got the crate and is on the run': '{name} 拿到了木箱，正在逃亡',
-  DISCOVERED: '发现',
   'RUMOR FOUND': '找到传闻之地',
+  'NEW LOGBOOK ENTRY': '探索日志新记录',
+  'Marked on your map': '已在地图上标出',
   'NEW RUMOR': '新传闻',
-  'Tell them at {airport}': '去{airport}讲给他们听',
-  LOGBOOK: '探索日志',
-  'See them on the People screen, under Logbook':
-    '在人物界面的“探索日志”里查看',
   '{n}% charted': '已绘制 {n}%',
   'Today: {n} of {total} found · {charted}':
     '今天：已找到 {n}/{total} · {charted}',
@@ -1084,8 +1081,6 @@ export default {
   "Today's finds": '今天的发现',
   'Kinds found: {n} of {total}': '已找到的种类：{n}/{total}',
   Logbook: '探索日志',
-  'Rumors show on your map as a dotted circle.':
-    '传闻会在你的地图上显示为一个虚线圆圈。',
   'Beached seaplane': '搁浅的水上飞机',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     '浮筒里灌满了沙子，还有人在驾驶舱里种了花。',

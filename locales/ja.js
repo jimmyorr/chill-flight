@@ -1104,13 +1104,10 @@ export default {
   Crate: '木箱',
   "You got the crate! You're on the run": '木箱をゲット！あなたが逃走者',
   '{name} got the crate and is on the run': '{name}が木箱をゲットして逃走中',
-  DISCOVERED: '発見',
   'RUMOR FOUND': 'うわさの場所を発見',
+  'NEW LOGBOOK ENTRY': 'ログブックに新しい記録',
+  'Marked on your map': '地図に印をつけたよ',
   'NEW RUMOR': '新しいうわさ',
-  'Tell them at {airport}': '{airport}で話してあげよう',
-  LOGBOOK: 'ログブック',
-  'See them on the People screen, under Logbook':
-    '人物画面の「ログブック」で見られます',
   '{n}% charted': '{n}% を地図に記録',
   'Today: {n} of {total} found · {charted}':
     '今日: {total}か所中 {n}か所発見 · {charted}',
@@ -1121,8 +1118,6 @@ export default {
   "Today's finds": '今日の発見',
   'Kinds found: {n} of {total}': '見つけた種類: {total}種類中 {n}種類',
   Logbook: 'ログブック',
-  'Rumors show on your map as a dotted circle.':
-    'うわさは地図に点線の円で表示されます。',
   'Beached seaplane': '打ち上げられた水上機',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'フロートは砂でいっぱいで、誰かが操縦席に花を植えている。',

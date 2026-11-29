@@ -1120,13 +1120,10 @@ export default {
   Crate: 'Ящик',
   "You got the crate! You're on the run": 'Ящик твій! Ти в бігах',
   '{name} got the crate and is on the run': '{name} має ящик і в бігах',
-  DISCOVERED: 'ЗНАЙДЕНО',
   'RUMOR FOUND': 'ЧУТКУ ПЕРЕВІРЕНО',
+  'NEW LOGBOOK ENTRY': 'НОВИЙ ЗАПИС У ЖУРНАЛІ',
+  'Marked on your map': 'Позначено на твоїй карті',
   'NEW RUMOR': 'НОВА ЧУТКА',
-  'Tell them at {airport}': 'Розкажіть про це в {airport}',
-  LOGBOOK: 'ЖУРНАЛ',
-  'See them on the People screen, under Logbook':
-    'Дивіться на екрані «Люди», у вкладці «Журнал»',
   '{n}% charted': '{n}% на карті',
   'Today: {n} of {total} found · {charted}':
     'Сьогодні: знайдено {n} з {total} · {charted}',
@@ -1137,8 +1134,6 @@ export default {
   "Today's finds": 'Сьогоднішні знахідки',
   'Kinds found: {n} of {total}': 'Знайдено видів: {n} з {total}',
   Logbook: 'Журнал',
-  'Rumors show on your map as a dotted circle.':
-    'Чутки з’являються на карті як пунктирне коло.',
   'Beached seaplane': 'Гідроплан на березі',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     'Поплавці повні піску, а хтось посадив квіти в кабіні.',

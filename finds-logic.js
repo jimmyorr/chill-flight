@@ -20,7 +20,7 @@ export const EXPLORE = ChillFlightLogic.urlParams?.get('explore') === '1';
 export const WHERE = ['shore', 'water', 'meadow', 'hills', 'peaks'];
 // How close (world units, in a straight line) counts as finding one,
 // unless its kind says
-export const RANGE = 650;
+export const RANGE = 300;
 // Finds lie this far from the airport they're placed round (world units)
 export const SPREAD = {MIN: 2200, MAX: 10000};
 // And at least this far from each other
@@ -33,7 +33,7 @@ export const RUMOUR_RANGE = 12000;
 // it, not at its middle
 export const RUMOUR_RADIUS = 1600;
 // Said with the first rumour you ever hear (translated where it's said)
-export const RUMOUR_TIP = 'Rumors show on your map as a dotted circle.';
+export const RUMOUR_TIP = 'Marked on your map';
 
 const WATER = 40;
 // The ground sampler: ChillFlightLogic's, for this world

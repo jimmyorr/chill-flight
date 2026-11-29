@@ -1128,13 +1128,10 @@ export default {
   "You got the crate! You're on the run": 'Tu as la caisse ! Tu es en cavale',
   '{name} got the crate and is on the run':
     '{name} a la caisse et est en cavale',
-  DISCOVERED: 'DÉCOUVERT',
   'RUMOR FOUND': 'RUMEUR TROUVÉE',
+  'NEW LOGBOOK ENTRY': 'NOUVELLE ENTRÉE AU CARNET',
+  'Marked on your map': 'Indiqué sur ta carte',
   'NEW RUMOR': 'NOUVELLE RUMEUR',
-  'Tell them at {airport}': 'Racontez-le à {airport}',
-  LOGBOOK: 'CARNET DE BORD',
-  'See them on the People screen, under Logbook':
-    "Retrouvez-les dans l'écran Personnes, sous Carnet de bord",
   '{n}% charted': '{n} % cartographié',
   'Today: {n} of {total} found · {charted}':
     "Aujourd'hui : {n} sur {total} trouvés · {charted}",
@@ -1145,8 +1142,6 @@ export default {
   "Today's finds": 'Trouvailles du jour',
   'Kinds found: {n} of {total}': 'Types trouvés : {n} sur {total}',
   Logbook: 'Carnet de bord',
-  'Rumors show on your map as a dotted circle.':
-    'Les rumeurs apparaissent sur votre carte sous forme de cercle en pointillés.',
   'Beached seaplane': 'Hydravion échoué',
   'Its floats are full of sand, and someone has planted flowers in the cockpit.':
     "Ses flotteurs sont pleins de sable, et quelqu'un a planté des fleurs dans le cockpit.",

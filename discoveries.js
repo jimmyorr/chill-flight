@@ -143,29 +143,17 @@ let tipDue = false;
 
 function found(s) {
   const kind = kindOf(s.kind);
-  const first = !Object.keys(findLog.kinds).length;
   const wasRumour = findLog.rumour?.site === s.i;
   setLog(discover(findLog, s));
+  // One toast, short enough not to be cut off; the Logbook (People
+  // screen) lists it
   Achievements.toast({
     emoji: kind?.emoji || '✨',
-    label: t('DISCOVERED'),
+    label: wasRumour ? t('RUMOR FOUND') : t('NEW LOGBOOK ENTRY'),
     title: kind ? t(kind.name) : '',
   });
   playChime();
   notificationHaptic('SUCCESS');
-  if (wasRumour) {
-    Achievements.toast({
-      emoji: '💬',
-      label: t('RUMOR FOUND'),
-      title: t('Tell them at {airport}', {airport: t(findLog.rumour.airport)}),
-    });
-  } else if (first) {
-    Achievements.toast({
-      emoji: '📓',
-      label: t('LOGBOOK'),
-      title: t('See them on the People screen, under Logbook'),
-    });
-  }
   log.info(`[Finds] Found ${s.kind} at ${s.x}, ${s.z}`);
 }
 
