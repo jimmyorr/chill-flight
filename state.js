@@ -296,6 +296,8 @@ export const state = {
 
   // Free camera (debug-ui.js)
   isFreeCamera: false,
+  // Photo mode (photo-mode.js): the vehicle holds still, the camera's free
+  photoMode: false,
   // Scripted post-warp chunk drain & instant sky/fog snap (dev-browser.js)
   fastChunkDrain: false,
   snapEnvironment: false,

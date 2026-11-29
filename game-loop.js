@@ -552,7 +552,8 @@ function performFrame(timestamp) {
   const replaying = !state.isFreeCamera && applyPromoReplay(nowTime);
   // The buggy drives in place of the flight model and physics
   const driving = activePlaneType === 'buggy';
-  if (!replaying) {
+  // In photo mode (photo-mode.js) the vehicle holds still
+  if (!replaying && !state.photoMode) {
     if (driving) {
       applyShiftThrottle(delta, nowTime);
       if (
@@ -641,7 +642,7 @@ function performFrame(timestamp) {
   state.wasDoingFullBarrelRoll = state.isDoingFullBarrelRoll;
   state.wasDoingImmelmann = state.isDoingImmelmann;
 
-  if (!replaying) {
+  if (!replaying && !state.photoMode) {
     if (!driving && !state.isCrashed) updateFlightPhysics(delta, nowTime);
     // Wingtips and the nose push off steep walls (and forget them in a crash)
     updateWallScrape(delta);
@@ -3082,6 +3083,8 @@ function updateWeatherAndRendering(delta) {
   applyTrip();
   const tRender0 = performance.now();
   renderFrame(scene, camera);
+  // Photo mode keeps the frame just drawn (photo-mode.js)
+  hooks.afterRender?.();
   const renderElapsed = performance.now() - tRender0;
   restoreTrip();
   return renderElapsed;

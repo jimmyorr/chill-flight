@@ -89,6 +89,7 @@ import {Achievements} from './achievements.js';
 import {applyCrashCamera} from './crash.js';
 import {FOLLOW_RATE, followStep} from './follow-logic.js';
 import {RUSH_FOV, rushAmount} from './crystal-rush.js';
+import {hooks} from './hooks.js';
 
 // Where the chase camera wanted to be last frame (followStep)
 const _prevIdealCameraPos = new THREE.Vector3();
@@ -226,7 +227,10 @@ export function updateFlightCamera(delta, nowTime) {
   );
   // --- CAMERA UPDATES ---
 
-  if (state.isFreeCamera) {
+  if (hooks.photoCamera?.(delta)) {
+    // Photo mode (photo-mode.js) moves the camera itself
+    state.peripheralBlur = 0;
+  } else if (state.isFreeCamera) {
     state.peripheralBlur = 0;
     // Free movement logic
     const moveSpeed = (keys.Shift ? 1000 : 250) * delta;

@@ -4,7 +4,14 @@
 // finds (found, or "???" still out there), and a card for every kind of
 // find with how many you've ever found. discoveries.js keeps the logbook,
 // charting.js the chart.
-import {EXPLORE, FIND_KINDS, findLog, sites} from './discoveries.js';
+import {
+  EXPLORE,
+  FIND_KINDS,
+  findLog,
+  kindPhoto,
+  photoOf,
+  sites,
+} from './discoveries.js';
 import {chartedPercent} from './charting.js';
 import {isFound, kindOf} from './finds-logic.js';
 import {hooks} from './hooks.js';
@@ -24,12 +31,21 @@ function chartedText() {
   return t('{n}% charted', {n: chartedPercent()});
 }
 
-function card(emoji, name, hint, unlocked) {
+// photo: your photo of it (a data URL), shown in place of the emoji
+function card(emoji, name, hint, unlocked, photo = null) {
   const el = document.createElement('div');
   el.className = `achievement-card ${unlocked ? 'unlocked' : 'locked'}`;
-  const e = document.createElement('div');
-  e.className = 'achievement-card-emoji';
-  e.textContent = unlocked ? emoji : '❔';
+  let e;
+  if (unlocked && photo) {
+    e = document.createElement('img');
+    e.className = 'logbook-photo';
+    e.src = photo;
+    e.alt = name;
+  } else {
+    e = document.createElement('div');
+    e.className = 'achievement-card-emoji';
+    e.textContent = unlocked ? emoji : '❔';
+  }
   const n = document.createElement('div');
   n.className = 'achievement-card-title';
   n.textContent = unlocked ? name : '???';
@@ -72,7 +88,8 @@ function render() {
         kind?.emoji,
         kind ? t(kind.name) : '',
         found && note ? t(note) : t('Somewhere out there'),
-        found
+        found,
+        photoOf(s.i)
       )
     );
   }
@@ -89,7 +106,8 @@ function render() {
           : n
             ? t('Found {n} times', {n})
             : t('Not found yet'),
-        n > 0
+        n > 0,
+        kindPhoto(kind.id)
       )
     );
   }

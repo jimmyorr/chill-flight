@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * scripts/test-photo.js
+ *
+ * Checks photo-logic.js: the camera's moves (the way it faces, on its
+ * leash, never into the ground), that its view matches three.js's camera
+ * (project), and when a photo logs a find: in frame, near and big enough
+ * (zooming in helps), and not behind a hill.
+ */
+import * as THREE from 'three';
+import {
+  FOV,
+  LEASH,
+  MIN_CLEARANCE,
+  bestShot,
+  clearView,
+  judgeShot,
+  project,
+  stepCamera,
+} from '../photo-logic.js';
+
+let failures = 0;
+function check(name, ok, detail = '') {
+  if (ok) console.log(`  ✓ ${name}`);
+  else {
+    failures++;
+    console.log(`  ✗ ${name}${detail ? `: ${detail}` : ''}`);
+  }
+}
+const close = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+
+console.log('Checking photo mode...');
+const flat = () => 0;
+const anchor = {x: 0, y: 100, z: 0};
+const start = {x: 0, y: 100, z: 0, yaw: 0, pitch: 0};
+
+// --- Moving ---
+let c = stepCamera(start, {move: {x: 0, y: 1}}, 1, anchor, flat);
+check('forward at yaw 0 is -z', c.z < -50 && close(c.x, 0));
+c = stepCamera(
+  {...start, yaw: Math.PI / 2},
+  {move: {x: 0, y: 1}},
+  1,
+  anchor,
+  flat
+);
+check('turned left, forward is -x', c.x < -50 && close(c.z, 0, 1e-3));
+c = stepCamera(start, {move: {x: 1, y: 0}}, 1, anchor, flat);
+check('right is +x', c.x > 50);
+c = stepCamera(start, {look: {x: 1, y: 0}}, 0.5, anchor, flat);
+check('looking right turns right (yaw down)', c.yaw < 0);
+c = stepCamera(start, {look: {x: 0, y: 1}}, 10, anchor, flat);
+check(
+  'looking up stops short of straight up',
+  c.pitch > 1 && c.pitch < Math.PI / 2
+);
+c = start;
+for (let i = 0; i < 100; i++)
+  c = stepCamera(c, {move: {x: 0, y: 1}}, 0.5, anchor, flat);
+check(
+  'kept on the leash',
+  close(Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z), LEASH, 1e-3)
+);
+c = stepCamera({...start, y: 5}, {climb: -1}, 5, anchor, () => 20);
+check('never into the ground', close(c.y, 20 + MIN_CLEARANCE));
+
+// --- The view matches three.js's camera ---
+const cam3 = new THREE.PerspectiveCamera(FOV.START, 16 / 9, 0.1, 10000);
+cam3.rotation.order = 'YXZ';
+let worst = 0;
+for (const [yaw, pitch] of [
+  [0, 0],
+  [0.7, 0.3],
+  [-2.1, -0.5],
+  [3, 1.1],
+]) {
+  cam3.position.set(10, 50, -30);
+  cam3.rotation.set(pitch, yaw, 0);
+  cam3.updateMatrixWorld();
+  cam3.updateProjectionMatrix();
+  const view = {
+    x: 10,
+    y: 50,
+    z: -30,
+    yaw,
+    pitch,
+    fov: FOV.START,
+    aspect: 16 / 9,
+  };
+  for (const p of [
+    [40, 60, -200],
+    [-80, 20, 90],
+    [300, 120, 10],
+  ]) {
+    const v = new THREE.Vector3(...p).project(cam3);
+    const mine = project({x: p[0], y: p[1], z: p[2]}, view);
+    if (v.z > 1 || v.z < -1) {
+      if (mine) worst = Math.max(worst, 99);
+      continue;
+    }
+    if (!mine) {
+      worst = Math.max(worst, 99);
+      continue;
+    }
+    worst = Math.max(worst, Math.abs(mine.sx - v.x), Math.abs(mine.sy - v.y));
+  }
+}
+check('project matches three.js', worst < 1e-6, `off by ${worst}`);
+
+// --- Judging a shot ---
+const find = {x: 0, y: 10, z: -200};
+const cam = {x: 0, y: 10, z: 0, yaw: 0, pitch: 0, fov: FOV.START, aspect: 1};
+check(
+  'a find in the middle, near and big, is ok',
+  judgeShot(find, 24, cam, flat) === 'ok'
+);
+check(
+  'facing away, it is out of frame',
+  judgeShot(find, 24, {...cam, yaw: Math.PI}, flat) === 'out'
+);
+check(
+  'from far off it is too small',
+  judgeShot({...find, z: -550}, 24, cam, flat) === 'small'
+);
+check(
+  'zoomed in, the same shot is ok',
+  judgeShot({...find, z: -550}, 24, {...cam, fov: FOV.MIN}, flat) === 'ok'
+);
+check(
+  'beyond the longest shot it is too far, zoom or not',
+  judgeShot({...find, z: -900}, 24, {...cam, fov: FOV.MIN}, flat) === 'far'
+);
+const hill = (x, z) => (z < -60 && z > -120 ? 60 : 0);
+check(
+  'a hill in the way hides it',
+  judgeShot(find, 24, cam, hill) === 'hidden'
+);
+check(
+  'the ground it stands on does not count',
+  clearView(cam, find, (x, z) => (z < -185 ? 12 : 0))
+);
+const shot = bestShot(
+  [
+    {site: 1, ...find, radius: 24},
+    {site: 2, x: 60, y: 10, z: -200, radius: 24},
+  ],
+  cam,
+  flat
+);
+check('the best shot is the one in the middle', shot.best?.site === 1);
+check(
+  'a miss says why',
+  bestShot([{site: 1, ...find, z: -550, radius: 24}], cam, flat).why === 'small'
+);
+
+if (failures) {
+  console.log(`\n${failures} photo check(s) failed.`);
+  process.exit(1);
+}
+console.log('Photo tests passed.');

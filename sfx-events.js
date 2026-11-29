@@ -343,6 +343,21 @@ export function playChime(force = false) {
   }
 }
 
+// A camera's shutter (photo-mode.js): two quick clicks, open and shut
+export function playShutter(force = false) {
+  if ((!force && !isSfxEventEnabled('chime')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  for (const [i, freq] of [3200, 2200].entries()) {
+    noiseBurst(t + i * 0.07, {
+      type: 'bandpass',
+      freq,
+      gain: 0.22,
+      attack: 0.001,
+      decay: 0.035,
+    });
+  }
+}
+
 // A race's countdown (multiplayer.js): a soft beep for 3, 2 and 1, and a
 // higher, longer one for go
 export function playRaceBeep(go = false, force = false) {

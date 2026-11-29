@@ -41,6 +41,12 @@ import {
 
 export {EXPLORE};
 const LOG_KEY = 'chill_flight_logbook';
+// Your photos of finds (photo-mode.js): today's, by site, and the latest of
+// each kind, kept across days for the Logbook
+const PHOTOS_KEY = 'chill_flight_photos';
+// How big a find is for a photo (world units round its middle), at
+// MODEL_SCALE
+const PHOTO_RADIUS = 20;
 // Models show within SHOW_RANGE (world units) of the camera and hide past
 // HIDE_RANGE, MODEL_SCALE times their size in find-models.js
 const SHOW_RANGE = 6000;
@@ -77,6 +83,40 @@ function save() {
 // ?logbook=reset starts over, as if you'd never found anything
 if (EXPLORE && ChillFlightLogic.urlParams?.get('logbook') !== 'reset') {
   findLog = validLog(load(), seed, sites);
+}
+
+let photos = {seed, sites: {}, kinds: {}};
+function loadPhotos() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PHOTOS_KEY));
+    if (!saved || typeof saved !== 'object') return;
+    const kinds =
+      saved.kinds && typeof saved.kinds === 'object' ? saved.kinds : {};
+    const today =
+      saved.seed === seed && saved.sites && typeof saved.sites === 'object'
+        ? saved.sites
+        : {};
+    photos = {seed, sites: today, kinds};
+  } catch {
+    /* nothing saved, or storage unavailable */
+  }
+}
+function savePhotos() {
+  try {
+    localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
+  } catch {
+    /* storage full or unavailable: they last this visit */
+  }
+}
+if (EXPLORE && ChillFlightLogic.urlParams?.get('logbook') !== 'reset') {
+  loadPhotos();
+}
+// Your photo of today's site i, or of a kind (its latest), or null
+export function photoOf(i) {
+  return photos.sites[i] || null;
+}
+export function kindPhoto(kind) {
+  return photos.kinds[kind] || null;
 }
 
 function setLog(next) {
@@ -138,11 +178,18 @@ function puff(g, delta) {
 
 // --- FINDING ---
 let lookDue = 0;
+// Finds you've been told are nearby this visit (site indices)
+const hinted = new Set();
 // The first rumour's map tip: a toast once they've finished talking
 let tipDue = false;
 
-function found(s) {
+function found(s, photo = null) {
   const kind = kindOf(s.kind);
+  if (photo) {
+    photos.sites[s.i] = photo;
+    photos.kinds[s.kind] = photo;
+    savePhotos();
+  }
   const wasRumour = findLog.rumour?.site === s.i;
   setLog(discover(findLog, s));
   // One toast, short enough not to be cut off; the Logbook (People
@@ -183,8 +230,42 @@ export function updateDiscoveries(delta) {
   if (lookDue > 0) return;
   lookDue = LOOK_EVERY;
   const {x, y, z} = planeGroup.position;
+  // Close to one you haven't photographed: a nudge to take its picture
   const s = spotted(findLog, sites, x, y, z);
-  if (s) found(s);
+  if (s && !hinted.has(s.i)) {
+    hinted.add(s.i);
+    Achievements.toast({
+      emoji: '📷',
+      label: t('SOMETHING NEARBY'),
+      title: t('Take its photo'),
+    });
+  }
+}
+
+// --- PHOTOS ---
+// What photo mode (photo-mode.js) can log from around (x, z): today's
+// finds not yet found, as {site, x, y, z, radius} (y their middle)
+export function photoTargets(x, z, reach) {
+  if (!EXPLORE) return [];
+  const out = [];
+  for (const s of sites) {
+    if (isFound(findLog, s.i)) continue;
+    if (Math.abs(s.x - x) > reach || Math.abs(s.z - z) > reach) continue;
+    const g = modelFor(s);
+    out.push({
+      site: s.i,
+      x: s.x,
+      y: g.position.y + PHOTO_RADIUS * 0.5,
+      z: s.z,
+      radius: PHOTO_RADIUS,
+    });
+  }
+  return out;
+}
+// A photo (a small JPEG data URL, or null) logged site i
+export function photographed(i, photo) {
+  const s = sites[i];
+  if (s && !isFound(findLog, s.i)) found(s, photo);
 }
 
 // --- RUMOURS ---

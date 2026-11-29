@@ -18,9 +18,9 @@ export const EXPLORE = ChillFlightLogic.urlParams?.get('explore') === '1';
 
 // The kinds of ground a find can lie on (finds.js `where`)
 export const WHERE = ['shore', 'water', 'meadow', 'hills', 'peaks'];
-// How close (world units, in a straight line) counts as finding one,
-// unless its kind says
-export const RANGE = 300;
+// How close (world units, in a straight line) you're told one's nearby
+// (photographing it is what finds it), unless its kind says
+export const RANGE = 700;
 // Finds lie this far from the airport they're placed round (world units)
 export const SPREAD = {MIN: 2200, MAX: 10000};
 // And at least this far from each other
