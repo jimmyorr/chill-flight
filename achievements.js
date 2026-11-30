@@ -126,7 +126,7 @@ export const Achievements = (function () {
       title: 'Frequent flyer',
       emoji: '🎖️',
       hint: 'Travel 1,000 km in all',
-      stat: {kind: 'best', unit: 'km', goal: 1000000},
+      stat: {kind: 'count', unit: 'km', goal: 1000000},
     },
   ].filter((a) => EXPLORE || !a.explore);
 
