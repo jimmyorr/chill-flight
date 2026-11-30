@@ -778,6 +778,8 @@ export default {
   '0.0° (Equator)': '0.0° (Equatore)',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Ottimo!',
+  'Stunts to try': 'Acrobazie da provare',
+  'Find them in Help, on the pause menu': 'In Aiuto, nel menu di pausa',
   Try: 'Prova',
   'Barrel roll': 'Tonneau',
   'Sharp turn': 'Virata stretta',

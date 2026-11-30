@@ -1,11 +1,9 @@
 // --- TAP HELP ---
 // Teaches the double- and triple-tap moves (tap-moves.js) without getting in
 // the way of the start:
-// - Hints: after a few minutes of calm flying, a quiet line in the sky names
-//   one move the player hasn't done yet and how to do it, with tap ripples on
-//   the screen edge to use. A move that's been done is never hinted again,
-//   one that's been hinted a few times stops too, and the line fades by
-//   itself. Off with the Disable hints setting, and for the visit with
+// - Pointer: once ever, after a few minutes of calm flying, a quiet line in
+//   the sky says there are stunts to try in Help. Not if Help was already
+//   opened. Off with the Disable hints setting, and for the visit with
 //   ?hints=0 or ?ui=0 (scripted runs).
 // - Help: the ❔ button on the pause menu opens the moves for the plane and
 //   the buggy, with the screen zones on touch screens and a Try button that
@@ -28,16 +26,10 @@ import {
   placeOf,
 } from './tap-moves.js';
 
-// Seconds of calm play before the first hint of a visit, between hints, and
-// of calm needed right before one
-const FIRST_HINT_S = 150;
-const HINT_GAP_S = 300;
+// Seconds of play before the pointer to Help, and of calm needed right
+// before it
+const POINTER_AFTER_S = 180;
 const CALM_S = 15;
-// ...and after switching vehicle, before that vehicle's first hint
-const SWITCH_HINT_S = 120;
-const HINTS_PER_VISIT = 3;
-// A move hinted this many times without being done isn't hinted again
-const SHOWS_PER_MOVE = 3;
 // How long a hint shows (its CSS animation) and a practice waits
 const HINT_MS = 7000;
 const PRACTICE_MS = 45000;
@@ -45,7 +37,8 @@ const PRACTICE_MS = 45000;
 const RIPPLE_REPEAT_MS = 2600;
 
 const OFF_KEY = 'chill_flight_hints_off';
-const SHOWN_KEY = 'chill_flight_hints_shown';
+// Set once the pointer has shown or Help has been opened
+const POINTED_KEY = 'chill_flight_help_pointed';
 
 const hintEl = document.getElementById('move-hint');
 const ripplesEl = document.getElementById('move-ripples');
@@ -74,11 +67,16 @@ const save = (key, value) => {
 };
 
 let hintsOff = load(OFF_KEY, false) === true;
-const shown = load(SHOWN_KEY, {});
-
 const isDone = (move) =>
   !!movesDone()[move.id] ||
   (move.achievement && Achievements.isUnlocked(move.achievement));
+
+let pointed = load(POINTED_KEY, false) === true;
+const markPointed = () => {
+  if (pointed) return;
+  pointed = true;
+  save(POINTED_KEY, true);
+};
 
 const vehicleNow = () =>
   state.airplaneModel?.isBuggy || state.planeType === 'buggy'
@@ -86,7 +84,7 @@ const vehicleNow = () =>
     : 'plane';
 
 // --- THE HINT AND ITS RIPPLES ---
-let current = null; // {move, practice} or {throttle: true}
+let current = null; // {move, practice}, {throttle: true} or {pointer: true}
 let hideTimer = null;
 let rippleTimer = null;
 
@@ -221,22 +219,8 @@ function calm() {
   );
 }
 
-function nextMove() {
-  const vehicle = vehicleNow();
-  return MOVES.find(
-    (m) =>
-      m.vehicle === vehicle &&
-      !isDone(m) &&
-      (shown[m.id] || 0) < SHOWS_PER_MOVE &&
-      !hintedThisVisit.has(m.id)
-  );
-}
-
 let playSeconds = 0;
 let calmSeconds = 0;
-let lastVehicle = null;
-let nextHintAt = FIRST_HINT_S;
-const hintedThisVisit = new Set();
 let practiceWaiting = null;
 
 const TICK_S = 0.5;
@@ -256,32 +240,22 @@ setInterval(() => {
     return;
   }
   playSeconds += TICK_S;
-  // A vehicle just switched to gets a while to drive before its first hint,
-  // like the start of a visit
-  const vehicle = vehicleNow();
-  if (vehicle !== lastVehicle) {
-    if (lastVehicle)
-      nextHintAt = Math.max(nextHintAt, playSeconds + SWITCH_HINT_S);
-    lastVehicle = vehicle;
-  }
   if (checkStuck()) return;
   calmSeconds = calm() ? calmSeconds + TICK_S : 0;
   if (
+    pointed ||
     current ||
     !hintsAllowed() ||
-    hintedThisVisit.size >= HINTS_PER_VISIT ||
-    playSeconds < nextHintAt ||
+    playSeconds < POINTER_AFTER_S ||
     calmSeconds < CALM_S
   ) {
     return;
   }
-  const move = nextMove();
-  if (!move) return;
-  hintedThisVisit.add(move.id);
-  shown[move.id] = (shown[move.id] || 0) + 1;
-  save(SHOWN_KEY, shown);
-  nextHintAt = playSeconds + HINT_GAP_S;
-  showHint(move, false);
+  markPointed();
+  stopHint();
+  current = {pointer: true};
+  showText([t('Stunts to try'), t('Find them in Help, on the pause menu')]);
+  hideTimer = setTimeout(stopHint, HINT_MS);
 }, TICK_S * 1000);
 
 // --- STARTING AGAIN AFTER A STOP ---
@@ -568,6 +542,7 @@ function practice(id) {
 }
 
 openBtn?.addEventListener('click', () => {
+  markPointed();
   helpVehicle = vehicleNow();
   // Shown first, so render() can measure the list
   if (overlay) overlay.style.display = 'flex';

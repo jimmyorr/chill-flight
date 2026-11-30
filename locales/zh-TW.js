@@ -730,6 +730,8 @@ export default {
   '0.0° (Equator)': '0.0°（赤道）',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': '漂亮！',
+  'Stunts to try': '試試特技動作',
+  'Find them in Help, on the pause menu': '在暫停選單的「說明」裡',
   Try: '試試',
   'Barrel roll': '桶滾',
   'Sharp turn': '急轉彎',

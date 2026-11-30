@@ -1,9 +1,8 @@
 // --- TAP MOVES ---
 // The double- and triple-tap moves on the screen edges (or arrow keys), as
-// one list for the help that teaches them: the hints in the sky and the Help
-// screen (tap-help.js) and the how-to line on locked achievements
-// (achievements.js). Also remembers which moves the player has done, so a
-// hint never teaches a move they already know.
+// one list for the Help screen that teaches them, and its Try practice
+// (tap-help.js). Also remembers which moves the player has done, for Help's
+// ticks.
 //
 // Each move: id, vehicle ('plane' or 'buggy'), zone ('up', 'down' or 'side':
 // up and down are pitch, so with Invert y axis on they swap for the planes),

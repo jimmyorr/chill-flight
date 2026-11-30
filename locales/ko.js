@@ -750,6 +750,8 @@ export default {
   '0.0° (Equator)': '0.0° (적도)',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': '좋아요!',
+  'Stunts to try': '곡예비행을 해 보세요',
+  'Find them in Help, on the pause menu': '일시정지 메뉴의 도움말에 있어요',
   Try: '해보기',
   'Barrel roll': '배럴 롤',
   'Sharp turn': '급선회',

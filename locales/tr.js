@@ -777,6 +777,8 @@ export default {
   '0.0° (Equator)': '0.0° (Ekvator)',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Güzel!',
+  'Stunts to try': 'Denenecek akrobasiler',
+  'Find them in Help, on the pause menu': "Duraklatma menüsünde, Yardım'da",
   Try: 'Dene',
   'Barrel roll': 'Fıçı tonosu',
   'Sharp turn': 'Keskin dönüş',

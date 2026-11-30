@@ -762,6 +762,8 @@ export default {
   '0.0° (Equator)': '0.0°（赤道）',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'ナイス！',
+  'Stunts to try': 'スタントに挑戦',
+  'Find them in Help, on the pause menu': '一時停止メニューのヘルプにあります',
   Try: '試す',
   'Barrel roll': 'バレルロール',
   'Sharp turn': '急旋回',

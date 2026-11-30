@@ -778,6 +778,8 @@ export default {
   '0.0° (Equator)': '0.0° (Khatulistiwa)',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Bagus!',
+  'Stunts to try': 'Aksi untuk dicoba',
+  'Find them in Help, on the pause menu': 'Ada di Bantuan, di menu jeda',
   Try: 'Coba',
   'Barrel roll': 'Guling barel',
   'Sharp turn': 'Belokan tajam',

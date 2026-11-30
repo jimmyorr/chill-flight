@@ -730,6 +730,8 @@ export default {
     '如果有事，在地图上清除航点就行。',
   // Tap help (tap-moves.js, tap-help.js)
   'Nice!': '漂亮！',
+  'Stunts to try': '试试特技动作',
+  'Find them in Help, on the pause menu': '在暂停菜单的“帮助”里',
   Try: '试试',
   'Barrel roll': '桶滚',
   'Sharp turn': '急转弯',
