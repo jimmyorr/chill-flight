@@ -581,8 +581,10 @@ if (timeSlider) {
 
 // --- PAUSE MENU TABS (Flight / Settings / Together) ---
 const pausePanelsWrap = document.querySelector('#pause-overlay .pause-panels');
-const pauseTabs = document.querySelectorAll('.pause-tab');
-const pausePanels = document.querySelectorAll('.pause-panel');
+// Scoped to Pause: the Journal reuses .pause-tab for its own tabs, and a
+// Journal tab click used to switch every Pause panel off (blank Pause menu)
+const pauseTabs = document.querySelectorAll('#pause-overlay .pause-tab');
+const pausePanels = document.querySelectorAll('#pause-overlay .pause-panel');
 
 function syncPauseScrollCue() {
   if (!pausePanelsWrap) return;

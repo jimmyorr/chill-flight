@@ -794,7 +794,7 @@ async function runWebPolishPass(browser) {
       await page.evaluate(
         () => document.activeElement?.dataset.tab || document.activeElement?.id
       ),
-      'people',
+      'logbook',
       'Tab at end of the Journal should wrap to its first tab'
     );
 
@@ -1195,6 +1195,22 @@ async function runNativePolishPass(browser) {
         throw new Error('Back did not close the Journal back to Pause');
       }
 
+      // A Journal tab click must not blank the Pause menu behind it (both use
+      // .pause-tab): Pause keeps exactly one active panel
+      document.getElementById('achievements-btn').click();
+      await flush();
+      document
+        .querySelector('#journal-tabs .pause-tab[data-tab="people"]')
+        .click();
+      await flush();
+      window.__triggerNativeBack();
+      if (
+        document.querySelectorAll('#pause-overlay .pause-panel.active')
+          .length !== 1
+      ) {
+        throw new Error('Journal tab click left Pause with no active panel');
+      }
+
       // Pause-opened map -> Enter places pin (LIGHT haptic) -> Back clears pin -> Back returns to Pause
       document.getElementById('pause-map-btn').click();
       await flush();
@@ -1365,7 +1381,7 @@ async function runNativePolishPass(browser) {
 
       window.__capCalls.haptics.length = 0;
       document.getElementById('mobile-menu-trigger').click();
-      // Unlock Night vision achievement via headlight button -> SUCCESS notification haptic
+      // Headlight button -> LIGHT impact (Night vision achievement was cut)
       document.getElementById('mobile-hdgt-sub').click();
       window.dispatchEvent(
         new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})
@@ -1374,11 +1390,7 @@ async function runNativePolishPass(browser) {
       const lightImpacts = window.__capCalls.haptics.filter(
         (h) => h.method === 'impact' && h.options?.style === 'LIGHT'
       ).length;
-      const successNotifs = window.__capCalls.haptics.filter(
-        (h) => h.method === 'notification' && h.options?.type === 'SUCCESS'
-      ).length;
-
-      return {throttleMethods, lightImpacts, successNotifs};
+      return {throttleMethods, lightImpacts};
     });
 
     assert.deepEqual(
@@ -1387,7 +1399,6 @@ async function runNativePolishPass(browser) {
       'throttle drag must not tick haptics'
     );
     assert.ok(flightHaptics.lightImpacts >= 2);
-    assert.equal(flightHaptics.successNotifs, 1);
     assert.deepEqual(errors, []);
 
     console.log(
