@@ -2,11 +2,11 @@
 // The Journal's (journal-screen.js) Logbook tab: your photos and (unless
 // ?explore=0) how much of today's world you've found (and, with ?fog=1,
 // charted), a card for each of today's
-// finds (found, or "???" still out there), and a card for every kind of
-// find with how many you've ever found, and your photos (tap one to see it
-// big, or delete it). discoveries.js keeps the logbook, charting.js the
+// finds (found, or "???" still out there; a found one shows ×n once you've
+// found that kind more than once, over all days), and your photos (tap one
+// to see it big, or delete it). discoveries.js keeps the logbook, charting.js the
 // chart, photo-album.js the photos.
-import {EXPLORE, FIND_KINDS, findLog, photoOf, sites} from './discoveries.js';
+import {EXPLORE, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
 import {chartedPercent} from './charting.js';
 import {FOG, isFound, kindOf} from './finds-logic.js';
@@ -73,30 +73,16 @@ export function renderLogbook() {
     const kind = kindOf(s.kind);
     const found = isFound(findLog, s.i);
     const note = kind?.notes?.[s.note];
+    // How many of this kind you've ever found, when it's more than this one
+    const ever = findLog.kinds[s.kind] || 0;
+    const name = kind ? t(kind.name) : '';
     today.append(
       card(
         kind?.emoji,
-        kind ? t(kind.name) : '',
+        found && ever > 1 ? `${name} ×${ever}` : name,
         found && note ? t(note) : t('Somewhere out there'),
         found,
         photoOf(s.i)
-      )
-    );
-  }
-  const kinds = document.createElement('div');
-  kinds.className = 'logbook-grid';
-  for (const kind of FIND_KINDS) {
-    const n = findLog.kinds[kind.id] || 0;
-    kinds.append(
-      card(
-        kind.emoji,
-        t(kind.name),
-        n === 1
-          ? t('Found once')
-          : n
-            ? t('Found {n} times', {n})
-            : t('Not found yet'),
-        n > 0
       )
     );
   }
@@ -121,7 +107,6 @@ export function renderLogbook() {
     none.textContent = t('Photos you take show up here');
     shots.append(none);
   }
-  const everKinds = FIND_KINDS.filter((k) => findLog.kinds[k.id]).length;
   // With ?explore=0 there are no finds: just your photos
   if (!EXPLORE) {
     panel.replaceChildren(heading(t('Photos')), shots);
@@ -132,14 +117,7 @@ export function renderLogbook() {
     heading(t('Photos')),
     shots,
     heading(t("Today's finds")),
-    today,
-    heading(
-      t('Kinds found: {n} of {total}', {
-        n: everKinds,
-        total: FIND_KINDS.length,
-      })
-    ),
-    kinds
+    today
   );
 }
 
