@@ -1199,6 +1199,135 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'Eminim o kuleden bütün vadi görünüyordur.',
   'Hot spring': 'Kaplıca',
+  'Whale bones': 'Balina kemikleri',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    'Koca bir balina, güneşte bembeyaz olmuş. Kaburgaları içinden geçebileceğin bir kapı gibi.',
+  'Gulls sit along its spine like it belongs to them.':
+    'Martılar omurgasına, sanki onlarınmış gibi tüneyor.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'Biri buranın {dir} tarafında bir sahilde balina iskeleti bulmuş. Kaburgalarıyla birlikte, tamamı.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    'Buranın {dir} tarafında kumda dev beyaz kemikler var. Bir balinaymış, diyorlar.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'Koca bir balina iskeleti! Umarım uzun ve mutlu yaşamıştır.',
+  'Ribs taller than a person? I need to see that.':
+    'İnsandan uzun kaburgalar mı? Bunu görmem lazım.',
+  'Pirate chest': 'Korsan sandığı',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    'Biri onu kazıp çıkarmış ve altını bırakmış. Belki sadece haritayı istiyordu.',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    'Sürüklenmiş tahtadan bir X, bir kürek ve kapağı ardına kadar açık bir sandık.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    'Çocuklar, buranın {dir} tarafında bir sahilde gömülü hazine olduğuna yemin ediyor. Biri kazmaya bile başlamış.',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    "Yaşlı bir denizci, buranın {dir} tarafında kıyıda bir yeri X'in işaretlediğini söyledi.",
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    'Hazine! Gerçek hazine! Bize de biraz bıraktın mı?',
+  'So the old sailor was right after all.': 'Demek yaşlı denizci haklıymış.',
+  Houseboat: 'Yüzen ev',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    'Bacadan duman, güvertede domatesler. Burada biri ağırdan alıyor hayatı.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    'Yanına bir sandal bağlı, yani burada yaşayan muhtemelen evde.',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    'Buranın {dir} tarafında suda küçük bir yüzen ev demirli. Kimin yaşadığını kimse bilmiyor.',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    'Buranın {dir} tarafında suyun üstünde sürekli baca dumanı görüyorum.',
+  'A house that floats! Did they wave at you?':
+    'Yüzen bir ev! Sana el salladılar mı?',
+  'Living on the water. That sounds like a quiet life.':
+    'Suyun üstünde yaşamak. Sakin bir hayata benziyor.',
+  'Sunken church spire': 'Batık kilise kulesi',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    'Aşağıda, suyun altında koca bir köy var. Sadece kilisenin kulesi görünüyor.',
+  "They say the bell still rings when there's a storm.":
+    'Fırtına olunca çanın hâlâ çaldığını söylüyorlar.',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    'Buranın {dir} tarafında sudan bir kilise kulesi çıkıyor. Köy altında.',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    'Balıkçılar buranın {dir} tarafında suyun üstünde bir çan sesi duyduklarını söylüyor. Sakin günlerde kule görünüyor.',
+  'So the drowned village is real. Did you hear the bell?':
+    'Demek batık köy gerçekmiş. Çanı duydun mu?',
+  'A whole church under the water. That gives me shivers.':
+    'Suyun altında koca bir kilise. Tüylerim diken diken oldu.',
+  'Crop circle': 'Ekin çemberi',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    'Buğdaya basılmış halkalar ve çemberler. Gerçekten ancak yukarıdan görünüyor.',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    'Tek bir sap bile kırılmamış. Kim yaptıysa çok dikkatliymiş. Ya da buralı değilmiş.',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    'Buranın {dir} tarafında bir çiftçi sabah buğdayında garip çemberler bulmuş. Birinin havadan bakmasını istiyor.',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'Buranın {dir} tarafında bir buğday tarlasında bir desen varmış. Sadece gökyüzünden görünüyormuş.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    'Buğdayda çemberler! Peki kim yaptı? Bilmek istiyor muyum?',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    'İyi ki yukarıdan görebildin. Çiftçi sevinecek.',
+  'Hot air balloon': 'Sıcak hava balonu',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    'Çimdeki bir kazığa bağlı, sepette kimse yok. Birini bekliyor.',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    'Öylece asılı duruyor, kırmızı ve sarı, sanki uçup gitmeyi unutmuş gibi.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    'Buranın {dir} tarafında birinin sıcak hava balonu bir tarlaya bağlı. Günlerdir orada.',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'Buranın {dir} tarafında tarlaların üstünde kırmızı bir balon gördüm. Hiç kıpırdamıyor.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'Boş bir balon mu? Umarım pilotu sadece yürüyüşe çıkmıştır.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    'Yere bağlı bir balon. Belki bir yolcu bekliyordur.',
+  'Old bus': 'Eski otobüs',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    'Son durağı bu tarla olmuş, çok uzun zaman önce. Kapısının yanında bir ağaç büyüyor.',
+  'The sign over the windshield just says SPECIAL.':
+    'Ön camın üstündeki tabelada sadece ÖZEL yazıyor.',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    'Buranın {dir} tarafında bir tarlada eski bir otobüs duruyor. Yakınlarda hiç yol yok.',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'Buranın {dir} tarafında, ıssız bir yerde park edilmiş sarı bir otobüs. Oraya nasıl gittiğini kimse bilmiyor.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    'Yolu olmayan bir otobüs! Biri fena hâlde yanlış sapmış.',
+  'I wonder where that bus was going. Not there, I bet.':
+    'O otobüs nereye gidiyordu acaba? Oraya değil, eminim.',
+  'Castle ruin': 'Kale kalıntısı',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    'Bir kule, yarım bir sur ve bir kapı. Gerisini sarmaşık yavaş yavaş alıyor.',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    'Onu kimin yaptığını, kimi dışarıda tutmak için yapıldığını kimse hatırlamıyor.',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    'Buranın {dir} tarafında tepelerde bir kalenin kalıntıları var.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    'Bir yürüyüşçü buranın {dir} tarafında tepelerde yıkık bir kule bulmuş. Kasabadaki her şeyden eski olduğunu söylüyor.',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    'Gerçek bir kale! Ejderha var mıydı? Bir ejderha olmalı.',
+  'Old stones on a hill. I bet the view was worth defending.':
+    'Tepede eski taşlar. Eminim manzara savunmaya değerdi.',
+  'Old mine': 'Eski maden',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    'Raylar karanlıktan çıkıyor ve vagon hâlâ yarıya kadar taşla dolu.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    'Biri girişe bir fener asmış. Hâlâ yanıyor.',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    'Eskiden madenciler buranın {dir} tarafında tepelerde kazı yaparmış. Tünel hâlâ orada olmalı.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    'Buranın {dir} tarafında tepelerde eski bir maden girişi var, raylarda hâlâ bir vagon duruyor.',
+  "The old mine! Don't go inside, promise me.":
+    'Eski maden! İçeri girme, söz ver.',
+  "A lantern still lit? Then somebody's still digging.":
+    'Fener hâlâ yanıyor mu? O zaman biri hâlâ kazıyor.',
+  'Mountain shrine': 'Dağ tapınağı',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    'Dua bayrakları rüzgârda dalgalanıyor. Biri her taşı buraya kadar taşımış.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    'Çatının altında küçük bir çan asılı. Güvenli bir uçuş için çal.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'Dağcılar, buranın {dir} tarafında dağların tepesindeki küçük bir tapınağa bayrak bırakıyor.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Buranın {dir} tarafında zirvelerde bir yerde bir tapınak var. Bayrakları uzaktan görünüyor.',
+  'You found the shrine! Did you ring the bell for me?':
+    'Tapınağı buldun! Çanı benim için çaldın mı?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    'Karın üstünde rengârenk bayraklar. Çok güzel olmalı.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     'Soğuğun ortasında, yükseklerde sıcak ve buharlı su. Uzun bir uçuştan sonra birebir.',
   'Someone left a towel folded on the rocks.':

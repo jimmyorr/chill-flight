@@ -1176,6 +1176,136 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'あのやぐらからなら谷全体が見渡せるだろうね。',
   'Hot spring': '温泉',
+  'Whale bones': 'クジラの骨',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    '日差しで真っ白になった、まるごと一頭のクジラ。あばら骨はくぐれる門みたい。',
+  'Gulls sit along its spine like it belongs to them.':
+    'カモメたちが、自分のものみたいに背骨に並んでとまっている。',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'ここから{dir}のほうの浜辺で、誰かがクジラの骨を見つけたんだって。あばら骨まで全部そろってるらしいよ。',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    'ここから{dir}のほうの砂浜に、大きな白い骨があるんだって。クジラだって話だよ。',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'クジラの骨がまるごと！長生きして幸せだったならいいな。',
+  'Ribs taller than a person? I need to see that.':
+    '人より背の高いあばら骨？それは見てみたい。',
+  'Pirate chest': '海賊の宝箱',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    '誰かが掘り出して、金貨は置いていったみたい。欲しかったのは地図だけかも。',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    '流木のバツ印に、シャベルが一本、そしてふたが開けっぱなしの宝箱。',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    '子どもたちが、ここから{dir}のほうの浜辺に宝が埋まってるって言い張ってるの。もう誰か掘り始めてるらしいよ。',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    '年寄りの船乗りが、ここから{dir}のほうの海岸にバツ印の場所があるって教えてくれたんだ。',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    '宝物！本物の宝物！みんなの分も残してきてくれた？',
+  'So the old sailor was right after all.':
+    'あの船乗りの話、本当だったんだね。',
+  Houseboat: 'ハウスボート',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    '煙突から煙、甲板にはトマト。ここではのんびり暮らしている人がいる。',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    '手こぎボートがつないであるから、住人はたぶん家にいる。',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    'ここから{dir}のほうの水の上に、小さなハウスボートが停まってるんだ。誰が住んでるのかは誰も知らない。',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    'ここから{dir}のほうの水の上に、いつも煙突の煙が見えるんだよね。',
+  'A house that floats! Did they wave at you?':
+    '浮かぶおうち！手を振ってくれた？',
+  'Living on the water. That sounds like a quiet life.':
+    '水の上で暮らすなんて。のんびりした暮らしなんだろうね。',
+  'Sunken church spire': '沈んだ教会の尖塔',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    '水の下には村がまるごとある。見えているのは教会の尖塔だけ。',
+  "They say the bell still rings when there's a storm.":
+    '嵐になると、今でも鐘が鳴るんだって。',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    'ここから{dir}のほうで、教会の尖塔が水から突き出てるんだ。村はその下に沈んでるんだって。',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    'ここから{dir}のほうの水の上で鐘の音が聞こえるって漁師さんたちが言ってる。凪の日には尖塔が見えるらしいよ。',
+  'So the drowned village is real. Did you hear the bell?':
+    '沈んだ村って本当にあったんだ。鐘の音は聞こえた？',
+  'A whole church under the water. That gives me shivers.':
+    '教会がまるごと水の下なんて。ぞくっとするね。',
+  'Crop circle': 'ミステリーサークル',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    '麦畑に押しつけられた輪と円。ちゃんと見えるのは高いところからだけ。',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    '折れた茎は一本もない。作った人はすごく丁寧だったか、この星の人じゃないか。',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    'ここから{dir}のほうの農家さんが、朝起きたら麦畑に変な円ができてたんだって。空から見てほしいらしいよ。',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'ここから{dir}のほうの麦畑に模様があるんだって。空からしか見えないらしいよ。',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    '麦畑に円！で、誰が作ったの？知りたいような、知りたくないような。',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    '上から見えてよかった。農家さんも喜ぶよ。',
+  'Hot air balloon': '熱気球',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    '草地の杭につながれて、カゴには誰もいない。誰かを待っている。',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    '赤と黄色のまま、飛んでいき方を忘れたみたいにただ浮かんでいる。',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    'ここから{dir}のほうの野原に、誰かの熱気球がつながれてるんだ。もう何日もそのままなんだって。',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'ここから{dir}のほうの畑の上に赤い気球が見えたんだ。ぜんぜん動かないの。',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'からっぽの気球？操縦士がちょっと散歩に出ただけならいいけど。',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    '地面につながれた気球。お客さんを待ってるのかもね。',
+  'Old bus': '古いバス',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    '最後の停留所はこの野原だった。ずっと昔に。ドアのそばに木が生えている。',
+  'The sign over the windshield just says SPECIAL.':
+    'フロントガラスの上の行き先表示には「特別」とだけ。',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    'ここから{dir}のほうの野原に古いバスが置いてあるんだ。近くに道なんてないのに。',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'ここから{dir}のほうの何もないところに、黄色いバスが停まってるんだって。どうやってそこまで来たのか誰も知らないの。',
+  'A bus with no road! Somebody took a very wrong turn.':
+    '道のないところにバス！誰かがすごく道をまちがえたね。',
+  'I wonder where that bus was going. Not there, I bet.':
+    'あのバス、どこへ行くつもりだったんだろう。少なくともそこじゃないよね。',
+  'Castle ruin': '古城の跡',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    '塔がひとつ、半分の城壁と門。残りは少しずつツタにのみこまれている。',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    '誰が建てたのか、誰を寄せつけないためだったのか、もう誰も覚えていない。',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    'ここから{dir}のほうの丘の上に、お城の跡があるんだ。',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    'ここから{dir}のほうの丘で、ハイカーさんが崩れた塔を見つけたんだって。町のどんなものよりも古いらしいよ。',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    '本物のお城！ドラゴンはいた？いるべきだよね、ドラゴン。',
+  'Old stones on a hill. I bet the view was worth defending.':
+    '丘の上の古い石。守る価値のある眺めだったんだろうね。',
+  'Old mine': '古い鉱山',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    '暗がりから線路がのびていて、トロッコにはまだ石が半分入っている。',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    '誰かが入り口にランタンを下げていった。まだ灯っている。',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    '昔、ここから{dir}のほうの丘で鉱夫たちが掘ってたんだ。トンネルはまだ残ってるはずだよ。',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    'ここから{dir}のほうの丘に古い鉱山の入り口があって、線路にはまだトロッコが残ってるんだって。',
+  "The old mine! Don't go inside, promise me.":
+    'あの古い鉱山！中には入らないで、約束だよ。',
+  "A lantern still lit? Then somebody's still digging.":
+    'ランタンがまだ灯ってる？じゃあ、まだ誰かが掘ってるんだ。',
+  'Mountain shrine': '山の祠',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    '祈りの旗が風にはためいている。誰かがここまで石をひとつずつ運び上げた。',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    '屋根の下に小さな鐘がさがっている。安全な飛行を願って鳴らしてみよう。',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'ここから{dir}のほうの高い山の上にある小さな祠に、登山家たちが旗を置いていくんだって。',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'ここから{dir}のほうの峰のどこかに祠があるんだ。旗が遠くからでも見えるよ。',
+  'You found the shrine! Did you ring the bell for me?':
+    '祠を見つけたの！わたしの分も鐘を鳴らしてくれた？',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    '雪の中にカラフルな旗がいっぱい。きっときれいなんだろうな。',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     '寒い高地に湧く、湯気の立つ温かいお湯。長いフライトのあとにぴったり。',
   'Someone left a towel folded on the rocks.':

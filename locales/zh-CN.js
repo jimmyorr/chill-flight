@@ -1137,6 +1137,134 @@ export default {
   'I bet you can see the whole valley from that tower.':
     '从那座塔上一定能看到整个山谷。',
   'Hot spring': '温泉',
+  'Whale bones': '鲸鱼骨架',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    '一整头鲸鱼，被太阳晒得雪白。它的肋骨像一道可以穿过的门。',
+  'Gulls sit along its spine like it belongs to them.':
+    '海鸥站在它的脊骨上，好像这是它们的地盘。',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    '有人在这儿{dir}的一片沙滩上发现了一副鲸鱼骨架，整整一副，连肋骨都在。',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    '这儿{dir}的沙滩上有好大的白骨头。听说是鲸鱼的。',
+  'A whole whale skeleton! I hope it was old and happy.':
+    '一整副鲸鱼骨架！希望它一辈子活得长久又快乐。',
+  'Ribs taller than a person? I need to see that.':
+    '比人还高的肋骨？我一定要去看看。',
+  'Pirate chest': '海盗宝箱',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    '有人把它挖了出来，却把金子留下了。也许他们只想要那张地图。',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    '一个漂流木摆成的 X，一把铁锹，还有一个盖子大开的箱子。',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    '孩子们发誓说这儿{dir}的一片沙滩上埋着宝藏。已经有人开始挖了。',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    '一个老水手跟我说，这儿{dir}的海岸上有个地方用 X 标着。',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    '宝藏！真正的宝藏！你给我们留了点吗？',
+  'So the old sailor was right after all.': '看来那个老水手说得没错。',
+  Houseboat: '船屋',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    '烟囱冒着烟，甲板上种着番茄。有人在这里过着慢悠悠的日子。',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    '旁边拴着一条小划艇，所以住在这儿的人大概在家。',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    '这儿{dir}的水面上停着一座小船屋。没人知道是谁住在上面。',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    '我老是看到这儿{dir}的水面上冒着烟囱的烟。',
+  'A house that floats! Did they wave at you?':
+    '会漂的房子！他们跟你挥手了吗？',
+  'Living on the water. That sounds like a quiet life.':
+    '住在水上。听起来是很安静的生活。',
+  'Sunken church spire': '沉没的教堂尖塔',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    '水下面有一整个村子。只有教堂的尖塔还露在外面。',
+  "They say the bell still rings when there's a storm.":
+    '听说一有暴风雨，钟还会响。',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    '这儿{dir}有个教堂尖塔从水里冒出来。村子就在底下。',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    '渔夫们说在这儿{dir}的水面上听到过钟声。风平浪静的时候能看到尖塔。',
+  'So the drowned village is real. Did you hear the bell?':
+    '原来沉没的村子是真的。你听到钟声了吗？',
+  'A whole church under the water. That gives me shivers.':
+    '一整座教堂沉在水底。想想就起鸡皮疙瘩。',
+  'Crop circle': '麦田怪圈',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    '麦田里压出来的圆环和圆圈。只有从高处才看得清楚。',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    '一根麦秆都没折断。做这个的人非常小心。要么就不是本地人。',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    '这儿{dir}的一个农夫早上醒来，发现麦田里多了些奇怪的圆圈。他想请人从天上看看。',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    '听说这儿{dir}的一片麦田里有个图案，只有从天上才看得到。',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    '麦田里有圆圈！到底是谁弄的？我真的想知道吗？',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    '还好你能从上面看到。农夫一定会很高兴。',
+  'Hot air balloon': '热气球',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    '拴在草地上的一根木桩上，篮子里没有人。在等着谁。',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    '它就那么挂在那儿，红黄相间，好像忘了怎么飞走。',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    '有人的热气球拴在这儿{dir}的一片田里，已经好几天了。',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    '我看到这儿{dir}的田野上空有个红气球，一动也不动。',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    '空的热气球？希望驾驶员只是去散个步。',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    '拴在地上的气球。也许在等乘客吧。',
+  'Old bus': '旧巴士',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    '它的最后一站就是这片田野，那是很久以前了。门边长出了一棵树。',
+  'The sign over the windshield just says SPECIAL.':
+    '挡风玻璃上方的牌子只写着“专线”。',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    '这儿{dir}的一片田里停着一辆旧巴士。附近连条路都没有。',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    '一辆黄色巴士停在这儿{dir}的荒郊野外。没人知道它是怎么开过去的。',
+  'A bus with no road! Somebody took a very wrong turn.':
+    '没有路的巴士！有人拐错了好大一个弯。',
+  'I wonder where that bus was going. Not there, I bet.':
+    '真想知道那辆巴士本来要去哪儿。反正不是那儿。',
+  'Castle ruin': '城堡废墟',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    '一座塔，半堵墙，还有一道门。常春藤正慢慢吞掉剩下的部分。',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    '没人记得是谁建的，也不知道它当年要挡住谁。',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    '这儿{dir}的山丘上有座城堡的废墟。',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    '有个徒步的人在这儿{dir}的山丘上发现了一座倒塌的塔。她说那比镇上任何东西都古老。',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    '真的城堡！有龙吗？应该有条龙才对。',
+  'Old stones on a hill. I bet the view was worth defending.':
+    '山丘上的老石头。那片风景一定值得守护。',
+  'Old mine': '废弃矿井',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    '铁轨从黑暗里伸出来，矿车里还装着半车石头。',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    '有人在入口挂了一盏灯，现在还亮着。',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    '以前矿工们在这儿{dir}的山丘里挖矿。矿道应该还在。',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    '这儿{dir}的山丘里有个旧矿井入口，铁轨上还停着一辆矿车。',
+  "The old mine! Don't go inside, promise me.": '那个旧矿井！别进去，答应我。',
+  "A lantern still lit? Then somebody's still digging.":
+    '灯还亮着？那就是还有人在挖。',
+  'Mountain shrine': '山顶神龛',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    '经幡在风中猎猎作响。有人把每块石头都背到了这里。',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    '屋檐下挂着一个小铃。摇一摇，祝你一路平安。',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    '登山的人会在这儿{dir}的高山上一座小神龛那里挂上经幡。',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    '这儿{dir}的山峰上有座神龛，老远就能看到它的经幡。',
+  'You found the shrine! Did you ring the bell for me?':
+    '你找到神龛了！有没有替我摇一下铃？',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    '雪地里那么多彩色的经幡。一定很美。',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     '寒冷高处冒着热气的温水。长途飞行后正合适。',
   'Someone left a towel folded on the rocks.':

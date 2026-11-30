@@ -1,8 +1,8 @@
 // --- FINDS ---
-// The hidden things out in the world that you discover by flying (or
-// driving) close to them: a beached seaplane, a hermit's cabin, a ring of
-// standing stones. Each day's world places its own (finds-logic.js picks
-// the spots from the seed), discoveries.js draws them and notices when you
+// The hidden things out in the world that you find by taking their photo:
+// a beached seaplane, a hermit's cabin, a ring of standing stones. Each
+// day's world hides one each of DAILY of these kinds, picked by its seed
+// (finds-logic.js picks the kinds and the spots), discoveries.js draws them and notices when you
 // find one, and the Logbook (logbook-screen.js) keeps today's finds and
 // every kind you've ever found. People at the airports pass on rumours
 // about finds near them (a direction, no waypoint) and react when you come
@@ -18,8 +18,6 @@
 //             'meadow'  flat, low ground
 //             'hills'   fairly level ground up in the hills
 //             'peaks'   fairly level ground high in the mountains
-//   count     How many of them each day's world hides (fewer if it can't
-//             find enough good spots).
 //   range     How close (world units, in a straight line) counts as
 //             finding it. Optional: RANGE in finds-logic.js without it.
 //   clear     How far round it trees and other props are kept off.
@@ -40,7 +38,6 @@ export const FIND_KINDS = [
     name: 'Beached seaplane',
     emoji: '🛩️',
     where: 'shore',
-    count: 2,
     clear: 30,
     model: 'seaplaneWreck',
     notes: [
@@ -65,7 +62,6 @@ export const FIND_KINDS = [
     name: "Hermit's cabin",
     emoji: '🛖',
     where: 'hills',
-    count: 2,
     clear: 30,
     model: 'hermitCabin',
     notes: [
@@ -90,7 +86,6 @@ export const FIND_KINDS = [
     name: 'Standing stones',
     emoji: '🪨',
     where: 'meadow',
-    count: 2,
     clear: 32,
     model: 'standingStones',
     notes: [
@@ -117,7 +112,6 @@ export const FIND_KINDS = [
     name: 'Shipwreck',
     emoji: '⚓',
     where: 'water',
-    count: 2,
     clear: 0,
     model: 'shipwreck',
     notes: [
@@ -142,7 +136,6 @@ export const FIND_KINDS = [
     name: 'Old fire lookout',
     emoji: '🔭',
     where: 'hills',
-    count: 2,
     clear: 20,
     model: 'fireLookout',
     notes: [
@@ -165,7 +158,6 @@ export const FIND_KINDS = [
     name: 'Hot spring',
     emoji: '♨️',
     where: 'peaks',
-    count: 2,
     clear: 24,
     model: 'hotSpring',
     notes: [
@@ -183,6 +175,238 @@ export const FIND_KINDS = [
     reactions: [
       ["A hot spring! Next time, take me with you. I'll bring towels."],
       ['Warm water up in the cold. That sounds like the best kind of secret.'],
+    ],
+  },
+  {
+    id: 'whale-bones',
+    name: 'Whale bones',
+    emoji: '🐋',
+    where: 'shore',
+    clear: 34,
+    model: 'whaleBones',
+    notes: [
+      'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.',
+      'Gulls sit along its spine like it belongs to them.',
+    ],
+    rumours: [
+      [
+        'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.',
+      ],
+      [
+        'There are giant white bones on the sand {dir} of here. A whale, they say.',
+      ],
+    ],
+    reactions: [
+      ['A whole whale skeleton! I hope it was old and happy.'],
+      ['Ribs taller than a person? I need to see that.'],
+    ],
+  },
+  {
+    id: 'pirate-chest',
+    name: 'Pirate chest',
+    emoji: '🏴‍☠️',
+    where: 'shore',
+    clear: 24,
+    model: 'pirateChest',
+    notes: [
+      'Someone dug it up and left the gold. Maybe they only wanted the map.',
+      'An X of driftwood, a spade, and a chest with its lid wide open.',
+    ],
+    rumours: [
+      [
+        "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.",
+      ],
+      ['An old sailor told me X marks a spot on the shore {dir} of here.'],
+    ],
+    reactions: [
+      ['Treasure! Real treasure! Did you leave some for the rest of us?'],
+      ['So the old sailor was right after all.'],
+    ],
+  },
+  {
+    id: 'houseboat',
+    name: 'Houseboat',
+    emoji: '🏠',
+    where: 'water',
+    clear: 0,
+    model: 'houseboat',
+    notes: [
+      'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.',
+      'A rowboat is tied alongside, so whoever lives here is probably home.',
+    ],
+    rumours: [
+      [
+        "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.",
+      ],
+      ['I keep seeing chimney smoke out on the water {dir} of here.'],
+    ],
+    reactions: [
+      ['A house that floats! Did they wave at you?'],
+      ['Living on the water. That sounds like a quiet life.'],
+    ],
+  },
+  {
+    id: 'sunken-spire',
+    name: 'Sunken church spire',
+    emoji: '🔔',
+    where: 'water',
+    clear: 0,
+    model: 'sunkenSpire',
+    notes: [
+      'A whole village is down there under the water. Only the church spire still shows.',
+      "They say the bell still rings when there's a storm.",
+    ],
+    rumours: [
+      [
+        "There's a church spire sticking out of the water {dir} of here. The village is underneath.",
+      ],
+      [
+        'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.',
+      ],
+    ],
+    reactions: [
+      ['So the drowned village is real. Did you hear the bell?'],
+      ['A whole church under the water. That gives me shivers.'],
+    ],
+  },
+  {
+    id: 'crop-circle',
+    name: 'Crop circle',
+    emoji: '🌾',
+    where: 'meadow',
+    clear: 66,
+    model: 'cropCircle',
+    notes: [
+      'Rings and circles pressed into the wheat. You can only really see it from up high.',
+      "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.",
+    ],
+    rumours: [
+      [
+        'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.',
+      ],
+      [
+        "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.",
+      ],
+    ],
+    reactions: [
+      ['Circles in the wheat! So who made them? Do I want to know?'],
+      ['Good thing you could see it from up there. The farmer will be glad.'],
+    ],
+  },
+  {
+    id: 'tethered-balloon',
+    name: 'Hot air balloon',
+    emoji: '🎈',
+    where: 'meadow',
+    clear: 24,
+    model: 'tetheredBalloon',
+    notes: [
+      'Tied to a peg in the grass, nobody in the basket. Waiting for someone.',
+      'It just hangs there, red and yellow, as if it forgot how to fly away.',
+    ],
+    rumours: [
+      [
+        "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.",
+      ],
+      ['I saw a red balloon over the fields {dir} of here. It never moves.'],
+    ],
+    reactions: [
+      ['An empty balloon? I hope its pilot just went for a walk.'],
+      ["A balloon tied to the ground. Maybe it's waiting for a passenger."],
+    ],
+  },
+  {
+    id: 'old-bus',
+    name: 'Old bus',
+    emoji: '🚌',
+    where: 'meadow',
+    clear: 26,
+    model: 'oldBus',
+    notes: [
+      "Its last stop was this field, a long time ago. A tree's growing by the door.",
+      'The sign over the windshield just says SPECIAL.',
+    ],
+    rumours: [
+      [
+        "There's an old bus sitting in a field {dir} of here. No road anywhere near it.",
+      ],
+      [
+        'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.',
+      ],
+    ],
+    reactions: [
+      ['A bus with no road! Somebody took a very wrong turn.'],
+      ['I wonder where that bus was going. Not there, I bet.'],
+    ],
+  },
+  {
+    id: 'castle-ruin',
+    name: 'Castle ruin',
+    emoji: '🏰',
+    where: 'hills',
+    clear: 34,
+    model: 'castleRuin',
+    notes: [
+      'One tower, half a wall and a gateway. Ivy is slowly taking the rest.',
+      'Nobody remembers who built it, or who it was meant to keep out.',
+    ],
+    rumours: [
+      ['There are the ruins of a castle up in the hills {dir} of here.'],
+      [
+        "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.",
+      ],
+    ],
+    reactions: [
+      ['A real castle! Was there a dragon? There should be a dragon.'],
+      ['Old stones on a hill. I bet the view was worth defending.'],
+    ],
+  },
+  {
+    id: 'old-mine',
+    name: 'Old mine',
+    emoji: '⛏️',
+    where: 'hills',
+    clear: 30,
+    model: 'oldMine',
+    notes: [
+      'Rails lead out of the dark, and the cart is still half full of rocks.',
+      "Somebody hung a lantern by the entrance. It's still lit.",
+    ],
+    rumours: [
+      [
+        'Miners used to dig in the hills {dir} of here. The tunnel should still be there.',
+      ],
+      [
+        "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.",
+      ],
+    ],
+    reactions: [
+      ["The old mine! Don't go inside, promise me."],
+      ["A lantern still lit? Then somebody's still digging."],
+    ],
+  },
+  {
+    id: 'mountain-shrine',
+    name: 'Mountain shrine',
+    emoji: '⛩️',
+    where: 'peaks',
+    clear: 28,
+    model: 'mountainShrine',
+    notes: [
+      'Prayer flags snap in the wind. Someone carried every stone up here.',
+      'A little bell hangs under the roof. Ring it for a safe flight.',
+    ],
+    rumours: [
+      [
+        'Climbers leave flags at a little shrine high in the mountains {dir} of here.',
+      ],
+      [
+        "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.",
+      ],
+    ],
+    reactions: [
+      ['You found the shrine! Did you ring the bell for me?'],
+      ['All those colorful flags up in the snow. That must be beautiful.'],
     ],
   },
 ];

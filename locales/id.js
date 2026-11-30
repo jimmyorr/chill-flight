@@ -1204,6 +1204,135 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'Pasti dari menara itu kamu bisa melihat seluruh lembah.',
   'Hot spring': 'Mata air panas',
+  'Whale bones': 'Tulang paus',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    'Seekor paus utuh, memutih dijemur matahari. Tulang rusuknya membentuk gerbang yang bisa kamu lewati.',
+  'Gulls sit along its spine like it belongs to them.':
+    'Burung camar duduk di sepanjang tulang punggungnya seolah itu milik mereka.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'Ada yang menemukan kerangka paus di pantai di sebelah {dir} dari sini. Utuh, lengkap dengan tulang rusuknya.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    'Ada tulang putih raksasa di pasir di sebelah {dir} dari sini. Katanya sih paus.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'Kerangka paus utuh! Semoga dulu dia hidup lama dan bahagia.',
+  'Ribs taller than a person? I need to see that.':
+    'Tulang rusuk lebih tinggi dari orang? Aku harus lihat itu.',
+  'Pirate chest': 'Peti bajak laut',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    'Ada yang menggalinya lalu meninggalkan emasnya. Mungkin mereka cuma mau petanya.',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    'Tanda X dari kayu hanyut, sebuah sekop, dan peti dengan tutup terbuka lebar.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    'Anak-anak bersumpah ada harta karun terkubur di pantai di sebelah {dir} dari sini. Ada yang sudah mulai menggali.',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    'Seorang pelaut tua bilang tanda X menandai suatu tempat di pantai di sebelah {dir} dari sini.',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    'Harta karun! Harta karun sungguhan! Kamu sisakan sedikit buat kami?',
+  'So the old sailor was right after all.': 'Jadi pelaut tua itu benar juga.',
+  Houseboat: 'Rumah perahu',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    'Asap dari cerobong dan tomat di dek. Ada yang hidup santai di sini.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    'Ada perahu dayung terikat di sampingnya, jadi penghuninya mungkin ada di rumah.',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    'Ada rumah perahu kecil tertambat di air di sebelah {dir} dari sini. Tak ada yang tahu siapa yang tinggal di situ.',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    'Aku sering melihat asap cerobong di atas air di sebelah {dir} dari sini.',
+  'A house that floats! Did they wave at you?':
+    'Rumah yang mengapung! Mereka melambai padamu?',
+  'Living on the water. That sounds like a quiet life.':
+    'Tinggal di atas air. Kedengarannya hidup yang tenang.',
+  'Sunken church spire': 'Menara gereja tenggelam',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    'Seluruh desa ada di bawah air sana. Cuma menara gerejanya yang masih kelihatan.',
+  "They say the bell still rings when there's a storm.":
+    'Katanya loncengnya masih berbunyi kalau ada badai.',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    'Ada menara gereja mencuat dari air di sebelah {dir} dari sini. Desanya ada di bawahnya.',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    'Nelayan bilang mereka mendengar lonceng di atas air di sebelah {dir} dari sini. Saat tenang, menaranya kelihatan.',
+  'So the drowned village is real. Did you hear the bell?':
+    'Jadi desa yang tenggelam itu nyata. Kamu dengar loncengnya?',
+  'A whole church under the water. That gives me shivers.':
+    'Satu gereja utuh di bawah air. Aku jadi merinding.',
+  'Crop circle': 'Lingkaran ladang',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    'Cincin dan lingkaran tercetak di ladang gandum. Cuma kelihatan jelas dari tempat tinggi.',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    'Tak satu batang pun patah. Siapa pun pembuatnya sangat hati-hati. Atau bukan dari sini.',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    'Seorang petani di sebelah {dir} dari sini bangun dan menemukan lingkaran aneh di gandumnya. Dia ingin ada yang melihatnya dari udara.',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'Katanya ada pola di ladang gandum di sebelah {dir} dari sini. Cuma kelihatan dari langit.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    'Lingkaran di gandum! Jadi siapa pembuatnya? Apa aku mau tahu?',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    'Untung kamu bisa melihatnya dari atas. Petaninya pasti senang.',
+  'Hot air balloon': 'Balon udara panas',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    'Terikat ke pasak di rumput, tak ada orang di keranjangnya. Menunggu seseorang.',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    'Dia cuma menggantung di sana, merah dan kuning, seolah lupa cara terbang pergi.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    'Balon udara panas milik seseorang terikat di ladang di sebelah {dir} dari sini. Sudah berhari-hari di sana.',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'Aku melihat balon merah di atas ladang di sebelah {dir} dari sini. Tak pernah bergerak.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'Balon kosong? Semoga pilotnya cuma lagi jalan-jalan.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    'Balon yang diikat ke tanah. Mungkin sedang menunggu penumpang.',
+  'Old bus': 'Bus tua',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    'Halte terakhirnya adalah ladang ini, dulu sekali. Ada pohon tumbuh di dekat pintunya.',
+  'The sign over the windshield just says SPECIAL.':
+    'Papan di atas kaca depannya cuma bertuliskan KHUSUS.',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    'Ada bus tua di tengah ladang di sebelah {dir} dari sini. Tak ada jalan di dekatnya.',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'Bus kuning parkir di antah berantah, di sebelah {dir} dari sini. Tak ada yang tahu bagaimana bisa sampai di sana.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    'Bus tanpa jalan! Ada yang benar-benar salah belok.',
+  'I wonder where that bus was going. Not there, I bet.':
+    'Aku penasaran bus itu mau ke mana. Pasti bukan ke situ.',
+  'Castle ruin': 'Reruntuhan kastel',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    'Satu menara, separuh tembok, dan sebuah gerbang. Tanaman rambat pelan-pelan mengambil sisanya.',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    'Tak ada yang ingat siapa yang membangunnya, atau siapa yang mau dihalanginya.',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    'Ada reruntuhan kastel di perbukitan di sebelah {dir} dari sini.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    'Seorang pendaki menemukan menara runtuh di perbukitan di sebelah {dir} dari sini. Katanya lebih tua dari apa pun di kota.',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    'Kastel sungguhan! Ada naganya? Harusnya ada naga.',
+  'Old stones on a hill. I bet the view was worth defending.':
+    'Batu-batu tua di atas bukit. Pemandangannya pasti layak dipertahankan.',
+  'Old mine': 'Tambang tua',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    'Rel keluar dari kegelapan, dan gerobaknya masih setengah penuh batu.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    'Ada yang menggantung lentera di pintu masuk. Masih menyala.',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    'Dulu para penambang menggali di perbukitan di sebelah {dir} dari sini. Terowongannya pasti masih ada.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    'Ada pintu masuk tambang tua di perbukitan di sebelah {dir} dari sini, dengan gerobak masih di atas rel.',
+  "The old mine! Don't go inside, promise me.":
+    'Tambang tua itu! Jangan masuk ke dalam, janji ya.',
+  "A lantern still lit? Then somebody's still digging.":
+    'Lentera masih menyala? Berarti masih ada yang menggali.',
+  'Mountain shrine': 'Kuil gunung',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    'Bendera doa berkibar ditiup angin. Ada yang membawa setiap batu sampai ke atas sini.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    'Lonceng kecil tergantung di bawah atap. Bunyikan untuk penerbangan yang aman.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'Para pendaki meninggalkan bendera di kuil kecil tinggi di pegunungan di sebelah {dir} dari sini.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Ada kuil di suatu tempat di puncak-puncak di sebelah {dir} dari sini. Benderanya kelihatan dari jauh.',
+  'You found the shrine! Did you ring the bell for me?':
+    'Kamu menemukan kuilnya! Kamu bunyikan loncengnya buatku?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    'Semua bendera warna-warni di atas salju. Pasti indah sekali.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     'Air hangat beruap tinggi di tengah dingin. Sempurna setelah penerbangan panjang.',
   'Someone left a towel folded on the rocks.':

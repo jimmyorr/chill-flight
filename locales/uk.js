@@ -1193,6 +1193,136 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'Певно, з тієї вежі видно всю долину.',
   'Hot spring': 'Гаряче джерело',
+  'Whale bones': 'Кістки кита',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    'Цілий кит, вибілений сонцем. Його ребра утворюють браму, крізь яку можна пройти.',
+  'Gulls sit along its spine like it belongs to them.':
+    'Чайки сидять на його хребті, ніби він їхній.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'Хтось знайшов скелет кита на пляжі {dir} звідси. Цілий, з усіма ребрами.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    '{dir} звідси на піску лежать величезні білі кістки. Кажуть, кита.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'Цілий скелет кита! Сподіваюся, він прожив довге й щасливе життя.',
+  'Ribs taller than a person? I need to see that.':
+    'Ребра вищі за людину? Мені треба це побачити.',
+  'Pirate chest': 'Піратська скриня',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    'Хтось її відкопав і залишив золото. Може, йому потрібна була лише мапа.',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    'Хрестик із плавника, лопата і скриня з навстіж відчиненою кришкою.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    'Діти клянуться, що на пляжі {dir} звідси закопаний скарб. Хтось уже почав копати.',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    'Старий моряк розповів мені, що хрестик позначає місце на березі {dir} звідси.',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    'Скарб! Справжній скарб! Ти залишив щось і для нас?',
+  'So the old sailor was right after all.':
+    'Отже, старий моряк таки мав рацію.',
+  Houseboat: 'Плавучий будинок',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    'Дим із димаря і помідори на палубі. Хтось тут живе неквапом.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    "Поруч прив'язаний човен, тож господар, мабуть, удома.",
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    '{dir} звідси на воді стоїть маленький плавучий будинок. Ніхто не знає, хто в ньому живе.',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    'Я раз у раз бачу дим із димаря над водою {dir} звідси.',
+  'A house that floats! Did they wave at you?':
+    'Будинок, що плаває! Тобі помахали?',
+  'Living on the water. That sounds like a quiet life.':
+    'Жити на воді. Звучить як спокійне життя.',
+  'Sunken church spire': 'Затоплена дзвіниця',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    'Там, під водою, ціле село. Видно лише шпиль церкви.',
+  "They say the bell still rings when there's a storm.":
+    "Кажуть, дзвін досі б'є, коли настає буря.",
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    '{dir} звідси з води стирчить шпиль церкви. Село під ним.',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    'Рибалки кажуть, що чують дзвін над водою {dir} звідси. У тиху погоду видно шпиль.',
+  'So the drowned village is real. Did you hear the bell?':
+    'Отже, затоплене село справді існує. Ти чув дзвін?',
+  'A whole church under the water. That gives me shivers.':
+    'Ціла церква під водою. Аж мурашки по шкірі.',
+  'Crop circle': 'Коло на полі',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    'Кільця й кола, втиснуті в пшеницю. По-справжньому їх видно лише згори.',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    'Жодного зламаного стебла. Хто б це не зробив, він був дуже обережний. Або не звідси.',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    'Фермер {dir} звідси прокинувся і побачив дивні кола у своїй пшениці. Він хоче, щоб хтось подивився з повітря.',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'Кажуть, {dir} звідси на пшеничному полі є візерунок. Його видно лише з неба.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    'Кола в пшениці! І хто їх зробив? Чи хочу я це знати?',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    'Добре, що ти зміг побачити це згори. Фермер зрадіє.',
+  'Hot air balloon': 'Повітряна куля',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    "Прив'язана до кілка в траві, у кошику нікого. Чекає на когось.",
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    'Просто висить, червона й жовта, ніби забула, як відлетіти.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    "{dir} звідси чиясь повітряна куля прив'язана на полі. Вона там уже кілька днів.",
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'Я бачив червону кулю над полями {dir} звідси. Вона ніколи не рухається.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'Порожня куля? Сподіваюся, пілот просто пішов прогулятися.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    "Куля, прив'язана до землі. Може, вона чекає на пасажира.",
+  'Old bus': 'Старий автобус',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    'Його остання зупинка була на цьому полі, давним-давно. Біля дверей росте дерево.',
+  'The sign over the windshield just says SPECIAL.':
+    'На табличці над лобовим склом написано лише СПЕЦІАЛЬНИЙ.',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    '{dir} звідси в полі стоїть старий автобус. Ніякої дороги поблизу.',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'Жовтий автобус, припаркований посеред нізвідки, {dir} звідси. Ніхто не знає, як він туди потрапив.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    'Автобус без дороги! Хтось дуже не туди повернув.',
+  'I wonder where that bus was going. Not there, I bet.':
+    'Цікаво, куди їхав той автобус. Точно не туди.',
+  'Castle ruin': 'Руїни замку',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    'Одна вежа, пів стіни і брама. Решту потроху забирає плющ.',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    "Ніхто не пам'ятає, хто його збудував і від кого він мав захищати.",
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    '{dir} звідси на пагорбах стоять руїни замку.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    'Туристка знайшла зруйновану вежу на пагорбах {dir} звідси. Каже, вона старша за все в місті.',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    'Справжній замок! Там був дракон? Там має бути дракон.',
+  'Old stones on a hill. I bet the view was worth defending.':
+    'Старе каміння на пагорбі. Вид, мабуть, був вартий оборони.',
+  'Old mine': 'Стара шахта',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    'Рейки виходять із темряви, а вагонетка досі наполовину повна каміння.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    'Хтось повісив ліхтар біля входу. Він досі горить.',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    'Колись шахтарі копали на пагорбах {dir} звідси. Тунель має бути там і досі.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    'На пагорбах {dir} звідси є старий вхід до шахти, а на рейках досі стоїть вагонетка.',
+  "The old mine! Don't go inside, promise me.":
+    'Стара шахта! Не заходь усередину, пообіцяй.',
+  "A lantern still lit? Then somebody's still digging.":
+    'Ліхтар досі горить? Тоді хтось досі копає.',
+  'Mountain shrine': 'Гірське святилище',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    'Молитовні прапорці лопочуть на вітрі. Хтось заніс сюди кожен камінь.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    'Під дахом висить маленький дзвоник. Подзвони в нього на щасливий політ.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'Альпіністи залишають прапорці біля маленького святилища високо в горах {dir} звідси.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Десь серед вершин {dir} звідси є святилище. Його прапорці видно здалеку.',
+  'You found the shrine! Did you ring the bell for me?':
+    'Ти знайшов святилище! Подзвонив у дзвоник за мене?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    'Усі ці кольорові прапорці в снігу. Це, мабуть, дуже гарно.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     'Тепла, парувальна вода високо серед холоду. Ідеально після довгого польоту.',
   'Someone left a towel folded on the rocks.':

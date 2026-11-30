@@ -37,6 +37,27 @@ const M = {
   leaf: mat(0x4f7a3a),
   soil: mat(0x5e4630),
   sky: mat(0x5b8fc4),
+  bone: mat(0xe6dfcb),
+  gold: createMaterial({
+    color: 0xe0b23c,
+    emissive: 0x3a2a05,
+    flatShading: true,
+  }),
+  chest: mat(0x6b4426),
+  wheat: mat(0xcbb560),
+  flat: mat(0xa8944a),
+  balloonRed: mat(0xc9463b),
+  balloonYellow: mat(0xe8c04a),
+  basket: mat(0x9a7444),
+  bus: mat(0xd7a43c),
+  dark: mat(0x2b2724),
+  shrine: mat(0xa9372c),
+  flagBlue: mat(0x3d6fb5),
+  flagWhite: mat(0xece8df),
+  flagRed: mat(0xc2433a),
+  flagGreen: mat(0x4f9a5a),
+  flagYellow: mat(0xe5c24a),
+  slate: mat(0x4d5560),
 };
 
 function box(w, h, d, m, x = 0, y = 0, z = 0) {
@@ -359,6 +380,377 @@ function hotSpring() {
   return g;
 }
 
+// A whale's skeleton bleached on the beach: a long spine, ribs arching up
+// over it, and the great jaw lying open at the front
+function whaleBones() {
+  const g = new THREE.Group();
+  const L = 24;
+  // The spine, its bones getting smaller towards the tail
+  for (let i = 0; i < 14; i++) {
+    const k = 1 - i / 18;
+    const z = L / 2 - 4 - i * 1.6;
+    g.add(box(1.6 * k, 1.3 * k, 1.1, M.bone, 0, 1.2 * k, z));
+  }
+  // Ribs: each side a leaning bar up and over, in two pieces
+  for (let i = 0; i < 7; i++) {
+    const z = L / 2 - 5 - i * 1.7;
+    const h = 8 - i * 0.7;
+    for (const side of [-1, 1]) {
+      const low = box(0.7, h, 0.7, M.bone, side * 3.4, h / 2, z);
+      low.rotation.z = side * 0.25;
+      g.add(low);
+      const top = box(0.6, 3.6, 0.6, M.bone, side * 1.6, h + 0.2, z);
+      top.rotation.z = side * 1.1;
+      g.add(top);
+    }
+  }
+  // The skull and the two halves of the jaw, lying open
+  g.add(box(3.4, 2.2, 4.4, M.bone, 0, 1.1, L / 2 - 1));
+  for (const side of [-1, 1]) {
+    const jaw = box(0.8, 0.9, 7, M.bone, side * 1.7, 0.45, L / 2 + 3.4);
+    jaw.rotation.y = side * 0.18;
+    g.add(jaw);
+  }
+  const sand = cyl(8, 9, 0.6, M.sand, 9);
+  sand.scale.set(1, 1, 2);
+  sand.castShadow = false;
+  g.add(sand);
+  return g;
+}
+
+// A pirate's chest half dug out of the sand, its lid thrown open on a
+// heap of gold, a spade stuck in the dune beside it and an X of driftwood
+function pirateChest() {
+  const g = new THREE.Group();
+  const dune = cyl(6, 8, 1.6, M.sand, 9);
+  dune.position.y = 0.2;
+  g.add(dune);
+  const chest = new THREE.Group();
+  chest.position.set(0, 1.2, 0);
+  chest.rotation.set(0.12, 0.5, -0.08);
+  chest.add(box(4.4, 2.6, 2.8, M.chest, 0, 0.6, 0));
+  for (const x of [-1.6, 1.6]) chest.add(box(0.3, 2.7, 2.9, M.gold, x, 0.6, 0));
+  // The lid, open and leaning back
+  const lid = box(4.4, 0.5, 2.8, M.chest, 0, 2.6, -1.9);
+  lid.rotation.x = -1.2;
+  chest.add(lid);
+  // Gold heaped up inside and spilling over the front
+  chest.add(box(3.8, 0.8, 2.2, M.gold, 0, 2.1, 0));
+  for (const [x, y, z] of [
+    [-0.8, 0.1, 1.9],
+    [0.6, -0.3, 2.4],
+    [1.4, -0.5, 2.9],
+  ]) {
+    chest.add(box(0.7, 0.3, 0.7, M.gold, x, y, z));
+  }
+  g.add(chest);
+  // A spade stuck in the sand
+  const spade = new THREE.Group();
+  spade.position.set(-4.2, 1.2, 1);
+  spade.rotation.z = 0.25;
+  spade.add(box(0.25, 4.6, 0.25, M.wood, 0, 2.3, 0));
+  spade.add(box(1.1, 1.3, 0.15, M.steel, 0, -0.3, 0));
+  g.add(spade);
+  // X marks the spot
+  for (const r of [0.75, -0.75]) {
+    const plank = box(7, 0.3, 0.9, M.logDark, 3.5, 1.1, 3.5);
+    plank.rotation.y = r;
+    g.add(plank);
+  }
+  return g;
+}
+
+// A little houseboat moored in the shallows: a flat hull, a cabin with a
+// round window and a tin chimney (smoke rises from it), pot plants on the
+// deck and a rowing boat tied alongside. Stands at the water's surface.
+function houseboat() {
+  const g = new THREE.Group();
+  g.add(box(8, 1.6, 16, M.plank, 0, 0, 0));
+  g.add(box(8.2, 0.4, 16.2, M.wood, 0, 0.9, 0));
+  // The cabin, its roof and windows
+  g.add(box(6.4, 4.4, 9, M.sky, 0, 3.3, -1.5));
+  const roof = box(7.4, 0.5, 10.2, M.hullRed, 0, 5.7, -1.5);
+  g.add(roof);
+  for (const z of [-4, 1]) {
+    g.add(box(6.5, 1.4, 1.6, M.glass, 0, 3.8, z));
+  }
+  g.add(box(1.6, 3, 0.2, M.hullRed, 0, 2.6, 3.05));
+  // Tin chimney
+  const chimney = cyl(0.45, 0.45, 2.6, M.steel, 6);
+  chimney.position.set(2, 7.2, -4);
+  g.add(chimney);
+  // Pot plants on the front deck
+  for (const [x, z] of [
+    [-2.6, 5.6],
+    [-1.2, 6.6],
+    [2.6, 5.8],
+  ]) {
+    g.add(box(1, 0.9, 1, M.tower, x, 1.5, z));
+    g.add(box(1.2, 1.2, 1.2, M.leaf, x, 2.5, z));
+  }
+  // A rowing boat tied up alongside
+  const dinghy = box(2.4, 0.9, 6, M.hull, 5.6, -0.2, 2);
+  dinghy.rotation.y = 0.08;
+  g.add(dinghy);
+  g.userData.smoke = [{x: 2, y: 8.6, z: -4}];
+  return g;
+}
+
+// The top of a church tower poking out of a lake that drowned its
+// village: the belfry with its bell, a slate spire leaning a little and
+// a weathercock. Stands at the water's surface, most of it below.
+function sunkenSpire() {
+  const g = new THREE.Group();
+  const t = new THREE.Group();
+  t.rotation.set(0.06, 0.3, 0.09);
+  // The tower, from under the water up to the belfry
+  t.add(box(7, 12, 7, M.stone, 0, -3, 0));
+  t.add(box(7.4, 0.8, 7.4, M.stoneDark, 0, 3.2, 0));
+  // Belfry: four corner posts, open between, and the bell
+  for (const [x, z] of [
+    [-3, -3],
+    [3, -3],
+    [-3, 3],
+    [3, 3],
+  ]) {
+    t.add(box(1.2, 5, 1.2, M.stone, x, 6, z));
+  }
+  t.add(box(7.2, 0.8, 7.2, M.stoneDark, 0, 8.8, 0));
+  const bell = cyl(0.9, 1.7, 2.2, M.gold, 8);
+  bell.position.y = 6.4;
+  t.add(bell);
+  // The spire and the weathercock on top
+  const spire = cyl(0, 5, 11, M.slate, 4);
+  spire.rotation.y = Math.PI / 4;
+  spire.position.y = 14.7;
+  t.add(spire);
+  t.add(box(0.2, 2.4, 0.2, M.steel, 0, 21.2, 0));
+  t.add(box(0.2, 1, 2, M.steel, 0, 22.2, 0.3));
+  g.add(t);
+  return g;
+}
+
+// A crop circle stamped into a square of wheat: a big flattened ring and
+// a ring of little circles round it, best seen from the air
+function cropCircle() {
+  const g = new THREE.Group();
+  const S = 44;
+  // Sunk into the ground so it sits flush on a gentle slope
+  const field = box(S, 4, S, M.wheat, 0, -1.2, 0);
+  field.castShadow = false;
+  g.add(field);
+  const flat = (r, x, z, ring = 0) => {
+    const disc = cyl(r, r, 0.3, M.flat, 20);
+    disc.position.set(x, 0.75, z);
+    disc.castShadow = false;
+    g.add(disc);
+    if (ring) {
+      const inner = cyl(r - ring, r - ring, 0.32, M.wheat, 20);
+      inner.position.set(x, 0.8, z);
+      inner.castShadow = false;
+      g.add(inner);
+    }
+  };
+  flat(12, 0, 0, 2.4);
+  flat(4, 0, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    flat(i % 2 ? 2 : 2.8, Math.sin(a) * 16.5, Math.cos(a) * 16.5);
+  }
+  return g;
+}
+
+// A hot air balloon tethered in a field, hanging still a few metres up,
+// red with a yellow band, its basket empty and its rope pegged down
+function tetheredBalloon() {
+  const g = new THREE.Group();
+  const Y = 6;
+  const envelope = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(7, 1),
+    M.balloonRed
+  );
+  envelope.scale.set(1, 1.15, 1);
+  envelope.position.y = Y + 15;
+  envelope.castShadow = true;
+  g.add(envelope);
+  const band = cyl(7.05, 7.05, 2.4, M.balloonYellow, 12);
+  band.position.y = Y + 14;
+  g.add(band);
+  const skirt = cyl(4.6, 1.6, 5, M.balloonYellow, 12);
+  skirt.position.y = Y + 7.4;
+  g.add(skirt);
+  // The basket and its ropes up to the skirt
+  g.add(box(2.6, 2, 2.6, M.basket, 0, Y, 0));
+  for (const [x, z] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    const rope = box(0.1, 4.4, 0.1, M.dark, x * 1.3, Y + 3, z * 1.3);
+    rope.rotation.set(-z * 0.07, 0, x * 0.07);
+    g.add(rope);
+  }
+  // The tether down to a peg in the grass
+  const tether = box(0.12, Y + 0.4, 0.12, M.dark, 1.5, Y / 2 - 0.6, 1.5);
+  tether.rotation.set(-0.25, 0, 0.25);
+  g.add(tether);
+  g.add(box(0.5, 0.6, 0.5, M.wood, 2.4, 0.2, 2.4));
+  return g;
+}
+
+// An old bus left in a field long ago: faded yellow, flat tyres sunk in
+// the grass, rust down its side and a little tree growing up by the door
+function oldBus() {
+  const g = new THREE.Group();
+  const bus = new THREE.Group();
+  bus.rotation.set(0, 0.4, 0.04);
+  bus.add(box(4.6, 4, 15, M.bus, 0, 2.9, 0));
+  bus.add(box(4.7, 0.6, 15.1, M.rust, 0, 1.1, 0));
+  bus.add(box(4.4, 0.6, 14.4, M.bus, 0, 5.1, 0));
+  // Windows down both sides and the windscreen
+  for (let i = 0; i < 6; i++) {
+    bus.add(box(4.7, 1.4, 1.6, M.glass, 0, 3.6, -5.5 + i * 2.1));
+  }
+  bus.add(box(3.8, 1.8, 0.2, M.glass, 0, 3.4, 7.5));
+  // Rust patches, and the wheels, sunk in
+  bus.add(box(4.72, 1.2, 2.4, M.rust, 0, 2, -3));
+  for (const z of [-4.8, 4.6]) {
+    for (const x of [-2.2, 2.2]) {
+      const wheel = cyl(1, 1, 0.7, M.dark, 8);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, 0.6, z);
+      bus.add(wheel);
+    }
+  }
+  g.add(bus);
+  // A young tree growing up beside it
+  const trunk = cyl(0.3, 0.4, 4, M.log, 5);
+  trunk.position.set(7.5, 2, 1);
+  g.add(trunk);
+  g.add(box(3.2, 3, 3.2, M.leaf, 7.5, 5.2, 1));
+  return g;
+}
+
+// A ruined castle on a hill: a broken round tower, one side higher than
+// the other, and a stretch of battlemented wall with a gateway arch
+function castleRuin() {
+  const g = new THREE.Group();
+  // The round tower, its top broken off unevenly
+  const tower = cyl(5, 5.6, 14, M.stone, 10);
+  tower.position.set(-7, 7, 0);
+  g.add(tower);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 10) * Math.PI * 2 - 0.4;
+    const h = [5, 3.5, 2, 4, 1.2, 2.6][i];
+    const piece = box(2.6, h, 1.6, M.stone);
+    piece.position.set(-7 + Math.sin(a) * 4.6, 14 + h / 2, Math.cos(a) * 4.6);
+    piece.rotation.y = a;
+    g.add(piece);
+  }
+  // The wall running off it, battlements along the top, a gap where it fell
+  g.add(box(16, 8, 3, M.stoneDark, 5, 4, 0));
+  for (let i = 0; i < 6; i++) {
+    if (i === 4) continue;
+    g.add(box(1.6, 1.6, 3.1, M.stoneDark, -1.5 + i * 2.8, 8.8, 0));
+  }
+  // The gateway through it
+  g.add(box(3.6, 5, 3.2, M.dark, 3, 2.5, 0));
+  // Fallen stones and ivy
+  for (const [x, z, s] of [
+    [11, 4, 1.6],
+    [13, 2.5, 1.1],
+    [-1, 5, 1.3],
+  ]) {
+    g.add(box(s * 1.4, s, s * 1.2, M.stone, x, s / 2, z));
+  }
+  g.add(box(4, 5, 0.4, M.moss, -1, 4.5, 1.6));
+  return g;
+}
+
+// An old mine dug into a rocky mound: a timber-framed entrance, dark
+// inside, rails running out of it with a little ore cart, and a lantern
+function oldMine() {
+  const g = new THREE.Group();
+  const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 0), M.stone);
+  mound.scale.set(1.3, 0.8, 1);
+  mound.position.set(0, 1.5, -8);
+  mound.castShadow = true;
+  mound.receiveShadow = true;
+  g.add(mound);
+  // The entrance and its timbers
+  g.add(box(4.4, 5, 2, M.dark, 0, 2.5, 1));
+  for (const x of [-2.6, 2.6]) g.add(box(0.8, 6, 0.8, M.log, x, 3, 2));
+  g.add(box(6.6, 0.9, 1, M.log, 0, 6.2, 2));
+  // Rails out of it, sleepers under them, and the cart
+  for (const x of [-0.9, 0.9]) g.add(box(0.2, 0.25, 12, M.steel, x, 0.3, 7.5));
+  for (let i = 0; i < 6; i++)
+    g.add(box(2.8, 0.2, 0.5, M.plank, 0, 0.1, 2.5 + i * 2));
+  const cart = new THREE.Group();
+  cart.position.set(0, 0.5, 10);
+  cart.add(box(2.6, 1.6, 3.4, M.rust, 0, 1.2, 0));
+  cart.add(box(2.2, 0.6, 3, M.stoneDark, 0, 2.1, 0));
+  for (const z of [-1.1, 1.1]) {
+    for (const x of [-1.2, 1.2]) {
+      const w = cyl(0.45, 0.45, 0.3, M.dark, 8);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(x, 0.4, z);
+      cart.add(w);
+    }
+  }
+  g.add(cart);
+  // A lantern hung on the frame
+  g.add(box(0.5, 0.8, 0.5, M.gold, 2.6, 5, 2.6));
+  return g;
+}
+
+// A little shrine high in the mountains: a stone step, red posts under a
+// steep roof with a bell, and strings of coloured prayer flags running
+// out to poles round it
+function mountainShrine() {
+  const g = new THREE.Group();
+  g.add(box(7, 1, 6, M.stoneDark, 0, 0.5, 0));
+  for (const [x, z] of [
+    [-2.4, -2],
+    [2.4, -2],
+    [-2.4, 2],
+    [2.4, 2],
+  ]) {
+    g.add(box(0.6, 5, 0.6, M.shrine, x, 3.5, z));
+  }
+  g.add(box(4.4, 2.2, 0.4, M.wood, 0, 2.2, -2));
+  const roof = cyl(0, 5.6, 3.4, M.slate, 4);
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 7.6;
+  g.add(roof);
+  const bell = cyl(0.4, 0.8, 1, M.gold, 8);
+  bell.position.set(0, 5.3, 1.2);
+  g.add(bell);
+  // Prayer flags out to four poles
+  const colours = [
+    M.flagBlue,
+    M.flagWhite,
+    M.flagRed,
+    M.flagGreen,
+    M.flagYellow,
+  ];
+  for (const a of [0.6, 2.2, 3.8, 5.4]) {
+    const px = Math.sin(a) * 13;
+    const pz = Math.cos(a) * 13;
+    g.add(box(0.3, 7, 0.3, M.wood, px, 3.5, pz));
+    for (let i = 1; i <= 7; i++) {
+      const k = i / 8;
+      const sag = Math.sin(k * Math.PI) * 1.2;
+      const flag = box(0.9, 1.1, 0.08, colours[i % colours.length]);
+      flag.position.set(px * k, 8.6 - (8.6 - 7) * k - sag, pz * k);
+      flag.rotation.y = a + Math.PI / 2;
+      flag.castShadow = false;
+      g.add(flag);
+    }
+  }
+  return g;
+}
+
 export const FIND_MODELS = {
   seaplaneWreck,
   hermitCabin,
@@ -366,6 +758,16 @@ export const FIND_MODELS = {
   shipwreck,
   fireLookout,
   hotSpring,
+  whaleBones,
+  pirateChest,
+  houseboat,
+  sunkenSpire,
+  cropCircle,
+  tetheredBalloon,
+  oldBus,
+  castleRuin,
+  oldMine,
+  mountainShrine,
 };
 
 // A find's model (finds.js `model`), or an empty group if there's no

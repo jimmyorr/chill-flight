@@ -1,7 +1,8 @@
 // --- FINDS: LOGIC ---
 // The rules for the hidden finds (finds.js has the kinds, discoveries.js
-// plays them). Each day's world (its seed) hides its own: a few of each
-// kind, out in the country 2 to 10 km from the airports, each on the kind
+// plays them). Each day's world (its seed) hides its own: one each of
+// DAILY kinds picked from them, out in the country 2 to 10 km from the
+// airports, each on the kind
 // of ground it needs (WHERE). Flying (or driving) within range of one finds
 // it. The logbook keeps today's finds and, across days, how many of each
 // kind you've ever found. People at the airports pass on one rumour at a
@@ -21,6 +22,9 @@ export const FOG = EXPLORE && ChillFlightLogic.urlParams?.get('fog') === '1';
 
 // The kinds of ground a find can lie on (finds.js `where`)
 export const WHERE = ['shore', 'water', 'meadow', 'hills', 'peaks'];
+// How many kinds each day's world hides, one of each (fewer if it can't
+// find good spots for them)
+export const DAILY = 10;
 // How close (world units, in a straight line) you're told one's nearby
 // (photographing it is what finds it), unless its kind says
 export const RANGE = 700;
@@ -132,7 +136,14 @@ function openCountry(x, z) {
  */
 export function placeFinds(
   kinds,
-  {rng, elevation = worldElevation, open = openCountry, anchors, pool = POOL}
+  {
+    rng,
+    elevation = worldElevation,
+    open = openCountry,
+    anchors,
+    pool = POOL,
+    max = Infinity,
+  }
 ) {
   const spots = [];
   for (let n = 0; n < pool; n++) {
@@ -145,7 +156,8 @@ export function placeFinds(
   }
   const sites = [];
   for (const kind of kinds) {
-    for (let n = 0; n < kind.count; n++) {
+    if (sites.length >= max) break;
+    for (let n = 0; n < (kind.count ?? 1) && sites.length < max; n++) {
       const spot = spots.find(
         (p) =>
           !p.used &&
@@ -178,7 +190,14 @@ export function findSites(kinds = FIND_KINDS) {
   const anchors = ChillFlightLogic.AIRPORTS.filter(
     (a) => ChillFlightLogic.alienAt(a.x, a.z, simplex) < 0.2
   );
-  const sites = placeFinds(kinds, {rng, anchors});
+  // Today's kinds: all of them shuffled, then the first DAILY that find a
+  // spot, one each
+  const order = [...kinds];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const sites = placeFinds(order, {rng, anchors, max: DAILY});
   cached = {seed, kinds, sites};
   return sites;
 }
@@ -414,7 +433,9 @@ export function checkFinds(kinds, models, people = []) {
     if (!k.name) problems.push(`${who}: no name`);
     if (!k.emoji) problems.push(`${who}: no emoji`);
     if (!WHERE.includes(k.where)) problems.push(`${who}: unknown where`);
-    if (!(k.count >= 1)) problems.push(`${who}: count should be 1 or more`);
+    if (k.count !== undefined && !(k.count >= 1)) {
+      problems.push(`${who}: count should be 1 or more`);
+    }
     if (k.range !== undefined && !(k.range > 0)) {
       problems.push(`${who}: range should be above 0`);
     }

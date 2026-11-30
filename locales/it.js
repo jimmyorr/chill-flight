@@ -1197,6 +1197,136 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'Scommetto che da quella torre si vede tutta la valle.',
   'Hot spring': 'Sorgente termale',
+  'Whale bones': 'Ossa di balena',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    'Una balena intera, sbiancata dal sole. Le sue costole formano un cancello in cui potresti passare.',
+  'Gulls sit along its spine like it belongs to them.':
+    'I gabbiani si posano sulla sua spina dorsale come se fosse loro.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'Qualcuno ha trovato uno scheletro di balena su una spiaggia {dir} da qui. Intero, costole comprese.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    'Ci sono enormi ossa bianche sulla sabbia {dir} da qui. Una balena, dicono.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'Uno scheletro di balena intero! Spero che sia vissuta a lungo e felice.',
+  'Ribs taller than a person? I need to see that.':
+    'Costole più alte di una persona? Devo vederle.',
+  'Pirate chest': 'Forziere dei pirati',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    "Qualcuno l'ha dissotterrato e ha lasciato l'oro. Forse voleva solo la mappa.",
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    'Una X di legno portato dal mare, una pala e un forziere con il coperchio spalancato.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    "I bambini giurano che c'è un tesoro sepolto su una spiaggia {dir} da qui. Qualcuno ha già iniziato a scavare.",
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    'Un vecchio marinaio mi ha detto che una X segna un punto sulla riva {dir} da qui.',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    "Un tesoro! Un tesoro vero! Ne hai lasciato un po' per noi?",
+  'So the old sailor was right after all.':
+    'Allora il vecchio marinaio aveva ragione.',
+  Houseboat: 'Casa galleggiante',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    'Fumo dal comignolo e pomodori sul ponte. Qui qualcuno vive con calma.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    "C'è una barca a remi legata accanto, quindi chi abita qui probabilmente è in casa.",
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    "C'è una piccola casa galleggiante ormeggiata in acqua {dir} da qui. Nessuno sa chi ci viva.",
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    "Continuo a vedere fumo di comignolo sull'acqua {dir} da qui.",
+  'A house that floats! Did they wave at you?':
+    'Una casa che galleggia! Ti hanno salutato?',
+  'Living on the water. That sounds like a quiet life.':
+    "Vivere sull'acqua. Sembra una vita tranquilla.",
+  'Sunken church spire': 'Campanile sommerso',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    "Laggiù, sotto l'acqua, c'è un intero villaggio. Si vede solo la punta del campanile.",
+  "They say the bell still rings when there's a storm.":
+    "Dicono che la campana suoni ancora quando c'è una tempesta.",
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    "C'è un campanile che spunta dall'acqua {dir} da qui. Il villaggio è sotto.",
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    "I pescatori dicono di sentire una campana sull'acqua {dir} da qui. Nei giorni calmi si vede il campanile.",
+  'So the drowned village is real. Did you hear the bell?':
+    'Allora il villaggio sommerso esiste davvero. Hai sentito la campana?',
+  'A whole church under the water. That gives me shivers.':
+    "Una chiesa intera sott'acqua. Mi vengono i brividi.",
+  'Crop circle': 'Cerchio nel grano',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    "Anelli e cerchi impressi nel grano. Si vedono bene solo dall'alto.",
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    "Nemmeno uno stelo spezzato. Chi l'ha fatto è stato molto attento. O non era di qui.",
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    "Un contadino {dir} da qui si è svegliato con strani cerchi nel suo grano. Vorrebbe che qualcuno guardasse dall'alto.",
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'Dicono che ci sia un disegno in un campo di grano {dir} da qui. Si vede solo dal cielo.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    'Cerchi nel grano! E chi li ha fatti? Voglio saperlo?',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    'Meno male che sei riuscito a vederlo da lassù. Il contadino sarà contento.',
+  'Hot air balloon': 'Mongolfiera',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    "Legata a un picchetto nell'erba, nessuno nella cesta. Aspetta qualcuno.",
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    'Resta lì sospesa, rossa e gialla, come se avesse dimenticato come volare via.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    'La mongolfiera di qualcuno è legata in un campo {dir} da qui. È lì da giorni.',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'Ho visto un pallone rosso sopra i campi {dir} da qui. Non si muove mai.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'Una mongolfiera vuota? Spero che il pilota sia solo andato a fare due passi.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    'Un pallone legato a terra. Forse aspetta un passeggero.',
+  'Old bus': 'Vecchio autobus',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    'La sua ultima fermata è stata questo campo, tanto tempo fa. Accanto alla porta cresce un albero.',
+  'The sign over the windshield just says SPECIAL.':
+    'Il cartello sopra il parabrezza dice solo SPECIALE.',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    "C'è un vecchio autobus fermo in un campo {dir} da qui. Nessuna strada nei paraggi.",
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'Un autobus giallo parcheggiato in mezzo al nulla, {dir} da qui. Nessuno sa come ci sia arrivato.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    'Un autobus senza strada! Qualcuno ha sbagliato strada di brutto.',
+  'I wonder where that bus was going. Not there, I bet.':
+    "Chissà dove andava quell'autobus. Non lì, scommetto.",
+  'Castle ruin': 'Rovine di un castello',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    "Una torre, mezzo muro e una porta. L'edera si sta prendendo piano piano il resto.",
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    "Nessuno ricorda chi l'abbia costruito, né chi dovesse tenere fuori.",
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    'Ci sono le rovine di un castello sulle colline {dir} da qui.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    "Un'escursionista ha trovato una torre diroccata sulle colline {dir} da qui. Dice che è più antica di qualsiasi cosa in città.",
+  'A real castle! Was there a dragon? There should be a dragon.':
+    "Un castello vero! C'era un drago? Ci dovrebbe essere un drago.",
+  'Old stones on a hill. I bet the view was worth defending.':
+    'Vecchie pietre su una collina. Scommetto che il panorama valeva la pena di difenderlo.',
+  'Old mine': 'Vecchia miniera',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    'Dei binari escono dal buio, e il carrello è ancora mezzo pieno di rocce.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    "Qualcuno ha appeso una lanterna all'ingresso. È ancora accesa.",
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    'Un tempo i minatori scavavano sulle colline {dir} da qui. Il tunnel dovrebbe esserci ancora.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    "C'è un vecchio ingresso di miniera sulle colline {dir} da qui, con un carrello ancora sui binari.",
+  "The old mine! Don't go inside, promise me.":
+    'La vecchia miniera! Non entrarci, promettimelo.',
+  "A lantern still lit? Then somebody's still digging.":
+    'Una lanterna ancora accesa? Allora qualcuno sta ancora scavando.',
+  'Mountain shrine': 'Santuario di montagna',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    'Le bandiere di preghiera schioccano al vento. Qualcuno ha portato quassù ogni pietra.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    'Sotto il tetto pende una campanella. Suonala per un volo sicuro.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'Gli alpinisti lasciano bandiere a un piccolo santuario in alto sulle montagne {dir} da qui.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    "C'è un santuario da qualche parte sulle vette {dir} da qui. Le sue bandiere si vedono da lontano.",
+  'You found the shrine! Did you ring the bell for me?':
+    'Hai trovato il santuario! Hai suonato la campana per me?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    "Tutte quelle bandiere colorate nella neve. Dev'essere bellissimo.",
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     'Acqua calda e fumante lassù al freddo. Perfetta dopo un lungo volo.',
   'Someone left a towel folded on the rocks.':

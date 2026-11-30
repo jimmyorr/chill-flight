@@ -1161,6 +1161,134 @@ export default {
   'I bet you can see the whole valley from that tower.':
     '그 탑에서라면 골짜기 전체가 보이겠다.',
   'Hot spring': '온천',
+  'Whale bones': '고래 뼈',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    '햇볕에 하얗게 바랜 고래 한 마리. 갈비뼈가 지나갈 수 있는 문처럼 서 있다.',
+  'Gulls sit along its spine like it belongs to them.':
+    '갈매기들이 자기 것인 양 등뼈 위에 앉아 있다.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    '누가 여기서 {dir} 해변에서 고래 뼈를 찾았대. 갈비뼈까지 통째로.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    '여기서 {dir} 모래밭에 커다란 하얀 뼈가 있대. 고래라더라.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    '고래 뼈가 통째로! 오래오래 행복하게 살았기를.',
+  'Ribs taller than a person? I need to see that.':
+    '사람보다 큰 갈비뼈? 그건 꼭 봐야겠어.',
+  'Pirate chest': '해적 상자',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    '누군가 파내고는 금화는 두고 갔다. 지도만 필요했던 걸까.',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    '유목으로 만든 X 표시, 삽 한 자루, 뚜껑이 활짝 열린 상자.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    '애들이 여기서 {dir} 해변에 보물이 묻혀 있다고 맹세하더라. 벌써 누가 파기 시작했대.',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    '늙은 선원이 그러는데, 여기서 {dir} 해안에 X로 표시된 곳이 있대.',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    '보물! 진짜 보물! 우리 몫도 남겨 뒀어?',
+  'So the old sailor was right after all.': '그 늙은 선원 말이 맞았구나.',
+  Houseboat: '수상 가옥',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    '굴뚝에선 연기, 갑판엔 토마토. 여기 누군가 느긋하게 살고 있다.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    '옆에 노 젓는 배가 묶여 있으니, 집주인은 아마 집에 있을 거다.',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    '여기서 {dir} 물 위에 작은 수상 가옥이 떠 있어. 누가 사는지는 아무도 몰라.',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    '여기서 {dir} 물 위로 굴뚝 연기가 자꾸 보여.',
+  'A house that floats! Did they wave at you?': '물에 뜨는 집! 손 흔들어 줬어?',
+  'Living on the water. That sounds like a quiet life.':
+    '물 위에서 산다니. 조용한 삶이겠다.',
+  'Sunken church spire': '물에 잠긴 교회 첨탑',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    '저 물 밑에 마을 하나가 통째로 있다. 교회 첨탑만 아직 보인다.',
+  "They say the bell still rings when there's a storm.":
+    '폭풍이 오면 아직도 종이 울린대.',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    '여기서 {dir} 물 위로 교회 첨탑이 솟아 있어. 마을은 그 아래에 있대.',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    '어부들이 여기서 {dir} 물 위에서 종소리를 듣는대. 잔잔한 날엔 첨탑이 보인대.',
+  'So the drowned village is real. Did you hear the bell?':
+    '물에 잠긴 마을이 진짜였구나. 종소리 들었어?',
+  'A whole church under the water. That gives me shivers.':
+    '교회가 통째로 물속에. 소름 돋는다.',
+  'Crop circle': '미스터리 서클',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    '밀밭에 눌린 고리와 원. 높은 데서만 제대로 보인다.',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    '부러진 줄기가 하나도 없다. 만든 사람이 아주 꼼꼼했거나, 이 동네 사람이 아니었거나.',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    '여기서 {dir}에 사는 농부가 아침에 일어나 보니 밀밭에 이상한 원이 생겼대. 누가 하늘에서 봐 줬으면 한대.',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    '여기서 {dir} 밀밭에 무늬가 있대. 하늘에서만 보인대.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    '밀밭에 원이라니! 그래서 누가 만든 건데? 알고 싶은 건지 모르겠다.',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    '위에서 볼 수 있어서 다행이야. 농부가 좋아하겠다.',
+  'Hot air balloon': '열기구',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    '풀밭 말뚝에 묶여 있고, 바구니엔 아무도 없다. 누군가를 기다리는 중.',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    '빨갛고 노란 채로 그냥 떠 있다. 날아가는 법을 잊은 것처럼.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    '여기서 {dir} 들판에 누군가의 열기구가 묶여 있어. 며칠째 그대로래.',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    '여기서 {dir} 들판 위에 빨간 기구가 떠 있는 걸 봤어. 꼼짝도 안 해.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    '빈 열기구? 조종사가 잠깐 산책 나간 거였으면 좋겠다.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    '땅에 묶인 열기구. 승객을 기다리는 건지도 몰라.',
+  'Old bus': '낡은 버스',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    '마지막 정류장은 이 들판이었다. 아주 오래전에. 문 옆에 나무가 자라고 있다.',
+  'The sign over the windshield just says SPECIAL.':
+    "앞유리 위 표지판엔 '특별'이라고만 적혀 있다.",
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    '여기서 {dir} 들판에 낡은 버스가 서 있어. 근처에 길도 없는데.',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    '여기서 {dir} 아무것도 없는 곳에 노란 버스가 서 있대. 어떻게 거기까지 갔는지 아무도 몰라.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    '길도 없는데 버스라니! 누가 길을 단단히 잘못 들었네.',
+  'I wonder where that bus was going. Not there, I bet.':
+    '그 버스 어디 가던 길이었을까. 거기는 아니었겠지.',
+  'Castle ruin': '성터',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    '탑 하나, 성벽 반쪽, 그리고 문. 나머지는 담쟁이가 천천히 덮어 가고 있다.',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    '누가 지었는지, 누구를 막으려 했는지 기억하는 사람이 없다.',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    '여기서 {dir} 언덕 위에 성터가 있어.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    '등산객이 여기서 {dir} 언덕에서 무너진 탑을 찾았대. 마을의 어떤 것보다도 오래됐대.',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    '진짜 성이라니! 용은 있었어? 용이 있어야 하는데.',
+  'Old stones on a hill. I bet the view was worth defending.':
+    '언덕 위의 오래된 돌들. 지킬 만한 경치였겠지.',
+  'Old mine': '낡은 광산',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    '어둠 속에서 선로가 뻗어 나오고, 광차엔 아직 돌이 반쯤 실려 있다.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    '누가 입구에 등불을 걸어 두었다. 아직 켜져 있다.',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    '옛날엔 광부들이 여기서 {dir} 언덕에서 땅을 팠대. 갱도가 아직 남아 있을 거야.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    '여기서 {dir} 언덕에 낡은 광산 입구가 있는데, 선로 위에 광차가 아직 있대.',
+  "The old mine! Don't go inside, promise me.":
+    '그 낡은 광산! 안에는 들어가지 마, 약속해.',
+  "A lantern still lit? Then somebody's still digging.":
+    '등불이 아직 켜져 있다고? 그럼 아직 누가 파고 있는 거네.',
+  'Mountain shrine': '산속 사당',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    '기도 깃발이 바람에 펄럭인다. 누군가 돌 하나하나를 여기까지 날라 왔다.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    '지붕 아래 작은 종이 걸려 있다. 안전한 비행을 빌며 울려 보자.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    '산악인들이 여기서 {dir} 높은 산 위 작은 사당에 깃발을 두고 간대.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    '여기서 {dir} 봉우리 어딘가에 사당이 있어. 깃발이 멀리서도 보여.',
+  'You found the shrine! Did you ring the bell for me?':
+    '사당을 찾았구나! 날 위해 종도 쳐 줬어?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    '눈 위에 알록달록한 깃발들. 정말 예쁘겠다.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     '추운 높은 곳에서 김이 오르는 따뜻한 물. 긴 비행 뒤에 딱이에요.',
   'Someone left a towel folded on the rocks.':

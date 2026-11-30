@@ -1193,6 +1193,136 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'Założę się, że z tej wieży widać całą dolinę.',
   'Hot spring': 'Gorące źródło',
+  'Whale bones': 'Kości wieloryba',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    'Cały wieloryb, wybielony przez słońce. Jego żebra tworzą bramę, przez którą dałoby się przejść.',
+  'Gulls sit along its spine like it belongs to them.':
+    'Mewy siedzą na jego kręgosłupie, jakby należał do nich.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'Ktoś znalazł szkielet wieloryba na plaży {dir} stąd. Cały, z żebrami i wszystkim.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    '{dir} stąd na piasku leżą olbrzymie białe kości. Podobno wieloryba.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'Cały szkielet wieloryba! Mam nadzieję, że żył długo i szczęśliwie.',
+  'Ribs taller than a person? I need to see that.':
+    'Żebra wyższe od człowieka? Muszę to zobaczyć.',
+  'Pirate chest': 'Piracka skrzynia',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    'Ktoś ją wykopał i zostawił złoto. Może chodziło mu tylko o mapę.',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    'X z wyrzuconego drewna, łopata i skrzynia z szeroko otwartym wiekiem.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    'Dzieciaki przysięgają, że na plaży {dir} stąd jest zakopany skarb. Ktoś już zaczął kopać.',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    'Stary marynarz powiedział mi, że X oznacza miejsce na brzegu {dir} stąd.',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    'Skarb! Prawdziwy skarb! Zostawiłeś coś dla reszty?',
+  'So the old sailor was right after all.':
+    'Czyli stary marynarz jednak miał rację.',
+  Houseboat: 'Łódź mieszkalna',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    'Dym z komina i pomidory na pokładzie. Ktoś tu żyje bez pośpiechu.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    'Obok przywiązana jest łódka wiosłowa, więc gospodarz pewnie jest w domu.',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    '{dir} stąd na wodzie cumuje mała łódź mieszkalna. Nikt nie wie, kto na niej mieszka.',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    'Ciągle widzę dym z komina nad wodą {dir} stąd.',
+  'A house that floats! Did they wave at you?':
+    'Dom, który pływa! Pomachali ci?',
+  'Living on the water. That sounds like a quiet life.':
+    'Życie na wodzie. Brzmi jak spokojne życie.',
+  'Sunken church spire': 'Zatopiona wieża kościoła',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    'Tam w dole, pod wodą, jest cała wioska. Wystaje tylko wieża kościoła.',
+  "They say the bell still rings when there's a storm.":
+    'Mówią, że dzwon wciąż bije, kiedy nadchodzi burza.',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    '{dir} stąd z wody wystaje wieża kościoła. Wioska jest pod spodem.',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    'Rybacy mówią, że słyszą dzwon na wodzie {dir} stąd. W spokojne dni widać wieżę.',
+  'So the drowned village is real. Did you hear the bell?':
+    'Czyli zatopiona wioska naprawdę istnieje. Słyszałeś dzwon?',
+  'A whole church under the water. That gives me shivers.':
+    'Cały kościół pod wodą. Aż mam ciarki.',
+  'Crop circle': 'Krąg w zbożu',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    'Pierścienie i koła odciśnięte w pszenicy. Dobrze widać je tylko z wysoka.',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    'Ani jednego złamanego źdźbła. Ktokolwiek to zrobił, był bardzo ostrożny. Albo nie był stąd.',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    'Rolnik {dir} stąd obudził się i zobaczył dziwne kręgi w swojej pszenicy. Chce, żeby ktoś obejrzał je z powietrza.',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'Mówią, że {dir} stąd w polu pszenicy jest wzór. Widać go tylko z nieba.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    'Kręgi w pszenicy! Kto je zrobił? Czy w ogóle chcę wiedzieć?',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    'Dobrze, że widziałeś to z góry. Rolnik się ucieszy.',
+  'Hot air balloon': 'Balon na ogrzane powietrze',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    'Przywiązany do kołka w trawie, w koszu nikogo. Czeka na kogoś.',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    'Po prostu tam wisi, czerwono-żółty, jakby zapomniał, jak odlecieć.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    '{dir} stąd czyjś balon jest przywiązany na polu. Wisi tam od kilku dni.',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'Widziałem czerwony balon nad polami {dir} stąd. Nigdy się nie rusza.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'Pusty balon? Mam nadzieję, że pilot po prostu poszedł na spacer.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    'Balon przywiązany do ziemi. Może czeka na pasażera.',
+  'Old bus': 'Stary autobus',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    'Jego ostatnim przystankiem było to pole, dawno temu. Przy drzwiach rośnie drzewo.',
+  'The sign over the windshield just says SPECIAL.':
+    'Tablica nad przednią szybą mówi tylko SPECJALNY.',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    '{dir} stąd na polu stoi stary autobus. W pobliżu żadnej drogi.',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'Żółty autobus zaparkowany na pustkowiu, {dir} stąd. Nikt nie wie, jak się tam znalazł.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    'Autobus bez drogi! Ktoś bardzo źle skręcił.',
+  'I wonder where that bus was going. Not there, I bet.':
+    'Ciekawe, dokąd jechał ten autobus. Na pewno nie tam.',
+  'Castle ruin': 'Ruiny zamku',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    'Jedna wieża, pół muru i brama. Bluszcz powoli zabiera resztę.',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    'Nikt nie pamięta, kto go zbudował ani przed kim miał chronić.',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    '{dir} stąd na wzgórzach stoją ruiny zamku.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    'Turystka znalazła zrujnowaną wieżę na wzgórzach {dir} stąd. Mówi, że jest starsza niż wszystko w mieście.',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    'Prawdziwy zamek! Był tam smok? Powinien być smok.',
+  'Old stones on a hill. I bet the view was worth defending.':
+    'Stare kamienie na wzgórzu. Ten widok na pewno był wart obrony.',
+  'Old mine': 'Stara kopalnia',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    'Szyny wychodzą z ciemności, a wagonik wciąż jest w połowie pełen kamieni.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    'Ktoś powiesił latarnię przy wejściu. Nadal się świeci.',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    'Kiedyś górnicy kopali na wzgórzach {dir} stąd. Sztolnia powinna tam nadal być.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    'Na wzgórzach {dir} stąd jest stare wejście do kopalni, a na szynach wciąż stoi wagonik.',
+  "The old mine! Don't go inside, promise me.":
+    'Stara kopalnia! Nie wchodź do środka, obiecaj mi.',
+  "A lantern still lit? Then somebody's still digging.":
+    'Latarnia wciąż się świeci? To znaczy, że ktoś nadal kopie.',
+  'Mountain shrine': 'Górska kapliczka',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    'Flagi modlitewne łopoczą na wietrze. Ktoś wniósł tu każdy kamień.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    'Pod dachem wisi mały dzwonek. Zadzwoń nim na szczęśliwy lot.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'Wspinacze zostawiają flagi przy małej kapliczce wysoko w górach {dir} stąd.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Gdzieś wysoko wśród szczytów {dir} stąd jest kapliczka. Jej flagi widać z daleka.',
+  'You found the shrine! Did you ring the bell for me?':
+    'Znalazłeś kapliczkę! Zadzwoniłeś dzwonkiem za mnie?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    'Te wszystkie kolorowe flagi w śniegu. To musi być piękne.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     'Ciepła, parująca woda wysoko w zimnie. Idealna po długim locie.',
   'Someone left a towel folded on the rocks.':

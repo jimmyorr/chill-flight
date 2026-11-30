@@ -1204,6 +1204,136 @@ export default {
   'I bet you can see the whole valley from that tower.':
     'Von dem Turm sieht man bestimmt das ganze Tal.',
   'Hot spring': 'Heiße Quelle',
+  'Whale bones': 'Walknochen',
+  'A whole whale, bleached white by the sun. Its ribs make a gate you could walk through.':
+    'Ein ganzer Wal, von der Sonne weiß gebleicht. Seine Rippen bilden ein Tor, durch das man gehen könnte.',
+  'Gulls sit along its spine like it belongs to them.':
+    'Möwen sitzen auf seiner Wirbelsäule, als gehöre sie ihnen.',
+  'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
+    'Jemand hat {dir} von hier ein Walskelett an einem Strand gefunden. Komplett, mit allen Rippen.',
+  'There are giant white bones on the sand {dir} of here. A whale, they say.':
+    '{dir} von hier liegen riesige weiße Knochen im Sand. Ein Wal, heißt es.',
+  'A whole whale skeleton! I hope it was old and happy.':
+    'Ein ganzes Walskelett! Ich hoffe, er war alt und glücklich.',
+  'Ribs taller than a person? I need to see that.':
+    'Rippen, größer als ein Mensch? Das muss ich sehen.',
+  'Pirate chest': 'Piratenkiste',
+  'Someone dug it up and left the gold. Maybe they only wanted the map.':
+    'Jemand hat sie ausgegraben und das Gold liegen lassen. Vielleicht wollten sie nur die Karte.',
+  'An X of driftwood, a spade, and a chest with its lid wide open.':
+    'Ein X aus Treibholz, ein Spaten und eine Kiste mit weit offenem Deckel.',
+  "Kids swear there's buried treasure on a beach {dir} of here. Someone already started digging.":
+    'Die Kinder schwören, dass {dir} von hier ein Schatz an einem Strand vergraben ist. Jemand hat schon angefangen zu graben.',
+  'An old sailor told me X marks a spot on the shore {dir} of here.':
+    'Ein alter Seemann hat mir erzählt, dass ein X eine Stelle am Ufer {dir} von hier markiert.',
+  'Treasure! Real treasure! Did you leave some for the rest of us?':
+    'Ein Schatz! Ein echter Schatz! Hast du uns anderen etwas übrig gelassen?',
+  'So the old sailor was right after all.':
+    'Der alte Seemann hatte also doch recht.',
+  Houseboat: 'Hausboot',
+  'Smoke from the chimney and tomatoes on the deck. Someone lives the slow life here.':
+    'Rauch aus dem Schornstein und Tomaten an Deck. Hier lebt jemand gemütlich.',
+  'A rowboat is tied alongside, so whoever lives here is probably home.':
+    'Ein Ruderboot ist längsseits festgemacht, also ist wohl jemand zu Hause.',
+  "There's a little houseboat moored in the water {dir} of here. Nobody knows who lives on it.":
+    '{dir} von hier liegt ein kleines Hausboot vor Anker. Niemand weiß, wer darauf wohnt.',
+  'I keep seeing chimney smoke out on the water {dir} of here.':
+    'Ich sehe {dir} von hier immer wieder Schornsteinrauch über dem Wasser.',
+  'A house that floats! Did they wave at you?':
+    'Ein Haus, das schwimmt! Haben sie dir zugewunken?',
+  'Living on the water. That sounds like a quiet life.':
+    'Auf dem Wasser leben. Das klingt nach einem ruhigen Leben.',
+  'Sunken church spire': 'Versunkene Kirchturmspitze',
+  'A whole village is down there under the water. Only the church spire still shows.':
+    'Da unten unter dem Wasser liegt ein ganzes Dorf. Nur die Kirchturmspitze ragt noch heraus.',
+  "They say the bell still rings when there's a storm.":
+    'Man sagt, die Glocke läutet noch, wenn ein Sturm kommt.',
+  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
+    '{dir} von hier ragt eine Kirchturmspitze aus dem Wasser. Das Dorf liegt darunter.',
+  'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
+    'Fischer sagen, sie hören {dir} von hier eine Glocke draußen auf dem Wasser. An ruhigen Tagen sieht man die Turmspitze.',
+  'So the drowned village is real. Did you hear the bell?':
+    'Das versunkene Dorf gibt es also wirklich. Hast du die Glocke gehört?',
+  'A whole church under the water. That gives me shivers.':
+    'Eine ganze Kirche unter Wasser. Da bekomme ich Gänsehaut.',
+  'Crop circle': 'Kornkreis',
+  'Rings and circles pressed into the wheat. You can only really see it from up high.':
+    'Ringe und Kreise, ins Weizenfeld gedrückt. So richtig sieht man sie nur von oben.',
+  "Not one broken stalk. Whoever made it was very careful. Or wasn't from here.":
+    'Kein einziger Halm ist geknickt. Wer das gemacht hat, war sehr vorsichtig. Oder nicht von hier.',
+  'A farmer {dir} of here woke up to strange circles in his wheat. He wants someone to look from the air.':
+    'Ein Bauer {dir} von hier hat morgens seltsame Kreise in seinem Weizen entdeckt. Er möchte, dass sich das jemand aus der Luft ansieht.',
+  "They say there's a pattern in a wheat field {dir} of here. You can only see it from the sky.":
+    'Es heißt, {dir} von hier ist ein Muster in einem Weizenfeld. Man sieht es nur vom Himmel aus.',
+  'Circles in the wheat! So who made them? Do I want to know?':
+    'Kreise im Weizen! Und wer hat sie gemacht? Will ich das wissen?',
+  'Good thing you could see it from up there. The farmer will be glad.':
+    'Gut, dass du es von da oben sehen konntest. Der Bauer wird sich freuen.',
+  'Hot air balloon': 'Heißluftballon',
+  'Tied to a peg in the grass, nobody in the basket. Waiting for someone.':
+    'An einem Pflock im Gras festgebunden, niemand im Korb. Er wartet auf jemanden.',
+  'It just hangs there, red and yellow, as if it forgot how to fly away.':
+    'Er hängt einfach da, rot und gelb, als hätte er vergessen, wie man davonfliegt.',
+  "Somebody's hot air balloon is tied up in a field {dir} of here. It's been there for days.":
+    '{dir} von hier ist jemandes Heißluftballon auf einem Feld festgebunden. Er ist schon seit Tagen dort.',
+  'I saw a red balloon over the fields {dir} of here. It never moves.':
+    'Ich habe {dir} von hier einen roten Ballon über den Feldern gesehen. Er bewegt sich nie.',
+  'An empty balloon? I hope its pilot just went for a walk.':
+    'Ein leerer Ballon? Ich hoffe, sein Pilot macht nur einen Spaziergang.',
+  "A balloon tied to the ground. Maybe it's waiting for a passenger.":
+    'Ein Ballon, am Boden festgebunden. Vielleicht wartet er auf einen Passagier.',
+  'Old bus': 'Alter Bus',
+  "Its last stop was this field, a long time ago. A tree's growing by the door.":
+    'Seine letzte Haltestelle war dieses Feld, vor langer Zeit. An der Tür wächst ein Baum.',
+  'The sign over the windshield just says SPECIAL.':
+    'Auf dem Schild über der Windschutzscheibe steht nur SONDERFAHRT.',
+  "There's an old bus sitting in a field {dir} of here. No road anywhere near it.":
+    '{dir} von hier steht ein alter Bus auf einem Feld. Weit und breit keine Straße.',
+  'A yellow bus parked in the middle of nowhere, {dir} of here. Nobody knows how it got there.':
+    'Ein gelber Bus, mitten im Nirgendwo geparkt, {dir} von hier. Niemand weiß, wie er da hingekommen ist.',
+  'A bus with no road! Somebody took a very wrong turn.':
+    'Ein Bus ohne Straße! Da ist jemand ganz falsch abgebogen.',
+  'I wonder where that bus was going. Not there, I bet.':
+    'Ich frage mich, wohin der Bus wollte. Bestimmt nicht dorthin.',
+  'Castle ruin': 'Burgruine',
+  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
+    'Ein Turm, eine halbe Mauer und ein Tor. Den Rest holt sich langsam der Efeu.',
+  'Nobody remembers who built it, or who it was meant to keep out.':
+    'Niemand weiß mehr, wer sie gebaut hat oder wen sie fernhalten sollte.',
+  'There are the ruins of a castle up in the hills {dir} of here.':
+    '{dir} von hier stehen oben in den Hügeln die Ruinen einer Burg.',
+  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
+    'Eine Wanderin hat {dir} von hier in den Hügeln einen zerfallenen Turm gefunden. Sie sagt, er ist älter als alles in der Stadt.',
+  'A real castle! Was there a dragon? There should be a dragon.':
+    'Eine echte Burg! Gab es einen Drachen? Da sollte ein Drache sein.',
+  'Old stones on a hill. I bet the view was worth defending.':
+    'Alte Steine auf einem Hügel. Die Aussicht war es bestimmt wert, verteidigt zu werden.',
+  'Old mine': 'Alte Mine',
+  'Rails lead out of the dark, and the cart is still half full of rocks.':
+    'Schienen führen aus der Dunkelheit, und die Lore ist noch halb voll mit Steinen.',
+  "Somebody hung a lantern by the entrance. It's still lit.":
+    'Jemand hat eine Laterne an den Eingang gehängt. Sie brennt noch.',
+  'Miners used to dig in the hills {dir} of here. The tunnel should still be there.':
+    'Früher haben Bergleute {dir} von hier in den Hügeln gegraben. Der Stollen müsste noch da sein.',
+  "There's an old mine entrance in the hills {dir} of here, with a cart still on the rails.":
+    '{dir} von hier gibt es in den Hügeln einen alten Mineneingang, mit einer Lore noch auf den Schienen.',
+  "The old mine! Don't go inside, promise me.":
+    'Die alte Mine! Geh da nicht rein, versprich es mir.',
+  "A lantern still lit? Then somebody's still digging.":
+    'Eine Laterne, die noch brennt? Dann gräbt dort noch jemand.',
+  'Mountain shrine': 'Bergschrein',
+  'Prayer flags snap in the wind. Someone carried every stone up here.':
+    'Gebetsfahnen flattern im Wind. Jemand hat jeden Stein hier hochgetragen.',
+  'A little bell hangs under the roof. Ring it for a safe flight.':
+    'Unter dem Dach hängt eine kleine Glocke. Läute sie für einen sicheren Flug.',
+  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
+    'Bergsteiger lassen Fahnen an einem kleinen Schrein hoch oben in den Bergen {dir} von hier.',
+  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    '{dir} von hier gibt es irgendwo oben in den Gipfeln einen Schrein. Seine Fahnen sieht man schon von Weitem.',
+  'You found the shrine! Did you ring the bell for me?':
+    'Du hast den Schrein gefunden! Hast du die Glocke für mich geläutet?',
+  'All those colorful flags up in the snow. That must be beautiful.':
+    'All die bunten Fahnen oben im Schnee. Das muss wunderschön sein.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
     'Warmes, dampfendes Wasser hoch oben in der Kälte. Perfekt nach einem langen Flug.',
   'Someone left a towel folded on the rocks.':
