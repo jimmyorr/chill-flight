@@ -171,8 +171,16 @@ function puff(g, delta) {
 
 // --- FINDING ---
 let lookDue = 0;
-// Finds you've been told are nearby this visit (site indices)
-const hinted = new Set();
+// The "take its photo" tip shows once ever, at the first find you come
+// near: after that, finds are spotted by eye, rumours and the map
+const PHOTO_TIP_KEY = 'chill_flight_photo_tip_shown';
+let photoTipShown = (() => {
+  try {
+    return localStorage.getItem(PHOTO_TIP_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
 // The first rumour's map tip: a toast once they've finished talking
 let tipDue = false;
 
@@ -222,10 +230,17 @@ export function updateDiscoveries(delta) {
   if (lookDue > 0) return;
   lookDue = LOOK_EVERY;
   const {x, y, z} = planeGroup.position;
-  // Close to one you haven't photographed: a nudge to take its picture
+  // Close to one you haven't photographed, the first time ever (and not if
+  // you've photographed one already): a nudge to take its picture
+  if (photoTipShown || Object.keys(photos.sites).length) return;
   const s = spotted(findLog, sites, x, y, z);
-  if (s && !hinted.has(s.i)) {
-    hinted.add(s.i);
+  if (s) {
+    photoTipShown = true;
+    try {
+      localStorage.setItem(PHOTO_TIP_KEY, '1');
+    } catch {
+      /* storage unavailable: it shows again next visit */
+    }
     Achievements.toast({
       emoji: '📷',
       label: t('SOMETHING NEARBY'),
