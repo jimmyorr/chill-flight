@@ -4695,7 +4695,13 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   gap: 10px;
   margin-top: 10px;
 }
-.npc-dialog-choices[hidden],
+/* Reserve the choice row's height while hidden so the box doesn't jump
+   vertically when the buttons appear after a line finishes typing. */
+.npc-dialog-choices[hidden] {
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
+}
 #npc-dialog.asking .npc-dialog-next {
   display: none;
 }
