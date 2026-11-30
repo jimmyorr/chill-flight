@@ -2647,6 +2647,10 @@ input[type='number'].customization-input {
    ACHIEVEMENT TOAST NOTIFICATIONS
    ============================================================ */
 
+/* Hidden under the pause menu (new ones wait: achievements.js) */
+body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
+  visibility: hidden;
+}
 #achievement-toast-container {
   position: fixed;
   top: 0;

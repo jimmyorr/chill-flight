@@ -7,6 +7,7 @@ import {MACH_1_KTS, M_TO_FT} from './constants.js';
 import {trackAchievement} from './analytics.js';
 import {notificationHaptic} from './haptics.js';
 import {EXPLORE} from './finds-logic.js';
+import {state} from './state.js';
 
 export const Achievements = (function () {
   // --- ACHIEVEMENT REGISTRY ---
@@ -347,7 +348,26 @@ export const Achievements = (function () {
     return toastContainer;
   }
 
+  // Paused, a toast waits till play resumes (style.css also hides any on
+  // screen), so none covers a menu or goes by unseen
+  const waiting = [];
+  let waitTimer = null;
+  function showWhenPlaying(detail) {
+    waiting.push(detail);
+    if (waitTimer) return;
+    waitTimer = setInterval(() => {
+      if (state.isPaused) return;
+      clearInterval(waitTimer);
+      waitTimer = null;
+      for (const d of waiting.splice(0)) showToast(d);
+    }, 400);
+  }
+
   function showToast(detail) {
+    if (state.isPaused) {
+      showWhenPlaying(detail);
+      return;
+    }
     const container = ensureToastContainer();
 
     const toast = document.createElement('div');
