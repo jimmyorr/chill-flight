@@ -748,6 +748,7 @@ export default {
   'Geese police': 'Polizia delle oche',
   'Startle a goose': 'Fai spaventare un’oca',
   Treehugger: 'Abbraccia-alberi',
+  'Best {value}': 'Record {value}',
   Shutterbug: 'Shutterbug',
   'Photograph a find': 'Fotografa una scoperta',
   'Knock over 100 trees': 'Abbatti 100 alberi',

@@ -575,11 +575,12 @@ function stepSingleShow(show, age, seed) {
     }
   }
 
-  // Unlock 'grand_finale' when flying or driving right inside an active display
-  if (!state.isFreeCamera && !state.isCrashed) {
+  // Grand finale counts shows flown or driven right through, once a show
+  if (!state.isFreeCamera && !state.isCrashed && !show.flownThrough) {
     const p = planeGroup.position;
     if (isInsideFireworkShow(show, age, p.x, p.y, p.z)) {
-      Achievements.unlock('grand_finale');
+      show.flownThrough = true;
+      Achievements.addProgress('grand_finale');
     }
   }
 }

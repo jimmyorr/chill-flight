@@ -91,6 +91,9 @@ import {FOLLOW_RATE, followStep} from './follow-logic.js';
 import {RUSH_FOV, rushAmount} from './crystal-rush.js';
 import {hooks} from './hooks.js';
 
+// Gatsby counts lighthouse flybys: close in now, so not a new one
+let nearLighthouse = false;
+
 // Where the chase camera wanted to be last frame (followStep)
 const _prevIdealCameraPos = new THREE.Vector3();
 const _prevIdealLookTarget = new THREE.Vector3();
@@ -1150,8 +1153,12 @@ export function updateFlightCamera(delta, nowTime) {
         const distSq = planeGroup.position.distanceToSquared(
           _lighthouseBeamWorldPos
         );
-        if (distSq < 22500) {
-          Achievements.unlock('gatsby');
+        // Gatsby counts flybys: each time in close
+        const near = distSq < 22500;
+        const arrived = near && !nearLighthouse;
+        nearLighthouse = near;
+        if (arrived) {
+          Achievements.addProgress('gatsby');
           log.info(
             `[Lighthouse flyby] Position: X = ${_lighthouseBeamWorldPos.x.toFixed(1)}, Z = ${_lighthouseBeamWorldPos.z.toFixed(1)} (${(_lighthouseBeamWorldPos.x / 5000).toFixed(2)} ${_lighthouseBeamWorldPos.x >= 0 ? 'East' : 'West'}, ${(-_lighthouseBeamWorldPos.z / 5000).toFixed(2)} ${_lighthouseBeamWorldPos.z <= 0 ? 'North' : 'South'})`
           );

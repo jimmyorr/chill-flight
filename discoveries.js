@@ -258,8 +258,11 @@ export function photoTargets(x, z, reach) {
 export function photographed(i, photo) {
   const s = sites[i];
   if (!s) return;
-  Achievements.unlock('shutterbug');
-  if (!isFound(findLog, s.i)) found(s, photo);
+  // Shutterbug counts finds logged by a photo
+  if (!isFound(findLog, s.i)) {
+    found(s, photo);
+    Achievements.addProgress('shutterbug');
+  } else Achievements.unlock('shutterbug');
 }
 
 // --- RUMOURS ---

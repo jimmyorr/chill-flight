@@ -745,6 +745,7 @@ export default {
   'Geese police': 'Gęsia policja',
   'Startle a goose': 'Spłosz gęś',
   Treehugger: 'Przyjaciel drzew',
+  'Best {value}': 'Rekord {value}',
   Shutterbug: 'Fotoświr',
   'Photograph a find': 'Zrób zdjęcie znaleziska',
   'Knock over 100 trees': 'Przewróć 100 drzew',

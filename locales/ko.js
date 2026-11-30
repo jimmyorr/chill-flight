@@ -720,6 +720,7 @@ export default {
   'Geese police': '거위 경찰',
   'Startle a goose': '거위를 놀라게 하세요',
   Treehugger: '나무꾼',
+  'Best {value}': '최고 {value}',
   Shutterbug: '사진광',
   'Photograph a find': '발견한 것을 사진으로 찍기',
   'Knock over 100 trees': '나무 100그루를 쓰러뜨리세요',

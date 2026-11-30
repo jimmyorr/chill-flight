@@ -3,6 +3,7 @@
 // Loaded before game.js so Achievements.unlock() is available during gameplay.
 import {log} from './logger.js';
 import {IMPERIAL, t} from './i18n.js';
+import {MACH_1_KTS, M_TO_FT} from './constants.js';
 import {trackAchievement} from './analytics.js';
 import {notificationHaptic} from './haptics.js';
 import {EXPLORE} from './finds-logic.js';
@@ -10,9 +11,10 @@ import {EXPLORE} from './finds-logic.js';
 export const Achievements = (function () {
   // --- ACHIEVEMENT REGISTRY ---
   // Each achievement has: id (snake_case key), title (display name), emoji,
-  // hint (shown after unlock) and, for ones that count up, goal (shown as
-  // "12 / 100" on the card; addProgress, addDistinct) and explore (only
-  // listed with ?explore=1, where there are finds)
+  // hint (shown after unlock), stat (the number on its card: a count, or a
+  // personal best in unit; with a goal it unlocks there and shows
+  // "12 / 100" until then) and explore (only listed with ?explore=1, where
+  // there are finds). Distances are kept in meters, speeds in HUD knots.
   const ACHIEVEMENTS = [
     // 1. Getting started: the controls and menus
     {
@@ -20,6 +22,7 @@ export const Achievements = (function () {
       title: 'Welcome to Chill Flight',
       emoji: '✈️',
       hint: 'Take your first flight',
+      stat: {kind: 'count', goal: 1},
     },
     // 2. Flying: the moves, roughly in the order they are learned
     {
@@ -27,24 +30,28 @@ export const Achievements = (function () {
       title: 'To the moon',
       emoji: '🌙',
       hint: 'Steep climb',
+      stat: {kind: 'best', unit: 'm', goal: 1000},
     },
     {
       id: 'nose_dive',
       title: 'Nose dive',
       emoji: '📉',
       hint: 'Steep dive',
+      stat: {kind: 'best', unit: 'm', goal: 1000},
     },
     {
       id: 'free_falling',
       title: 'Free falling',
       emoji: '🪂',
       hint: 'Cut engine mid flight',
+      stat: {kind: 'best', unit: 'm', goal: 1000},
     },
     {
       id: 'mach_1',
       title: 'Mach 1',
       emoji: '🚀',
       hint: 'Reach 661 KTS',
+      stat: {kind: 'best', unit: 'kts', goal: MACH_1_KTS},
     },
     // 3. Places: the landmarks, then the alien lands
     {
@@ -52,24 +59,28 @@ export const Achievements = (function () {
       title: 'Gatsby',
       emoji: '🗼',
       hint: 'Lighthouse flyby',
+      stat: {kind: 'count', goal: 1},
     },
     {
       id: 'pura_vida',
       title: 'Pura Vida',
       emoji: '🌋',
       hint: 'Volcano flyover',
+      stat: {kind: 'count', goal: 1},
     },
     {
       id: 'xen',
       title: 'Xen',
       emoji: '👽',
       hint: 'Reach the alien East',
+      stat: {kind: 'best', unit: 'km', goal: 50000},
     },
     {
       id: 'westworld',
       title: 'Westworld',
       emoji: '🤠',
       hint: 'Reach the alien West',
+      stat: {kind: 'best', unit: 'km', goal: 50000},
     },
     // 4. Out and about: birds, trees, other planes
     {
@@ -77,6 +88,7 @@ export const Achievements = (function () {
       title: 'Geese police',
       emoji: '🪿',
       hint: 'Startle a goose',
+      stat: {kind: 'count', goal: 1},
     },
     {
       id: 'shutterbug',
@@ -84,25 +96,28 @@ export const Achievements = (function () {
       emoji: '📸',
       hint: 'Photograph a find',
       explore: true,
+      stat: {kind: 'count', goal: 1},
     },
     {
       id: 'timber',
       title: 'Treehugger',
       emoji: '🌲',
       hint: 'Knock over 100 trees',
-      goal: 100,
+      stat: {kind: 'count', goal: 100},
     },
     {
       id: 'wingman',
       title: 'Wingman',
       emoji: '🛩️',
       hint: 'Fly alongside a plane',
+      stat: {kind: 'best', unit: 's', goal: 15},
     },
     {
       id: 'grand_finale',
       title: 'Grand finale',
       emoji: '🎆',
       hint: 'Fly through fireworks',
+      stat: {kind: 'count', goal: 1},
     },
     // 5. People and friends
     {
@@ -110,18 +125,21 @@ export const Achievements = (function () {
       title: 'Odd jobs',
       emoji: '📦',
       hint: 'Finish a job',
+      stat: {kind: 'count', goal: 1},
     },
     {
       id: 'everybody_knows',
       title: 'Local legend',
       emoji: '🏅',
       hint: 'Meet everyone',
+      stat: {kind: 'count'},
     },
     {
       id: 'squadron',
       title: 'Squadron',
       emoji: '🤝',
       hint: 'Fly with friends or bots',
+      stat: {kind: 'count', goal: 1},
     },
     // 6. The long haul
     {
@@ -129,6 +147,7 @@ export const Achievements = (function () {
       title: 'Frequent flyer',
       emoji: '🎖️',
       hint: 'Travel 1,000 km in all',
+      stat: {kind: 'best', unit: 'km', goal: 1000000},
     },
   ].filter((a) => EXPLORE || !a.explore);
 
@@ -155,54 +174,116 @@ export const Achievements = (function () {
   // In-memory cache so we don't parse JSON on every check
   let unlockedMap = loadUnlocked();
 
-  // Counts toward the ones with a goal: {id: number} or {id: [keys]}. They
-  // keep counting after the unlock, so the card shows the running total.
+  // Each achievement's number: {id: number}, a count or a best. They keep
+  // going after the unlock, so the card shows the running total or record.
   const PROGRESS_KEY = 'chill_flight_achievement_progress';
   let progressMap = (() => {
     try {
-      return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+      const map = JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+      // Lifetime distance was saved before there were stats
+      if (!('frequent_flyer' in map)) {
+        const d = parseFloat(
+          localStorage.getItem('chill_flight_lifetime_distance') || '0'
+        );
+        if (d > 0) map.frequent_flyer = d;
+      }
+      // (beam_me_up once kept a list)
+      for (const k in map) if (typeof map[k] !== 'number') delete map[k];
+      return map;
     } catch {
       return {};
     }
   })();
+  // Goals only the game knows (how many people there are to meet)
+  const goals = {};
 
+  // A best can change every frame, so saves wait a second
+  let saveTimer = null;
   function saveProgress() {
-    try {
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressMap));
-    } catch {
-      // Storage full or unavailable - silently ignore
-    }
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      try {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressMap));
+      } catch {
+        // Storage full or unavailable - silently ignore
+      }
+    }, 1000);
   }
 
-  /** How far along an achievement with a goal is (a count) */
+  const statOf = (id) => ACHIEVEMENTS.find((a) => a.id === id)?.stat;
+  const goalOf = (id) => goals[id] ?? statOf(id)?.goal;
+
+  /** An achievement's number: its count or best so far */
   function getProgress(id) {
-    const p = progressMap[id];
-    return Array.isArray(p) ? p.length : p || 0;
+    return progressMap[id] || 0;
   }
 
   function checkGoal(id) {
-    const achievement = ACHIEVEMENTS.find((a) => a.id === id);
-    if (achievement?.goal && getProgress(id) >= achievement.goal) unlock(id);
+    const goal = goalOf(id);
+    if (goal && getProgress(id) >= goal) unlock(id);
   }
 
-  /** Count one more (a tree, a flock) toward an achievement's goal */
+  /** Count one more (a tree, a flyby) toward an achievement */
   function addProgress(id, amount = 1) {
-    const p = progressMap[id];
-    progressMap[id] = (typeof p === 'number' ? p : 0) + amount;
+    progressMap[id] = getProgress(id) + amount;
     saveProgress();
     checkGoal(id);
   }
 
-  /** Count `key` toward an achievement's goal, once per different key */
-  function addDistinct(id, key) {
-    const list = Array.isArray(progressMap[id]) ? progressMap[id] : [];
-    if (list.includes(key)) return;
-    progressMap[id] = [...list, key];
+  /** A new personal best for an achievement, if `value` beats it */
+  function recordBest(id, value) {
+    if (!(value > getProgress(id))) return;
+    progressMap[id] = value;
     saveProgress();
     checkGoal(id);
   }
 
-  // --- PUBLIC API ---
+  /** Set an achievement's number outright (people met, lifetime distance) */
+  function setProgress(id, value) {
+    if (progressMap[id] === value) return;
+    progressMap[id] = value;
+    saveProgress();
+    checkGoal(id);
+  }
+
+  /** A goal the registry can't know, such as how many people there are */
+  function setGoal(id, goal) {
+    goals[id] = goal;
+  }
+
+  // A stat's number for its card, in the player's units: "640 m", "12 km"
+  function formatStat(value, unit) {
+    const n = (v, digits = 0) =>
+      v.toLocaleString(undefined, {maximumFractionDigits: digits});
+    if (unit === 'm')
+      return IMPERIAL ? `${n(value * M_TO_FT)} ft` : `${n(value)} m`;
+    if (unit === 'km') {
+      const d = IMPERIAL ? value / 1609.344 : value / 1000;
+      return `${n(d, d < 10 ? 1 : 0)} ${IMPERIAL ? 'mi' : 'km'}`;
+    }
+    if (unit === 's') return `${n(value, 1)} s`;
+    if (unit === 'kts') return `${n(value)} KTS`;
+    return n(value);
+  }
+
+  // The card's line: "12 / 100" or "640 / 1,000 m" while locked; the count
+  // or "Best 1,240 m" once unlocked. Nothing yet: no line.
+  function statLine(achievement, unlocked) {
+    const stat = achievement.stat;
+    if (!stat) return '';
+    const value = getProgress(achievement.id);
+    const goal = goalOf(achievement.id);
+    if (!unlocked && goal > 1 && (value > 0 || stat.kind === 'count')) {
+      const shown = formatStat(Math.min(value, goal), stat.unit);
+      const of = formatStat(goal, stat.unit);
+      // The unit once, after the goal
+      return `${shown.replace(/ \D+$/, '')} / ${of}`;
+    }
+    if (value <= 0 || (!unlocked && goal === 1)) return '';
+    const text = formatStat(value, stat.unit);
+    return stat.kind === 'best' ? t('Best {value}', {value: text}) : text;
+  }
 
   /** Check if a specific achievement is unlocked */
   function isUnlocked(id) {
@@ -383,15 +464,12 @@ export const Achievements = (function () {
         hintEl.textContent = t(achievement.hint);
         card.appendChild(hintEl);
       }
-      // The count toward a goal: "12 / 100" while locked, the running total
-      // once unlocked
-      if (achievement.goal) {
-        const n = getProgress(achievement.id);
+      // Its count or personal best
+      const line = statLine(achievement, unlocked);
+      if (line) {
         const countEl = document.createElement('div');
         countEl.className = 'achievement-card-count';
-        countEl.textContent = unlocked
-          ? n.toLocaleString()
-          : `${Math.min(n, achievement.goal).toLocaleString()} / ${achievement.goal.toLocaleString()}`;
+        countEl.textContent = line;
         card.appendChild(countEl);
       }
 
@@ -438,7 +516,9 @@ export const Achievements = (function () {
     getTotalCount,
     unlock,
     addProgress,
-    addDistinct,
+    recordBest,
+    setProgress,
+    setGoal,
     getProgress,
     reset,
     renderAchievementsOverlay,

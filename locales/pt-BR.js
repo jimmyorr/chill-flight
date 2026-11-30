@@ -744,6 +744,7 @@ export default {
   'Geese police': 'Polícia dos gansos',
   'Startle a goose': 'Assuste um ganso',
   Treehugger: 'Abraça-árvore',
+  'Best {value}': 'Recorde {value}',
   Shutterbug: 'Fotógrafo',
   'Photograph a find': 'Fotografe um achado',
   'Knock over 100 trees': 'Derrube 100 árvores',

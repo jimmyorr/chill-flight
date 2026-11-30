@@ -748,6 +748,7 @@ export default {
   'Geese police': 'Gänsepolizei',
   'Startle a goose': 'Erschrecke eine Gans',
   Treehugger: 'Baumumarmer',
+  'Best {value}': 'Rekord {value}',
   Shutterbug: 'Shutterbug',
   'Photograph a find': 'Fotografiere einen Fund',
   'Knock over 100 trees': 'Fäll 100 Bäume um',

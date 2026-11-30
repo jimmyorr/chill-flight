@@ -102,7 +102,6 @@ import {
 import {
   BASE_FLIGHT_SPEED,
   CHUNK_SIZE,
-  MACH_1_KTS,
   TURN_SPEED,
   WATER_LEVEL,
   atmosphereUniforms,
@@ -252,10 +251,10 @@ let hasCrashed = false;
 // for To the moon / Nose dive (seconds)
 const STUNT_PITCH_GRACE = 2;
 let stuntPitchGrace = 0;
-// To the moon / Nose dive / Free falling: 1000 m gained in one steep climb,
-// lost in one steep dive, or fallen with the engine off. A climb or dive
-// starts past 45 degrees and carries on while the nose stays past 30.
-const STEEP_ACHIEVEMENT_M = 1000;
+// To the moon / Nose dive / Free falling: their bests are the height gained
+// in one steep climb, lost in one steep dive, or fallen with the engine off
+// (goals in achievements.js). A climb or dive starts past 45 degrees and
+// carries on while the nose stays past 30.
 const STEEP_START = Math.PI / 4;
 const STEEP_KEEP = Math.PI / 6;
 // Height changes bigger than this in one frame are warps, not flying
@@ -264,8 +263,10 @@ let steepClimbM = null;
 let steepDiveM = null;
 let engineOffFallM = null;
 let steepLastY = null;
-// Frequent flyer: lifetime distance travelled (units; 1000 to a km)
-const FREQUENT_FLYER_DISTANCE = 1000000;
+// Welcome counts flights: a visit counts once it has flown ~2 minutes
+let flightCounted = false;
+// Pura Vida counts flights over the volcano
+let wasOverVolcano = false;
 const PORTAL_SITES = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL});
 let portalCooldown = 0;
 let portalFlash = 0;
@@ -624,33 +625,28 @@ function performFrame(timestamp) {
     } else {
       if (steepClimbM === null ? pitch > STEEP_START : pitch > STEEP_KEEP) {
         steepClimbM = (steepClimbM ?? 0) + dy;
-        if (steepClimbM >= STEEP_ACHIEVEMENT_M) {
-          Achievements.unlock('to_the_moon');
-        }
+        Achievements.recordBest('to_the_moon', steepClimbM);
       } else steepClimbM = null;
       if (steepDiveM === null ? pitch < -STEEP_START : pitch < -STEEP_KEEP) {
         steepDiveM = (steepDiveM ?? 0) - dy;
-        if (steepDiveM >= STEEP_ACHIEVEMENT_M) {
-          Achievements.unlock('nose_dive');
-        }
+        Achievements.recordBest('nose_dive', steepDiveM);
       } else steepDiveM = null;
     }
 
     const currentKTS =
       BASE_FLIGHT_SPEED * Math.abs(state.flightSpeedMultiplier) * 60;
 
-    // 3. Mach 1 (661 KTS at sea level)
-    if (displaySpeed(currentKTS, activePlaneType) >= MACH_1_KTS) {
-      Achievements.unlock('mach_1');
-    }
+    // 3. Mach 1 (661 KTS at sea level): top speed
+    Achievements.recordBest(
+      'mach_1',
+      displaySpeed(currentKTS, activePlaneType)
+    );
 
     // 4. Free falling: 1000 m down with the engine cut (counted from the
     // cut, so a long fall needs a high start)
     if (state.targetFlightSpeed <= 0.05 && !state.isCrashed && stepOk) {
       engineOffFallM = Math.max(0, (engineOffFallM ?? 0) - dy);
-      if (engineOffFallM >= STEEP_ACHIEVEMENT_M) {
-        Achievements.unlock('free_falling');
-      }
+      Achievements.recordBest('free_falling', engineOffFallM);
     } else engineOffFallM = null;
   } else {
     steepClimbM = steepDiveM = engineOffFallM = steepLastY = null;
@@ -695,9 +691,10 @@ function performFrame(timestamp) {
         if (Achievements.updateStats) {
           Achievements.updateStats(state.lifetimeDistanceTravelled);
         }
-        if (state.lifetimeDistanceTravelled >= FREQUENT_FLYER_DISTANCE) {
-          Achievements.unlock('frequent_flyer');
-        }
+        Achievements.setProgress(
+          'frequent_flyer',
+          state.lifetimeDistanceTravelled
+        );
         state.distanceSinceLastSave = 0;
       }
 
@@ -732,31 +729,24 @@ function performFrame(timestamp) {
     updatePortalFlash(delta, nowTime);
 
     // ~2 minutes of cruising flight is roughly 18000-20000 units.
-    if (state.sessionDistanceTravelled > 20000) {
-      Achievements.unlock('welcome');
+    // Counted once a visit: the number of flights
+    if (!flightCounted && state.sessionDistanceTravelled > 20000) {
+      flightCounted = true;
+      Achievements.addProgress('welcome');
     }
 
     // 1. Volcano (Pura Vida) - Volcano center is X = -5000, Z = 5000
     _volcanoPos.y = planeGroup.position.y;
     const distToVolcanoSq = planeGroup.position.distanceToSquared(_volcanoPos);
-    if (distToVolcanoSq < 640000) {
-      Achievements.unlock('pura_vida');
-    }
+    // Counted each time over it
+    const overVolcano = distToVolcanoSq < 640000;
+    if (overVolcano && !wasOverVolcano) Achievements.addProgress('pura_vida');
+    wasOverVolcano = overVolcano;
 
-    // 2. Alien Lands - East (X > 50000) for Xen, West (X < -50000) for Westworld
-    if (planeGroup.position.x > 50000) {
-      if (Achievements.unlock('xen')) {
-        log.info(
-          `[Alien lands entered] Position: X = ${planeGroup.position.x.toFixed(1)}, Z = ${planeGroup.position.z.toFixed(1)} (${(planeGroup.position.x / 5000).toFixed(2)} East, ${(-planeGroup.position.z / 5000).toFixed(2)} ${planeGroup.position.z <= 0 ? 'North' : 'South'})`
-        );
-      }
-    } else if (planeGroup.position.x < -50000) {
-      if (Achievements.unlock('westworld')) {
-        log.info(
-          `[Alien lands entered] Position: X = ${planeGroup.position.x.toFixed(1)}, Z = ${planeGroup.position.z.toFixed(1)} (${(planeGroup.position.x / 5000).toFixed(2)} West, ${(-planeGroup.position.z / 5000).toFixed(2)} ${planeGroup.position.z <= 0 ? 'North' : 'South'})`
-        );
-      }
-    }
+    // 2. Alien Lands - East (X > 50000) for Xen, West (X < -50000) for
+    // Westworld: the farthest east and west (stat goals in achievements.js)
+    Achievements.recordBest('xen', planeGroup.position.x);
+    Achievements.recordBest('westworld', -planeGroup.position.x);
   }
 
   // A bump's shove, before the camera follows the plane

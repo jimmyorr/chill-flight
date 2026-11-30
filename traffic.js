@@ -36,9 +36,9 @@ const MAX_PLANES = 3;
 const SPAWN_DELAY_MIN = 15;
 const SPAWN_DELAY_MAX = 45;
 const FIRST_SPAWN_DELAY = 5;
-// Wingman: fly within this distance of another plane for this long
+// Wingman's best: the longest stretch within this of a plane (its goal is
+// in achievements.js)
 const WINGMAN_DISTANCE = 150;
-const WINGMAN_SECONDS = 15;
 
 let enabled = ChillFlightLogic.TRAFFIC_PARAM ?? true;
 const planes = [];
@@ -255,7 +255,7 @@ export function updateTraffic(delta) {
         planeGroup.position.distanceToSquared(_planePos.set(p.x, p.y, p.z)) <
         WINGMAN_DISTANCE * WINGMAN_DISTANCE;
       p.nearTime = near ? (p.nearTime || 0) + delta : 0;
-      if (p.nearTime > WINGMAN_SECONDS) Achievements.unlock('wingman');
+      if (p.nearTime > 0) Achievements.recordBest('wingman', p.nearTime);
     }
     const g = p.group;
     g.userData.strobe.visible =

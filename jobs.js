@@ -189,14 +189,18 @@ function updateHud() {
   hudCargo.textContent = `${cargo ? t(cargo) : t('Empty')} → ${t(field)}`;
 }
 
-// Odd jobs (a job done for anyone) and meeting everyone
+// Odd jobs (counts jobs done for anyone) and Local legend (people met, out
+// of everyone)
+Achievements.setGoal('everybody_knows', PEOPLE.length);
 function jobAchievements(p) {
-  if (Object.values(p.done).some((n) => n > 0)) {
-    Achievements.unlock('odd_jobs');
-  }
-  if (PEOPLE.every((person) => p.met[person.name])) {
-    Achievements.unlock('everybody_knows');
-  }
+  Achievements.setProgress(
+    'odd_jobs',
+    Object.values(p.done).reduce((sum, n) => sum + (n || 0), 0)
+  );
+  Achievements.setProgress(
+    'everybody_knows',
+    PEOPLE.filter((person) => p.met[person.name]).length
+  );
 }
 
 function setProgress(next) {

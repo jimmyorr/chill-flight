@@ -211,6 +211,17 @@ export function getBirdDebugStats() {
   return _birdDebugStats;
 }
 
+// Geese police counts gaggles startled: geese startled within GAGGLE_GAP
+// seconds of the last one are the same gaggle
+const GAGGLE_GAP = 4;
+let lastGooseAt = -Infinity;
+function startledGoose(elapsed) {
+  if (elapsed - lastGooseAt > GAGGLE_GAP) {
+    Achievements.addProgress('geese_police');
+  }
+  lastGooseAt = elapsed;
+}
+
 export function updateBirds(delta, elapsed, camPos) {
   updateAircraftSnapshot(delta);
 
@@ -358,10 +369,9 @@ export function updateBirds(delta, elapsed, camPos) {
         }
       }
 
-
-      // Startled geese honk and unlock 'geese_police' ('Startle a goose')
+      // Startled geese honk and count for 'geese_police' ('Startle a goose')
       if (_pose.gooseStartled && _aircraft.active) {
-        Achievements.unlock('geese_police');
+        startledGoose(elapsed);
         if (birdDistSq < GOOSE_AUDIO_DIST_SQ) {
           const dist = Math.sqrt(birdDistSq) || 1;
           const pan =
@@ -375,9 +385,7 @@ export function updateBirds(delta, elapsed, camPos) {
         const gdx = _pose.x - _aircraft.x;
         const gdy = _pose.y - _aircraft.y;
         const gdz = _pose.z - _aircraft.z;
-        if (gdx * gdx + gdy * gdy + gdz * gdz < 625) {
-          Achievements.unlock('geese_police');
-        }
+        if (gdx * gdx + gdy * gdy + gdz * gdz < 625) startledGoose(elapsed);
       }
     }
   }

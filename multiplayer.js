@@ -478,8 +478,8 @@ function addPeer(id) {
   };
   addMarker(peer);
   peers.set(id, peer);
-  // Flying with someone, friend or bot
-  Achievements.unlock('squadron');
+  // Flying with someone, friend or bot: Squadron counts them
+  Achievements.addProgress('squadron');
   return peer;
 }
 
