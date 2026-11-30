@@ -1117,6 +1117,8 @@ export default {
   'Find something worth a photo': 'Such dir ein schönes Motiv',
   Photos: 'Fotos',
   'Open photo': 'Foto öffnen',
+  'Previous photo': 'Vorheriges Foto',
+  'Next photo': 'Nächstes Foto',
   'Photos you take show up here': 'Deine Fotos erscheinen hier',
   'Saved to your Logbook': 'Im Logbuch gespeichert',
   Delete: 'Löschen',

@@ -1075,6 +1075,8 @@ export default {
   'Find something worth a photo': '찍을 만한 걸 찾아보세요',
   Photos: '사진',
   'Open photo': '사진 열기',
+  'Previous photo': '이전 사진',
+  'Next photo': '다음 사진',
   'Photos you take show up here': '찍은 사진이 여기에 표시돼요',
   'Saved to your Logbook': '탐험 일지에 저장했어요',
   Delete: '삭제',

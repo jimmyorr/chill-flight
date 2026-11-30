@@ -1113,6 +1113,8 @@ export default {
   'Find something worth a photo': 'Fotoğrafa değer bir şey bul',
   Photos: 'Fotoğraflar',
   'Open photo': 'Fotoğrafı aç',
+  'Previous photo': 'Önceki fotoğraf',
+  'Next photo': 'Sonraki fotoğraf',
   'Photos you take show up here': 'Çektiğin fotoğraflar burada görünür',
   'Saved to your Logbook': 'Seyir defterine kaydedildi',
   Delete: 'Sil',

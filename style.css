@@ -6124,11 +6124,51 @@ body.photo-mode
 .photo-viewer[hidden] {
   display: none;
 }
-.photo-viewer img {
+.photo-viewer-frame {
   max-width: 100%;
-  max-height: calc(100% - 70px);
+  touch-action: pan-y;
+}
+.photo-viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(
+    100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
   border-radius: 8px;
   object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* Previous / next, either side of Delete and Close (kept in place, just
+   unseen, at the ends so the buttons don't shift) */
+.photo-viewer-bar .photo-viewer-step {
+  min-width: 0;
+  width: 44px;
+  padding: 0 0 4px;
+  font-size: 28px;
+  line-height: 1;
+}
+.photo-viewer-step[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
+@media (max-width: 400px) {
+  .photo-viewer-bar {
+    gap: 8px;
+  }
+  .photo-viewer-bar button:not(.photo-viewer-step) {
+    min-width: 92px;
+  }
+}
+.photo-viewer-caption {
+  display: flex;
+  gap: 14px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.photo-viewer-count {
+  color: rgba(255, 255, 255, 0.5);
 }
 .photo-viewer-bar {
   display: flex;

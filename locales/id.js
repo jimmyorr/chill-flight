@@ -1118,6 +1118,8 @@ export default {
   'Find something worth a photo': 'Cari sesuatu yang layak difoto',
   Photos: 'Foto',
   'Open photo': 'Buka foto',
+  'Previous photo': 'Foto sebelumnya',
+  'Next photo': 'Foto berikutnya',
   'Photos you take show up here': 'Foto yang kamu ambil muncul di sini',
   'Saved to your Logbook': 'Tersimpan di buku catatanmu',
   Delete: 'Hapus',

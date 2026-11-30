@@ -1089,6 +1089,8 @@ export default {
   'Find something worth a photo': '撮りたいものを探そう',
   Photos: '写真',
   'Open photo': '写真を開く',
+  'Previous photo': '前の写真',
+  'Next photo': '次の写真',
   'Photos you take show up here': '撮った写真はここに表示されます',
   'Saved to your Logbook': 'ログブックに保存しました',
   Delete: '削除',

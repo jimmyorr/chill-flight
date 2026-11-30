@@ -10,7 +10,7 @@ import {EXPLORE, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
 import {chartedPercent} from './charting.js';
 import {FOG, isFound, kindOf} from './finds-logic.js';
-import {t} from './i18n.js';
+import {LANG, t} from './i18n.js';
 
 const overlay = document.getElementById('achievements-overlay');
 const panel = document.querySelector('.journal-panel[data-panel="logbook"]');
@@ -121,46 +121,122 @@ export function renderLogbook() {
   );
 }
 
-// One photo, big, over the Logbook
+// One photo, big, over the Logbook: when you took it, and the one before
+// or after it (the arrows beside Delete and Close, arrow keys or a swipe;
+// newest first, like the grid)
 let viewer = null;
-function view(p) {
-  if (!viewer) {
-    viewer = document.createElement('div');
-    viewer.className = 'photo-viewer';
-    viewer.hidden = true;
-    viewer.innerHTML =
-      '<img alt=""><div class="photo-viewer-bar">' +
-      '<button type="button" class="photo-viewer-delete"></button>' +
-      '<button type="button" class="photo-viewer-close"></button></div>';
-    viewer.addEventListener('click', (e) => {
-      if (e.target === viewer) viewer.hidden = true;
-    });
-    viewer
-      .querySelector('.photo-viewer-close')
-      .addEventListener('click', () => {
-        viewer.hidden = true;
-      });
-    viewer
-      .querySelector('.photo-viewer-delete')
-      .addEventListener('click', () => {
-        viewer.hidden = true;
-        deletePhoto(Number(viewer.dataset.at));
-      });
-    document.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.key === 'Escape' && !viewer.hidden) {
-          e.stopPropagation();
-          viewer.hidden = true;
-        }
-      },
-      true
-    );
-    overlay.append(viewer);
+let shown = -1; // its place in the album
+
+// e.g. "Nov 29, 2026, 10:38 PM", in the game's language (plain English
+// follows the device's own date order)
+function takenAt(ms) {
+  const opts = {dateStyle: 'medium', timeStyle: 'short'};
+  try {
+    return new Date(ms).toLocaleString(LANG === 'en' ? undefined : LANG, opts);
+  } catch {
+    return new Date(ms).toLocaleString(undefined, opts);
   }
+}
+
+function show(i) {
+  if (!album.length) {
+    viewer.hidden = true;
+    return;
+  }
+  shown = Math.max(0, Math.min(album.length - 1, i));
+  const p = album[shown];
+  viewer.querySelector('img').src = p.url;
+  viewer.querySelector('.photo-viewer-when').textContent = takenAt(p.at);
+  viewer.querySelector('.photo-viewer-count').textContent =
+    album.length > 1 ? `${shown + 1} / ${album.length}` : '';
+  viewer.querySelector('.photo-viewer-prev').hidden = shown === 0;
+  viewer.querySelector('.photo-viewer-next').hidden =
+    shown === album.length - 1;
+}
+
+function step(d) {
+  const i = shown + d;
+  if (i >= 0 && i < album.length) show(i);
+}
+
+function build() {
+  viewer = document.createElement('div');
+  viewer.className = 'photo-viewer';
+  viewer.hidden = true;
+  viewer.innerHTML =
+    '<div class="photo-viewer-frame"><img alt=""></div>' +
+    '<div class="photo-viewer-caption"><span class="photo-viewer-when">' +
+    '</span><span class="photo-viewer-count"></span></div>' +
+    '<div class="photo-viewer-bar">' +
+    '<button type="button" class="photo-viewer-step photo-viewer-prev">' +
+    '\u2039</button>' +
+    '<button type="button" class="photo-viewer-delete"></button>' +
+    '<button type="button" class="photo-viewer-close"></button>' +
+    '<button type="button" class="photo-viewer-step photo-viewer-next">' +
+    '\u203A</button></div>';
+  const on = (sel, fn) =>
+    viewer.querySelector(sel).addEventListener('click', fn);
+  viewer.addEventListener('click', (e) => {
+    if (e.target === viewer) viewer.hidden = true;
+  });
+  on('.photo-viewer-close', () => {
+    viewer.hidden = true;
+  });
+  // Then the next older one (or the one before, if it was the last)
+  on('.photo-viewer-delete', () => {
+    const i = shown;
+    deletePhoto(album[i].at);
+    show(i);
+  });
+  on('.photo-viewer-prev', () => step(-1));
+  on('.photo-viewer-next', () => step(1));
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (viewer.hidden) return;
+      const d = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+      if (e.key !== 'Escape' && !d) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (d) step(d);
+      else viewer.hidden = true;
+    },
+    true
+  );
+  // Swipe left for the next (older) photo, right for the one before
+  const frame = viewer.querySelector('.photo-viewer-frame');
+  let x0 = null;
+  let y0 = 0;
+  frame.addEventListener(
+    'touchstart',
+    (e) => {
+      x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
+      y0 = e.touches[0].clientY;
+    },
+    {passive: true}
+  );
+  frame.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      step(dx < 0 ? 1 : -1);
+    }
+  });
+  overlay.append(viewer);
+}
+
+function view(p) {
+  if (!viewer) build();
   viewer.querySelector('.photo-viewer-delete').textContent = t('Delete');
   viewer.querySelector('.photo-viewer-close').textContent = t('Close');
-  viewer.querySelector('img').src = p.url;
-  viewer.dataset.at = String(p.at);
+  viewer
+    .querySelector('.photo-viewer-prev')
+    .setAttribute('aria-label', t('Previous photo'));
+  viewer
+    .querySelector('.photo-viewer-next')
+    .setAttribute('aria-label', t('Next photo'));
   viewer.hidden = false;
+  show(album.indexOf(p));
 }

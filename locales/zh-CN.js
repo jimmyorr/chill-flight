@@ -1051,6 +1051,8 @@ export default {
   'Find something worth a photo': '找点值得拍的东西',
   Photos: '照片',
   'Open photo': '打开照片',
+  'Previous photo': '上一张照片',
+  'Next photo': '下一张照片',
   'Photos you take show up here': '你拍的照片会显示在这里',
   'Saved to your Logbook': '已存入探索日志',
   Delete: '删除',

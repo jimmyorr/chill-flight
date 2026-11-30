@@ -1106,6 +1106,8 @@ export default {
   'Find something worth a photo': 'Знайди щось вартісне для фото',
   Photos: 'Фото',
   'Open photo': 'Відкрити фото',
+  'Previous photo': 'Попереднє фото',
+  'Next photo': 'Наступне фото',
   'Photos you take show up here': 'Тут з’являться твої фото',
   'Saved to your Logbook': 'Збережено в журналі',
   Delete: 'Видалити',
