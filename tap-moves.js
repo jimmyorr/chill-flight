@@ -15,6 +15,7 @@ import {t} from './i18n.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 
+// In the order of the Help picture: top, sides, bottom, double-tap first
 export const MOVES = [
   {
     id: 'climb',
@@ -26,13 +27,13 @@ export const MOVES = [
     name: () => t('Steep climb'),
   },
   {
-    id: 'roll',
+    id: 'loop',
     vehicle: 'plane',
-    zone: 'side',
+    zone: 'up',
     taps: 3,
     hold: true,
-    achievement: 'barrel_roll',
-    name: () => t('Barrel roll'),
+    achievement: 'froot_loops',
+    name: () => t('Loop'),
   },
   {
     id: 'sharp',
@@ -44,13 +45,13 @@ export const MOVES = [
     name: () => t('Sharp turn'),
   },
   {
-    id: 'loop',
+    id: 'roll',
     vehicle: 'plane',
-    zone: 'up',
+    zone: 'side',
     taps: 3,
     hold: true,
-    achievement: 'froot_loops',
-    name: () => t('Loop'),
+    achievement: 'barrel_roll',
+    name: () => t('Barrel roll'),
   },
   {
     id: 'dive',
