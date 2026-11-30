@@ -2532,7 +2532,7 @@ function chunkGenParams(chunkX, chunkZ) {
     xmasDay: ChillFlightLogic.XMAS_DAY,
     enableObjects: state._enableObjects,
     morphGrid: {cell: FAR_CELL, segments: FAR_SEGMENTS},
-    // Props are kept off the hidden finds (with ?explore=1)
+    // Props are kept off the hidden finds (unless ?explore=0)
     findClearings: EXPLORE
       ? clearingsNear(
           findSites(),

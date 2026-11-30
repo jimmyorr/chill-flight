@@ -1,6 +1,6 @@
 // --- DISCOVERIES ---
 // Plays the hidden finds (finds.js has the kinds, finds-logic.js the
-// rules), with ?explore=1. Each day's world hides a dozen or so out in the
+// rules), unless ?explore=0. Each day's world hides a dozen or so out in the
 // country; their models show as you come within a few km, and flying (or
 // driving) close enough finds one: a chime, a toast, and it's in the
 // Logbook (logbook-screen.js) and on the map (minimap.js). The cabin's

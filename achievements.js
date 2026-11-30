@@ -13,8 +13,8 @@ export const Achievements = (function () {
   // Each achievement has: id (snake_case key), title (display name), emoji,
   // hint (shown after unlock), stat (the number on its card: a count, or a
   // personal best in unit; with a goal it unlocks there and shows
-  // "12 / 100" until then) and explore (only listed with ?explore=1, where
-  // there are finds). Distances are kept in meters, speeds in HUD knots.
+  // "12 / 100" until then) and explore (not listed with ?explore=0, where
+  // there are no finds). Distances are kept in meters, speeds in HUD knots.
   const ACHIEVEMENTS = [
     // 1. Getting started: the controls and menus
     {

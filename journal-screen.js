@@ -1,7 +1,7 @@
 // --- JOURNAL ---
 // One screen behind the 📖 pause-menu button (and the book in the quick
 // menu, which pauses while it's open, like the map), with tabs: Logbook (your photos
-// and, with ?explore=1, finds; logbook-screen.js), People (people-screen.js) and
+// and, unless ?explore=0, finds; logbook-screen.js), People (people-screen.js) and
 // Achievements (game-hud.js and achievements.js). It opens on the tab you last
 // looked at.
 import {renderPeople} from './people-screen.js';

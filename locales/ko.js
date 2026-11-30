@@ -1063,6 +1063,7 @@ export default {
   '{n}% charted': '{n}% 지도 작성',
   'Today: {n} of {total} found · {charted}':
     '오늘: {total}곳 중 {n}곳 발견 · {charted}',
+  'Today: {n} of {total} found': '오늘: {total}곳 중 {n}곳 발견',
   'Somewhere out there': '어딘가에 있어요',
   'Found once': '1번 발견',
   'Found {n} times': '{n}번 발견',

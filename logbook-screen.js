@@ -1,7 +1,7 @@
 // --- LOGBOOK SCREEN ---
-// The Journal's (journal-screen.js) Logbook tab: your photos and, with
-// ?explore=1, how much
-// of today's world you've found and charted, a card for each of today's
+// The Journal's (journal-screen.js) Logbook tab: your photos and (unless
+// ?explore=0) how much of today's world you've found (and, with ?fog=1,
+// charted), a card for each of today's
 // finds (found, or "???" still out there), and a card for every kind of
 // find with how many you've ever found, and your photos (tap one to see it
 // big, or delete it). discoveries.js keeps the logbook, charting.js the
@@ -9,7 +9,7 @@
 import {EXPLORE, FIND_KINDS, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
 import {chartedPercent} from './charting.js';
-import {isFound, kindOf} from './finds-logic.js';
+import {FOG, isFound, kindOf} from './finds-logic.js';
 import {t} from './i18n.js';
 
 const overlay = document.getElementById('achievements-overlay');
@@ -55,11 +55,13 @@ export function renderLogbook() {
   if (!panel) return;
   const progress = document.createElement('div');
   progress.className = 'achievements-progress';
-  progress.textContent = t('Today: {n} of {total} found · {charted}', {
-    n: findLog.found.length,
-    total: sites.length,
-    charted: chartedText(),
-  });
+  const counts = {n: findLog.found.length, total: sites.length};
+  progress.textContent = FOG
+    ? t('Today: {n} of {total} found · {charted}', {
+        ...counts,
+        charted: chartedText(),
+      })
+    : t('Today: {n} of {total} found', counts);
   const today = document.createElement('div');
   today.className = 'logbook-grid';
   // Found ones first, in the order you found them
@@ -120,7 +122,7 @@ export function renderLogbook() {
     shots.append(none);
   }
   const everKinds = FIND_KINDS.filter((k) => findLog.kinds[k.id]).length;
-  // Without ?explore=1 there are no finds: just your photos
+  // With ?explore=0 there are no finds: just your photos
   if (!EXPLORE) {
     panel.replaceChildren(heading(t('Photos')), shots);
     return;

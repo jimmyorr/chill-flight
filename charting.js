@@ -1,5 +1,5 @@
 // --- CHARTING ---
-// The map fills in as you fly (with ?explore=1): land you haven't seen
+// The map fills in as you fly (with ?fog=1): land you haven't seen
 // today is hidden under cloud on the full map, and flying (or driving) over it
 // charts a swath round you, wider the higher you are, so the blank parts
 // invite you to go and look. Warping charts only where you arrive; the
@@ -12,7 +12,7 @@ import {state} from './state.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
 import {WATER_LEVEL} from './constants.js';
-import {EXPLORE} from './finds-logic.js';
+import {FOG} from './finds-logic.js';
 
 const CHART_KEY = 'chill_flight_chart';
 // The chart: CELL-unit squares over the world from MIN to MIN + N * CELL
@@ -36,7 +36,8 @@ const CHART_EVERY = 0.5;
 // Seconds between saves while something's changed
 const SAVE_EVERY = 15;
 
-const charted = new Uint8Array(N * N);
+// (empty without ?fog=1: nothing reads it)
+const charted = new Uint8Array(FOG ? N * N : 0);
 // The world's box, in cells, and how many of its cells are charted
 const box = (() => {
   const xs = ChillFlightLogic.AIRPORTS.map((a) => a.x);
@@ -201,7 +202,7 @@ function load() {
   decode(saved.runs);
 }
 
-if (EXPLORE) {
+if (FOG) {
   if (ChillFlightLogic.urlParams?.get('logbook') !== 'reset') load();
   const flush = () => changed && save();
   document.addEventListener('visibilitychange', () => {
@@ -215,7 +216,7 @@ let chartDue = 0;
 let started = false;
 
 export function updateCharting(delta) {
-  if (!EXPLORE || !planeGroup || state.isPaused) return;
+  if (!FOG || !planeGroup || state.isPaused) return;
   const {x, y, z} = planeGroup.position;
   // Where you start (usually an airport) is charted
   if (!started) {
@@ -236,9 +237,9 @@ export function updateCharting(delta) {
   if (changed && saveDue <= 0) save();
 }
 
-// Whether (x, z) is charted today (always, without ?explore=1)
+// Whether (x, z) is charted today (always, without ?fog=1)
 export function isCharted(x, z) {
-  if (!EXPLORE) return true;
+  if (!FOG) return true;
   const col = Math.floor((x - MIN) / CELL);
   const row = Math.floor((z - MIN) / CELL);
   if (col < 0 || row < 0 || col >= N || row >= N) return false;
@@ -259,7 +260,7 @@ export function chartedPercent() {
  * units a pixel, screenW x screenH pixels.
  */
 export function drawCharting(ctx, vMinX, vMinZ, upp, screenW, screenH, ui = 1) {
-  if (!EXPLORE) return;
+  if (!FOG) return;
   makeFog();
   if (fogDirty) {
     fogCtx.putImageData(fogImage, 0, 0);

@@ -660,7 +660,7 @@ function viewModel(type, e, colorSeed = 0) {
       case 'windsock':
         previewGroup.add(createWindsock());
         break;
-      // The hidden finds (finds.js, ?explore=1), at their own size: the
+      // The hidden finds (finds.js), at their own size: the
       // game draws them twice as big (discoveries.js)
       case 'find_seaplaneWreck':
       case 'find_hermitCabin':

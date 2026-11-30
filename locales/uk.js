@@ -1094,6 +1094,7 @@ export default {
   '{n}% charted': '{n}% на карті',
   'Today: {n} of {total} found · {charted}':
     'Сьогодні: знайдено {n} з {total} · {charted}',
+  'Today: {n} of {total} found': 'Сьогодні: знайдено {n} з {total}',
   'Somewhere out there': 'Десь там',
   'Found once': 'Знайдено один раз',
   'Found {n} times': 'Знайдено {n} разів',

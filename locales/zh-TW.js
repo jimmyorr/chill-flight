@@ -1039,6 +1039,7 @@ export default {
   '{n}% charted': '已繪製 {n}%',
   'Today: {n} of {total} found · {charted}':
     '今天：已找到 {n}/{total} · {charted}',
+  'Today: {n} of {total} found': '今天：已找到 {n}/{total}',
   'Somewhere out there': '就在外面某處',
   'Found once': '找到 1 次',
   'Found {n} times': '找到 {n} 次',

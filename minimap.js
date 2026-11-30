@@ -823,7 +823,7 @@ import {uiImpactHaptic} from './haptics.js';
       pixelRatio
     );
 
-    // 1.5 Land not yet charted today, and today's trail (?explore=1)
+    // 1.5 Land not yet charted today (?fog=1)
     drawCharting(
       targetCtx,
       vMinX,
@@ -921,7 +921,7 @@ import {uiImpactHaptic} from './haptics.js';
     // 3. Landmarks (with LOD: compact pins at distance, full cards when zoomed in)
     const showFullLandmarks = visibleWorldW <= 30000;
     LANDMARKS.forEach((lm) => {
-      // Hidden under the uncharted cloud (?explore=1), airports aside
+      // Hidden under the uncharted cloud (?fog=1), airports aside
       if (!onMap(lm)) return;
       const lx = (lm.x - vMinX) / worldUnitsPerPixel;
       const lz = (lm.z - vMinZ) / worldUnitsPerPixel;
@@ -963,7 +963,7 @@ import {uiImpactHaptic} from './haptics.js';
       }
     });
 
-    // 3.2 Today's finds and the rumour's circle (?explore=1)
+    // 3.2 Today's finds and the rumour's circle (unless ?explore=0)
     drawFinds(
       targetCtx,
       vMinX,
@@ -1287,11 +1287,11 @@ import {uiImpactHaptic} from './haptics.js';
   }
 
   // Whether the map shows a landmark: under the uncharted cloud
-  // (?explore=1) only the airports do
+  // (?fog=1) only the airports do
   function onMap(lm) {
     return lm.color === AIRPORT_COLOR || isCharted(lm.x, lm.z);
   }
-  // With ?explore=1 you can only warp to land you've charted today
+  // With ?fog=1 you can only warp to land you've charted today
   function canWarpTo(spot) {
     return !!spot && !inGameMode() && isCharted(spot.x, spot.z);
   }
@@ -1345,7 +1345,7 @@ import {uiImpactHaptic} from './haptics.js';
     // No warping during a multiplayer game; the pin can still be a waypoint
     const warpBtn = document.getElementById('fullscreen-map-warp-btn');
     if (warpBtn && inGameMode()) warpBtn.hidden = true;
-    // Uncharted land (?explore=1): greyed out
+    // Uncharted land (?fog=1): greyed out
     if (warpBtn) warpBtn.disabled = !!warpPin && !canWarpTo(warpPin);
   }
 

@@ -1104,6 +1104,7 @@ export default {
   '{n}% charted': '{n}% terpetakan',
   'Today: {n} of {total} found · {charted}':
     'Hari ini: {n} dari {total} ditemukan · {charted}',
+  'Today: {n} of {total} found': 'Hari ini: {n} dari {total} ditemukan',
   'Somewhere out there': 'Di suatu tempat di luar sana',
   'Found once': 'Ditemukan sekali',
   'Found {n} times': 'Ditemukan {n} kali',

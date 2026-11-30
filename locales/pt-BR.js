@@ -1094,6 +1094,7 @@ export default {
   '{n}% charted': '{n}% mapeado',
   'Today: {n} of {total} found · {charted}':
     'Hoje: {n} de {total} encontrados · {charted}',
+  'Today: {n} of {total} found': 'Hoje: {n} de {total} encontrados',
   'Somewhere out there': 'Em algum lugar por aí',
   'Found once': 'Encontrado uma vez',
   'Found {n} times': 'Encontrado {n} vezes',

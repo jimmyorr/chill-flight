@@ -13,8 +13,11 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex} from './noise.js';
 import {FIND_KINDS} from './finds.js';
 
-// ?explore=1 turns finds, the charted map and rumours on (a prototype)
-export const EXPLORE = ChillFlightLogic.urlParams?.get('explore') === '1';
+// Finds and rumours are on unless ?explore=0 turns them off. The charted
+// map (land hidden under cloud till you've flown over it, charting.js) is
+// a separate prototype, off unless ?fog=1 asks for it.
+export const EXPLORE = ChillFlightLogic.urlParams?.get('explore') !== '0';
+export const FOG = EXPLORE && ChillFlightLogic.urlParams?.get('fog') === '1';
 
 // The kinds of ground a find can lie on (finds.js `where`)
 export const WHERE = ['shore', 'water', 'meadow', 'hills', 'peaks'];

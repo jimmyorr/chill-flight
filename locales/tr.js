@@ -1100,6 +1100,7 @@ export default {
   '{n}% charted': '%{n} haritalandı',
   'Today: {n} of {total} found · {charted}':
     'Bugün: {total} buluntudan {n} tanesi · {charted}',
+  'Today: {n} of {total} found': 'Bugün: {total} buluntudan {n} tanesi',
   'Somewhere out there': 'Bir yerlerde',
   'Found once': 'Bir kez bulundu',
   'Found {n} times': '{n} kez bulundu',

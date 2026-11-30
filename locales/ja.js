@@ -1078,6 +1078,7 @@ export default {
   '{n}% charted': '{n}% を地図に記録',
   'Today: {n} of {total} found · {charted}':
     '今日: {total}か所中 {n}か所発見 · {charted}',
+  'Today: {n} of {total} found': '今日: {total}か所中 {n}か所発見',
   'Somewhere out there': 'どこかにある',
   'Found once': '1回発見',
   'Found {n} times': '{n}回発見',
