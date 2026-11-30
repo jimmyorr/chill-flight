@@ -254,25 +254,10 @@ export default {
   'No worries, bud. Come by anytime!': '괜찮아, 친구. 언제든 들러!',
   "All good, buddy. The kettle's always on.":
     '괜찮아, 친구. 주전자는 늘 끓고 있어.',
-  'Green beans': '커피 생두',
   'Lagoon Field': '라군 비행장',
   'Mesa Field': '메사 비행장',
   'Dune Field': '듄 비행장',
   'Sagebrush Field': '세이지브러시 비행장',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    '비상사태야, 친구. 커피콩이 딱 열두 알 남았어!',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    '{to}까지 슝 날아가서 생두 한 상자 구해와 줄래?',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    '로스터는 완벽하게 예열됐는데, 넣을 콩이 하나도 없어.',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    '{to}에 한 상자가 기다리고 있어. 가져다줄래?',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    '보니가 내 기운이 "들떠 있다"래. 새로 볶아야 한다는 뜻이지.',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    '{to}까지 날아가서 생두 한 상자 가져다줄래?',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    '와, 이 콩 윤기 좀 봐! 로스터로 들어가라, 꼬맹이들아!',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     '햇콩이다! 물러서, 곧 여기 엄청 좋은 냄새가 날 거야.',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -318,25 +303,8 @@ export default {
   'No worries! Come by for karaoke sometime.': '괜찮아! 언제 노래방 하러 와.',
   "Take your time! The cheddar isn't going anywhere.":
     '천천히 해! 체다 치즈는 어디 안 가.',
-  Cheese: '치즈',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    '경보 발령: 5등급 치즈 부족 사태다.',
-  'Could you grab an emergency wheel from {to}?':
-    '{to}에서 비상용 치즈 휠 하나 가져다줄래?',
-  'Cheese fries without cheese are just...fries.':
-    '치즈 없는 치즈 감자튀김은 그냥... 감자튀김이야.',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    '{to}에 날 위한 거대한 체다 휠이 있어. 가져다줄래?',
-  'I got carried away with a triple-cheese order and used my last block!':
-    '트리플 치즈 주문에 신나서 마지막 치즈를 다 써버렸어!',
-  'Think you could fetch a fresh wheel from {to}?':
-    '{to}에서 새 치즈 휠 하나 가져다줄 수 있어?',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    '이거야말로 위풍당당한 치즈 휠이지. 다음 바구니는 내가 쏜다!',
   'Order up! You just saved the desert from dry potatoes.':
     '주문 나왔습니다! 사막을 퍽퍽한 감자에서 구했어.',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    '살았다! 치즈 소스가 돌아왔고 소리도 끝내줘.',
   'Cheese fries': '치즈 감자튀김',
   'VIP order for {to} - extra crispy, maximum melt.':
     '{to} VIP 주문이야. 엄청 바삭하게, 치즈는 최대로.',
@@ -377,22 +345,6 @@ export default {
     '천천히 해. 달은 어디 안 가.',
   'All good! Pop by whenever you pass through.':
     '괜찮아! 지나가다 언제든 들러.',
-  'Glass jars': '유리병',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    '오늘 밤 달빛은 최고급 빈티지일 텐데 병이 다 떨어졌어!',
-  'Could you grab a crate of glass bottles from {to}?':
-    '{to}에서 유리병 한 상자 가져다줄래?',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    '레이가 실수로 내 마지막 메이슨 자에 아이스 콜드브루를 담았어.',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    '{to}에 새 병 한 상자가 준비돼 있어. 가져다줄래?',
-  'A new lunar cycle is starting!': '새로운 달의 주기가 시작돼!',
-  'Could you bring back a batch of glass jars from {to}?':
-    '{to}에서 유리병 한 묶음 가져다줄래?',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    '와, 짤랑거리는 소리 들어봐. A샵이야! 달이 정말 좋아하겠다.',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    '반짝반짝 깨끗해! 이제 내놓고 별들한테 맡기면 돼.',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     '정말 고마워! 그나저나 레이가 무전으로 안부 전하래.',
   Moonwater: '달빛 물',
@@ -431,21 +383,6 @@ export default {
   "That's cool. The cookies will keep.": '괜찮아. 쿠키는 오래가니까.',
   "All good. I've got a protein to stare at anyway.":
     '괜찮아. 어차피 쳐다볼 단백질이 있어.',
-  'Lab supplies': '실험 용품',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    '완충액이 다 떨어졌어. 그게 없으면 단백질이 엄청 까칠해져.',
-  'Could you pick up a bottle from {to}?': '{to}에서 한 병 받아와 줄래?',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    '실험이 너무 잘돼서 피펫을 다 써버렸어! 늘 이렇지.',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    '{to}에 내 이름 적힌 실험 용품 상자가 있어. 가져다줄래?',
-  'I ran out of reagents mid-experiment. Oops.':
-    '실험하다 시약이 떨어졌어. 이런.',
-  'Could you grab a box from {to}?': '{to}에서 한 상자 가져다줄래?',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    '와, 새 시약! 물러서, 이제 고과당 과학을 시작할 거야!',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    '생명의 은인이야! 단백질들이 꼬마 종이접기 챔피언처럼 접히고 있어.',
   "Perfect, that's exactly what I needed. Science thanks you!":
     '완벽해, 딱 필요했던 거야. 과학이 고마워해!',
   Cookies: '쿠키',
@@ -541,17 +478,6 @@ export default {
     '괜찮아. 한 장만 더 읽을게. 음, 세 장일지도.',
   'All good! The books will wait for you.': '괜찮아! 책은 널 기다려 줄 거야.',
   'Library books': '도서관 책',
-  'The library at {to} just called. The books I put on hold are in!':
-    '{to} 도서관에서 방금 전화 왔어. 예약한 책이 들어왔대!',
-  'Could you go pick them up for me?': '대신 좀 받아와 줄래?',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    '시리즈 1권을 다 읽었는데 지금 당장 2권이 필요해. {to} 도서관에 있대.',
-  'Would you fly over and get it?': '날아가서 가져다줄래?',
-  'I ordered a few books through the library at {to}.':
-    '{to} 도서관을 통해 책 몇 권을 주문했어.',
-  'Could you fly over and bring them back to me?': '날아가서 가져다줄래?',
-  'They came! I know what I am doing for the rest of the day.':
-    '왔다! 오늘 남은 시간에 뭐 할지 정해졌어.',
   'Thank you! Nobody will see me until I finish this one.':
     '고마워! 이거 다 읽기 전까진 아무도 날 못 볼 거야.',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -606,23 +532,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     '괜찮아! 여기서 바람이랑 랠리하고 있을게.',
   'Tennis balls': '테니스공',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    '큰일이야! 코요테가 내 마지막 테니스공 캔을 물고 달아났어.',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    '{to}에 새 캔이 있어. 그 코요테가 리그를 만들기 전에 가져다줄래?',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    '일주일 내내 같은 공만 쳤더니 공이 어지러워하기 시작했어.',
-  'Could you fly to {to} and bring me a new can?':
-    '{to}까지 날아가서 새 캔 하나 가져다줄래?',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    '내 서브가 너무 세서 공 절반이 옆 동네로 날아갔어.',
-  'Mind grabbing a can from {to}?': '{to}에서 한 캔 가져다줄래?',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     "보송보송 새것! 이 '펑' 소리 좀 들어봐. 아름다워.",
   "You're a legend! I'm dedicating my next ace to you.":
     '넌 전설이야! 다음 에이스는 너한테 바칠게.',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    '새것에 보송보송, 탱탱해! 알아서 서브할 기세야. 이걸로 {done}째야!',
   'Knitted hats': '털모자',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     '앉은 자리에서 모자를 열두 개 떴어. 전부 방울 달렸어. 전부 엄청 커.',
@@ -660,22 +573,8 @@ export default {
     '괜찮아. 한동안 털실에 엉켜 있을게.',
   'All good! The yarn and I will be right here.':
     '괜찮아! 털실이랑 나는 여기 있을게.',
-  Yarn: '털실',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    '털실이 떨어졌어. 이런 일은 처음이고, 다시는 입에 올리지 않을 거야.',
-  '{to} has a basket for me. Could you bring it back?':
-    '{to}에 날 위한 바구니가 있어. 가져다줄래?',
-  "I'm halfway through a sweater for a very large llama.":
-    '엄청 큰 라마한테 줄 스웨터를 반쯤 떴어.',
-  'Could you fly to {to} and bring back more yarn?':
-    '{to}까지 날아가서 털실 좀 더 가져다줄래?',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    '{to}에 있는 양이 막 털을 깎아서 양털이 남는대.',
-  'Could you go pick it up?': '가서 받아와 줄래?',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     '말랑말랑! 엄청 말랑해! 고마워, 고마워, 고마워.',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    '라마가 엄청 따뜻하겠다. 너무 따뜻할지도. 그래도 그럴 가치가 있어!',
   "Now I can finish the sleeve. That's {done} for me!":
     '이제 소매를 마저 뜰 수 있어. 이걸로 {done}째야!',
   'Tennis racquets': '테니스 라켓',

@@ -258,25 +258,10 @@ export default {
   'No worries, bud. Come by anytime!': '大丈夫だよ。いつでも寄ってって！',
   "All good, buddy. The kettle's always on.":
     '気にすんな相棒。ケトルはいつでも沸いてるよ。',
-  'Green beans': 'コーヒー生豆',
   'Lagoon Field': 'ラグーン飛行場',
   'Mesa Field': 'メサ飛行場',
   'Dune Field': 'デューン飛行場',
   'Sagebrush Field': 'セージブラッシュ飛行場',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    '緊急事態だよ相棒、コーヒー豆が残り12粒しかない！',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    '{to}までひとっ飛びして、生豆を一箱救出してくれない？',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    '焙煎機は完璧に予熱済み、なのに入れる豆がゼロ。',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    '{to}に一箱待ってるんだ。取ってきてくれる？',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    'ボニーに俺のオーラが「そわそわしてる」って言われた。つまり新しく焙煎しろってこと。',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    '{to}まで飛んで、生豆を一箱取ってきてくれない？',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    '見てよこの豆のツヤ！さあ焙煎機に入りな、ちびっこたち！',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     '新豆だ！下がってて、これからすごくいい香りがするぞ。',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -323,25 +308,8 @@ export default {
     '気にしないで！今度カラオケにおいでよ。',
   "Take your time! The cheddar isn't going anywhere.":
     'ゆっくりでいいよ！チェダーは逃げないから。',
-  Cheese: 'チーズ',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    '警報発令：レベル5のチーズ不足だ。',
-  'Could you grab an emergency wheel from {to}?':
-    '{to}から非常用のチーズホイールを持ってきてくれない？',
-  'Cheese fries without cheese are just...fries.':
-    'チーズのないチーズフライは、ただの…フライ。',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    '{to}にでっかいチェダーのホイールがあるんだ。取ってきてくれる？',
-  'I got carried away with a triple-cheese order and used my last block!':
-    'トリプルチーズの注文で張り切りすぎて、最後のチーズを使い切っちゃった！',
-  'Think you could fetch a fresh wheel from {to}?':
-    '{to}から新しいホイールを取ってきてくれない？',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    'これぞ堂々たるチーズホイール。次のバスケットはおごりだ！',
   'Order up! You just saved the desert from dry potatoes.':
     'お待ち！砂漠をパサパサのポテトから救ってくれたね。',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    '助かった！チーズソースが復活して、グツグツいい音してる。',
   'Cheese fries': 'チーズフライ',
   'VIP order for {to} - extra crispy, maximum melt.':
     '{to}のVIP注文だ。超カリカリ、チーズとろとろ。',
@@ -383,22 +351,6 @@ export default {
     'ゆっくりでいいの。月は逃げないから。',
   'All good! Pop by whenever you pass through.':
     '大丈夫！通りかかったらいつでも寄ってね。',
-  'Glass jars': 'ガラス瓶',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    '今夜の月光は最高のヴィンテージになるのに、瓶が切れちゃった！',
-  'Could you grab a crate of glass bottles from {to}?':
-    '{to}からガラス瓶を一箱取ってきてくれない？',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    'レイがうっかり私の最後のメイソンジャーでアイスコーヒーを作っちゃったの。',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    '{to}に新しい瓶が一箱用意してあるの。取ってきてくれる？',
-  'A new lunar cycle is starting!': '新しい月のサイクルが始まるわ！',
-  'Could you bring back a batch of glass jars from {to}?':
-    '{to}からガラス瓶をひと揃い持って帰ってきてくれない？',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    'ほら、カチンって鳴った、Aシャープよ！月もきっと気に入るわ。',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    'ぴかぴか！並べて、あとは星にお任せね。',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     '本当にありがとう！そうそう、レイが無線でよろしくって。',
   Moonwater: '月の水',
@@ -437,21 +389,6 @@ export default {
   "That's cool. The cookies will keep.": 'いいのよ。クッキーは日持ちするから。',
   "All good. I've got a protein to stare at anyway.":
     '大丈夫。どのみちタンパク質とにらめっこしてるから。',
-  'Lab supplies': '実験用品',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    '緩衝液が切れちゃった。あれがないとタンパク質がすごく不機嫌になるの。',
-  'Could you pick up a bottle from {to}?': '{to}で一本受け取ってきてくれない？',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    '実験が順調すぎてピペットを使い切っちゃった！よくあること。',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    '{to}に私の名前が書いてある実験用品の箱があるの。持って帰ってきてくれる？',
-  'I ran out of reagents mid-experiment. Oops.':
-    '実験の途中で試薬が切れちゃった。おっと。',
-  'Could you grab a box from {to}?': '{to}から一箱取ってきてくれない？',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    'わあ、新しい試薬！下がってて、これから高果糖なサイエンスの時間よ！',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    '命の恩人！タンパク質がちっちゃな折り紙チャンピオンみたいに折りたたまれてる。',
   "Perfect, that's exactly what I needed. Science thanks you!":
     '完璧、まさにこれが欲しかったの。サイエンスからありがとう！',
   Cookies: 'クッキー',
@@ -550,18 +487,6 @@ export default {
   'All good! The books will wait for you.':
     '大丈夫！本はあなたを待ってるから。',
   'Library books': '図書館の本',
-  'The library at {to} just called. The books I put on hold are in!':
-    '{to}の図書館から電話があったの。予約してた本が届いたって！',
-  'Could you go pick them up for me?': '代わりに受け取ってきてくれない？',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    'シリーズの1巻を読み終えて、今すぐ2巻が読みたいの。{to}の図書館にあるのよ。',
-  'Would you fly over and get it?': '飛んで取ってきてくれる？',
-  'I ordered a few books through the library at {to}.':
-    '{to}の図書館で何冊か取り寄せたの。',
-  'Could you fly over and bring them back to me?':
-    '飛んで持って帰ってきてくれない？',
-  'They came! I know what I am doing for the rest of the day.':
-    '届いた！今日の残りの予定が決まったわ。',
   'Thank you! Nobody will see me until I finish this one.':
     'ありがとう！これを読み終えるまで、誰にも会わないから。',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -617,23 +542,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     '気にしないで！ここで風とラリーしてるわ。',
   'Tennis balls': 'テニスボール',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    '大変！コヨーテが最後のテニスボールの缶を持っていっちゃった。',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    '{to}に新しい缶があるの。あのコヨーテがリーグを作る前に取ってきてくれない？',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    '同じボールを1週間打ってたら、ボールが目を回し始めちゃった。',
-  'Could you fly to {to} and bring me a new can?':
-    '{to}まで飛んで、新しい缶を持ってきてくれない？',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    '私のサーブが強すぎて、ボールの半分が隣の郡まで飛んでいっちゃった。',
-  'Mind grabbing a can from {to}?': '{to}で一缶取ってきてくれる？',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     'ふわふわで新品！このプシュッて音を聞いて。最高。',
   "You're a legend! I'm dedicating my next ace to you.":
     'あなたは伝説ね！次のエースはあなたに捧げるわ。',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    '新品でふわふわで、よくはずむ！勝手にサーブしてくれそう。これで{done}ね！',
   'Knitted hats': 'ニット帽',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     '一気に帽子を12個編んじゃった。全部ポンポン付き。全部ばかでかい。',
@@ -671,22 +583,8 @@ export default {
     '気にしないで。しばらく毛糸に絡まってるわ。',
   'All good! The yarn and I will be right here.':
     '大丈夫！毛糸と私はずっとここにいるから。',
-  Yarn: '毛糸',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    '毛糸が切れたの。こんなこと一度もなかったし、二度と口にしないわ。',
-  '{to} has a basket for me. Could you bring it back?':
-    '{to}に私のぶんのかごがあるの。持って帰ってきてくれない？',
-  "I'm halfway through a sweater for a very large llama.":
-    'すごく大きなリャマのためにセーターを編んでて、今半分なの。',
-  'Could you fly to {to} and bring back more yarn?':
-    '{to}まで飛んで、毛糸をもっと持ってきてくれない？',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    '{to}の羊が毛刈りしたばかりで、羊毛が余ってるんだって。',
-  'Could you go pick it up?': '受け取りに行ってくれない？',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     'ふわっふわ！すっごくふわふわ！ありがとう、ありがとう、ありがとう。',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    'リャマはとっても暖かくなるわ。暖かすぎるかも。でも価値はある！',
   "Now I can finish the sleeve. That's {done} for me!":
     'これで袖が編める。これで{done}ね！',
   'Tennis racquets': 'テニスラケット',

@@ -6,7 +6,7 @@
  * airports, and everyone has a talking face of their own in faces.js) and
  * the job rules (jobs-logic.js): someone offers a job when you land at their
  * airport with nothing on, turning it down leaves nothing on,
- * a round trip goes there and back, a one-way job ends where it sends you,
+ * one-way jobs end where they send you, sightseeing jobs pass a landmark,
  * only the destination moves a job on, the person you've helped least asks
  * first, dropping a job cancels it, saved progress is checked before it's
  * used, a retrieval job goes out to a package and back, and a visit to an airport greets you once and ends when you leave.
@@ -116,10 +116,10 @@ const TEST_PEOPLE = [
     jobs: [
       {
         id: 'fetch',
-        kind: 'round trip',
+        kind: 'one way',
         to: ['Lagoon Field', 'Mesa Field'],
         cargo: 'Mail',
-        offer: ['Fetch the mail from {to}?'],
+        offer: ['Fly the mail over to {to}?'],
         thanks: ['Thanks! {done} now.'],
       },
     ],
@@ -285,17 +285,13 @@ for (let seed = 1; seed <= 50; seed++) {
     const yes = accept(p, offer, r, TEST_PEOPLE);
     p = yes.progress;
     if (destination(p, TEST_PEOPLE) !== offer.to) ok = false;
-    const legs = person.jobs[0].kind === 'round trip' ? 2 : 1;
-    for (let leg = 0; leg < legs && ok; leg++) {
-      const target = destination(p, TEST_PEOPLE);
-      for (const a of AIRPORTS.filter((a) => a !== target)) {
-        if (land(p, a, r, TEST_PEOPLE).progress !== p) ok = false;
-      }
-      const result = land(p, target, r, TEST_PEOPLE);
-      if (unfilled(result.dialog) || result.offer || !result.toast) ok = false;
-      p = result.progress;
-      if (leg < legs - 1 && cargoLabel(p, TEST_PEOPLE) !== 'Mail') ok = false;
+    const target = destination(p, TEST_PEOPLE);
+    for (const a of AIRPORTS.filter((a) => a !== target)) {
+      if (land(p, a, r, TEST_PEOPLE).progress !== p) ok = false;
     }
+    const result = land(p, target, r, TEST_PEOPLE);
+    if (unfilled(result.dialog) || result.offer || !result.toast) ok = false;
+    p = result.progress;
     if (p.job !== null || unfilled(yes.dialog)) ok = false;
   }
   const total = doneFor(p, 'Ann') + doneFor(p, 'Bo');

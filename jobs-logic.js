@@ -1,8 +1,7 @@
 // --- JOBS: LOGIC ---
 // The rules for the jobs people offer (people.js has the people, jobs.js
 // plays it). Land at an airport with no job on and someone there offers one,
-// which you take or turn down. A round trip sends you to an airport to pick
-// something up and back to them; a one-way job ends when you land where it
+// which you take or turn down. A one-way job ends when you land where it
 // sends you. A sightseeing job sends you past a landmark (a sight) and back
 // to them: flying (or driving) within its pass zone counts, no landing.
 // A retrieval job sends you out to a package lying somewhere off the
@@ -16,7 +15,7 @@ import {PEOPLE} from './people.js';
 import {t} from './i18n.js';
 import {DIRECTIONS, directionOf as directionTo} from './finds-logic.js';
 
-export const KINDS = ['round trip', 'one way', 'sightseeing', 'retrieval'];
+export const KINDS = ['one way', 'sightseeing', 'retrieval'];
 
 // Where a retrieval job's package can lie (people.js `where`): any of these
 export const WHERE = ['land', 'water'];
@@ -114,7 +113,7 @@ export function cargoLabel(progress, people = PEOPLE) {
   const job = progress.job;
   if (!job) return null;
   const spec = jobOf(personNamed(job.person, people), job.id);
-  const fetch = spec?.kind === 'round trip' || spec?.kind === 'retrieval';
+  const fetch = spec?.kind === 'retrieval';
   if (fetch && job.step !== 'back') return null;
   // (a sightseeing job's cargo rides along both ways)
   return spec?.cargo || null;
@@ -269,23 +268,6 @@ export function land(
   const {job} = progress;
   const person = personNamed(job.person, people);
   const spec = jobOf(person, job.id);
-
-  // Picked up: back to them
-  if (spec.kind === 'round trip' && job.step !== 'back') {
-    return {
-      progress: {...progress, job: {...job, step: 'back'}},
-      person: null,
-      dialog: null,
-      offer: null,
-      outfit: null,
-      toast: {
-        label: t('PICKED UP'),
-        title: spec.cargo
-          ? t(spec.cargo)
-          : t('For {name}', {name: t(person.name)}),
-      },
-    };
-  }
 
   // Done
   const next = {

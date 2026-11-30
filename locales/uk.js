@@ -262,25 +262,10 @@ export default {
     'Не переймайся, друже. Залітай коли завгодно!',
   "All good, buddy. The kettle's always on.":
     'Усе гаразд, друже. Чайник у мене завжди гарячий.',
-  'Green beans': 'Зелені кавові зерна',
   'Lagoon Field': 'Лагунне Поле',
   'Mesa Field': 'Поле Меса',
   'Dune Field': 'Дюнне Поле',
   'Sagebrush Field': 'Полинове Поле',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    'Коричневий код тривоги, друже: у нас лишилося останні дванадцять кавових зерен!',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    'Зможеш майнути на аеродром «{to}» і врятувати ящик зелених зерен?',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    'Ростер ідеально розігрітий, а засипати в нього нуль зерен.',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    'На аеродромі «{to}» чекає ящик. Злітаєш забрати його для мене?',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    'Бонні каже, що моя аура «смикана», а отже час обсмажити свіжу партію.',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    'Злітаєш на аеродром «{to}» по ящик зелених кавових зерен?',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    'Ох, глянь як виблискують ці зернятка! Гайда в ростер, малі друзяки!',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     'Свіжий урожай! Відійди на крок, зараз тут пахнутиме просто неймовірно.',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -328,25 +313,8 @@ export default {
     'Нічого страшного! Залітай якось на караоке.',
   "Take your time! The cheddar isn't going anywhere.":
     'Не поспішай! Чеддер нікуди не втече.',
-  Cheese: 'Сир',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    'Бийте на сполох: у нас сирний дефіцит 5-ї категорії.',
-  'Could you grab an emergency wheel from {to}?':
-    'Привезеш рятівну головку сиру з аеродрому «{to}»?',
-  'Cheese fries without cheese are just...fries.':
-    'Сирна картопля фрі без сиру - це просто... картопля.',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    'На аеродромі «{to}» на мене чекає велетенська головка чеддеру. Злітаєш по неї?',
-  'I got carried away with a triple-cheese order and used my last block!':
-    'Я так захопився замовленням із потрійним сиром, що використав останній брусок!',
-  'Think you could fetch a fresh wheel from {to}?':
-    'Зможеш доставити свіжу головку сиру з аеродрому «{to}»?',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    'ОЦЕ так велична головка сиру! Наступний кошик фрі пригощає заклад!',
   'Order up! You just saved the desert from dry potatoes.':
     'Замовлення готове! Завдяки тобі пустелю щойно врятовано від сухої картоплі.',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    'День урятовано! Сирний соус знову в строю і звучить як пісня.',
   'Cheese fries': 'Сирна картопля фрі',
   'VIP order for {to} - extra crispy, maximum melt.':
     'VIP-замовлення для аеродрому «{to}»: екстрахрустка скоринка, максимум розплавленого сиру.',
@@ -389,22 +357,6 @@ export default {
     'Не поспішай. Місяць нікуди не подінеться.',
   'All good! Pop by whenever you pass through.':
     'Усе гаразд! Залітай, коли будеш неподалік.',
-  'Glass jars': 'Скляні банки',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    'Сьогодні вночі місячні промені будуть елітного врожаю, а в мене скінчилися банки!',
-  'Could you grab a crate of glass bottles from {to}?':
-    'Захопиш ящик скляних пляшок з аеродрому «{to}»?',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    'Рей випадково використав мою останню банку під свій холодний колд-брю.',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    'На аеродромі «{to}» готова нова коробка банок. Злітаєш по неї?',
-  'A new lunar cycle is starting!': 'Починається новий місячний цикл!',
-  'Could you bring back a batch of glass jars from {to}?':
-    'Привезеш партію скляних банок з аеродрому «{to}»?',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    'О-о, послухай цей дзвін: чистий ля-дієз! Місяць буде в захваті.',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    'Сяють чистотою! Час виставляти їх надвір, хай зорі роблять свою справу.',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     'Величезне дякую! До речі, Рей передавав тобі привіт по радіо.',
   Moonwater: 'Місячна вода',
@@ -444,22 +396,6 @@ export default {
   "That's cool. The cookies will keep.": 'Усе гаразд. Печиво зачекає.',
   "All good. I've got a protein to stare at anyway.":
     'Нічого страшного. У мене тут якраз білок, за яким треба стежити.',
-  'Lab supplies': 'Лабораторне приладдя',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    'У мене закінчився буферний розчин, а білки без нього стають страшенно вередливими.',
-  'Could you pick up a bottle from {to}?':
-    'Забереш пляшечку з аеродрому «{to}»?',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    'Експеримент іде так успішно, що я використала всі піпетки! Класика.',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    'На аеродромі «{to}» лежить коробка лабораторного приладдя на моє ім’я. Привезеш її?',
-  'I ran out of reagents mid-experiment. Oops.':
-    'Посеред досліду закінчилися реактиви. Ой.',
-  'Could you grab a box from {to}?': 'Привезеш коробку з аеродрому «{to}»?',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    'О-о, свіжі реактиви! Відійди-но, зараз буде солодка велика наука!',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    'Ти мій порятунок! Білки згортаються, мов крихітні чемпіони з оригамі.',
   "Perfect, that's exactly what I needed. Science thanks you!":
     'Ідеально, саме те, що треба. Наука тобі вдячна!',
   Cookies: 'Печиво',
@@ -561,18 +497,6 @@ export default {
   'All good! The books will wait for you.':
     'Усе добре! Книжки на тебе зачекають.',
   'Library books': 'Бібліотечні книжки',
-  'The library at {to} just called. The books I put on hold are in!':
-    'Щойно дзвонили з бібліотеки на аеродромі «{to}». Прийшли книжки, які я замовляла!',
-  'Could you go pick them up for me?': 'Злітаєш забрати їх для мене?',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    'Я дочитала першу частину серії, і мені негайно потрібна друга. Вона є в бібліотеці на аеродромі «{to}».',
-  'Would you fly over and get it?': 'Злітаєш привезти її?',
-  'I ordered a few books through the library at {to}.':
-    'Я замовила кілька книжок через бібліотеку на аеродромі «{to}».',
-  'Could you fly over and bring them back to me?':
-    'Зможеш злітати туди й привезти їх мені?',
-  'They came! I know what I am doing for the rest of the day.':
-    'Вони приїхали! Тепер я знаю, чим займатимуся до кінця дня.',
   'Thank you! Nobody will see me until I finish this one.':
     'Дякую! Мене ніхто не побачить, доки не дочитаю цю.',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -629,23 +553,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     'Не переймайся! Пограю тут поки з вітром.',
   'Tennis balls': 'Тенісні м’ячі',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    'Катастрофа! Койот поцупив мою останню тубу тенісних м’ячів.',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    'На аеродромі «{to}» для мене є нова туба. Привезеш її, поки койот не відкрив власну лігу?',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    'Я цілий тиждень відбиваю той самий м’яч, у нього вже голова паморочиться.',
-  'Could you fly to {to} and bring me a new can?':
-    'Злітаєш на аеродром «{to}» по нову тубу м’ячів?',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    'У мене така потужна подача, що половина м’ячів полетіла в сусідній район.',
-  'Mind grabbing a can from {to}?': 'Захопиш для мене тубу з аеродрому «{to}»?',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     'Пухнасті й новенькі! Послухай цей хлопок кришки. Краса.',
   "You're a legend! I'm dedicating my next ace to you.":
     'Ти легенда! Наступний ейс присвячую тобі.',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    'Нові, пухнасті й стрибучі! Майже самі подаються! Для мене це вже {done}.',
   'Knitted hats': 'В’язані шапки',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     'Я зв’язала дванадцять шапок за один присід. Усі з помпонами. Усі велетенські.',
@@ -684,22 +595,8 @@ export default {
     'Не переймайся. Я просто трохи заплутаюся в нитках.',
   'All good! The yarn and I will be right here.':
     'Усе гаразд! Ми з пряжею чекатимемо тут.',
-  Yarn: 'Пряжа',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    'У мене закінчилася пряжа, чого ніколи в житті не бувало, і більше ми про це ні слова.',
-  '{to} has a basket for me. Could you bring it back?':
-    'На аеродромі «{to}» для мене є кошик пряжі. Привезеш його?',
-  "I'm halfway through a sweater for a very large llama.":
-    'Я на півдорозі до светра для дуже великої лами.',
-  'Could you fly to {to} and bring back more yarn?':
-    'Злітаєш на аеродром «{to}» і привезеш іще пряжі?',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    'Овечка на аеродромі «{to}» щойно зробила модну стрижку й має зайву вовну.',
-  'Could you go pick it up?': 'Злітаєш забрати її?',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     'Яка м’якенька! Стільки ніжності! Дякую, дякую, дякую.',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    'Ламі буде так тепло. Може, навіть занадто. Воно того варте!',
   "Now I can finish the sleeve. That's {done} for me!":
     'Тепер дов’яжу рукав! Для мене це вже {done}.',
   'Tennis racquets': 'Тенісні ракетки',

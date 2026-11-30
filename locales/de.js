@@ -264,25 +264,10 @@ export default {
     'Kein Problem, Kumpel. Komm jederzeit vorbei!',
   "All good, buddy. The kettle's always on.":
     'Alles gut, Kumpel. Der Kessel ist immer an.',
-  'Green beans': 'Grüne Bohnen',
   'Lagoon Field': 'Lagunenfeld',
   'Mesa Field': 'Mesafeld',
   'Dune Field': 'Dünenfeld',
   'Sagebrush Field': 'Salbeifeld',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    'Alarmstufe Braun, Kumpel: Wir haben nur noch zwölf Kaffeebohnen!',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    'Könntest du schnell nach {to} düsen und eine Kiste grüne Bohnen retten?',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    'Der Röster ist perfekt vorgeheizt, und ich hab null Bohnen für ihn.',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    'In {to} wartet eine Kiste. Holst du sie mir?',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    'Bonnie sagt, meine Aura ist „zappelig“, also muss ich eine neue Ladung rösten.',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    'Könntest du nach {to} fliegen und eine Kiste grüne Bohnen holen?',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    'Oh, schau dir diesen Glanz an! Ab in den Röster, ihr kleinen Freunde!',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     'Frische Ernte! Tritt zurück, gleich riecht es hier unglaublich.',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -331,25 +316,8 @@ export default {
     'Kein Problem! Komm mal zum Karaoke vorbei.',
   "Take your time! The cheddar isn't going anywhere.":
     'Lass dir Zeit! Der Cheddar läuft nicht weg.',
-  Cheese: 'Käse',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    'Alarm: Wir haben einen Käsenotstand der Kategorie 5.',
-  'Could you grab an emergency wheel from {to}?':
-    'Könntest du einen Notfall-Laib aus {to} holen?',
-  'Cheese fries without cheese are just...fries.':
-    'Käse-Pommes ohne Käse sind einfach nur... Pommes.',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    'In {to} wartet ein riesiger Cheddar-Laib auf mich. Fliegst du hin und holst ihn?',
-  'I got carried away with a triple-cheese order and used my last block!':
-    'Ich hab mich bei einer Dreifach-Käse-Bestellung hinreißen lassen und meinen letzten Block verbraucht!',
-  'Think you could fetch a fresh wheel from {to}?':
-    'Meinst du, du kannst einen frischen Laib aus {to} holen?',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    'DAS ist ein majestätischer Käselaib. Der nächste Korb geht aufs Haus!',
   'Order up! You just saved the desert from dry potatoes.':
     'Bestellung fertig! Du hast die Wüste vor trockenen Kartoffeln bewahrt.',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    'Tag gerettet! Die Käsesoße ist zurück und klingt herrlich.',
   'Cheese fries': 'Käse-Pommes',
   'VIP order for {to} - extra crispy, maximum melt.':
     'VIP-Bestellung für {to}: extra knusprig, maximal geschmolzen.',
@@ -391,22 +359,6 @@ export default {
     'Lass dir Zeit. Der Mond läuft nicht weg.',
   'All good! Pop by whenever you pass through.':
     'Alles gut! Schau vorbei, wann immer du hier durchkommst.',
-  'Glass jars': 'Einmachgläser',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    'Die Mondstrahlen heute Nacht werden ein Spitzenjahrgang, und ich hab keine Gläser mehr!',
-  'Could you grab a crate of glass bottles from {to}?':
-    'Könntest du eine Kiste Glasflaschen aus {to} holen?',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    'Ray hat aus Versehen mein letztes Einmachglas für Cold Brew benutzt.',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    'In {to} steht eine frische Kiste Gläser bereit. Fliegst du hin und holst sie?',
-  'A new lunar cycle is starting!': 'Ein neuer Mondzyklus beginnt!',
-  'Could you bring back a batch of glass jars from {to}?':
-    'Könntest du eine Ladung Gläser aus {to} mitbringen?',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    'Oh, hör mal, wie sie klirren: Das ist ein Ais! Der Mond wird sie lieben.',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    'Blitzsauber! Zeit, sie rauszustellen und die Sterne machen zu lassen.',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     'Vielen Dank! Ray hat übrigens per Funk Hallo gesagt.',
   Moonwater: 'Mondwasser',
@@ -445,22 +397,6 @@ export default {
   "That's cool. The cookies will keep.": 'Kein Ding. Die Kekse halten sich.',
   "All good. I've got a protein to stare at anyway.":
     'Alles gut. Ich hab sowieso ein Protein zum Anstarren.',
-  'Lab supplies': 'Laborbedarf',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    'Mir ist die Pufferlösung ausgegangen, und Proteine werden ohne sie superschlecht gelaunt.',
-  'Could you pick up a bottle from {to}?':
-    'Könntest du eine Flasche aus {to} holen?',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    'Mein Experiment läuft so gut, dass ich alle Pipetten verbraucht habe! Typisch.',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    'In {to} wartet eine Kiste Laborbedarf mit meinem Namen drauf. Bringst du sie mir?',
-  'I ran out of reagents mid-experiment. Oops.':
-    'Mir sind mitten im Experiment die Reagenzien ausgegangen. Hoppla.',
-  'Could you grab a box from {to}?': 'Könntest du eine Kiste aus {to} holen?',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    "Oh, frische Reagenzien! Tritt zurück, jetzt gibt's Wissenschaft mit Zuckerschock!",
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    'Du bist meine Rettung! Die Proteine falten sich wie kleine Origami-Meister.',
   "Perfect, that's exactly what I needed. Science thanks you!":
     'Perfekt, genau das hab ich gebraucht. Die Wissenschaft dankt dir!',
   Cookies: 'Kekse',
@@ -560,18 +496,6 @@ export default {
   'All good! The books will wait for you.':
     'Alles gut! Die Bücher warten auf dich.',
   'Library books': 'Bücher aus der Bibliothek',
-  'The library at {to} just called. The books I put on hold are in!':
-    'Die Bibliothek in {to} hat gerade angerufen. Meine vorgemerkten Bücher sind da!',
-  'Could you go pick them up for me?': 'Könntest du sie für mich abholen?',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    'Ich hab den ersten Band einer Reihe durch und brauche den zweiten sofort. Die Bibliothek in {to} hat ihn.',
-  'Would you fly over and get it?': 'Fliegst du hin und holst ihn?',
-  'I ordered a few books through the library at {to}.':
-    'Ich hab ein paar Bücher über die Bibliothek in {to} bestellt.',
-  'Could you fly over and bring them back to me?':
-    'Könntest du hinfliegen und sie mir bringen?',
-  'They came! I know what I am doing for the rest of the day.':
-    'Sie sind da! Ich weiß, was ich den Rest des Tages mache.',
   'Thank you! Nobody will see me until I finish this one.':
     'Danke! Niemand sieht mich, bis ich dieses hier durch habe.',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -629,23 +553,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     'Kein Problem! Ich bleib hier und spiele Ballwechsel mit dem Wind.',
   'Tennis balls': 'Tennisbälle',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    'Katastrophe! Ein Kojote ist mit meiner letzten Dose Tennisbälle abgehauen.',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    'In {to} wartet eine frische Dose auf mich. Holst du sie, bevor er eine Liga gründet?',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    'Ich spiele seit einer Woche mit demselben Ball, und ihm wird langsam schwindlig.',
-  'Could you fly to {to} and bring me a new can?':
-    'Könntest du nach {to} fliegen und mir eine neue Dose bringen?',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    'Mein Aufschlag ist so stark, dass die Hälfte meiner Bälle im Nachbarlandkreis gelandet ist.',
-  'Mind grabbing a can from {to}?': 'Holst du eine Dose aus {to}?',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     'Flauschig und frisch! Hör dir dieses Ploppen an. Wunderschön.',
   "You're a legend! I'm dedicating my next ace to you.":
     'Du bist eine Legende! Mein nächstes Ass widme ich dir.',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    'Frisch, flauschig und sprunghaft! Die schlagen fast von selbst auf. Das sind {done} für mich!',
   'Knitted hats': 'Strickmützen',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     'Ich hab zwölf Mützen in einem Rutsch gestrickt. Alle haben Bommel. Alle sind riesig.',
@@ -686,22 +597,8 @@ export default {
     'Kein Problem. Ich wickle mich einfach eine Weile in Wolle ein.',
   'All good! The yarn and I will be right here.':
     'Alles gut! Die Wolle und ich sind genau hier.',
-  Yarn: 'Wolle',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    'Mir ist die Wolle ausgegangen, was noch nie passiert ist, und ich werde nie wieder davon sprechen.',
-  '{to} has a basket for me. Could you bring it back?':
-    'In {to} wartet ein Korb auf mich. Könntest du ihn holen?',
-  "I'm halfway through a sweater for a very large llama.":
-    'Ich bin halb fertig mit einem Pullover für ein sehr großes Lama.',
-  'Could you fly to {to} and bring back more yarn?':
-    'Könntest du nach {to} fliegen und mehr Wolle holen?',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    'Ein Schaf in {to} hatte gerade einen frischen Haarschnitt und hat Wolle übrig.',
-  'Could you go pick it up?': 'Könntest du sie abholen?',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     'Knautschig! So viel Knautsch! Danke, danke, danke.',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    'Das Lama wird so warm sein. Vielleicht zu warm. Das ist es wert!',
   "Now I can finish the sleeve. That's {done} for me!":
     'Jetzt kann ich den Ärmel fertig machen. Das sind {done} für mich!',
   'Tennis racquets': 'Tennisschläger',

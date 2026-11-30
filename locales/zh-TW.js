@@ -247,25 +247,10 @@ export default {
     '不急，老弟！我就待在這兒，深情地凝視我的意式咖啡機。',
   'No worries, bud. Come by anytime!': '沒事，老弟。隨時過來坐！',
   "All good, buddy. The kettle's always on.": '沒關係，夥計。水壺一直燒著呢。',
-  'Green beans': '咖啡生豆',
   'Lagoon Field': '瀉湖機場',
   'Mesa Field': '臺地機場',
   'Dune Field': '沙丘機場',
   'Sagebrush Field': '山艾機場',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    '緊急情況，夥計：咱們只剩最後十二顆咖啡豆了！',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    '你能飛一趟{to}，救一箱生豆回來嗎？',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    '烘豆機已經預熱得剛剛好，可裡面一顆豆子都沒有。',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    '{to}有一箱豆子在等著。能幫我去拿回來嗎？',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    '邦妮說我的氣場“太躁了”，意思是我該烘一批新豆子了。',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    '你能飛到{to}，幫我拿一箱生豆嗎？',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    '哇，看看這些豆子的光澤！進烘豆機吧，小傢伙們！',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     '新鮮的一季！往後站，這裡馬上就要香得不得了了。',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -311,25 +296,8 @@ export default {
   'No worries! Come by for karaoke sometime.': '沒事！有空來唱卡拉 OK 吧。',
   "Take your time! The cheddar isn't going anywhere.":
     '慢慢來！切達起司又不會跑。',
-  Cheese: '起司',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    '拉響警報：我們遭遇了五級起司短缺。',
-  'Could you grab an emergency wheel from {to}?':
-    '你能從{to}幫我拿一個應急起司輪嗎？',
-  'Cheese fries without cheese are just...fries.':
-    '沒有起司的起司薯條，就只是……薯條。',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    '{to}給我留了一個巨大的切達起司輪。能飛過去幫我拿嗎？',
-  'I got carried away with a triple-cheese order and used my last block!':
-    '我做三倍起司的單子做嗨了，把最後一塊起司用光了！',
-  'Think you could fetch a fresh wheel from {to}?':
-    '你能去{to}拿一個新的起司輪嗎？',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    '這才叫氣派的起司輪。下一籃我請客！',
   'Order up! You just saved the desert from dry potatoes.':
     '出餐！你剛剛把沙漠從乾巴巴的土豆裡拯救了出來。',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    '得救了！起司醬迴歸戰場，冒泡聲聽起來太美妙了。',
   'Cheese fries': '起司薯條',
   'VIP order for {to} - extra crispy, maximum melt.':
     '{to}的貴賓訂單：超級酥脆，起司拉滿。',
@@ -368,22 +336,6 @@ export default {
     '完全沒關係！隨著微風去任何地方吧。',
   "Take your time. The moon isn't going anywhere.": '慢慢來。月亮又不會跑。',
   'All good! Pop by whenever you pass through.': '沒事！路過的時候隨時來坐坐。',
-  'Glass jars': '玻璃罐',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    '今晚的月光會是頂級年份，可我的罐子用完了！',
-  'Could you grab a crate of glass bottles from {to}?':
-    '你能從{to}幫我拿一箱玻璃瓶嗎？',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    '雷不小心把我最後一個梅森罐拿去裝冰冷萃了。',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    '{to}有一箱新罐子準備好了。能飛過去幫我拿嗎？',
-  'A new lunar cycle is starting!': '新的月相週期要開始了！',
-  'Could you bring back a batch of glass jars from {to}?':
-    '你能從{to}帶一批玻璃罐回來嗎？',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    '哦，聽聽它們叮噹響，是升 A 音！月亮一定會喜歡的。',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    '亮晶晶的！該把它們擺出來，讓星星施展魔法了。',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     '太謝謝你了！對了，雷發來一條無線電訊息跟你問好。',
   Moonwater: '月光水',
@@ -422,21 +374,6 @@ export default {
   "That's cool. The cookies will keep.": '沒事。餅乾放得住。',
   "All good. I've got a protein to stare at anyway.":
     '沒關係。反正我還有個蛋白質要盯著。',
-  'Lab supplies': '實驗用品',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    '我的緩衝液用完了，蛋白質沒有它會超級暴躁。',
-  'Could you pick up a bottle from {to}?': '你能從{to}幫我取一瓶嗎？',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    '我的實驗太順利了，把移液管全用光了！老樣子。',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    '{to}有一箱寫著我名字的實驗用品。能幫我帶回來嗎？',
-  'I ran out of reagents mid-experiment. Oops.':
-    '實驗做到一半試劑用完了。哎呀。',
-  'Could you grab a box from {to}?': '你能從{to}幫我拿一箱嗎？',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    '哇，新鮮的試劑！往後站，我要開始搞高果糖科學了！',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    '你是我的救星！蛋白質們摺疊得像一群小小的摺紙冠軍。',
   "Perfect, that's exactly what I needed. Science thanks you!":
     '太完美了，這正是我需要的。科學感謝你！',
   Cookies: '餅乾',
@@ -523,17 +460,6 @@ export default {
     '沒關係。我再看一章。好吧，可能三章。',
   'All good! The books will wait for you.': '沒事！書會等你的。',
   'Library books': '圖書館的書',
-  'The library at {to} just called. The books I put on hold are in!':
-    '{to}的圖書館剛來電話，我預約的書到了！',
-  'Could you go pick them up for me?': '你能幫我去取一下嗎？',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    '一套系列書我看完了第一本，現在就想看第二本。{to}的圖書館有。',
-  'Would you fly over and get it?': '你能飛過去幫我拿嗎？',
-  'I ordered a few books through the library at {to}.':
-    '我透過{to}的圖書館訂了幾本書。',
-  'Could you fly over and bring them back to me?': '你能飛過去幫我帶回來嗎？',
-  'They came! I know what I am doing for the rest of the day.':
-    '書到了！我知道今天剩下的時間要幹什麼了。',
   'Thank you! Nobody will see me until I finish this one.':
     '謝謝你！看完這本之前，誰都別想見到我。',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -589,23 +515,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     '沒事！我就在這兒跟風對打。',
   'Tennis balls': '網球',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    '大事不好！一隻郊狼叼走了我最後一罐網球。',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    '{to}給我留了一罐新的。能趁那隻郊狼組建聯賽之前幫我去拿嗎？',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    '同一個球我已經打了一個星期，它都開始頭暈了。',
-  'Could you fly to {to} and bring me a new can?':
-    '你能飛到{to}幫我帶一罐新的回來嗎？',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    '我的發球太猛了，一半網球都落到隔壁縣去了。',
-  'Mind grabbing a can from {to}?': '能從{to}幫我拿一罐嗎？',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     '毛茸茸又新鮮！聽聽開罐那一聲“噗”。太美了。',
   "You're a legend! I'm dedicating my next ace to you.":
     '你是傳奇！我下一個 ACE 球就獻給你。',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    '新鮮、毛茸茸、彈力十足！簡直會自己發球。你已經幫我跑了 {done}了！',
   'Knitted hats': '毛線帽',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     '我一口氣織了十二頂帽子。每頂都有絨球。每頂都巨大無比。',
@@ -642,22 +555,8 @@ export default {
     '沒事。我就先把自己纏在毛線裡一會兒。',
   'All good! The yarn and I will be right here.':
     '沒關係！毛線和我都會在這兒等你。',
-  Yarn: '毛線',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    '我的毛線用完了，這種事從來沒發生過，以後我也絕口不提。',
-  '{to} has a basket for me. Could you bring it back?':
-    '{to}給我留了一籃。你能幫我帶回來嗎？',
-  "I'm halfway through a sweater for a very large llama.":
-    '我正在給一隻超大的羊駝織毛衣，織到一半了。',
-  'Could you fly to {to} and bring back more yarn?':
-    '你能飛到{to}帶更多毛線回來嗎？',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    '{to}有隻綿羊剛剪了毛，有多餘的羊毛。',
-  'Could you go pick it up?': '你能去幫我取一下嗎？',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     '軟乎乎！太軟乎了！謝謝你，謝謝你，謝謝你。',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    '羊駝會很暖和的。可能太暖和了。值了！',
   "Now I can finish the sleeve. That's {done} for me!":
     '現在我能把袖子織完了。你已經幫我跑了 {done}了！',
   'Tennis racquets': '網球拍',

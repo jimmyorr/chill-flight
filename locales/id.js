@@ -264,25 +264,10 @@ export default {
     'Tidak masalah, kawan. Mampir kapan saja!',
   "All good, buddy. The kettle's always on.":
     'Aman saja, kawan. Tekonya selalu menyala.',
-  'Green beans': 'Biji kopi hijau',
   'Lagoon Field': 'Lapangan Laguna',
   'Mesa Field': 'Lapangan Mesa',
   'Dune Field': 'Lapangan Gumuk Pasir',
   'Sagebrush Field': 'Lapangan Semak Sage',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    'Darurat Cokelat, kawan - biji kopi kita tinggal dua belas butir terakhir!',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    'Bisa meluncur ke {to} dan selamatkan satu peti biji kopi hijau?',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    'Mesin sangraiku sudah dipanaskan dengan sempurna tapi tidak ada satu pun biji kopi untuk dimasukkan.',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    'Ada satu peti menunggu di {to}. Mau terbang mengambilnya untukku?',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    'Bonnie bilang auraku "gelisah", artinya aku harus menyangrai kloter baru.',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    'Bisa terbang ke {to} dan ambilkan satu peti biji kopi hijau?',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    'Wah, lihat kilau biji kopi ini! Masuklah ke mesin sangrai, kawan-kawan kecilku!',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     'Panen segar! Mundur sedikit, sebentar lagi tempat ini akan harum luar biasa.',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -331,25 +316,8 @@ export default {
     'Tidak masalah! Mampir untuk karaoke kapan-kapan.',
   "Take your time! The cheddar isn't going anywhere.":
     'Santai saja! Keju cheddar-nya tidak akan lari ke mana-mana.',
-  Cheese: 'Keju',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    'Bunyikan alarm: kita mengalami Darurat Kekurangan Keju Kategori 5.',
-  'Could you grab an emergency wheel from {to}?':
-    'Bisa ambilkan satu roda keju darurat dari {to}?',
-  'Cheese fries without cheese are just...fries.':
-    'Kentang goreng keju tanpa keju itu cuma... kentang goreng.',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    'Di {to} ada roda keju cheddar raksasa untukku. Mau terbang ke sana dan mengambilnya?',
-  'I got carried away with a triple-cheese order and used my last block!':
-    'Aku terlalu bersemangat membuat pesanan keju tiga lapis dan menghabiskan balok keju terakhirku!',
-  'Think you could fetch a fresh wheel from {to}?':
-    'Kira-kira kamu bisa ambilkan roda keju baru dari {to}?',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    'Nah, ITU baru roda keju yang megah. Keranjang berikutnya gratis untukmu!',
   'Order up! You just saved the desert from dry potatoes.':
     'Pesanan siap! Kamu baru saja menyelamatkan gurun dari kentang kering.',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    'Penyelamat hari ini! Saus kejunya kembali beraksi dan terdengar luar biasa.',
   'Cheese fries': 'Kentang goreng keju',
   'VIP order for {to} - extra crispy, maximum melt.':
     'Pesanan VIP untuk {to} - ekstra renyah, lelehan maksimal.',
@@ -391,22 +359,6 @@ export default {
     'Santai saja. Rembulan tidak akan pergi ke mana-mana.',
   'All good! Pop by whenever you pass through.':
     'Aman saja! Mampirlah kapan pun kamu lewat.',
-  'Glass jars': 'Stoples kaca',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    'Sinar rembulan malam ini bakal berkualitas tinggi, dan aku kehabisan stoples!',
-  'Could you grab a crate of glass bottles from {to}?':
-    'Bisa ambilkan satu peti botol kaca dari {to}?',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    'Ray tidak sengaja memakai stoples terakhirku untuk es kopi cold brew.',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    'Di {to} ada sekotak stoples baru yang siap diambil. Mau terbang ke sana dan mengambilnya?',
-  'A new lunar cycle is starting!': 'Siklus bulan baru segera dimulai!',
-  'Could you bring back a batch of glass jars from {to}?':
-    'Bisa bawakan satu kloter stoples kaca dari {to}?',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    'Wah, dengarkan dentingannya - itu nada A-kres! Rembulan pasti suka ini.',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    'Bersih berkilau! Saatnya menaruhnya di luar dan biarkan bintang-bintang bekerja.',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     'Terima kasih banyak! Ngomong-ngomong, Ray mengirim sinyal radio untuk menyapamu.',
   Moonwater: 'Air rembulan',
@@ -445,21 +397,6 @@ export default {
   "That's cool. The cookies will keep.": 'Tidak apa-apa. Kuenya masih awet.',
   "All good. I've got a protein to stare at anyway.":
     'Aman saja. Lagipula masih ada protein yang harus kupelototi.',
-  'Lab supplies': 'Perlengkapan lab',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    'Aku kehabisan larutan penyangga, dan protein jadi sangat rewel tanpanya.',
-  'Could you pick up a bottle from {to}?': 'Bisa ambilkan sebotol dari {to}?',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    'Eksperimenku berjalan lancar sekali sampai aku menghabiskan semua pipetku! Klasik.',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    'Di {to} ada sekotak perlengkapan lab dengan namaku di atasnya. Mau membawakannya ke sini?',
-  'I ran out of reagents mid-experiment. Oops.':
-    'Aku kehabisan reagen di tengah eksperimen. Ups.',
-  'Could you grab a box from {to}?': 'Bisa ambilkan satu kotak dari {to}?',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    'Wah, reagen segar! Mundur sedikit, aku akan melakukan sains berenergi manis!',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    'Kamu penyelamat! Proteinnya melipat rapi seperti juara origami mungil.',
   "Perfect, that's exactly what I needed. Science thanks you!":
     'Sempurna, persis seperti yang kubutuhkan. Dunia sains berterima kasih padamu!',
   Cookies: 'Kue kering',
@@ -561,19 +498,6 @@ export default {
   'All good! The books will wait for you.':
     'Aman saja! Buku-bukunya akan menunggumu.',
   'Library books': 'Buku perpustakaan',
-  'The library at {to} just called. The books I put on hold are in!':
-    'Perpustakaan di {to} baru saja menelepon. Buku-buku yang kupesan sudah tersedia!',
-  'Could you go pick them up for me?': 'Bisa pergi mengambilkannya untukku?',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    'Aku baru selesai membaca buku pertama dari sebuah seri dan butuh buku keduanya sekarang juga. Perpustakaan di {to} memilikinya.',
-  'Would you fly over and get it?':
-    'Maukah kamu terbang ke sana dan mengambilnya?',
-  'I ordered a few books through the library at {to}.':
-    'Aku memesan beberapa buku melalui perpustakaan di {to}.',
-  'Could you fly over and bring them back to me?':
-    'Bisa terbang ke sana dan membawakannya untukku?',
-  'They came! I know what I am doing for the rest of the day.':
-    'Bukunya datang! Aku tahu apa yang akan kulakukan sepanjang sisa hari ini.',
   'Thank you! Nobody will see me until I finish this one.':
     'Terima kasih! Tidak akan ada yang melihatku keluar sampai aku menamatkan buku ini.',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -631,23 +555,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     'Santai saja! Aku akan di sini bermain reli dengan angin.',
   'Tennis balls': 'Bola tenis',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    'Bencana! Seekor koyote membawa kabur kaleng bola tenis terakhirku.',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    'Di {to} ada kaleng baru untukku. Bisa ambilkan sebelum koyote itu membuat liga tenis sendiri?',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    'Aku sudah memukul bola yang sama selama seminggu dan bolanya mulai pusing.',
-  'Could you fly to {to} and bring me a new can?':
-    'Bisa terbang ke {to} dan bawakan aku kaleng baru?',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    'Servisku terlalu kuat sampai separuh bola tenisku mendarat di wilayah sebelah.',
-  'Mind grabbing a can from {to}?': 'Mau mengambilkan sekaleng dari {to}?',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     'Berbulu halus dan baru! Dengarkan suara desis tutup kalengnya. Indah sekali.',
   "You're a legend! I'm dedicating my next ace to you.":
     'Kamu legenda! Servis ace berikutnya kupersembahkan untukmu.',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    'Baru, halus, dan memantul! Praktis bisa servis sendiri. Itu sudah {done} untukku!',
   'Knitted hats': 'Topi rajut',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     'Aku merajut dua belas topi dalam sekali duduk. Semuanya pakai pom-pom. Semuanya berukuran raksasa.',
@@ -686,22 +597,8 @@ export default {
     'Santai saja. Aku akan melilit diriku dengan benang sebentar.',
   'All good! The yarn and I will be right here.':
     'Aman saja! Aku dan benangku akan tetap di sini.',
-  Yarn: 'Benang rajut',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    'Aku kehabisan benang rajut, hal yang belum pernah terjadi sebelumnya, dan aku tidak akan pernah membahasnya lagi.',
-  '{to} has a basket for me. Could you bring it back?':
-    'Ada satu keranjang untukku di {to}. Bisa bawakan ke sini?',
-  "I'm halfway through a sweater for a very large llama.":
-    'Aku baru menyelesaikan separuh sweter untuk seekor llama yang sangat besar.',
-  'Could you fly to {to} and bring back more yarn?':
-    'Bisa terbang ke {to} dan bawakan lebih banyak benang rajut?',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    'Seekor domba di {to} baru saja dicukur bulunya dan punya wol berlebih.',
-  'Could you go pick it up?': 'Bisa pergi mengambilnya?',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     'Empuk sekali! Sangat empuk! Terima kasih, terima kasih, terima kasih.',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    'Llama itu pasti akan hangat sekali. Mungkin terlalu hangat. Tidak sia-sia!',
   "Now I can finish the sleeve. That's {done} for me!":
     'Sekarang aku bisa menyelesaikan bagian lengannya. Itu sudah {done} untukku!',
   'Tennis racquets': 'Raket tenis',

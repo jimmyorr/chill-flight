@@ -262,25 +262,10 @@ export default {
     'Sorun değil dostum. İstediğin zaman uğra!',
   "All good, buddy. The kettle's always on.":
     'Her şey yolunda dostum. Su ısıtıcısı her zaman açık.',
-  'Green beans': 'Yeşil kahve çekirdekleri',
   'Lagoon Field': 'Lagün Meydanı',
   'Mesa Field': 'Mesa Meydanı',
   'Dune Field': 'Kumul Meydanı',
   'Sagebrush Field': 'Adaçayı Meydanı',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    'Kahverengi alarm dostum - son on iki kahve çekirdeğimiz kaldı!',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    'Hemen {to} pistine uçup bir kasa yeşil çekirdek kurtarabilir misin?',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    'Kavurma makinesini mükemmel ısıttım ama içine koyacak sıfır çekirdeğim var.',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    '{to} pistinde bekleyen bir kasa var. Gidip benim için kapmak ister misin?',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    'Bonnie auramın "gergin" olduğunu söylüyor, yani yeni bir parti kavurmam lazım.',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    '{to} pistine uçup bir kasa yeşil çekirdek alabilir misin?',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    'Şu çekirdeklerin parlaklığına bak! Doğruca kavurma makinesine, küçük dostlarım!',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     'Taze mahsul! Geri çekil, burası birazdan inanılmaz kokacak.',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -328,25 +313,8 @@ export default {
     'Hiç dert değil! Bir ara karaokeye uğra.',
   "Take your time! The cheddar isn't going anywhere.":
     'Acele etme! Çedar bir yere kaçmıyor.',
-  Cheese: 'Peynir',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    'Alarmı çalın: 5. Kategori Peynir Kıtlığı yaşıyoruz.',
-  'Could you grab an emergency wheel from {to}?':
-    '{to} pistinden acil bir peynir tekeri kapabilir misin?',
-  'Cheese fries without cheese are just...fries.':
-    'Peynirsiz peynirli patates sadece... patatestir.',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    '{to} pistinde benim için dev bir çedar tekeri var. Uçup almak ister misin?',
-  'I got carried away with a triple-cheese order and used my last block!':
-    'Üç peynirli bir siparişte kendimi kaptırdım ve son kalıbımı kullandım!',
-  'Think you could fetch a fresh wheel from {to}?':
-    '{to} pistinden taze bir peynir tekeri getirebilir misin?',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    'İşte BU görkemli bir peynir tekeri. Sıradaki sepet benden!',
   'Order up! You just saved the desert from dry potatoes.':
     'Sipariş hazır! Çölü kuru patateslerden kurtardın.',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    'Günü kurtardın! Peynir sosu sahalara döndü ve kulağa muhteşem geliyor.',
   'Cheese fries': 'Peynirli patates',
   'VIP order for {to} - extra crispy, maximum melt.':
     '{to} için VIP sipariş - ekstra çıtır, maksimum erimiş peynir.',
@@ -387,22 +355,6 @@ export default {
     'Acele etme. Ay bir yere gitmiyor.',
   'All good! Pop by whenever you pass through.':
     'Her şey yolunda! Yolun düştüğünde uğra.',
-  'Glass jars': 'Cam kavanozlar',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    'Bu gecenin ay ışığı birinci sınıf olacak ama kavanozum kalmadı!',
-  'Could you grab a crate of glass bottles from {to}?':
-    '{to} pistinden bir kasa cam şişe alabilir misin?',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    'Ray yanlışlıkla son kavanozumu buzlu cold brew için kullandı.',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    '{to} pistinde hazır yeni bir kutu kavanoz var. Uçup almak ister misin?',
-  'A new lunar cycle is starting!': 'Yeni bir ay döngüsü başlıyor!',
-  'Could you bring back a batch of glass jars from {to}?':
-    '{to} pistinden bir parti cam kavanoz getirebilir misin?',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    'Ooo, çınlamalarını dinle - tam bir La diyez! Ay bunlara bayılacak.',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    'Tertemiz parlıyorlar! Onları dışarı dizip işi yıldızlara bırakma vakti.',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     'Çok teşekkürler! Bu arada Ray telsizden selam gönderdi.',
   Moonwater: 'Ay suyu',
@@ -442,22 +394,6 @@ export default {
   "That's cool. The cookies will keep.": 'Sorun değil. Kurabiyeler bayatlamaz.',
   "All good. I've got a protein to stare at anyway.":
     'Her şey yolunda. Zaten bakmam gereken bir protein var.',
-  'Lab supplies': 'Laboratuvar malzemeleri',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    'Tampon çözeltim bitti ve proteinler onsuz aşırı huysuz oluyor.',
-  'Could you pick up a bottle from {to}?':
-    '{to} pistinden bir şişe alabilir misin?',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    'Deneyim o kadar iyi gidiyor ki bütün pipetlerimi bitirdim! Klasik.',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    '{to} pistinde üzerinde adım yazan bir kutu laboratuvar malzemesi var. Getirmek ister misin?',
-  'I ran out of reagents mid-experiment. Oops.':
-    'Deneyin ortasında reaktiflerim bitti. Tüh.',
-  'Could you grab a box from {to}?': '{to} pistinden bir kutu alabilir misin?',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    'Ooo, taze reaktifler! Geri çekil, birazdan bol şekerli bilim yapacağım!',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    'Hayat kurtardın! Proteinler minik origami şampiyonları gibi katlanıyor.',
   "Perfect, that's exactly what I needed. Science thanks you!":
     'Mükemmel, tam olarak ihtiyacım olan şey buydu. Bilim sana minnettar!',
   Cookies: 'Kurabiyeler',
@@ -559,18 +495,6 @@ export default {
   'All good! The books will wait for you.':
     'Her şey yolunda! Kitaplar seni bekler.',
   'Library books': 'Kütüphane kitapları',
-  'The library at {to} just called. The books I put on hold are in!':
-    '{to} kütüphanesi az önce aradı. Ayırttığım kitaplar gelmiş!',
-  'Could you go pick them up for me?': 'Gidip benim için alabilir misin?',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    'Bir serinin ilk kitabını bitirdim ve hemen ikincisine ihtiyacım var. {to} kütüphanesinde varmış.',
-  'Would you fly over and get it?': 'Uçup onu alır mısın?',
-  'I ordered a few books through the library at {to}.':
-    '{to} kütüphanesi üzerinden birkaç kitap sipariş ettim.',
-  'Could you fly over and bring them back to me?':
-    'Oraya uçup onları bana getirebilir misin?',
-  'They came! I know what I am doing for the rest of the day.':
-    'Geldiler! Günün geri kalanında ne yapacağımı biliyorum.',
   'Thank you! Nobody will see me until I finish this one.':
     'Teşekkürler! Bunu bitirene kadar kimse beni göremeyecek.',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -628,23 +552,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     'Dert değil! Burada rüzgarla ralli yapıyor olacağım.',
   'Tennis balls': 'Tenis topları',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    'Felaket! Bir kır kurdu son kutu tenis topumu alıp kaçtı.',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    '{to} pistinde benim için yeni bir kutu var. Kurt kendi ligini kurmadan gidip alabilir misin?',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    'Bir haftadır aynı topa vuruyorum ve topun başı dönmeye başladı.',
-  'Could you fly to {to} and bring me a new can?':
-    '{to} pistine uçup bana yeni bir kutu getirebilir misin?',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    'Servisim o kadar güçlü ki toplarımın yarısı yan ilçeye düştü.',
-  'Mind grabbing a can from {to}?': '{to} pistinden bir kutu kapabilir misin?',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     'Tüylü ve taptaze! Şu kapak sesini dinle. Harika.',
   "You're a legend! I'm dedicating my next ace to you.":
     'Efsanesin! Sıradaki ace servisimi sana adıyorum.',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    'Taze, tüylü ve zıpır! Neredeyse kendi kendilerine servis atacaklar. Benim için {done} oldu!',
   'Knitted hats': 'Örgü bereler',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     'Tek oturuşta on iki bere ördüm. Hepsinin ponponu var. Hepsi devasa.',
@@ -685,22 +596,8 @@ export default {
     'Dert değil. Bir süre kendimi ipliğe dolayacağım.',
   'All good! The yarn and I will be right here.':
     'Her şey yolunda! İplik ve ben tam burada olacağız.',
-  Yarn: 'Yün iplik',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    'İpliğim bitti; böyle bir şey daha önce hiç olmamıştı ve bundan bir daha asla bahsetmeyeceğim.',
-  '{to} has a basket for me. Could you bring it back?':
-    '{to} pistinde benim için bir sepet var. Onu getirebilir misin?',
-  "I'm halfway through a sweater for a very large llama.":
-    'Çok büyük bir lama için ördüğüm kazağın yarısındayım.',
-  'Could you fly to {to} and bring back more yarn?':
-    '{to} pistine uçup daha fazla iplik getirebilir misin?',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    '{to} pistindeki bir koyun yeni kırkıldı ve fazladan yünü var.',
-  'Could you go pick it up?': 'Gidip alabilir misin?',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     'Yumuşacık! O kadar pofuduk ki! Teşekkürler, teşekkürler, teşekkürler.',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    'Lama sıcacık olacak. Belki biraz fazla sıcak. Buna değer!',
   "Now I can finish the sleeve. That's {done} for me!":
     'Artık kolunu bitirebilirim. Benim için {done} oldu!',
   'Tennis racquets': 'Tenis raketleri',

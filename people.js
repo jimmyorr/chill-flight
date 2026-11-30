@@ -17,8 +17,7 @@
 //
 // Each job:
 //   id        A short name, unique for this person (saved with progress).
-//   kind      'round trip': fly to one of `to`, pick up, and come back.
-//             'one way': fly to one of `to`, drop off, done.
+//   kind      'one way': fly to one of `to`, drop off, done.
 //             'sightseeing': fly (or drive) past one of `to`, a landmark
 //             (LANDMARKS in landmarks.js, within SIGHT_RADIUS in
 //             jobs-logic.js), and come back. No landing at the sight.
@@ -30,8 +29,8 @@
 //             sightseeing the landmarks.
 //   where     Retrieval only, optional: 'land' or 'water' for where the
 //             package lies (either, without it).
-//   cargo     What you carry, for the HUD: on the way back for a round
-//             trip, the whole way for one way.
+//   cargo     What you carry, for the HUD: on the way back for retrieval,
+//             the whole way for one way and sightseeing.
 //   offer     How they ask (the last line is the question).
 //   thanks    What they say when it's done.
 //   outfit    Optional: which of their outfits in faces.js they wear while
@@ -70,33 +69,6 @@ export const PEOPLE = [
       ["All good, buddy. The kettle's always on."],
     ],
     jobs: [
-      {
-        id: 'fresh-beans',
-        kind: 'round trip',
-        to: ['Lagoon Field', 'Mesa Field', 'Dune Field', 'Sagebrush Field'],
-        cargo: 'Green beans',
-        offer: [
-          [
-            "Code Brown, buddy - we're down to our last twelve coffee beans!",
-            'Could you zip over to {to} and rescue a crate of green beans?',
-          ],
-          [
-            "I've got the roaster pre-heated to perfection and zero beans to put in it.",
-            '{to} has a crate waiting. Want to go snag it for me?',
-          ],
-          [
-            'Bonnie says my aura is "jittery," which means I need to roast a new batch.',
-            'Could you fly out to {to} and grab a crate of green beans?',
-          ],
-        ],
-        thanks: [
-          [
-            'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!',
-          ],
-          ["Fresh crop! Stand back, it's about to smell incredible in here."],
-          ["You saved the morning! I'm naming this roast after your landing."],
-        ],
-      },
       {
         id: 'roasted-bags',
         kind: 'one way',
@@ -168,6 +140,8 @@ export const PEOPLE = [
         ],
         thanks: [
           ["My beans! A little dusty, but that's just extra flavor."],
+          ["Fresh crop! Stand back, it's about to smell incredible in here."],
+          ["You saved the morning! I'm naming this roast after your landing."],
           ["You found it! That's {done} for me, buddy. Coffee's on me."],
         ],
       },
@@ -196,35 +170,6 @@ export const PEOPLE = [
     ],
     jobs: [
       {
-        id: 'cheese',
-        kind: 'round trip',
-        to: ['Meadow Field', 'Pinewood Field', 'Sagebrush Field'],
-        cargo: 'Cheese',
-        offer: [
-          [
-            'Sound the alarm: we have a Category 5 Cheese Shortage.',
-            'Could you grab an emergency wheel from {to}?',
-          ],
-          [
-            'Cheese fries without cheese are just...fries.',
-            '{to} has a giant cheddar wheel for me. Want to fly over and get it?',
-          ],
-          [
-            'I got carried away with a triple-cheese order and used my last block!',
-            'Think you could fetch a fresh wheel from {to}?',
-          ],
-        ],
-        thanks: [
-          [
-            "Now THAT is a majestic wheel of cheese. Next basket's on the house!",
-          ],
-          ['Order up! You just saved the desert from dry potatoes.'],
-          [
-            'Saved the day! The cheese sauce is back in action and sounding glorious.',
-          ],
-        ],
-      },
-      {
         id: 'cheese-fries',
         kind: 'one way',
         to: ['Meadow Field', 'Lagoon Field', 'Dune Field', 'Coral Field'],
@@ -250,6 +195,7 @@ export const PEOPLE = [
           [
             'Five stars from {to}! Not a single fry survived more than thirty seconds.',
           ],
+          ['Order up! You just saved the desert from dry potatoes.'],
           ["They loved them! That's {done} for me now."],
         ],
       },
@@ -321,37 +267,6 @@ export const PEOPLE = [
     ],
     jobs: [
       {
-        id: 'glass-jars',
-        kind: 'round trip',
-        to: ['Lagoon Field', 'Mesa Field', 'Pinewood Field', 'Sagebrush Field'],
-        cargo: 'Glass jars',
-        offer: [
-          [
-            "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!",
-            'Could you grab a crate of glass bottles from {to}?',
-          ],
-          [
-            'Ray accidentally used my last mason jar for iced cold brew.',
-            '{to} has a fresh box of jars ready. Want to fly over and get it?',
-          ],
-          [
-            'A new lunar cycle is starting!',
-            'Could you bring back a batch of glass jars from {to}?',
-          ],
-        ],
-        thanks: [
-          [
-            "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.",
-          ],
-          [
-            'Sparkling clean! Time to set them out and let the stars do their thing.',
-          ],
-          [
-            'Thank you so much! Ray sent a radio ping to say hello, by the way.',
-          ],
-        ],
-      },
-      {
         id: 'moonwater',
         kind: 'one way',
         to: [
@@ -421,6 +336,9 @@ export const PEOPLE = [
         ],
         thanks: [
           ['Still glowing! The universe kept it safe for you.'],
+          [
+            'Thank you so much! Ray sent a radio ping to say hello, by the way.',
+          ],
           ["Home again! That's {done} for me, friend. The jar says thanks."],
         ],
       },
@@ -450,35 +368,6 @@ export const PEOPLE = [
       ["All good. I've got a protein to stare at anyway."],
     ],
     jobs: [
-      {
-        id: 'lab-supplies',
-        kind: 'round trip',
-        to: ['Meadow Field', 'Mesa Field', 'Frost Field', 'Coral Field'],
-        cargo: 'Lab supplies',
-        offer: [
-          [
-            "I'm out of buffer solution, and proteins get super cranky without it.",
-            'Could you pick up a bottle from {to}?',
-          ],
-          [
-            'My experiment is going so well I used up all my pipettes! Classic.',
-            '{to} has a box of lab supplies with my name on it. Want to bring it back?',
-          ],
-          [
-            'I ran out of reagents mid-experiment. Oops.',
-            'Could you grab a box from {to}?',
-          ],
-        ],
-        thanks: [
-          [
-            "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!",
-          ],
-          [
-            "You're a lifesaver! The proteins are folding like tiny origami champions.",
-          ],
-          ["Perfect, that's exactly what I needed. Science thanks you!"],
-        ],
-      },
       {
         id: 'cookies',
         kind: 'one way',
@@ -548,6 +437,7 @@ export const PEOPLE = [
         ],
         thanks: [
           ["The data's intact! This is going straight into my paper."],
+          ["Perfect, that's exactly what I needed. Science thanks you!"],
           ["Probe recovered! That's {done} for me. Science thanks you."],
         ],
       },
@@ -700,39 +590,6 @@ export const PEOPLE = [
     ],
     jobs: [
       {
-        id: 'library-pickup',
-        kind: 'round trip',
-        to: [
-          'Meadow Field',
-          'Mesa Field',
-          'Pinewood Field',
-          'Sagebrush Field',
-          'Lagoon Field',
-        ],
-        cargo: 'Library books',
-        offer: [
-          [
-            'The library at {to} just called. The books I put on hold are in!',
-            'Could you go pick them up for me?',
-          ],
-          [
-            "I finished the first book in a series and I need the second one right now. {to}'s library has it.",
-            'Would you fly over and get it?',
-          ],
-          [
-            'I ordered a few books through the library at {to}.',
-            'Could you fly over and bring them back to me?',
-          ],
-        ],
-        thanks: [
-          ['They came! I know what I am doing for the rest of the day.'],
-          ['Thank you! Nobody will see me until I finish this one.'],
-          [
-            "Fresh books and a hot cup of tea. That's {done} for me. Thank you!",
-          ],
-        ],
-      },
-      {
         id: 'library-return',
         kind: 'one way',
         to: [
@@ -831,6 +688,10 @@ export const PEOPLE = [
         ],
         thanks: [
           ['Not a single page wet! Returned right on time.'],
+          ['Thank you! Nobody will see me until I finish this one.'],
+          [
+            "Fresh books and a hot cup of tea. That's {done} for me. Thank you!",
+          ],
           ["Saved from the sea! That's {done} for me. Thank you!"],
         ],
       },
@@ -862,40 +723,6 @@ export const PEOPLE = [
       ["No worries! I'll be here, rallying with the wind."],
     ],
     jobs: [
-      {
-        id: 'tennis-balls',
-        kind: 'round trip',
-        outfit: 'tennis',
-        to: [
-          'Meadow Field',
-          'Lagoon Field',
-          'Pinewood Field',
-          'Dune Field',
-          'Frost Field',
-        ],
-        cargo: 'Tennis balls',
-        offer: [
-          [
-            'Disaster! A coyote ran off with my last can of tennis balls.',
-            '{to} has a fresh can for me. Could you go get it, before he starts a league?',
-          ],
-          [
-            "I've been hitting the same ball for a week and it's starting to get dizzy.",
-            'Could you fly to {to} and bring me a new can?',
-          ],
-          [
-            'My serve is so strong, half my tennis balls landed in the next county.',
-            'Mind grabbing a can from {to}?',
-          ],
-        ],
-        thanks: [
-          ['Fuzzy and fresh! Listen to that pop. Beautiful.'],
-          ["You're a legend! I'm dedicating my next ace to you."],
-          [
-            "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!",
-          ],
-        ],
-      },
       {
         id: 'knit-hats',
         kind: 'one way',
@@ -954,6 +781,7 @@ export const PEOPLE = [
       {
         id: 'lost-balls',
         kind: 'retrieval',
+        outfit: 'tennis',
         where: 'land',
         cargo: 'Tennis balls',
         offer: [
@@ -968,6 +796,8 @@ export const PEOPLE = [
         ],
         thanks: [
           ['All here! Even the fuzzy ones.'],
+          ['Fuzzy and fresh! Listen to that pop. Beautiful.'],
+          ["You're a legend! I'm dedicating my next ace to you."],
           ["Got them! That's {done} for me. Rematch time!"],
         ],
       },
@@ -997,37 +827,6 @@ export const PEOPLE = [
       ['All good! The yarn and I will be right here.'],
     ],
     jobs: [
-      {
-        id: 'yarn',
-        kind: 'round trip',
-        to: [
-          'Lagoon Field',
-          'Mesa Field',
-          'Dune Field',
-          'Coral Field',
-          'Pinewood Field',
-        ],
-        cargo: 'Yarn',
-        offer: [
-          [
-            'I have run out of yarn, which has never happened, and I will never speak of it again.',
-            '{to} has a basket for me. Could you bring it back?',
-          ],
-          [
-            "I'm halfway through a sweater for a very large llama.",
-            'Could you fly to {to} and bring back more yarn?',
-          ],
-          [
-            'A sheep at {to} just got a fresh haircut and has wool to spare.',
-            'Could you go pick it up?',
-          ],
-        ],
-        thanks: [
-          ['Squishy! So much squish! Thank you, thank you, thank you.'],
-          ['The llama will be so warm. Possibly too warm. Worth it!'],
-          ["Now I can finish the sleeve. That's {done} for me!"],
-        ],
-      },
       {
         id: 'racquets',
         kind: 'one way',
@@ -1096,6 +895,8 @@ export const PEOPLE = [
         ],
         thanks: [
           ['Fluffy and safe! Erin will never know.'],
+          ['Squishy! So much squish! Thank you, thank you, thank you.'],
+          ["Now I can finish the sleeve. That's {done} for me!"],
           ["Found it! That's {done} for me. You're a star!"],
         ],
       },

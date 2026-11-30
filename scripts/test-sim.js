@@ -726,7 +726,6 @@ function wrapAngle(a) {
 
   const distances = [];
   const airportVisits = new Map(AIRPORTS.map((a) => [a.name, 0]));
-  let roundTrips = 0;
   let oneWays = 0;
   let sightseeing = 0;
 
@@ -753,8 +752,7 @@ function wrapAngle(a) {
 
       const person = PEOPLE.find((person) => person.name === offer.person);
       const spec = person.jobs.find((job) => job.id === offer.id);
-      if (spec.kind === 'round trip') roundTrips++;
-      else if (spec.kind === 'sightseeing') sightseeing++;
+      if (spec.kind === 'sightseeing') sightseeing++;
       else oneWays++;
 
       p = accept(p, offer, r).progress;
@@ -762,24 +760,17 @@ function wrapAngle(a) {
       // Sightseeing: past the sight (no landing), then home
       if (sightAhead(p)) p = passSight(p, sightAhead(p)).progress;
 
-      // Leg 1: out to destination (home, after a sight)
+      // Single landing at destination (home, after a sight)
       const nextApt = destination(p);
       airportVisits.set(nextApt, (airportVisits.get(nextApt) || 0) + 1);
       currentAirport = nextApt;
-      let res = land(p, currentAirport, r);
+      const res = land(p, currentAirport, r);
       p = res.progress;
 
-      // Leg 2: return leg for round trips
-      if (p.job) {
-        const returnApt = destination(p);
-        airportVisits.set(returnApt, (airportVisits.get(returnApt) || 0) + 1);
-        currentAirport = returnApt;
-        res = land(p, currentAirport, r);
-        p = res.progress;
-      }
-
       if (p.job !== null) {
-        console.error(`FAIL: Job failed to complete: ${JSON.stringify(p.job)}`);
+        console.error(
+          `FAIL: Job failed to complete in one landing: ${JSON.stringify(p.job)}`
+        );
         process.exit(1);
       }
     }
@@ -799,13 +790,7 @@ function wrapAngle(a) {
     process.exit(1);
   }
 
-  if (
-    minDist < 1000 ||
-    maxDist > 60000 ||
-    roundTrips === 0 ||
-    oneWays === 0 ||
-    sightseeing === 0
-  ) {
+  if (minDist < 1000 || maxDist > 60000 || oneWays === 0 || sightseeing === 0) {
     console.error(
       `FAIL: Job distance distribution invalid (min: ${minDist}, max: ${maxDist})`
     );
@@ -816,7 +801,7 @@ function wrapAngle(a) {
     '  Passed: 1,000 jobs simulated with 100% reachability across all 8 airfields'
   );
   console.log(
-    '  Passed: Job distance distributions and round-trip/one-way mechanics verified'
+    '  Passed: Job distance distributions and single-landing job mechanics verified'
   );
 }
 

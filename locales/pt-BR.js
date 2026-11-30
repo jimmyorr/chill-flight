@@ -265,25 +265,10 @@ export default {
     'Sem problemas, parceiro. Aparece quando quiser!',
   "All good, buddy. The kettle's always on.":
     'Tudo certo, parceiro. A chaleira está sempre no fogo.',
-  'Green beans': 'Grãos verdes',
   'Lagoon Field': 'Campo Lagoa',
   'Mesa Field': 'Campo Mesa',
   'Dune Field': 'Campo Duna',
   'Sagebrush Field': 'Campo Sálvia',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    'Código marrom, parceiro: só sobraram doze grãos de café!',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    'Você pode dar um pulo em {to} e resgatar uma caixa de grãos verdes?',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    'O torrador está pré-aquecido na perfeição e não tem nenhum grão pra pôr nele.',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    'Tem uma caixa esperando em {to}. Vai lá buscar pra mim?',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    'A Bonnie diz que minha aura está "agitada", ou seja, preciso torrar um lote novo.',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    'Você pode voar até {to} e pegar uma caixa de grãos verdes?',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    'Olha só o brilho desses grãos! Pro torrador, amiguinhos!',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     'Safra fresquinha! Afasta, que já vai ficar um cheiro incrível aqui.',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -331,25 +316,8 @@ export default {
     'Sem problemas! Aparece no karaokê qualquer dia.',
   "Take your time! The cheddar isn't going anywhere.":
     'Sem pressa! O cheddar não vai a lugar nenhum.',
-  Cheese: 'Queijo',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    'Soem o alarme: temos uma Falta de Queijo Categoria 5.',
-  'Could you grab an emergency wheel from {to}?':
-    'Você pode pegar uma roda de emergência em {to}?',
-  'Cheese fries without cheese are just...fries.':
-    'Batata com queijo sem queijo é só... batata.',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    '{to} tem uma roda gigante de cheddar pra mim. Quer voar até lá e buscar?',
-  'I got carried away with a triple-cheese order and used my last block!':
-    'Me empolguei com um pedido triplo queijo e usei meu último bloco!',
-  'Think you could fetch a fresh wheel from {to}?':
-    'Acha que consegue buscar uma roda nova em {to}?',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    'ISSO sim é uma roda de queijo majestosa. A próxima porção é por conta da casa!',
   'Order up! You just saved the desert from dry potatoes.':
     'Pedido pronto! Você salvou o deserto das batatas secas.',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    'Salvou o dia! O molho de queijo voltou à ativa e está glorioso.',
   'Cheese fries': 'Batata com queijo',
   'VIP order for {to} - extra crispy, maximum melt.':
     'Pedido VIP para {to}: extra crocante, derretido no máximo.',
@@ -391,22 +359,6 @@ export default {
     'Sem pressa. A lua não vai a lugar nenhum.',
   'All good! Pop by whenever you pass through.':
     'Tudo certo! Passe aqui sempre que estiver por perto.',
-  'Glass jars': 'Potes de vidro',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    'Os raios de lua de hoje vão ser safra especial, e eu estou sem potes!',
-  'Could you grab a crate of glass bottles from {to}?':
-    'Você pode pegar uma caixa de garrafas de vidro em {to}?',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    'O Ray sem querer usou meu último pote de conserva pra fazer cold brew.',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    '{to} tem uma caixa nova de potes pronta. Quer voar até lá e buscar?',
-  'A new lunar cycle is starting!': 'Um novo ciclo lunar está começando!',
-  'Could you bring back a batch of glass jars from {to}?':
-    'Você pode trazer um lote de potes de vidro de {to}?',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    'Ui, escuta eles tilintando: é um lá sustenido! A lua vai amar.',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    'Brilhando de limpos! Hora de deixar eles lá fora e as estrelas fazerem o resto.',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     'Muito obrigada! Aliás, o Ray mandou um oi pelo rádio.',
   Moonwater: 'Água da lua',
@@ -445,21 +397,6 @@ export default {
   "That's cool. The cookies will keep.": 'Tranquilo. Os biscoitos aguentam.',
   "All good. I've got a protein to stare at anyway.":
     'Tudo certo. Tenho uma proteína pra ficar olhando mesmo.',
-  'Lab supplies': 'Material de laboratório',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    'Acabou minha solução tampão, e as proteínas ficam super mal-humoradas sem ela.',
-  'Could you pick up a bottle from {to}?': 'Você pode pegar um frasco em {to}?',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    'Meu experimento está indo tão bem que gastei todas as pipetas! Clássico.',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    '{to} tem uma caixa de material de laboratório com meu nome. Quer trazer pra mim?',
-  'I ran out of reagents mid-experiment. Oops.':
-    'Fiquei sem reagentes no meio do experimento. Ops.',
-  'Could you grab a box from {to}?': 'Você pode pegar uma caixa em {to}?',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    'Ui, reagentes novos! Afasta, que vou fazer uma ciência de alta frutose!',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    'Você salvou minha vida! As proteínas estão dobrando como campeãs de origami.',
   "Perfect, that's exactly what I needed. Science thanks you!":
     'Perfeito, era exatamente o que eu precisava. A ciência agradece!',
   Cookies: 'Biscoitos',
@@ -559,18 +496,6 @@ export default {
   'All good! The books will wait for you.':
     'Tudo certo! Os livros esperam por você.',
   'Library books': 'Livros da biblioteca',
-  'The library at {to} just called. The books I put on hold are in!':
-    'A biblioteca de {to} acabou de ligar. Os livros que eu reservei chegaram!',
-  'Could you go pick them up for me?': 'Você pode ir buscar pra mim?',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    'Terminei o primeiro livro de uma série e preciso do segundo agora mesmo. A biblioteca de {to} tem.',
-  'Would you fly over and get it?': 'Você voa até lá e pega pra mim?',
-  'I ordered a few books through the library at {to}.':
-    'Encomendei alguns livros pela biblioteca de {to}.',
-  'Could you fly over and bring them back to me?':
-    'Pode voar até lá e trazer pra mim?',
-  'They came! I know what I am doing for the rest of the day.':
-    'Chegaram! Já sei o que vou fazer o resto do dia.',
   'Thank you! Nobody will see me until I finish this one.':
     'Obrigada! Ninguém vai me ver até eu terminar este.',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -626,23 +551,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     'Sem problemas! Vou ficar aqui trocando bola com o vento.',
   'Tennis balls': 'Bolas de tênis',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    'Desastre! Um coiote fugiu com minha última lata de bolas de tênis.',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    '{to} tem uma lata nova pra mim. Pode ir buscar antes que ele monte uma liga?',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    'Estou batendo na mesma bola há uma semana e ela está começando a ficar tonta.',
-  'Could you fly to {to} and bring me a new can?':
-    'Você pode voar até {to} e me trazer uma lata nova?',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    'Meu saque é tão forte que metade das minhas bolas caiu no município vizinho.',
-  'Mind grabbing a can from {to}?': 'Topa pegar uma lata em {to}?',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     'Peludinhas e novinhas! Escuta esse estalo. Lindo.',
   "You're a legend! I'm dedicating my next ace to you.":
     'Você é uma lenda! Vou dedicar meu próximo ace a você.',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    'Novas, peludinhas e quicando! Praticamente sacam sozinhas. Já são {done} pra mim!',
   'Knitted hats': 'Gorros de tricô',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     'Tricotei doze gorros de uma vez só. Todos têm pompom. Todos são enormes.',
@@ -682,22 +594,8 @@ export default {
     'Sem problemas. Vou só me enrolar na lã um pouquinho.',
   'All good! The yarn and I will be right here.':
     'Tudo certo! Eu e a lã vamos estar bem aqui.',
-  Yarn: 'Lã',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    'Minha lã acabou, o que nunca aconteceu, e eu nunca mais vou falar disso.',
-  '{to} has a basket for me. Could you bring it back?':
-    '{to} tem uma cesta pra mim. Você pode trazer?',
-  "I'm halfway through a sweater for a very large llama.":
-    'Estou na metade de um suéter pra uma lhama bem grande.',
-  'Could you fly to {to} and bring back more yarn?':
-    'Você pode voar até {to} e trazer mais lã?',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    'Uma ovelha em {to} acabou de cortar o cabelo e tem lã sobrando.',
-  'Could you go pick it up?': 'Você pode ir buscar?',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     'Fofinha! Muito fofinha! Obrigada, obrigada, obrigada.',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    'A lhama vai ficar tão quentinha. Talvez quente demais. Vale a pena!',
   "Now I can finish the sleeve. That's {done} for me!":
     'Agora posso terminar a manga. Já são {done} pra mim!',
   'Tennis racquets': 'Raquetes de tênis',

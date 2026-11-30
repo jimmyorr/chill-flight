@@ -250,25 +250,10 @@ export default {
     '不急，老弟！我就待在这儿，深情地凝视我的意式咖啡机。',
   'No worries, bud. Come by anytime!': '没事，老弟。随时过来坐！',
   "All good, buddy. The kettle's always on.": '没关系，伙计。水壶一直烧着呢。',
-  'Green beans': '咖啡生豆',
   'Lagoon Field': '泻湖机场',
   'Mesa Field': '台地机场',
   'Dune Field': '沙丘机场',
   'Sagebrush Field': '山艾机场',
-  "Code Brown, buddy - we're down to our last twelve coffee beans!":
-    '紧急情况，伙计：咱们只剩最后十二颗咖啡豆了！',
-  'Could you zip over to {to} and rescue a crate of green beans?':
-    '你能飞一趟{to}，救一箱生豆回来吗？',
-  "I've got the roaster pre-heated to perfection and zero beans to put in it.":
-    '烘豆机已经预热得刚刚好，可里面一颗豆子都没有。',
-  '{to} has a crate waiting. Want to go snag it for me?':
-    '{to}有一箱豆子在等着。能帮我去拿回来吗？',
-  'Bonnie says my aura is "jittery," which means I need to roast a new batch.':
-    '邦妮说我的气场“太躁了”，意思是我该烘一批新豆子了。',
-  'Could you fly out to {to} and grab a crate of green beans?':
-    '你能飞到{to}，帮我拿一箱生豆吗？',
-  'Oh, look at the sheen on these beans! Into the roaster you go, little buddies!':
-    '哇，看看这些豆子的光泽！进烘豆机吧，小家伙们！',
   "Fresh crop! Stand back, it's about to smell incredible in here.":
     '新鲜的一季！往后站，这里马上就要香得不得了了。',
   "You saved the morning! I'm naming this roast after your landing.":
@@ -314,25 +299,8 @@ export default {
   'No worries! Come by for karaoke sometime.': '没事！有空来唱卡拉 OK 吧。',
   "Take your time! The cheddar isn't going anywhere.":
     '慢慢来！切达芝士又不会跑。',
-  Cheese: '芝士',
-  'Sound the alarm: we have a Category 5 Cheese Shortage.':
-    '拉响警报：我们遭遇了五级芝士短缺。',
-  'Could you grab an emergency wheel from {to}?':
-    '你能从{to}帮我拿一个应急芝士轮吗？',
-  'Cheese fries without cheese are just...fries.':
-    '没有芝士的芝士薯条，就只是……薯条。',
-  '{to} has a giant cheddar wheel for me. Want to fly over and get it?':
-    '{to}给我留了一个巨大的切达芝士轮。能飞过去帮我拿吗？',
-  'I got carried away with a triple-cheese order and used my last block!':
-    '我做三倍芝士的单子做嗨了，把最后一块芝士用光了！',
-  'Think you could fetch a fresh wheel from {to}?':
-    '你能去{to}拿一个新的芝士轮吗？',
-  "Now THAT is a majestic wheel of cheese. Next basket's on the house!":
-    '这才叫气派的芝士轮。下一篮我请客！',
   'Order up! You just saved the desert from dry potatoes.':
     '出餐！你刚刚把沙漠从干巴巴的土豆里拯救了出来。',
-  'Saved the day! The cheese sauce is back in action and sounding glorious.':
-    '得救了！芝士酱回归战场，冒泡声听起来太美妙了。',
   'Cheese fries': '芝士薯条',
   'VIP order for {to} - extra crispy, maximum melt.':
     '{to}的贵宾订单：超级酥脆，芝士拉满。',
@@ -371,22 +339,6 @@ export default {
     '完全没关系！随着微风去任何地方吧。',
   "Take your time. The moon isn't going anywhere.": '慢慢来。月亮又不会跑。',
   'All good! Pop by whenever you pass through.': '没事！路过的时候随时来坐坐。',
-  'Glass jars': '玻璃罐',
-  "Tonight's moonbeams are going to be prime vintage, and I'm out of jars!":
-    '今晚的月光会是顶级年份，可我的罐子用完了！',
-  'Could you grab a crate of glass bottles from {to}?':
-    '你能从{to}帮我拿一箱玻璃瓶吗？',
-  'Ray accidentally used my last mason jar for iced cold brew.':
-    '雷不小心把我最后一个梅森罐拿去装冰冷萃了。',
-  '{to} has a fresh box of jars ready. Want to fly over and get it?':
-    '{to}有一箱新罐子准备好了。能飞过去帮我拿吗？',
-  'A new lunar cycle is starting!': '新的月相周期要开始了！',
-  'Could you bring back a batch of glass jars from {to}?':
-    '你能从{to}带一批玻璃罐回来吗？',
-  "Ooh, listen to them clink - that's an A-sharp! The moon is going to love these.":
-    '哦，听听它们叮当响，是升 A 音！月亮一定会喜欢的。',
-  'Sparkling clean! Time to set them out and let the stars do their thing.':
-    '亮晶晶的！该把它们摆出来，让星星施展魔法了。',
   'Thank you so much! Ray sent a radio ping to say hello, by the way.':
     '太谢谢你了！对了，雷发来一条无线电讯息跟你问好。',
   Moonwater: '月光水',
@@ -425,21 +377,6 @@ export default {
   "That's cool. The cookies will keep.": '没事。饼干放得住。',
   "All good. I've got a protein to stare at anyway.":
     '没关系。反正我还有个蛋白质要盯着。',
-  'Lab supplies': '实验用品',
-  "I'm out of buffer solution, and proteins get super cranky without it.":
-    '我的缓冲液用完了，蛋白质没有它会超级暴躁。',
-  'Could you pick up a bottle from {to}?': '你能从{to}帮我取一瓶吗？',
-  'My experiment is going so well I used up all my pipettes! Classic.':
-    '我的实验太顺利了，把移液管全用光了！老样子。',
-  '{to} has a box of lab supplies with my name on it. Want to bring it back?':
-    '{to}有一箱写着我名字的实验用品。能帮我带回来吗？',
-  'I ran out of reagents mid-experiment. Oops.':
-    '实验做到一半试剂用完了。哎呀。',
-  'Could you grab a box from {to}?': '你能从{to}帮我拿一箱吗？',
-  "Ooh, fresh reagents! Stand back, I'm about to do some high-fructose science!":
-    '哇，新鲜的试剂！往后站，我要开始搞高果糖科学了！',
-  "You're a lifesaver! The proteins are folding like tiny origami champions.":
-    '你是我的救星！蛋白质们折叠得像一群小小的折纸冠军。',
   "Perfect, that's exactly what I needed. Science thanks you!":
     '太完美了，这正是我需要的。科学感谢你！',
   Cookies: '饼干',
@@ -526,17 +463,6 @@ export default {
     '没关系。我再看一章。好吧，可能三章。',
   'All good! The books will wait for you.': '没事！书会等你的。',
   'Library books': '图书馆的书',
-  'The library at {to} just called. The books I put on hold are in!':
-    '{to}的图书馆刚来电话，我预约的书到了！',
-  'Could you go pick them up for me?': '你能帮我去取一下吗？',
-  "I finished the first book in a series and I need the second one right now. {to}'s library has it.":
-    '一套系列书我看完了第一本，现在就想看第二本。{to}的图书馆有。',
-  'Would you fly over and get it?': '你能飞过去帮我拿吗？',
-  'I ordered a few books through the library at {to}.':
-    '我通过{to}的图书馆订了几本书。',
-  'Could you fly over and bring them back to me?': '你能飞过去帮我带回来吗？',
-  'They came! I know what I am doing for the rest of the day.':
-    '书到了！我知道今天剩下的时间要干什么了。',
   'Thank you! Nobody will see me until I finish this one.':
     '谢谢你！看完这本之前，谁都别想见到我。',
   "Fresh books and a hot cup of tea. That's {done} for me. Thank you!":
@@ -592,23 +518,10 @@ export default {
   "No worries! I'll be here, rallying with the wind.":
     '没事！我就在这儿跟风对打。',
   'Tennis balls': '网球',
-  'Disaster! A coyote ran off with my last can of tennis balls.':
-    '大事不好！一只郊狼叼走了我最后一罐网球。',
-  '{to} has a fresh can for me. Could you go get it, before he starts a league?':
-    '{to}给我留了一罐新的。能趁那只郊狼组建联赛之前帮我去拿吗？',
-  "I've been hitting the same ball for a week and it's starting to get dizzy.":
-    '同一个球我已经打了一个星期，它都开始头晕了。',
-  'Could you fly to {to} and bring me a new can?':
-    '你能飞到{to}帮我带一罐新的回来吗？',
-  'My serve is so strong, half my tennis balls landed in the next county.':
-    '我的发球太猛了，一半网球都落到隔壁县去了。',
-  'Mind grabbing a can from {to}?': '能从{to}帮我拿一罐吗？',
   'Fuzzy and fresh! Listen to that pop. Beautiful.':
     '毛茸茸又新鲜！听听开罐那一声“噗”。太美了。',
   "You're a legend! I'm dedicating my next ace to you.":
     '你是传奇！我下一个 ACE 球就献给你。',
-  "Fresh, fuzzy and bouncy! They practically serve themselves. That's {done} for me!":
-    '新鲜、毛茸茸、弹力十足！简直会自己发球。你已经帮我跑了 {done}了！',
   'Knitted hats': '毛线帽',
   'I knit twelve hats in one sitting. They all have pom-poms. They are all enormous.':
     '我一口气织了十二顶帽子。每顶都有绒球。每顶都巨大无比。',
@@ -645,22 +558,8 @@ export default {
     '没事。我就先把自己缠在毛线里一会儿。',
   'All good! The yarn and I will be right here.':
     '没关系！毛线和我都会在这儿等你。',
-  Yarn: '毛线',
-  'I have run out of yarn, which has never happened, and I will never speak of it again.':
-    '我的毛线用完了，这种事从来没发生过，以后我也绝口不提。',
-  '{to} has a basket for me. Could you bring it back?':
-    '{to}给我留了一篮。你能帮我带回来吗？',
-  "I'm halfway through a sweater for a very large llama.":
-    '我正在给一只超大的羊驼织毛衣，织到一半了。',
-  'Could you fly to {to} and bring back more yarn?':
-    '你能飞到{to}带更多毛线回来吗？',
-  'A sheep at {to} just got a fresh haircut and has wool to spare.':
-    '{to}有只绵羊刚剪了毛，有多余的羊毛。',
-  'Could you go pick it up?': '你能去帮我取一下吗？',
   'Squishy! So much squish! Thank you, thank you, thank you.':
     '软乎乎！太软乎了！谢谢你，谢谢你，谢谢你。',
-  'The llama will be so warm. Possibly too warm. Worth it!':
-    '羊驼会很暖和的。可能太暖和了。值了！',
   "Now I can finish the sleeve. That's {done} for me!":
     '现在我能把袖子织完了。你已经帮我跑了 {done}了！',
   'Tennis racquets': '网球拍',
