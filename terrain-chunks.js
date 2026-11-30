@@ -3448,6 +3448,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
       // A headland lighthouse: a beam of its own, and no spotlight (one is
       // plenty, at Montauk)
       const beam = new THREE.Mesh(lighthouseBeamGeo, lighthouseHeadlandBeamMat);
+      beam.renderOrder = 2;
       beam.position.set(
         pos.x + worldOffsetX,
         pos.y + beamHeight,

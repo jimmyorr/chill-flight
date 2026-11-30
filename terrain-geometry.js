@@ -3646,6 +3646,14 @@ export var lighthouseBeamMat = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   depthWrite: false,
 });
+// Keep the art-style post pass's water alpha (0) intact when drawn over water
+if (ART_POST) {
+  lighthouseBeamMat.blending = THREE.CustomBlending;
+  lighthouseBeamMat.blendSrc = THREE.SrcAlphaFactor;
+  lighthouseBeamMat.blendDst = THREE.OneFactor;
+  lighthouseBeamMat.blendSrcAlpha = THREE.ZeroFactor;
+  lighthouseBeamMat.blendDstAlpha = THREE.OneFactor;
+}
 
 // The headland lighthouses' beams (Montauk's has the persistent one and the
 // spotlight): their own material, faded by flight-camera.js
@@ -3669,11 +3677,13 @@ export function initLighthouse() {
   scene.add(persistentLighthouseLight);
   scene.add(persistentLighthouseLight.target);
 
-  // Create beam
+  // Create beam (render after transparent water chunks at renderOrder 0 so
+  // chunk-origin depth sorting never paints ocean over the additive cone)
   persistentLighthouseBeam = new THREE.Mesh(
     lighthouseBeamGeo,
     lighthouseBeamMat
   );
+  persistentLighthouseBeam.renderOrder = 2;
   persistentLighthouseBeam.visible = false;
   scene.add(persistentLighthouseBeam);
 
