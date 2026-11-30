@@ -53,7 +53,7 @@ export const Achievements = (function () {
       hint: 'Reach 661 KTS',
       stat: {kind: 'best', unit: 'kts', goal: MACH_1_KTS},
     },
-    // 3. Places: the landmarks, then the alien lands
+    // 3. Places: the landmarks
     {
       id: 'gatsby',
       title: 'Gatsby',
@@ -67,20 +67,6 @@ export const Achievements = (function () {
       emoji: '🌋',
       hint: 'Volcano flyover',
       stat: {kind: 'count', goal: 1},
-    },
-    {
-      id: 'xen',
-      title: 'Xen',
-      emoji: '👽',
-      hint: 'Reach the alien East',
-      stat: {kind: 'best', unit: 'km', goal: 50000},
-    },
-    {
-      id: 'westworld',
-      title: 'Westworld',
-      emoji: '🤠',
-      hint: 'Reach the alien West',
-      stat: {kind: 'best', unit: 'km', goal: 50000},
     },
     // 4. Out and about: birds, trees, other planes
     {

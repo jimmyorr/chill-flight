@@ -742,11 +742,6 @@ function performFrame(timestamp) {
     const overVolcano = distToVolcanoSq < 640000;
     if (overVolcano && !wasOverVolcano) Achievements.addProgress('pura_vida');
     wasOverVolcano = overVolcano;
-
-    // 2. Alien Lands - East (X > 50000) for Xen, West (X < -50000) for
-    // Westworld: the farthest east and west (stat goals in achievements.js)
-    Achievements.recordBest('xen', planeGroup.position.x);
-    Achievements.recordBest('westworld', -planeGroup.position.x);
   }
 
   // A bump's shove, before the camera follows the plane
