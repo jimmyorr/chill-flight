@@ -36,7 +36,7 @@ The moon map is from NASA / GSFC Scientific Visualization Studio, CGI Moon Kit (
 
 ## Music
 
-In-game radio features 314 CC BY 4.0 tracks across 31 records by Purrple Cat (`freelofi.com` / `purr.to`, used with attribution).
+In-game radio features 313 CC BY 4.0 tracks across 31 records by Purrple Cat (`freelofi.com` / `purr.to`, used with attribution).
 
 - **First play & offline fallback:** First-time players start on the bundled track (`Birds of a Feather` in `assets/purrple-cat-birds-of-a-feather.mp3`), which plays immediately with no network required and also serves as the fallback if a remote stream stalls or the device is offline.
 - **Album rotation (`By album`, default):** Returning players start on a featured album paired with that day's scenic spawn corridor (`Falls`, `Volcano`, `Lighthouse`, `Canyon`, `Pyramids`, `Skeleton`, `Swamp`, or `Rock Arch`) and rotated weekly across 4 albums per corridor (`dailyAlbumForSeed` in `music-logic.js`). Tracks play in album order, and your track progress per album is saved in `localStorage` (`chill_flight_album_progress`) so later sessions pick up on the next unplayed track and wrap back to track 1 after finishing the record.

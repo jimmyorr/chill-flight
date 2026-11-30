@@ -25,9 +25,9 @@ function test(name, fn) {
   console.log(`  Passed: ${name}`);
 }
 
-test('catalog contains 314 tracks across 31 freelofi records plus bundled track (with spooky releases pruned)', () => {
-  assert.strictEqual(PURRPLE_CAT_TRACKS.length, 314);
-  assert.strictEqual(purrpleCatTracks.length, 314);
+test('catalog contains 313 tracks across 31 freelofi records plus bundled track (with pruned releases excluded)', () => {
+  assert.strictEqual(PURRPLE_CAT_TRACKS.length, 313);
+  assert.strictEqual(purrpleCatTracks.length, 313);
   assert.strictEqual(PURRPLE_CAT_ALBUMS.length, 32);
   assert.strictEqual(
     BUNDLED_TRACK,
@@ -54,6 +54,7 @@ test('catalog contains 314 tracks across 31 freelofi records plus bundled track 
     'chugging-along',
     'come-one-come-all',
     'going-with-the-flow',
+    'loading-screen',
     'phantom-waltz',
     'the-lonely-ghost-halloween-2023',
   ]);

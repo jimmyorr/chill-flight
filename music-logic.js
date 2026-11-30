@@ -1,6 +1,6 @@
 // --- PURRPLE CAT MUSIC CATALOG & SELECTION LOGIC ---
 // Pure catalog and selection helpers for Purrple Cat's 31 CC BY 4.0 albums from
-// freelofi.com after pruning spooky/Halloween releases (313 tracks, plus the
+// freelofi.com after pruning spooky/Halloween releases (312 tracks, plus the
 // bundled 'Birds of a Feather' track at index 0) with audio metrics from
 // purr.to/sim.json.
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -350,7 +350,6 @@ const RAW_TRACKS = [
     66,
     32,
   ],
-  ['loading-screen', 'Loading Screen', 27, 61, 55, 24, 43],
   ['sigh', 'Sigh', 27, 52, 87, 32, 60],
   ['turtle-sandbox', 'Turtle Sandbox', 27, 21, 71, 39, 33],
   [
