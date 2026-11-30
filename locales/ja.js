@@ -715,7 +715,7 @@ export default {
   'Steep climb': '急上昇',
   'Nose dive': '急降下',
   'Steep dive': '急降下する',
-  'U-turn': 'Uターン',
+  Immelmann: 'インメルマンターン',
   'Mach 1': 'マッハ1',
   'Reach 661 KTS': '661 KTS に到達する',
   Gatsby: 'ギャツビー',

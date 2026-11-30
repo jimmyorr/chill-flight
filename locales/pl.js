@@ -728,7 +728,7 @@ export default {
   'Steep climb': 'Strome wznoszenie',
   'Nose dive': 'Lot nurkowy',
   'Steep dive': 'Strome nurkowanie',
-  'U-turn': 'Nawrót',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Osiągnij 661 KTS',
   Gatsby: 'Gatsby',

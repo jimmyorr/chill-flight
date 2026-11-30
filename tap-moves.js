@@ -69,7 +69,7 @@ export const MOVES = [
     taps: 3,
     hold: false,
     achievement: 'u_turn',
-    name: () => t('U-turn'),
+    name: () => t('Immelmann'),
   },
   {
     id: 'hop',

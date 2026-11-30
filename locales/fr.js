@@ -731,7 +731,7 @@ export default {
   'Steep climb': 'Montée raide',
   'Nose dive': 'Piqué',
   'Steep dive': 'Piqué raide',
-  'U-turn': 'Demi-tour',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Atteins 661 KTS',
   Gatsby: 'Gatsby',

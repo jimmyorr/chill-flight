@@ -731,7 +731,7 @@ export default {
   'Steep climb': 'Steiler Steigflug',
   'Nose dive': 'Sturzflug',
   'Steep dive': 'Steiler Sinkflug',
-  'U-turn': 'Kehrtwende',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Erreiche 661 KTS',
   Gatsby: 'Gatsby',

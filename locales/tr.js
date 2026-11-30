@@ -730,7 +730,7 @@ export default {
   'Steep climb': 'Dik tırmanış',
   'Nose dive': 'Burun üstü dalış',
   'Steep dive': 'Dik dalış',
-  'U-turn': 'U dönüşü',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': '661 KTS hıza ulaş',
   Gatsby: 'Gatsby',

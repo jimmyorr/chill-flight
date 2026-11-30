@@ -727,7 +727,7 @@ export default {
   'Steep climb': 'Subida íngreme',
   'Nose dive': 'De bico',
   'Steep dive': 'Mergulho íngreme',
-  'U-turn': 'Meia-volta',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Chegue a 661 KTS',
   Gatsby: 'Gatsby',

@@ -731,7 +731,7 @@ export default {
   'Steep climb': 'Cabrata ripida',
   'Nose dive': 'In picchiata',
   'Steep dive': 'Picchiata ripida',
-  'U-turn': 'Inversione a U',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Raggiungi 661 KTS',
   Gatsby: 'Gatsby',

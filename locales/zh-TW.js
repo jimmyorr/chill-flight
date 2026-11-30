@@ -683,7 +683,7 @@ export default {
   'Steep climb': '陡峭爬升',
   'Nose dive': '俯衝',
   'Steep dive': '陡峭俯衝',
-  'U-turn': '掉頭',
+  Immelmann: '殷麥曼翻轉',
   'Mach 1': '一馬赫',
   'Reach 661 KTS': '達到 661 節',
   Gatsby: '蓋茨比',

@@ -728,7 +728,7 @@ export default {
   'Steep climb': 'Ascenso pronunciado',
   'Nose dive': 'En picado',
   'Steep dive': 'Picado pronunciado',
-  'U-turn': 'Media vuelta',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Alcanza 661 KTS',
   Gatsby: 'Gatsby',

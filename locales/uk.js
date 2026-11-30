@@ -728,7 +728,7 @@ export default {
   'Steep climb': 'Крутий набір висоти',
   'Nose dive': 'Круте піке',
   'Steep dive': 'Стрімке пікірування',
-  'U-turn': 'Розворот',
+  Immelmann: 'Іммельман',
   'Mach 1': 'Мах 1',
   'Reach 661 KTS': 'Досягни 661 KTS',
   Gatsby: 'Гетсбі',

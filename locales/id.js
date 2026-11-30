@@ -731,7 +731,7 @@ export default {
   'Steep climb': 'Menanjak tajam',
   'Nose dive': 'Menukik tajam',
   'Steep dive': 'Tukikan curam',
-  'U-turn': 'Putar balik',
+  Immelmann: 'Immelmann',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Capai 661 KTS',
   Gatsby: 'Gatsby',
