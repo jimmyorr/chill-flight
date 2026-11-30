@@ -1,5 +1,3 @@
-// Spanish (es). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n} de {total} desbloqueados',
   STUCK: 'ATASCADO',
@@ -773,7 +771,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': 'LOGRO DESBLOQUEADO',
   Empty: 'Vacío',
   '0.0° (Equator)': '0.0° (ecuador)',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': '¡Bien hecho!',
   'Stunts to try': 'Acrobacias para probar',
   'Find them in Help, on the pause menu': 'En Ayuda, en el menú de pausa',
@@ -981,7 +978,6 @@ export default {
   "You're on the run!": '¡Estás en fuga!',
   '{name} is on the run': '{name} está en fuga',
   wanted: 'buscado',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': 'Saco de café',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     'Un saco de granos se cayó de un camión en algún lugar {to} de aquí. ¡Mis granos, colega!',
@@ -1203,8 +1199,6 @@ export default {
     'Las gaviotas se posan en su columna como si fuera suya.',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     'Alguien encontró un esqueleto de ballena en una playa {dir} de aquí. Entero, con costillas y todo.',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    'Hay huesos blancos gigantes en la arena {dir} de aquí. Una ballena, dicen.',
   'A whole whale skeleton! I hope it was old and happy.':
     '¡Un esqueleto de ballena entero! Espero que fuera vieja y feliz.',
   'Ribs taller than a person? I need to see that.':
@@ -1235,19 +1229,12 @@ export default {
     '¡Una casa que flota! ¿Te saludaron?',
   'Living on the water. That sounds like a quiet life.':
     'Vivir sobre el agua. Suena a una vida tranquila.',
-  'Sunken church spire': 'Campanario hundido',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    'Ahí abajo, bajo el agua, hay un pueblo entero. Solo asoma la torre de la iglesia.',
   "They say the bell still rings when there's a storm.":
     'Dicen que la campana todavía suena cuando hay tormenta.',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    'Hay un campanario que sobresale del agua {dir} de aquí. El pueblo está debajo.',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     'Los pescadores dicen que oyen una campana en el agua {dir} de aquí. Los días de calma se ve la torre.',
   'So the drowned village is real. Did you hear the bell?':
     'Así que el pueblo hundido es real. ¿Oíste la campana?',
-  'A whole church under the water. That gives me shivers.':
-    'Una iglesia entera bajo el agua. Me da escalofríos.',
   'Crop circle': 'Círculo en el trigal',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     'Anillos y círculos marcados en el trigo. Solo se ven bien desde muy arriba.',
@@ -1287,19 +1274,6 @@ export default {
     '¡Un autobús sin carretera! Alguien se equivocó mucho de camino.',
   'I wonder where that bus was going. Not there, I bet.':
     'Me pregunto adónde iba ese autobús. Seguro que ahí no.',
-  'Castle ruin': 'Ruinas de un castillo',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    'Una torre, media muralla y una puerta. La hiedra se va quedando con el resto.',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    'Nadie recuerda quién lo construyó, ni a quién quería mantener fuera.',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    'En las colinas {dir} de aquí hay ruinas de un castillo.',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    'Una excursionista encontró una torre en ruinas en las colinas {dir} de aquí. Dice que es más antigua que cualquier cosa del pueblo.',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    '¡Un castillo de verdad! ¿Había un dragón? Debería haber un dragón.',
-  'Old stones on a hill. I bet the view was worth defending.':
-    'Piedras viejas en una colina. Seguro que las vistas valían la pena defenderlas.',
   'Old mine': 'Mina abandonada',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     'Unos rieles salen de la oscuridad, y la vagoneta sigue medio llena de rocas.',
@@ -1313,17 +1287,8 @@ export default {
     '¡La mina vieja! No entres, prométemelo.',
   "A lantern still lit? Then somebody's still digging.":
     '¿Un farol todavía encendido? Entonces alguien sigue cavando.',
-  'Mountain shrine': 'Santuario de montaña',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    'Las banderas de oración ondean al viento. Alguien subió cada piedra hasta aquí.',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     'Bajo el tejado cuelga una campanita. Tócala para tener un vuelo seguro.',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    'Los escaladores dejan banderas en un pequeño santuario en lo alto de las montañas {dir} de aquí.',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    'Hay un santuario en algún lugar de las cumbres {dir} de aquí. Sus banderas se ven desde lejos.',
-  'You found the shrine! Did you ring the bell for me?':
-    '¡Encontraste el santuario! ¿Tocaste la campana por mí?',
   'All those colorful flags up in the snow. That must be beautiful.':
     'Todas esas banderas de colores en la nieve. Debe de ser precioso.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1338,4 +1303,35 @@ export default {
     '¡Aguas termales! La próxima vez llévame contigo. Yo llevo las toallas.',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     'Agua tibia en medio del frío. Suena al mejor tipo de secreto.',
+  'Radio telescope': 'Radiotelescopio',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    'Una enorme antena blanca apuntando en silencio al cielo. No hay nadie en la caseta de abajo.',
+  'Listening for something far away, out where the radio stays clear.':
+    'Escuchando algo muy lejano, allí fuera donde la señal llega limpia.',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    'Alguien construyó una enorme antena blanca en las colinas {dir} de aquí. Dicen que escucha las estrellas.',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    'Hay un viejo radiotelescopio en una cresta {dir} de aquí, apuntando directo al cielo.',
+  'A radio telescope! Did it pick up anything from up there?':
+    '¡Un radiotelescopio! ¿Captó algo de ahí arriba?',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    'Escuchando las estrellas desde una colina tranquila. No es mal plan para pasar la noche.',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    'Hay huesos blancos gigantes en la orilla {dir} de aquí. Dicen que es una ballena.',
+  'Sunken bell tower': 'Campanario sumergido',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    'Hay un pueblo entero ahí abajo, bajo el agua. Solo asoma el campanario.',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    'Hay un campanario que asoma del agua {dir} de aquí. El pueblo está debajo.',
+  'A whole town under the water. That gives me shivers.':
+    'Un pueblo entero bajo el agua. Me da escalofríos.',
+  'Summit pavilion': 'Pabellón de la cima',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    'Banderas de colores chasquean al viento. Alguien subió cada piedra hasta aquí.',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    'Los escaladores dejan banderas en un pequeño pabellón en lo alto de las montañas {dir} de aquí.',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Hay un pabellón en lo alto de los picos {dir} de aquí. Sus banderas se ven desde lejos.',
+  'You found the pavilion! Did you ring the bell for me?':
+    '¡Encontraste el pabellón! ¿Tocaste la campana por mí?',
 };

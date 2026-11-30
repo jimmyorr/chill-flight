@@ -1,5 +1,3 @@
-// Japanese (ja). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n}/{total} 解除済み',
   STUCK: 'スタック',
@@ -760,7 +758,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': '実績解除',
   Empty: '空',
   '0.0° (Equator)': '0.0°（赤道）',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'ナイス！',
   'Stunts to try': 'スタントに挑戦',
   'Find them in Help, on the pause menu': '一時停止メニューのヘルプにあります',
@@ -962,7 +959,6 @@ export default {
   "You're on the run!": 'あなたが逃走者！',
   '{name} is on the run': '{name}が逃走中',
   wanted: '逃走中',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': 'コーヒー豆の袋',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     '豆の袋がトラックから落ちちゃった。ここから{to}のほうのどこかだ。俺の豆なんだよ、相棒！',
@@ -1183,8 +1179,6 @@ export default {
     'カモメたちが、自分のものみたいに背骨に並んでとまっている。',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     'ここから{dir}のほうの浜辺で、誰かがクジラの骨を見つけたんだって。あばら骨まで全部そろってるらしいよ。',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    'ここから{dir}のほうの砂浜に、大きな白い骨があるんだって。クジラだって話だよ。',
   'A whole whale skeleton! I hope it was old and happy.':
     'クジラの骨がまるごと！長生きして幸せだったならいいな。',
   'Ribs taller than a person? I need to see that.':
@@ -1215,19 +1209,12 @@ export default {
     '浮かぶおうち！手を振ってくれた？',
   'Living on the water. That sounds like a quiet life.':
     '水の上で暮らすなんて。のんびりした暮らしなんだろうね。',
-  'Sunken church spire': '沈んだ教会の尖塔',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    '水の下には村がまるごとある。見えているのは教会の尖塔だけ。',
   "They say the bell still rings when there's a storm.":
     '嵐になると、今でも鐘が鳴るんだって。',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    'ここから{dir}のほうで、教会の尖塔が水から突き出てるんだ。村はその下に沈んでるんだって。',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     'ここから{dir}のほうの水の上で鐘の音が聞こえるって漁師さんたちが言ってる。凪の日には尖塔が見えるらしいよ。',
   'So the drowned village is real. Did you hear the bell?':
     '沈んだ村って本当にあったんだ。鐘の音は聞こえた？',
-  'A whole church under the water. That gives me shivers.':
-    '教会がまるごと水の下なんて。ぞくっとするね。',
   'Crop circle': 'ミステリーサークル',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     '麦畑に押しつけられた輪と円。ちゃんと見えるのは高いところからだけ。',
@@ -1267,19 +1254,6 @@ export default {
     '道のないところにバス！誰かがすごく道をまちがえたね。',
   'I wonder where that bus was going. Not there, I bet.':
     'あのバス、どこへ行くつもりだったんだろう。少なくともそこじゃないよね。',
-  'Castle ruin': '古城の跡',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    '塔がひとつ、半分の城壁と門。残りは少しずつツタにのみこまれている。',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    '誰が建てたのか、誰を寄せつけないためだったのか、もう誰も覚えていない。',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    'ここから{dir}のほうの丘の上に、お城の跡があるんだ。',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    'ここから{dir}のほうの丘で、ハイカーさんが崩れた塔を見つけたんだって。町のどんなものよりも古いらしいよ。',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    '本物のお城！ドラゴンはいた？いるべきだよね、ドラゴン。',
-  'Old stones on a hill. I bet the view was worth defending.':
-    '丘の上の古い石。守る価値のある眺めだったんだろうね。',
   'Old mine': '古い鉱山',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     '暗がりから線路がのびていて、トロッコにはまだ石が半分入っている。',
@@ -1293,17 +1267,8 @@ export default {
     'あの古い鉱山！中には入らないで、約束だよ。',
   "A lantern still lit? Then somebody's still digging.":
     'ランタンがまだ灯ってる？じゃあ、まだ誰かが掘ってるんだ。',
-  'Mountain shrine': '山の祠',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    '祈りの旗が風にはためいている。誰かがここまで石をひとつずつ運び上げた。',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     '屋根の下に小さな鐘がさがっている。安全な飛行を願って鳴らしてみよう。',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    'ここから{dir}のほうの高い山の上にある小さな祠に、登山家たちが旗を置いていくんだって。',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    'ここから{dir}のほうの峰のどこかに祠があるんだ。旗が遠くからでも見えるよ。',
-  'You found the shrine! Did you ring the bell for me?':
-    '祠を見つけたの！わたしの分も鐘を鳴らしてくれた？',
   'All those colorful flags up in the snow. That must be beautiful.':
     '雪の中にカラフルな旗がいっぱい。きっときれいなんだろうな。',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1318,4 +1283,35 @@ export default {
     '温泉！今度はわたしも連れてって。タオルは持っていくから。',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     '寒い山の上の温かいお湯。最高の秘密って感じだね。',
+  'Radio telescope': '電波望遠鏡',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    '大きな白いパラボラが静かに空を向いている。下の小さな小屋には誰もいない。',
+  'Listening for something far away, out where the radio stays clear.':
+    '電波が澄み渡るこの場所で、遠くの何かに耳を澄ませている。',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    'ここから{dir}の丘に大きな白いパラボラを建てた人がいるらしい。星の声を聞いているんだとか。',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    'ここから{dir}の尾根に古い電波望遠鏡があって、まっすぐ空を向いているよ。',
+  'A radio telescope! Did it pick up anything from up there?':
+    '電波望遠鏡だって！空から何か受信できたのかな？',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    '静かな丘で星に耳を澄ませるなんて、悪くない夜の過ごし方だね。',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    'ここから{dir}の岸辺に巨大な白い骨があるらしい。クジラだとか。',
+  'Sunken bell tower': '沈んだ鐘楼',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    '水の下には村が丸ごと沈んでいる。鐘楼だけがいまも顔を出している。',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    'ここから{dir}の水面から鐘楼が突き出ているんだ。下に村が沈んでいるよ。',
+  'A whole town under the water. That gives me shivers.':
+    '町が丸ごと水の中なんて、ぞくっとするね。',
+  'Summit pavilion': '山頂のあずまや',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    '色とりどりの旗が風にはためく。誰かが石をひとつずつ運んだのだろう。',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    '登山者たちがここから{dir}の山の高いところにある小さなあずまやに旗を残していくんだ。',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'ここから{dir}の峰のどこかに山頂のあずまやがあるよ。旗が遠くからでも見えるんだ。',
+  'You found the pavilion! Did you ring the bell for me?':
+    'あずまやを見つけたんだね！私の分も鐘を鳴らしてくれた？',
 };

@@ -1,5 +1,3 @@
-// Ukrainian (uk). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': 'Відкрито: {n} із {total}',
   STUCK: 'ЗАСТРЯГЛИ',
@@ -773,7 +771,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': 'ДОСЯГНЕННЯ ВІДКРИТО',
   Empty: 'Порожньо',
   '0.0° (Equator)': '0.0° (Екватор)',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Чудово!',
   'Stunts to try': 'Трюки, які варто спробувати',
   'Find them in Help, on the pause menu': 'У Довідці, в меню паузи',
@@ -978,7 +975,6 @@ export default {
   "You're on the run!": 'Ти в бігах!',
   '{name} is on the run': '{name} у бігах',
   wanted: 'розшук',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': 'Мішок кави',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     'Мішок зерен впав з вантажівки десь {to} звідси. Мої зерна, друже!',
@@ -1200,8 +1196,6 @@ export default {
     'Чайки сидять на його хребті, ніби він їхній.',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     'Хтось знайшов скелет кита на пляжі {dir} звідси. Цілий, з усіма ребрами.',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    '{dir} звідси на піску лежать величезні білі кістки. Кажуть, кита.',
   'A whole whale skeleton! I hope it was old and happy.':
     'Цілий скелет кита! Сподіваюся, він прожив довге й щасливе життя.',
   'Ribs taller than a person? I need to see that.':
@@ -1232,19 +1226,12 @@ export default {
     'Будинок, що плаває! Тобі помахали?',
   'Living on the water. That sounds like a quiet life.':
     'Жити на воді. Звучить як спокійне життя.',
-  'Sunken church spire': 'Затоплена дзвіниця',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    'Там, під водою, ціле село. Видно лише шпиль церкви.',
   "They say the bell still rings when there's a storm.":
     "Кажуть, дзвін досі б'є, коли настає буря.",
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    '{dir} звідси з води стирчить шпиль церкви. Село під ним.',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     'Рибалки кажуть, що чують дзвін над водою {dir} звідси. У тиху погоду видно шпиль.',
   'So the drowned village is real. Did you hear the bell?':
     'Отже, затоплене село справді існує. Ти чув дзвін?',
-  'A whole church under the water. That gives me shivers.':
-    'Ціла церква під водою. Аж мурашки по шкірі.',
   'Crop circle': 'Коло на полі',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     'Кільця й кола, втиснуті в пшеницю. По-справжньому їх видно лише згори.',
@@ -1284,19 +1271,6 @@ export default {
     'Автобус без дороги! Хтось дуже не туди повернув.',
   'I wonder where that bus was going. Not there, I bet.':
     'Цікаво, куди їхав той автобус. Точно не туди.',
-  'Castle ruin': 'Руїни замку',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    'Одна вежа, пів стіни і брама. Решту потроху забирає плющ.',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    "Ніхто не пам'ятає, хто його збудував і від кого він мав захищати.",
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    '{dir} звідси на пагорбах стоять руїни замку.',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    'Туристка знайшла зруйновану вежу на пагорбах {dir} звідси. Каже, вона старша за все в місті.',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    'Справжній замок! Там був дракон? Там має бути дракон.',
-  'Old stones on a hill. I bet the view was worth defending.':
-    'Старе каміння на пагорбі. Вид, мабуть, був вартий оборони.',
   'Old mine': 'Стара шахта',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     'Рейки виходять із темряви, а вагонетка досі наполовину повна каміння.',
@@ -1310,17 +1284,8 @@ export default {
     'Стара шахта! Не заходь усередину, пообіцяй.',
   "A lantern still lit? Then somebody's still digging.":
     'Ліхтар досі горить? Тоді хтось досі копає.',
-  'Mountain shrine': 'Гірське святилище',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    'Молитовні прапорці лопочуть на вітрі. Хтось заніс сюди кожен камінь.',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     'Під дахом висить маленький дзвоник. Подзвони в нього на щасливий політ.',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    'Альпіністи залишають прапорці біля маленького святилища високо в горах {dir} звідси.',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    'Десь серед вершин {dir} звідси є святилище. Його прапорці видно здалеку.',
-  'You found the shrine! Did you ring the bell for me?':
-    'Ти знайшов святилище! Подзвонив у дзвоник за мене?',
   'All those colorful flags up in the snow. That must be beautiful.':
     'Усі ці кольорові прапорці в снігу. Це, мабуть, дуже гарно.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1335,4 +1300,35 @@ export default {
     'Гаряче джерело! Наступного разу візьми мене з собою. Я принесу рушники.',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     'Тепла вода серед холоду. Звучить як найкращий секрет.',
+  'Radio telescope': 'Радіотелескоп',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    'Величезна біла тарілка тихо спрямована в небо. У маленькій будці внизу нікого немає.',
+  'Listening for something far away, out where the radio stays clear.':
+    'Прислухається до чогось далекого там, де радіоефір залишається чистим.',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    'Хтось збудував величезну білу тарілку на пагорбах {dir} звідси. Кажуть, слухає зорі.',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    'На хребті {dir} звідси стоїть старий радіотелескоп, спрямований просто в небо.',
+  'A radio telescope! Did it pick up anything from up there?':
+    'Радіотелескоп! Чи вловив він щось згори?',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    'Слухати зорі з тихого пагорба. Непоганий спосіб провести ніч.',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    'На березі {dir} звідси лежать величезні білі кістки. Кажуть, кит.',
+  'Sunken bell tower': 'Затоплена дзвіниця',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    'Там унизу під водою ціле село. Лише дзвіниця ще видніється.',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    '{dir} звідси з води стирчить дзвіниця. Під нею затоплене село.',
+  'A whole town under the water. That gives me shivers.':
+    'Ціле містечко під водою. Аж мурашки по шкірі.',
+  'Summit pavilion': 'Гірська альтанка',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    'Різнокольорові прапорці тріпочуть на вітрі. Хтось виніс сюди кожен камінь.',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    'Альпіністи залишають прапорці біля маленької альтанки високо в горах {dir} звідси.',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Десь на вершинах {dir} звідси є гірська альтанка. Її прапорці видно здалеку.',
+  'You found the pavilion! Did you ring the bell for me?':
+    'Ти знайшов альтанку! Подзвонив у дзвін за мене?',
 };

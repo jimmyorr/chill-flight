@@ -1,5 +1,3 @@
-// Korean (ko). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n}/{total} 달성',
   STUCK: '끼임',
@@ -748,7 +746,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': '업적 달성',
   Empty: '비어 있음',
   '0.0° (Equator)': '0.0° (적도)',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': '좋아요!',
   'Stunts to try': '곡예비행을 해 보세요',
   'Find them in Help, on the pause menu': '일시정지 메뉴의 도움말에 있어요',
@@ -949,7 +946,6 @@ export default {
   "You're on the run!": '도주 시작!',
   '{name} is on the run': '{name} 도주 중',
   wanted: '수배',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': '커피 자루',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     '원두 한 자루가 트럭에서 떨어졌어. 여기서 {to} 어딘가야. 내 원두라고, 친구!',
@@ -1168,8 +1164,6 @@ export default {
     '갈매기들이 자기 것인 양 등뼈 위에 앉아 있다.',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     '누가 여기서 {dir} 해변에서 고래 뼈를 찾았대. 갈비뼈까지 통째로.',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    '여기서 {dir} 모래밭에 커다란 하얀 뼈가 있대. 고래라더라.',
   'A whole whale skeleton! I hope it was old and happy.':
     '고래 뼈가 통째로! 오래오래 행복하게 살았기를.',
   'Ribs taller than a person? I need to see that.':
@@ -1198,19 +1192,12 @@ export default {
   'A house that floats! Did they wave at you?': '물에 뜨는 집! 손 흔들어 줬어?',
   'Living on the water. That sounds like a quiet life.':
     '물 위에서 산다니. 조용한 삶이겠다.',
-  'Sunken church spire': '물에 잠긴 교회 첨탑',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    '저 물 밑에 마을 하나가 통째로 있다. 교회 첨탑만 아직 보인다.',
   "They say the bell still rings when there's a storm.":
     '폭풍이 오면 아직도 종이 울린대.',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    '여기서 {dir} 물 위로 교회 첨탑이 솟아 있어. 마을은 그 아래에 있대.',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     '어부들이 여기서 {dir} 물 위에서 종소리를 듣는대. 잔잔한 날엔 첨탑이 보인대.',
   'So the drowned village is real. Did you hear the bell?':
     '물에 잠긴 마을이 진짜였구나. 종소리 들었어?',
-  'A whole church under the water. That gives me shivers.':
-    '교회가 통째로 물속에. 소름 돋는다.',
   'Crop circle': '미스터리 서클',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     '밀밭에 눌린 고리와 원. 높은 데서만 제대로 보인다.',
@@ -1250,19 +1237,6 @@ export default {
     '길도 없는데 버스라니! 누가 길을 단단히 잘못 들었네.',
   'I wonder where that bus was going. Not there, I bet.':
     '그 버스 어디 가던 길이었을까. 거기는 아니었겠지.',
-  'Castle ruin': '성터',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    '탑 하나, 성벽 반쪽, 그리고 문. 나머지는 담쟁이가 천천히 덮어 가고 있다.',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    '누가 지었는지, 누구를 막으려 했는지 기억하는 사람이 없다.',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    '여기서 {dir} 언덕 위에 성터가 있어.',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    '등산객이 여기서 {dir} 언덕에서 무너진 탑을 찾았대. 마을의 어떤 것보다도 오래됐대.',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    '진짜 성이라니! 용은 있었어? 용이 있어야 하는데.',
-  'Old stones on a hill. I bet the view was worth defending.':
-    '언덕 위의 오래된 돌들. 지킬 만한 경치였겠지.',
   'Old mine': '낡은 광산',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     '어둠 속에서 선로가 뻗어 나오고, 광차엔 아직 돌이 반쯤 실려 있다.',
@@ -1276,17 +1250,8 @@ export default {
     '그 낡은 광산! 안에는 들어가지 마, 약속해.',
   "A lantern still lit? Then somebody's still digging.":
     '등불이 아직 켜져 있다고? 그럼 아직 누가 파고 있는 거네.',
-  'Mountain shrine': '산속 사당',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    '기도 깃발이 바람에 펄럭인다. 누군가 돌 하나하나를 여기까지 날라 왔다.',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     '지붕 아래 작은 종이 걸려 있다. 안전한 비행을 빌며 울려 보자.',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    '산악인들이 여기서 {dir} 높은 산 위 작은 사당에 깃발을 두고 간대.',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    '여기서 {dir} 봉우리 어딘가에 사당이 있어. 깃발이 멀리서도 보여.',
-  'You found the shrine! Did you ring the bell for me?':
-    '사당을 찾았구나! 날 위해 종도 쳐 줬어?',
   'All those colorful flags up in the snow. That must be beautiful.':
     '눈 위에 알록달록한 깃발들. 정말 예쁘겠다.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1301,4 +1266,35 @@ export default {
     '온천이라니! 다음엔 나도 데려가 줘. 수건은 내가 챙길게.',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     '추운 곳의 따뜻한 물. 최고의 비밀 같은 느낌이야.',
+  'Radio telescope': '전파 망원경',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    '거대한 흰 접시 안테나가 조용히 하늘을 향해 있다. 아래 작은 창고에는 아무도 없다.',
+  'Listening for something far away, out where the radio stays clear.':
+    '전파가 맑게 들리는 이곳에서 아주 먼 무언가에 귀 기울이고 있다.',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    '여기서 {dir}쪽 언덕에 누가 거대한 흰 접시 안테나를 세웠대. 별 소리를 듣는다더군.',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    '여기서 {dir}쪽 능선에 낡은 전파 망원경이 하늘을 향해 서 있어.',
+  'A radio telescope! Did it pick up anything from up there?':
+    '전파 망원경이라니! 저 위에서 뭔가 잡아냈을까?',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    '조용한 언덕에서 별 소리를 듣는 밤이라니, 꽤 멋진걸.',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    '여기서 {dir}쪽 해안에 거대한 흰 뼈들이 있대. 고래라더군.',
+  'Sunken bell tower': '가라앉은 종탑',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    '물 아래 마을 전체가 잠겨 있다. 종탑만 아직 모습을 드러내고 있다.',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    '여기서 {dir}쪽 물 위로 종탑이 솟아 있어. 마을이 그 아래에 잠겨 있지.',
+  'A whole town under the water. That gives me shivers.':
+    '마을 하나가 통째로 물속에 있다니, 오싹하네.',
+  'Summit pavilion': '정상 정자',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    '형형색색 깃발이 바람에 펄럭인다. 누군가 돌 하나하나를 여기까지 날랐을 것이다.',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    '등산객들이 여기서 {dir}쪽 높은 산의 작은 정자에 깃발을 남기고 간대.',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    '여기서 {dir}쪽 봉우리 어딘가에 정상 정자가 있어. 멀리서도 깃발이 보인대.',
+  'You found the pavilion! Did you ring the bell for me?':
+    '정자를 찾았구나! 내 몫으로 종도 울렸어?',
 };

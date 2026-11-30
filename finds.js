@@ -193,7 +193,7 @@ export const FIND_KINDS = [
         'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.',
       ],
       [
-        'There are giant white bones on the sand {dir} of here. A whale, they say.',
+        'There are giant white bones on the shore {dir} of here. A whale, they say.',
       ],
     ],
     reactions: [
@@ -206,6 +206,7 @@ export const FIND_KINDS = [
     name: 'Pirate chest',
     emoji: '🏴‍☠️',
     where: 'shore',
+    noSnow: true,
     clear: 24,
     model: 'pirateChest',
     notes: [
@@ -228,6 +229,7 @@ export const FIND_KINDS = [
     name: 'Houseboat',
     emoji: '🏠',
     where: 'water',
+    noSnow: true,
     clear: 0,
     model: 'houseboat',
     notes: [
@@ -247,18 +249,19 @@ export const FIND_KINDS = [
   },
   {
     id: 'sunken-spire',
-    name: 'Sunken church spire',
+    name: 'Sunken bell tower',
     emoji: '🔔',
     where: 'water',
+    noSnow: true,
     clear: 0,
     model: 'sunkenSpire',
     notes: [
-      'A whole village is down there under the water. Only the church spire still shows.',
+      'A whole village is down there under the water. Only the bell tower still shows.',
       "They say the bell still rings when there's a storm.",
     ],
     rumours: [
       [
-        "There's a church spire sticking out of the water {dir} of here. The village is underneath.",
+        "There's a bell tower sticking out of the water {dir} of here. The village is underneath.",
       ],
       [
         'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.',
@@ -266,7 +269,7 @@ export const FIND_KINDS = [
     ],
     reactions: [
       ['So the drowned village is real. Did you hear the bell?'],
-      ['A whole church under the water. That gives me shivers.'],
+      ['A whole town under the water. That gives me shivers.'],
     ],
   },
   {
@@ -274,6 +277,9 @@ export const FIND_KINDS = [
     name: 'Crop circle',
     emoji: '🌾',
     where: 'meadow',
+    noSnow: true,
+    noDesert: true,
+    flat: [40, 2.5],
     clear: 66,
     model: 'cropCircle',
     notes: [
@@ -320,6 +326,8 @@ export const FIND_KINDS = [
     name: 'Old bus',
     emoji: '🚌',
     where: 'meadow',
+    noSnow: true,
+    noDesert: true,
     clear: 26,
     model: 'oldBus',
     notes: [
@@ -340,25 +348,29 @@ export const FIND_KINDS = [
     ],
   },
   {
-    id: 'castle-ruin',
-    name: 'Castle ruin',
-    emoji: '🏰',
+    id: 'radio-dish',
+    name: 'Radio telescope',
+    emoji: '📡',
     where: 'hills',
     clear: 34,
-    model: 'castleRuin',
+    model: 'radioDish',
     notes: [
-      'One tower, half a wall and a gateway. Ivy is slowly taking the rest.',
-      'Nobody remembers who built it, or who it was meant to keep out.',
+      'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.',
+      'Listening for something far away, out where the radio stays clear.',
     ],
     rumours: [
-      ['There are the ruins of a castle up in the hills {dir} of here.'],
       [
-        "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.",
+        'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.',
+      ],
+      [
+        "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.",
       ],
     ],
     reactions: [
-      ['A real castle! Was there a dragon? There should be a dragon.'],
-      ['Old stones on a hill. I bet the view was worth defending.'],
+      ['A radio telescope! Did it pick up anything from up there?'],
+      [
+        'Listening to the stars from a quiet hill. Not a bad way to spend the night.',
+      ],
     ],
   },
   {
@@ -387,25 +399,25 @@ export const FIND_KINDS = [
   },
   {
     id: 'mountain-shrine',
-    name: 'Mountain shrine',
-    emoji: '⛩️',
+    name: 'Summit pavilion',
+    emoji: '🚩',
     where: 'peaks',
     clear: 28,
     model: 'mountainShrine',
     notes: [
-      'Prayer flags snap in the wind. Someone carried every stone up here.',
+      'Colorful flags snap in the wind. Someone carried every stone up here.',
       'A little bell hangs under the roof. Ring it for a safe flight.',
     ],
     rumours: [
       [
-        'Climbers leave flags at a little shrine high in the mountains {dir} of here.',
+        'Climbers leave flags at a little pavilion high in the mountains {dir} of here.',
       ],
       [
-        "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.",
+        "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.",
       ],
     ],
     reactions: [
-      ['You found the shrine! Did you ring the bell for me?'],
+      ['You found the pavilion! Did you ring the bell for me?'],
       ['All those colorful flags up in the snow. That must be beautiful.'],
     ],
   },

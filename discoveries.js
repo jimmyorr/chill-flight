@@ -141,6 +141,22 @@ function modelFor(s) {
   g.userData.smokeDue = 0;
   scene.add(g);
   g.updateMatrixWorld(true);
+  // Drape terrain-conforming meshes (like the crop circle) onto the real
+  // ground height at each vertex so they never clip into or float off hills
+  g.traverse((obj) => {
+    if (!obj.isMesh || !obj.userData.conformToGround) return;
+    const pos = obj.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const baseY = pos.getY(i);
+      _p.set(pos.getX(i), 0, pos.getZ(i)).applyMatrix4(obj.matrixWorld);
+      const gy = sampleGround(_p.x, _p.z, _ground).height;
+      pos.setY(i, (gy - y) / MODEL_SCALE + baseY);
+    }
+    pos.needsUpdate = true;
+    obj.geometry.computeVertexNormals();
+    obj.geometry.computeBoundingBox();
+    obj.geometry.computeBoundingSphere();
+  });
   models.set(s.i, g);
   return g;
 }

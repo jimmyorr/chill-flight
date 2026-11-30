@@ -1,5 +1,3 @@
-// Indonesian (id). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n} dari {total} terbuka',
   STUCK: 'TERJEBAK',
@@ -776,7 +774,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': 'PENCAPAIAN TERBUKA',
   Empty: 'Kosong',
   '0.0° (Equator)': '0.0° (Khatulistiwa)',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Bagus!',
   'Stunts to try': 'Aksi untuk dicoba',
   'Find them in Help, on the pause menu': 'Ada di Bantuan, di menu jeda',
@@ -988,7 +985,6 @@ export default {
   "You're on the run!": 'Kamu dalam pelarian!',
   '{name} is on the run': '{name} sedang kabur',
   wanted: 'buron',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': 'Karung kopi',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     'Sekarung biji kopi jatuh dari truk di suatu tempat di sebelah {to} dari sini. Biji kopiku, bro!',
@@ -1211,8 +1207,6 @@ export default {
     'Burung camar duduk di sepanjang tulang punggungnya seolah itu milik mereka.',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     'Ada yang menemukan kerangka paus di pantai di sebelah {dir} dari sini. Utuh, lengkap dengan tulang rusuknya.',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    'Ada tulang putih raksasa di pasir di sebelah {dir} dari sini. Katanya sih paus.',
   'A whole whale skeleton! I hope it was old and happy.':
     'Kerangka paus utuh! Semoga dulu dia hidup lama dan bahagia.',
   'Ribs taller than a person? I need to see that.':
@@ -1242,19 +1236,12 @@ export default {
     'Rumah yang mengapung! Mereka melambai padamu?',
   'Living on the water. That sounds like a quiet life.':
     'Tinggal di atas air. Kedengarannya hidup yang tenang.',
-  'Sunken church spire': 'Menara gereja tenggelam',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    'Seluruh desa ada di bawah air sana. Cuma menara gerejanya yang masih kelihatan.',
   "They say the bell still rings when there's a storm.":
     'Katanya loncengnya masih berbunyi kalau ada badai.',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    'Ada menara gereja mencuat dari air di sebelah {dir} dari sini. Desanya ada di bawahnya.',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     'Nelayan bilang mereka mendengar lonceng di atas air di sebelah {dir} dari sini. Saat tenang, menaranya kelihatan.',
   'So the drowned village is real. Did you hear the bell?':
     'Jadi desa yang tenggelam itu nyata. Kamu dengar loncengnya?',
-  'A whole church under the water. That gives me shivers.':
-    'Satu gereja utuh di bawah air. Aku jadi merinding.',
   'Crop circle': 'Lingkaran ladang',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     'Cincin dan lingkaran tercetak di ladang gandum. Cuma kelihatan jelas dari tempat tinggi.',
@@ -1294,19 +1281,6 @@ export default {
     'Bus tanpa jalan! Ada yang benar-benar salah belok.',
   'I wonder where that bus was going. Not there, I bet.':
     'Aku penasaran bus itu mau ke mana. Pasti bukan ke situ.',
-  'Castle ruin': 'Reruntuhan kastel',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    'Satu menara, separuh tembok, dan sebuah gerbang. Tanaman rambat pelan-pelan mengambil sisanya.',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    'Tak ada yang ingat siapa yang membangunnya, atau siapa yang mau dihalanginya.',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    'Ada reruntuhan kastel di perbukitan di sebelah {dir} dari sini.',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    'Seorang pendaki menemukan menara runtuh di perbukitan di sebelah {dir} dari sini. Katanya lebih tua dari apa pun di kota.',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    'Kastel sungguhan! Ada naganya? Harusnya ada naga.',
-  'Old stones on a hill. I bet the view was worth defending.':
-    'Batu-batu tua di atas bukit. Pemandangannya pasti layak dipertahankan.',
   'Old mine': 'Tambang tua',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     'Rel keluar dari kegelapan, dan gerobaknya masih setengah penuh batu.',
@@ -1320,17 +1294,8 @@ export default {
     'Tambang tua itu! Jangan masuk ke dalam, janji ya.',
   "A lantern still lit? Then somebody's still digging.":
     'Lentera masih menyala? Berarti masih ada yang menggali.',
-  'Mountain shrine': 'Kuil gunung',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    'Bendera doa berkibar ditiup angin. Ada yang membawa setiap batu sampai ke atas sini.',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     'Lonceng kecil tergantung di bawah atap. Bunyikan untuk penerbangan yang aman.',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    'Para pendaki meninggalkan bendera di kuil kecil tinggi di pegunungan di sebelah {dir} dari sini.',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    'Ada kuil di suatu tempat di puncak-puncak di sebelah {dir} dari sini. Benderanya kelihatan dari jauh.',
-  'You found the shrine! Did you ring the bell for me?':
-    'Kamu menemukan kuilnya! Kamu bunyikan loncengnya buatku?',
   'All those colorful flags up in the snow. That must be beautiful.':
     'Semua bendera warna-warni di atas salju. Pasti indah sekali.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1345,4 +1310,35 @@ export default {
     'Mata air panas! Lain kali ajak aku. Aku bawa handuknya.',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     'Air hangat di tengah dingin. Kedengarannya seperti rahasia terbaik.',
+  'Radio telescope': 'Teleskop radio',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    'Antena parabola putih raksasa yang diam-diam mengarah ke langit. Tidak ada siapa-siapa di gubuk kecil di bawahnya.',
+  'Listening for something far away, out where the radio stays clear.':
+    'Mendengarkan sesuatu yang jauh di sana, di tempat sinyal radio tetap jernih.',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    'Seseorang membangun antena parabola putih raksasa di perbukitan {dir} dari sini. Katanya untuk mendengarkan bintang.',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    'Ada teleskop radio tua di punggung bukit {dir} dari sini, mengarah lurus ke langit.',
+  'A radio telescope! Did it pick up anything from up there?':
+    'Teleskop radio! Apakah menangkap sesuatu dari atas sana?',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    'Mendengarkan bintang dari bukit yang sunyi. Bukan cara yang buruk untuk menghabiskan malam.',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    'Ada tulang putih raksasa di tepi pantai {dir} dari sini. Katanya paus.',
+  'Sunken bell tower': 'Menara lonceng tenggelam',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    'Seluruh desa ada di bawah air sana. Hanya menara loncengnya yang masih terlihat.',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    'Ada menara lonceng yang menyembul dari air {dir} dari sini. Desanya ada di bawahnya.',
+  'A whole town under the water. That gives me shivers.':
+    'Seluruh kota di bawah air. Bikin merinding.',
+  'Summit pavilion': 'Paviliun puncak',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    'Bendera warna-warni berkibar diterpa angin. Seseorang mengangkut setiap batu ke atas sini.',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    'Para pendaki meninggalkan bendera di paviliun kecil di pegunungan {dir} dari sini.',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Ada paviliun puncak di suatu tempat di pegunungan {dir} dari sini. Benderanya terlihat dari jauh.',
+  'You found the pavilion! Did you ring the bell for me?':
+    'Kamu menemukan paviliunnya! Apakah kamu membunyikan loncengnya untukku?',
 };

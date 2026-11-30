@@ -37,19 +37,22 @@ const M = {
   leaf: mat(0x4f7a3a),
   soil: mat(0x5e4630),
   sky: mat(0x5b8fc4),
-  bone: mat(0xe6dfcb),
+  bone: mat(0xf2eee3),
   gold: createMaterial({
     color: 0xe0b23c,
     emissive: 0x3a2a05,
     flatShading: true,
   }),
   chest: mat(0x6b4426),
-  wheat: mat(0xcbb560),
-  flat: mat(0xa8944a),
   balloonRed: mat(0xc9463b),
   balloonYellow: mat(0xe8c04a),
   basket: mat(0x9a7444),
   bus: mat(0xd7a43c),
+  headlight: createMaterial({
+    color: 0xfff3c4,
+    emissive: 0x665522,
+    flatShading: true,
+  }),
   dark: mat(0x2b2724),
   shrine: mat(0xa9372c),
   flagBlue: mat(0x3d6fb5),
@@ -58,6 +61,19 @@ const M = {
   flagGreen: mat(0x4f9a5a),
   flagYellow: mat(0xe5c24a),
   slate: mat(0x4d5560),
+  concrete: mat(0xb8b5ae),
+  dish: createMaterial({
+    color: 0xf7f9fc,
+    emissive: 0x161a20,
+    flatShading: true,
+    side: THREE.DoubleSide,
+  }),
+  foam: createMaterial({
+    color: 0xdff2f6,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  }),
 };
 
 function box(w, h, d, m, x = 0, y = 0, z = 0) {
@@ -381,7 +397,8 @@ function hotSpring() {
 }
 
 // A whale's skeleton bleached on the beach: a long spine, ribs arching up
-// over it, and the great jaw lying open at the front
+// over it, and the great jaw lying open at the front (sits directly on the
+// real shore, with lower tips sunk below y=0 so slopes don't expose gaps)
 function whaleBones() {
   const g = new THREE.Group();
   const L = 24;
@@ -389,80 +406,81 @@ function whaleBones() {
   for (let i = 0; i < 14; i++) {
     const k = 1 - i / 18;
     const z = L / 2 - 4 - i * 1.6;
-    g.add(box(1.6 * k, 1.3 * k, 1.1, M.bone, 0, 1.2 * k, z));
+    g.add(box(1.6 * k, 1.3 * k + 0.8, 1.1, M.bone, 0, 0.8 * k, z));
   }
   // Ribs: each side a leaning bar up and over, in two pieces
   for (let i = 0; i < 7; i++) {
     const z = L / 2 - 5 - i * 1.7;
     const h = 8 - i * 0.7;
     for (const side of [-1, 1]) {
-      const low = box(0.7, h, 0.7, M.bone, side * 3.4, h / 2, z);
+      const low = box(0.75, h + 1.4, 0.75, M.bone, side * 3.5, h / 2 - 0.5, z);
       low.rotation.z = side * 0.25;
       g.add(low);
-      const top = box(0.6, 3.6, 0.6, M.bone, side * 1.6, h + 0.2, z);
+      const top = box(0.65, 3.6, 0.65, M.bone, side * 1.6, h + 0.2, z);
       top.rotation.z = side * 1.1;
       g.add(top);
     }
   }
   // The skull and the two halves of the jaw, lying open
-  g.add(box(3.4, 2.2, 4.4, M.bone, 0, 1.1, L / 2 - 1));
+  g.add(box(3.8, 2.8, 4.6, M.bone, 0, 0.9, L / 2 - 1));
   for (const side of [-1, 1]) {
-    const jaw = box(0.8, 0.9, 7, M.bone, side * 1.7, 0.45, L / 2 + 3.4);
+    const jaw = box(0.85, 1.3, 7.2, M.bone, side * 1.8, 0.25, L / 2 + 3.4);
     jaw.rotation.y = side * 0.18;
     g.add(jaw);
   }
-  const sand = cyl(8, 9, 0.6, M.sand, 9);
-  sand.scale.set(1, 1, 2);
-  sand.castShadow = false;
-  g.add(sand);
   return g;
 }
 
-// A pirate's chest half dug out of the sand, its lid thrown open on a
-// heap of gold, a spade stuck in the dune beside it and an X of driftwood
+// A pirate's chest half dug out of the ground, its lid thrown open on a
+// heap of gold, a spade stuck beside it and an X of driftwood (no baked-in
+// sand disc so it blends with the real beach)
 function pirateChest() {
   const g = new THREE.Group();
-  const dune = cyl(6, 8, 1.6, M.sand, 9);
-  dune.position.y = 0.2;
-  g.add(dune);
+  // Small dark dug-earth rim tightly round the chest itself
+  const pit = cyl(2.9, 3.6, 1.2, M.soil, 8);
+  pit.position.y = -0.35;
+  pit.castShadow = false;
+  g.add(pit);
   const chest = new THREE.Group();
-  chest.position.set(0, 1.2, 0);
+  chest.position.set(0, 0.2, 0);
   chest.rotation.set(0.12, 0.5, -0.08);
-  chest.add(box(4.4, 2.6, 2.8, M.chest, 0, 0.6, 0));
-  for (const x of [-1.6, 1.6]) chest.add(box(0.3, 2.7, 2.9, M.gold, x, 0.6, 0));
+  chest.add(box(4.4, 3.6, 2.8, M.chest, 0, 0.2, 0));
+  for (const x of [-1.6, 1.6]) chest.add(box(0.3, 3.7, 2.9, M.gold, x, 0.2, 0));
   // The lid, open and leaning back
-  const lid = box(4.4, 0.5, 2.8, M.chest, 0, 2.6, -1.9);
+  const lid = box(4.4, 0.5, 2.8, M.chest, 0, 2.7, -1.9);
   lid.rotation.x = -1.2;
   chest.add(lid);
   // Gold heaped up inside and spilling over the front
-  chest.add(box(3.8, 0.8, 2.2, M.gold, 0, 2.1, 0));
+  chest.add(box(3.8, 0.8, 2.2, M.gold, 0, 2.2, 0));
   for (const [x, y, z] of [
-    [-0.8, 0.1, 1.9],
-    [0.6, -0.3, 2.4],
-    [1.4, -0.5, 2.9],
+    [-0.8, 0.2, 1.9],
+    [0.6, -0.1, 2.4],
+    [1.4, -0.2, 2.9],
   ]) {
-    chest.add(box(0.7, 0.3, 0.7, M.gold, x, y, z));
+    chest.add(box(0.75, 0.5, 0.75, M.gold, x, y, z));
   }
   g.add(chest);
-  // A spade stuck in the sand
+  // A spade stuck into the ground
   const spade = new THREE.Group();
-  spade.position.set(-4.2, 1.2, 1);
+  spade.position.set(-4.0, 0.2, 1);
   spade.rotation.z = 0.25;
-  spade.add(box(0.25, 4.6, 0.25, M.wood, 0, 2.3, 0));
-  spade.add(box(1.1, 1.3, 0.15, M.steel, 0, -0.3, 0));
+  spade.add(box(0.25, 5.2, 0.25, M.wood, 0, 2.0, 0));
+  spade.add(box(1.1, 1.8, 0.15, M.steel, 0, -0.8, 0));
   g.add(spade);
-  // X marks the spot
-  for (const r of [0.75, -0.75]) {
-    const plank = box(7, 0.3, 0.9, M.logDark, 3.5, 1.1, 3.5);
-    plank.rotation.y = r;
-    g.add(plank);
-  }
+  // X marks the spot: two flat weathered driftwood planks beside the pit
+  const [x1, x2] = [0.15, 0.15 + Math.PI / 2];
+  const p1 = box(5.6, 0.24, 0.65, M.wood, 4.2, 0.08, 4.2);
+  p1.rotation.y = x1;
+  g.add(p1);
+  const p2 = box(5.6, 0.24, 0.65, M.wood, 4.2, 0.22, 4.2);
+  p2.rotation.y = x2;
+  g.add(p2);
   return g;
 }
 
-// A little houseboat moored in the shallows: a flat hull, a cabin with a
-// round window and a tin chimney (smoke rises from it), pot plants on the
-// deck and a rowing boat tied alongside. Stands at the water's surface.
+// A little houseboat moored in the shallows: a flat hull, a cabin with
+// windows and a tin chimney (smoke rises from it), pot plants on the deck
+// and a rowing boat tied alongside. Stands at the water's surface.
 function houseboat() {
   const g = new THREE.Group();
   g.add(box(8, 1.6, 16, M.plank, 0, 0, 0));
@@ -488,24 +506,50 @@ function houseboat() {
     g.add(box(1, 0.9, 1, M.tower, x, 1.5, z));
     g.add(box(1.2, 1.2, 1.2, M.leaf, x, 2.5, z));
   }
-  // A rowing boat tied up alongside
-  const dinghy = box(2.4, 0.9, 6, M.hull, 5.6, -0.2, 2);
+  // A proper rowing boat tied up alongside (tapered hull, dark interior,
+  // two wooden thwarts and a pair of oars)
+  const dinghy = new THREE.Group();
+  dinghy.position.set(5.8, -0.1, 2);
   dinghy.rotation.y = 0.08;
+  dinghy.add(box(2.2, 0.7, 3.8, M.hull, 0, 0, 0));
+  const bowGeo = new THREE.CylinderGeometry(0.15, 1.55, 1.6, 4);
+  bowGeo.rotateY(Math.PI / 4);
+  bowGeo.rotateX(Math.PI / 2);
+  bowGeo.scale(1, 0.32, 1);
+  const bow = new THREE.Mesh(bowGeo, M.hull);
+  bow.position.set(0, 0, 2.7);
+  bow.castShadow = true;
+  dinghy.add(bow);
+  const sternGeo = new THREE.CylinderGeometry(0.65, 1.55, 1.2, 4);
+  sternGeo.rotateY(Math.PI / 4);
+  sternGeo.rotateX(-Math.PI / 2);
+  sternGeo.scale(1, 0.32, 1);
+  const stern = new THREE.Mesh(sternGeo, M.hull);
+  stern.position.set(0, 0, -2.5);
+  stern.castShadow = true;
+  dinghy.add(stern);
+  dinghy.add(box(1.7, 0.2, 3.6, M.plank, 0, 0.3, 0));
+  for (const z of [-0.9, 0.8]) {
+    dinghy.add(box(1.9, 0.16, 0.5, M.wood, 0, 0.45, z));
+  }
+  for (const x of [-0.6, 0.6]) {
+    dinghy.add(box(0.12, 0.1, 3.4, M.wood, x, 0.55, -0.2));
+  }
   g.add(dinghy);
   g.userData.smoke = [{x: 2, y: 8.6, z: -4}];
   return g;
 }
 
-// The top of a church tower poking out of a lake that drowned its
-// village: the belfry with its bell, a slate spire leaning a little and
-// a weathercock. Stands at the water's surface, most of it below.
+// The top of a bell tower poking out of a lake that drowned its village:
+// the belfry with its bell, a slate spire leaning a little, a weathercock
+// on top and a quiet foam ring at the waterline.
 function sunkenSpire() {
   const g = new THREE.Group();
   const t = new THREE.Group();
   t.rotation.set(0.06, 0.3, 0.09);
   // The tower, from under the water up to the belfry
   t.add(box(7, 12, 7, M.stone, 0, -3, 0));
-  t.add(box(7.4, 0.8, 7.4, M.stoneDark, 0, 3.2, 0));
+  t.add(box(7.6, 0.9, 7.6, M.stoneDark, 0, 3.2, 0));
   // Belfry: four corner posts, open between, and the bell
   for (const [x, z] of [
     [-3, -3],
@@ -515,7 +559,7 @@ function sunkenSpire() {
   ]) {
     t.add(box(1.2, 5, 1.2, M.stone, x, 6, z));
   }
-  t.add(box(7.2, 0.8, 7.2, M.stoneDark, 0, 8.8, 0));
+  t.add(box(7.4, 0.8, 7.4, M.stoneDark, 0, 8.8, 0));
   const bell = cyl(0.9, 1.7, 2.2, M.gold, 8);
   bell.position.y = 6.4;
   t.add(bell);
@@ -527,36 +571,88 @@ function sunkenSpire() {
   t.add(box(0.2, 2.4, 0.2, M.steel, 0, 21.2, 0));
   t.add(box(0.2, 1, 2, M.steel, 0, 22.2, 0.3));
   g.add(t);
+  // Subtle waterline ripple ring
+  const foam = new THREE.Mesh(new THREE.RingGeometry(4.6, 6.2, 16), M.foam);
+  foam.rotation.x = -Math.PI / 2;
+  foam.position.y = 0.08;
+  g.add(foam);
   return g;
 }
 
-// A crop circle stamped into a square of wheat: a big flattened ring and
-// a ring of little circles round it, best seen from the air
-function cropCircle() {
-  const g = new THREE.Group();
-  const S = 44;
-  // Sunk into the ground so it sits flush on a gentle slope
-  const field = box(S, 4, S, M.wheat, 0, -1.2, 0);
-  field.castShadow = false;
-  g.add(field);
-  const flat = (r, x, z, ring = 0) => {
-    const disc = cyl(r, r, 0.3, M.flat, 20);
-    disc.position.set(x, 0.75, z);
-    disc.castShadow = false;
-    g.add(disc);
-    if (ring) {
-      const inner = cyl(r - ring, r - ring, 0.32, M.wheat, 20);
-      inner.position.set(x, 0.8, z);
-      inner.castShadow = false;
-      g.add(inner);
-    }
-  };
-  flat(12, 0, 0, 2.4);
-  flat(4, 0, 0);
+let _cropMat = null;
+function cropCircleMaterial() {
+  if (_cropMat) return _cropMat;
+  if (typeof document === 'undefined') {
+    _cropMat = mat(0xcbb560);
+    return _cropMat;
+  }
+  const size = 256;
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext('2d');
+  // Warm golden wheat base with subtle mowing rows
+  ctx.fillStyle = '#cbb560';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = 'rgba(170, 145, 65, 0.16)';
+  for (let y = 0; y < size; y += 8) ctx.fillRect(0, y, size, 3);
+  const cx = size / 2;
+  const cy = size / 2;
+  const px = (u) => (u / 40) * size;
+  // Pressed-down crop circle pattern
+  ctx.strokeStyle = '#8b7532';
+  ctx.lineWidth = px(2.2);
+  ctx.beginPath();
+  ctx.arc(cx, cy, px(9.6), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#8b7532';
+  ctx.beginPath();
+  ctx.arc(cx, cy, px(3.6), 0, Math.PI * 2);
+  ctx.fill();
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    flat(i % 2 ? 2 : 2.8, Math.sin(a) * 16.5, Math.cos(a) * 16.5);
+    const r = px(i % 2 ? 1.8 : 2.5);
+    ctx.beginPath();
+    ctx.arc(
+      cx + Math.sin(a) * px(14.5),
+      cy + Math.cos(a) * px(14.5),
+      r,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
   }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _cropMat = createMaterial({map: tex, roughness: 0.95});
+  return _cropMat;
+}
+
+// A crop circle stamped into a golden wheat field: a single subdivided
+// sheet that drapes onto the real terrain height in discoveries.js so it
+// never clips into a rise or floats off a slope.
+function cropCircle() {
+  const g = new THREE.Group();
+  const S = 40;
+  const segs = 24;
+  const geo = new THREE.PlaneGeometry(S, S, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const half = S / 2;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    // Taper perimeter vertices smoothly down into the ground
+    const edgeDist = Math.min(half - Math.abs(x), half - Math.abs(z));
+    const edgeT = Math.min(1, edgeDist / 2.8);
+    pos.setY(i, -0.35 + edgeT * 0.85);
+  }
+  geo.computeVertexNormals();
+  const field = new THREE.Mesh(geo, cropCircleMaterial());
+  field.castShadow = false;
+  field.receiveShadow = true;
+  field.userData.conformToGround = true;
+  g.add(field);
   return g;
 }
 
@@ -591,16 +687,16 @@ function tetheredBalloon() {
     rope.rotation.set(-z * 0.07, 0, x * 0.07);
     g.add(rope);
   }
-  // The tether down to a peg in the grass
-  const tether = box(0.12, Y + 0.4, 0.12, M.dark, 1.5, Y / 2 - 0.6, 1.5);
+  // The tether down to a deeply driven peg so it stays grounded on slopes
+  const tether = box(0.12, Y + 1.0, 0.12, M.dark, 1.5, Y / 2 - 0.8, 1.5);
   tether.rotation.set(-0.25, 0, 0.25);
   g.add(tether);
-  g.add(box(0.5, 0.6, 0.5, M.wood, 2.4, 0.2, 2.4));
+  g.add(box(0.55, 2.4, 0.55, M.wood, 2.4, -0.7, 2.4));
   return g;
 }
 
 // An old bus left in a field long ago: faded yellow, flat tyres sunk in
-// the grass, rust down its side and a little tree growing up by the door
+// the grass, rust down its side and a young tree growing up by the door
 function oldBus() {
   const g = new THREE.Group();
   const bus = new THREE.Group();
@@ -608,89 +704,138 @@ function oldBus() {
   bus.add(box(4.6, 4, 15, M.bus, 0, 2.9, 0));
   bus.add(box(4.7, 0.6, 15.1, M.rust, 0, 1.1, 0));
   bus.add(box(4.4, 0.6, 14.4, M.bus, 0, 5.1, 0));
+  // Front bumper and headlights
+  bus.add(box(4.8, 0.5, 0.6, M.steel, 0, 1.0, 7.6));
+  for (const x of [-1.5, 1.5]) {
+    bus.add(box(0.7, 0.5, 0.2, M.headlight, x, 1.9, 7.55));
+  }
   // Windows down both sides and the windscreen
   for (let i = 0; i < 6; i++) {
     bus.add(box(4.7, 1.4, 1.6, M.glass, 0, 3.6, -5.5 + i * 2.1));
   }
   bus.add(box(3.8, 1.8, 0.2, M.glass, 0, 3.4, 7.5));
-  // Rust patches, and the wheels, sunk in
+  // Rust patches, and the wheels pushed out slightly so they read cleanly
   bus.add(box(4.72, 1.2, 2.4, M.rust, 0, 2, -3));
   for (const z of [-4.8, 4.6]) {
-    for (const x of [-2.2, 2.2]) {
-      const wheel = cyl(1, 1, 0.7, M.dark, 8);
+    for (const x of [-2.35, 2.35]) {
+      const wheel = cyl(1.05, 1.05, 0.65, M.dark, 8);
       wheel.rotation.z = Math.PI / 2;
       wheel.position.set(x, 0.6, z);
       bus.add(wheel);
     }
   }
   g.add(bus);
-  // A young tree growing up beside it
-  const trunk = cyl(0.3, 0.4, 4, M.log, 5);
-  trunk.position.set(7.5, 2, 1);
+  // A young low-poly tree growing up beside it (trunk extended below y=0)
+  const trunk = cyl(0.3, 0.45, 5.5, M.log, 6);
+  trunk.position.set(7.5, 1.3, 1);
   g.add(trunk);
-  g.add(box(3.2, 3, 3.2, M.leaf, 7.5, 5.2, 1));
-  return g;
-}
-
-// A ruined castle on a hill: a broken round tower, one side higher than
-// the other, and a stretch of battlemented wall with a gateway arch
-function castleRuin() {
-  const g = new THREE.Group();
-  // The round tower, its top broken off unevenly
-  const tower = cyl(5, 5.6, 14, M.stone, 10);
-  tower.position.set(-7, 7, 0);
-  g.add(tower);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 10) * Math.PI * 2 - 0.4;
-    const h = [5, 3.5, 2, 4, 1.2, 2.6][i];
-    const piece = box(2.6, h, 1.6, M.stone);
-    piece.position.set(-7 + Math.sin(a) * 4.6, 14 + h / 2, Math.cos(a) * 4.6);
-    piece.rotation.y = a;
-    g.add(piece);
-  }
-  // The wall running off it, battlements along the top, a gap where it fell
-  g.add(box(16, 8, 3, M.stoneDark, 5, 4, 0));
-  for (let i = 0; i < 6; i++) {
-    if (i === 4) continue;
-    g.add(box(1.6, 1.6, 3.1, M.stoneDark, -1.5 + i * 2.8, 8.8, 0));
-  }
-  // The gateway through it
-  g.add(box(3.6, 5, 3.2, M.dark, 3, 2.5, 0));
-  // Fallen stones and ivy
-  for (const [x, z, s] of [
-    [11, 4, 1.6],
-    [13, 2.5, 1.1],
-    [-1, 5, 1.3],
+  for (const [ox, oy, oz, r] of [
+    [0, 5.2, 0, 2.2],
+    [1.1, 4.6, 0.7, 1.5],
+    [-1.0, 4.7, -0.6, 1.5],
   ]) {
-    g.add(box(s * 1.4, s, s * 1.2, M.stone, x, s / 2, z));
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), M.leaf);
+    crown.position.set(7.5 + ox, oy, 1 + oz);
+    crown.castShadow = true;
+    crown.receiveShadow = true;
+    g.add(crown);
   }
-  g.add(box(4, 5, 0.4, M.moss, -1, 4.5, 1.6));
   return g;
 }
 
-// An old mine dug into a rocky mound: a timber-framed entrance, dark
-// inside, rails running out of it with a little ore cart, and a lantern
+// A hilltop radio telescope: concrete plinth, pedestal and yoke holding a
+// giant tilted white parabolic dish aimed skyward, with a 3-strut receiver
+// horn and a little equipment shed below.
+function radioDish() {
+  const g = new THREE.Group();
+  // Concrete foundation plinth extending deep below y=0 for sloped hills
+  const plinth = cyl(5.2, 6.2, 5.2, M.concrete, 8);
+  plinth.position.y = -1.6;
+  g.add(plinth);
+  // Pedestal tower and steel yoke
+  const ped = cyl(2.0, 2.6, 7.5, M.concrete, 8);
+  ped.position.y = 4.6;
+  g.add(ped);
+  g.add(box(5.6, 1.1, 2.4, M.steel, 0, 8.6, 0));
+  for (const x of [-2.4, 2.4]) {
+    g.add(box(0.9, 3.4, 2.0, M.steel, x, 10.6, 0));
+  }
+  // Tilted parabolic dish assembly
+  const head = new THREE.Group();
+  head.position.set(0, 12.2, 0);
+  head.rotation.x = -0.78;
+  // Parabolic bowl via LatheGeometry (open concave dish)
+  const profile = [];
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    profile.push(new THREE.Vector2(t * 9.5, t * t * 3.2));
+  }
+  const dishGeo = new THREE.LatheGeometry(profile, 16);
+  const dishMesh = new THREE.Mesh(dishGeo, M.dish);
+  dishMesh.castShadow = true;
+  dishMesh.receiveShadow = true;
+  head.add(dishMesh);
+  // Back hub housing
+  const hub = cyl(2.6, 2.2, 1.4, M.steel, 10);
+  hub.position.y = -0.6;
+  head.add(hub);
+  // Three tripod struts converging accurately onto the focal feed horn
+  const up = new THREE.Vector3(0, 1, 0);
+  const tip = new THREE.Vector3(0, 8.1, 0);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const base = new THREE.Vector3(Math.sin(a) * 5.6, 1.1, Math.cos(a) * 5.6);
+    const dir = new THREE.Vector3().subVectors(tip, base);
+    const strut = box(0.28, dir.length(), 0.28, M.steel);
+    strut.position.addVectors(base, tip).multiplyScalar(0.5);
+    strut.quaternion.setFromUnitVectors(up, dir.normalize());
+    head.add(strut);
+  }
+  const feed = cyl(0.9, 0.5, 1.4, M.balloonRed, 8);
+  feed.position.y = 8.4;
+  head.add(feed);
+  g.add(head);
+  // Small equipment shed beside the plinth (foundation sunk below y=0)
+  g.add(box(4.6, 5.0, 3.6, M.steel, 7.6, 0.5, 2.2));
+  g.add(box(5.0, 0.4, 4.0, M.slate, 7.6, 3.1, 2.2));
+  g.add(box(0.5, 0.5, 0.2, M.headlight, 7.6, 2.2, 4.05));
+  return g;
+}
+
+// An old mine dug into a rocky outcrop: layered boulders, a timber-framed
+// dark portal, compact rails on a stone embankment with an ore cart, and
+// a lit lantern.
 function oldMine() {
   const g = new THREE.Group();
-  const mound = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 0), M.stone);
-  mound.scale.set(1.3, 0.8, 1);
-  mound.position.set(0, 1.5, -8);
-  mound.castShadow = true;
-  mound.receiveShadow = true;
-  g.add(mound);
+  // Overlapping rocky outcrop masses sunk below y=0 to blend with hillside
+  for (const [x, y, z, r, sx, sy, sz] of [
+    [0, 1.2, -6.5, 8.2, 1.25, 0.85, 0.95],
+    [-6.2, 0.2, -5.2, 5.2, 1.1, 0.75, 1.0],
+    [5.8, 0.0, -5.8, 5.4, 1.0, 0.7, 0.95],
+  ]) {
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), M.stone);
+    rock.scale.set(sx, sy, sz);
+    rock.position.set(x, y, z);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    g.add(rock);
+  }
+  // Stone/earth embankment under portal and rails so track never floats
+  g.add(box(5.2, 3.0, 10.5, M.stoneDark, 0, -1.5, 4.2));
   // The entrance and its timbers
-  g.add(box(4.4, 5, 2, M.dark, 0, 2.5, 1));
-  for (const x of [-2.6, 2.6]) g.add(box(0.8, 6, 0.8, M.log, x, 3, 2));
-  g.add(box(6.6, 0.9, 1, M.log, 0, 6.2, 2));
-  // Rails out of it, sleepers under them, and the cart
-  for (const x of [-0.9, 0.9]) g.add(box(0.2, 0.25, 12, M.steel, x, 0.3, 7.5));
-  for (let i = 0; i < 6; i++)
-    g.add(box(2.8, 0.2, 0.5, M.plank, 0, 0.1, 2.5 + i * 2));
+  g.add(box(4.4, 5, 2, M.dark, 0, 2.5, 0.8));
+  for (const x of [-2.6, 2.6]) g.add(box(0.8, 7.5, 0.8, M.log, x, 2.2, 1.8));
+  g.add(box(6.6, 0.9, 1, M.log, 0, 6.2, 1.8));
+  // Compact rails out of the tunnel, sleepers under them, and the cart
+  for (const x of [-0.9, 0.9]) g.add(box(0.2, 0.25, 8.0, M.steel, x, 0.3, 5.5));
+  for (let i = 0; i < 5; i++) {
+    g.add(box(2.8, 0.2, 0.5, M.plank, 0, 0.1, 2.2 + i * 1.7));
+  }
   const cart = new THREE.Group();
-  cart.position.set(0, 0.5, 10);
-  cart.add(box(2.6, 1.6, 3.4, M.rust, 0, 1.2, 0));
-  cart.add(box(2.2, 0.6, 3, M.stoneDark, 0, 2.1, 0));
-  for (const z of [-1.1, 1.1]) {
+  cart.position.set(0, 0.5, 6.8);
+  cart.add(box(2.6, 1.6, 3.2, M.rust, 0, 1.2, 0));
+  cart.add(box(2.2, 0.6, 2.8, M.stoneDark, 0, 2.1, 0));
+  for (const z of [-1.0, 1.0]) {
     for (const x of [-1.2, 1.2]) {
       const w = cyl(0.45, 0.45, 0.3, M.dark, 8);
       w.rotation.z = Math.PI / 2;
@@ -700,16 +845,17 @@ function oldMine() {
   }
   g.add(cart);
   // A lantern hung on the frame
-  g.add(box(0.5, 0.8, 0.5, M.gold, 2.6, 5, 2.6));
+  g.add(box(0.5, 0.8, 0.5, M.gold, 2.6, 5, 2.4));
   return g;
 }
 
-// A little shrine high in the mountains: a stone step, red posts under a
-// steep roof with a bell, and strings of coloured prayer flags running
-// out to poles round it
+// A little shrine high in the mountains: a deep stone plinth, red posts
+// under a steep roof with a bell, and compact strings of coloured prayer
+// flags anchored to poles sunk deep for steep peaks
 function mountainShrine() {
   const g = new THREE.Group();
-  g.add(box(7, 1, 6, M.stoneDark, 0, 0.5, 0));
+  // Deep stone foundation skirt so peaks never expose floating corners
+  g.add(box(7, 4.5, 6, M.stoneDark, 0, -1.25, 0));
   for (const [x, z] of [
     [-2.4, -2],
     [2.4, -2],
@@ -726,7 +872,7 @@ function mountainShrine() {
   const bell = cyl(0.4, 0.8, 1, M.gold, 8);
   bell.position.set(0, 5.3, 1.2);
   g.add(bell);
-  // Prayer flags out to four poles
+  // Prayer flags out to four compact poles (radius 8.5, anchored to y=-4)
   const colours = [
     M.flagBlue,
     M.flagWhite,
@@ -735,14 +881,14 @@ function mountainShrine() {
     M.flagYellow,
   ];
   for (const a of [0.6, 2.2, 3.8, 5.4]) {
-    const px = Math.sin(a) * 13;
-    const pz = Math.cos(a) * 13;
-    g.add(box(0.3, 7, 0.3, M.wood, px, 3.5, pz));
-    for (let i = 1; i <= 7; i++) {
-      const k = i / 8;
-      const sag = Math.sin(k * Math.PI) * 1.2;
+    const px = Math.sin(a) * 8.5;
+    const pz = Math.cos(a) * 8.5;
+    g.add(box(0.32, 11, 0.32, M.wood, px, 1.5, pz));
+    for (let i = 1; i <= 5; i++) {
+      const k = i / 6;
+      const sag = Math.sin(k * Math.PI) * 1.0;
       const flag = box(0.9, 1.1, 0.08, colours[i % colours.length]);
-      flag.position.set(px * k, 8.6 - (8.6 - 7) * k - sag, pz * k);
+      flag.position.set(px * k, 8.5 - (8.5 - 6.8) * k - sag, pz * k);
       flag.rotation.y = a + Math.PI / 2;
       flag.castShadow = false;
       g.add(flag);
@@ -765,7 +911,7 @@ export const FIND_MODELS = {
   cropCircle,
   tetheredBalloon,
   oldBus,
-  castleRuin,
+  radioDish,
   oldMine,
   mountainShrine,
 };

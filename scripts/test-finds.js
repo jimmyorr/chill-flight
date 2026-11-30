@@ -134,6 +134,35 @@ const none = placeFinds([{...FIND_KINDS[3], count: 2}], {
   pool: 40,
 });
 check('no water, no shipwrecks', none.length === 0);
+const noSnowBlocked = placeFinds([{...FIND_KINDS[2], count: 1, noSnow: true}], {
+  rng: ChillFlightLogic.mulberry32(1),
+  elevation: () => 100,
+  open: () => true,
+  climate: () => ({snow: 0.6, desert: 0}),
+  anchors: [{x: 0, z: 0}],
+  pool: 40,
+});
+check('noSnow keeps finds off snowy ground', noSnowBlocked.length === 0);
+const noDesertBlocked = placeFinds(
+  [{...FIND_KINDS[2], count: 1, noDesert: true}],
+  {
+    rng: ChillFlightLogic.mulberry32(1),
+    elevation: () => 100,
+    open: () => true,
+    climate: () => ({snow: 0, desert: 0.5}),
+    anchors: [{x: 0, z: 0}],
+    pool: 40,
+  }
+);
+check('noDesert keeps finds off desert ground', noDesertBlocked.length === 0);
+const tilted = placeFinds([{...FIND_KINDS[2], count: 1, flat: [40, 2]}], {
+  rng: ChillFlightLogic.mulberry32(1),
+  elevation: (x) => 100 + x * 0.08,
+  open: () => true,
+  anchors: [{x: 0, z: 0}],
+  pool: 40,
+});
+check('tight flat override rejects sloped ground', tilted.length === 0);
 
 // --- Finding ---
 const s0 = sites[0];

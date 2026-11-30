@@ -54,6 +54,16 @@ const lerp = (a, b, k) => a + (b - a) * k;
 function worldElevation(x, z) {
   return ChillFlightLogic.getElevation(x, z, simplex, ELEV_PARAMS, lerp);
 }
+function worldClimate(x, z) {
+  return {
+    snow: ChillFlightLogic.snowFactorAt(
+      z,
+      ChillFlightLogic.snowNoiseShift(x, z, simplex)
+    ),
+    desert: ChillFlightLogic.desertLowlandAt(x, z, simplex),
+  };
+}
+const MILD_CLIMATE = () => ({snow: 0, desert: 0});
 
 const RING8 = Array.from({length: 8}, (_, i) => [
   Math.sin((i * Math.PI) / 4),
@@ -88,14 +98,15 @@ export function inBand(where, h) {
 }
 
 // Whether (x, z), with the ground at height h there, fits `where`, by the
-// ground round it
-export function fitsWhere(where, x, z, elevation = worldElevation, h) {
+// ground round it. Optional `flat` ([reach, tolerance]) tightens the
+// flatness check for wide finds like the crop circle.
+export function fitsWhere(where, x, z, elevation = worldElevation, h, flat) {
   if (h === undefined) h = elevation(x, z);
   if (!inBand(where, h)) return false;
   switch (where) {
     case 'shore':
       return (
-        level(elevation, x, z, h, 10, 3, false) &&
+        level(elevation, x, z, h, flat?.[0] ?? 10, flat?.[1] ?? 3, false) &&
         ringHas(elevation, x, z, 60, (h2) => h2 < WATER)
       );
     case 'water':
@@ -104,11 +115,11 @@ export function fitsWhere(where, x, z, elevation = worldElevation, h) {
         ringHas(elevation, x, z, 280, (h2) => h2 > WATER + 1)
       );
     case 'meadow':
-      return level(elevation, x, z, h, 22, 3);
+      return level(elevation, x, z, h, flat?.[0] ?? 22, flat?.[1] ?? 3);
     case 'hills':
-      return level(elevation, x, z, h, 14, 5);
+      return level(elevation, x, z, h, flat?.[0] ?? 14, flat?.[1] ?? 5);
     case 'peaks':
-      return level(elevation, x, z, h, 12, 7);
+      return level(elevation, x, z, h, flat?.[0] ?? 12, flat?.[1] ?? 7);
     default:
       return false;
   }
@@ -140,6 +151,7 @@ export function placeFinds(
     rng,
     elevation = worldElevation,
     open = openCountry,
+    climate = elevation === worldElevation ? worldClimate : MILD_CLIMATE,
     anchors,
     pool = POOL,
     max = Infinity,
@@ -152,8 +164,18 @@ export function placeFinds(
     const r = SPREAD.MIN + rng() * (SPREAD.MAX - SPREAD.MIN);
     const x = Math.round(a.x + Math.sin(angle) * r);
     const z = Math.round(a.z - Math.cos(angle) * r);
-    if (open(x, z)) spots.push({x, z, h: elevation(x, z), used: false});
+    if (open(x, z)) {
+      spots.push({x, z, h: elevation(x, z), climate: null, used: false});
+    }
   }
+  const climateOf = (p) => (p.climate ??= climate(p.x, p.z));
+  const fitsClimate = (kind, p) => {
+    if (!kind.noSnow && !kind.noDesert) return true;
+    const c = climateOf(p);
+    if (kind.noSnow && c.snow > 0.1) return false;
+    if (kind.noDesert && c.desert > 0.1) return false;
+    return true;
+  };
   const sites = [];
   for (const kind of kinds) {
     if (sites.length >= max) break;
@@ -162,8 +184,9 @@ export function placeFinds(
         (p) =>
           !p.used &&
           inBand(kind.where, p.h) &&
+          fitsClimate(kind, p) &&
           sites.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= SPACING) &&
-          fitsWhere(kind.where, p.x, p.z, elevation, p.h)
+          fitsWhere(kind.where, p.x, p.z, elevation, p.h, kind.flat)
       );
       if (!spot) break;
       spot.used = true;

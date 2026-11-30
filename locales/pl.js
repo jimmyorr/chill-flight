@@ -1,5 +1,3 @@
-// Polish (pl). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': 'Odblokowano: {n} z {total}',
   STUCK: 'UTKNIĘTO',
@@ -773,7 +771,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': 'ODBLOKOWANO OSIĄGNIĘCIE',
   Empty: 'Pusto',
   '0.0° (Equator)': '0.0° (Równik)',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Nieźle!',
   'Stunts to try': 'Akrobacje do wypróbowania',
   'Find them in Help, on the pause menu': 'W Pomocy, w menu pauzy',
@@ -979,7 +976,6 @@ export default {
   "You're on the run!": 'Uciekasz!',
   '{name} is on the run': '{name} ucieka',
   wanted: 'ścigany',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': 'Worek kawy',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     'Worek ziaren spadł z ciężarówki gdzieś {to} stąd. Moje ziarna, stary!',
@@ -1200,8 +1196,6 @@ export default {
     'Mewy siedzą na jego kręgosłupie, jakby należał do nich.',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     'Ktoś znalazł szkielet wieloryba na plaży {dir} stąd. Cały, z żebrami i wszystkim.',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    '{dir} stąd na piasku leżą olbrzymie białe kości. Podobno wieloryba.',
   'A whole whale skeleton! I hope it was old and happy.':
     'Cały szkielet wieloryba! Mam nadzieję, że żył długo i szczęśliwie.',
   'Ribs taller than a person? I need to see that.':
@@ -1232,19 +1226,12 @@ export default {
     'Dom, który pływa! Pomachali ci?',
   'Living on the water. That sounds like a quiet life.':
     'Życie na wodzie. Brzmi jak spokojne życie.',
-  'Sunken church spire': 'Zatopiona wieża kościoła',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    'Tam w dole, pod wodą, jest cała wioska. Wystaje tylko wieża kościoła.',
   "They say the bell still rings when there's a storm.":
     'Mówią, że dzwon wciąż bije, kiedy nadchodzi burza.',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    '{dir} stąd z wody wystaje wieża kościoła. Wioska jest pod spodem.',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     'Rybacy mówią, że słyszą dzwon na wodzie {dir} stąd. W spokojne dni widać wieżę.',
   'So the drowned village is real. Did you hear the bell?':
     'Czyli zatopiona wioska naprawdę istnieje. Słyszałeś dzwon?',
-  'A whole church under the water. That gives me shivers.':
-    'Cały kościół pod wodą. Aż mam ciarki.',
   'Crop circle': 'Krąg w zbożu',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     'Pierścienie i koła odciśnięte w pszenicy. Dobrze widać je tylko z wysoka.',
@@ -1284,19 +1271,6 @@ export default {
     'Autobus bez drogi! Ktoś bardzo źle skręcił.',
   'I wonder where that bus was going. Not there, I bet.':
     'Ciekawe, dokąd jechał ten autobus. Na pewno nie tam.',
-  'Castle ruin': 'Ruiny zamku',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    'Jedna wieża, pół muru i brama. Bluszcz powoli zabiera resztę.',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    'Nikt nie pamięta, kto go zbudował ani przed kim miał chronić.',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    '{dir} stąd na wzgórzach stoją ruiny zamku.',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    'Turystka znalazła zrujnowaną wieżę na wzgórzach {dir} stąd. Mówi, że jest starsza niż wszystko w mieście.',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    'Prawdziwy zamek! Był tam smok? Powinien być smok.',
-  'Old stones on a hill. I bet the view was worth defending.':
-    'Stare kamienie na wzgórzu. Ten widok na pewno był wart obrony.',
   'Old mine': 'Stara kopalnia',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     'Szyny wychodzą z ciemności, a wagonik wciąż jest w połowie pełen kamieni.',
@@ -1310,17 +1284,8 @@ export default {
     'Stara kopalnia! Nie wchodź do środka, obiecaj mi.',
   "A lantern still lit? Then somebody's still digging.":
     'Latarnia wciąż się świeci? To znaczy, że ktoś nadal kopie.',
-  'Mountain shrine': 'Górska kapliczka',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    'Flagi modlitewne łopoczą na wietrze. Ktoś wniósł tu każdy kamień.',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     'Pod dachem wisi mały dzwonek. Zadzwoń nim na szczęśliwy lot.',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    'Wspinacze zostawiają flagi przy małej kapliczce wysoko w górach {dir} stąd.',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    'Gdzieś wysoko wśród szczytów {dir} stąd jest kapliczka. Jej flagi widać z daleka.',
-  'You found the shrine! Did you ring the bell for me?':
-    'Znalazłeś kapliczkę! Zadzwoniłeś dzwonkiem za mnie?',
   'All those colorful flags up in the snow. That must be beautiful.':
     'Te wszystkie kolorowe flagi w śniegu. To musi być piękne.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1335,4 +1300,35 @@ export default {
     'Gorące źródło! Następnym razem weź mnie ze sobą. Przyniosę ręczniki.',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     'Ciepła woda wysoko w zimnie. Brzmi jak najlepszy rodzaj sekretu.',
+  'Radio telescope': 'Radioteleskop',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    'Wielka biała czasza cicho wycelowana w niebo. W małej budce na dole nikogo nie ma.',
+  'Listening for something far away, out where the radio stays clear.':
+    'Nasłuchuje czegoś bardzo dalekiego, tam gdzie fale radiowe są czyste.',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    'Ktoś postawił wielką białą czaszę na wzgórzach {dir} stąd. Podobno słucha gwiazd.',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    'Na grzbiecie {dir} stąd stoi stary radioteleskop wycelowany prosto w niebo.',
+  'A radio telescope! Did it pick up anything from up there?':
+    'Radioteleskop! Odebrał coś stamtąd?',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    'Słuchać gwiazd ze spokojnego wzgórza. Niezły sposób na noc.',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    'Na brzegu {dir} stąd leżą ogromne białe kości. Podobno wieloryb.',
+  'Sunken bell tower': 'Zatopiona dzwonnica',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    'Pod wodą leży cała wioska. Widać już tylko dzwonnicę.',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    '{dir} stąd z wody wystaje dzwonnica. Pod spodem jest wioska.',
+  'A whole town under the water. That gives me shivers.':
+    'Całe miasteczko pod wodą. Aż mnie ciarki przechodzą.',
+  'Summit pavilion': 'Pawilon na szczycie',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    'Kolorowe flagi łopoczą na wietrze. Ktoś wniósł tu każdy kamień.',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    'Wspinacze zostawiają flagi przy małym pawilonie wysoko w górach {dir} stąd.',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Gdzieś wysoko na szczytach {dir} stąd stoi pawilon. Jego flagi widać z daleka.',
+  'You found the pavilion! Did you ring the bell for me?':
+    'Znalazłeś pawilon! Zadzwoniłeś dla mnie w dzwon?',
 };

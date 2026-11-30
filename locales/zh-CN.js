@@ -1,5 +1,3 @@
-// Simplified Chinese (zh-CN). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '已解锁 {n}/{total}',
   'ACHIEVEMENT UNLOCKED': '成就解锁',
@@ -728,7 +726,6 @@ export default {
   Redstone: '红石镇',
   'If something comes up, just clear the waypoint on the map.':
     '如果有事，在地图上清除航点就行。',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': '漂亮！',
   'Stunts to try': '试试特技动作',
   'Find them in Help, on the pause menu': '在暂停菜单的“帮助”里',
@@ -926,7 +923,6 @@ export default {
   "You're on the run!": '你正在逃亡！',
   '{name} is on the run': '{name} 正在逃亡',
   wanted: '通缉',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': '咖啡豆麻袋',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     '一袋咖啡豆从卡车上掉了，就在这儿{to}的某个地方。我的豆子啊，兄弟！',
@@ -1144,8 +1140,6 @@ export default {
     '海鸥站在它的脊骨上，好像这是它们的地盘。',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     '有人在这儿{dir}的一片沙滩上发现了一副鲸鱼骨架，整整一副，连肋骨都在。',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    '这儿{dir}的沙滩上有好大的白骨头。听说是鲸鱼的。',
   'A whole whale skeleton! I hope it was old and happy.':
     '一整副鲸鱼骨架！希望它一辈子活得长久又快乐。',
   'Ribs taller than a person? I need to see that.':
@@ -1175,19 +1169,12 @@ export default {
     '会漂的房子！他们跟你挥手了吗？',
   'Living on the water. That sounds like a quiet life.':
     '住在水上。听起来是很安静的生活。',
-  'Sunken church spire': '沉没的教堂尖塔',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    '水下面有一整个村子。只有教堂的尖塔还露在外面。',
   "They say the bell still rings when there's a storm.":
     '听说一有暴风雨，钟还会响。',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    '这儿{dir}有个教堂尖塔从水里冒出来。村子就在底下。',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     '渔夫们说在这儿{dir}的水面上听到过钟声。风平浪静的时候能看到尖塔。',
   'So the drowned village is real. Did you hear the bell?':
     '原来沉没的村子是真的。你听到钟声了吗？',
-  'A whole church under the water. That gives me shivers.':
-    '一整座教堂沉在水底。想想就起鸡皮疙瘩。',
   'Crop circle': '麦田怪圈',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     '麦田里压出来的圆环和圆圈。只有从高处才看得清楚。',
@@ -1227,19 +1214,6 @@ export default {
     '没有路的巴士！有人拐错了好大一个弯。',
   'I wonder where that bus was going. Not there, I bet.':
     '真想知道那辆巴士本来要去哪儿。反正不是那儿。',
-  'Castle ruin': '城堡废墟',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    '一座塔，半堵墙，还有一道门。常春藤正慢慢吞掉剩下的部分。',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    '没人记得是谁建的，也不知道它当年要挡住谁。',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    '这儿{dir}的山丘上有座城堡的废墟。',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    '有个徒步的人在这儿{dir}的山丘上发现了一座倒塌的塔。她说那比镇上任何东西都古老。',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    '真的城堡！有龙吗？应该有条龙才对。',
-  'Old stones on a hill. I bet the view was worth defending.':
-    '山丘上的老石头。那片风景一定值得守护。',
   'Old mine': '废弃矿井',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     '铁轨从黑暗里伸出来，矿车里还装着半车石头。',
@@ -1252,17 +1226,8 @@ export default {
   "The old mine! Don't go inside, promise me.": '那个旧矿井！别进去，答应我。',
   "A lantern still lit? Then somebody's still digging.":
     '灯还亮着？那就是还有人在挖。',
-  'Mountain shrine': '山顶神龛',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    '经幡在风中猎猎作响。有人把每块石头都背到了这里。',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     '屋檐下挂着一个小铃。摇一摇，祝你一路平安。',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    '登山的人会在这儿{dir}的高山上一座小神龛那里挂上经幡。',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    '这儿{dir}的山峰上有座神龛，老远就能看到它的经幡。',
-  'You found the shrine! Did you ring the bell for me?':
-    '你找到神龛了！有没有替我摇一下铃？',
   'All those colorful flags up in the snow. That must be beautiful.':
     '雪地里那么多彩色的经幡。一定很美。',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1277,4 +1242,35 @@ export default {
     '温泉！下次带上我。毛巾我来带。',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     '寒冷里的一池温水。听起来是最美好的那种秘密。',
+  'Radio telescope': '射电望远镜',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    '一座巨大的白色天线静静地指向天空。下面的小屋里空无一人。',
+  'Listening for something far away, out where the radio stays clear.':
+    '在这片电波清澈的荒野里，倾听来自远方的讯号。',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    '有人在这儿{dir}的山丘上建了座巨大的白色天线。听说是在倾听星星的声音。',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    '这儿{dir}的山脊上有座老射电望远镜，直直指着天空。',
+  'A radio telescope! Did it pick up anything from up there?':
+    '射电望远镜！它从天上接收到什么了吗？',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    '在安静的山丘上倾听星空，度过夜晚真不错。',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    '这儿{dir}的岸边有巨大的白骨。大家说那是一头鲸鱼。',
+  'Sunken bell tower': '水下钟楼',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    '水面下沉着一整座村子，只有钟楼还露在外面。',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    '这儿{dir}的水面上露出一座钟楼，下面就是淹没的村子。',
+  'A whole town under the water. That gives me shivers.':
+    '一整座小镇都在水下，想想就让人起鸡皮疙瘩。',
+  'Summit pavilion': '山顶凉亭',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    '彩色旗帜在风中猎猎作响。每一块石头都是有人背上来的。',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    '登山者们会在{dir}高山上的小凉亭留下旗帜。',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    '{dir}的山峰上有一座山顶凉亭，远远就能看见它的旗帜。',
+  'You found the pavilion! Did you ring the bell for me?':
+    '你找到凉亭了！有帮我敲一下钟吗？',
 };

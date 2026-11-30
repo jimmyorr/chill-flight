@@ -1,5 +1,3 @@
-// Turkish (tr). Keys are the English as written in the game
-// (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{total} taneden {n} açıldı',
   STUCK: 'SIKIŞTI',
@@ -775,7 +773,6 @@ export default {
   'ACHIEVEMENT UNLOCKED': 'BAŞARIM AÇILDI',
   Empty: 'Boş',
   '0.0° (Equator)': '0.0° (Ekvator)',
-  // Tap help (tap-moves.js, tap-help.js)
   'Nice!': 'Güzel!',
   'Stunts to try': 'Denenecek akrobasiler',
   'Find them in Help, on the pause menu': "Duraklatma menüsünde, Yardım'da",
@@ -986,7 +983,6 @@ export default {
   "You're on the run!": 'Firardasın!',
   '{name} is on the run': '{name} firarda',
   wanted: 'aranıyor',
-  // Retrieval jobs (people.js, jobs-logic.js)
   'Coffee sack': 'Kahve çuvalı',
   'A sack of beans bounced off a truck somewhere {to} of here. My beans, bud!':
     'Bir çuval çekirdek, buranın {to} tarafında bir yerde kamyondan düştü. Çekirdeklerim, kanka!',
@@ -1206,8 +1202,6 @@ export default {
     'Martılar omurgasına, sanki onlarınmış gibi tüneyor.',
   'Somebody found a whale skeleton on a beach {dir} of here. The whole thing, ribs and all.':
     'Biri buranın {dir} tarafında bir sahilde balina iskeleti bulmuş. Kaburgalarıyla birlikte, tamamı.',
-  'There are giant white bones on the sand {dir} of here. A whale, they say.':
-    'Buranın {dir} tarafında kumda dev beyaz kemikler var. Bir balinaymış, diyorlar.',
   'A whole whale skeleton! I hope it was old and happy.':
     'Koca bir balina iskeleti! Umarım uzun ve mutlu yaşamıştır.',
   'Ribs taller than a person? I need to see that.':
@@ -1237,19 +1231,12 @@ export default {
     'Yüzen bir ev! Sana el salladılar mı?',
   'Living on the water. That sounds like a quiet life.':
     'Suyun üstünde yaşamak. Sakin bir hayata benziyor.',
-  'Sunken church spire': 'Batık kilise kulesi',
-  'A whole village is down there under the water. Only the church spire still shows.':
-    'Aşağıda, suyun altında koca bir köy var. Sadece kilisenin kulesi görünüyor.',
   "They say the bell still rings when there's a storm.":
     'Fırtına olunca çanın hâlâ çaldığını söylüyorlar.',
-  "There's a church spire sticking out of the water {dir} of here. The village is underneath.":
-    'Buranın {dir} tarafında sudan bir kilise kulesi çıkıyor. Köy altında.',
   'Fishermen say they hear a bell out on the water {dir} of here. On calm days you can see the spire.':
     'Balıkçılar buranın {dir} tarafında suyun üstünde bir çan sesi duyduklarını söylüyor. Sakin günlerde kule görünüyor.',
   'So the drowned village is real. Did you hear the bell?':
     'Demek batık köy gerçekmiş. Çanı duydun mu?',
-  'A whole church under the water. That gives me shivers.':
-    'Suyun altında koca bir kilise. Tüylerim diken diken oldu.',
   'Crop circle': 'Ekin çemberi',
   'Rings and circles pressed into the wheat. You can only really see it from up high.':
     'Buğdaya basılmış halkalar ve çemberler. Gerçekten ancak yukarıdan görünüyor.',
@@ -1289,19 +1276,6 @@ export default {
     'Yolu olmayan bir otobüs! Biri fena hâlde yanlış sapmış.',
   'I wonder where that bus was going. Not there, I bet.':
     'O otobüs nereye gidiyordu acaba? Oraya değil, eminim.',
-  'Castle ruin': 'Kale kalıntısı',
-  'One tower, half a wall and a gateway. Ivy is slowly taking the rest.':
-    'Bir kule, yarım bir sur ve bir kapı. Gerisini sarmaşık yavaş yavaş alıyor.',
-  'Nobody remembers who built it, or who it was meant to keep out.':
-    'Onu kimin yaptığını, kimi dışarıda tutmak için yapıldığını kimse hatırlamıyor.',
-  'There are the ruins of a castle up in the hills {dir} of here.':
-    'Buranın {dir} tarafında tepelerde bir kalenin kalıntıları var.',
-  "A hiker found a broken tower in the hills {dir} of here. She says it's older than anything in town.":
-    'Bir yürüyüşçü buranın {dir} tarafında tepelerde yıkık bir kule bulmuş. Kasabadaki her şeyden eski olduğunu söylüyor.',
-  'A real castle! Was there a dragon? There should be a dragon.':
-    'Gerçek bir kale! Ejderha var mıydı? Bir ejderha olmalı.',
-  'Old stones on a hill. I bet the view was worth defending.':
-    'Tepede eski taşlar. Eminim manzara savunmaya değerdi.',
   'Old mine': 'Eski maden',
   'Rails lead out of the dark, and the cart is still half full of rocks.':
     'Raylar karanlıktan çıkıyor ve vagon hâlâ yarıya kadar taşla dolu.',
@@ -1315,17 +1289,8 @@ export default {
     'Eski maden! İçeri girme, söz ver.',
   "A lantern still lit? Then somebody's still digging.":
     'Fener hâlâ yanıyor mu? O zaman biri hâlâ kazıyor.',
-  'Mountain shrine': 'Dağ tapınağı',
-  'Prayer flags snap in the wind. Someone carried every stone up here.':
-    'Dua bayrakları rüzgârda dalgalanıyor. Biri her taşı buraya kadar taşımış.',
   'A little bell hangs under the roof. Ring it for a safe flight.':
     'Çatının altında küçük bir çan asılı. Güvenli bir uçuş için çal.',
-  'Climbers leave flags at a little shrine high in the mountains {dir} of here.':
-    'Dağcılar, buranın {dir} tarafında dağların tepesindeki küçük bir tapınağa bayrak bırakıyor.',
-  "There's a shrine somewhere up in the peaks {dir} of here. You can see its flags from far off.":
-    'Buranın {dir} tarafında zirvelerde bir yerde bir tapınak var. Bayrakları uzaktan görünüyor.',
-  'You found the shrine! Did you ring the bell for me?':
-    'Tapınağı buldun! Çanı benim için çaldın mı?',
   'All those colorful flags up in the snow. That must be beautiful.':
     'Karın üstünde rengârenk bayraklar. Çok güzel olmalı.',
   'Warm, steaming water high up in the cold. Perfect after a long flight.':
@@ -1340,4 +1305,35 @@ export default {
     'Bir kaplıca! Bir dahaki sefere beni de götür. Havluları ben getiririm.',
   'Warm water up in the cold. That sounds like the best kind of secret.':
     'Soğuğun ortasında sıcak su. En güzel türden bir sır gibi.',
+  'Radio telescope': 'Radyo teleskobu',
+  'A giant white dish pointed quietly at the sky. Nobody is in the little shed below.':
+    'Gökyüzüne sessizce çevrilmiş dev beyaz bir çanak. Aşağıdaki küçük kulübede kimse yok.',
+  'Listening for something far away, out where the radio stays clear.':
+    'Radyo sinyallerinin berrak olduğu yerde çok uzaklardan bir şey dinliyor.',
+  'Somebody built a giant white dish up in the hills {dir} of here. Listening to the stars, they say.':
+    'Birisi buranın {dir} tepelerine dev beyaz bir çanak kurmuş. Yıldızları dinliyormuş, öyle diyorlar.',
+  "There's an old radio telescope on a ridge {dir} of here, pointed straight at the sky.":
+    'Buranın {dir} sırtında doğrudan gökyüzüne bakan eski bir radyo teleskobu var.',
+  'A radio telescope! Did it pick up anything from up there?':
+    'Bir radyo teleskobu! Yukarıdan bir şey yakalamış mı?',
+  'Listening to the stars from a quiet hill. Not a bad way to spend the night.':
+    'Sessiz bir tepeden yıldızları dinlemek. Geceyi geçirmek için fena yol değil.',
+  'There are giant white bones on the shore {dir} of here. A whale, they say.':
+    'Buranın {dir} kıyısında dev beyaz kemikler varmış. Balina diyorlar.',
+  'Sunken bell tower': 'Batık çan kulesi',
+  'A whole village is down there under the water. Only the bell tower still shows.':
+    'Suyun altında koskoca bir köy yatıyor. Sadece çan kulesi hâlâ görünüyor.',
+  "There's a bell tower sticking out of the water {dir} of here. The village is underneath.":
+    'Buranın {dir} tarafında sudan yükselen bir çan kulesi var. Köy hemen altında.',
+  'A whole town under the water. That gives me shivers.':
+    'Suyun altında koskoca bir kasaba. İnsanın içi ürperiyor.',
+  'Summit pavilion': 'Zirve köşkü',
+  'Colorful flags snap in the wind. Someone carried every stone up here.':
+    'Renkli bayraklar rüzgârda dalgalanıyor. Birisi her taşı buraya kadar taşımış.',
+  'Climbers leave flags at a little pavilion high in the mountains {dir} of here.':
+    'Dağcılar buranın {dir} dağlarındaki küçük bir köşke bayrak bırakıyor.',
+  "There's a summit pavilion somewhere up in the peaks {dir} of here. You can see its flags from far off.":
+    'Buranın {dir} zirvelerinde bir yerde bir zirve köşkü var. Bayrakları uzaktan görünüyor.',
+  'You found the pavilion! Did you ring the bell for me?':
+    'Köşkü buldun! Benim için çanı çaldın mı?',
 };
