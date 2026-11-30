@@ -764,6 +764,28 @@ export default {
   'Nice!': 'ナイス！',
   'Stunts to try': 'スタントに挑戦',
   'Find them in Help, on the pause menu': '一時停止メニューのヘルプにあります',
+  Basics: '基本',
+  Steer: '操縦',
+  Land: '着陸',
+  Menu: 'メニュー',
+  Zoom: 'ズーム',
+  Stunts: 'スタント',
+  'Drag anywhere on the screen': '画面のどこでもドラッグ',
+  'Touch where you want to go': '行きたい方向をタッチ',
+  'Tilt your phone': 'スマホを傾ける',
+  'Drag the throttle at the bottom': '下のスロットルをドラッグ',
+  'Slow down and glide down gently': '減速してゆっくり降下する',
+  'The button at the bottom left: map, camera, photos and more':
+    '左下のボタン：マップ、カメラ、写真など',
+  'Pinch with two fingers': '2本指でピンチ',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    '画面の端をダブルタップ・トリプルタップ（スタントを参照）',
+  'Arrow keys or WASD, or the mouse': '矢印キーかWASD、またはマウス',
+  'Shift with ↑ or ↓, or the mouse wheel': 'Shiftと↑か↓、またはマウスホイール',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrlとマウスホイール、またはトラックパッドでピンチ',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    '矢印キーを2回・3回押す（スタントを参照）',
   Try: '試す',
   'Barrel roll': 'バレルロール',
   'Sharp turn': '急旋回',

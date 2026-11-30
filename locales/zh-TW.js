@@ -732,6 +732,28 @@ export default {
   'Nice!': '漂亮！',
   'Stunts to try': '試試特技動作',
   'Find them in Help, on the pause menu': '在暫停選單的「說明」裡',
+  Basics: '基礎',
+  Steer: '操控',
+  Land: '降落',
+  Menu: '選單',
+  Zoom: '縮放',
+  Stunts: '特技',
+  'Drag anywhere on the screen': '在螢幕任意位置拖曳',
+  'Touch where you want to go': '按住想去的方向',
+  'Tilt your phone': '傾斜手機',
+  'Drag the throttle at the bottom': '拖曳底部的油門',
+  'Slow down and glide down gently': '減速，平緩地滑翔下降',
+  'The button at the bottom left: map, camera, photos and more':
+    '左下角的按鈕：地圖、相機、照片等',
+  'Pinch with two fingers': '雙指捏合',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    '在螢幕邊緣點兩下或三下，見「特技」',
+  'Arrow keys or WASD, or the mouse': '方向鍵或 WASD，或滑鼠',
+  'Shift with ↑ or ↓, or the mouse wheel': 'Shift 加 ↑ 或 ↓，或滑鼠滾輪',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl 加滑鼠滾輪，或在觸控板上捏合',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    '方向鍵按兩下或三下，見「特技」',
   Try: '試試',
   'Barrel roll': '桶滾',
   'Sharp turn': '急轉彎',

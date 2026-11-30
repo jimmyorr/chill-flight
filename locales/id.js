@@ -780,6 +780,30 @@ export default {
   'Nice!': 'Bagus!',
   'Stunts to try': 'Aksi untuk dicoba',
   'Find them in Help, on the pause menu': 'Ada di Bantuan, di menu jeda',
+  Basics: 'Dasar',
+  Steer: 'Kemudi',
+  Land: 'Mendarat',
+  Menu: 'Menu',
+  Zoom: 'Zoom',
+  Stunts: 'Aksi',
+  'Drag anywhere on the screen': 'Seret di mana saja di layar',
+  'Touch where you want to go': 'Sentuh ke arah tujuanmu',
+  'Tilt your phone': 'Miringkan ponselmu',
+  'Drag the throttle at the bottom': 'Seret tuas gas di bawah',
+  'Slow down and glide down gently':
+    'Pelankan dan meluncur turun dengan lembut',
+  'The button at the bottom left: map, camera, photos and more':
+    'Tombol di kiri bawah: peta, kamera, foto, dan lainnya',
+  'Pinch with two fingers': 'Cubit dengan dua jari',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    'Ketuk dua dan tiga kali di tepi layar, lihat Aksi',
+  'Arrow keys or WASD, or the mouse': 'Tombol panah atau WASD, atau mouse',
+  'Shift with ↑ or ↓, or the mouse wheel':
+    'Shift dengan ↑ atau ↓, atau roda mouse',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl dengan roda mouse, atau cubit trackpad',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    'Tombol panah, ditekan dua dan tiga kali, lihat Aksi',
   Try: 'Coba',
   'Barrel roll': 'Guling barel',
   'Sharp turn': 'Belokan tajam',

@@ -5,9 +5,11 @@
 //   the sky says there are stunts to try in Help. Not if Help was already
 //   opened. Off with the Disable hints setting, and for the visit with
 //   ?hints=0 or ?ui=0 (scripted runs).
-// - Help: the ❔ button on the pause menu opens the moves for the plane and
-//   the buggy, with the screen zones on touch screens and a Try button that
-//   goes back to flying with the hint showing until the move is done.
+// - Help: the Help button on the pause menu opens two tabs. Basics: how to
+//   steer, set speed, land and find the rest, for touch or keyboard. Stunts:
+//   the moves for the plane and the buggy, with the screen zones on touch
+//   screens and a Try button that goes back to flying with the hint showing
+//   until the move is done.
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {Achievements} from './achievements.js';
 import {hooks} from './hooks.js';
@@ -49,6 +51,8 @@ const closeBtn = document.getElementById('help-close-btn');
 const vehicleGroup = document.getElementById('help-vehicle');
 const zonesEl = document.getElementById('help-zones');
 const listEl = document.getElementById('help-moves');
+const basicsEl = document.getElementById('help-basics');
+const tabsEl = document.getElementById('help-tabs');
 const dialogEl = document.getElementById('npc-dialog');
 
 const load = (key, fallback) => {
@@ -504,6 +508,121 @@ function renderList(vehicle = helpVehicle) {
   );
 }
 
+// --- BASICS ---
+// {label, how} or {label, keys}: labels and sentences go through t(), key
+// names don't. Keys show as key caps on the right.
+function basicsRows() {
+  if (isTouch()) {
+    const scheme = state.currentControlScheme;
+    const steer =
+      scheme === 'touch'
+        ? t('Touch where you want to go')
+        : scheme === 'gyro'
+          ? t('Tilt your phone')
+          : t('Drag anywhere on the screen');
+    return [
+      {label: t('Steer'), how: steer},
+      {label: t('Speed'), how: t('Drag the throttle at the bottom')},
+      {label: t('Land'), how: t('Slow down and glide down gently')},
+      {
+        label: t('Menu'),
+        how: t('The button at the bottom left: map, camera, photos and more'),
+      },
+      {label: t('Zoom'), how: t('Pinch with two fingers')},
+      {
+        label: t('Stunts'),
+        how: t('Double- and triple-taps on the screen edges, see Stunts'),
+      },
+    ];
+  }
+  return [
+    {label: t('Steer'), how: t('Arrow keys or WASD, or the mouse')},
+    {label: t('Speed'), how: t('Shift with ↑ or ↓, or the mouse wheel')},
+    {label: t('Land'), how: t('Slow down and glide down gently')},
+    {
+      label: t('Zoom'),
+      how: t('Ctrl with the mouse wheel, or pinch the trackpad'),
+    },
+    {
+      label: t('Stunts'),
+      how: t('Arrow keys, double- and triple-tapped, see Stunts'),
+    },
+    {label: t('Camera'), keys: ['C']},
+    {label: t('Map'), keys: ['M']},
+    {label: t('Autopilot'), keys: ['Shift', 'A']},
+    {label: t('Lights'), keys: ['L']},
+    {label: t('Vehicle'), keys: ['V']},
+    {label: t('Zen'), keys: ['Z']},
+    {label: t('Music'), keys: ['P']},
+    {label: t('Pause'), keys: ['Esc']},
+  ];
+}
+
+function renderBasics() {
+  if (!basicsEl) return;
+  basicsEl.replaceChildren(
+    ...basicsRows().map(({label, how, keys}) => {
+      const row = document.createElement('div');
+      row.className = 'help-move' + (keys ? ' help-key-row' : '');
+      const text = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'help-move-name';
+      name.textContent = label;
+      text.appendChild(name);
+      if (how) {
+        const howEl = document.createElement('div');
+        howEl.className = 'help-move-how';
+        howEl.textContent = how;
+        text.appendChild(howEl);
+      }
+      row.appendChild(text);
+      if (keys) {
+        const caps = document.createElement('div');
+        caps.className = 'help-keys';
+        for (const k of keys) {
+          const kbd = document.createElement('kbd');
+          kbd.textContent = k;
+          caps.appendChild(kbd);
+        }
+        row.appendChild(caps);
+      }
+      return row;
+    })
+  );
+}
+
+// --- TABS ---
+// Basics first; then the tab last looked at this visit
+let helpTab = 'basics';
+
+function showTab(which) {
+  helpTab = which;
+  for (const b of tabsEl?.querySelectorAll('.pause-tab') || []) {
+    const on = b.dataset.tab === which;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  for (const el of overlay?.querySelectorAll('[data-help-tab]') || []) {
+    el.hidden = el.dataset.helpTab !== which;
+  }
+  overlay?.querySelector('.achievements-content')?.scrollTo?.(0, 0);
+}
+
+// The sheet keeps the height of its taller tab, so the tabs and close
+// button don't move when switching
+function holdHeight() {
+  const content = overlay?.querySelector('.achievements-content');
+  if (!content) return;
+  content.style.minHeight = '';
+  let tallest = 0;
+  for (const tab of ['stunts', 'basics']) {
+    showTab(tab);
+    tallest = Math.max(tallest, content.offsetHeight);
+  }
+  content.style.minHeight = `${tallest}px`;
+}
+
 function render() {
   for (const btn of vehicleGroup?.querySelectorAll('[data-vehicle]') || []) {
     const active = btn.dataset.vehicle === helpVehicle;
@@ -546,12 +665,20 @@ openBtn?.addEventListener('click', () => {
   helpVehicle = vehicleNow();
   // Shown first, so render() can measure the list
   if (overlay) overlay.style.display = 'flex';
+  renderBasics();
+  showTab('stunts');
   render();
+  holdHeight();
+  showTab(helpTab);
   trackScreen('help');
 });
 closeBtn?.addEventListener('click', closeHelp);
 overlay?.addEventListener('click', (e) => {
   if (e.target === overlay) closeHelp();
+});
+tabsEl?.addEventListener('click', (e) => {
+  const b = e.target.closest('.pause-tab');
+  if (b) showTab(b.dataset.tab);
 });
 vehicleGroup?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-vehicle]');

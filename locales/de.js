@@ -780,6 +780,30 @@ export default {
   'Nice!': 'Schön!',
   'Stunts to try': 'Stunts zum Ausprobieren',
   'Find them in Help, on the pause menu': 'In der Hilfe, im Pausenmenü',
+  Basics: 'Grundlagen',
+  Steer: 'Lenken',
+  Land: 'Landen',
+  Menu: 'Menü',
+  Zoom: 'Zoom',
+  Stunts: 'Stunts',
+  'Drag anywhere on the screen': 'Irgendwo auf dem Bildschirm ziehen',
+  'Touch where you want to go': 'Tippe dorthin, wo du hinwillst',
+  'Tilt your phone': 'Neige dein Handy',
+  'Drag the throttle at the bottom': 'Den Schubregler unten ziehen',
+  'Slow down and glide down gently':
+    'Langsamer werden und sanft hinuntergleiten',
+  'The button at the bottom left: map, camera, photos and more':
+    'Die Taste unten links: Karte, Kamera, Fotos und mehr',
+  'Pinch with two fingers': 'Mit zwei Fingern zusammenziehen',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    'Doppel- und Dreifachtippen an den Bildschirmrändern, siehe Stunts',
+  'Arrow keys or WASD, or the mouse': 'Pfeiltasten oder WASD, oder die Maus',
+  'Shift with ↑ or ↓, or the mouse wheel':
+    'Shift mit ↑ oder ↓, oder das Mausrad',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Strg mit dem Mausrad, oder auf dem Trackpad zusammenziehen',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    'Pfeiltasten doppelt und dreifach drücken, siehe Stunts',
   Try: 'Probieren',
   'Barrel roll': 'Fassrolle',
   'Sharp turn': 'Scharfe Kurve',

@@ -752,6 +752,28 @@ export default {
   'Nice!': '좋아요!',
   'Stunts to try': '곡예비행을 해 보세요',
   'Find them in Help, on the pause menu': '일시정지 메뉴의 도움말에 있어요',
+  Basics: '기본',
+  Steer: '조종',
+  Land: '착륙',
+  Menu: '메뉴',
+  Zoom: '확대/축소',
+  Stunts: '곡예',
+  'Drag anywhere on the screen': '화면 아무 곳이나 드래그',
+  'Touch where you want to go': '가고 싶은 쪽을 터치',
+  'Tilt your phone': '휴대폰을 기울이기',
+  'Drag the throttle at the bottom': '아래쪽 스로틀을 드래그',
+  'Slow down and glide down gently': '속도를 줄이고 천천히 내려앉기',
+  'The button at the bottom left: map, camera, photos and more':
+    '왼쪽 아래 버튼: 지도, 카메라, 사진 등',
+  'Pinch with two fingers': '두 손가락으로 핀치',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    '화면 가장자리를 두 번, 세 번 탭 (곡예 참고)',
+  'Arrow keys or WASD, or the mouse': '화살표 키나 WASD, 또는 마우스',
+  'Shift with ↑ or ↓, or the mouse wheel': 'Shift와 ↑ 또는 ↓, 또는 마우스 휠',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl과 마우스 휠, 또는 트랙패드 핀치',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    '화살표 키를 두 번, 세 번 (곡예 참고)',
   Try: '해보기',
   'Barrel roll': '배럴 롤',
   'Sharp turn': '급선회',

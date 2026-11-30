@@ -5114,6 +5114,14 @@ body.zen-fading
   grid-row: 3;
   border-top: 1px dashed var(--border-control);
 }
+/* Help's tabs: Basics, then Stunts (the vehicle pick, zones and moves) */
+/* (important: the landscape layout gives some of them a display) */
+#help-overlay [data-help-tab][hidden] {
+  display: none !important;
+}
+#help-overlay .achievements-content {
+  overflow-y: auto;
+}
 .help-moves {
   width: 100%;
   display: flex;
@@ -5142,6 +5150,29 @@ body.zen-fading
 .help-move-how {
   font-size: 12px;
   color: var(--text-muted);
+}
+/* Basics on a keyboard: the one-key rows, with key caps */
+.help-key-row {
+  padding: 7px 0;
+}
+.help-keys {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.help-keys kbd {
+  min-width: 26px;
+  padding: 3px 7px;
+  border: 1px solid var(--border-control);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font:
+    600 12px 'Inter',
+    -apple-system,
+    sans-serif;
+  text-align: center;
 }
 .help-try-btn {
   flex: none;
@@ -5403,6 +5434,7 @@ body.ui-hidden > canvas {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
+    align-content: start;
     justify-items: center;
     gap: 12px 24px;
     max-width: 780px;
@@ -5414,6 +5446,14 @@ body.ui-hidden > canvas {
 
   #help-overlay .achievements-header {
     grid-column: 1 / -1;
+  }
+
+  #help-overlay .help-moves.help-basics {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
   }
 
   #help-overlay .help-vehicle {

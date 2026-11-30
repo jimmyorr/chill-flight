@@ -777,6 +777,29 @@ export default {
   'Nice!': 'Чудово!',
   'Stunts to try': 'Трюки, які варто спробувати',
   'Find them in Help, on the pause menu': 'У Довідці, в меню паузи',
+  Basics: 'Основи',
+  Steer: 'Керування',
+  Land: 'Посадка',
+  Menu: 'Меню',
+  Zoom: 'Масштаб',
+  Stunts: 'Трюки',
+  'Drag anywhere on the screen': 'Проведіть будь-де на екрані',
+  'Touch where you want to go': 'Торкніться, куди хочете летіти',
+  'Tilt your phone': 'Нахиліть телефон',
+  'Drag the throttle at the bottom': 'Тягніть важіль газу внизу',
+  'Slow down and glide down gently': 'Пригальмуйте й плавно знижуйтесь',
+  'The button at the bottom left: map, camera, photos and more':
+    'Кнопка внизу ліворуч: мапа, камера, фото та інше',
+  'Pinch with two fingers': 'Зведіть два пальці',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    'Подвійні й потрійні дотики біля країв екрана, див. Трюки',
+  'Arrow keys or WASD, or the mouse': 'Стрілки або WASD, або миша',
+  'Shift with ↑ or ↓, or the mouse wheel':
+    'Shift зі ↑ або ↓, або коліщатко миші',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl з коліщатком миші або зведення пальців на тачпаді',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    'Стрілки, подвійне й потрійне натискання, див. Трюки',
   Try: 'Спробувати',
   'Barrel roll': 'Бочка',
   'Sharp turn': 'Різкий поворот',

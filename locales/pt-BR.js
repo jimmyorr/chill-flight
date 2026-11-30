@@ -776,6 +776,30 @@ export default {
   'Nice!': 'Mandou bem!',
   'Stunts to try': 'Acrobacias para testar',
   'Find them in Help, on the pause menu': 'Em Ajuda, no menu de pausa',
+  Basics: 'O básico',
+  Steer: 'Pilotar',
+  Land: 'Pousar',
+  Menu: 'Menu',
+  Zoom: 'Zoom',
+  Stunts: 'Acrobacias',
+  'Drag anywhere on the screen': 'Arraste em qualquer lugar da tela',
+  'Touch where you want to go': 'Toque para onde quer ir',
+  'Tilt your phone': 'Incline o celular',
+  'Drag the throttle at the bottom': 'Arraste o acelerador lá embaixo',
+  'Slow down and glide down gently':
+    'Desacelere e desça planando com suavidade',
+  'The button at the bottom left: map, camera, photos and more':
+    'O botão no canto inferior esquerdo: mapa, câmera, fotos e mais',
+  'Pinch with two fingers': 'Faça pinça com dois dedos',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    'Toque duplo e triplo nas bordas da tela, veja Acrobacias',
+  'Arrow keys or WASD, or the mouse': 'Setas ou WASD, ou o mouse',
+  'Shift with ↑ or ↓, or the mouse wheel':
+    'Shift com ↑ ou ↓, ou a roda do mouse',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl com a roda do mouse, ou pinça no trackpad',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    'Setas, com toque duplo e triplo, veja Acrobacias',
   Try: 'Tentar',
   'Barrel roll': 'Tonneau',
   'Sharp turn': 'Curva fechada',

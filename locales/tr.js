@@ -779,6 +779,29 @@ export default {
   'Nice!': 'Güzel!',
   'Stunts to try': 'Denenecek akrobasiler',
   'Find them in Help, on the pause menu': "Duraklatma menüsünde, Yardım'da",
+  Basics: 'Temeller',
+  Steer: 'Yönlendir',
+  Land: 'İniş',
+  Menu: 'Menü',
+  Zoom: 'Yakınlaştır',
+  Stunts: 'Akrobasi',
+  'Drag anywhere on the screen': 'Ekranda herhangi bir yere sürükle',
+  'Touch where you want to go': 'Gitmek istediğin yere dokun',
+  'Tilt your phone': 'Telefonunu eğ',
+  'Drag the throttle at the bottom': 'Alttaki gaz kolunu sürükle',
+  'Slow down and glide down gently': 'Yavaşla ve yumuşakça süzülerek alçal',
+  'The button at the bottom left: map, camera, photos and more':
+    'Sol alttaki düğme: harita, kamera, fotoğraflar ve fazlası',
+  'Pinch with two fingers': 'İki parmakla sıkıştır',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    'Ekran kenarlarına çift ve üçlü dokunuş, bkz. Akrobasi',
+  'Arrow keys or WASD, or the mouse': 'Ok tuşları ya da WASD, veya fare',
+  'Shift with ↑ or ↓, or the mouse wheel':
+    'Shift ile ↑ ya da ↓, veya fare tekerleği',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl ile fare tekerleği, veya izleme dörtgeninde sıkıştır',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    'Ok tuşlarına iki ve üç kez bas, bkz. Akrobasi',
   Try: 'Dene',
   'Barrel roll': 'Fıçı tonosu',
   'Sharp turn': 'Keskin dönüş',

@@ -777,6 +777,28 @@ export default {
   'Nice!': 'Nieźle!',
   'Stunts to try': 'Akrobacje do wypróbowania',
   'Find them in Help, on the pause menu': 'W Pomocy, w menu pauzy',
+  Basics: 'Podstawy',
+  Steer: 'Sterowanie',
+  Land: 'Lądowanie',
+  Menu: 'Menu',
+  Zoom: 'Zoom',
+  Stunts: 'Akrobacje',
+  'Drag anywhere on the screen': 'Przeciągnij w dowolnym miejscu ekranu',
+  'Touch where you want to go': 'Dotknij tam, dokąd chcesz lecieć',
+  'Tilt your phone': 'Przechyl telefon',
+  'Drag the throttle at the bottom': 'Przeciągnij przepustnicę na dole',
+  'Slow down and glide down gently': 'Zwolnij i łagodnie opadaj',
+  'The button at the bottom left: map, camera, photos and more':
+    'Przycisk w lewym dolnym rogu: mapa, kamera, zdjęcia i więcej',
+  'Pinch with two fingers': 'Uszczypnij dwoma palcami',
+  'Double- and triple-taps on the screen edges, see Stunts':
+    'Podwójne i potrójne stuknięcia przy krawędziach ekranu, zobacz Akrobacje',
+  'Arrow keys or WASD, or the mouse': 'Strzałki lub WASD, albo mysz',
+  'Shift with ↑ or ↓, or the mouse wheel': 'Shift ze ↑ lub ↓, albo kółko myszy',
+  'Ctrl with the mouse wheel, or pinch the trackpad':
+    'Ctrl z kółkiem myszy albo uszczypnięcie na gładziku',
+  'Arrow keys, double- and triple-tapped, see Stunts':
+    'Strzałki naciśnięte dwa i trzy razy, zobacz Akrobacje',
   Try: 'Spróbuj',
   'Barrel roll': 'Beczka',
   'Sharp turn': 'Ostry zakręt',
