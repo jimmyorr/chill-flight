@@ -679,9 +679,6 @@ function performFrame(timestamp) {
           state.lifetimeDistanceTravelled.toString()
         );
 
-        if (Achievements.updateStats) {
-          Achievements.updateStats(state.lifetimeDistanceTravelled);
-        }
         Achievements.setProgress(
           'frequent_flyer',
           state.lifetimeDistanceTravelled

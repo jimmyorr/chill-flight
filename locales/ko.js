@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n}/{total} 달성',
-  'LIFETIME DISTANCE: {km} KM': '총 비행 거리: {km} KM',
   STUCK: '끼임',
   'Back on the road': '다시 도로로',
   'Gyro permission denied.': '자이로 권한이 거부되었습니다.',

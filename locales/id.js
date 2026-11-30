@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n} dari {total} terbuka',
-  'LIFETIME DISTANCE: {km} KM': 'TOTAL JARAK: {km} KM',
   STUCK: 'TERJEBAK',
   'Back on the road': 'Kembali di jalan',
   'Gyro permission denied.': 'Izin giroskop ditolak.',

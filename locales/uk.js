@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': 'Відкрито: {n} із {total}',
-  'LIFETIME DISTANCE: {km} KM': 'ЗАГАЛЬНА ВІДСТАНЬ: {km} КМ',
   STUCK: 'ЗАСТРЯГЛИ',
   'Back on the road': 'Знову на дорозі',
   'Gyro permission denied.': 'Доступ до гіроскопа відхилено.',

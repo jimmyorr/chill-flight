@@ -415,10 +415,6 @@ export const Achievements = (function () {
       });
     }
 
-    updateStats(
-      parseFloat(localStorage.getItem('chill_flight_lifetime_distance') || '0')
-    );
-
     ACHIEVEMENTS.forEach((achievement) => {
       const card = document.createElement('div');
       const unlocked = isUnlocked(achievement.id);
@@ -476,14 +472,6 @@ export const Achievements = (function () {
     }
   }
 
-  function updateStats(distance) {
-    const statsEl = document.getElementById('achievements-stats');
-    if (statsEl) {
-      const displayDist = (distance / (IMPERIAL ? 1609.344 : 1000)).toFixed(1);
-      statsEl.textContent = t('LIFETIME DISTANCE: {km} KM', {km: displayDist});
-    }
-  }
-
   // --- PUBLIC API ---
   return {
     // A toast that isn't an achievement: {emoji, label, title}
@@ -502,6 +490,5 @@ export const Achievements = (function () {
     reset,
     renderAchievementsOverlay,
     updateButtonCounter,
-    updateStats,
   };
 })();

@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '已解锁 {n}/{total}',
-  'LIFETIME DISTANCE: {km} KM': '累计飞行距离：{km} 公里',
   'ACHIEVEMENT UNLOCKED': '成就解锁',
   Empty: '空舱',
   STUCK: '卡住了',

@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n} sur {total} débloqués',
-  'LIFETIME DISTANCE: {km} KM': 'DISTANCE TOTALE : {km} KM',
   STUCK: 'COINCÉ',
   'Back on the road': 'De retour sur la route',
   'Gyro permission denied.': 'Accès au gyroscope refusé.',

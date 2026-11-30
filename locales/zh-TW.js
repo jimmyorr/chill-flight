@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '已解鎖 {n}/{total}',
-  'LIFETIME DISTANCE: {km} KM': '累計飛行距離：{km} 公里',
   STUCK: '卡住了',
   'Back on the road': '回到路上了',
   'Gyro permission denied.': '陀螺儀許可權被拒絕。',

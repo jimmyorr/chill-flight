@@ -36,7 +36,6 @@ const TABLES = {
 export const LANGUAGES = ['en', 'en-US', ...Object.keys(TABLES)];
 
 const EN_US_TABLE = {
-  'LIFETIME DISTANCE: {km} KM': 'LIFETIME DISTANCE: {km} MI',
   'Travel 1,000 km in all': 'Travel 621 mi in all',
 };
 

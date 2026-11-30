@@ -2,7 +2,6 @@
 // (i18n.js); scripts/check-i18n.js lists any that are missing.
 export default {
   '{n} of {total} unlocked': '{n}/{total} 解除済み',
-  'LIFETIME DISTANCE: {km} KM': '総飛行距離: {km} KM',
   STUCK: 'スタック',
   'Back on the road': '道路に戻りました',
   'Gyro permission denied.': 'ジャイロの許可が拒否されました。',

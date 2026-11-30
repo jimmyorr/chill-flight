@@ -2935,15 +2935,7 @@ input[type='number'].customization-input {
   color: var(--text-muted);
   letter-spacing: 1px;
   font-variant-numeric: tabular-nums;
-}
-
-.achievements-stats {
-  font-size: 11px;
-  color: var(--text-muted);
-  letter-spacing: 1px;
   margin-bottom: 12px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 #achievements-grid,
