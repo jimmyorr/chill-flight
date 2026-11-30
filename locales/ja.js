@@ -732,6 +732,8 @@ export default {
   'Geese police': 'ガチョウ警察',
   'Startle a goose': 'ガチョウを驚かせる',
   Treehugger: '木こり',
+  Shutterbug: 'シャッターバグ',
+  'Photograph a find': '発見を写真に撮る',
   'Knock over 100 trees': '木を100本なぎ倒す',
   Wingman: 'ウイングマン',
   'Fly alongside a plane': '飛行機と並んで飛ぶ',

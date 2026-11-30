@@ -748,6 +748,8 @@ export default {
   'Geese police': 'Police des oies',
   'Startle a goose': 'Effraie une oie',
   Treehugger: 'Ami des arbres',
+  Shutterbug: 'Shutterbug',
+  'Photograph a find': 'Photographie une trouvaille',
   'Knock over 100 trees': 'Renverse 100 arbres',
   Wingman: 'Ailier',
   'Fly alongside a plane': "Vole près d'un avion",

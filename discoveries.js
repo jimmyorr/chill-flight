@@ -257,7 +257,9 @@ export function photoTargets(x, z, reach) {
 // A photo (a small JPEG data URL, or null) logged site i
 export function photographed(i, photo) {
   const s = sites[i];
-  if (s && !isFound(findLog, s.i)) found(s, photo);
+  if (!s) return;
+  Achievements.unlock('shutterbug');
+  if (!isFound(findLog, s.i)) found(s, photo);
 }
 
 // --- RUMOURS ---

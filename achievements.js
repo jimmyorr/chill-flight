@@ -5,12 +5,14 @@ import {log} from './logger.js';
 import {IMPERIAL, t} from './i18n.js';
 import {trackAchievement} from './analytics.js';
 import {notificationHaptic} from './haptics.js';
+import {EXPLORE} from './finds-logic.js';
 
 export const Achievements = (function () {
   // --- ACHIEVEMENT REGISTRY ---
   // Each achievement has: id (snake_case key), title (display name), emoji,
   // hint (shown after unlock) and, for ones that count up, goal (shown as
-  // "12 / 100" on the card; addProgress, addDistinct)
+  // "12 / 100" on the card; addProgress, addDistinct) and explore (only
+  // listed with ?explore=1, where there are finds)
   const ACHIEVEMENTS = [
     // 1. Getting started: the controls and menus
     {
@@ -77,6 +79,13 @@ export const Achievements = (function () {
       hint: 'Startle a goose',
     },
     {
+      id: 'shutterbug',
+      title: 'Shutterbug',
+      emoji: '📸',
+      hint: 'Photograph a find',
+      explore: true,
+    },
+    {
       id: 'timber',
       title: 'Treehugger',
       emoji: '🌲',
@@ -121,7 +130,7 @@ export const Achievements = (function () {
       emoji: '🎖️',
       hint: 'Travel 1,000 km in all',
     },
-  ];
+  ].filter((a) => EXPLORE || !a.explore);
 
   const STORAGE_KEY = 'chill_flight_achievements';
 

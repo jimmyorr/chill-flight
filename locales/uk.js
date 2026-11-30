@@ -745,6 +745,8 @@ export default {
   'Geese police': 'Гусячий патруль',
   'Startle a goose': 'Злякай гуску',
   Treehugger: 'Обійми з деревом',
+  Shutterbug: 'Фотограф',
+  'Photograph a find': 'Сфотографуй знахідку',
   'Knock over 100 trees': 'Повали 100 дерев',
   Wingman: 'Ведений',
   'Fly alongside a plane': 'Пролети поруч із літаком',

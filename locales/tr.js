@@ -747,6 +747,8 @@ export default {
   'Geese police': 'Kaz polisi',
   'Startle a goose': 'Bir kazı ürküt',
   Treehugger: 'Ağaç dostu',
+  Shutterbug: 'Fotoğraf tutkunu',
+  'Photograph a find': 'Bir buluntunun fotoğrafını çek',
   'Knock over 100 trees': '100 ağaç devir',
   Wingman: 'Kanat arkadaşı',
   'Fly alongside a plane': 'Bir uçağın yanında uç',

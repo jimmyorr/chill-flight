@@ -748,6 +748,8 @@ export default {
   'Geese police': 'Polisi angsa',
   'Startle a goose': 'Kagetkan seekor angsa',
   Treehugger: 'Pencinta pohon',
+  Shutterbug: 'Tukang potret',
+  'Photograph a find': 'Potret sebuah temuan',
   'Knock over 100 trees': 'Robohkan 100 pohon',
   Wingman: 'Rekan terbang',
   'Fly alongside a plane': 'Terbang di sisi pesawat',

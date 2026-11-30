@@ -700,6 +700,8 @@ export default {
   'Geese police': '大鵝警察',
   'Startle a goose': '嚇到一隻大鵝',
   Treehugger: '抱樹人',
+  Shutterbug: '攝影迷',
+  'Photograph a find': '替一處發現拍照',
   'Knock over 100 trees': '撞倒 100 棵樹',
   Wingman: '僚機',
   'Fly alongside a plane': '與飛機並肩飛行',
