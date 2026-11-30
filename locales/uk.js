@@ -788,6 +788,8 @@ export default {
   'Tilt your phone': 'Нахиліть телефон',
   'Drag the throttle at the bottom': 'Тягніть важіль газу внизу',
   'Slow down and glide down gently': 'Пригальмуйте й плавно знижуйтесь',
+  Tap: 'Дотик',
+  'Tap and hold': 'Торкніться й утримуйте',
   'The button at the bottom left: map, camera, photos and more':
     'Кнопка внизу ліворуч: мапа, камера, фото та інше',
   'Pinch with two fingers': 'Зведіть два пальці',

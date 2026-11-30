@@ -788,6 +788,8 @@ export default {
   'Tilt your phone': 'Przechyl telefon',
   'Drag the throttle at the bottom': 'Przeciągnij przepustnicę na dole',
   'Slow down and glide down gently': 'Zwolnij i łagodnie opadaj',
+  Tap: 'Stuknięcie',
+  'Tap and hold': 'Stuknij i przytrzymaj',
   'The button at the bottom left: map, camera, photos and more':
     'Przycisk w lewym dolnym rogu: mapa, kamera, zdjęcia i więcej',
   'Pinch with two fingers': 'Uszczypnij dwoma palcami',

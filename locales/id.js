@@ -792,6 +792,8 @@ export default {
   'Drag the throttle at the bottom': 'Seret tuas gas di bawah',
   'Slow down and glide down gently':
     'Pelankan dan meluncur turun dengan lembut',
+  Tap: 'Ketuk',
+  'Tap and hold': 'Ketuk dan tahan',
   'The button at the bottom left: map, camera, photos and more':
     'Tombol di kiri bawah: peta, kamera, foto, dan lainnya',
   'Pinch with two fingers': 'Cubit dengan dua jari',

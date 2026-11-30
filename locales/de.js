@@ -792,6 +792,8 @@ export default {
   'Drag the throttle at the bottom': 'Den Schubregler unten ziehen',
   'Slow down and glide down gently':
     'Langsamer werden und sanft hinuntergleiten',
+  Tap: 'Tippen',
+  'Tap and hold': 'Tippen und halten',
   'The button at the bottom left: map, camera, photos and more':
     'Die Taste unten links: Karte, Kamera, Fotos und mehr',
   'Pinch with two fingers': 'Mit zwei Fingern zusammenziehen',

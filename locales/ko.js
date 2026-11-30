@@ -763,6 +763,8 @@ export default {
   'Tilt your phone': '휴대폰을 기울이기',
   'Drag the throttle at the bottom': '아래쪽 스로틀을 드래그',
   'Slow down and glide down gently': '속도를 줄이고 천천히 내려앉기',
+  Tap: '탭',
+  'Tap and hold': '탭한 채 누르기',
   'The button at the bottom left: map, camera, photos and more':
     '왼쪽 아래 버튼: 지도, 카메라, 사진 등',
   'Pinch with two fingers': '두 손가락으로 핀치',

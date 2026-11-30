@@ -775,6 +775,8 @@ export default {
   'Tilt your phone': 'スマホを傾ける',
   'Drag the throttle at the bottom': '下のスロットルをドラッグ',
   'Slow down and glide down gently': '減速してゆっくり降下する',
+  Tap: 'タップ',
+  'Tap and hold': 'タップして長押し',
   'The button at the bottom left: map, camera, photos and more':
     '左下のボタン：マップ、カメラ、写真など',
   'Pinch with two fingers': '2本指でピンチ',

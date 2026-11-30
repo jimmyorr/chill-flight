@@ -52,6 +52,7 @@ const vehicleGroup = document.getElementById('help-vehicle');
 const zonesEl = document.getElementById('help-zones');
 const listEl = document.getElementById('help-moves');
 const basicsEl = document.getElementById('help-basics');
+const legendEl = document.getElementById('help-legend');
 const tabsEl = document.getElementById('help-tabs');
 const dialogEl = document.getElementById('npc-dialog');
 
@@ -409,7 +410,33 @@ if (offInput) {
 // --- HELP SCREEN ---
 let helpVehicle = 'plane';
 
-const tapDots = (move) => '●'.repeat(move.taps);
+// A dot per tap: open for a tap, filled for the last one when it's held
+function tapDots(move) {
+  const el = document.createElement('small');
+  for (let i = 0; i < move.taps; i++) {
+    const dot = document.createElement('i');
+    dot.className =
+      'help-dot' + (move.hold && i === move.taps - 1 ? ' held' : '');
+    el.appendChild(dot);
+  }
+  return el;
+}
+
+// What the dots mean, under the picture
+function renderLegend() {
+  if (!legendEl) return;
+  const item = (held, text) => {
+    const span = document.createElement('span');
+    const dot = document.createElement('i');
+    dot.className = 'help-dot' + (held ? ' held' : '');
+    span.append(dot, document.createTextNode(text));
+    return span;
+  };
+  legendEl.replaceChildren(
+    item(false, t('Tap')),
+    item(true, t('Tap and hold'))
+  );
+}
 
 // The screen as the player holds it, cut into its tap zones, each listing
 // what its taps do
@@ -418,7 +445,9 @@ function renderZones() {
   const touch = isTouch();
   // (Desktops have keys, not zones)
   zonesEl.style.display = touch ? '' : 'none';
+  if (legendEl) legendEl.style.display = touch ? '' : 'none';
   if (!touch) return;
+  renderLegend();
   const zones =
     helpVehicle === 'buggy'
       ? ChillFlightLogic.BUGGY_TOUCH_ZONES
@@ -455,9 +484,7 @@ function renderZones() {
     el.className = `help-zone ${cls}`;
     for (const move of moves) {
       const line = document.createElement('div');
-      const dots = document.createElement('small');
-      dots.textContent = tapDots(move);
-      line.append(dots, document.createTextNode(move.name()));
+      line.append(tapDots(move), document.createTextNode(move.name()));
       el.appendChild(line);
     }
     return el;

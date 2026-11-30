@@ -790,6 +790,8 @@ export default {
   'Tilt your phone': 'Telefonunu eğ',
   'Drag the throttle at the bottom': 'Alttaki gaz kolunu sürükle',
   'Slow down and glide down gently': 'Yavaşla ve yumuşakça süzülerek alçal',
+  Tap: 'Dokun',
+  'Tap and hold': 'Dokun ve basılı tut',
   'The button at the bottom left: map, camera, photos and more':
     'Sol alttaki düğme: harita, kamera, fotoğraflar ve fazlası',
   'Pinch with two fingers': 'İki parmakla sıkıştır',

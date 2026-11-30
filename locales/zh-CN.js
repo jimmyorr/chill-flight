@@ -743,6 +743,8 @@ export default {
   'Tilt your phone': '倾斜手机',
   'Drag the throttle at the bottom': '拖动底部的油门',
   'Slow down and glide down gently': '减速，平缓地滑翔下降',
+  Tap: '点按',
+  'Tap and hold': '点按并按住',
   'The button at the bottom left: map, camera, photos and more':
     '左下角的按钮：地图、相机、照片等',
   'Pinch with two fingers': '双指捏合',

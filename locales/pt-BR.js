@@ -788,6 +788,8 @@ export default {
   'Drag the throttle at the bottom': 'Arraste o acelerador lá embaixo',
   'Slow down and glide down gently':
     'Desacelere e desça planando com suavidade',
+  Tap: 'Toque',
+  'Tap and hold': 'Toque e segure',
   'The button at the bottom left: map, camera, photos and more':
     'O botão no canto inferior esquerdo: mapa, câmera, fotos e mais',
   'Pinch with two fingers': 'Faça pinça com dois dedos',

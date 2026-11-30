@@ -5078,11 +5078,35 @@ body.zen-fading
   color: var(--text-primary);
 }
 .help-zone small {
-  display: block;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--accent-fg);
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+/* A tap: an open dot. Tap and hold: a filled one */
+.help-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent-fg);
+  border-radius: 50%;
+}
+.help-dot.held {
+  background: var(--accent-fg);
+}
+.help-legend {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: -8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.help-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .help-zone.left,
 .help-zone.right {
@@ -5466,9 +5490,15 @@ body.ui-hidden > canvas {
     grid-row: 3;
   }
 
+  #help-overlay .help-legend {
+    grid-column: 1;
+    grid-row: 4;
+    margin-top: 0;
+  }
+
   #help-overlay .help-moves {
     grid-column: 2;
-    grid-row: 2 / span 2;
+    grid-row: 2 / span 3;
   }
 
   #help-overlay .help-move {

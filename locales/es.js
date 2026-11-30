@@ -788,6 +788,8 @@ export default {
   'Tilt your phone': 'Inclina el teléfono',
   'Drag the throttle at the bottom': 'Arrastra el acelerador de abajo',
   'Slow down and glide down gently': 'Frena y desciende planeando con suavidad',
+  Tap: 'Toque',
+  'Tap and hold': 'Toca y mantén',
   'The button at the bottom left: map, camera, photos and more':
     'El botón de abajo a la izquierda: mapa, cámara, fotos y más',
   'Pinch with two fingers': 'Pellizca con dos dedos',
