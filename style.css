@@ -5500,6 +5500,22 @@ body.ui-hidden > canvas {
     margin-top: 0;
   }
 
+  /* The zones are short here: dots beside each name, not above it */
+  #help-overlay .help-zone {
+    gap: 2px;
+    padding: 2px 4px;
+  }
+
+  #help-overlay .help-zone > div {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  #help-overlay .help-zone small {
+    margin-bottom: 0;
+  }
+
   #help-overlay .help-moves {
     grid-column: 2;
     grid-row: 2 / span 3;
