@@ -40,13 +40,6 @@ export const Achievements = (function () {
       stat: {kind: 'best', unit: 'm', goal: 1000},
     },
     {
-      id: 'free_falling',
-      title: 'Free falling',
-      emoji: '🪂',
-      hint: 'Cut engine mid flight',
-      stat: {kind: 'best', unit: 'm', goal: 1000},
-    },
-    {
       id: 'mach_1',
       title: 'Mach 1',
       emoji: '🚀',

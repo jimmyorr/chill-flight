@@ -730,8 +730,6 @@ export default {
   'Nose dive': 'Lot nurkowy',
   'Steep dive': 'Strome nurkowanie',
   'U-turn': 'Nawrót',
-  'Free falling': 'Swobodne spadanie',
-  'Cut engine mid flight': 'Wyłącz silnik w trakcie lotu',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Osiągnij 661 KTS',
   Gatsby: 'Gatsby',

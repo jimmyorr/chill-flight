@@ -717,8 +717,6 @@ export default {
   'Nose dive': '急降下',
   'Steep dive': '急降下する',
   'U-turn': 'Uターン',
-  'Free falling': 'フリーフォール',
-  'Cut engine mid flight': '飛行中にエンジンを切る',
   'Mach 1': 'マッハ1',
   'Reach 661 KTS': '661 KTS に到達する',
   Gatsby: 'ギャツビー',

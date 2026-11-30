@@ -733,8 +733,6 @@ export default {
   'Nose dive': 'Sturzflug',
   'Steep dive': 'Steiler Sinkflug',
   'U-turn': 'Kehrtwende',
-  'Free falling': 'Freier Fall',
-  'Cut engine mid flight': 'Stell im Flug den Motor ab',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Erreiche 661 KTS',
   Gatsby: 'Gatsby',

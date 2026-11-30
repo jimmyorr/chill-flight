@@ -732,8 +732,6 @@ export default {
   'Nose dive': 'Burun üstü dalış',
   'Steep dive': 'Dik dalış',
   'U-turn': 'U dönüşü',
-  'Free falling': 'Serbest düşüş',
-  'Cut engine mid flight': 'Uçuş sırasında motoru kapat',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': '661 KTS hıza ulaş',
   Gatsby: 'Gatsby',

@@ -251,9 +251,8 @@ let hasCrashed = false;
 // for To the moon / Nose dive (seconds)
 const STUNT_PITCH_GRACE = 2;
 let stuntPitchGrace = 0;
-// To the moon / Nose dive / Free falling: their bests are the height gained
-// in one steep climb, lost in one steep dive, or fallen with the engine off
-// (goals in achievements.js). A climb or dive starts past 45 degrees and
+// To the moon / Nose dive: their bests are the height gained in one steep
+// climb or lost in one steep dive (goals in achievements.js). A climb or dive starts past 45 degrees and
 // carries on while the nose stays past 30.
 const STEEP_START = Math.PI / 4;
 const STEEP_KEEP = Math.PI / 6;
@@ -261,7 +260,6 @@ const STEEP_KEEP = Math.PI / 6;
 const STEEP_MAX_STEP_M = 100;
 let steepClimbM = null;
 let steepDiveM = null;
-let engineOffFallM = null;
 let steepLastY = null;
 // Welcome counts flights: a visit counts once it has flown ~2 minutes
 let flightCounted = false;
@@ -641,15 +639,8 @@ function performFrame(timestamp) {
       'mach_1',
       displaySpeed(currentKTS, activePlaneType)
     );
-
-    // 4. Free falling: 1000 m down with the engine cut (counted from the
-    // cut, so a long fall needs a high start)
-    if (state.targetFlightSpeed <= 0.05 && !state.isCrashed && stepOk) {
-      engineOffFallM = Math.max(0, (engineOffFallM ?? 0) - dy);
-      Achievements.recordBest('free_falling', engineOffFallM);
-    } else engineOffFallM = null;
   } else {
-    steepClimbM = steepDiveM = engineOffFallM = steepLastY = null;
+    steepClimbM = steepDiveM = steepLastY = null;
   }
   state.wasLooping = state.isLooping;
   state.wasDoingFullLoop = state.isDoingFullLoop;

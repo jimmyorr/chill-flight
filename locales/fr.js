@@ -733,8 +733,6 @@ export default {
   'Nose dive': 'Piqué',
   'Steep dive': 'Piqué raide',
   'U-turn': 'Demi-tour',
-  'Free falling': 'Chute libre',
-  'Cut engine mid flight': 'Coupe le moteur en plein vol',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Atteins 661 KTS',
   Gatsby: 'Gatsby',

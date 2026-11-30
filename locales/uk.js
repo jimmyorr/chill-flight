@@ -730,8 +730,6 @@ export default {
   'Nose dive': 'Круте піке',
   'Steep dive': 'Стрімке пікірування',
   'U-turn': 'Розворот',
-  'Free falling': 'Вільне падіння',
-  'Cut engine mid flight': 'Вимкни двигун у польоті',
   'Mach 1': 'Мах 1',
   'Reach 661 KTS': 'Досягни 661 KTS',
   Gatsby: 'Гетсбі',

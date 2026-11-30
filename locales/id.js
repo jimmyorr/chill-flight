@@ -733,8 +733,6 @@ export default {
   'Nose dive': 'Menukik tajam',
   'Steep dive': 'Tukikan curam',
   'U-turn': 'Putar balik',
-  'Free falling': 'Jatuh bebas',
-  'Cut engine mid flight': 'Matikan mesin di tengah penerbangan',
   'Mach 1': 'Mach 1',
   'Reach 661 KTS': 'Capai 661 KTS',
   Gatsby: 'Gatsby',

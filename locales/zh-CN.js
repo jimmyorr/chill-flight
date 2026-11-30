@@ -688,8 +688,6 @@ export default {
   'Nose dive': '俯冲',
   'Steep dive': '陡峭俯冲',
   'U-turn': '掉头',
-  'Free falling': '自由落体',
-  'Cut engine mid flight': '飞行中关掉引擎',
   'Mach 1': '一马赫',
   'Reach 661 KTS': '达到 661 节',
   Gatsby: '盖茨比',

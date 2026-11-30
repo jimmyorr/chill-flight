@@ -705,8 +705,6 @@ export default {
   'Nose dive': '급강하',
   'Steep dive': '급하강',
   'U-turn': '유턴',
-  'Free falling': '자유낙하',
-  'Cut engine mid flight': '비행 중에 엔진을 끄세요',
   'Mach 1': '마하 1',
   'Reach 661 KTS': '661 KTS에 도달하세요',
   Gatsby: '개츠비',
