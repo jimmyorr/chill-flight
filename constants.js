@@ -342,9 +342,17 @@ ${
     // A slightly richer zenith at dusk keeps the sky overhead from going grey.
     float topLum = dot(topCol, vec3(0.299, 0.587, 0.114));
     topCol = clamp(mix(vec3(topLum), topCol, 1.0 + 0.5 * dusk), 0.0, 1.0);
-    vec3 warmSide = mix(bottomCol, vec3(1.0, 0.72, 0.42), 0.25) * 1.08;
-    vec3 coolSide = mix(topCol, bottomCol, 0.3);
-    vec3 horizonCol = mix(bottomCol, mix(coolSide, warmSide, smoothstep(0.1, 0.9, toward)), dusk);
+    vec3 warmSide = min(mix(bottomCol, vec3(1.0, 0.74, 0.45), 0.2) * 1.05, vec3(1.0));
+    // Opposite the sun: cool twilight periwinkle-lavender, bridging 90 deg
+    // through rose-pink so blue + orange never mixes in RGB to olive-khaki
+    vec3 coolBase = mix(topCol, vec3(0.52, 0.50, 0.72), 0.42);
+    vec3 coolSide = mix(coolBase, bottomCol * vec3(0.95, 0.76, 0.88), 0.28);
+    vec3 midRose = mix(bottomCol, vec3(0.92, 0.62, 0.72), 0.42);
+    float tSun = smoothstep(0.08, 0.92, toward);
+    vec3 compassCol = tSun < 0.5
+      ? mix(coolSide, midRose, tSun * 2.0)
+      : mix(midRose, warmSide, (tSun - 0.5) * 2.0);
+    vec3 horizonCol = mix(bottomCol, compassCol, dusk);
     // Warm colors climb higher on the sun's side; blue comes lower opposite.
     float gradientPow = mix(0.6, mix(0.45, 1.0, toward), dusk);
     col = h < 0.0 ? horizonCol : mix(horizonCol, topCol, pow(h, gradientPow));
@@ -376,16 +384,16 @@ vec3 skyGlowAt(vec3 d, vec3 bottomCol, vec3 sunDir) {
   // In golden light (the sun about 3 to 33 degrees up) the glow turns gold
   // and spreads wider, while the rest of the sky stays blue
   float golden = smoothstep(0.55, 0.15, sunDir.y) * smoothstep(-0.05, 0.05, sunDir.y);
-  vec3 glowCol = mix(bottomCol, vec3(1.0, 0.78, 0.45), golden * 0.8);
-  vec3 ambientSunGlow = glowCol * pow(baseSunInt, mix(6.0, 3.0, golden)${
+  vec3 glowCol = mix(bottomCol, vec3(1.0, 0.74, 0.40), golden * 0.86);
+  vec3 ambientSunGlow = glowCol * pow(baseSunInt, mix(6.0, 4.5, golden)${
     ART_CLOUDS
       ? // Anime: a tighter glow, or round a low sun it washes a quarter of
         // the deep blue sky out to a big pale patch
-        ' * 2.5'
+        ' * 2.0'
       : ''
-  }) * mix(0.6, 0.8, golden)
+  }) * mix(0.48, 0.62, golden)
     * (1.0 - max(d.y, 0.0)) * sunFade;
-  vec3 warmHalo = vec3(1.0, 0.6, 0.15) * pow(baseSunInt, ${ART_CLOUDS ? '70.0' : '24.0'}) * 0.8
+  vec3 warmHalo = vec3(1.0, 0.62, 0.20) * pow(baseSunInt, ${ART_CLOUDS ? '70.0' : '28.0'}) * 0.65
     * smoothstep(-0.03, 0.06, sunDir.y);
   return (ambientSunGlow + warmHalo) * sunGlowFade(d);
 }
@@ -618,7 +626,7 @@ float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
                      vec3 topCol, vec3 bottomCol,
                      inout vec3 brightEdgeColor, inout vec3 shadowColor) {
   float sy = sunDir.y;
-  float dusk = (1.0 - smoothstep(0.05, 0.3, sy)) * smoothstep(-0.2, 0.0, sy);
+  float dusk = (1.0 - smoothstep(0.05, 0.35, sy)) * smoothstep(-0.2, 0.0, sy);
   vec2 dirH = length(dir.xz) > 0.001 ? normalize(dir.xz) : sunDir2D;
   float toward = dot(dirH, sunDir2D) * 0.5 + 0.5;
   float sunward = smoothstep(0.2, 0.95, toward);
@@ -656,6 +664,26 @@ float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
   brightEdgeColor = mix(moonlit, brightEdgeColor, daylight);
   shadowColor = mix(vec3(0.07, 0.08, 0.12), shadowColor, daylight);
   return dusk;
+}
+
+// Warm sunlit tint for cloud crests near the sun, staying ivory at high sun
+// (where bottomColor is sky blue) and warm gold-coral near the horizon
+// without exceeding 1.0 per channel.
+vec3 cloudSunWarmTint(vec3 bottomCol, float sunY) {
+  return mix(min(bottomCol * 1.18, vec3(1.0, 0.86, 0.62)),
+             vec3(0.99, 0.95, 0.86),
+             smoothstep(0.08, 0.35, sunY));
+}
+
+// Forward-scattered silver/gold lining on sun-facing cloud edges. Blends
+// toward a bounded rim color instead of raw additive bottomCol, so rims stay
+// luminous gold/coral at sunset and crisp ivory at noon without clipping.
+vec3 addCloudSunRim(vec3 c, vec3 bottomCol, float sunY, float amount) {
+  float warm = 1.0 - smoothstep(0.08, 0.35, sunY);
+  vec3 sunsetRim = mix(min(bottomCol * 1.18, vec3(1.0, 0.82, 0.50)),
+                       vec3(1.0, 0.90, 0.70), 0.30);
+  vec3 rimCol = mix(vec3(0.99, 0.97, 0.93), sunsetRim, warm);
+  return mix(c, max(c, rimCol), clamp(amount, 0.0, 0.82));
 }
 
 // Clouds seen from p along dir (for reflections): the same layers the sky

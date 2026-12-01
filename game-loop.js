@@ -2391,8 +2391,8 @@ function lerpKeepSaturation(c, target, t) {
 // golden at first and turning to the target's orange. hueShift (degrees)
 // turns the warm side redder after sunset, for the afterglow.
 const HORIZON_HAZE_AT = 0.2; // where the blue has faded out
-const HORIZON_HAZE_LIFT = 0.15; // how much brighter the haze is
-const HORIZON_GOLD_DEGREES = 15; // how golden the warm color starts
+const HORIZON_HAZE_LIFT = 0.11; // how much brighter the haze is
+const HORIZON_GOLD_DEGREES = 10; // how golden the warm color starts
 function warmHorizon(c, target, t, hueShift) {
   c.getHSL(_hslA);
   target.getHSL(_hslB);
@@ -2838,7 +2838,7 @@ function updateEnvironmentLighting(delta, now) {
 
       const overcastMuteFactor = isSnowing ? 0.3 : 0.6; // Snow only mutes by 30%, rain by 60%
       const actualDawnDusk =
-        dawnDuskFactor * 0.8 * (1.0 - overcast * overcastMuteFactor);
+        dawnDuskFactor * 0.94 * (1.0 - overcast * overcastMuteFactor);
       // Redder in the afterglow, the sun up to about 9 degrees down
       const afterglow = THREE.MathUtils.clamp(-state.sunY / 0.15, 0, 1);
       warmHorizon(

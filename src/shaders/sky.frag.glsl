@@ -122,7 +122,7 @@
             // Shadows are softly tinted by the ambient sky and horizon light rather than dropping to pure darkness
             vec3 ambientTint = mix(effectiveBottom, topColor, 0.35);
             vec3 shadowColor = mix(baseShadow, ambientTint * 1.1, 0.25);
-            vec3 brightEdgeColor = mix(baseBright, bottomColor * 1.8, sunProximity * 0.75);
+            vec3 brightEdgeColor = mix(baseBright, cloudSunWarmTint(bottomColor, sunDirection.y), sunProximity * 0.65);
             
             // Sunrise/sunset lighting (gold toward the sun, pink away, cool shadows)
             duskCloudLight(dir, sunDir2D, stormDimming, sunDirection, topColor, bottomColor, brightEdgeColor, shadowColor);
@@ -152,11 +152,11 @@
 #endif
                 if (alphaCirrus > 0.0) {
                     vec3 cirrusSun = normalize(sunDirection + vec3(0.0, 0.05, 0.0));
-                    vec3 cirrusBright = mix(baseBright, bottomColor * 1.8, sunProximity * 0.75);
+                    vec3 cirrusBright = mix(baseBright, cloudSunWarmTint(bottomColor, cirrusSun.y), sunProximity * 0.65);
                     vec3 cirrusShadow = mix(baseShadow, ambientTint * 1.1, 0.25);
                     duskCloudLight(dir, sunDir2D, stormDimming, cirrusSun, topColor, bottomColor, cirrusBright, cirrusShadow);
                     // Thin and bright: mostly lit, with a soft rim toward the sun
-                    vec3 cirrusColor = mix(cirrusShadow, cirrusBright, 0.8) + bottomColor * sunRim * 1.2;
+                    vec3 cirrusColor = addCloudSunRim(mix(cirrusShadow, cirrusBright, 0.8), bottomColor, cirrusSun.y, sunRim * 0.75);
 #ifdef ANIME_SKY
                     // Opaque, like paint, with a lavender lower edge
                     float cirrusOpacity = 0.95;
@@ -203,7 +203,7 @@
                     vec3 mackerelColor = mix(shadowColor, brightEdgeColor, lit);
                     float mackerelOpacity = 0.85;
 #endif
-                    mackerelColor += bottomColor * sunRim * 1.5;
+                    mackerelColor = addCloudSunRim(mackerelColor, bottomColor, sunDirection.y, sunRim * 0.85);
                     col = mix(col, mackerelColor, alphaMackerel * mackerelOpacity);
                 }
             }
@@ -253,7 +253,7 @@
 #else
                     vec3 cloudColorLow = mix(shadowColor, brightEdgeColor, lightFactorLow);
 #endif
-                    cloudColorLow += bottomColor * sunRim * litEdgeLow * 2.0;
+                    cloudColorLow = addCloudSunRim(cloudColorLow, bottomColor, sunDirection.y, sunRim * litEdgeLow * 1.1);
                     col = mix(col, cloudColorLow, alphaLow * 0.92);
                 }
             }
@@ -293,16 +293,23 @@
             
             float densityOffset = (uCloudDensity - 0.5) * 0.4;
             
-            // Elevation-based threshold: 
-            // Thick and solid near the horizon (h=0), becoming sparse and puffy at the top
-            float shapeThreshold = 0.30 - densityOffset + max(0.0, h) * 1.5;
+            // Elevation-based threshold:
+            // Thick near the horizon (h=0), becoming sparse and puffy higher up,
+            // and scaling with the day's cumulus mood (uCloudTypes.x) and cover
+            float shapeThreshold = 0.34 - densityOffset - uCloudCover * 0.8 + (1.0 - uCloudTypes.x) * 0.22 + max(0.0, h) * 1.5;
 #ifdef ANIME_SKY
             // Crisp, cut-paper edges
             float horizonEdge = 0.07;
 #else
             float horizonEdge = 0.25;
 #endif
-            float alphaHorizon = smoothstep(shapeThreshold, shapeThreshold + horizonEdge, nHorizon) * vFade;
+            float alphaHorizon = smoothstep(shapeThreshold, shapeThreshold + horizonEdge, nHorizon)
+                               * vFade * uCloudTypes.x;
+#ifdef ANIME_TOWERS
+            // Let the sculpted Ghibli horizon towers stand cleanly in fair skies,
+            // fading the noisy horizon band in only as overcast hides the towers
+            alphaHorizon *= smoothstep(0.38, 0.68, uCloudDensity);
+#endif
             // Above the deck these far clouds are below eye level, not up in
             // the sky (the deck itself shows from above)
             alphaHorizon *= 1.0 - smoothstep(0.0, 300.0, -distToPlane);
@@ -318,7 +325,7 @@
                 
                 vec3 ambientTint = mix(effectiveBottom, topColor, 0.35);
                 vec3 shadowColor = mix(baseShadow, ambientTint * 1.1, 0.25);
-                vec3 brightEdgeColor = mix(baseBright, bottomColor * 1.8, sunProximity * 0.75);
+                vec3 brightEdgeColor = mix(baseBright, cloudSunWarmTint(bottomColor, sunDirection.y), sunProximity * 0.65);
                 
                 // Sunrise/sunset lighting (gold toward the sun, pink away, cool shadows)
                 vec2 sunDirH = length(sunDirection.xz) > 0.001 ? normalize(sunDirection.xz) : vec2(1.0, 0.0);
@@ -358,7 +365,7 @@
 #endif
                 
                 float sunRimHorizon = pow(sunIntensity, 16.0) * litEdgeHorizon * stormDimming;
-                cloudColorHorizon += bottomColor * sunRimHorizon * 2.0;
+                cloudColorHorizon = addCloudSunRim(cloudColorHorizon, bottomColor, sunDirection.y, sunRimHorizon * 1.1);
                 
                 // Blend them beautifully into the sky
                 col = mix(col, cloudColorHorizon, alphaHorizon);
@@ -390,11 +397,11 @@
                 stormDeckShade(stormDeck(uCloudDensity), baseBright, baseShadow);
                 vec3 ambientTint = mix(effectiveBottom, topColor, 0.35);
                 vec3 shadowColor = mix(baseShadow, ambientTint * 1.1, 0.25);
-                vec3 brightEdgeColor = mix(baseBright, bottomColor * 1.8, sunProximity * 0.75);
+                vec3 brightEdgeColor = mix(baseBright, cloudSunWarmTint(bottomColor, sunDirection.y), sunProximity * 0.65);
                 duskCloudLight(dir, sunAz, stormDimming, sunDirection, topColor, bottomColor, brightEdgeColor, shadowColor);
                 float lit = smoothstep(-0.03, 0.03, bestToward);
                 vec3 towerColor = mix(shadowColor * vec3(0.94, 0.88, 1.1), brightEdgeColor, mix(0.6, 1.0, lit));
-                towerColor += bottomColor * pow(sunIntensity, 16.0) * stormDimming * lit * 1.5;
+                towerColor = addCloudSunRim(towerColor, bottomColor, sunDirection.y, pow(sunIntensity, 16.0) * stormDimming * lit * 0.9);
                 col = mix(col, towerColor, towerAlpha * 0.96);
             }
         }

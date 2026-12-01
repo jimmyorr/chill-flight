@@ -124,14 +124,17 @@
                 nHorizon = mix(nHorizon, fbm(vec2(angle2, h) * uvScale + vec2(driftTime, driftTime * 0.2)), w);
             }
             float vFade = (1.0 - smoothstep(0.15, 0.30, h)) * smoothstep(-0.02, 0.04, h);
-            float shapeThreshold = 0.30 - (uCloudDensity - 0.5) * 0.4 + max(0.0, h) * 1.5;
+            float shapeThreshold = 0.34 - (uCloudDensity - 0.5) * 0.4 - uCloudCover * 0.8 + (1.0 - uCloudTypes.x) * 0.22 + max(0.0, h) * 1.5;
             #ifdef ANIME_SKY
             float horizonEdge = 0.07;
             #else
             float horizonEdge = 0.25;
             #endif
-            float aHorizon = smoothstep(shapeThreshold, shapeThreshold + horizonEdge, nHorizon) * vFade
+            float aHorizon = smoothstep(shapeThreshold, shapeThreshold + horizonEdge, nHorizon) * vFade * uCloudTypes.x
                            * (1.0 - smoothstep(0.0, 300.0, -distToPlane));
+            #ifdef ANIME_TOWERS
+            aHorizon *= smoothstep(0.38, 0.68, uCloudDensity);
+            #endif
             cover = 1.0 - (1.0 - cover) * (1.0 - aHorizon);
         }
 

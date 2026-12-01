@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {skyUniforms} from './sky-uniforms.js';
-import {CLOUD_GLSL} from './constants.js';
+import {CLOUD_GLSL, SKY_COLOR_GLSL} from './constants.js';
 import {ART_POST} from './art-style.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
@@ -32,10 +32,10 @@ const deckUniforms = {
   uMoonBright: skyUniforms.uMoonBright,
   uCloudCover: skyUniforms.uCloudCover,
   uSnowDeck: skyUniforms.uSnowDeck,
+  uCameraPos: skyUniforms.uCameraPos,
   // Cumulus only: the high cirrus and mackerel aren't in the deck
   uCloudTypes: {value: new THREE.Vector3(1, 0, 0)},
   uDeckHeight: {value: 3000},
-  uDeckLight: {value: 1},
   uDeckCenter: {value: new THREE.Vector2()},
   // The plane's landing light (black when off): its beam lights the
   // cloud ahead, and a soft glow lights the cloud right around the plane
@@ -119,13 +119,14 @@ function deckMaterial(domes) {
     }
   `,
     fragmentShader:
+      SKY_COLOR_GLSL +
       CLOUD_GLSL +
       DOME_GLSL +
       /* glsl */ `
     uniform vec3 sunDirection;
     uniform vec3 topColor;
     uniform vec3 bottomColor;
-    uniform float uDeckLight;
+    uniform vec3 uCameraPos;
     uniform vec2 uDeckCenter;
     uniform vec3 uLampPos;
     uniform vec3 uLampDir;
@@ -155,7 +156,7 @@ function deckMaterial(domes) {
       float towardSun = cumulusAt(vWorld.xz + sun2D * 0.008 * uDeckHeight, 1.0);
       float lit = clamp(0.6 + (n - towardSun) * 14.0, 0.0, 1.0);
       float hollow = smoothstep(edge, edge + 0.45, n);
-      // Low sun: longer shadows and a warm light
+      // Low sun: longer shadows across the billows
       float lowSun = 1.0 - smoothstep(0.05, 0.5, sunDirection.y);
 #ifdef DOMES
       // A dome's own sides: lit by the sun (soft, as cloud scatters it),
@@ -173,14 +174,38 @@ function deckMaterial(domes) {
       // small, so dome walls aren't hollow arches or front-to-back depth cutouts
       here = max(here, smoothstep(0.01, 0.12, vLift) * 0.75);
 #endif
-      lit = mix(lit, lit * lit, lowSun * 0.3);
-      vec3 sunlit = mix(vec3(1.0, 0.99, 0.97), bottomColor * 1.6, lowSun * 0.35);
-      vec3 shade = mix(vec3(0.74, 0.77, 0.84), topColor, 0.25);
+      lit = mix(lit, lit * lit, lowSun * 0.25);
+      // Hollows and dome bases shift toward sky-tinted/plum shade rather than
+      // multiplying RGB toward cold grey
+      lit *= mix(0.68, 1.0, hollow);
+
+      vec3 viewDir = normalize(vWorld - uCameraPos);
+      // From above, even an overcast storm deck has its tops in the sun
+      float stormDimming = 1.0 - uCloudDensity * 0.35;
+      float sunForward = pow(max(0.0, dot(viewDir, sunDirection)), 10.0)
+                       * smoothstep(-0.08, 0.05, sunDirection.y) * stormDimming;
+      vec3 sunlit = mix(vec3(0.99, 0.98, 0.96),
+                        cloudSunWarmTint(bottomColor, sunDirection.y),
+                        pow(sunForward, 0.45) * 0.55);
+      vec3 shade = mix(vec3(0.70, 0.74, 0.83), topColor, 0.24);
+      duskCloudLight(viewDir, sun2D, stormDimming, sunDirection,
+                     topColor, bottomColor, sunlit, shade);
+#ifdef ANIME_SKY
+      float storm = stormDeck(uCloudDensity);
+      float animeLit = mix(mix(0.32, 1.0, smoothstep(0.46, 0.60, lit)),
+                           mix(0.68, 1.0, lit), storm);
+      vec3 col = mix(shade * vec3(0.94, 0.88, 1.1), sunlit, animeLit);
+#else
       vec3 col = mix(shade, sunlit, lit);
-      // Thin edges and hollows are greyer (from above, even a storm deck's
-      // top is in the sun)
-      col *= mix(0.84, 1.0, hollow);
-      col *= uDeckLight;
+#endif
+      float rimBoost = sunForward * (0.45 + 0.55 * lit);
+#ifdef DOMES
+      rimBoost += smoothstep(0.55, 0.95, sunSide) * slopeSteep
+                * smoothstep(-0.05, 0.25, sunDirection.y)
+                * (1.0 - smoothstep(0.25, 0.55, sunDirection.y))
+                * stormDimming * 0.45;
+#endif
+      col = addCloudSunRim(col, bottomColor, sunDirection.y, rimBoost);
       if (uLampColor.r + uLampColor.g + uLampColor.b > 0.0) {
         vec3 toCloud = vWorld - uLampPos;
         float d = length(toCloud);
@@ -190,7 +215,9 @@ function deckMaterial(domes) {
         float glow = 1.0 - smoothstep(0.0, ${LAMP_GLOW.toFixed(1)}, d);
         col += uLampColor * mix(0.8, 1.0, lit) * (beam * reach * 0.55 + glow * 0.35);
       }
-      col = mix(col, bottomColor, smoothstep(0.25, 0.95, far));
+      vec3 skyDir = normalize(viewDir + vec3(0.0, 33.0 / 10000.0, 0.0));
+      vec3 horizonSky = skyColorAt(skyDir, topColor, bottomColor, sunDirection, 0.0);
+      col = mix(col, horizonSky, smoothstep(0.28, 0.95, far));
       // Solid where the sky would show thick cloud, so no ground shows through
       float a = smoothstep(0.0, 0.7, here) * (1.0 - smoothstep(0.85, 1.0, far));
       gl_FragColor = vec4(col, a);
@@ -242,7 +269,6 @@ export function updateCloudDeck(camPos) {
   deckUniforms.uDeckHeight.value = h;
   deckUniforms.uDeckCenter.value.set(camPos.x, camPos.z);
   deckUniforms.uCloudTypes.value.set(skyUniforms.uCloudTypes.value.x, 0, 0);
-  deckUniforms.uDeckLight.value = 0.3 + 0.7 * Math.min(1, state.dayFactor);
   updateLamp();
 }
 
@@ -318,14 +344,17 @@ if (ABOVE_CLOUDS) scene.add(veil);
 
 // With the art style's post pass, attenuate the target's alpha where the
 // cloud sheet or veil covers the view so ridge and plane ink don't bleed
-// through thick cloud, while gaps between clouds keep their ink
+// through thick cloud, while gaps between clouds keep their ink. Domes write
+// depth even on their soft outer fringe, so they zero alpha like water does
+// rather than letting the discard cliff get inked as a mountain ridge.
 if (ART_POST) {
   for (const mat of [material, domeMaterial, veilMaterial]) {
     mat.blending = THREE.CustomBlending;
     mat.blendSrc = THREE.SrcAlphaFactor;
     mat.blendDst = THREE.OneMinusSrcAlphaFactor;
     mat.blendSrcAlpha = THREE.ZeroFactor;
-    mat.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+    mat.blendDstAlpha =
+      mat === domeMaterial ? THREE.ZeroFactor : THREE.OneMinusSrcAlphaFactor;
   }
 }
 
