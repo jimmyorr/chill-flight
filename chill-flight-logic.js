@@ -469,8 +469,11 @@ export const ChillFlightLogic = {};
   // clouds have drifted. With timeSpeed=0 both stay put.
   const START_CLOCK = parseNumberParam('clock');
   const START_CLOUD_TIME = parseNumberParam('cloudTime');
-  // Forces the day's cloud mood (see cloudMoodForDay)
+  // Forces the day's cloud mood (see cloudMoodForDay) and day offset
   const START_CLOUD_MOOD = getParam('cloudMood', null) || null;
+  const _cloudDayParam = parseNumberParam('cloudDay');
+  const START_CLOUD_DAY =
+    _cloudDayParam !== null ? Math.round(_cloudDayParam) : 0;
 
   const _todParam = getParam('tod', null);
   const START_TOD =
@@ -7954,6 +7957,7 @@ export const ChillFlightLogic = {};
   exports.START_CLOCK = START_CLOCK;
   exports.START_CLOUD_TIME = START_CLOUD_TIME;
   exports.START_CLOUD_MOOD = START_CLOUD_MOOD;
+  exports.START_CLOUD_DAY = START_CLOUD_DAY;
   exports.CLOUD_MOOD_NAMES = CLOUD_MOOD_NAMES;
   exports.cloudMoodForDay = cloudMoodForDay;
 

@@ -88,7 +88,7 @@ export const state = {
   // Settings > Controls on touch: how hard the joystick, drag-steer and
   // gyro turn (STICK_SENSITIVITY in game-loop.js)
   stickSensitivity: storedStickSensitivity,
-  cloudDayOffset: 0,
+  cloudDayOffset: ChillFlightLogic.START_CLOUD_DAY,
   PROP_LOD_DISTANCE: 4200,
 
   // Day/night cycle (0..2PI: 0 = midnight, PI = noon). Starts at 05:30 to

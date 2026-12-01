@@ -165,7 +165,7 @@ The game features a custom atmospheric scattering shader that dynamically handle
 To ensure every day looks unique while maintaining cinematic quality, the sky color engine utilizes a **Hybrid Palette System**:
 
 - **Dynamic Zenith (Top Color):** The overarching sky color is procedurally generated each in-game day, offering infinite variations of cyan, deep blue, and twilight purple.
-- **Curated Horizon (Bottom Color):** To prevent "muddy" or washed-out sunsets, the horizon color is strictly selected from a curated list of highly vibrant, hand-crafted sunset palettes (such as _Golden Hour_, _Arctic Mist_, or _Tropical Dawn_).
+- **Curated Horizon (Bottom Color):** To prevent "muddy" or washed-out sunsets, the horizon color is strictly selected from a curated list of highly vibrant, hand-crafted sunset palettes (such as _Coral_, _Cowneck_, _Mango_, or _Tropical_).
 - **Smart Pairing:** The system automatically categorizes the procedural zenith color and pairs it with the most complementary curated horizon color, guaranteeing a stunning sunset every time.
 
 ![Chill Flight Sky Color Palette](sky-palette.svg)
@@ -636,6 +636,7 @@ The game supports various URL query parameters for deep linking to specific loca
 - **`clock`**: The world clock, in milliseconds since 1970. It sets what follows the real date and time: the moon phase, the aurora, procedural weather and the day's sky palette. With `timeSpeed=0` it stays put.
 - **`cloudTime`**: How far the clouds have drifted, in seconds. Together with `seed` (the cloud pattern), `clock` and `timeSpeed=0`, a URL gives the same sky on every load.
 - **`cloudMood`**: Force the day's cloud mood instead of the one `seed` and `clock` pick: `fair`, `mixed`, `mackerel`, `high` or `busy` (see the clouds description above).
+- **`cloudDay`**: Integer day offset added to `clock` when picking the day's cloud mood and the anime style's horizon tower skyline (e.g., `1`, `-2`; matches the debug menu's **Cloud day** buttons).
 - **`seed`**: Integer world seed for procedural terrain generation.
 - **`xmas`**: Force the Christmas season instead of reading it from the world seed's date (Nov 1 to Jan 6; see [specs/christmas-village.md](specs/christmas-village.md)): `off`, `setup` (November's look), `full` (December to Twelfth Night) or `on` (today's look if it's the season, else `full`). Node scripts and tests leave it off unless they pass it.
 - **`xmasDay`**: With the season on, the day of the month it plays as (`1` to `31`), for the Advent lights that come on day by day in December.
@@ -802,6 +803,13 @@ node scripts/shot.js out.jpg "<view 1>" "<view 2>"   # out-1.jpg, out-2.jpg
 ```
 
 Saves a screenshot of each view (the query takes the game's URL parameters; the free camera, a frozen time of day, `traffic=0` and `adaptive=0` are the defaults). Multiple views sharing the same seed, preset and art style warp in place in one tab rather than reloading the page, and compiled WebGL shaders stay cached on disk between runs. It prints any page errors and exits with an error if there were some, so it also catches shader compile errors. `SIZE=1600x900`, `SCALE=1` and `SETTLE_MS=150` set the window size, pixel density and extra wait (`CHILL_FLIGHT_CLEAN_PROFILE=1` forces a clean Chrome profile).
+
+```bash
+npm run sky:sheet -- out.jpg [arc|moods|palettes|styles|all ...] [--stats] [--query="style=anime"]
+node scripts/sky-sheet.js out.jpg "Golden|tod=0.71" "Afterglow|tod=0.77" --stats
+```
+
+Renders a labeled contact sheet of sky, cloud and sunset states in one tab (composited on an HTML canvas, with no `ffmpeg` needed): `arc` (default, 6 sun elevations from golden hour through Belt of Venus and ember afterglow to moonlit night across 3 compass bearings), `moods` (all 5 cloud moods, storm overcast, under-base mist and 3D above-deck domes), `palettes` (all 8 curated horizon pairings across cyan, blue and purple zeniths), `styles` (`lowpoly` vs. `anime`), or custom `Label|query` tiles. `--stats` computes and badges sky-only highlight clipping (`clip%`), mean saturation (`sat%`), mid-tone muddiness (`mud%`) and luminance span, masking the hot solar core. `TILE=640x360`, `COLS`, `SCALE=1` and `SETTLE_MS=120` adjust layout and resolution.
 
 ```bash
 npm run bench [-- label]

@@ -8,28 +8,28 @@
     .group-text { font-family: -apple-system, sans-serif; font-size: 12px; font-weight: bold; fill: #8b949e; text-transform: uppercase; letter-spacing: 1.5px; }
   </style>
 
-  <text x="40" y="55" class="title">Curated Horizon Palettes</text>
+  <text x="40" y="55" class="title">Curated horizon palettes</text>
   <text x="40" y="80" class="subtitle">Vibrant, hand-crafted sunset colors dynamically paired with procedural zenith hues.</text>
 
   <!-- Cyan/Teal Group -->
   <text x="40" y="130" class="group-text">PAIRS WITH CYAN / TEAL ZENITH</text>
-  
+
   <g transform="translate(40, 145)">
-    <rect width="160" height="120" fill="#66a6ff" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Arctic Mist</text>
-    <text x="0" y="165" class="hex-text">#66A6FF</text>
+    <rect width="160" height="120" fill="#ff7e67" rx="12"/>
+    <text x="0" y="145" class="swatch-text">Coral</text>
+    <text x="0" y="165" class="hex-text">#FF7E67</text>
   </g>
 
   <g transform="translate(240, 145)">
-    <rect width="160" height="120" fill="#8eb8e5" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Alpine Clear</text>
-    <text x="0" y="165" class="hex-text">#8EB8E5</text>
+    <rect width="160" height="120" fill="#ffb08a" rx="12"/>
+    <text x="0" y="145" class="swatch-text">Peach</text>
+    <text x="0" y="165" class="hex-text">#FFB08A</text>
   </g>
 
   <g transform="translate(440, 145)">
-    <rect width="160" height="120" fill="#8f9aa1" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Storm Front</text>
-    <text x="0" y="165" class="hex-text">#8F9AA1</text>
+    <rect width="160" height="120" fill="#ffa3af" rx="12"/>
+    <text x="0" y="145" class="swatch-text">Rose</text>
+    <text x="0" y="165" class="hex-text">#FFA3AF</text>
   </g>
 
   <!-- Purple Group -->
@@ -37,7 +37,7 @@
 
   <g transform="translate(640, 145)">
     <rect width="160" height="120" fill="#e27a5e" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Tropical Dawn</text>
+    <text x="0" y="145" class="swatch-text">Tropical</text>
     <text x="0" y="165" class="hex-text">#E27A5E</text>
   </g>
 
@@ -45,15 +45,15 @@
   <text x="40" y="340" class="group-text">PAIRS WITH CORE BLUE ZENITH</text>
 
   <g transform="translate(40, 355)">
-    <rect width="160" height="120" fill="#cc7a3d" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Golden Hour</text>
-    <text x="0" y="165" class="hex-text">#CC7A3D</text>
+    <rect width="160" height="120" fill="#ff8260" rx="12"/>
+    <text x="0" y="145" class="swatch-text">Sunset</text>
+    <text x="0" y="165" class="hex-text">#FF8260</text>
   </g>
 
   <g transform="translate(240, 355)">
-    <rect width="160" height="120" fill="#dc9c76" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Dusty Mojave</text>
-    <text x="0" y="165" class="hex-text">#DC9C76</text>
+    <rect width="160" height="120" fill="#ffb347" rx="12"/>
+    <text x="0" y="145" class="swatch-text">Mango</text>
+    <text x="0" y="165" class="hex-text">#FFB347</text>
   </g>
 
   <g transform="translate(440, 355)">
@@ -65,7 +65,7 @@
   <!-- Purple Group Row 2 -->
   <g transform="translate(640, 355)">
     <rect width="160" height="120" fill="#e2b6cf" rx="12"/>
-    <text x="0" y="145" class="swatch-text">Lavender Morning</text>
+    <text x="0" y="145" class="swatch-text">Lavender</text>
     <text x="0" y="165" class="hex-text">#E2B6CF</text>
   </g>
 </svg>

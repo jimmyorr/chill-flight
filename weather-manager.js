@@ -475,6 +475,7 @@ function initWeather() {
 
     debugCloudCoverSlider.addEventListener('input', (e) => {
       manualCloudCover = parseFloat(e.target.value);
+      state.snapEnvironment = true;
       if (debugCloudAutoToggle) debugCloudAutoToggle.checked = false;
       if (debugCloudCoverVal)
         debugCloudCoverVal.textContent = manualCloudCover.toFixed(2);
@@ -483,6 +484,7 @@ function initWeather() {
 
   if (debugCloudAutoToggle) {
     debugCloudAutoToggle.addEventListener('change', (e) => {
+      state.snapEnvironment = true;
       if (e.target.checked) {
         manualCloudCover = null;
         if (debugCloudCoverVal) debugCloudCoverVal.textContent = 'Auto';
@@ -512,6 +514,7 @@ function initWeather() {
     debugCloudMoodSelect.addEventListener('change', (e) => {
       const mood = e.target.value === 'auto' ? null : e.target.value;
       state.cloudMoodOverride = mood;
+      state.snapEnvironment = true;
       updateUrlParams({cloudMood: mood});
     });
   }
@@ -521,6 +524,10 @@ function initWeather() {
   ]) {
     document.getElementById(id)?.addEventListener('click', () => {
       state.cloudDayOffset += step;
+      state.snapEnvironment = true;
+      updateUrlParams({
+        cloudDay: state.cloudDayOffset !== 0 ? state.cloudDayOffset : null,
+      });
     });
   }
 

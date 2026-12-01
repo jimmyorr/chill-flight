@@ -162,5 +162,29 @@ check(
   }
 }
 
+// Sky evaluation & debug URL helpers: palette, zenith/horizon/day, cloudMood,
+// and cloudDay warp in place in one tab without forcing a browser reload.
+{
+  const {canReuseTab} = await import('./dev-browser.js');
+  check(
+    'START_CLOUD_DAY defaults to 0 in Node',
+    ChillFlightLogic.START_CLOUD_DAY === 0
+  );
+  check(
+    'canReuseTab reuses tab across palette, custom sky colors, cloudMood, and cloudDay sweeps',
+    canReuseTab(
+      'seed=20260928&preset=mid&tod=0.72&palette=6&cloudMood=fair',
+      'seed=20260928&preset=mid&tod=0.75&palette=1a2b3c,ff7e67,4ca1f0&cloudMood=busy&cloudDay=2'
+    )
+  );
+  check(
+    'canReuseTab still reloads when style or preset changes',
+    !canReuseTab(
+      'seed=20260928&preset=mid&style=lowpoly',
+      'seed=20260928&preset=mid&style=anime'
+    )
+  );
+}
+
 if (failed) process.exit(1);
 console.log('All cloud mood tests passed.');

@@ -7,6 +7,7 @@ import {
   camera,
   currentPaletteSeed,
   isCustomPalette,
+  isManualPalette,
   nextSkyPalette,
   renderer,
   selectedPalette,
@@ -590,17 +591,9 @@ if (zenithPicker && horizonPicker) {
   zenithPicker.addEventListener('change', handlePickerCommit);
   horizonPicker.addEventListener('change', handlePickerCommit);
   if (dayPicker) {
+    dayPicker.addEventListener('input', handlePickerChange);
     dayPicker.addEventListener('change', handlePickerCommit);
   }
-}
-
-if (dayPicker) {
-  dayPicker.addEventListener('input', () => {
-    _daySky.set(dayPicker.value);
-    if (selectedPalette) {
-      selectedPalette.day = _daySky.getHex();
-    }
-  });
 }
 
 const nextPaletteBtn = document.getElementById('debug-next-palette-btn');
@@ -615,22 +608,26 @@ window.addEventListener('paletteChanged', (e) => {
   targetPaletteTop.setHex(e.detail.top);
   targetPaletteBottom.setHex(e.detail.bottom);
 
-  // Only update picker UI if NOT in custom mode to avoid fighting the user
-  if (!isCustomPalette) {
+  const activeEl = typeof document !== 'undefined' && document.activeElement;
+  const editingPicker =
+    activeEl === zenithPicker ||
+    activeEl === horizonPicker ||
+    activeEl === dayPicker;
+  if (!editingPicker) {
     updateColorPickers(e.detail);
   }
 
-  const curSeed =
-    typeof currentPaletteSeed !== 'undefined'
-      ? currentPaletteSeed
-      : currentPaletteSeed;
-  if (!isCustomPalette && curSeed !== undefined) {
-    updateUrlParams({palette: curSeed}, [
-      'zenith',
-      'horizon',
-      'day',
-      'dayBlue',
-    ]);
+  if (!isCustomPalette) {
+    if (isManualPalette && currentPaletteSeed !== undefined) {
+      updateUrlParams({palette: currentPaletteSeed}, [
+        'zenith',
+        'horizon',
+        'day',
+        'dayBlue',
+      ]);
+    } else {
+      updateUrlParams({}, ['palette', 'zenith', 'horizon', 'day', 'dayBlue']);
+    }
   }
 });
 

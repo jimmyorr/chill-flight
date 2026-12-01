@@ -12,10 +12,12 @@ import {
 } from './constants.js';
 import {log} from './logger.js';
 import {
+  applyPaletteParams,
   camera,
   currentPaletteSeed,
   dirLight,
   isCustomPalette,
+  isManualPalette,
   renderer,
   selectedPalette,
   skyUniforms,
@@ -719,12 +721,36 @@ export function initDebugUI() {
       params.delete('cloudSpeed');
     }
 
+    if (state.cloudMoodOverride) {
+      params.set('cloudMood', state.cloudMoodOverride);
+    } else {
+      params.delete('cloudMood');
+    }
+    if (state.cloudDayOffset) {
+      params.set('cloudDay', state.cloudDayOffset);
+    } else {
+      params.delete('cloudDay');
+    }
+
+    params.delete('zenith');
+    params.delete('horizon');
+    params.delete('day');
+    params.delete('dayBlue');
     if (isCustomPalette && selectedPalette) {
       const topHex = selectedPalette.top.toString(16).padStart(6, '0');
       const bottomHex = selectedPalette.bottom.toString(16).padStart(6, '0');
-      params.set('palette', `${topHex},${bottomHex}`);
-    } else if (currentPaletteSeed !== undefined) {
+      const dayHex =
+        selectedPalette.day !== undefined
+          ? selectedPalette.day.toString(16).padStart(6, '0')
+          : null;
+      params.set(
+        'palette',
+        dayHex ? `${topHex},${bottomHex},${dayHex}` : `${topHex},${bottomHex}`
+      );
+    } else if (isManualPalette && currentPaletteSeed !== undefined) {
       params.set('palette', currentPaletteSeed);
+    } else {
+      params.delete('palette');
     }
 
     const activePreset =
@@ -996,6 +1022,35 @@ export function applyViewParams(input) {
       !cloudMood || cloudMood === 'auto' ? null : String(cloudMood);
   } else if (isQuery) {
     state.cloudMoodOverride = null;
+  }
+  const cloudMoodSelect = document.getElementById('debug-cloud-mood-select');
+  if (cloudMoodSelect) {
+    cloudMoodSelect.value = state.cloudMoodOverride ?? 'auto';
+  }
+
+  const cloudDay = getNum('cloudDay');
+  if (cloudDay !== null) {
+    state.cloudDayOffset = Math.round(cloudDay);
+  } else if (isQuery) {
+    state.cloudDayOffset = 0;
+  }
+
+  const paletteRaw = getRaw('palette');
+  const zenithRaw = getRaw('zenith');
+  const horizonRaw = getRaw('horizon');
+  const dayRaw = getRaw('day', 'dayBlue', 'dayblue', 'day_blue', 'dayColor');
+  const hasPaletteInput = [paletteRaw, zenithRaw, horizonRaw, dayRaw].some(
+    (v) => v !== undefined
+  );
+  if (hasPaletteInput || (isQuery && clockVal !== null) || isQuery) {
+    applyPaletteParams({
+      palette: paletteRaw ?? null,
+      zenith: zenithRaw ?? null,
+      horizon: horizonRaw ?? null,
+      day: dayRaw ?? null,
+      clockNow:
+        state.worldClockNow || ChillFlightLogic.START_CLOCK || Date.now(),
+    });
   }
 
   const rawClouds = getRaw('cloud', 'clouds', 'cloudCover', 'overcast');

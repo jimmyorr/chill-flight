@@ -554,6 +554,7 @@ if (timeSlider) {
 
   timeSlider.addEventListener('input', (e) => {
     state.manualTimeOfDay = parseFloat(e.target.value);
+    state.snapEnvironment = true;
 
     // Automatically pause time so the user can observe the time they set
     speedBtns.forEach((b) => b.classList.remove('active'));

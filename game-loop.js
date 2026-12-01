@@ -36,7 +36,6 @@ import {
   clock,
   dirLight,
   hemiLight,
-  isCustomPalette,
   moonLight,
   moonMesh,
   moonUniforms,
@@ -821,6 +820,7 @@ const DAY_CYCLE_MS = 360000;
 const CLOUD_MOOD_EASE_SECONDS = 20;
 let _cloudMoodDay = null;
 let _cloudMoodForced = null;
+let _cloudDayOffsetShown = null;
 let _cloudMood = null;
 const _cloudTypesTarget = new THREE.Vector3();
 
@@ -834,9 +834,14 @@ function updateCloudMood(delta, overcast) {
     Math.floor(state.worldClockNow / DAY_CYCLE_MS) + state.cloudDayOffset;
   const forced = state.cloudMoodOverride;
   const first = _cloudMood === null;
-  if (day !== _cloudMoodDay || forced !== _cloudMoodForced) {
+  if (
+    day !== _cloudMoodDay ||
+    forced !== _cloudMoodForced ||
+    state.cloudDayOffset !== _cloudDayOffsetShown
+  ) {
     _cloudMoodDay = day;
     _cloudMoodForced = forced;
+    _cloudDayOffsetShown = state.cloudDayOffset;
     _cloudMood = ChillFlightLogic.cloudMoodForDay(
       ChillFlightLogic.WORLD_SEED,
       day,
@@ -2411,9 +2416,14 @@ function skyWarmth(sunY) {
 
 function updateEnvironmentLighting(delta, now) {
   // Smoothly interpolate sky shader palettes
-  if (skyUniforms !== undefined && !isCustomPalette) {
-    skyUniforms.topColor.value.lerp(targetPaletteTop, delta * 0.1);
-    skyUniforms.bottomColor.value.lerp(targetPaletteBottom, delta * 0.1);
+  if (skyUniforms !== undefined) {
+    if (state.snapEnvironment) {
+      skyUniforms.topColor.value.copy(targetPaletteTop);
+      skyUniforms.bottomColor.value.copy(targetPaletteBottom);
+    } else {
+      skyUniforms.topColor.value.lerp(targetPaletteTop, delta * 0.1);
+      skyUniforms.bottomColor.value.lerp(targetPaletteBottom, delta * 0.1);
+    }
   }
 
   // 1. Precipitation around the plane, even above the clouds
@@ -2811,9 +2821,38 @@ function updateEnvironmentLighting(delta, now) {
     finalFogVal.textContent = scene.fog.density.toFixed(5);
   }
 
-  // Update Sky Shader Colors
-  if (!isCustomPalette) {
-    skyUniforms.topColor.value.copy(_finalSkyColor);
+  // Update Sky Shader Colors (before terrainUniforms copies topColor/bottomColor)
+  skyUniforms.topColor.value.copy(_finalSkyColor);
+  if (state.dayFactor > 0.0) {
+    const dawnDuskFactor = skyWarmth(state.sunY);
+
+    _skyBottomCol.copy(_finalSkyColor);
+    if (dawnDuskFactor > 0.0) {
+      _warmHorizonColor.set(selectedPalette.bottom);
+      // Let the sunset horizon bleed through overcast, especially during snow
+      const isSnowing =
+        snowParticles &&
+        rainParticles &&
+        (state._unfadedSnowOpacity || snowParticles.material.opacity) >
+          (state._unfadedRainOpacity || rainParticles.material.opacity);
+
+      const overcastMuteFactor = isSnowing ? 0.3 : 0.6; // Snow only mutes by 30%, rain by 60%
+      const actualDawnDusk =
+        dawnDuskFactor * 0.8 * (1.0 - overcast * overcastMuteFactor);
+      // Redder in the afterglow, the sun up to about 9 degrees down
+      const afterglow = THREE.MathUtils.clamp(-state.sunY / 0.15, 0, 1);
+      warmHorizon(
+        _skyBottomCol,
+        _warmHorizonColor,
+        actualDawnDusk,
+        -18 * afterglow
+      );
+    }
+
+    skyUniforms.bottomColor.value.copy(_skyBottomCol);
+  } else {
+    _skyBottomCol.copy(_finalSkyColor).multiplyScalar(0.8);
+    skyUniforms.bottomColor.value.copy(_skyBottomCol);
   }
 
   _tempVec.set(state.sunX, state.sunY, state.sunZ).normalize();
@@ -2982,40 +3021,6 @@ function updateEnvironmentLighting(delta, now) {
   const moonElevation = Math.max(0.0, state.moonY);
   const moonScale = 1.0 + Math.pow(1.0 - moonElevation, 3.0) * 1.5;
   moonMesh.scale.setScalar(moonScale);
-
-  if (!isCustomPalette) {
-    if (state.dayFactor > 0.0) {
-      const dawnDuskFactor = skyWarmth(state.sunY);
-
-      _skyBottomCol.copy(_finalSkyColor);
-      if (dawnDuskFactor > 0.0) {
-        _warmHorizonColor.set(selectedPalette.bottom);
-        // LET THE SUNSET HORIZON BLEED THROUGH OVERCAST, ESPECIALLY DURING SNOW
-        const isSnowing =
-          snowParticles &&
-          rainParticles &&
-          (state._unfadedSnowOpacity || snowParticles.material.opacity) >
-            (state._unfadedRainOpacity || rainParticles.material.opacity);
-
-        const overcastMuteFactor = isSnowing ? 0.3 : 0.6; // Snow only mutes by 30%, rain by 60%
-        const actualDawnDusk =
-          dawnDuskFactor * 0.8 * (1.0 - overcast * overcastMuteFactor);
-        // Redder in the afterglow, the sun up to about 9 degrees down
-        const afterglow = THREE.MathUtils.clamp(-state.sunY / 0.15, 0, 1);
-        warmHorizon(
-          _skyBottomCol,
-          _warmHorizonColor,
-          actualDawnDusk,
-          -18 * afterglow
-        );
-      }
-
-      skyUniforms.bottomColor.value.copy(_skyBottomCol);
-    } else {
-      _skyBottomCol.copy(_finalSkyColor).multiplyScalar(0.8);
-      skyUniforms.bottomColor.value.copy(_skyBottomCol);
-    }
-  }
 }
 
 function updateWeatherAndRendering(delta) {

@@ -121,35 +121,37 @@ function generateDynamicPalette(rng) {
 export let selectedPalette;
 // Daytime sky color; final value is set once the initial palette is chosen.
 export const _daySky = new THREE.Color(0x4ca1f0);
-let currentPaletteCycle = -1;
 export let isCustomPalette = false;
+export let isManualPalette = false;
 export let currentPaletteSeed;
+
+function parseHexColor(val) {
+  if (val === undefined || val === null || val === '') return null;
+  if (typeof val === 'number') return isNaN(val) ? null : val;
+  const parsed = parseInt(String(val).trim().replace(/^#/, ''), 16);
+  return isNaN(parsed) ? null : parsed;
+}
 
 export function applyCustomSkyColors(top, bottom, day) {
   isCustomPalette = true;
+  isManualPalette = false;
 
-  // Convert hex string (from picker) or number to hex if needed
-  const topHex =
-    typeof top === 'string' ? parseInt(top.replace('#', ''), 16) : top;
+  const topHex = parseHexColor(top) ?? selectedPalette?.top ?? 0x1a2b3c;
   const bottomHex =
-    typeof bottom === 'string' ? parseInt(bottom.replace('#', ''), 16) : bottom;
+    parseHexColor(bottom) ?? selectedPalette?.bottom ?? 0xff8260;
+  const dayHex = parseHexColor(day) ?? selectedPalette?.day ?? _daySky.getHex();
 
   selectedPalette = {
     name: 'Custom',
     top: topHex,
     bottom: bottomHex,
+    day: dayHex,
   };
-  if (day !== undefined && day !== null) {
-    const dayHex =
-      typeof day === 'string' ? parseInt(day.replace('#', ''), 16) : day;
-    if (!isNaN(dayHex)) {
-      selectedPalette.day = dayHex;
-      _daySky.setHex(dayHex);
-    }
-  }
+  _daySky.setHex(dayHex);
 
   skyUniforms.topColor.value.setHex(selectedPalette.top);
   skyUniforms.bottomColor.value.setHex(selectedPalette.bottom);
+  state.snapEnvironment = true;
 
   window.dispatchEvent(
     new CustomEvent('paletteChanged', {detail: selectedPalette})
@@ -166,13 +168,99 @@ export function nextSkyPalette() {
   }
   currentPaletteSeed++;
   isCustomPalette = false;
+  isManualPalette = true;
 
   const rng = ChillFlightLogic.mulberry32(currentPaletteSeed);
   selectedPalette = generateDynamicPalette(rng);
   selectedPalette.seed = currentPaletteSeed;
+  _daySky.setHex(selectedPalette.day);
 
   skyUniforms.topColor.value.setHex(selectedPalette.top);
   skyUniforms.bottomColor.value.setHex(selectedPalette.bottom);
+  state.snapEnvironment = true;
+
+  window.dispatchEvent(
+    new CustomEvent('paletteChanged', {detail: selectedPalette})
+  );
+}
+
+export function applyPaletteParams({
+  palette = null,
+  zenith = null,
+  horizon = null,
+  day = null,
+  clockNow = Date.now(),
+} = {}) {
+  const CYCLE_DURATION_MS = 300000;
+  const cycleNumber = Math.floor(clockNow / CYCLE_DURATION_MS);
+  const autoSeed = ChillFlightLogic.WORLD_SEED + cycleNumber;
+  const basePalette = generateDynamicPalette(
+    ChillFlightLogic.mulberry32(autoSeed)
+  );
+  const dayOverride = parseHexColor(day);
+
+  if (palette !== null && palette !== undefined && String(palette).trim()) {
+    const rawPalette = String(palette).trim();
+    if (rawPalette.includes(',')) {
+      const parts = rawPalette.split(',');
+      const topHex = parseHexColor(parts[0]);
+      const bottomHex = parseHexColor(parts[1]);
+      const dayHex = parseHexColor(parts[2]) ?? dayOverride ?? basePalette.day;
+      if (topHex !== null && bottomHex !== null) {
+        currentPaletteSeed = autoSeed;
+        applyCustomSkyColors(topHex, bottomHex, dayHex);
+        return;
+      }
+    } else {
+      const parsedSeed = parseInt(rawPalette, 10);
+      if (!isNaN(parsedSeed)) {
+        isCustomPalette = false;
+        isManualPalette = true;
+        currentPaletteSeed = parsedSeed;
+        selectedPalette = generateDynamicPalette(
+          ChillFlightLogic.mulberry32(parsedSeed)
+        );
+        selectedPalette.seed = parsedSeed;
+        if (dayOverride !== null) selectedPalette.day = dayOverride;
+        _daySky.setHex(selectedPalette.day);
+        skyUniforms.topColor.value.setHex(selectedPalette.top);
+        skyUniforms.bottomColor.value.setHex(selectedPalette.bottom);
+        state.snapEnvironment = true;
+        window.dispatchEvent(
+          new CustomEvent('paletteChanged', {detail: selectedPalette})
+        );
+        return;
+      }
+    }
+  }
+
+  const topOverride = parseHexColor(zenith);
+  const bottomOverride = parseHexColor(horizon);
+  if (topOverride !== null || bottomOverride !== null) {
+    currentPaletteSeed = autoSeed;
+    applyCustomSkyColors(
+      topOverride ?? basePalette.top,
+      bottomOverride ?? basePalette.bottom,
+      dayOverride ?? basePalette.day
+    );
+    return;
+  }
+
+  isCustomPalette = false;
+  isManualPalette = false;
+  currentPaletteSeed = autoSeed;
+  selectedPalette = basePalette;
+  selectedPalette.seed = autoSeed;
+  if (dayOverride !== null) selectedPalette.day = dayOverride;
+  _daySky.setHex(selectedPalette.day);
+
+  log.info(
+    `Atmosphere Palette Updated (Cycle ${cycleNumber}, Seed ${currentPaletteSeed}): ${selectedPalette.name}`
+  );
+
+  skyUniforms.topColor.value.setHex(selectedPalette.top);
+  skyUniforms.bottomColor.value.setHex(selectedPalette.bottom);
+  state.snapEnvironment = true;
 
   window.dispatchEvent(
     new CustomEvent('paletteChanged', {detail: selectedPalette})
@@ -181,91 +269,16 @@ export function nextSkyPalette() {
 
 export function updateSkyPalette(clockNow) {
   if (isCustomPalette) return;
-  // If the user has a manually chosen palette seed (via URL or next preset button), keep it locked
+  // Once initialized (or locked to a manual preset), keep the palette steady for the visit
   if (currentPaletteSeed !== undefined && selectedPalette) return;
 
-  const CYCLE_DURATION_MS = 300000;
-  const cycleNumber = Math.floor(clockNow / CYCLE_DURATION_MS);
-
-  if (cycleNumber !== currentPaletteCycle) {
-    const isFirstLoad = currentPaletteCycle === -1;
-    currentPaletteCycle = cycleNumber;
-
-    if (isFirstLoad) {
-      if (ChillFlightLogic.PALETTE_INDEX !== null) {
-        const rawPalette = String(ChillFlightLogic.PALETTE_INDEX).trim();
-        if (rawPalette.includes(',')) {
-          const parts = rawPalette.split(',');
-          const topHex = parseInt(parts[0].replace('#', ''), 16);
-          const bottomHex = parseInt(parts[1].replace('#', ''), 16);
-          let dayHex = null;
-          if (parts[2]) {
-            const parsed = parseInt(parts[2].replace('#', ''), 16);
-            if (!isNaN(parsed)) dayHex = parsed;
-          } else if (ChillFlightLogic.DAY_COLOR) {
-            const parsed = parseInt(
-              ChillFlightLogic.DAY_COLOR.replace('#', ''),
-              16
-            );
-            if (!isNaN(parsed)) dayHex = parsed;
-          }
-          if (!isNaN(topHex) && !isNaN(bottomHex)) {
-            applyCustomSkyColors(topHex, bottomHex, dayHex);
-            return;
-          }
-        } else if (!isNaN(parseInt(rawPalette, 10))) {
-          currentPaletteSeed = parseInt(rawPalette, 10);
-        }
-      } else if (
-        ChillFlightLogic.ZENITH_COLOR &&
-        ChillFlightLogic.HORIZON_COLOR
-      ) {
-        const topHex = parseInt(
-          ChillFlightLogic.ZENITH_COLOR.replace('#', ''),
-          16
-        );
-        const bottomHex = parseInt(
-          ChillFlightLogic.HORIZON_COLOR.replace('#', ''),
-          16
-        );
-        let dayHex = null;
-        if (ChillFlightLogic.DAY_COLOR) {
-          const parsed = parseInt(
-            ChillFlightLogic.DAY_COLOR.replace('#', ''),
-            16
-          );
-          if (!isNaN(parsed)) dayHex = parsed;
-        }
-        if (!isNaN(topHex) && !isNaN(bottomHex)) {
-          applyCustomSkyColors(topHex, bottomHex, dayHex);
-          return;
-        }
-      }
-    }
-
-    if (currentPaletteSeed === undefined) {
-      currentPaletteSeed = ChillFlightLogic.WORLD_SEED + cycleNumber;
-    }
-
-    // Generate the colors!
-    const rng = ChillFlightLogic.mulberry32(currentPaletteSeed);
-    selectedPalette = generateDynamicPalette(rng);
-    selectedPalette.seed = currentPaletteSeed;
-
-    log.info(
-      `Atmosphere Palette Updated (Cycle ${cycleNumber}, Seed ${currentPaletteSeed}): ${selectedPalette.name}`
-    );
-
-    // If uniforms already exist, update them
-
-    skyUniforms.topColor.value.setHex(selectedPalette.top);
-    skyUniforms.bottomColor.value.setHex(selectedPalette.bottom);
-
-    // Dispatch an event so game.js can recalculate derived gradient colors
-    window.dispatchEvent(
-      new CustomEvent('paletteChanged', {detail: selectedPalette})
-    );
-  }
+  applyPaletteParams({
+    palette: ChillFlightLogic.PALETTE_INDEX,
+    zenith: ChillFlightLogic.ZENITH_COLOR,
+    horizon: ChillFlightLogic.HORIZON_COLOR,
+    day: ChillFlightLogic.DAY_COLOR,
+    clockNow,
+  });
 }
 
 // Initial calculation: the palette follows the world clock (?clock= when
