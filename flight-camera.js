@@ -173,14 +173,48 @@ const FORZA_SPEED_CAM = _forzaOptIn('speedCam');
 const DRIFT_CAM = !['0', 'false'].includes(_forzaParams?.get('driftCam'));
 const FORZA_BLUR = _forzaOptIn('blur');
 
-// How far back the chase camera sits behind a plane: by default 1.6 times
-// further on phones, so the plane is about 47% of a portrait screen's width
-// instead of 71% (1 elsewhere). ?frameDist= sets it
+// Chase framing: where a plane sits in the chase view and how big. The
+// view is slid with camera.setViewOffset(), so the camera's angle stays as
+// it is (the horizon moves down with the plane); only the frame slides.
+// URL parameters tune it:
+//   ?frame=0.6      plane's centre 60% of the way down the screen (0.5 = middle)
+//   ?frameDist=1.6  camera this many times further back, so the plane is
+//                   smaller (by default 1.6 on phones, about 47% of a
+//                   portrait screen's width instead of 71%, and 1 elsewhere)
+//   ?frameBank=0.06 at a 45 deg bank, slide the plane this share of the
+//                   width away from the turn, so more of where it's going shows
+//   ?frameClimb=0.6 in a climb, give back this share of the drop so the
+//                   horizon stays in view
 const _frameNum = (name, fallback) => {
   const v = parseFloat(_forzaParams?.get(name));
   return Number.isFinite(v) ? v : fallback;
 };
+const FRAME_DOWN = _frameNum('frame', 0.6);
 const FRAME_DIST = _frameNum('frameDist', null);
+const FRAME_BANK = _frameNum('frameBank', 0.06);
+const FRAME_CLIMB = _frameNum('frameClimb', 0.6);
+const FRAME_SECONDS = 0.6;
+let frameDrift = 0;
+let frameDrop = 0;
+let _viewX = 0;
+let _viewY = 0;
+
+// Slides the view by (x, y), shares of its width and height
+// (setViewOffset sets the aspect from its full size, so that's the aspect)
+function setChaseViewShift(x, y) {
+  const a = camera.aspect;
+  if (
+    Math.abs(x - _viewX) < 1e-5 &&
+    Math.abs(y - _viewY) < 1e-5 &&
+    (!camera.view?.enabled || camera.view.fullWidth === a)
+  )
+    return;
+  _viewX = x;
+  _viewY = y;
+  if (Math.abs(x) < 1e-5 && Math.abs(y) < 1e-5) camera.clearViewOffset();
+  else camera.setViewOffset(a, 1, x * a, y, a, 1);
+  camera.updateProjectionMatrix();
+}
 
 // A car's chase camera (chaseFrame) tips with the slope it's on: down a
 // steep hill it rises up behind and looks down the hill, up one it sinks
@@ -239,6 +273,10 @@ export function updateFlightCamera(delta, nowTime) {
   );
   // --- CAMERA UPDATES ---
 
+  if (state.photoMode || state.isFreeCamera) {
+    frameDrift = frameDrop = 0;
+    setChaseViewShift(0, 0);
+  }
   if (hooks.photoCamera?.(delta)) {
     // Photo mode (photo-mode.js) moves the camera itself
     state.peripheralBlur = 0;
@@ -578,6 +616,26 @@ export function updateFlightCamera(delta, nowTime) {
     _up_Follow.y += 1 - loopLock;
     if (_up_Follow.lengthSq() < 1e-6) _up_Follow.set(0, 1, 0);
     _up_Follow.normalize();
+
+    // Chase framing (FRAME_DOWN): the plane sits lower, slides away from
+    // its turn, and gives back some of the drop in a climb. Eased, and only
+    // in the plain chase view (not loops, rolls, cinematic, VR or a car)
+    const frameWeight =
+      chaseFrame || state.isVRPresenting || state.cameraMode === 'cinematic'
+        ? 0
+        : (1 - easedT) * (1 - firstPerson) * (1 - loopLock);
+    const bank = THREE.MathUtils.clamp(
+      planeGroup.rotation.z / (Math.PI / 4),
+      -1,
+      1
+    );
+    const climb = THREE.MathUtils.smoothstep(_planeFwd.y, 0.05, 0.45);
+    const frameEase = 1 - Math.exp(-delta / FRAME_SECONDS);
+    frameDrift +=
+      (-bank * FRAME_BANK * (1 - anchorLock) - frameDrift) * frameEase;
+    frameDrop +=
+      ((FRAME_DOWN - 0.5) * (1 - FRAME_CLIMB * climb) - frameDrop) * frameEase;
+    setChaseViewShift(frameDrift * frameWeight, -frameDrop * frameWeight);
 
     // 1.5 Calculate First Person State
     // From the driver's seat where the vehicle has one (the buggy, tilting
