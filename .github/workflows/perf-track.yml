@@ -1,0 +1,95 @@
+name: Daily perf check
+
+# Measures draw calls, triangles, shadow pass, shader compiles, instance
+# uploads and heap for a few fixed views on main (scripts/perf-track.js),
+# appends them to the log on the perf-log branch, and opens an issue when a
+# number jumps. Never blocks main. Counts only: the runner has no GPU.
+on:
+  schedule:
+    - cron: '0 11 * * *' # 6 AM US Eastern (7 AM in summer)
+  workflow_dispatch:
+
+concurrency:
+  group: perf-track
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Open the perf-log branch
+        run: |
+          LOG_DIR="$RUNNER_TEMP/perf-log"
+          echo "LOG_DIR=$LOG_DIR" >> "$GITHUB_ENV"
+          if git fetch --depth=1 origin perf-log; then
+            git worktree add "$LOG_DIR" FETCH_HEAD
+            git -C "$LOG_DIR" checkout -B perf-log
+          else
+            git worktree add --orphan -b perf-log "$LOG_DIR"
+          fi
+
+      - name: Skip if main has not changed since the last entry
+        id: check
+        run: |
+          head=$(git rev-parse --short HEAD)
+          last=$(tail -n 1 "$LOG_DIR/perf-log.jsonl" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).commit)}catch{}})")
+          if [ "$head" = "$last" ] && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "main is still $head, already measured"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.check.outputs.skip != '1'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.check.outputs.skip != '1'
+        run: npm ci
+
+      - name: Start dev server
+        if: steps.check.outputs.skip != '1'
+        run: |
+          npx vite --port 5173 --strictPort > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5173/ > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/vite.log"
+          exit 1
+
+      - name: Measure
+        if: steps.check.outputs.skip != '1'
+        run: node scripts/perf-track.js --log "$LOG_DIR"
+
+      - name: Save to perf-log branch
+        if: steps.check.outputs.skip != '1'
+        run: |
+          cd "$LOG_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add perf-log.jsonl README.md
+          git commit -m "Perf log $(date -u +%F)"
+          git push origin perf-log
+
+      - name: Open an issue on a jump
+        if: steps.check.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f "$LOG_DIR/alert.md" ] || exit 0
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Perf jump on $(date -u +%F)" \
+            --body-file "$LOG_DIR/alert.md"
