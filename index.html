@@ -51,6 +51,25 @@
               : 'dark';
         document.documentElement.dataset.theme = resolved;
         document.documentElement.style.colorScheme = resolved;
+        addEventListener(
+          'error',
+          (e) => {
+            const t = e.target;
+            if (t?.tagName !== 'SCRIPT' || t.type !== 'module' || !t.src) {
+              return;
+            }
+            try {
+              if (new URL(t.src, location.href).origin !== location.origin) {
+                return;
+              }
+            } catch {
+              return;
+            }
+            document.documentElement.dataset.loadFailed = '1';
+            document.documentElement.dispatchEvent(new Event('cf-load-failed'));
+          },
+          true
+        );
       })();
     </script>
     <link rel="stylesheet" href="style.css" />
@@ -1507,32 +1526,16 @@
                 font-family: monospace;
               "
             >
-              Generating terrain chunks...
+              Loading...
             </div>
-            <div
-              style="
-                width: 80%;
-                max-width: 280px;
-                height: 4px;
-                background: rgba(255, 255, 255, 0.2);
-                border-radius: 2px;
-                overflow: hidden;
-              "
-            >
-              <div
-                id="splash-progress-bar"
-                style="
-                  width: 0%;
-                  height: 100%;
-                  background: var(--accent-color, #ffffff);
-                  box-shadow: 0 0 10px
-                    var(--accent-glow, rgba(255, 255, 255, 0.3));
-                  transition: width 0.2s linear;
-                "
-              ></div>
+            <div class="splash-progress-track">
+              <div id="splash-progress-bar"></div>
             </div>
             <div id="splash-stuck" hidden>
-              <div>Taking a long time to load.</div>
+              <div id="splash-stuck-msg">Taking a long time to load.</div>
+              <div id="splash-failed-msg" hidden>
+                Couldn't load the game. Check your connection.
+              </div>
               <button id="splash-stuck-btn" class="btn" type="button">
                 Retry on low graphics
               </button>
@@ -1571,10 +1574,14 @@
               <a
                 id="splash-about-link"
                 href="https://chillflight.app/about"
+                target="_blank"
+                rel="noopener"
                 draggable="false"
                 onclick="
-                  window.openExternalLink(this.href);
-                  return false;
+                  if (window.openExternalLink) {
+                    window.openExternalLink(this.href);
+                    return false;
+                  }
                 "
                 >About</a
               >
@@ -1582,10 +1589,15 @@
           </div>
         </div>
         <script>
-          // Loading watchdog: if loading hasn't finished after 40 seconds on
-          // screen (a stuck load, or a phone that ran out of memory and
-          // reloaded), offer a reload on low graphics (a plain reload when
-          // already on low).
+          // Loading watchdog:
+          // - If a game script fails to download over a spotty connection,
+          //   immediately offer a plain reload instead of waiting 40s.
+          // - If scripts are still downloading after 40s (!booted), offer a
+          //   plain reload without touching the saved graphics preset, and keep
+          //   watching in case the download finishes.
+          // - Once the game has booted into terrain/shader loading, offer a
+          //   reload on low graphics after 40s (or a plain reload when already
+          //   on low).
           // Plain script so it still works if the game's modules fail to load.
           (() => {
             const LIMIT_MS = 40000;
@@ -1614,36 +1626,76 @@
                 return false;
               }
             };
-            let shownFor = 0;
-            const timer = setInterval(() => {
+            const showStuck = ({failed = false, canRetryLow = false} = {}) => {
               const overlay = document.getElementById('loading-overlay');
-              const progress = document.getElementById(
-                'splash-progress-container'
-              );
-              const loaded =
-                !overlay ||
-                overlay.style.display === 'none' ||
-                !progress?.classList.contains('visible');
-              if (loaded) {
-                clearInterval(timer);
-                return;
-              }
-              if (document.visibilityState !== 'visible') return;
-              shownFor += STEP_MS;
-              if (shownFor < LIMIT_MS) return;
-              clearInterval(timer);
               const stuck = document.getElementById('splash-stuck');
-              if (!stuck) return;
-              // Already on low: a plain reload instead of "retry on low"
-              if (isLowGraphics()) {
-                const retry = document.getElementById('splash-stuck-btn');
-                const reload = document.getElementById('splash-stuck-reload');
-                if (!retry || !reload) return;
-                retry.hidden = true;
-                reload.hidden = false;
-              }
+              const retry = document.getElementById('splash-stuck-btn');
+              const reload = document.getElementById('splash-stuck-reload');
+              const stuckMsg = document.getElementById('splash-stuck-msg');
+              const failedMsg = document.getElementById('splash-failed-msg');
+              if (!stuck || !retry || !reload) return;
+              if (failed && overlay?.dataset) overlay.dataset.failed = '1';
+              if (stuckMsg) stuckMsg.hidden = failed;
+              if (failedMsg) failedMsg.hidden = !failed;
+              retry.hidden = !canRetryLow;
+              reload.hidden = canRetryLow;
               stuck.hidden = false;
-            }, STEP_MS);
+            };
+            let shownFor = 0;
+            let wasBooted = false;
+            let timer = null;
+            const onScriptFail = () => {
+              const overlay = document.getElementById('loading-overlay');
+              if (overlay?.dataset?.booted === '1') return;
+              if (timer !== null) {
+                clearInterval(timer);
+                timer = null;
+              }
+              showStuck({failed: true, canRetryLow: false});
+            };
+            if (document.documentElement?.dataset?.loadFailed === '1') {
+              onScriptFail();
+            } else {
+              document.documentElement?.addEventListener?.(
+                'cf-load-failed',
+                onScriptFail,
+                {once: true}
+              );
+              timer = setInterval(() => {
+                const overlay = document.getElementById('loading-overlay');
+                const progress = document.getElementById(
+                  'splash-progress-container'
+                );
+                const loaded =
+                  !overlay ||
+                  overlay.style.display === 'none' ||
+                  !progress?.classList.contains('visible');
+                if (loaded) {
+                  clearInterval(timer);
+                  timer = null;
+                  return;
+                }
+                const booted = overlay.dataset?.booted === '1';
+                if (booted && !wasBooted) {
+                  wasBooted = true;
+                  shownFor = 0;
+                  const stuck = document.getElementById('splash-stuck');
+                  if (stuck) stuck.hidden = true;
+                }
+                if (document.visibilityState !== 'visible') return;
+                shownFor += STEP_MS;
+                if (shownFor < LIMIT_MS) return;
+                if (!booted) {
+                  if (shownFor === LIMIT_MS) {
+                    showStuck({failed: false, canRetryLow: false});
+                  }
+                  return;
+                }
+                clearInterval(timer);
+                timer = null;
+                showStuck({failed: false, canRetryLow: !isLowGraphics()});
+              }, STEP_MS);
+            }
             document
               .getElementById('splash-stuck-reload')
               ?.addEventListener('click', () => location.reload());
@@ -1676,29 +1728,18 @@
               });
           })();
         </script>
-        <div
-          id="loading-music-attribution"
-          class="pause-metadata"
-          style="
-            position: absolute;
-            bottom: max(20px, env(safe-area-inset-bottom, 0px));
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 11px;
-            color: rgba(255, 255, 255, 0.72);
-            font-family: inherit;
-            letter-spacing: 1px;
-            margin: 0;
-            white-space: nowrap;
-          "
-        >
+        <div id="loading-music-attribution" class="pause-metadata">
           Music by
           <a
-            href="#"
+            href="https://purrplecat.com"
+            target="_blank"
+            rel="noopener"
             draggable="false"
             onclick="
-              window.openExternalLink('https://purrplecat.com');
-              return false;
+              if (window.openExternalLink) {
+                window.openExternalLink(this.href);
+                return false;
+              }
             "
             style="color: #60b6f7; text-decoration: none"
             >Purrple Cat</a

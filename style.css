@@ -452,6 +452,10 @@ body:has(
   touch-action: manipulation;
 }
 
+.btn[hidden] {
+  display: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .btn:hover {
     background: var(--surface-elevated-hover);
@@ -2129,14 +2133,79 @@ input[type='number'].customization-input {
   min-height: 56px; /* Ensure space for content */
 }
 
-/* Loading watchdog note (index.html): shown when START is slow to come up */
+.splash-progress-track {
+  width: 80%;
+  max-width: 280px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+#splash-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--accent-color, #ffffff);
+  box-shadow: 0 0 10px var(--accent-glow, rgba(255, 255, 255, 0.3));
+  transition: width 0.2s linear;
+}
+
+/* While scripts are still downloading over the network (before game-ui.js
+   boots and drives real chunk progress), slide a soft indeterminate bar on a
+   pseudo-element so #splash-progress-bar stays at 0% and never shrinks back. */
+#loading-overlay:not([data-booted]):not([data-failed])
+  .splash-progress-track::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: 2px;
+  background: var(--accent-color, #ffffff);
+  box-shadow: 0 0 10px var(--accent-glow, rgba(255, 255, 255, 0.3));
+  animation: splash-indeterminate 1.6s ease-in-out infinite;
+}
+
+@keyframes splash-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loading-overlay:not([data-booted]):not([data-failed])
+    .splash-progress-track::after {
+    width: 25%;
+    opacity: 0.65;
+    transform: none;
+    animation: none !important;
+  }
+}
+
+#loading-overlay[data-failed] #splash-loading-msg,
+#loading-overlay[data-failed] .splash-progress-track {
+  display: none;
+}
+
+/* Loading watchdog note (index.html): shown when loading fails or stalls */
 #splash-stuck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   margin-top: 20px;
   font-size: 13px;
   color: rgba(255, 255, 255, 0.75);
   text-align: center;
 }
-#splash-stuck[hidden] {
+#loading-overlay[data-failed] #splash-stuck {
+  margin-top: 0;
+}
+#splash-stuck[hidden],
+#splash-stuck-msg[hidden],
+#splash-failed-msg[hidden] {
   display: none;
 }
 #loading-overlay .btn {
@@ -2270,6 +2339,16 @@ input[type='number'].customization-input {
 }
 
 #loading-music-attribution {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: inherit;
+  letter-spacing: 1px;
+  margin: 0;
+  white-space: nowrap;
   transition: opacity 0.3s ease;
 }
 
@@ -2354,7 +2433,7 @@ input[type='number'].customization-input {
   }
 
   .loading-content {
-    padding: 40px 20px;
+    padding: 40px 20px 60px;
   }
 
   .loading-title {

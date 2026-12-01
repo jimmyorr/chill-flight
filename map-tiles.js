@@ -18,6 +18,7 @@ const MAIN_THREAD_ROWS = 16;
 
 const createMapWorker = () =>
   new Worker(new URL('./map-worker.js', import.meta.url), {type: 'module'});
+const COLD_START_TIMEOUT_MS = 15000;
 
 export class MapTiles {
   constructor() {
@@ -30,6 +31,8 @@ export class MapTiles {
     this.idle = [];
     this.nextId = 0;
     this.jobs = new Map(); // id -> {key, level, tx, tz}
+    this.hasReplied = false;
+    this.coldTimer = null;
     // What the cached tiles were drawn for (seed, outline, custom map)
     this.worldKey = null;
     this.sentCustomMap = null;
@@ -87,6 +90,25 @@ export class MapTiles {
     }
   }
 
+  disableWorkers(msg, err) {
+    if (!this.workers || this.workers.length === 0) return;
+    if (err) log.warn(msg, err);
+    else log.warn(msg);
+    clearTimeout(this.coldTimer);
+    this.coldTimer = null;
+    for (const w of this.workers) w.terminate();
+    this.workers = [];
+    this.idle = [];
+    const retry = [];
+    for (const job of this.jobs.values()) {
+      this.inFlight.delete(job.key);
+      retry.push([job.level, job.tx, job.tz]);
+    }
+    this.jobs.clear();
+    this.queue.unshift(...retry);
+    this.pump();
+  }
+
   startWorkers() {
     if (this.workers) return;
     this.workers = [];
@@ -99,21 +121,11 @@ export class MapTiles {
       for (let i = 0; i < count; i++) {
         const worker = createMapWorker();
         worker.onmessage = (e) => this.onResult(worker, e.data);
-        worker.onerror = (e) => {
-          if (this.workers.length === 0) return;
-          log.warn('Map worker failed; drawing the map on the main thread', e);
-          for (const w of this.workers) w.terminate();
-          this.workers = [];
-          this.idle = [];
-          const retry = [];
-          for (const job of this.jobs.values()) {
-            this.inFlight.delete(job.key);
-            retry.push([job.level, job.tx, job.tz]);
-          }
-          this.jobs.clear();
-          this.queue.unshift(...retry);
-          this.pump();
-        };
+        worker.onerror = (e) =>
+          this.disableWorkers(
+            'Map worker failed; drawing the map on the main thread',
+            e
+          );
         this.workers.push(worker);
         this.idle.push(worker);
       }
@@ -145,6 +157,15 @@ export class MapTiles {
       const id = this.nextId++;
       this.inFlight.add(key);
       this.jobs.set(id, {key, level, tx, tz});
+      if (!this.hasReplied && !this.coldTimer) {
+        this.coldTimer = setTimeout(
+          () =>
+            this.disableWorkers(
+              'Map workers timed out; drawing the map on the main thread'
+            ),
+          COLD_START_TIMEOUT_MS
+        );
+      }
       this.idle.pop().postMessage(this.jobFor(id, level, tx, tz));
     }
   }
@@ -208,6 +229,11 @@ export class MapTiles {
   }
 
   onResult(worker, {id, pixels}) {
+    this.hasReplied = true;
+    if (this.coldTimer) {
+      clearTimeout(this.coldTimer);
+      this.coldTimer = null;
+    }
     const job = this.jobs.get(id);
     this.jobs.delete(id);
     this.idle.push(worker);

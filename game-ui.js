@@ -851,6 +851,10 @@ if (overlay && renderer) {
 
   // Always run the progress bar animation first
   if (progressContainer && progressBar) {
+    overlay.dataset.booted = '1';
+    delete overlay.dataset.failed;
+    const stuckEl = document.getElementById('splash-stuck');
+    if (stuckEl) stuckEl.hidden = true;
     progressContainer.classList.remove('hidden');
     progressContainer.classList.add('visible');
 

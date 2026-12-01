@@ -4,12 +4,13 @@ import {log} from './logger.js';
 
 // A chunk takes tens of milliseconds once a worker is warm; a warm worker that
 // hasn't answered in JOB_TIMEOUT_MS is treated as stuck and replaced. Before
-// ANY worker has answered (cold start, while the worker's own module graph is
-// still downloading and compiling behind main-thread scripts on mobile Wi-Fi
-// or Low Power Mode), allow COLD_START_TIMEOUT_MS so slow networks don't
-// falsely kill the entire worker pool onto main-thread fallback.
+// ANY worker has answered, allow extra cold-start headroom while the worker
+// script downloads (longer in unbundled dev mode where 100+ main-thread modules
+// queue ahead of it; shorter than the 40s splash watchdog in production so a
+// stalled connection falls back to main-thread generation instead of hanging).
 const JOB_TIMEOUT_MS = 10000;
-const COLD_START_TIMEOUT_MS = 60000;
+const IS_DEV = typeof window !== 'undefined' && Boolean(window.__IS_DEV__);
+const COLD_START_TIMEOUT_MS = IS_DEV ? 60000 : 20000;
 
 // Vite recognizes this pattern and bundles the worker in production.
 const createTerrainWorker = () =>
@@ -134,9 +135,13 @@ export class TerrainWorkerManager {
     this.workers = this.workers.filter((w) => w !== worker);
     this.idleWorkers = this.idleWorkers.filter((w) => w !== worker);
     this.failedWorkers++;
-    if (!this.hasReplied && this.failedWorkers >= this.poolSize) {
-      log.warn('Terrain workers never responded; generating on main thread.');
-      this._disable(tag);
+    if (!this.hasReplied) {
+      if (this.failedWorkers >= this.poolSize || this.workers.length === 0) {
+        log.warn('Terrain workers never responded; generating on main thread.');
+        this._disable(tag);
+        return;
+      }
+      this._processQueue();
       return;
     }
     this._spawnWorker();

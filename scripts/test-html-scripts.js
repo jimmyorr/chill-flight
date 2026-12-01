@@ -111,6 +111,8 @@ for (const htmlFile of htmlFiles) {
     href = 'https://chillflight.app/',
     storage = {},
     storageThrows = false,
+    booted = true,
+    loadFailed = false,
   } = {}) => {
     const store = new Map(Object.entries(storage));
     let intervalCb = null;
@@ -120,12 +122,17 @@ for (const htmlFile of htmlFiles) {
     let replacedUrl = null;
     let clickCb = null;
     let reloadCb = null;
+    let failCb = null;
+    const overlayDataset = booted ? {booted: '1'} : {};
+    const docDataset = loadFailed ? {loadFailed: '1'} : {};
     const elements = {
-      'loading-overlay': {style: {display: 'flex'}},
+      'loading-overlay': {style: {display: 'flex'}, dataset: overlayDataset},
       'splash-progress-container': {
         classList: {contains: (cls) => cls === 'visible'},
       },
       'splash-stuck': {hidden: true},
+      'splash-stuck-msg': {hidden: false},
+      'splash-failed-msg': {hidden: true},
       'splash-stuck-btn': {
         hidden: false,
         addEventListener: (ev, cb) => {
@@ -165,6 +172,12 @@ for (const htmlFile of htmlFiles) {
       },
       document: {
         visibilityState: 'visible',
+        documentElement: {
+          dataset: docDataset,
+          addEventListener: (ev, cb) => {
+            if (ev === 'cf-load-failed') failCb = cb;
+          },
+        },
         getElementById: (id) => elements[id] ?? null,
       },
       setInterval: (cb, ms) => {
@@ -177,12 +190,24 @@ for (const htmlFile of htmlFiles) {
       },
     });
     vm.runInContext(watchdogCode, context);
-    assert.equal(intervalMs, 1000);
+    if (!loadFailed) assert.equal(intervalMs, 1000);
     return {
       tick: (seconds) => {
-        for (let i = 0; i < seconds && !cleared; i++) intervalCb();
+        for (let i = 0; i < seconds && !cleared && intervalCb; i++) {
+          intervalCb();
+        }
       },
+      setBooted: () => {
+        overlayDataset.booted = '1';
+      },
+      failScript: () => {
+        docDataset.loadFailed = '1';
+        failCb?.();
+      },
+      overlay: elements['loading-overlay'],
       stuck: elements['splash-stuck'],
+      stuckMsg: elements['splash-stuck-msg'],
+      failedMsg: elements['splash-failed-msg'],
       retryBtn: elements['splash-stuck-btn'],
       reloadBtn: elements['splash-stuck-reload'],
       clickRetry: () => clickCb?.(),
@@ -193,12 +218,14 @@ for (const htmlFile of htmlFiles) {
     };
   };
 
-  // Shows only after 40s when not on low graphics, and reloads cleanly
+  // Shows only after 40s when booted and not on low graphics, and reloads cleanly
   const mid = runWatchdog({storage: {chill_flight_graphics_preset: 'mid'}});
   mid.tick(39);
   assert.equal(mid.stuck.hidden, true, 'Watchdog should stay hidden at 39s');
   mid.tick(1);
   assert.equal(mid.stuck.hidden, false, 'Watchdog should appear at 40s');
+  assert.equal(mid.retryBtn.hidden, false);
+  assert.equal(mid.reloadBtn.hidden, true);
   mid.clickRetry();
   assert.equal(mid.store.get('chill_flight_graphics_preset'), 'low');
   assert.equal(mid.store.get('chill_flight_graphics_preset_manual'), '1');
@@ -242,6 +269,67 @@ for (const htmlFile of htmlFiles) {
   assert.equal(
     urlHigh.getReplacedUrl(),
     'https://chillflight.app/?seed=20260928&preset=low'
+  );
+
+  // Slow/spotty connection where scripts haven't booted yet at 40s: offers a
+  // plain reload (never blames graphics), and if scripts finish downloading
+  // later, resets and still catches a subsequent 40s terrain/GPU hang.
+  const slowNet = runWatchdog({
+    booted: false,
+    storage: {chill_flight_graphics_preset: 'high'},
+  });
+  slowNet.tick(40);
+  assert.equal(slowNet.stuck.hidden, false);
+  assert.equal(slowNet.stuckMsg.hidden, false);
+  assert.equal(slowNet.failedMsg.hidden, true);
+  assert.equal(
+    slowNet.retryBtn.hidden,
+    true,
+    'Never offer low graphics before scripts have loaded'
+  );
+  assert.equal(slowNet.reloadBtn.hidden, false);
+  slowNet.setBooted();
+  slowNet.tick(1);
+  assert.equal(
+    slowNet.stuck.hidden,
+    true,
+    'Booting after a slow script download hides the stuck notice'
+  );
+  slowNet.tick(38);
+  assert.equal(slowNet.stuck.hidden, true);
+  slowNet.tick(1);
+  assert.equal(slowNet.stuck.hidden, false);
+  assert.equal(slowNet.retryBtn.hidden, false);
+  assert.equal(slowNet.reloadBtn.hidden, true);
+
+  // Dropped module script download shows failure immediately without waiting 40s
+  for (const preFailed of [true, false]) {
+    const dropped = runWatchdog({
+      booted: false,
+      loadFailed: preFailed,
+      storage: {chill_flight_graphics_preset: 'high'},
+    });
+    if (!preFailed) dropped.failScript();
+    assert.equal(dropped.stuck.hidden, false);
+    assert.equal(dropped.overlay.dataset.failed, '1');
+    assert.equal(dropped.stuckMsg.hidden, true);
+    assert.equal(dropped.failedMsg.hidden, false);
+    assert.equal(dropped.retryBtn.hidden, true);
+    assert.equal(dropped.reloadBtn.hidden, false);
+    dropped.clickReload();
+    assert.equal(dropped.didReload(), true);
+    assert.equal(
+      dropped.store.get('chill_flight_graphics_preset'),
+      'high',
+      'Reloading after a network failure preserves graphics preset'
+    );
+  }
+
+  // Regression guard: .btn { display: flex } must not override [hidden]
+  const styleCss = fs.readFileSync(path.join(rootDir, 'style.css'), 'utf8');
+  assert(
+    /\.btn\[hidden\]\s*\{\s*display:\s*none\s*;\s*\}/.test(styleCss),
+    'style.css must define .btn[hidden] { display: none; } so hidden splash buttons stay hidden'
   );
 }
 

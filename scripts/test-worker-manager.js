@@ -266,5 +266,24 @@ const settle = (promise) =>
   );
 }
 
+// 10. Cold-start failures before any worker replies don't spawn extra doomed fetches
+{
+  const {factory, made} = makeFactory(['error', 'error', 'error'], 'error');
+  const m = new TerrainWorkerManager(3, {
+    createWorker: factory,
+    jobTimeoutMs: 50,
+  });
+  const results = await Promise.all(
+    [0, 1, 2].map((i) => settle(m.requestChunk(i, 0)))
+  );
+  check(
+    'cold-start failures disable pool without spawning extra replacement workers',
+    !m.isSupported &&
+      made.length === 3 &&
+      results.every((r) => r.startsWith('rejected')),
+    `made=${made.length}, supported=${m.isSupported}`
+  );
+}
+
 if (failed) process.exit(1);
 console.log('All terrain worker manager tests passed.');

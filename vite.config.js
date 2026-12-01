@@ -98,18 +98,27 @@ export default defineConfig({
   build: {
     outDir: 'docs',
     emptyOutDir: true,
-    // three.js is ~610 kB and the game ~710 kB
-    chunkSizeWarningLimit: 800,
+    // Main game code is ~1.9 MB minified; three, 3D models, and vendor stay split
+    chunkSizeWarningLimit: 2200,
     rollupOptions: {
       input: {
         main: 'index.html',
         // Debug pages (debug/) are dev-only and not part of the build.
       },
       output: {
-        // three.js in a file of its own: it only changes when three is
-        // updated, so players keep it cached from one release to the next
+        // Keep three.js, parametric 3D models, and vendor packages in their own
+        // chunks so returning players keep them cached across releases and
+        // interrupted loads on spotty connections preserve finished chunks
         codeSplitting: {
-          groups: [{name: 'three', test: /node_modules[\\/]three[\\/]/}],
+          groups: [
+            {name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 20},
+            {name: 'vendor', test: /node_modules[\\/]/, priority: 10},
+            {
+              name: 'models',
+              test: /third-party[\\/]polyfork[\\/]/,
+              priority: 10,
+            },
+          ],
         },
       },
     },

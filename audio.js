@@ -118,6 +118,9 @@ if (typeof window !== 'undefined') {
 }
 
 export let purrpleCatAudio = new Audio();
+// Keep preload off while the world loads (and when music is muted) so a 3-5 MB
+// track download doesn't compete with startup scripts on a slow connection.
+purrpleCatAudio.preload = 'none';
 purrpleCatAudio.volume = MUSIC_VOLUME;
 
 const playedBeforeOnStart =
@@ -681,6 +684,7 @@ function armResumeOnInteraction() {
 export async function updateAudioPlayer(enabled) {
   playRequested = enabled;
   if (enabled) {
+    purrpleCatAudio.preload = 'auto';
     if (!purrpleCatAudio.src) {
       // The first track is still being looked up (in the apps, a new track
       // downloads before it plays, which can take up to DOWNLOAD_TIMEOUT_MS).
