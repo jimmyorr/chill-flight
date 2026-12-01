@@ -178,7 +178,11 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {ART_CLOUDS} from './art-style.js';
 import {updateAirportLights, updateWindsocks} from './airports.js';
 import {updateTowerSlices} from './sky-uniforms.js';
-import {updateCloudDeck, updateCloudVeil} from './cloud-deck.js';
+import {
+  cloudMistColor,
+  updateCloudDeck,
+  updateCloudVeil,
+} from './cloud-deck.js';
 import {updateCloudShadows} from './cloud-shadow.js';
 import {simplex} from './noise.js';
 import {globalInstancer, processChunkQueue} from './terrain-chunks.js';
@@ -2249,7 +2253,6 @@ function updatePhysicsAndControls(delta, nowTime) {
 // without hiding it (twice this was a whiteout), and the daylit cloud colour
 // it leans to
 const CLOUD_BASE_FOG = 0.0003;
-const _mistLit = new THREE.Color(0xdde3ea);
 const _mistColor = new THREE.Color();
 const _mistCamPos = new THREE.Vector3();
 // Inside the deck (flying through it, ABOVE_CLOUDS): the fog's density
@@ -2608,11 +2611,6 @@ function updateEnvironmentLighting(delta, now) {
 
   // --- APPLY SKY & FOG ---
   _uncloudedSkyColor.setHex(0x0a0c20);
-  if (skyUniforms !== undefined && skyUniforms.bottomColor) {
-    _uncloudedFogColor.copy(skyUniforms.bottomColor.value);
-  } else {
-    _uncloudedFogColor.setHex(0x060815);
-  }
 
   if (state.dayFactor > 0.0) {
     const dawnDuskFactor = skyWarmth(state.sunY);
@@ -2668,6 +2666,54 @@ function updateEnvironmentLighting(delta, now) {
   _finalSkyColor
     .copy(_uncloudedSkyColor)
     .lerp(_cloudyColor, overcast * (1 - aboveDeck));
+
+  // Update sky shader colors first so scene fog and cloudMistColor use this
+  // frame's horizon color rather than lagging a frame behind on warps
+  skyUniforms.topColor.value.copy(_finalSkyColor);
+  if (state.dayFactor > 0.0) {
+    const dawnDuskFactor = skyWarmth(state.sunY);
+
+    _skyBottomCol.copy(_finalSkyColor);
+    if (dawnDuskFactor > 0.0) {
+      _warmHorizonColor.set(selectedPalette.bottom);
+      // Let the sunset horizon bleed through overcast, especially during snow
+      const isSnowing =
+        snowParticles &&
+        rainParticles &&
+        (state._unfadedSnowOpacity || snowParticles.material.opacity) >
+          (state._unfadedRainOpacity || rainParticles.material.opacity);
+
+      const overcastMuteFactor = isSnowing ? 0.3 : 0.6; // Snow only mutes by 30%, rain by 60%
+      const actualDawnDusk =
+        dawnDuskFactor * 0.94 * (1.0 - overcast * overcastMuteFactor);
+      // Redder in the afterglow, the sun up to about 9 degrees down
+      const afterglow = THREE.MathUtils.clamp(-state.sunY / 0.15, 0, 1);
+      warmHorizon(
+        _skyBottomCol,
+        _warmHorizonColor,
+        actualDawnDusk,
+        -18 * afterglow
+      );
+    }
+
+    skyUniforms.bottomColor.value.copy(_skyBottomCol);
+  } else {
+    _skyBottomCol.copy(_finalSkyColor).multiplyScalar(0.8);
+    skyUniforms.bottomColor.value.copy(_skyBottomCol);
+  }
+
+  _tempVec.set(state.sunX, state.sunY, state.sunZ).normalize();
+  skyUniforms.sunDirection.value.copy(_tempVec);
+  skyUniforms.uCloudDensity.value = overcast;
+  // Storms bring snow from where the snow cover starts (sleet in between),
+  // and their clouds are a lighter grey there
+  skyUniforms.uSnowDeck.value = snowZone();
+
+  if (skyUniforms !== undefined && skyUniforms.bottomColor) {
+    _uncloudedFogColor.copy(skyUniforms.bottomColor.value);
+  } else {
+    _uncloudedFogColor.setHex(0x060815);
+  }
   _finalFogColor.copy(_uncloudedFogColor).lerp(_cloudyColor, overcast);
 
   // The cloud base (#176): under cloud, the last CEILING.THIN_AIR / 2
@@ -2694,10 +2740,7 @@ function updateEnvironmentLighting(delta, now) {
       (1 - THREE.MathUtils.smoothstep(Math.abs(camY - deckY), 40, 220)) * cover;
     if (camY > deckY) state.cloudBaseMist = state.inCloud;
   }
-  _mistColor
-    .copy(_finalFogColor)
-    .lerp(_cloudyColor, 0.5)
-    .lerp(_mistLit, 0.35 * state.dayFactor);
+  cloudMistColor(_mistColor);
   _finalFogColor.lerp(_mistColor, Math.max(state.cloudBaseMist, state.inCloud));
   if (state.snapEnvironment) {
     scene.fog.color.copy(_finalFogColor);
@@ -2821,42 +2864,6 @@ function updateEnvironmentLighting(delta, now) {
     finalFogVal.textContent = scene.fog.density.toFixed(5);
   }
 
-  // Update Sky Shader Colors (before terrainUniforms copies topColor/bottomColor)
-  skyUniforms.topColor.value.copy(_finalSkyColor);
-  if (state.dayFactor > 0.0) {
-    const dawnDuskFactor = skyWarmth(state.sunY);
-
-    _skyBottomCol.copy(_finalSkyColor);
-    if (dawnDuskFactor > 0.0) {
-      _warmHorizonColor.set(selectedPalette.bottom);
-      // Let the sunset horizon bleed through overcast, especially during snow
-      const isSnowing =
-        snowParticles &&
-        rainParticles &&
-        (state._unfadedSnowOpacity || snowParticles.material.opacity) >
-          (state._unfadedRainOpacity || rainParticles.material.opacity);
-
-      const overcastMuteFactor = isSnowing ? 0.3 : 0.6; // Snow only mutes by 30%, rain by 60%
-      const actualDawnDusk =
-        dawnDuskFactor * 0.94 * (1.0 - overcast * overcastMuteFactor);
-      // Redder in the afterglow, the sun up to about 9 degrees down
-      const afterglow = THREE.MathUtils.clamp(-state.sunY / 0.15, 0, 1);
-      warmHorizon(
-        _skyBottomCol,
-        _warmHorizonColor,
-        actualDawnDusk,
-        -18 * afterglow
-      );
-    }
-
-    skyUniforms.bottomColor.value.copy(_skyBottomCol);
-  } else {
-    _skyBottomCol.copy(_finalSkyColor).multiplyScalar(0.8);
-    skyUniforms.bottomColor.value.copy(_skyBottomCol);
-  }
-
-  _tempVec.set(state.sunX, state.sunY, state.sunZ).normalize();
-  skyUniforms.sunDirection.value.copy(_tempVec);
   const cloudSpeed =
     typeof manualCloudSpeed === 'number' ? manualCloudSpeed : 1.0;
   state.cloudTime =
@@ -2867,13 +2874,9 @@ function updateEnvironmentLighting(delta, now) {
         : 1) *
       cloudSpeed;
   skyUniforms.uTime.value = state.cloudTime;
-  skyUniforms.uCloudDensity.value = overcast;
   updateCloudMood(delta, overcast);
   if (state.snapEnvironment) state.snapEnvironment = false;
   if (ART_CLOUDS) updateTowerSlices();
-  // Storms bring snow from where the snow cover starts (sleet in between),
-  // and their clouds are a lighter grey there
-  skyUniforms.uSnowDeck.value = snowZone();
   if (skyUniforms.uCloudHeight) {
     skyUniforms.uCloudHeight.value = manualCloudHeight;
   }
@@ -2881,7 +2884,7 @@ function updateEnvironmentLighting(delta, now) {
   skyUniforms.uCameraPos.value.copy(_camWorld);
   updateCloudDeck(_camWorld);
   updateCloudShadows(_camWorld);
-  updateCloudVeil(scene.fog.color, _camWorld);
+  updateCloudVeil(_camWorld);
   // The anime towers stand on the far edge of the land and sea
   if (ART_CLOUDS) {
     const above = Math.max(0, _camWorld.y);

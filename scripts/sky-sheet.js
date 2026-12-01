@@ -5,7 +5,7 @@
 // (no ffmpeg or native image libraries required).
 //
 // Usage:
-//   node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles] [--stats] [--query="..."]
+//   node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|climb|all] [--stats] [--query="..."]
 //   node scripts/sky-sheet.js out.jpg "Label 1|tod=0.74&clouds=0.3" "Label 2|..." [--stats]
 //
 // Options (CLI flags or env):
@@ -55,6 +55,11 @@ function eveningTodForSunY(targetSunY, z = BASE_Z) {
   const cosTerm = Math.cos(latRad) * Math.cos(DECLINATION);
   const cosH = Math.max(-1, Math.min(1, (targetSunY - sinTerm) / cosTerm));
   return 0.5 + Math.acos(cosH) / (Math.PI * 2);
+}
+
+// Solves morning tod in [0.0, 0.5] for a desired solar elevation sin (sunY)
+function morningTodForSunY(targetSunY, z = BASE_Z) {
+  return 1 - eveningTodForSunY(targetSunY, z);
 }
 
 function wrapDeg(deg) {
@@ -183,6 +188,49 @@ function buildPresets() {
     }
   }
 
+  // 5. climb: sunrise mist, water cloud reflections, snow-storm dusk, in-cloud
+  // whiteout veil, wing-level 3D dome skimming, and anime dome haze
+  const sunriseTod = morningTodForSunY(0.055, 1200);
+  const sunriseHdg = wrapDeg(sunAt(sunriseTod, 1200).headingDeg + 12);
+  const snowTod = eveningTodForSunY(0.03, -17000);
+  const snowHdg = wrapDeg(sunAt(snowTod, -17000).headingDeg - 18);
+  const nightTod = eveningTodForSunY(-0.26);
+  const nightHdg = wrapDeg(sunAt(nightTod).headingDeg);
+  const climbTiles = [
+    {
+      label: 'Sunrise + valley mist (0.3W, 0.24S)',
+      query: `clock=1790000640000&tod=${sunriseTod.toFixed(4)}&x=-1500&y=240&z=1200&heading=${sunriseHdg}&pitch=4&cloudMood=mixed&clouds=0.30`,
+    },
+    {
+      label: 'Water cloud reflection (low poly)',
+      query: `tod=${sunsetTod.toFixed(4)}&y=48&heading=${sunsetHdg}&pitch=-5&cloudMood=busy&clouds=0.38`,
+    },
+    {
+      label: 'Snow-storm dusk (0.8W, 3.4N)',
+      query: `tod=${snowTod.toFixed(4)}&x=-4000&y=380&z=-17000&heading=${snowHdg}&pitch=8&cloudMood=busy&clouds=0.85`,
+    },
+    {
+      label: 'In-cloud sunset veil (Y = 2950)',
+      query: `tod=${sunsetTod.toFixed(4)}&heading=${sunsetHdg}&cloudMood=fair&clouds=0.55&y=2950&pitch=4`,
+    },
+    {
+      label: 'Skimming 3D domes (Y = 3180 · low poly)',
+      query: `tod=${sunsetTod.toFixed(4)}&heading=${sunsetHdg}&cloudMood=fair&clouds=0.55&y=3180&pitch=-6`,
+    },
+    {
+      label: 'Moonlit 3D domes (Y = 3480)',
+      query: `tod=${nightTod.toFixed(4)}&heading=${nightHdg}&cloudMood=fair&clouds=0.52&y=3480&pitch=-12`,
+    },
+    {
+      label: 'Water cloud reflection (anime)',
+      query: `tod=${sunsetTod.toFixed(4)}&y=48&heading=${sunsetHdg}&pitch=-5&cloudMood=busy&clouds=0.38&style=anime`,
+    },
+    {
+      label: '3D dome wisps & haze (Y = 3480 · anime)',
+      query: `tod=${sunsetTod.toFixed(4)}&heading=${sunsetHdg}&cloudMood=fair&clouds=0.58&y=3480&pitch=-12&style=anime`,
+    },
+  ];
+
   return {
     arc: {cols: 3, title: 'Sunset arc x compass bearing', tiles: arcTiles},
     moods: {cols: 4, title: 'Cloud moods & deck altitudes', tiles: moodsTiles},
@@ -195,6 +243,11 @@ function buildPresets() {
       cols: 4,
       title: 'Art style sky comparison (low poly vs anime)',
       tiles: stylesTiles,
+    },
+    climb: {
+      cols: 4,
+      title: 'Deck climb, water reflections & regional skies',
+      tiles: climbTiles,
     },
   };
 }
@@ -241,7 +294,7 @@ const presets = buildPresets();
 if (positional.length === 0) {
   console.error(
     'Usage:\n' +
-      '  node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|all ...] [--stats] [--query="..."]\n' +
+      '  node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|climb|all ...] [--stats] [--query="..."]\n' +
       '  node scripts/sky-sheet.js out.jpg "Label|query" "Label 2|query2" [--stats]'
   );
   process.exit(1);
@@ -354,7 +407,7 @@ try {
           sunU,
           sunV,
           sunY: sunDir.y,
-          aboveDeck: camPos.y > cloudH + 5,
+          aboveDeck: camPos.y > cloudH - 200,
           paletteName: selectedPalette?.name || '',
         };
       });

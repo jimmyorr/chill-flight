@@ -159,7 +159,36 @@ check(
       peak > 300,
       `peak=${peak.toFixed(1)}`
     );
+    check(
+      'cloud-deck domes discard translucent wisps (here < 0.70) while flat sheet stays unbroken',
+      !deckSrc.includes('if (dist < ${DOME_SEAM.toFixed(1)}') &&
+        deckSrc.includes('if (here < 0.70) discard;')
+    );
   }
+}
+
+// Cloud reflection & lens-flare alignment: cloudsAlong projects cirrus at 3x
+// and mackerel at 2x cloudHeight to match sky.frag.glsl, and lens-flare.js
+// occludes behind ANIME_TOWERS.
+{
+  const constantsSrc = fs.readFileSync(
+    new URL('../constants.js', import.meta.url),
+    'utf8'
+  );
+  const flareSrc = fs.readFileSync(
+    new URL('../lens-flare.js', import.meta.url),
+    'utf8'
+  );
+  check(
+    'cloudsAlong projects cirrus at 3x and mackerel at 2x cloudHeight with ANIME_SKY support',
+    constantsSrc.includes('float hCirrus = cloudHeight * 3.0;') &&
+      constantsSrc.includes('float hMackerel = cloudHeight * 2.0;') &&
+      constantsSrc.includes('animeCirrusCover(uvCirrus)')
+  );
+  check(
+    'lens-flare.js occludes low sun behind ANIME_TOWERS',
+    flareSrc.includes('TOWER_GLSL') && flareSrc.includes('towerAlphaAt(')
+  );
 }
 
 // Sky evaluation & debug URL helpers: palette, zenith/horizon/day, cloudMood,

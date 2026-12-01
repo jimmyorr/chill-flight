@@ -11,7 +11,7 @@
 // off, for comparing.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {CLOUD_GLSL} from './constants.js';
+import {CLOUD_GLSL, TOWER_GLSL} from './constants.js';
 import {scene} from './scene.js';
 import {skyUniforms} from './sky-uniforms.js';
 import {state} from './state.js';
@@ -127,10 +127,13 @@ const testMaterial = new THREE.ShaderMaterial({
     uCloudTypes: skyUniforms.uCloudTypes,
     uCloudCover: skyUniforms.uCloudCover,
     uSnowDeck: skyUniforms.uSnowDeck,
+    uTowerProfile: skyUniforms.uTowerProfile,
+    uTowerHorizon: skyUniforms.uTowerHorizon,
   },
   vertexShader: quadVertex,
   fragmentShader:
     CLOUD_GLSL +
+    TOWER_GLSL +
     /* glsl */ `
     uniform vec3 sunDirection;
     uniform vec3 uCameraPos;
@@ -146,6 +149,10 @@ const testMaterial = new THREE.ShaderMaterial({
         float h = uCloudHeight > 0.0 ? uCloudHeight : 3000.0;
         clouds = cloudsAlong(uCameraPos, sunDirection, h, uCloudDensity, uTime,
                              sunDirection, topColor, bottomColor).a;
+#ifdef ANIME_TOWERS
+        float towerDist = towerDistance(sunDirection, uTime, vec2(0.0));
+        clouds = max(clouds, towerAlphaAt(towerDist, sunDirection.y, uCloudDensity) * 0.96);
+#endif
       }
       float clear = 1.0 - clouds;
       gl_FragColor = vec4(clear, 0.0, clear, 1.0);

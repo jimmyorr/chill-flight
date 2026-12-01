@@ -567,22 +567,34 @@ float cirrusShape(vec2 uv) {
 // bottom).
 #define CIRRUS_ROWS 0.9
 #define CIRRUS_WIDTH 0.3
-vec2 animeCirrusShape(vec2 uv) {
-  vec2 a = windAligned(uv);
-  a.y += (fbmMacro(a * vec2(0.3, 0.7) + 2.7) - 0.48) * 1.2;
-  float rows = a.y * CIRRUS_ROWS + (fbmMacro(a * vec2(0.4, 0.9) + 5.3) - 0.5) * 1.4;
+vec2 animeCirrusFromRows(vec2 uv, float rows, float aX, float aa) {
   float row = floor(rows);
   float across = fract(rows);
   // Each row's strokes start and stop along the wind; the stroke is widest
   // in the middle of its length
-  float len = noise(vec2(a.x * 0.55 + row * 3.7, row * 7.31));
+  float len = noise(vec2(aX * 0.55 + row * 3.7, row * 7.31));
   float body = smoothstep(0.42, 0.72, len);
   float halfWidth = CIRRUS_WIDTH * body;
   float d = abs(across - 0.5);
-  float aa = max(fwidth(rows) * 1.5, 0.01);
   float cover = 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, d);
   float patches = smoothstep(0.38, 0.62, fbmMacro(uv * 0.45 + 9.1));
   return vec2(cover * patches, across);
+}
+float animeCirrusRows(vec2 uv, out float aX) {
+  vec2 a = windAligned(uv);
+  aX = a.x;
+  a.y += (fbmMacro(a * vec2(0.3, 0.7) + 2.7) - 0.48) * 1.2;
+  return a.y * CIRRUS_ROWS + (fbmMacro(a * vec2(0.4, 0.9) + 5.3) - 0.5) * 1.4;
+}
+vec2 animeCirrusShape(vec2 uv) {
+  float aX;
+  float rows = animeCirrusRows(uv, aX);
+  return animeCirrusFromRows(uv, rows, aX, max(fwidth(rows) * 1.5, 0.01));
+}
+float animeCirrusCover(vec2 uv) {
+  float aX;
+  float rows = animeCirrusRows(uv, aX);
+  return animeCirrusFromRows(uv, rows, aX, 0.035).x;
 }
 #endif
 
@@ -686,36 +698,110 @@ vec3 addCloudSunRim(vec3 c, vec3 bottomCol, float sunY, float amount) {
   return mix(c, max(c, rimCol), clamp(amount, 0.0, 0.82));
 }
 
-// Clouds seen from p along dir (for reflections): the same layers the sky
-// draws, at the same world positions, with simpler shading (no per-puff
-// lighting) and no fine detail (ripples blur a reflection anyway).
+// Clouds seen from p along dir (for water reflections and lens-flare sun
+// occlusion): the same layers the sky draws, at the same world positions
+// (cirrus at 3x cloudHeight, mackerel at 2x, cumulus at 1x, plus the distant
+// horizon cumulus band), with simpler shading and no fine detail.
 // Returns (color, alpha).
 vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
                  vec3 sunDir, vec3 topCol, vec3 bottomCol) {
-  float dist = cloudHeight - p.y;
-  if (dir.y <= 0.001 || dist <= 0.0) return vec4(0.0);
-  vec2 cloudUV = (p.xz + dir.xz * (dist / dir.y)) / cloudHeight;
+  if (dir.y <= 0.001) return vec4(0.0);
   float densityOffset = (density - 0.5) * 0.6;
   float horizonFade = smoothstep(0.0, 0.15, dir.y);
-  vec2 q;
-  float aCirrus = smoothstep(0.3, 0.55, cirrusShape((cloudUV + CLOUD_WIND * time * 0.012) * 2.0))
-                * horizonFade * 0.55 * uCloudTypes.y * cirrusViewFade(dir);
-  float aMackerel = smoothstep(0.2, 0.6, mackerelShape((cloudUV + CLOUD_WIND * time * 0.02) * 4.5))
-                  * smoothstep(0.08, 0.35, dir.y) * 0.75 * uCloudTypes.z;
-  float aCumulus = smoothstep(0.42 - densityOffset - uCloudCover, 0.58 - densityOffset - uCloudCover,
-                              cumulusShape((cloudUV + CLOUD_WIND * time * 0.034) * 2.0, 0.0, q))
-                 * horizonFade * 0.92 * uCloudTypes.x;
-  float alpha = 1.0 - (1.0 - aCirrus) * (1.0 - aMackerel) * (1.0 - aCumulus);
+  float storm = stormDeck(density);
+
+  float aCirrus = 0.0;
+  float hCirrus = cloudHeight * 3.0;
+  if (uCloudTypes.y > 0.0 && p.y < hCirrus) {
+    vec2 uvCirrus = ((p.xz + dir.xz * ((hCirrus - p.y) / dir.y)) / hCirrus
+                     + CLOUD_WIND * time * 0.012) * 2.0;
+#ifdef ANIME_SKY
+    aCirrus = animeCirrusCover(uvCirrus) * horizonFade
+            * smoothstep(0.0, 0.35, uCloudTypes.y) * cirrusViewFade(dir) * 0.95;
+#else
+    aCirrus = smoothstep(0.3, 0.55, cirrusShape(uvCirrus)) * horizonFade
+            * 0.6 * uCloudTypes.y * cirrusViewFade(dir);
+#endif
+  }
+
+  float aMackerel = 0.0;
+  float hMackerel = cloudHeight * 2.0;
+  if (uCloudTypes.z > 0.0 && p.y < hMackerel) {
+    vec2 uvMackerel = ((p.xz + dir.xz * ((hMackerel - p.y) / dir.y)) / hMackerel
+                       + CLOUD_WIND * time * 0.02) * 4.5;
+    float shapeM = mackerelShape(uvMackerel);
+#ifdef ANIME_SKY
+    aMackerel = smoothstep(0.37, 0.47, shapeM)
+              * smoothstep(0.08, 0.35, dir.y) * 0.95 * uCloudTypes.z;
+#else
+    aMackerel = smoothstep(0.2, 0.6, shapeM)
+              * smoothstep(0.08, 0.35, dir.y) * 0.85 * uCloudTypes.z;
+#endif
+  }
+
+  float aCumulus = 0.0;
+  float dist = cloudHeight - p.y;
+  if (uCloudTypes.x > 0.0 && dist > 0.0) {
+    vec2 cloudUV = (p.xz + dir.xz * (dist / dir.y)) / cloudHeight;
+    vec2 q;
+    float edgeStart = 0.42 - densityOffset - uCloudCover;
+#ifdef ANIME_SKY
+    float edgeWidth = 0.08;
+#else
+    float edgeWidth = 0.16;
+#endif
+    aCumulus = smoothstep(edgeStart, edgeStart + edgeWidth,
+                          cumulusShape((cloudUV + CLOUD_WIND * time * 0.034) * 2.0, 0.0, q))
+             * horizonFade * 0.92 * uCloudTypes.x;
+  }
+
+  float aHorizon = 0.0;
+  if (uCloudTypes.x > 0.0 && dir.y < 0.30 && p.y < cloudHeight + 300.0) {
+    float driftTime = time * 0.001;
+    float angle = atan(dir.x, dir.z);
+    float w = smoothstep(3.14159 - 0.05, 3.14159, abs(angle));
+    vec2 uvScale = vec2(5.0, 15.0);
+    vec2 hUV1 = vec2(angle, dir.y) * uvScale + vec2(driftTime, driftTime * 0.2);
+    float nH = fbm(hUV1);
+    if (w > 0.0) {
+      float angle2 = angle > 0.0 ? angle - 3.14159 : angle + 3.14159;
+      nH = mix(nH, fbm(vec2(angle2, dir.y) * uvScale + vec2(driftTime, driftTime * 0.2)), w);
+    }
+    float vFade = (1.0 - smoothstep(0.15, 0.30, dir.y)) * smoothstep(0.0, 0.04, dir.y);
+    float shapeT = 0.34 - (density - 0.5) * 0.4 - uCloudCover * 0.8
+                 + (1.0 - uCloudTypes.x) * 0.22 + dir.y * 1.5;
+#ifdef ANIME_SKY
+    float hEdge = 0.07;
+#else
+    float hEdge = 0.25;
+#endif
+    aHorizon = smoothstep(shapeT, shapeT + hEdge, nH) * vFade * uCloudTypes.x
+             * (1.0 - smoothstep(0.0, 300.0, p.y - cloudHeight));
+#ifdef ANIME_SKY
+    aHorizon *= smoothstep(0.38, 0.68, density);
+#endif
+  }
+
+  float alpha = 1.0 - (1.0 - aCirrus) * (1.0 - aMackerel) * (1.0 - aCumulus) * (1.0 - aHorizon);
   if (alpha <= 0.0) return vec4(0.0);
 
   float stormDimming = 1.0 - density * 0.6;
+  float sunInt = max(0.0, dot(dir, sunDir)) * smoothstep(-0.25, 0.0, sunDir.y);
+  float sunProx = pow(sunInt, 3.0) * stormDimming;
   vec3 bright = mix(vec3(0.95, 0.96, 0.98), vec3(0.72, 0.75, 0.8), density * 0.6);
   vec3 shadow = mix(vec3(0.55, 0.58, 0.64), vec3(0.42, 0.45, 0.5), density * 0.5);
-  stormDeckShade(stormDeck(density), bright, shadow);
+  stormDeckShade(storm, bright, shadow);
   shadow = mix(shadow, mix(bottomCol, topCol, 0.35) * 1.1, 0.25);
+  bright = mix(bright, cloudSunWarmTint(bottomCol, sunDir.y), sunProx * 0.65);
   vec2 sunDir2D = length(sunDir.xz) > 0.001 ? normalize(sunDir.xz) : vec2(1.0, 0.0);
   duskCloudLight(dir, sunDir2D, stormDimming, sunDir, topCol, bottomCol, bright, shadow);
-  return vec4(mix(shadow, bright, 0.65), alpha);
+#ifdef ANIME_SKY
+  vec3 col = mix(shadow * vec3(0.94, 0.88, 1.1), bright, mix(0.62, 0.78, 1.0 - storm));
+#else
+  vec3 col = mix(shadow, bright, 0.68);
+#endif
+  col = addCloudSunRim(col, bottomCol, sunDir.y, pow(sunInt, 16.0) * stormDimming * 0.75);
+  return vec4(col, alpha);
 }
 `;
 

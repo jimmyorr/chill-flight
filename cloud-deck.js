@@ -139,13 +139,15 @@ function deckMaterial(domes) {
       float dist = length(vWorld.xz - uDeckCenter);
 #ifdef DOMES
       if (dist > ${DOME_SEAM.toFixed(1)}) discard;
-#else
-      if (dist < ${DOME_SEAM.toFixed(1)}) discard;
 #endif
       float far = dist / ${RADIUS.toFixed(1)};
       float edge = cloudEdge();
       float n = cumulusAt(vWorld.xz, 1.0);
       float here = smoothstep(edge, edge + 0.16, n) * 0.92 * uCloudTypes.x;
+      // The flat sheet (depthWrite: false) draws translucent wisps (here < 0.70)
+      // without overwriting distant sea/land depth for aerial haze, and stays
+      // unbroken beneath lifted 3D domes so parallax never opens a floor gap;
+      // solid 3D domes (here >= 0.70, alpha == 1.0) overwrite it cleanly.
       if (here < 0.004) discard;
       // The noise as the height of the tops, well past where the cloud
       // turns solid: a slope down toward the sun faces it, one up toward it
@@ -172,7 +174,8 @@ function deckMaterial(domes) {
       hollow = mix(hollow, baseHollow, slopeSteep);
       // Thick 3D cloud volume is optically solid even when its 2D footprint is
       // small, so dome walls aren't hollow arches or front-to-back depth cutouts
-      here = max(here, smoothstep(0.01, 0.12, vLift) * 0.75);
+      here = max(here, smoothstep(0.002, 0.03, vLift) * 0.75);
+      if (here < 0.70) discard;
 #endif
       lit = mix(lit, lit * lit, lowSun * 0.25);
       // Hollows and dome bases shift toward sky-tinted/plum shade rather than
@@ -358,10 +361,60 @@ if (ART_POST) {
   }
 }
 
-const _white = new THREE.Color(0xf2f4f7);
-const _nightCloud = new THREE.Color(0x3a414c);
+const _dayMist = new THREE.Color(0xedf1f6);
+const _stormMist = new THREE.Color(0x8893a2);
+const _duskCream = new THREE.Color(0xffd8b4);
+const _afterglowMist = new THREE.Color(0xb87890);
+const _nightMist = new THREE.Color(0x28303d);
+const _moonMist = new THREE.Color(0x58657c);
 const _litCloud = new THREE.Color(0x9a9286);
-export function updateCloudVeil(fogColor, camPos) {
+const _mistWork = new THREE.Color();
+
+// Shared color for cloud-base fog (game-loop.js) and the in-cloud whiteout
+// veil: sunlit white-blue by day, warm apricot-coral at sunrise and sunset,
+// rose-plum in the afterglow, and moonlit slate-silver at night.
+export function cloudMistColor(out) {
+  const sy = state.sunY ?? skyUniforms.sunDirection.value.y;
+  const density = skyUniforms.uCloudDensity.value;
+  const snow = skyUniforms.uSnowDeck.value;
+  const bottom = skyUniforms.bottomColor.value;
+  const storm = THREE.MathUtils.smoothstep(density, 0.45, 0.85);
+
+  out
+    .copy(_dayMist)
+    .lerp(_stormMist, storm * THREE.MathUtils.lerp(0.55, 0.25, snow));
+
+  const dusk =
+    (1 - THREE.MathUtils.smoothstep(sy, 0.05, 0.35)) *
+    THREE.MathUtils.smoothstep(sy, -0.16, -0.01);
+  if (dusk > 0) {
+    _mistWork.copy(bottom).lerp(_duskCream, 0.42);
+    out.lerp(_mistWork, dusk * (1 - storm * 0.35));
+  }
+
+  const afterglow =
+    (1 - THREE.MathUtils.smoothstep(sy, -0.03, 0.02)) *
+    THREE.MathUtils.smoothstep(sy, -0.18, -0.06);
+  if (afterglow > 0) {
+    _mistWork.copy(_afterglowMist).lerp(bottom, 0.3);
+    out.lerp(_mistWork, afterglow * 0.85 * (1 - storm * 0.35));
+  }
+
+  const daylight = THREE.MathUtils.smoothstep(sy, -0.22, -0.08);
+  if (daylight < 1) {
+    const moonFade = THREE.MathUtils.clamp(-sy * 5.0, 0, 1);
+    const moonBright =
+      moonFade * (0.3 + 0.7 * (state.moonPhase ?? 0.5)) * (1 - 0.6 * density);
+    _mistWork.copy(_nightMist).lerp(_moonMist, moonBright * 0.75);
+    if (headlight.intensity > 0) {
+      _mistWork.lerp(_litCloud, 0.55);
+    }
+    out.lerp(_mistWork, 1 - daylight);
+  }
+  return out;
+}
+
+export function updateCloudVeil(camPos) {
   if (!ABOVE_CLOUDS) return;
   const h = skyUniforms.uCloudHeight.value;
   const band = skyUniforms.uShowClouds.value
@@ -380,17 +433,7 @@ export function updateCloudVeil(fogColor, camPos) {
   u.uCamY.value = camPos.y;
   u.uDeckHeight.value = h;
   deckUniforms.uCloudTypes.value.set(skyUniforms.uCloudTypes.value.x, 0, 0);
-  // Cloud white in daylight; at night a dim moonlit grey instead of the
-  // fog's near-black (which read as the screen going dark), lit up warm
-  // by the landing light when it's on
-  const day = Math.min(1, state.dayFactor);
-  u.uColor.value
-    .copy(fogColor)
-    .lerp(_nightCloud, 1 - day)
-    .lerp(_white, 0.6 * day);
-  if (headlight.intensity > 0) {
-    u.uColor.value.lerp(_litCloud, 0.55 * (1 - day));
-  }
+  cloudMistColor(u.uColor.value);
 }
 
 if (ABOVE_CLOUDS) {
