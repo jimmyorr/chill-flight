@@ -14,6 +14,27 @@ let flightSessionActive = false;
 let flightStarted = false;
 let milestoneTimers = [];
 
+// --- Stutter tracking (frame gaps while flying) ---
+// A frame that takes over SMALL_HITCH_MS to reach the screen is a small
+// hitch, over BIG_HITCH_MS a big one. Each big one also sends a `stutter`
+// event (at most MAX_STUTTER_EVENTS per flight) with what was going on, and
+// flight_end carries the counts, so GA can give hitches per minute flown and
+// the share of players who see any, by app version.
+const SMALL_HITCH_MS = 100;
+const BIG_HITCH_MS = 250;
+const MAX_STUTTER_EVENTS = 5;
+let smallHitches = 0;
+let bigHitches = 0;
+let worstHitchMs = 0;
+let stutterEventsSent = 0;
+// Time spent paused this flight, left out of duration_sec
+let pausedMs = 0;
+let pauseStartedAt = null;
+// The next frame's gap covers a pause, a hidden tab or the flight starting,
+// so it isn't a hitch
+let skipNextFrame = true;
+let lastVisibilityChange = -Infinity;
+
 /**
  * Dispatches an event to Google Analytics (web) and Firebase Analytics (native).
  * Safe to call in any environment; no-op if gtag is not available or analytics is disabled.
@@ -79,6 +100,13 @@ export function trackFlightStart(extraParams = {}) {
   flightStartDistance = state.lifetimeDistanceTravelled || 0;
   flightCrashCount = 0;
   flightSessionActive = true;
+  smallHitches = 0;
+  bigHitches = 0;
+  worstHitchMs = 0;
+  stutterEventsSent = 0;
+  pausedMs = 0;
+  pauseStartedAt = null;
+  skipNextFrame = true;
 
   const planeType = state.planeType || 'biplane';
   const artStyle = ART_STYLE;
@@ -104,10 +132,8 @@ export function trackFlightStart(extraParams = {}) {
 export function trackFlightEnd(reason = 'unload') {
   if (!flightSessionActive || flightStartTime === null) return;
 
-  const durationSec = Math.max(
-    0,
-    Math.round((performance.now() - flightStartTime) / 1000)
-  );
+  const now = performance.now();
+  const durationSec = Math.max(0, Math.round(flightActiveMs(now) / 1000));
   const currentLifetime = state.lifetimeDistanceTravelled || 0;
   const sessionDistance = state.sessionDistanceTravelled || 0;
   const deltaDistance = Math.max(
@@ -123,12 +149,88 @@ export function trackFlightEnd(reason = 'unload') {
     duration_sec: durationSec,
     distance_km: distanceKm,
     crash_count: flightCrashCount,
+    hitch_small_count: smallHitches,
+    hitch_big_count: bigHitches,
+    hitch_worst_ms: Math.round(worstHitchMs),
+    app_version: appVersion(),
     transport_type: 'beacon',
   });
 
   clearMilestones();
   flightSessionActive = false;
   flightStartTime = null;
+}
+
+function flightActiveMs(now) {
+  const pausedNow = pauseStartedAt === null ? 0 : now - pauseStartedAt;
+  return Math.max(0, now - flightStartTime - pausedMs - pausedNow);
+}
+
+function appVersion() {
+  return (typeof window !== 'undefined' && window.__APP_VERSION__) || 'dev';
+}
+
+function mapState() {
+  if (hooks.fullscreenMap?.isOpen?.()) return 'full';
+  if (hooks.minimap?.isVisible?.()) return 'mini';
+  return 'none';
+}
+
+/**
+ * Called by the game loop once per drawn frame with the time since the last
+ * one (ms, from the browser's frame timestamps, before any clamping).
+ * Counts hitches while flying; ignores the loading screen and pause (both
+ * paused), the frame after a pause or a hidden tab, and time outside a flight.
+ */
+export function trackFrameGap(gapMs) {
+  const now = performance.now();
+  if (state.isPaused) {
+    if (pauseStartedAt === null) pauseStartedAt = now;
+    skipNextFrame = true;
+    return;
+  }
+  if (pauseStartedAt !== null) {
+    if (flightSessionActive) pausedMs += now - pauseStartedAt;
+    pauseStartedAt = null;
+  }
+  // Dev tools drain chunks with no frame budget on purpose
+  if (!flightSessionActive || state.fastChunkDrain) return;
+  if (skipNextFrame) {
+    skipNextFrame = false;
+    return;
+  }
+  if (!(gapMs > SMALL_HITCH_MS)) return;
+  // The browser stops drawing a hidden tab, so the first frame back has a
+  // long gap that the player never saw
+  if (
+    (typeof document !== 'undefined' && document.hidden) ||
+    now - lastVisibilityChange < gapMs + 50
+  ) {
+    return;
+  }
+
+  if (gapMs > worstHitchMs) worstHitchMs = gapMs;
+  if (gapMs <= BIG_HITCH_MS) {
+    smallHitches++;
+    return;
+  }
+  bigHitches++;
+  if (stutterEventsSent >= MAX_STUTTER_EVENTS) return;
+  stutterEventsSent++;
+  const queued = state.chunkQueue ? state.chunkQueue.length : 0;
+  trackEvent('stutter', {
+    frame_ms: Math.round(gapMs),
+    flight_sec: Math.round(flightActiveMs(now) / 1000),
+    chunks_queued: queued,
+    loading_chunks: queued > 0 ? 1 : 0,
+    intro: state.isIntroTransitionActive ? 1 : 0,
+    map_open: mapState(),
+    vehicle: state.planeType || 'biplane',
+    camera_mode: state.cameraMode || 'unknown',
+    graphics_preset: state.graphicsPreset || 'auto',
+    art_style: ART_STYLE,
+    app_version: appVersion(),
+  });
 }
 
 /**
@@ -207,6 +309,12 @@ if (typeof window !== 'undefined') {
   };
   window.addEventListener('pagehide', handleUnload);
   window.addEventListener('beforeunload', handleUnload);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      lastVisibilityChange = performance.now();
+      skipNextFrame = true;
+    });
+  }
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) resumeFlight();
   });

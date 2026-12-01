@@ -203,6 +203,7 @@ import {
 } from './promo-director.js';
 import {t} from './i18n.js';
 import {xmasGlowMat} from './xmas-models.js';
+import {trackFrameGap} from './analytics.js';
 
 let scriptedStartYaw = 0;
 let scriptedStartSpeed = 1;
@@ -463,6 +464,8 @@ function performFrame(timestamp) {
   // forth whenever frames were uneven.)
   clock.update(typeof timestamp === 'number' ? timestamp : undefined);
   let rawDelta = clock.getDelta();
+  // Analytics counts long frames while flying (analytics.js)
+  trackFrameGap(rawDelta * 1000);
   // Clamp negative deltas (e.g. switching between window.requestAnimationFrame
   // and XRSession.requestAnimationFrame clocks) as well as >100ms stalls
   if (!(rawDelta > 0)) rawDelta = 0;
