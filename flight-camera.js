@@ -173,6 +173,15 @@ const FORZA_SPEED_CAM = _forzaOptIn('speedCam');
 const DRIFT_CAM = !['0', 'false'].includes(_forzaParams?.get('driftCam'));
 const FORZA_BLUR = _forzaOptIn('blur');
 
+// How far back the chase camera sits behind a plane: by default 1.6 times
+// further on phones, so the plane is about 47% of a portrait screen's width
+// instead of 71% (1 elsewhere). ?frameDist= sets it
+const _frameNum = (name, fallback) => {
+  const v = parseFloat(_forzaParams?.get(name));
+  return Number.isFinite(v) ? v : fallback;
+};
+const FRAME_DIST = _frameNum('frameDist', null);
+
 // A car's chase camera (chaseFrame) tips with the slope it's on: down a
 // steep hill it rises up behind and looks down the hill, up one it sinks
 // and looks up it, instead of staying level and burying itself in the
@@ -319,6 +328,10 @@ export function updateFlightCamera(delta, nowTime) {
     // Closer behind something small (the buggy)
     const followScale =
       mobileCameraScale * (state.airplaneModel?.cameraScale ?? 1);
+    // Further back behind a plane on a phone (FRAME_DIST), so it's smaller
+    const chaseDist = state.airplaneModel?.chaseFrame
+      ? 1
+      : (FRAME_DIST ?? (mobileCameraScale > 1.0 ? 1.6 : 1));
     const chaseFrame = state.airplaneModel?.chaseFrame;
 
     // The buggy's whole speed range widens the view and pulls the camera
@@ -380,7 +393,9 @@ export function updateFlightCamera(delta, nowTime) {
             40 * followScale,
             60 * followScale,
             speedFactor
-          )) * followZoom;
+          )) *
+      followZoom *
+      chaseDist;
     // A vehicle can sit the camera higher over itself (chaseLift)
     const yOffset =
       (FORZA_SPEED_CAM && buggyVis
@@ -391,7 +406,8 @@ export function updateFlightCamera(delta, nowTime) {
             speedFactor
           )) *
       (state.airplaneModel?.chaseLift ?? 1) *
-      followZoom;
+      followZoom *
+      chaseDist;
 
     // Smooth the plane's rotation to create camera inertia, locked to it in
     // acrobatic loops and rolls so the camera doesn't get lost
