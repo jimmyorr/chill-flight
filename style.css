@@ -4774,12 +4774,20 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   gap: 10px;
   margin-top: 10px;
 }
-/* Reserve the choice row's height while hidden so the box doesn't jump
-   vertically when the buttons appear after a line finishes typing. */
+/* No answer buttons, no room for them: a plain line ends just under its
+   words. On a question's last line (.will-ask) the row is held, unseen,
+   while it types, so the box doesn't jump when the buttons appear. */
 .npc-dialog-choices[hidden] {
+  display: none;
+}
+#npc-dialog.will-ask .npc-dialog-choices[hidden] {
   display: flex;
   visibility: hidden;
   pointer-events: none;
+}
+/* The rest of a line still typing out (dialog.js setTyped) */
+.npc-dialog-untyped {
+  visibility: hidden;
 }
 #npc-dialog.asking .npc-dialog-next {
   display: none;

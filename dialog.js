@@ -25,6 +25,9 @@ const portrait = document.getElementById('npc-portrait');
 const dialogName = document.getElementById('npc-dialog-name');
 const dialogText = document.getElementById('npc-dialog-text');
 const choices = document.getElementById('npc-dialog-choices');
+const typedText = document.createTextNode('');
+const untyped = document.createElement('span');
+untyped.className = 'npc-dialog-untyped';
 
 let face = null;
 let voice = '';
@@ -61,18 +64,32 @@ function stopTyping() {
   }
 }
 
+// Shows the first shown letters of line. The rest is laid out unseen, so
+// the box is the line's full height from the first letter (no growing a row
+// at a time) and words don't hop to the next row as they type.
+function setTyped(line, shown) {
+  typedText.data = line.slice(0, shown);
+  untyped.textContent = line.slice(shown);
+}
+
 function showLine() {
   stopTyping();
   choices.hidden = true;
   dialog.classList.remove('asking');
+  // Room for the answer buttons only on a question's last line
+  dialog.classList.toggle(
+    'will-ask',
+    Boolean(onAnswer) && lineIndex === lines.length - 1,
+  );
   const line = lines[lineIndex];
   const started = performance.now();
-  dialogText.textContent = '';
+  dialogText.replaceChildren(typedText, untyped);
+  setTyped(line, 0);
   let blipped = 0;
   typing = setInterval(() => {
     const elapsed = (performance.now() - started) / 1000;
     const shown = Math.min(line.length, Math.floor(elapsed * TYPE_RATE));
-    dialogText.textContent = line.slice(0, shown);
+    setTyped(line, shown);
     // A blip every other letter as it types (not for spaces)
     if (shown - blipped >= 2 && line[shown - 1] !== ' ') {
       blipped = shown;
@@ -124,7 +141,7 @@ function advanceDialog() {
   if (!lines.length) return;
   if (typing) {
     stopTyping();
-    dialogText.textContent = lines[lineIndex];
+    setTyped(lines[lineIndex], lines[lineIndex].length);
     return;
   }
   // The question waits for an answer
