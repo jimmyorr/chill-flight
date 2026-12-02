@@ -647,11 +647,11 @@ float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
   // Storms mute the color but keep some of it
   float vivid = mix(1.0, stormDimming, 0.6);
 
-  vec3 hot = mix(vec3(1.0, 0.82, 0.5), vec3(1.0, 0.6, 0.3), low);
-  vec3 far = mix(vec3(1.0, 0.76, 0.7), vec3(0.97, 0.62, 0.68), low);
+  vec3 hot = mix(vec3(0.98, 0.82, 0.5), vec3(0.98, 0.6, 0.3), low);
+  vec3 far = mix(vec3(0.98, 0.76, 0.7), vec3(0.96, 0.62, 0.68), low);
   vec3 duskLit = mix(far, hot, sunward);
   // A touch of the day's palette so sunsets differ from day to day
-  duskLit = mix(duskLit, min(bottomCol * 1.15, vec3(1.0)), 0.18);
+  duskLit = mix(duskLit, min(bottomCol * 1.15, vec3(0.98)), 0.18);
   duskLit *= mix(0.92, 1.0, sunward);
   brightEdgeColor = mix(brightEdgeColor, duskLit, dusk * vivid);
   // Backlit cloud bodies toward the sun go dusky plum; away, slate violet

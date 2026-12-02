@@ -274,18 +274,20 @@ const outlineMaterial = new THREE.ShaderMaterial({
     #ifdef ANIME
       {
         // Soft glow: the brightest parts (sunlit cloud tops, white paint,
-        // glints) bleed a little warm light into their neighbors; not into
-        // what's already bright, or the sky round a low sun swells into a
-        // big white blob
-        float glowAmt = 1.0 - smoothstep(0.7, 0.9, luma(color));
+        // glints) bleed a little warm light into their neighbors; thresholded
+        // by luminance and scaled by remaining channel headroom so saturated
+        // sunset clouds don't self-bloom and clip their red channel
+        float peak = max(color.r, max(color.g, color.b));
+        float glowAmt = 1.0 - smoothstep(0.7, 0.9, max(luma(color), peak * 0.92));
         if (glowAmt > 0.0) {
           vec3 glow = vec3(0.0);
           for (int i = 0; i < 8; i++) {
             float a = float(i) * 0.785398;
             vec3 s = texture2D(tColor, uv + vec2(cos(a), sin(a)) * 6.0 * uTexel).rgb;
-            glow += max(s - 0.85, 0.0);
+            float excess = max(luma(s) - 0.84, 0.0);
+            glow += s * excess;
           }
-          color += glow / 8.0 * vec3(1.0, 0.92, 0.8) * 0.9 * glowAmt;
+          color += (glow / 8.0) * vec3(1.0, 0.92, 0.8) * 1.15 * glowAmt * (vec3(1.0) - color);
         }
       }
     #endif
