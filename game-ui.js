@@ -28,6 +28,7 @@ import {
   trackAboutClick,
   trackAppStoreClick,
   trackFlightStart,
+  trackLoadingDone,
 } from './analytics.js';
 import {scene} from './scene.js';
 import {renderFrame} from './outline-pass.js';
@@ -914,6 +915,7 @@ if (overlay && renderer) {
       if (state.startupReadyMs === null) {
         state.startupReadyMs = Math.round(performance.now());
       }
+      trackLoadingDone(state.startupReadyMs);
       // Wait a tiny bit so the progress bar visually reaches 100%
       setTimeout(() => {
         if (state.vrOnlyFlow && !ChillFlightLogic.START_NOW) {

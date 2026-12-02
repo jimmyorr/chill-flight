@@ -47,6 +47,7 @@ import {
   visit,
 } from './jobs-logic.js';
 import {t} from './i18n.js';
+import {trackJob} from './analytics.js';
 
 const PROGRESS_KEY = 'chill_flight_jobs';
 // Where the coffee run, before there were people, kept its progress
@@ -216,6 +217,7 @@ function setProgress(next) {
 // this just before clearing it). Clearing a detour doesn't.
 export function cancelJob() {
   if (!onJobWaypoint()) return;
+  trackJob('dropped', progress.job);
   setProgress(cancel(progress));
   Achievements.toast({
     emoji: '📦',
@@ -270,6 +272,7 @@ function landedAt(a) {
     const {offer, person} = result;
     openDialog(person, result.dialog, (yes) => {
       const reply = yes ? accept(progress, offer) : decline(progress, offer);
+      trackJob(yes ? 'accepted' : 'declined', offer);
       setProgress(reply.progress);
       if (yes) pointToDestination();
       openDialog(person, reply.dialog);
@@ -280,10 +283,12 @@ function landedAt(a) {
     return;
   }
   if (result.progress === progress) return;
-  const wasOnJob = Boolean(progress.job);
+  const oldJob = progress.job;
+  const wasOnJob = Boolean(oldJob);
   const jobWaypoint = onJobWaypoint();
   setProgress(result.progress);
   if (wasOnJob && !result.progress.job) {
+    trackJob('done', oldJob);
     notificationHaptic('SUCCESS');
   }
   if (destination(progress)) pointToDestination();

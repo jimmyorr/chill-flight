@@ -37,7 +37,7 @@ import {drawFinds} from './discoveries.js';
 import {drawCharting, isCharted} from './charting.js';
 import {PEOPLE} from './people.js';
 import {friendsOnMap, inGameMode} from './multiplayer.js';
-import {trackScreen} from './analytics.js';
+import {trackScreen, trackWarp} from './analytics.js';
 import {IMPERIAL, joinList, t} from './i18n.js';
 import {uiImpactHaptic} from './haptics.js';
 
@@ -1362,6 +1362,7 @@ import {uiImpactHaptic} from './haptics.js';
 
   function warpTo(place) {
     uiImpactHaptic('MEDIUM');
+    trackWarp(place.name);
     const from = planeGroup.position;
     // A buggy parks close by instead (buggyArrivalAt)
     if (activePlaneType === 'buggy') {

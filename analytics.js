@@ -83,7 +83,9 @@ function scheduleMilestones() {
       if (flightSessionActive) {
         trackEvent('flight_milestone', {
           milestone: label,
-          duration_sec: sec,
+          // Not duration_sec: GA sums that across events for "Flight
+          // seconds", which should count flight_end's only
+          milestone_sec: sec,
         });
       }
     }, sec * 1000);
@@ -290,6 +292,114 @@ export function trackShare(method, contentType = 'multiplayer_invite') {
   });
 }
 
+// --- Before the first flight ---
+// Whether the loading screen finished (START showing), and when
+let loadingDoneAt = null;
+let leftBeforeStartSent = false;
+
+/**
+ * The loading screen finished: START is showing (or the flight starts now).
+ */
+export function trackLoadingDone(loadMs) {
+  if (loadingDoneAt !== null) return;
+  loadingDoneAt = performance.now();
+  trackEvent('loading_done', {
+    load_sec: Math.round(loadMs / 100) / 10,
+    graphics_preset: state.graphicsPreset || 'auto',
+    app_version: appVersion(),
+  });
+}
+
+// The page closed (or the app went to the background) before any flight:
+// still loading, or sitting on the START screen
+function trackLeftBeforeStart() {
+  if (flightStarted || leftBeforeStartSent) return;
+  leftBeforeStartSent = true;
+  trackEvent('left_before_start', {
+    stage: loadingDoneAt === null ? 'loading' : 'start_screen',
+    wait_sec: Math.round(performance.now() / 1000),
+    app_version: appVersion(),
+    transport_type: 'beacon',
+  });
+}
+
+// --- Jobs, warps and settings ---
+/**
+ * A job offer answered, finished or dropped (jobs.js).
+ */
+export function trackJob(action, job = {}) {
+  trackEvent(`job_${action}`, {
+    job_id: job.id || 'unknown',
+    person: job.person || 'unknown',
+  });
+}
+
+/**
+ * A warp from the map (minimap.js): to a named place, or a dropped pin.
+ */
+export function trackWarp(placeName) {
+  trackEvent('map_warp', {
+    warp_to: placeName || 'pin',
+    vehicle: state.planeType || 'biplane',
+  });
+}
+
+// Settings picked in the pause menu, the splash settings or the language
+// picker: segmented buttons by their data attribute, switches by id
+const SETTING_BUTTONS = {
+  'data-appearance': 'appearance',
+  'data-preset': 'graphics_preset',
+  'data-art-style': 'art_style',
+  'data-scheme': 'control_scheme',
+  'data-sensitivity': 'sensitivity',
+  'data-lang': 'language',
+};
+const SETTING_SWITCHES = {
+  'music-toggle-input': 'music',
+  'sfx-toggle-input': 'sfx',
+  'zen-toggle-input': 'zen',
+  'invert-y-input': 'invert_y',
+  'disable-mouse-input': 'disable_mouse',
+  'haptics-input': 'haptics',
+  'hints-off-input': 'hints_off',
+  'music-mode-select': 'music_mode',
+};
+
+function trackSetting(setting, value) {
+  trackEvent('settings_change', {setting, setting_value: String(value)});
+}
+
+if (typeof document !== 'undefined') {
+  // Capture, so the button's own handler hasn't marked it active yet
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target) return;
+      for (const [attr, setting] of Object.entries(SETTING_BUTTONS)) {
+        const btn = target.closest(`[${attr}]`);
+        if (!btn) continue;
+        const already =
+          btn.classList.contains('active') ||
+          btn.getAttribute('aria-checked') === 'true' ||
+          btn.getAttribute('aria-pressed') === 'true';
+        if (!already) trackSetting(setting, btn.getAttribute(attr));
+        return;
+      }
+    },
+    true
+  );
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    const setting = el && SETTING_SWITCHES[el.id];
+    if (!setting) return;
+    trackSetting(
+      setting,
+      el.type === 'checkbox' ? (el.checked ? 'on' : 'off') : el.value
+    );
+  });
+}
+
 // A flight that ended because the app was backgrounded (or the page hidden
 // into the back/forward cache) starts again when the player comes back
 function resumeFlight() {
@@ -298,6 +408,7 @@ function resumeFlight() {
 
 // Hooks for native backgrounding from native-adapter.js
 hooks.onBackground = () => {
+  trackLeftBeforeStart();
   trackFlightEnd('backgrounded');
 };
 hooks.onForeground = resumeFlight;
@@ -305,6 +416,7 @@ hooks.onForeground = resumeFlight;
 // Global lifecycle listeners for session end on web
 if (typeof window !== 'undefined') {
   const handleUnload = () => {
+    trackLeftBeforeStart();
     trackFlightEnd('pagehide');
   };
   window.addEventListener('pagehide', handleUnload);
