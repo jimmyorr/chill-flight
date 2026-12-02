@@ -1235,4 +1235,23 @@ export default {
     'Il y a un pavillon quelque part sur les sommets {dir} d’ici. On voit ses drapeaux de loin.',
   'You found the pavilion! Did you ring the bell for me?':
     'Tu as trouvé le pavillon ! Est-ce que tu as sonné la cloche pour moi ?',
+  'Did you hear?': 'Tu es au courant ?',
+  'Oh, by the way.': 'Ah, au fait.',
+  'Before you go, listen to this.': 'Avant que tu partes, écoute ça.',
+  'Guess what I heard.': "Devine ce que j'ai entendu.",
+  'Want to hear something strange?': 'Tu veux entendre un truc bizarre ?',
+  "Here's one for you.": "J'en ai une pour toi.",
+  'Oh! I almost forgot.': "Oh ! J'allais oublier.",
+  'You like exploring, right?': 'Tu aimes explorer, non ?',
+  "{partner} heard something you'll like.":
+    '{partner} a entendu un truc qui va te plaire.',
+  '{partner} asked me to pass this on.': "{partner} m'a demandé de te le dire.",
+  '{partner} keeps talking about this one.':
+    "{partner} n'arrête pas d'en parler.",
+  "This one's from {partner}.": 'Celle-là vient de {partner}.',
+  '{partner} called me about this earlier.':
+    "{partner} m'a appelé à ce sujet tout à l'heure.",
+  'Hey bud, did you hear?': 'Hé, mon pote, tu es au courant ?',
+  'Oh, buddy, one more thing.': 'Oh, mon pote, encore un truc.',
+  'Psst. Buddy. Listen to this.': 'Psst. Mon pote. Écoute ça.',
 };

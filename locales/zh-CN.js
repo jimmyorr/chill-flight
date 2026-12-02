@@ -1175,4 +1175,21 @@ export default {
     '{dir}的山峰上有一座山顶凉亭，远远就能看见它的旗帜。',
   'You found the pavilion! Did you ring the bell for me?':
     '你找到凉亭了！有帮我敲一下钟吗？',
+  'Did you hear?': '你听说了吗？',
+  'Oh, by the way.': '哦，对了。',
+  'Before you go, listen to this.': '走之前，听我说件事。',
+  'Guess what I heard.': '猜猜我听说了什么。',
+  'Want to hear something strange?': '想听件怪事吗？',
+  "Here's one for you.": '有个消息给你。',
+  'Oh! I almost forgot.': '哦！差点忘了。',
+  'You like exploring, right?': '你喜欢探险，对吧？',
+  "{partner} heard something you'll like.": '{partner}听到一件你会喜欢的事。',
+  '{partner} asked me to pass this on.': '{partner}让我转告你。',
+  '{partner} keeps talking about this one.': '{partner}一直在说这件事。',
+  "This one's from {partner}.": '这是{partner}告诉我的。',
+  '{partner} called me about this earlier.':
+    '{partner}刚才为这事给我打了电话。',
+  'Hey bud, did you hear?': '嘿，伙计，你听说了吗？',
+  'Oh, buddy, one more thing.': '哦，伙计，还有一件事。',
+  'Psst. Buddy. Listen to this.': '嘘。伙计。听我说。',
 };

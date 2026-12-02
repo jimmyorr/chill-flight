@@ -1231,4 +1231,23 @@ export default {
     'Десь на вершинах {dir} звідси є гірська альтанка. Її прапорці видно здалеку.',
   'You found the pavilion! Did you ring the bell for me?':
     'Ти знайшов альтанку! Подзвонив у дзвін за мене?',
+  'Did you hear?': 'Чув новину?',
+  'Oh, by the way.': 'До речі.',
+  'Before you go, listen to this.': 'Перш ніж полетиш, послухай.',
+  'Guess what I heard.': 'Вгадай, що я чув.',
+  'Want to hear something strange?': 'Хочеш почути щось дивне?',
+  "Here's one for you.": 'Ось тобі одна історія.',
+  'Oh! I almost forgot.': 'Ой! Мало не забув.',
+  'You like exploring, right?': 'Ти ж любиш досліджувати?',
+  "{partner} heard something you'll like.":
+    '{partner} чує всяке. Тобі сподобається.',
+  '{partner} asked me to pass this on.':
+    '{partner} просить тобі це переказати.',
+  '{partner} keeps talking about this one.':
+    '{partner} весь час про це говорить.',
+  "This one's from {partner}.": 'Про це мені розповідає {partner}.',
+  '{partner} called me about this earlier.': '{partner} дзвонить мені про це.',
+  'Hey bud, did you hear?': 'Гей, друже, чув новину?',
+  'Oh, buddy, one more thing.': 'Ой, друже, ще одне.',
+  'Psst. Buddy. Listen to this.': 'Псс. Друже. Послухай.',
 };

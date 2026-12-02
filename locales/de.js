@@ -1242,4 +1242,23 @@ export default {
     'Irgendwo oben in den Gipfeln {dir} von hier steht ein Pavillon. Seine Fahnen sieht man schon von weitem.',
   'You found the pavilion! Did you ring the bell for me?':
     'Du hast den Pavillon gefunden! Hast du die Glocke für mich geläutet?',
+  'Did you hear?': 'Schon gehört?',
+  'Oh, by the way.': 'Ach, übrigens.',
+  'Before you go, listen to this.': 'Bevor du gehst, hör dir das an.',
+  'Guess what I heard.': 'Rate mal, was ich gehört hab.',
+  'Want to hear something strange?': 'Willst du was Seltsames hören?',
+  "Here's one for you.": 'Hier ist was für dich.',
+  'Oh! I almost forgot.': "Oh! Fast hätte ich's vergessen.",
+  'You like exploring, right?': 'Du erkundest doch gern, oder?',
+  "{partner} heard something you'll like.":
+    '{partner} hat etwas gehört, das dir gefallen wird.',
+  '{partner} asked me to pass this on.':
+    '{partner} hat mich gebeten, dir das auszurichten.',
+  '{partner} keeps talking about this one.': '{partner} redet ständig davon.',
+  "This one's from {partner}.": 'Das hier hab ich von {partner}.',
+  '{partner} called me about this earlier.':
+    '{partner} hat mich vorhin deswegen angerufen.',
+  'Hey bud, did you hear?': 'Hey Kumpel, schon gehört?',
+  'Oh, buddy, one more thing.': 'Ach, Kumpel, noch was.',
+  'Psst. Buddy. Listen to this.': 'Psst. Kumpel. Hör dir das an.',
 };

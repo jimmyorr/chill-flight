@@ -1199,4 +1199,23 @@ export default {
     '여기서 {dir}쪽 봉우리 어딘가에 정상 정자가 있어. 멀리서도 깃발이 보인대.',
   'You found the pavilion! Did you ring the bell for me?':
     '정자를 찾았구나! 내 몫으로 종도 울렸어?',
+  'Did you hear?': '그거 들었어?',
+  'Oh, by the way.': '아, 그런데 말이야.',
+  'Before you go, listen to this.': '가기 전에 이것 좀 들어 봐.',
+  'Guess what I heard.': '내가 뭘 들었게?',
+  'Want to hear something strange?': '이상한 얘기 하나 들어 볼래?',
+  "Here's one for you.": '너한테 딱 맞는 얘기가 있어.',
+  'Oh! I almost forgot.': '아! 깜빡할 뻔했네.',
+  'You like exploring, right?': '탐험 좋아하지?',
+  "{partner} heard something you'll like.":
+    '{partner}이(가) 네가 좋아할 만한 얘기를 들었대.',
+  '{partner} asked me to pass this on.': '{partner}이(가) 이거 전해 달래.',
+  '{partner} keeps talking about this one.':
+    '{partner}이(가) 계속 이 얘기만 해.',
+  "This one's from {partner}.": '이건 {partner}한테 들은 얘기야.',
+  '{partner} called me about this earlier.':
+    '아까 {partner}한테서 이 일로 전화가 왔어.',
+  'Hey bud, did you hear?': '이봐 친구, 그거 들었어?',
+  'Oh, buddy, one more thing.': '아, 친구, 하나 더.',
+  'Psst. Buddy. Listen to this.': '쉿. 친구. 이것 좀 들어 봐.',
 };

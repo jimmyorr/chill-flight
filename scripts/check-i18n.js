@@ -165,6 +165,11 @@ for (const k of FIND_KINDS) {
   lines(k.rumours).forEach((l) => add(l, 'finds.js'));
   lines(k.reactions).forEach((l) => add(l, 'finds.js'));
 }
+const {RUMOUR_SEGUES} = await import(path.join(rootDir, 'finds.js'));
+lines([RUMOUR_SEGUES.plain, RUMOUR_SEGUES.partner]).forEach((l) =>
+  add(l, 'finds.js')
+);
+for (const p of PEOPLE) lines(p.segues).forEach((l) => add(l, 'people.js'));
 const {RUMOUR_TIP} = await import(path.join(rootDir, 'finds-logic.js'));
 add(RUMOUR_TIP, 'finds-logic.js');
 // achievements.js and landmarks.js need a browser; their tables are read

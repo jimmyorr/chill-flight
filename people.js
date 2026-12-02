@@ -14,6 +14,10 @@
 //   jobs      What they ask you to do (below). Someone with no jobs (an
 //             empty list, and no accept or decline) just says their intro
 //             or hello whenever you land there.
+//   partner   Optional: their other half's name. Rumours of finds sometimes
+//             start by naming them (RUMOUR_SEGUES in finds.js).
+//   segues    Optional: their own ways to start a rumour, in place of
+//             RUMOUR_SEGUES.plain.
 //
 // Each job:
 //   id        A short name, unique for this person (saved with progress).
@@ -47,6 +51,12 @@ export const PEOPLE = [
   {
     name: 'Ray',
     airport: 'Meadow Field',
+    partner: 'Bonnie',
+    segues: [
+      'Hey bud, did you hear?',
+      'Oh, buddy, one more thing.',
+      'Psst. Buddy. Listen to this.',
+    ],
     intro: [
       "Hey buddy, it's Ray! If my hands are shaking, it's just excitement. And four espressos.",
       'I roast, you fly.',
@@ -150,6 +160,7 @@ export const PEOPLE = [
   {
     name: 'Doug',
     airport: 'Mesa Field',
+    partner: 'Esther',
     intro: [
       "Hey, I'm Doug! Best cheese fries in the desert, right here at Mesa.",
     ],
@@ -244,6 +255,7 @@ export const PEOPLE = [
   {
     name: 'Bonnie',
     airport: 'Dune Field',
+    partner: 'Ray',
     intro: [
       "Hi there, I'm Bonnie! Welcome to Dune Field.",
       'Out here under the desert stars, the moonwater practically charges itself.',
@@ -347,6 +359,7 @@ export const PEOPLE = [
   {
     name: 'Esther',
     airport: 'Pinewood Field',
+    partner: 'Doug',
     intro: [
       "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.",
     ],
@@ -446,6 +459,7 @@ export const PEOPLE = [
   {
     name: 'Tim',
     airport: 'Lagoon Field',
+    partner: 'Marielle',
     intro: [
       "Hey, I'm Tim! Welcome to Lagoon Field.",
       "If I'm not working, I'm out on the green.",
@@ -567,6 +581,7 @@ export const PEOPLE = [
   {
     name: 'Marielle',
     airport: 'Coral Field',
+    partner: 'Tim',
     intro: [
       "Hi, I'm Marielle! Welcome to Coral Field. I read, I drink tea, and I usually do both at once.",
       'I always have a pot of tea on, if you want a cup.',
@@ -700,6 +715,7 @@ export const PEOPLE = [
   {
     name: 'Erin',
     airport: 'Sagebrush Field',
+    partner: 'Lauren',
     intro: [
       "Hi, I'm Erin! Welcome to Sagebrush Field. I play tennis and I knit, so my hands are always holding something pointy or something bouncy.",
     ],
@@ -806,6 +822,7 @@ export const PEOPLE = [
   {
     name: 'Lauren',
     airport: 'Frost Field',
+    partner: 'Erin',
     intro: [
       "Hi, I'm Lauren! Welcome to Frost Field. I knit, I volley, and I talk to my yarn. It listens better than people.",
     ],
@@ -907,6 +924,7 @@ export const PEOPLE = [
     airport: 'Basalt Field',
     intro: [['meow...'], ['purr...']],
     hello: [['meow...'], ['purr...']],
+    segues: ['meow...', 'purr...'],
     jobs: [],
   },
 ];

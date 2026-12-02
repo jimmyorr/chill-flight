@@ -32,6 +32,32 @@
 // `rumours: {'hermit-cabin': [...]}` and `reactions: {...}` on the person.
 // Every line also needs a translation in each table in locales/.
 
+// How a rumour starts: one of these goes in front of its first line, never
+// the same one twice in a row. `partner` lines name the teller's partner
+// in people.js ({partner}), picked PARTNER_SHARE of the time when they have
+// one; the rest are anyone's. A person's own `segues` in people.js replace
+// `plain` for them. Don't say "told me" here: many rumours already do.
+export const RUMOUR_SEGUES = {
+  plain: [
+    'Did you hear?',
+    'Oh, by the way.',
+    'Before you go, listen to this.',
+    'Guess what I heard.',
+    'Want to hear something strange?',
+    "Here's one for you.",
+    'Oh! I almost forgot.',
+    'You like exploring, right?',
+  ],
+  partner: [
+    "{partner} heard something you'll like.",
+    '{partner} asked me to pass this on.',
+    '{partner} keeps talking about this one.',
+    "This one's from {partner}.",
+    '{partner} called me about this earlier.',
+  ],
+  PARTNER_SHARE: 0.4,
+};
+
 export const FIND_KINDS = [
   {
     id: 'seaplane-wreck',

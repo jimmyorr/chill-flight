@@ -1241,4 +1241,24 @@ export default {
     'Ada paviliun puncak di suatu tempat di pegunungan {dir} dari sini. Benderanya terlihat dari jauh.',
   'You found the pavilion! Did you ring the bell for me?':
     'Kamu menemukan paviliunnya! Apakah kamu membunyikan loncengnya untukku?',
+  'Did you hear?': 'Sudah dengar?',
+  'Oh, by the way.': 'Oh, omong-omong.',
+  'Before you go, listen to this.': 'Sebelum kamu pergi, dengar ini.',
+  'Guess what I heard.': 'Tebak apa yang kudengar.',
+  'Want to hear something strange?': 'Mau dengar sesuatu yang aneh?',
+  "Here's one for you.": 'Ada satu untukmu.',
+  'Oh! I almost forgot.': 'Oh! Hampir lupa.',
+  'You like exploring, right?': 'Kamu suka menjelajah, kan?',
+  "{partner} heard something you'll like.":
+    '{partner} dengar sesuatu yang bakal kamu suka.',
+  '{partner} asked me to pass this on.':
+    '{partner} minta aku menyampaikan ini.',
+  '{partner} keeps talking about this one.':
+    '{partner} terus membicarakan yang satu ini.',
+  "This one's from {partner}.": 'Yang ini dari {partner}.',
+  '{partner} called me about this earlier.':
+    '{partner} tadi meneleponku soal ini.',
+  'Hey bud, did you hear?': 'Hei kawan, sudah dengar?',
+  'Oh, buddy, one more thing.': 'Oh, kawan, satu lagi.',
+  'Psst. Buddy. Listen to this.': 'Psst. Kawan. Dengar ini.',
 };

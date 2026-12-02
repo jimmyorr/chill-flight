@@ -1235,4 +1235,22 @@ export default {
     'C’è un padiglione di vetta da qualche parte sulle cime {dir} di qui. Le sue bandiere si vedono da lontano.',
   'You found the pavilion! Did you ring the bell for me?':
     'Hai trovato il padiglione! Hai suonato la campana per me?',
+  'Did you hear?': 'Hai sentito?',
+  'Oh, by the way.': 'Ah, a proposito.',
+  'Before you go, listen to this.': 'Prima che tu vada, ascolta questa.',
+  'Guess what I heard.': 'Indovina cosa ho sentito.',
+  'Want to hear something strange?': 'Vuoi sentire una cosa strana?',
+  "Here's one for you.": 'Eccone una per te.',
+  'Oh! I almost forgot.': 'Oh! Stavo quasi per dimenticare.',
+  'You like exploring, right?': 'Ti piace esplorare, vero?',
+  "{partner} heard something you'll like.":
+    '{partner} ha sentito una cosa che ti piacerà.',
+  '{partner} asked me to pass this on.': '{partner} mi ha chiesto di dirtelo.',
+  '{partner} keeps talking about this one.': '{partner} non fa che parlarne.',
+  "This one's from {partner}.": "Questa me l'ha detta {partner}.",
+  '{partner} called me about this earlier.':
+    '{partner} mi ha chiamato per questo poco fa.',
+  'Hey bud, did you hear?': 'Ehi amico, hai sentito?',
+  'Oh, buddy, one more thing.': "Ah, amico, un'ultima cosa.",
+  'Psst. Buddy. Listen to this.': 'Psst. Amico. Ascolta questa.',
 };

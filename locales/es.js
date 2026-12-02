@@ -1234,4 +1234,24 @@ export default {
     'Hay un pabellón en lo alto de los picos {dir} de aquí. Sus banderas se ven desde lejos.',
   'You found the pavilion! Did you ring the bell for me?':
     '¡Encontraste el pabellón! ¿Tocaste la campana por mí?',
+  'Did you hear?': '¿Te enteraste?',
+  'Oh, by the way.': 'Ah, por cierto.',
+  'Before you go, listen to this.': 'Antes de que te vayas, escucha esto.',
+  'Guess what I heard.': 'Adivina lo que oí.',
+  'Want to hear something strange?': '¿Quieres oír algo raro?',
+  "Here's one for you.": 'Tengo una para ti.',
+  'Oh! I almost forgot.': '¡Ah! Casi se me olvida.',
+  'You like exploring, right?': 'Te gusta explorar, ¿verdad?',
+  "{partner} heard something you'll like.":
+    '{partner} oyó algo que te va a gustar.',
+  '{partner} asked me to pass this on.':
+    '{partner} me pidió que te contara esto.',
+  '{partner} keeps talking about this one.':
+    '{partner} no para de hablar de esto.',
+  "This one's from {partner}.": 'Esta me la contó {partner}.',
+  '{partner} called me about this earlier.':
+    '{partner} me llamó por esto hace un rato.',
+  'Hey bud, did you hear?': 'Oye, colega, ¿te enteraste?',
+  'Oh, buddy, one more thing.': 'Ah, colega, una cosa más.',
+  'Psst. Buddy. Listen to this.': 'Psst. Colega. Escucha esto.',
 };

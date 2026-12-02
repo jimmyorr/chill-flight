@@ -12,7 +12,7 @@
 // the finds: clearingsNear) and scripts/test-finds.js can run it.
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex} from './noise.js';
-import {FIND_KINDS} from './finds.js';
+import {FIND_KINDS, RUMOUR_SEGUES} from './finds.js';
 
 // Finds and rumours are on unless ?explore=0 turns them off. The charted
 // map (land hidden under cloud till you've flown over it, charting.js) is
@@ -263,9 +263,18 @@ export function outsideClearings(clearings, x, z) {
 // --- THE LOGBOOK ---
 // {seed, found: [site indices found today], kinds: {kind id: how many
 // ever}, rumour: null or {site, person, airport, x, z, r}, tipped: whether
-// you've had the rumour tip, told: rumours seen through}
+// you've had the rumour tip, told: rumours seen through, segue: how the
+// last rumour started (English), so the next starts another way}
 export function newLog(seed) {
-  return {seed, found: [], kinds: {}, rumour: null, tipped: false, told: 0};
+  return {
+    seed,
+    found: [],
+    kinds: {},
+    rumour: null,
+    tipped: false,
+    told: 0,
+    segue: null,
+  };
 }
 
 const isCounts = (o) =>
@@ -282,6 +291,7 @@ export function validLog(saved, seed, sites) {
     kinds: {...saved.kinds},
     tipped: !!saved.tipped,
     told: Number.isFinite(saved.told) ? saved.told : 0,
+    segue: typeof saved.segue === 'string' ? saved.segue : null,
   };
   if (saved.seed !== seed) return base;
   const found = Array.isArray(saved.found)
@@ -368,6 +378,31 @@ const lines = (field, rng) =>
   !field?.length ? [] : Array.isArray(field[0]) ? pick(field, rng) : field;
 
 /**
+ * How `person` starts a rumour ({text, words: {partner}}, English): their
+ * partner's name some of the time, never `last` (the previous one) when
+ * there's another to say. null when they have nothing to say.
+ */
+export function segueFor(
+  person,
+  last,
+  rng = Math.random,
+  segues = RUMOUR_SEGUES
+) {
+  const plain = person.segues || segues.plain || [];
+  const partner = person.partner ? segues.partner || [] : [];
+  const fresh = (list) => {
+    const other = list.filter((l) => l !== last);
+    return other.length ? other : list;
+  };
+  const usePartner =
+    partner.length && (!plain.length || rng() < segues.PARTNER_SHARE);
+  const list = fresh(usePartner ? partner : plain);
+  if (!list.length) return null;
+  const text = pick(list, rng);
+  return {text, words: usePartner ? {partner: person.partner} : {}};
+}
+
+/**
  * What `person` (from people.js) at `airport` (its name, x and z) says
  * about finds when you land: the reaction when the rumour they passed on
  * has been found, else a new rumour if there's none on and a find near
@@ -406,12 +441,16 @@ export function talk(
   const dir = directionOf(x - airport.x, z - airport.z);
   const said = person.rumours?.[s.kind] || kind?.rumours;
   const out = lines(said, rng).map((text) => ({text, words: {dir}}));
+  const segue = out.length ? segueFor(person, log.segue, rng) : null;
   return {
+    // Goes in front of the first line (the caller joins them)
+    segue,
     // The first rumour ever: show RUMOUR_TIP (a toast, not a line)
     tip: !log.tipped,
     log: {
       ...log,
       tipped: true,
+      segue: segue?.text ?? log.segue,
       rumour: {
         site: s.i,
         person: person.name,
@@ -428,7 +467,7 @@ export function talk(
 // Problems with finds.js (and people's own lines in people.js), for
 // scripts/test-finds.js: [] when it's all good. models: the builders
 // find-models.js has.
-export function checkFinds(kinds, models, people = []) {
+export function checkFinds(kinds, models, people = [], segues = RUMOUR_SEGUES) {
   const problems = [];
   const ids = new Set();
   const lineSets = (field) =>
@@ -482,6 +521,16 @@ export function checkFinds(kinds, models, people = []) {
         checkLines(`${p.name}'s ${field} for ${id}`, field, said, allowed);
       }
     }
+    if (p.segues) checkLines(`${p.name}'s segues`, 'segues', p.segues, []);
+    if (p.partner) {
+      const other = people.find((q) => q.name === p.partner);
+      if (!other) problems.push(`${p.name}: unknown partner ${p.partner}`);
+      else if (other.partner !== p.name) {
+        problems.push(`${p.name}: ${p.partner}'s partner isn't ${p.name}`);
+      }
+    }
   }
+  checkLines('segues', 'plain', segues.plain, []);
+  checkLines('segues', 'partner', segues.partner, ['partner']);
   return problems;
 }

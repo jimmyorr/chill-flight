@@ -1215,4 +1215,22 @@ export default {
     'ここから{dir}の峰のどこかに山頂のあずまやがあるよ。旗が遠くからでも見えるんだ。',
   'You found the pavilion! Did you ring the bell for me?':
     'あずまやを見つけたんだね！私の分も鐘を鳴らしてくれた？',
+  'Did you hear?': '聞いた？',
+  'Oh, by the way.': 'あ、そうそう。',
+  'Before you go, listen to this.': '行く前に、これ聞いて。',
+  'Guess what I heard.': '何を聞いたと思う？',
+  'Want to hear something strange?': '不思議な話、聞きたい？',
+  "Here's one for you.": 'とっておきの話があるよ。',
+  'Oh! I almost forgot.': 'あっ！忘れるところだった。',
+  'You like exploring, right?': '探検、好きだよね？',
+  "{partner} heard something you'll like.": '{partner}がいい話を聞いてきたよ。',
+  '{partner} asked me to pass this on.': '{partner}に伝えてって頼まれたんだ。',
+  '{partner} keeps talking about this one.':
+    '{partner}がずっとこの話をしてるの。',
+  "This one's from {partner}.": 'これは{partner}から聞いた話。',
+  '{partner} called me about this earlier.':
+    'さっき{partner}から電話があってね。',
+  'Hey bud, did you hear?': 'よう相棒、聞いたか？',
+  'Oh, buddy, one more thing.': 'あ、相棒、もうひとつ。',
+  'Psst. Buddy. Listen to this.': 'おい、相棒。これ聞いてくれ。',
 };

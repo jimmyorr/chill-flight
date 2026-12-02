@@ -35,6 +35,7 @@ import {
   placeFinds,
   rangeOf,
   rumourFound,
+  segueFor,
   spotted,
   talk,
   validLog,
@@ -276,6 +277,39 @@ check(
   'a rumour that cannot be found nearby is not told',
   talk(newLog(SEEDS[0]), [], ray, home, rng).lines.length === 0
 );
+
+// --- Segues ---
+const bonnie = PEOPLE.find((p) => p.name === 'Bonnie');
+check(
+  'a rumour starts with a segue, remembered for next time',
+  !!again.segue && again.log.segue === again.segue.text
+);
+{
+  const segRng = ChillFlightLogic.mulberry32(7);
+  let last = null;
+  let repeats = 0;
+  let partnered = 0;
+  for (let i = 0; i < 200; i++) {
+    const sg = segueFor(bonnie, last, segRng);
+    if (sg.text === last) repeats++;
+    if (sg.words.partner) partnered++;
+    last = sg.text;
+  }
+  check('never the same segue twice in a row', repeats === 0);
+  check(
+    'partners are named some of the time',
+    partnered > 40 && partnered < 120,
+    `${partnered} of 200`
+  );
+  check(
+    'no partner, no partner segues',
+    !segueFor({name: 'X'}, null, segRng).words.partner
+  );
+  check(
+    "a person's own segues win",
+    ray.segues.includes(segueFor({...ray, partner: null}, null, segRng).text)
+  );
+}
 
 // --- Clearings ---
 const cleared = clearingsNear(sites, s0.x + 500, s0.z, 750);

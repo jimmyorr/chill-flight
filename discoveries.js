@@ -21,7 +21,7 @@ import {playChime} from './sfx-events.js';
 import {notificationHaptic} from './haptics.js';
 import {propPuffs} from './particles.js';
 import {hooks} from './hooks.js';
-import {t} from './i18n.js';
+import {t, NO_SPACES} from './i18n.js';
 import {FIND_KINDS} from './finds.js';
 import {buildFindModel} from './find-models.js';
 import {fill} from './jobs-logic.js';
@@ -308,12 +308,18 @@ export function talkAbout(person, field) {
   setLog(said.log);
   if (said.tip) tipDue = true;
   if (said.lines.length) log.info(`[Finds] ${person.name} talked about finds`);
-  return said.lines.map(({text, words}) =>
+  const say = ({text, words}) =>
     fill(t(text), {
       ...(words.dir ? {dir: t(words.dir)} : {}),
+      ...(words.partner ? {partner: t(words.partner)} : {}),
       name: t(person.name),
-    })
-  );
+    });
+  const out = said.lines.map(say);
+  // "Did you hear? A fisherman told me..." in one box
+  if (said.segue && out.length) {
+    out[0] = say(said.segue) + (NO_SPACES ? '' : ' ') + out[0];
+  }
+  return out;
 }
 
 // --- ON THE MAP ---

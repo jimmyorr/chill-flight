@@ -1236,4 +1236,22 @@ export default {
     'Buranın {dir} zirvelerinde bir yerde bir zirve köşkü var. Bayrakları uzaktan görünüyor.',
   'You found the pavilion! Did you ring the bell for me?':
     'Köşkü buldun! Benim için çanı çaldın mı?',
+  'Did you hear?': 'Duydun mu?',
+  'Oh, by the way.': 'Ha, bu arada.',
+  'Before you go, listen to this.': 'Gitmeden önce şunu dinle.',
+  'Guess what I heard.': 'Bil bakalım ne duydum.',
+  'Want to hear something strange?': 'Tuhaf bir şey duymak ister misin?',
+  "Here's one for you.": 'Sana bir tane var.',
+  'Oh! I almost forgot.': 'Ah! Az kalsın unutuyordum.',
+  'You like exploring, right?': 'Keşfetmeyi seversin, değil mi?',
+  "{partner} heard something you'll like.":
+    '{partner} hoşuna gidecek bir şey duymuş.',
+  '{partner} asked me to pass this on.': '{partner} bunu sana iletmemi istedi.',
+  '{partner} keeps talking about this one.': '{partner} hep bundan bahsediyor.',
+  "This one's from {partner}.": 'Bunu {partner} anlattı.',
+  '{partner} called me about this earlier.':
+    '{partner} az önce bunun için aradı.',
+  'Hey bud, did you hear?': 'Hey dostum, duydun mu?',
+  'Oh, buddy, one more thing.': 'Ha, dostum, bir şey daha.',
+  'Psst. Buddy. Listen to this.': 'Pst. Dostum. Şunu dinle.',
 };
