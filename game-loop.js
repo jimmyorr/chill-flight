@@ -383,7 +383,8 @@ function performFrame(timestamp) {
       pinch,
       state.cameraMode === 'birds-eye'
         ? state.airplaneModel?.birdsEyeZoomMin
-        : 0
+        : 0,
+      state.cameraMode === 'follow' ? state.chaseDist : 1
     );
   }
   if (state.currentControlScheme !== 'gyro') {

@@ -8601,11 +8601,14 @@ export const ChillFlightLogic = {};
   const BIRDS_EYE_HEIGHT = 400;
   // A camera's zoom after a pinch that spread the fingers by `spread` (the
   // fingers' distance apart now over before: above 1 zooms in, closer),
-  // stopping at `min` where the vehicle sets one further out
-  function zoomCamera(mode, zoom, spread, min = 0) {
+  // stopping at `min` where the vehicle sets one further out. Where the
+  // camera starts `scale` times further back than its usual distance (the
+  // chase camera behind a plane on a phone, chaseDist), it can still zoom
+  // in as close as before: the range's min is of the usual distance
+  function zoomCamera(mode, zoom, spread, min = 0, scale = 1) {
     const range = CAMERA_ZOOM[mode];
     if (!range || !(spread > 0)) return zoom;
-    const lo = Math.max(range.min, min);
+    const lo = Math.max(range.min / (scale > 0 ? scale : 1), min);
     return Math.min(range.max, Math.max(lo, Math.max(lo, zoom) / spread));
   }
   exports.CAMERA_ZOOM = CAMERA_ZOOM;

@@ -370,6 +370,8 @@ export function updateFlightCamera(delta, nowTime) {
     const chaseDist = state.airplaneModel?.chaseFrame
       ? 1
       : (FRAME_DIST ?? (mobileCameraScale > 1.0 ? 1.6 : 1));
+    // (a pinch can still zoom in as close as before: zoomCamera)
+    state.chaseDist = chaseDist;
     const chaseFrame = state.airplaneModel?.chaseFrame;
 
     // The buggy's whole speed range widens the view and pulls the camera
