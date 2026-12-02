@@ -5,11 +5,12 @@
 // (no ffmpeg or native image libraries required).
 //
 // Usage:
-//   node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|climb|all] [--stats] [--query="..."]
-//   node scripts/sky-sheet.js out.jpg "Label 1|tod=0.74&clouds=0.3" "Label 2|..." [--stats]
+//   node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|climb|all] [--stats] [--refs=dir] [--query="..."]
+//   node scripts/sky-sheet.js out.jpg "Label 1|tod=0.74&clouds=0.3" "Label 2|..." [--stats] [--refs=dir]
 //
 // Options (CLI flags or env):
 //   --stats / STATS=1        Print & badge sky highlight clipping, saturation, and muddiness
+//   --refs=DIR / REFS=DIR    Append a Reference strip below the tiles (from DIR/<preset>/ or DIR/)
 //   --query="..." / QUERY=   Extra URL parameters merged onto every tile (e.g. style=anime)
 //   --cols=N / COLS=N        Override grid column count
 //   TILE=640x360             Per-tile CSS viewport size (default 640x360)
@@ -257,14 +258,20 @@ function parseCli(argv) {
   let stats = process.env.STATS === '1';
   let extraQuery = process.env.QUERY || '';
   let colsOverride = process.env.COLS ? Number(process.env.COLS) : null;
+  let refsDir = process.env.REFS || '';
 
-  for (const arg of argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
     if (arg === '--stats') {
       stats = true;
     } else if (arg.startsWith('--query=')) {
       extraQuery = arg.slice('--query='.length);
     } else if (arg.startsWith('--cols=')) {
       colsOverride = Number(arg.slice('--cols='.length));
+    } else if (arg.startsWith('--refs=')) {
+      refsDir = arg.slice('--refs='.length);
+    } else if (arg === '--refs' && argv[i + 1]) {
+      refsDir = argv[++i];
     } else if (arg === '--help' || arg === '-h') {
       positional.length = 0;
       break;
@@ -272,7 +279,45 @@ function parseCli(argv) {
       positional.push(arg);
     }
   }
-  return {positional, stats, extraQuery, colsOverride};
+  return {positional, stats, extraQuery, colsOverride, refsDir};
+}
+
+const REF_MIME = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+function loadRefImages(refsDir, presetName) {
+  if (!refsDir) return {sourceDir: '', items: []};
+  const baseDir = path.resolve(refsDir);
+  if (!fs.existsSync(baseDir)) {
+    console.warn(`Warning: --refs directory not found: ${refsDir}`);
+    return {sourceDir: '', items: []};
+  }
+  const presetDir = presetName ? path.join(baseDir, presetName) : null;
+  const pickDir =
+    presetDir &&
+    fs.existsSync(presetDir) &&
+    fs.statSync(presetDir).isDirectory()
+      ? presetDir
+      : baseDir;
+  const files = fs
+    .readdirSync(pickDir)
+    .filter((f) => REF_MIME[path.extname(f).toLowerCase()])
+    .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  const items = files.map((file) => {
+    const ext = path.extname(file).toLowerCase();
+    const buf = fs.readFileSync(path.join(pickDir, file));
+    return {
+      label: `ref · ${file}`,
+      dataUrl: `data:${REF_MIME[ext]};base64,${buf.toString('base64')}`,
+    };
+  });
+  const rel = path.relative(process.cwd(), pickDir);
+  const sourceDir = !rel || rel.startsWith('..') ? path.basename(pickDir) : rel;
+  return {sourceDir, items};
 }
 
 function mergeQueries(...parts) {
@@ -286,7 +331,7 @@ function mergeQueries(...parts) {
   return out.toString();
 }
 
-const {positional, stats, extraQuery, colsOverride} = parseCli(
+const {positional, stats, extraQuery, colsOverride, refsDir} = parseCli(
   process.argv.slice(2)
 );
 const presets = buildPresets();
@@ -294,8 +339,8 @@ const presets = buildPresets();
 if (positional.length === 0) {
   console.error(
     'Usage:\n' +
-      '  node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|climb|all ...] [--stats] [--query="..."]\n' +
-      '  node scripts/sky-sheet.js out.jpg "Label|query" "Label 2|query2" [--stats]'
+      '  node scripts/sky-sheet.js out.jpg [arc|moods|palettes|styles|climb|all ...] [--stats] [--refs=dir] [--query="..."]\n' +
+      '  node scripts/sky-sheet.js out.jpg "Label|query" "Label 2|query2" [--stats] [--refs=dir]'
   );
   process.exit(1);
 }
@@ -312,6 +357,7 @@ const presetNames =
 
 const jobs = presetNames
   ? presetNames.map((name) => ({
+      presetName: name,
       file:
         presetNames.length === 1
           ? outFile
@@ -323,6 +369,7 @@ const jobs = presetNames
     }))
   : [
       {
+        presetName: '',
         file: outFile,
         title: 'Custom sky sheet',
         cols:
@@ -429,11 +476,15 @@ try {
       );
     }
 
+    const refPack = loadRefImages(refsDir, job.presetName);
+
     // Composite contact sheet and optionally compute sky pixel stats on an HTML canvas
     const composePage = await browser.newPage();
     const result = await composePage.evaluate(
       async ({
         items,
+        refItems,
+        refSourceDir,
         cols,
         tileW,
         tileH,
@@ -448,8 +499,15 @@ try {
         const headerH = Math.round(34 * scale);
         const pad = Math.round(8 * scale);
         const rows = Math.ceil(items.length / cols);
+        const refHeaderH = refItems.length > 0 ? Math.round(30 * scale) : 0;
+        const refRows =
+          refItems.length > 0 ? Math.ceil(refItems.length / cols) : 0;
         const totalW = pad + cols * (pw + pad);
-        const totalH = headerH + rows * (ph + barH + pad) + pad;
+        const totalH =
+          headerH +
+          rows * (ph + barH + pad) +
+          (refRows > 0 ? refHeaderH + refRows * (ph + barH + pad) : 0) +
+          pad;
 
         const canvas = document.createElement('canvas');
         canvas.width = totalW;
@@ -597,6 +655,64 @@ try {
           }
         }
 
+        // Optional local reference strip directly beneath rendered tiles
+        if (refItems.length > 0) {
+          const refTop = headerH + rows * (ph + barH + pad);
+          ctx.fillStyle = '#f0b86c';
+          ctx.font = `600 ${Math.round(13.5 * scale)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.fillText(
+            `References · ${refSourceDir}`,
+            pad + Math.round(4 * scale),
+            refTop + Math.round(refHeaderH * 0.54)
+          );
+
+          for (let i = 0; i < refItems.length; i++) {
+            const ref = refItems[i];
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const x = pad + col * (pw + pad);
+            const y = refTop + refHeaderH + row * (ph + barH + pad);
+
+            const img = new Image();
+            await new Promise((resolve, reject) => {
+              img.onload = resolve;
+              img.onerror = reject;
+              img.src = ref.dataUrl;
+            });
+
+            // Center-crop ("cover") so arbitrary reference aspect ratios never stretch
+            const srcAspect = img.width / Math.max(1, img.height);
+            const dstAspect = pw / Math.max(1, ph);
+            let sx = 0;
+            let sy = 0;
+            let sw = img.width;
+            let sh = img.height;
+            if (srcAspect > dstAspect) {
+              sw = img.height * dstAspect;
+              sx = (img.width - sw) * 0.5;
+            } else {
+              sh = img.width / dstAspect;
+              sy = (img.height - sh) * 0.5;
+            }
+
+            ctx.fillStyle = '#241e16';
+            ctx.fillRect(x, y, pw, barH);
+            ctx.drawImage(img, sx, sy, sw, sh, x, y + barH, pw, ph);
+            ctx.strokeStyle = 'rgba(240,184,108,0.32)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, pw - 1, barH + ph - 1);
+
+            ctx.font = `500 ${Math.round(11.5 * scale)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+            ctx.fillStyle = '#f0b86c';
+            ctx.fillText(
+              ref.label,
+              x + Math.round(8 * scale),
+              y + Math.round(barH * 0.52)
+            );
+          }
+        }
+
         const mime = isPng ? 'image/png' : 'image/jpeg';
         const dataUrl = canvas.toDataURL(mime, isPng ? undefined : 0.88);
         return {
@@ -606,6 +722,8 @@ try {
       },
       {
         items: captured,
+        refItems: refPack.items,
+        refSourceDir: refPack.sourceDir,
         cols: job.cols,
         tileW,
         tileH,
@@ -622,7 +740,9 @@ try {
 
     fs.mkdirSync(path.dirname(path.resolve(job.file)), {recursive: true});
     fs.writeFileSync(job.file, Buffer.from(result.base64Out, 'base64'));
-    console.log(`Saved ${job.file} (${job.tiles.length} tiles)`);
+    console.log(
+      `Saved ${job.file} (${job.tiles.length} tiles${refPack.items.length ? ` + ${refPack.items.length} refs` : ''})`
+    );
 
     if (stats && result.statsRows.length > 0) {
       console.log(

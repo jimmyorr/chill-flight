@@ -802,16 +802,17 @@ With the dev server running, these open the game in headless Chrome with `start=
 ```bash
 node scripts/shot.js out.jpg "x=0&y=413&z=0&heading=45&pitch=-4&tod=0.61"
 node scripts/shot.js out.jpg "<view 1>" "<view 2>"   # out-1.jpg, out-2.jpg
+node scripts/shot.js strip.jpg "sunset&freecam=false&traffic=1" --strip=6 --step-ms=83
 ```
 
-Saves a screenshot of each view (the query takes the game's URL parameters; the free camera, a frozen time of day, `traffic=0` and `adaptive=0` are the defaults). Multiple views sharing the same seed, preset and art style warp in place in one tab rather than reloading the page, and compiled WebGL shaders stay cached on disk between runs. It prints any page errors and exits with an error if there were some, so it also catches shader compile errors. `SIZE=1600x900`, `SCALE=1` and `SETTLE_MS=150` set the window size, pixel density and extra wait (`CHILL_FLIGHT_CLEAN_PROFILE=1` forces a clean Chrome profile).
+Saves a screenshot of each view (the query takes the game's URL parameters; the free camera, a frozen time of day, `traffic=0` and `adaptive=0` are the defaults). Multiple views sharing the same seed, preset and art style warp in place in one tab rather than reloading the page, and compiled WebGL shaders stay cached on disk between runs. Pass `--strip[=N]` (with optional `--step-ms=83` for a `0.25x` slow-motion strip) to step the virtual clock deterministically and composite a labeled frame strip with consecutive pixel-change (`Δ%`) badges for inspecting clouds, water, birds and camera motion. It prints any page errors and exits with an error if there were some, so it also catches shader compile errors. `SIZE=1600x900`, `SCALE=1` and `SETTLE_MS=150` set the window size, pixel density and extra wait (`CHILL_FLIGHT_CLEAN_PROFILE=1` forces a clean Chrome profile).
 
 ```bash
-npm run sky:sheet -- out.jpg [arc|moods|palettes|styles|climb|all ...] [--stats] [--query="style=anime"]
-node scripts/sky-sheet.js out.jpg "Golden|tod=0.71" "Afterglow|tod=0.77" --stats
+npm run sky:sheet -- out.jpg [arc|moods|palettes|styles|climb|all ...] [--stats] [--refs=refs] [--query="style=anime"]
+node scripts/sky-sheet.js out.jpg "Golden|tod=0.71" "Afterglow|tod=0.77" --stats --refs=refs
 ```
 
-Renders a labeled contact sheet of sky, cloud and sunset states in one tab (composited on an HTML canvas, with no `ffmpeg` needed): `arc` (default, 6 sun elevations from golden hour through Belt of Venus and ember afterglow to moonlit night across 3 compass bearings), `moods` (all 5 cloud moods, storm overcast, under-base mist and 3D above-deck domes), `palettes` (all 8 curated horizon pairings across cyan, blue and purple zeniths), `styles` (`lowpoly` vs. `anime`), `climb` (sunrise valley mist, water cloud reflections, snow-storm dusk, in-cloud whiteout veil, wing-level 3D dome skimming and anime dome haze), or custom `Label|query` tiles. `--stats` computes and badges sky-only highlight clipping (`clip%`), mean saturation (`sat%`), mid-tone muddiness (`mud%`) and luminance span, masking the hot solar core. `TILE=640x360`, `COLS`, `SCALE=1` and `SETTLE_MS=120` adjust layout and resolution.
+Renders a labeled contact sheet of sky, cloud and sunset states in one tab (composited on an HTML canvas, with no `ffmpeg` needed): `arc` (default, 6 sun elevations from golden hour through Belt of Venus and ember afterglow to moonlit night across 3 compass bearings), `moods` (all 5 cloud moods, storm overcast, under-base mist and 3D above-deck domes), `palettes` (all 8 curated horizon pairings across cyan, blue and purple zeniths), `styles` (`lowpoly` vs. `anime`), `climb` (sunrise valley mist, water cloud reflections, snow-storm dusk, in-cloud whiteout veil, wing-level 3D dome skimming and anime dome haze), or custom `Label|query` tiles. `--stats` computes and badges sky-only highlight clipping (`clip%`), mean saturation (`sat%`), mid-tone muddiness (`mud%`) and luminance span, masking the hot solar core. `--refs=<dir>` appends a strip of local reference photos (from `<dir>/<preset>/` or `<dir>/`; `refs/` is gitignored) directly beneath the rendered tiles for side-by-side visual critique. `TILE=640x360`, `COLS`, `SCALE=1` and `SETTLE_MS=120` adjust layout and resolution.
 
 ```bash
 npm run bench [-- label]

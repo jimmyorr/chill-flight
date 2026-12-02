@@ -53,3 +53,6 @@ ios/appstore.properties
 
 # --- Personal dev journal (not published) ---
 journal/
+
+# --- Local visual reference photos (for visual critique only, never shipped) ---
+refs/
