@@ -275,7 +275,9 @@ function landedAt(a) {
       trackJob(yes ? 'accepted' : 'declined', offer);
       setProgress(reply.progress);
       if (yes) pointToDestination();
-      openDialog(person, reply.dialog);
+      // Turned it down: maybe a rumour instead
+      const more = yes ? [] : talkAbout(person, a.name);
+      openDialog(person, [...reply.dialog, ...more]);
       log.info(
         `[Jobs] ${person.name}'s ${offer.id} ${yes ? 'taken' : 'turned down'}`
       );
