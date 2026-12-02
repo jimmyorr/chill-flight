@@ -138,7 +138,7 @@ const _colorOasisDampEarth = new Color(0x765944);
 const _colorWater = new Color(0x40c4ff);
 const _colorSandSnowTint = new Color(0x999999);
 const _colorUpperSandSnowTint = new Color(0xdddddd);
-const _colorForestSnowTint = new Color(0x8ba192);
+const _colorForestSnowTint = new Color(0xd2dce6);
 const _colorPlainsSnowTint = new Color(0xfafafa);
 const _colorForestFloorSnow = new Color(0xd6dee2); // snow, a little shaded
 const _colorForestFloorSand = new Color(0xdc9a60); // sand, a little shaded
@@ -150,10 +150,10 @@ const _colorAlpineRockLight = new Color(0x9ba2a8);
 const _colorScree = new Color(0x736960);
 const _colorAlpineMeadow = new Color(0x9aa95c);
 const _colorSaltPan = new Color(0xdcc29a);
-const _colorTundra = new Color(0x7f8a72);
+const _colorTundra = new Color(0x7b857e);
 const _colorLakeIce = new Color(0xb9dbe8);
 const _colorLakeIceDark = new Color(0x86b2c4);
-const _colorTundraDark = new Color(0x667060);
+const _colorTundraDark = new Color(0x636c6b);
 const _colorFrostRock = new Color(0x45474a);
 const _colorSaltPanStain = new Color(0xbf9b6c);
 const _panColor = new Color();
@@ -4602,14 +4602,14 @@ export function generateChunkData({
         simplex.noise2D(worldX * 0.003 + 404, worldZ * 0.003 - 77) +
         0.4 * simplex.noise2D(worldX * 0.011 - 9, worldZ * 0.011 + 31);
       const tundra =
-        Math.max(0, Math.min(1, (scour - 0.45) / 0.25)) *
+        Math.max(0, Math.min(1, (scour - 0.52) / 0.25)) *
         above *
         low *
         farNorth;
       if (tundra > 0) {
         _tempColorObj.lerp(
           mottle > 0.5 ? _colorTundraDark : _colorTundra,
-          tundra * 0.6
+          tundra * 0.45
         );
       }
       const bare =

@@ -175,7 +175,7 @@ import {updateJobs} from './jobs.js';
 import {updateDiscoveries} from './discoveries.js';
 import {updateCharting} from './charting.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {ART_CLOUDS} from './art-style.js';
+import {ART_CLOUDS, ART_PAINTED} from './art-style.js';
 import {updateAirportLights, updateWindsocks} from './airports.js';
 import {updateTowerSlices} from './sky-uniforms.js';
 import {
@@ -2376,8 +2376,13 @@ function updateShadowSnapping() {
   skyGroup.position.copy(getCameraWorldPosition());
 }
 
-// The sky light's warm tint in golden light
+// The sky light's warm tint in golden light, plus cool low-poly shadow fills
 const _goldenSkyLight = new THREE.Color(0xffc98a);
+const _dayHemiSky = new THREE.Color(0xcce0fc);
+const _duskHemiSky = new THREE.Color(0xbca8cc);
+const _dayHemiGround = new THREE.Color(0x465878);
+const _duskHemiGround = new THREE.Color(0x40385e);
+const _nightHemiGround = new THREE.Color(0x2b3348);
 const _hslA = {h: 0, s: 0, l: 0};
 const _hslB = {h: 0, s: 0, l: 0};
 // Blends color c toward target, keeping the saturation the two colors have
@@ -2649,10 +2654,21 @@ function updateEnvironmentLighting(delta, now) {
       state.sunX > 0 ? _sunriseLightColor : _sunsetLightColor;
     const lightWarmth = Math.max(0, 1.0 - Math.abs(state.sunY) * 1.8);
     dirLight.color.copy(_dayLightColor).lerp(sunsetLightCol, lightWarmth);
-    hemiLight.color.setHex(0xffffff).lerp(_goldenSkyLight, lightWarmth * 0.5);
+    if (ART_PAINTED) {
+      hemiLight.color.setHex(0xffffff).lerp(_goldenSkyLight, lightWarmth * 0.5);
+    } else {
+      dirLight.intensity *= 1.0 + 0.35 * lightWarmth;
+      hemiLight.color.copy(_dayHemiSky).lerp(_duskHemiSky, lightWarmth);
+      hemiLight.groundColor
+        .copy(_dayHemiGround)
+        .lerp(_duskHemiGround, lightWarmth);
+    }
   } else {
     dirLight.color.setHex(0xfff0dd);
     hemiLight.color.setHex(0xffffff);
+    if (!ART_PAINTED) {
+      hemiLight.groundColor.copy(_nightHemiGround);
+    }
   }
 
   _cloudyColor.setHex(0x0a0c10).lerp(_stormColor, state.dayFactor);

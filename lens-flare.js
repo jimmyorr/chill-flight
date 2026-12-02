@@ -36,7 +36,7 @@ const enabled = FLARE_STRENGTH > 0 && !isVRHeadset;
 // middle of the screen (0.5) to the far side (1), size as a share of the
 // screen's height, color (added to the frame), and which texture
 const ELEMENTS = [
-  {distance: 0, size: 0.55, color: [0.16, 0.12, 0.07], map: 'halo'},
+  {distance: 0, size: 0.52, color: [0.12, 0.09, 0.05], map: 'halo'},
   {distance: 0.38, size: 0.05, color: [0.06, 0.07, 0.05], map: 'disc'},
   {distance: 0.62, size: 0.09, color: [0.05, 0.05, 0.08], map: 'ring'},
   {distance: 0.8, size: 0.035, color: [0.07, 0.06, 0.04], map: 'disc'},
@@ -220,11 +220,11 @@ const elementMaterial = new THREE.ShaderMaterial({
       gl_FragColor = vec4(color * texture2D(map, vUV).a * vVisibility, 1.0);
     }
   `,
-  // Added to the color, leaving the target's alpha alone: the art styles'
-  // post pass reads alpha 0 as water (see waterMaterial), and additive
-  // blending's alpha turned each ghost's square into land there
+  // Screen-blended onto the color (src * (1 - dst) + dst) so lens ghosts stay
+  // crisp over dark sea without clipping already-bright golden-hour skies;
+  // alpha is left alone because the art styles' post pass reads alpha 0 as water.
   blending: THREE.CustomBlending,
-  blendSrc: THREE.OneFactor,
+  blendSrc: THREE.OneMinusDstColorFactor,
   blendDst: THREE.OneFactor,
   blendSrcAlpha: THREE.ZeroFactor,
   blendDstAlpha: THREE.OneFactor,

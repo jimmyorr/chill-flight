@@ -135,6 +135,18 @@ if (ART_PAINTED) {
       vec3 lavender = vec3(0.9, 0.9, 1.1) * (1.0 - diffuseColor.rgb) * (1.0 - diffuseColor.rgb);
       diffuseColor.rgb += 0.08 * mix(lavender, hue * (1.0 - hi) * (1.0 - hi), 0.6 * sat);
     }
+    // Calm bright yellow-green meadows toward sage/olive so cobalt skies,
+    // turquoise bays, and crimson autumn trees carry the saturation punch
+    {
+      float gDom = smoothstep(0.02, 0.22, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+      float warmG = smoothstep(0.0, 0.16, diffuseColor.r - diffuseColor.b);
+      float meadow = gDom * warmG;
+      if (meadow > 0.001) {
+        float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l), meadow * 0.34);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.84, 0.93, 1.06), meadow);
+      }
+    }
     // Near-white surfaces start a little darker, so they keep their shading
     // in full sun instead of saturating to flat white (white paint at noon)
     diffuseColor.rgb *= mix(1.0, 0.75, smoothstep(0.75, 0.95,
