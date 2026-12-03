@@ -1,5 +1,11 @@
 # Release notes
 
+## [1.3.2](https://v1-3-2.chill-flight.pages.dev)
+
+- **Finds & photo mode:** Discover 10 rotating hidden finds each day from local rumors, snap photos to log them, and browse your album.
+- **Journal & menus:** New Journal combining your logbook, people, and refreshed achievements with personal bests, plus a Basics tab in Help.
+- **Water, weather & flight:** Real-time water reflections, rain-slicked roads and puddles, lakeside reeds, and a lower dynamic chase camera.
+
 ## [1.3.1](https://v1-3-1.chill-flight.pages.dev)
 
 - **Towns:** Named crossroads market towns with civic plazas and landmarks.
