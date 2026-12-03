@@ -109,6 +109,7 @@ import {
   moonlightUniforms,
   terrainUniforms,
 } from './constants.js';
+import {updateWaterReflection} from './water-reflection.js';
 import {
   activePlaneType,
   getMaxFlightSpeedMult,
@@ -544,6 +545,7 @@ function performFrame(timestamp) {
     ) {
       // As in flight (with the art style's outline pass), so its shaders
       // and render targets are ready before START
+      updateWaterReflection(scene, camera);
       renderFrame(scene, camera);
     }
     return;
@@ -3064,6 +3066,7 @@ function updateWeatherAndRendering(delta) {
   // (A knocked-over mushroom's trippy colours, only while drawing)
   applyTrip();
   const tRender0 = performance.now();
+  updateWaterReflection(scene, camera);
   renderFrame(scene, camera);
   // Photo mode keeps the frame just drawn (photo-mode.js)
   hooks.afterRender?.();

@@ -519,6 +519,7 @@ function buildMesh(preset) {
   mesh.castShadow = false;
   mesh.visible = false;
   mesh.name = 'tallGrass';
+  mesh.userData.skipWaterReflection = true;
   uniforms.uGrassRadius.value = field.radius;
   uniforms.uGrassTile.value = n * field.spacing;
   scene.add(mesh);

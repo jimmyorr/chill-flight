@@ -165,6 +165,7 @@ decal.frustumCulled = false;
 // Over ground, water, tire tracks and waterfalls; under airborne dust and spray
 decal.renderOrder = 2.5;
 decal.visible = false;
+decal.userData.skipWaterReflection = true;
 scene.add(decal);
 
 let measuredModel = null;

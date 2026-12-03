@@ -213,6 +213,13 @@ export function resetChunkQueue() {
   chunkQueueSet.clear();
 }
 
+const _dummyWaterReflTex = new THREE.DataTexture(
+  new Uint8Array([0, 0, 0, 0]),
+  1,
+  1
+);
+_dummyWaterReflTex.needsUpdate = true;
+
 // GPU water uniform - shared globally so game.js animate() can update uTime
 export const waterUniforms = {
   uTime: {value: 0.0},
@@ -226,6 +233,10 @@ export const waterUniforms = {
   // How whipped up the open sea is, 0 calm to 1 storm: whitecaps on the
   // swell's crests (set from the weather in game-loop.js)
   uWhitecaps: {value: 0},
+  // Planar reflection pass (water-reflection.js; mid/high/ultra when near water)
+  uWaterReflTex: {value: _dummyWaterReflTex},
+  uWaterReflMatrix: {value: new THREE.Matrix4()},
+  uWaterReflAmt: {value: 0},
 };
 
 var _initPresetForTerrain =
@@ -723,6 +734,9 @@ waterMaterial.onBeforeCompile = function (shader) {
   shader.uniforms.uMoonBright = moonlightUniforms.uMoonBright;
   shader.uniforms.uGlitterWarm = waterUniforms.uGlitterWarm;
   shader.uniforms.uWhitecaps = waterUniforms.uWhitecaps;
+  shader.uniforms.uWaterReflTex = waterUniforms.uWaterReflTex;
+  shader.uniforms.uWaterReflMatrix = waterUniforms.uWaterReflMatrix;
+  shader.uniforms.uWaterReflAmt = waterUniforms.uWaterReflAmt;
   const depth = this.userData.depthUniforms || waterUniforms;
   shader.uniforms.uDepthTex = depth.uDepthTex;
   shader.uniforms.uDepthGridSize = depth.uDepthGridSize;
@@ -847,6 +861,9 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform bool uShowClouds;
         uniform vec4 uFireworkPos;
         uniform vec3 uFireworkColor;
+        uniform sampler2D uWaterReflTex;
+        uniform mat4 uWaterReflMatrix;
+        uniform float uWaterReflAmt;
     ` +
     SKY_COLOR_GLSL +
     FAR_SEA_GLSL +
@@ -1013,8 +1030,39 @@ waterMaterial.onBeforeCompile = function (shader) {
             reflected += uFireworkColor * (uFireworkPos.w * fwFall * (fwSpec * 1.35 + 0.12));
           }
         }
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, reflected, skyFresnel * 0.85);
-        gl_FragColor.a = max(gl_FragColor.a, skyFresnel * depthOpacity);
+        float planarStrength = 0.0;
+        if (uWaterReflAmt > 0.001) {
+          vec4 planarClip = uWaterReflMatrix * vec4(vWorldPosition.x, ${WATER_LEVEL.toFixed(1)}, vWorldPosition.z, 1.0);
+          if (planarClip.w > 0.01) {
+            vec2 planarUV = (planarClip.xy / planarClip.w) * 0.5 + 0.5;
+            // Taper only ripple perturbation near viewport edges so reflections
+            // run seamlessly to screen borders without a rectangular edge box
+            vec2 edgeTaper = smoothstep(vec2(0.0), vec2(0.06), planarUV)
+                           * smoothstep(vec2(1.0), vec2(0.94), planarUV);
+            // Horizontal-biased ripple breakup tied to the water's own swell and
+            // ripples, calmed right at the waterline so shoreline contact stays tight
+            float shoreCalm = smoothstep(0.25, 4.0, softDepth);
+            vec2 waveTilt = vSmoothNormal.xz * 0.55 + rippleNormal.xz * 1.45;
+            vec2 rippleOff = vec2(waveTilt.x * 0.24, waveTilt.y * 0.085)
+                           * (0.35 + 0.65 * nearFade) * shoreCalm * edgeTaper;
+            vec2 sampleUV = clamp(planarUV + rippleOff, vec2(0.002), vec2(0.998));
+            vec4 planarSample = texture2D(uWaterReflTex, sampleUV);
+            if (planarSample.a > 0.02) {
+              // Un-premultiply against the (0,0,0,0) sky clear so bilinear-filtered
+              // distant ridge silhouettes never pick up a dark halo
+              vec3 planarRGB = min(planarSample.rgb / planarSample.a, vec3(1.5));
+              float edgeAlpha = smoothstep(0.05, 0.75, planarSample.a);
+              float calm = (1.0 - uWhitecaps * 0.55) * (1.0 - swampWater * 0.65);
+              float distFade = 1.0 - smoothstep(uRenderRadius * 0.65, uRenderRadius * 0.90, vDistanceXZ);
+              float pMask = edgeAlpha * uWaterReflAmt * calm * distFade;
+              reflected = mix(reflected, planarRGB, pMask);
+              planarStrength = pMask;
+            }
+          }
+        }
+        float reflMix = max(skyFresnel * 0.85, planarStrength * (0.04 + 0.88 * pow(1.0 - cosTheta, 2.6)));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, reflected, clamp(reflMix, 0.0, 0.88));
+        gl_FragColor.a = max(gl_FragColor.a, max(skyFresnel, planarStrength * 0.45) * depthOpacity);
 
         // Sun glitter path. Waves tilt small facets of the surface in every
         // direction; the path is where some of them are tilted just right to

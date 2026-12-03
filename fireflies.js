@@ -212,6 +212,7 @@ function build(preset) {
   points.renderOrder = 10;
   points.visible = false;
   points.userData.preset = preset;
+  points.userData.skipWaterReflection = true;
   scene.add(points);
 }
 

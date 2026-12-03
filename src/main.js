@@ -57,6 +57,8 @@ import '../perf-hud.js';
 import '../breakables-logic.js';
 import '../breakwater-logic.js';
 import '../terrain-chunks.js';
+import '../water-reflection-logic.js';
+import '../water-reflection.js';
 import '../far-terrain.js';
 import '../airports.js';
 import '../plane-shadow.js';

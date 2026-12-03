@@ -368,6 +368,7 @@ function buildPrecipitation(count, makeVelocity, look) {
   mesh.visible = false;
   mesh.renderOrder = 3;
   mesh.userData.count = count;
+  mesh.userData.skipWaterReflection = true;
   // Opacity at full rain or snow is RAIN_FULL or SNOW_FULL times this
   mesh.userData.strength = look.strength;
   mesh.onBeforeRender = (renderer) => {
