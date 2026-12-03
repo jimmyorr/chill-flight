@@ -727,7 +727,6 @@ export default {
   'Double-tap the bottom and hold': 'Ketuk 2 kali di bagian bawah lalu tahan',
   'Mouse steering': 'Kemudi mouse',
   'Plane follows the cursor': 'Pesawat mengikuti kursor',
-  'Disable hints': 'Matikan petunjuk',
   Help: 'Bantuan',
   Plane: 'Pesawat',
   'Drag the throttle right to drive': 'Seret tuas gas ke kanan untuk melaju',

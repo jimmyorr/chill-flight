@@ -727,7 +727,6 @@ export default {
   'Double-tap the bottom and hold': 'Doppelt unten tippen und halten',
   'Mouse steering': 'Mit Maus steuern',
   'Plane follows the cursor': 'Flugzeug folgt dem Mauszeiger',
-  'Disable hints': 'Tipps ausschalten',
   Help: 'Hilfe',
   Plane: 'Flugzeug',
   'Drag the throttle right to drive':

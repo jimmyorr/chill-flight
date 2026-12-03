@@ -677,7 +677,6 @@ export default {
   'Double-tap the bottom and hold': '雙擊螢幕底部並按住',
   'Mouse steering': '滑鼠操控方向',
   'Plane follows the cursor': '飛機跟隨游標',
-  'Disable hints': '關閉提示',
   Help: '說明',
   Plane: '飛機',
   'Drag the throttle right to drive': '向右拖曳油門開車',

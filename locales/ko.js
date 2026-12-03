@@ -699,7 +699,6 @@ export default {
   'Double-tap the bottom and hold': '화면 아래쪽을 두 번 탭하고 누르기',
   'Mouse steering': '마우스 조종',
   'Plane follows the cursor': '비행기가 커서를 따라감',
-  'Disable hints': '힌트 끄기',
   Help: '도움말',
   Plane: '비행기',
   'Drag the throttle right to drive': '스로틀을 오른쪽으로 끌어 출발',

@@ -722,7 +722,6 @@ export default {
   'Double-tap the bottom and hold': 'Stuknij 2 razy u dołu i przytrzymaj',
   'Mouse steering': 'Sterowanie myszą',
   'Plane follows the cursor': 'Samolot podąża za kursorem',
-  'Disable hints': 'Wyłącz podpowiedzi',
   Help: 'Pomoc',
   Plane: 'Samolot',
   'Drag the throttle right to drive':

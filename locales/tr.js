@@ -725,7 +725,6 @@ export default {
   'Double-tap the bottom and hold': 'Alta 2 kez dokun ve basılı tut',
   'Mouse steering': 'Fareyle yönlendirme',
   'Plane follows the cursor': 'Uçak imleci takip eder',
-  'Disable hints': 'İpuçlarını kapat',
   Help: 'Yardım',
   Plane: 'Uçak',
   'Drag the throttle right to drive': 'Sürmek için gaz kolunu sağa sürükle',

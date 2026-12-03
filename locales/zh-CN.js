@@ -677,7 +677,6 @@ export default {
   'Double-tap the bottom and hold': '双击屏幕底部并按住',
   'Mouse steering': '鼠标操控方向',
   'Plane follows the cursor': '飞机跟随光标',
-  'Disable hints': '关闭提示',
   Help: '帮助',
   Plane: '飞机',
   'Drag the throttle right to drive': '向右拖动油门开车',

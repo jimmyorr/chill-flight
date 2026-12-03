@@ -3,8 +3,7 @@
 // the way of the start:
 // - Pointer: once ever, after a few minutes of calm flying, a quiet line in
 //   the sky says there are stunts to try in Help. Not if Help was already
-//   opened. Off with the Disable hints setting, and for the visit with
-//   ?hints=0 or ?ui=0 (scripted runs).
+//   opened. Off for the visit with ?hints=0 or ?ui=0 (scripted runs).
 // - Help: the Help button on the pause menu opens two tabs. Basics: how to
 //   steer, set speed, land and find the rest, for touch or keyboard. Stunts:
 //   the moves for the plane and the buggy, with the screen zones on touch
@@ -38,13 +37,14 @@ const PRACTICE_MS = 45000;
 // The ripples' rhythm: a ring per tap, then the held dot (style.css)
 const RIPPLE_REPEAT_MS = 2600;
 
-const OFF_KEY = 'chill_flight_hints_off';
+// The old Disable hints setting, gone now that hints are rare: read once
+// below and removed
+const OLD_OFF_KEY = 'chill_flight_hints_off';
 // Set once the pointer has shown or Help has been opened
 const POINTED_KEY = 'chill_flight_help_pointed';
 
 const hintEl = document.getElementById('move-hint');
 const ripplesEl = document.getElementById('move-ripples');
-const offInput = document.getElementById('hints-off-input');
 const overlay = document.getElementById('help-overlay');
 const openBtn = document.getElementById('help-btn');
 const closeBtn = document.getElementById('help-close-btn');
@@ -71,7 +71,14 @@ const save = (key, value) => {
   }
 };
 
-let hintsOff = load(OFF_KEY, false) === true;
+// Turned off before: these hints stay off for good
+const wasOff = load(OLD_OFF_KEY, false) === true;
+if (wasOff) save(POINTED_KEY, true);
+try {
+  localStorage.removeItem(OLD_OFF_KEY);
+} catch {
+  // Storage unavailable
+}
 const isDone = (move) =>
   !!movesDone()[move.id] ||
   (move.achievement && Achievements.isUnlocked(move.achievement));
@@ -190,7 +197,6 @@ onMove((id) => {
 
 // --- WHEN A HINT MAY SHOW ---
 const hintsAllowed = () =>
-  !hintsOff &&
   ChillFlightLogic.HINTS_PARAM !== false &&
   ChillFlightLogic.SHOW_UI &&
   !state.isVRPresenting;
@@ -277,6 +283,7 @@ const THROTTLE_LEARNED_STARTS = 2;
 const THROTTLE_HINT_MS = 15000;
 
 const throttleEl = document.getElementById('throttle');
+if (wasOff) save(THROTTLE_KEY, THROTTLE_LEARNED_STARTS);
 let throttleStarts = Number(load(THROTTLE_KEY, 0)) || 0;
 let stoppedSeconds = 0;
 let stuckSigns = 0;
@@ -396,16 +403,6 @@ window.addEventListener('pointerup', (e) => {
     save(THROTTLE_KEY, throttleStarts);
   }
 });
-
-// --- SETTING ---
-if (offInput) {
-  offInput.checked = hintsOff;
-  offInput.addEventListener('change', () => {
-    hintsOff = offInput.checked;
-    save(OFF_KEY, hintsOff);
-    if (hintsOff && current && !current.practice) stopHint();
-  });
-}
 
 // --- HELP SCREEN ---
 let helpVehicle = 'plane';

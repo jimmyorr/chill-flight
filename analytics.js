@@ -361,7 +361,6 @@ const SETTING_SWITCHES = {
   'invert-y-input': 'invert_y',
   'disable-mouse-input': 'disable_mouse',
   'haptics-input': 'haptics',
-  'hints-off-input': 'hints_off',
   'music-mode-select': 'music_mode',
 };
 

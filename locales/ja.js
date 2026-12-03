@@ -710,7 +710,6 @@ export default {
   'Double-tap the bottom and hold': '画面下部をダブルタップして長押し',
   'Mouse steering': 'マウスで操縦',
   'Plane follows the cursor': '機体がカーソルを追う',
-  'Disable hints': 'ヒントをオフ',
   Help: 'ヘルプ',
   Plane: '飛行機',
   'Drag the throttle right to drive': 'スロットルを右にドラッグして発進',

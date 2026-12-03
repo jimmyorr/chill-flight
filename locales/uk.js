@@ -723,7 +723,6 @@ export default {
   'Double-tap the bottom and hold': 'Двічі торкнися внизу і тримай',
   'Mouse steering': 'Керування мишею',
   'Plane follows the cursor': 'Літак слідує за курсором',
-  'Disable hints': 'Вимкнути підказки',
   Help: 'Довідка',
   Plane: 'Літак',
   'Drag the throttle right to drive': 'Потягни газ праворуч, щоб рушити',

@@ -757,8 +757,8 @@ async function exerciseControls(page, tag, onDebugEnabled) {
     fail(`biplane stats mismatch: ${JSON.stringify(biplaneStats)}`);
   }
 
-  // Settings: Music mode is hidden, and Mouse steering sits between Invert y
-  // axis and Disable hints. It starts off on desktop: the cursor doesn't
+  // Settings: Music mode is hidden, and Mouse steering comes after Invert y
+  // axis. It starts off on desktop: the cursor doesn't
   // steer, but the scroll wheel still works the throttle.
   await page.click('.pause-tab[data-tab="settings"]');
   await wait(200);
@@ -792,7 +792,7 @@ async function exerciseControls(page, tag, onDebugEnabled) {
   }
   if (
     settingsLayout.visibleSwitchIds.join(',') !==
-    'invert-y-input,disable-mouse-input,hints-off-input'
+    'invert-y-input,disable-mouse-input'
   ) {
     fail(
       `unexpected Settings switch order: ${settingsLayout.visibleSwitchIds.join(',')}`
