@@ -2382,6 +2382,7 @@ function updateShadowSnapping() {
 const _goldenSkyLight = new THREE.Color(0xffc98a);
 const _dayHemiSky = new THREE.Color(0xcce0fc);
 const _duskHemiSky = new THREE.Color(0xbca8cc);
+const _nightHemiSky = new THREE.Color(0xb8cbe8);
 const _dayHemiGround = new THREE.Color(0x465878);
 const _duskHemiGround = new THREE.Color(0x40385e);
 const _nightHemiGround = new THREE.Color(0x2b3348);
@@ -2649,28 +2650,30 @@ function updateEnvironmentLighting(delta, now) {
       _daySky,
       state.dayFactor * (1.0 - dawnDuskFactor)
     );
+  }
 
-    // Warm up the sunlight in golden light, from about 33 degrees up (higher
-    // than the sky's warmth starts), and tint the sky light with it
-    const sunsetLightCol =
-      state.sunX > 0 ? _sunriseLightColor : _sunsetLightColor;
-    const lightWarmth = Math.max(0, 1.0 - Math.abs(state.sunY) * 1.8);
-    dirLight.color.copy(_dayLightColor).lerp(sunsetLightCol, lightWarmth);
-    if (ART_PAINTED) {
-      hemiLight.color.setHex(0xffffff).lerp(_goldenSkyLight, lightWarmth * 0.5);
-    } else {
-      dirLight.intensity *= 1.0 + 0.35 * lightWarmth;
-      hemiLight.color.copy(_dayHemiSky).lerp(_duskHemiSky, lightWarmth);
-      hemiLight.groundColor
-        .copy(_dayHemiGround)
-        .lerp(_duskHemiGround, lightWarmth);
-    }
+  // Warm up the sunlight in golden light, from about 33 degrees up (higher
+  // than the sky's warmth starts), and ease smoothly from dusk into night as
+  // the sun sinks below the horizon so lighting never jumps when dayFactor
+  // reaches 0 (sunY = -0.5).
+  const sunsetLightCol =
+    state.sunX > 0 ? _sunriseLightColor : _sunsetLightColor;
+  const lightWarmth = Math.max(0, 1.0 - Math.max(0, state.sunY) * 1.8);
+  const nightBlend = 1.0 - THREE.MathUtils.smoothstep(state.sunY, -0.5, 0.0);
+  const goldenWarmth = lightWarmth * (1.0 - nightBlend);
+  dirLight.color.copy(_dayLightColor).lerp(sunsetLightCol, goldenWarmth);
+  if (ART_PAINTED) {
+    hemiLight.color.setHex(0xffffff).lerp(_goldenSkyLight, goldenWarmth * 0.5);
   } else {
-    dirLight.color.setHex(0xfff0dd);
-    hemiLight.color.setHex(0xffffff);
-    if (!ART_PAINTED) {
-      hemiLight.groundColor.copy(_nightHemiGround);
-    }
+    dirLight.intensity *= 1.0 + 0.35 * goldenWarmth;
+    hemiLight.color
+      .copy(_dayHemiSky)
+      .lerp(_duskHemiSky, lightWarmth)
+      .lerp(_nightHemiSky, nightBlend);
+    hemiLight.groundColor
+      .copy(_dayHemiGround)
+      .lerp(_duskHemiGround, lightWarmth)
+      .lerp(_nightHemiGround, nightBlend);
   }
 
   _cloudyColor.setHex(0x0a0c10).lerp(_stormColor, state.dayFactor);
@@ -2692,10 +2695,14 @@ function updateEnvironmentLighting(delta, now) {
   // Update sky shader colors first so scene fog and cloudMistColor use this
   // frame's horizon color rather than lagging a frame behind on warps
   skyUniforms.topColor.value.copy(_finalSkyColor);
+  const nightHorizonScale = THREE.MathUtils.lerp(
+    0.8,
+    1.0,
+    THREE.MathUtils.smoothstep(state.dayFactor, 0, 0.125)
+  );
+  _skyBottomCol.copy(_finalSkyColor).multiplyScalar(nightHorizonScale);
   if (state.dayFactor > 0.0) {
     const dawnDuskFactor = skyWarmth(state.sunY);
-
-    _skyBottomCol.copy(_finalSkyColor);
     if (dawnDuskFactor > 0.0) {
       _warmHorizonColor.set(selectedPalette.bottom);
       // Let the sunset horizon bleed through overcast, especially during snow
@@ -2717,12 +2724,8 @@ function updateEnvironmentLighting(delta, now) {
         -18 * afterglow
       );
     }
-
-    skyUniforms.bottomColor.value.copy(_skyBottomCol);
-  } else {
-    _skyBottomCol.copy(_finalSkyColor).multiplyScalar(0.8);
-    skyUniforms.bottomColor.value.copy(_skyBottomCol);
   }
+  skyUniforms.bottomColor.value.copy(_skyBottomCol);
 
   _tempVec.set(state.sunX, state.sunY, state.sunZ).normalize();
   skyUniforms.sunDirection.value.copy(_tempVec);
