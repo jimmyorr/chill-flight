@@ -940,6 +940,72 @@ console.log(
 }
 console.log('  Passed: Swamp biome basin and bayou props');
 
+// --- SHELTERED LAKE SHORELINE REEDS ---
+// Sparse reed and cattail beds grow along calm Lake District and inland lake
+// shorelines right at the waterline, while staying off open island-sea beaches.
+{
+  useSeed(20260101);
+  const elevParams = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 300};
+  const {result: lakeChunk} = generateChunkData({
+    chunkX: -4,
+    chunkZ: -2,
+    chunkSize: 1500,
+    segments: 40,
+    elevParams,
+    worldSeed: 20260101,
+    enableObjects: true,
+  });
+  const lid = lakeChunk.instanceData;
+  const lakeReeds =
+    (lid.swampReeds?.count || 0) + (lid.swampCattails?.count || 0);
+  if (lakeReeds < 10) {
+    console.error(
+      `FAIL: expected shoreline reeds and cattails in sheltered Lake District chunk (-4, -2), got ${lakeReeds}`
+    );
+    process.exit(1);
+  }
+  for (const key of ['swampReeds', 'swampCattails']) {
+    const data = lid[key];
+    if (!data) continue;
+    for (let i = 0; i < data.count; i++) {
+      const y = data.matrices[i * 16 + 13];
+      if (
+        y < elevParams.WATER_LEVEL - 1.0 ||
+        y > elevParams.WATER_LEVEL + 1.5
+      ) {
+        console.error(
+          `FAIL: lake shoreline ${key} placed away from waterline (y=${y.toFixed(2)})`
+        );
+        process.exit(1);
+      }
+    }
+  }
+  let openSeaReeds = 0;
+  for (let cx = 4; cx <= 6; cx++) {
+    const {result: seaChunk} = generateChunkData({
+      chunkX: cx,
+      chunkZ: 0,
+      chunkSize: 1500,
+      segments: 40,
+      elevParams,
+      worldSeed: 20260101,
+      enableObjects: true,
+    });
+    const sid = seaChunk.instanceData;
+    openSeaReeds +=
+      (sid.swampReeds?.count || 0) + (sid.swampCattails?.count || 0);
+  }
+  if (openSeaReeds !== 0) {
+    console.error(
+      `FAIL: expected 0 shoreline reeds on open eastern island-sea chunks, got ${openSeaReeds}`
+    );
+    process.exit(1);
+  }
+}
+console.log(
+  '  Passed: Sheltered Lake District coves grow shoreline reeds and cattails while open sea stays clear'
+);
+
 // --- PLATEAU ESCARPMENTS ---
 // Cuesta plateaus rise 300 m behind steep escarpments across the mainland,
 // easing back down on their dip slopes while staying clear of the Falls view.

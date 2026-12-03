@@ -2422,6 +2422,28 @@ function shelteredWater(x, z, elevParams) {
   return false;
 }
 
+// Inland lake, Lake District cove, pond or river shore: shut in by land in at
+// least 5 of 8 directions at 1500 units (excludes open ocean beaches and the
+// eastern island sea, matching smallBoatAt's inland lake check).
+const LAKE_SHORE_REACH = 1500;
+function isInlandLakeShore(x, z, elevParams) {
+  let open = 0;
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    if (
+      getElevation(
+        x + Math.cos(a) * LAKE_SHORE_REACH,
+        z + Math.sin(a) * LAKE_SHORE_REACH,
+        elevParams
+      ) <= elevParams.WATER_LEVEL &&
+      ++open > 3
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // Small boats (Polyfork models, terrain-chunks.js): the chance a water grid
 // point has one (before it's sorted by where it is), how far out a fishing
 // boat may sit from land, and south of this (units) the fishing boats are
@@ -6160,6 +6182,89 @@ export function generateChunkData({
       }
     }
 
+    // Sparse shoreline reeds and cattails in sheltered temperate lake coves,
+    // Lake District bays, ponds, and calm river bends (using pure grid hashes
+    // so the chunk's rng() stream never shifts)
+    if (
+      _enableObjects &&
+      !sharedEdge &&
+      !isAlienLand &&
+      !isLakeIce &&
+      !isOnRoad &&
+      !onFallsWall &&
+      swampFactor <= 0.25 &&
+      snowFactor < 0.15 &&
+      desertFactor < 0.15 &&
+      distToVolcano > 1600 &&
+      slopeFactor < 0.24 &&
+      height >= WATER_LEVEL - 1.5 &&
+      height <= WATER_LEVEL + 1.1
+    ) {
+      const reedPatch =
+        0.5 +
+        0.5 * simplex.noise2D(worldX * 0.0024 - 419, worldZ * 0.0024 + 271);
+      if (reedPatch > 0.5) {
+        const gx = Math.round(worldX / gridSpacing);
+        const gz = Math.round(worldZ / gridSpacing);
+        const patchAmt = (reedPatch - 0.5) / 0.5;
+        const bedChance = (0.14 + 0.36 * patchAmt) * densityScale;
+        if (
+          fieldHash(gx, gz, 1601) < bedChance &&
+          isInlandLakeShore(worldX, worldZ, elevParams)
+        ) {
+          // Trace the local shoreline tangent (perpendicular to terrain slope) so
+          // clumps form a natural reed bed hugging the shallow waterline instead
+          // of scattering uphill or into deep water.
+          const dhx =
+            heightAtLocal(localX + 6, localZ) -
+            heightAtLocal(localX - 6, localZ);
+          const dhz =
+            heightAtLocal(localX, localZ + 6) -
+            heightAtLocal(localX, localZ - 6);
+          const gLen = Math.hypot(dhx, dhz);
+          const nx = gLen > 1e-4 ? dhx / gLen : 1;
+          const nz = gLen > 1e-4 ? dhz / gLen : 0;
+          const tx = -nz;
+          const tz = nx;
+          const clumpCount = 6 + Math.floor(fieldHash(gx, gz, 1603) * 8);
+          const halfSpan = 16 + fieldHash(gx, gz, 1605) * 16;
+          for (let c = 0; c < clumpCount; c++) {
+            const frac = (c + fieldHash(gx, gz, 1610 + c * 4)) / clumpCount;
+            const along = (frac * 2 - 1) * halfSpan;
+            const across = (fieldHash(gx, gz, 1611 + c * 4) - 0.5) * 10;
+            const rx = localX + tx * along + nx * across;
+            const rz = localZ + tz * along + nz * across;
+            if (Math.abs(rx) > halfSize - 4 || Math.abs(rz) > halfSize - 4) {
+              continue;
+            }
+            const wx = worldOffsetX + rx;
+            const wz = worldOffsetZ + rz;
+            const ry = heightAtLocal(rx, rz);
+            if (
+              ry >= WATER_LEVEL - 1.5 &&
+              ry <= WATER_LEVEL + 0.95 &&
+              ChillFlightLogic.getRoadFactor(wx, wz) === 0 &&
+              !ChillFlightLogic.isOnAirport(wx, wz, 40)
+            ) {
+              // Taper height slightly toward the ends of the reed bed
+              const edgeTaper = 1 - 0.25 * Math.abs(frac * 2 - 1);
+              swampReedPositions.push({
+                type:
+                  fieldHash(gx, gz, 1630 + c) < 0.56
+                    ? 'swampReeds'
+                    : 'swampCattails',
+                x: rx,
+                y: Math.max(WATER_LEVEL - 0.45, ry - 0.15),
+                z: rz,
+                size: (0.85 + 0.55 * fieldHash(gx, gz, 1640 + c)) * edgeTaper,
+                rotY: fieldHash(gx, gz, 1650 + c) * Math.PI * 2,
+              });
+            }
+          }
+        }
+      }
+    }
+
     // A lighthouse on a headland: a point of fairly low land with water on
     // most sides, on the temperate and northern coasts (not the desert, the
     // ice, the alien lands or the tropical islands), in a few chunks only
@@ -6864,6 +6969,28 @@ export function generateChunkData({
         pier: true,
       });
     }
+  }
+  if (pierPositions.length > 0 && swampReedPositions.length > 0) {
+    let kept = 0;
+    for (let i = 0; i < swampReedPositions.length; i++) {
+      const r = swampReedPositions[i];
+      let blocked = false;
+      for (let j = 0; j < pierPositions.length; j++) {
+        const p = pierPositions[j];
+        const dx0 = r.x - p.x;
+        const dz0 = r.z - p.z;
+        const px1 = p.x + Math.sin(p.rotY) * 32;
+        const pz1 = p.z + Math.cos(p.rotY) * 32;
+        const dx1 = r.x - px1;
+        const dz1 = r.z - pz1;
+        if (dx0 * dx0 + dz0 * dz0 < 1024 || dx1 * dx1 + dz1 * dz1 < 1024) {
+          blocked = true;
+          break;
+        }
+      }
+      if (!blocked) swampReedPositions[kept++] = r;
+    }
+    swampReedPositions.length = kept;
   }
   // A farmhouse across the yard from most of the farmsteads' barns, out
   // past the barn's door along the strip, a little to the side away from

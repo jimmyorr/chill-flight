@@ -244,25 +244,62 @@ function lowSnag() {
   return joinParts(parts);
 }
 
-// Reeds: a fan of thin blades (~16)
+// Reeds: a graceful splayed tuft of tapered blades (~24-40 triangles)
 function lowReeds(blade, head) {
   const parts = [];
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    strand(
+  const bladeSpecs = [
+    [0.0, 0.25, 0.0, 7.6, 0.16, 0.14],
+    [0.95, 0.22, 0.65, 6.8, -0.26, 0.22],
+    [-1.05, 0.24, 0.5, 7.2, 0.28, -0.18],
+    [0.45, 0.2, -1.1, 6.2, -0.18, -0.3],
+    [-0.65, 0.22, -0.95, 5.8, 0.24, 0.26],
+    [1.45, 0.2, -0.35, 5.1, -0.36, 0.12],
+  ];
+  for (let i = 0; i < bladeSpecs.length; i++) {
+    const [bx, w, bz, h, tiltX, tiltZ] = bladeSpecs[i];
+    const shade = i % 2 === 0 ? blade : '#7c8b44';
+    part(
       parts,
-      Math.cos(a) * 0.5,
-      0,
-      Math.sin(a) * 0.5,
-      -7 - (i % 2),
-      0.35,
-      blade,
-      a
+      prism(3, 0.04, w),
+      shade,
+      [bx, 0, bz],
+      [1, h, 1],
+      [tiltX, i * 1.1, tiltZ]
     );
   }
   if (head) {
-    part(parts, prism(4, 0.3, 0.3), head, [0.3, 5.5, 0.2], [1, 1.8, 1]);
-    part(parts, prism(4, 0.3, 0.3), head, [-0.4, 6.2, -0.3], [1, 1.8, 1]);
+    part(
+      parts,
+      prism(4, 0.09, 0.14),
+      blade,
+      [0.35, 0, 0.25],
+      [1, 6.0, 1],
+      [0.08, 0, -0.1]
+    );
+    part(
+      parts,
+      prism(4, 0.26, 0.26),
+      head,
+      [0.85, 5.8, 0.72],
+      [1, 1.9, 1],
+      [0.08, 0, -0.1]
+    );
+    part(
+      parts,
+      prism(4, 0.09, 0.14),
+      blade,
+      [-0.55, 0, -0.4],
+      [1, 6.6, 1],
+      [-0.12, 0, 0.09]
+    );
+    part(
+      parts,
+      prism(4, 0.26, 0.26),
+      head,
+      [-1.1, 6.4, -1.15],
+      [1, 1.9, 1],
+      [-0.12, 0, 0.09]
+    );
   }
   return joinParts(parts);
 }
