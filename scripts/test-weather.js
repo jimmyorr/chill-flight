@@ -222,6 +222,30 @@ check('snow gets heavier farther north', deep > edge * 1.3);
   );
 }
 
+// Rain wetting the roads (settleRoadWet): builds during rain, drizzle only
+// dampens them partway, and puddles linger while drying once rain stops
+{
+  const {settleRoadWet} = ChillFlightLogic;
+  const run = (start, rain, seconds) => {
+    let wet = start;
+    for (let t = 0; t < seconds; t += 0.1) wet = settleRoadWet(wet, rain, 0.1);
+    return wet;
+  };
+  check('roads stay dry with no rain', run(0, 0, 60) === 0);
+  check(
+    'full rain soaks the roads gradually (under half in 6 s, full by 18 s)',
+    run(0, 1, 6) < 0.5 && run(0, 1, 18) === 1
+  );
+  check(
+    'light drizzle only dampens them partway, slowly',
+    run(0, 0.2, 15) < 0.25 && run(0, 0.2, 600) <= 0.52 + 1e-9
+  );
+  check(
+    'wet roads linger after rain stops and dry within about a minute',
+    run(1, 0, 25) > 0.5 && run(1, 0, 65) === 0
+  );
+}
+
 // It always snows around the skeleton, easing off at the edge
 {
   const site = ChillFlightLogic.dragonSite(simplex, {WATER_LEVEL: 40});

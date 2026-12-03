@@ -1221,19 +1221,23 @@ export function addHeadlightPool(material, gain = 1) {
   return material;
 }
 
-// Snow settling on the roads while it snows: 0 bare to 1 white over
-// (weather-manager.js builds it up while snow falls and melts it after)
+// Snow and rain settling on paved roads, runways and aprons (0 bare to 1 full;
+// weather-manager.js builds them up in snow/rain and clears them afterward)
 export const roadSnowUniforms = {
   uRoadSnow: {value: 0},
   uRoadSnowColor: {value: new THREE.Color(0xd3d9df)},
+  uRoadWet: {value: 0},
+  uRoadRain: {value: 0},
+  uRoadTime: {value: 0},
 };
 
-// Lets a road material (keeping its own onBeforeCompile) take the settling
-// snow: its upward faces fade evenly to white as uRoadSnow rises, so the
-// deck and its markings bury together
+// Lets a road material (keeping its own onBeforeCompile) take settling snow
+// and rain wetness with reflective puddles: upward faces darken when wet,
+// gather organic world-space puddles that mirror the sky and low sun, and
+// bury evenly under white snow when it snows
 export function addRoadSnow(material) {
   const base = material.onBeforeCompile;
-  const key = 'roadSnow' + material.customProgramCacheKey();
+  const key = 'roadSnowWet' + material.customProgramCacheKey();
   material.onBeforeCompile = function (shader, renderer) {
     base.call(this, shader, renderer);
     Object.assign(shader.uniforms, roadSnowUniforms);
@@ -1255,18 +1259,136 @@ export function addRoadSnow(material) {
         'void main() {',
         `uniform float uRoadSnow;
         uniform vec3 uRoadSnowColor;
+        uniform float uRoadWet;
+        uniform float uRoadRain;
+        uniform float uRoadTime;
         varying float vRoadSnowUp;
+        float roadWetHash(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+        float roadWetNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(roadWetHash(i), roadWetHash(i + vec2(1.0, 0.0)), f.x),
+            mix(roadWetHash(i + vec2(0.0, 1.0)), roadWetHash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
         void main() {`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        if (uRoadSnow > 0.001) {
-          // One even fade from bare road to white, eased at both ends
-          float cover = smoothstep(0.0, 1.0, uRoadSnow);
-          // Only on faces that look up
-          cover *= smoothstep(0.5, 0.8, vRoadSnowUp);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uRoadSnowColor, cover);
+        float roadWetAmt = 0.0;
+        float roadPuddleAmt = 0.0;
+        {
+          float roadUp = smoothstep(0.5, 0.85, vRoadSnowUp);
+          float snowCover = uRoadSnow > 0.001
+            ? smoothstep(0.0, 1.0, uRoadSnow) * smoothstep(0.5, 0.8, vRoadSnowUp)
+            : 0.0;
+          if (uRoadWet > 0.001) {
+            roadWetAmt = smoothstep(0.0, 1.0, uRoadWet) * roadUp * (1.0 - snowCover);
+            if (roadWetAmt > 0.001) {
+              float wetFoot = length(fwidth(vWorldPosition.xz));
+              float puddleAA = (1.0 - smoothstep(1.2, 6.0, wetFoot))
+                             * (1.0 - smoothstep(450.0, 1400.0, vDistanceXZ));
+              if (puddleAA > 0.001) {
+                vec2 pwp = vWorldPosition.xz;
+                // Gentle domain warp breaks up grid-like blobby spots into irregular pools
+                vec2 warp = vec2(
+                  roadWetNoise(pwp * 0.055 + vec2(4.2, -7.8)),
+                  roadWetNoise(pwp * 0.055 + vec2(-11.4, 3.1))
+                ) - 0.5;
+                vec2 qwp = pwp + warp * 9.0;
+                float pn = roadWetNoise(qwp * 0.075) * 0.54
+                         + roadWetNoise(qwp * 0.19 + vec2(17.3, -9.1)) * 0.30
+                         + roadWetNoise(qwp * 0.43 + vec2(-6.7, 23.4)) * 0.16;
+                float pEdge = 0.74 - 0.13 * roadWetAmt;
+                roadPuddleAmt = smoothstep(pEdge, pEdge + 0.095, pn)
+                              * smoothstep(0.15, 0.5, roadWetAmt)
+                              * puddleAA;
+              }
+              // Darken damp porous pavement; puddles darken only slightly more so
+              // night puddles never read as pitch-black oil stains
+              diffuseColor.rgb *= (1.0 - 0.35 * roadWetAmt) * (1.0 - 0.12 * roadPuddleAmt);
+            }
+          }
+          if (snowCover > 0.001) {
+            diffuseColor.rgb = mix(diffuseColor.rgb, uRoadSnowColor, snowCover);
+          }
+        }`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        if (roadWetAmt > 0.001) {
+          // Moderate roughness keeps direct sun GGX soft on damp tarmac so it
+          // stays darker than the sky and never outshines adjacent puddles
+          float wetNightR = smoothstep(0.05, -0.15, uSunDirection.y);
+          float wetRough = mix(roughnessFactor, mix(0.68, 0.80, wetNightR), roadWetAmt * 0.85);
+          roughnessFactor = mix(wetRough, mix(0.42, 0.56, wetNightR), roadPuddleAmt);
+        }`
+      )
+      .replace(
+        '#include <colorspace_fragment>',
+        `#include <colorspace_fragment>
+        if (roadWetAmt > 0.001) {
+          vec3 wetView = normalize(cameraPosition - vWorldPosition);
+          vec3 wetN = vec3(0.0, 1.0, 0.0);
+          if (uRoadRain > 0.02 && roadPuddleAmt > 0.05 && vDistanceXZ < 220.0) {
+            float dropFade = (1.0 - smoothstep(70.0, 220.0, vDistanceXZ))
+                           * (1.0 - smoothstep(0.15, 0.5, length(fwidth(vWorldPosition.xz))))
+                           * uRoadRain;
+            if (dropFade > 0.01) {
+              vec2 cell = floor(vWorldPosition.xz * 0.42);
+              vec2 f = fract(vWorldPosition.xz * 0.42) - 0.5;
+              float h = roadWetHash(cell);
+              vec2 ctr = vec2(roadWetHash(cell + 13.7), roadWetHash(cell + 29.3)) * 0.46 - 0.23;
+              float phase = fract(uRoadTime * (1.2 + h * 0.7) + h * 6.283);
+              float d = length(f - ctr);
+              float ring = sin((d - phase * 0.45) * 38.0)
+                         * exp(-abs(d - phase * 0.45) * 16.0)
+                         * (1.0 - phase);
+              vec2 rDir = normalize(f - ctr + vec2(1e-4));
+              wetN = normalize(vec3(rDir.x * ring * 0.14 * dropFade, 1.0, rDir.y * ring * 0.14 * dropFade));
+            }
+          }
+          vec3 wetRefl = reflect(-wetView, wetN);
+          wetRefl.y = max(wetRefl.y * 0.78, 0.02);
+          wetRefl = normalize(wetRefl);
+          // True physical Schlick Fresnel (F0 = 0.02): transparent at steep downward
+          // approach angles so markings and tarmac show cleanly, mirroring the sky
+          // smoothly at grazing angles down the runway and highway
+          float ndotv = clamp(dot(wetView, wetN), 0.0, 1.0);
+          float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 5.0);
+          vec3 reflSky = skyColorAt(wetRefl, uTopColor, uBottomColor, uSunDirection, 0.0);
+          // Subtle horizon lift at grazing angles so overcast and night puddles
+          // mirror the visible sky deck rather than turning darker than asphalt
+          reflSky = mix(reflSky, uBottomColor, 0.28 * (1.0 - ndotv));
+          float wetCloud = cloudShadowAt(vWorldPosition);
+          reflSky *= mix(1.0, wetCloud, 0.2);
+          float dampRefl = roadWetAmt * (fresnel * 0.18);
+          float puddleRefl = roadPuddleAmt * clamp(fresnel * 1.15, 0.0, 0.84);
+          float reflAmt = max(dampRefl, puddleRefl);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, reflSky, reflAmt);
+          // Bounded warm sun reflection inside puddles so golden-hour glare stays
+          // saturated and smooth without clipping to flat white or inverting edges
+          float sunVis = smoothstep(-0.02, 0.14, uSunDirection.y);
+          if (sunVis > 0.001) {
+            vec3 wetH = normalize(uSunDirection + wetView);
+            float nh = max(dot(wetN, wetH), 0.0);
+            float broadGlint = pow(nh, 24.0) * 0.35 + pow(nh, 110.0) * 0.45;
+            float lowSun = 1.0 - smoothstep(0.04, 0.35, uSunDirection.y);
+            vec3 glintCol = mix(vec3(0.95, 0.93, 0.89), vec3(0.96, 0.76, 0.50), lowSun);
+            float glintWeight = broadGlint * sunVis * wetCloud
+                              * mix(roadWetAmt * 0.22, 0.82, roadPuddleAmt)
+                              * (0.12 + 0.88 * fresnel);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, glintCol, clamp(glintWeight, 0.0, 0.72));
+          }
         }`
       );
   };

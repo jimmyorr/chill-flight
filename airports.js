@@ -63,7 +63,9 @@ const concreteMat = addRoadSnow(
     1.8
   )
 );
-const markingMat = createMaterial({color: 0xf2f0e6, flatShading: true});
+const markingMat = addRoadSnow(
+  createMaterial({color: 0xf2f0e6, flatShading: true})
+);
 
 function box(w, h, d, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d);

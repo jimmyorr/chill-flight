@@ -8184,6 +8184,21 @@ export const ChillFlightLogic = {};
     return Math.min(most, roadSnow + (delta * snow) / ROAD_SNOW.BUILD_SECONDS);
   }
 
+  // Rain wetting the roads, 0 dry to 1 soaked with puddles (weather-manager.js,
+  // roadSnowUniforms): `rain` is what's falling, 0 to 1 of full rain. Full rain
+  // soaks pavement over BUILD_SECONDS, drizzle dampens it more slowly and only
+  // so far, and once rain stops it dries gradually over DRY_SECONDS so puddles
+  // linger into clearing skies.
+  const ROAD_WET = {BUILD_SECONDS: 15, DRY_SECONDS: 60, FALLING: 0.05};
+  function settleRoadWet(roadWet, rain, delta) {
+    if (rain <= ROAD_WET.FALLING) {
+      return Math.max(0, roadWet - delta / ROAD_WET.DRY_SECONDS);
+    }
+    const most = Math.min(1, 0.35 + rain * 0.85);
+    if (roadWet >= most) return roadWet;
+    return Math.min(most, roadWet + (delta * rain) / ROAD_WET.BUILD_SECONDS);
+  }
+
   function weatherAt(x, z, clockMs, simplex) {
     // Latitude as the climate sees it: the snow line wanders (snowWobble)
     const lat = -z / 5000 + snowWobble(x, z, simplex);
@@ -8275,6 +8290,7 @@ export const ChillFlightLogic = {};
   exports.skeletonSnowAt = skeletonSnowAt;
   exports.ROAD_SNOW = ROAD_SNOW;
   exports.settleRoadSnow = settleRoadSnow;
+  exports.settleRoadWet = settleRoadWet;
 
   // --- BUGGY VERTICAL PHYSICS & INCLINE LAUNCH ---
   // A buggy climbing an incline at speed develops upward momentum

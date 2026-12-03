@@ -155,6 +155,10 @@ const SNOW_EASE_SECONDS = 8;
 // Eased precipitation, in particle opacity
 let _rainLevel = 0;
 let _snowLevel = 0;
+if (ChillFlightLogic.START_WEATHER === 'rain' && !_isLowPresetForWeather) {
+  roadSnowUniforms.uRoadWet.value = 1;
+  roadSnowUniforms.uRoadRain.value = 1;
+}
 // What is falling around the camera, 0 to 1 of full rain and full snow
 // (after fading out above the clouds), for sound, turbulence and the HUD
 export const precipitation = {rain: 0, snow: 0};
@@ -634,12 +638,17 @@ export function applyScriptedWeather({
       _snowLevel = 0;
       precipitation.rain = 0;
       precipitation.snow = 0;
+      roadSnowUniforms.uRoadWet.value = 0;
+      roadSnowUniforms.uRoadRain.value = 0;
     } else if (weatherType === 'rain') {
       _rainLevel = RAIN_FULL;
       _snowLevel = 0;
+      roadSnowUniforms.uRoadWet.value = 1;
+      roadSnowUniforms.uRoadRain.value = 1;
     } else if (weatherType === 'snow') {
       _snowLevel = SNOW_FULL;
       _rainLevel = 0;
+      roadSnowUniforms.uRoadRain.value = 0;
     }
   }
   if (typeof cloudHeight === 'number' && !isNaN(cloudHeight)) {
@@ -665,6 +674,8 @@ export function updateWeather(delta) {
     precipitation.rain = 0;
     precipitation.snow = 0;
     roadSnowUniforms.uRoadSnow.value = 0;
+    roadSnowUniforms.uRoadWet.value = 0;
+    roadSnowUniforms.uRoadRain.value = 0;
     return;
   }
 
@@ -741,12 +752,23 @@ export function updateWeather(delta) {
   // Store unfaded opacities to drive cloud density even when above clouds
   state._unfadedSnowOpacity = _snowLevel;
   state._unfadedRainOpacity = _rainLevel;
-  // Snow still settles below while you fly above the clouds
+  // Snow and rain still settle on the roads below while you fly above the clouds
+  const rainFrac = _rainLevel / RAIN_FULL;
   roadSnowUniforms.uRoadSnow.value = ChillFlightLogic.settleRoadSnow(
     roadSnowUniforms.uRoadSnow.value,
     _snowLevel / SNOW_FULL,
     delta
   );
+  roadSnowUniforms.uRoadWet.value = ChillFlightLogic.settleRoadWet(
+    roadSnowUniforms.uRoadWet.value,
+    rainFrac,
+    delta
+  );
+  roadSnowUniforms.uRoadRain.value = rainFrac;
+  if (roadSnowUniforms.uRoadWet.value > 0.001 && rainFrac > 0.01) {
+    roadSnowUniforms.uRoadTime.value =
+      (roadSnowUniforms.uRoadTime.value + delta) % 1000;
+  }
 
   // Fade out precipitation when flying above the cloud layer
   let rainShown = _rainLevel / RAIN_FULL;
