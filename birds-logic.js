@@ -22,7 +22,7 @@ const TAU = Math.PI * 2;
 // slower env.floorProbeInterval for far birds), this far ahead along its
 // path (s), and the bird kept this far (units) above it
 const FLOOR_PROBE_INTERVAL = 0.12;
-const FLOOR_PROBE_LEAD = 0.6;
+const FLOOR_PROBE_LEAD = 0.75;
 const FLOOR_CLEARANCE = 6;
 // The probed ground changes in steps (one new reading per probe), so the
 // floor a bird keeps above follows it on a critically damped spring of this
@@ -1521,6 +1521,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
   }
 
   // Initialize lazy runtime fields once (including pre-seeded states like ROOST)
+  const wasInit = Boolean(data._init);
   if (!data._init) {
     data._init = true;
     if (data.state === undefined) {
@@ -1767,23 +1768,45 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     const ryaw = data.roostYaw ?? 0;
 
     if (data.type === 'duck') {
-      // Lazy marsh-reed figure-8 paddling + water swell bob + dabbling dips
-      const ph = t * 0.42 + seed;
-      const lx = Math.sin(ph) * 2.8;
-      const lz = Math.sin(ph * 2) * 1.5;
-      const vx = Math.cos(ph) * 2.8 * 0.42;
-      const vz = Math.cos(ph * 2) * 3.0 * 0.42;
-      let nx = rx0 + lx;
-      let nz = rz0 + lz;
-      if (env.getElev && env.getElev(nx, nz) > waterLevel - 0.15) {
-        nx = rx0;
-        nz = rz0;
+      // Lazy marsh-reed figure-8 paddling + water swell bob + dabbling dips.
+      // Pick a paddle radius once that stays inside open water so a duck near
+      // a bank shrinks its figure-8 instead of snapping back to center
+      if (data.paddleScale === undefined) {
+        let s = 1;
+        if (env.getElev) {
+          const maxWaterElev = waterLevel - 0.15;
+          for (let k = 0; k < 4; k++) {
+            const dx = 2.8 * s;
+            const dz = 1.5 * s;
+            const ok =
+              env.getElev(rx0 + dx, rz0) <= maxWaterElev &&
+              env.getElev(rx0 - dx, rz0) <= maxWaterElev &&
+              env.getElev(rx0, rz0 + dz) <= maxWaterElev &&
+              env.getElev(rx0, rz0 - dz) <= maxWaterElev &&
+              env.getElev(rx0 + dx, rz0 + dz) <= maxWaterElev &&
+              env.getElev(rx0 - dx, rz0 + dz) <= maxWaterElev &&
+              env.getElev(rx0 + dx, rz0 - dz) <= maxWaterElev &&
+              env.getElev(rx0 - dx, rz0 - dz) <= maxWaterElev;
+            if (ok) break;
+            s *= 0.5;
+            if (k === 3) s = 0;
+          }
+        }
+        data.paddleScale = s;
       }
-      targetX = nx;
-      targetZ = nz;
+      const pScale = data.paddleScale;
+      const ph = t * 0.42 + seed;
+      const lx = Math.sin(ph) * 2.8 * pScale;
+      const lz = Math.sin(ph * 2) * 1.5 * pScale;
+      const vx = Math.cos(ph) * 2.8 * 0.42 * pScale;
+      const vz = Math.cos(ph * 2) * 3.0 * 0.42 * pScale;
+      targetX = rx0 + lx;
+      targetZ = rz0 + lz;
       targetY = ry0 + Math.sin(t * 1.9 + seed) * 0.14;
       if (vx * vx + vz * vz > 0.02) {
         wantYaw = Math.atan2(-vx, -vz);
+      } else {
+        wantYaw = ryaw + Math.sin(ph * 0.7) * 0.35;
       }
       const cyc = (t + seed * 2.1) % 5.6;
       if (cyc < 0.95) {
@@ -2386,7 +2409,6 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
 
       case 'swallow': {
         // Fast low-AGL insect-hawking Lissajous + analytical derivatives (zero dt jitter)
-        const t = env.elapsed || 0;
         const w = data.dartSpeed || 1.1;
         const jf = data.jinkFreq || 3.0;
         const jp = data.jinkPhase || 0;
@@ -2394,17 +2416,22 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         const B = data.orbitB || 38;
 
         data.angle += w * dt;
+        data.jinkAngle = (data.jinkAngle ?? jp) + jf * dt;
+        data.bobAngle = (data.bobAngle ?? (data.flapPhase || 0)) + 2.8 * dt;
         const ca = Math.cos(data.angle);
         const sa = Math.sin(data.angle);
         const c2 = Math.cos(data.angle * 2);
         const s2 = Math.sin(data.angle * 2);
-        const jinkPhase = t * jf + jp;
+        const jinkPhase = data.jinkAngle;
+        // Keep lateral jink speed well below minimum figure-8 speed so swallows
+        // weave briskly without stalling or flipping backwards at turnarounds
+        const jAmp = Math.min(5.0, (A * Math.abs(w) * 0.28) / (jf || 1));
 
-        const lx = ca * A + Math.sin(jinkPhase) * 9;
+        const lx = ca * A + Math.sin(jinkPhase) * jAmp;
         const lz = s2 * B;
-        const dlx = -sa * A * w + Math.cos(jinkPhase) * 9 * jf;
+        const dlx = -sa * A * w + Math.cos(jinkPhase) * jAmp * jf;
         const dlz = 2 * c2 * B * w;
-        const ddlx = -ca * A * w * w - Math.sin(jinkPhase) * 9 * jf * jf;
+        const ddlx = -ca * A * w * w - Math.sin(jinkPhase) * jAmp * jf * jf;
         const ddlz = -4 * s2 * B * w * w;
 
         const cRot = Math.cos(data.orbitRot || 0);
@@ -2414,7 +2441,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         targetY =
           data.cy +
           Math.sin(data.angle * 3 + jp) * 7.5 +
-          Math.cos(t * 2.8 + data.flapPhase) * 2.5;
+          Math.cos(data.bobAngle) * 2.5;
 
         const vx = dlx * cRot - dlz * sRot;
         const vz = dlx * sRot + dlz * cRot;
@@ -2422,7 +2449,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         const az = ddlx * sRot + ddlz * cRot;
         const vy =
           Math.cos(data.angle * 3 + jp) * 22.5 * w -
-          Math.sin(t * 2.8 + data.flapPhase) * 7.0;
+          Math.sin(data.bobAngle) * 7.0;
         const hSpd = Math.hypot(vx, vz);
         if (hSpd > 0.5) {
           wantYaw = Math.atan2(-vx, -vz);
@@ -2657,6 +2684,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
   // meadow orbit crosses shores, hills and cliffs. The ground under the bird
   // and a little ahead of it is probed a few times a second (staggered), and
   // the bird is lifted smoothly over it
+  let groundHere;
   if (env.getElev) {
     const interval = env.floorProbeInterval || FLOOR_PROBE_INTERVAL;
     const slot = Math.floor(
@@ -2664,14 +2692,36 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     );
     if (slot !== data.floorSlot) {
       data.floorSlot = slot;
-      const lead = FLOOR_PROBE_LEAD / Math.max(dt, 1e-3);
-      const aheadX = targetX + (targetX - curX) * lead;
-      const aheadZ = targetZ + (targetZ - curZ) * lead;
-      data.floorY = Math.max(
-        waterLevel,
-        env.getElev(targetX, targetZ),
-        env.getElev(aheadX, aheadZ)
-      );
+      // Probe ahead along velocity, clamped so a first-frame or post-cull step
+      // never projects hundreds of units onto a distant peak
+      const probeLead = Math.max(FLOOR_PROBE_LEAD, interval * 1.1);
+      let lx = 0;
+      let lz = 0;
+      if (wasInit && dt > 1e-4) {
+        const lead = probeLead / dt;
+        lx = (targetX - curX) * lead;
+        lz = (targetZ - curZ) * lead;
+        const lSq = lx * lx + lz * lz;
+        if (lSq > 95 * 95) {
+          const s = 95 / Math.sqrt(lSq);
+          lx *= s;
+          lz *= s;
+        }
+      }
+      groundHere = env.getElev(targetX, targetZ);
+      let maxGround = Math.max(waterLevel, groundHere);
+      const lSq = lx * lx + lz * lz;
+      if (lSq > 1) {
+        const aheadElev = env.getElev(targetX + lx, targetZ + lz);
+        if (aheadElev > maxGround) maxGround = aheadElev;
+        // Also check the midpoint on faster birds so narrow mountain ridges
+        // between current position and 0.6 s ahead are not stepped over
+        if (lSq > 20 * 20) {
+          const midElev = env.getElev(targetX + lx * 0.5, targetZ + lz * 0.5);
+          if (midElev > maxGround) maxGround = midElev;
+        }
+      }
+      data.floorY = maxGround;
       // Height to keep above: clear of the land, or just over open water
       // (where a plunge-diver may touch the surface), blended across the
       // shoreline so it doesn't jump there
@@ -2696,10 +2746,8 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           (data.floorTo - data.floorFrom) * clamp(data.floorT / interval, 0, 1);
     if (inGroundCycle) {
       data.floorSm = undefined;
-      const minSurface = Math.max(
-        waterLevel + 0.3,
-        env.getElev(targetX, targetZ) + 0.3
-      );
+      const elevHere = groundHere ?? env.getElev(targetX, targetZ);
+      const minSurface = Math.max(waterLevel + 0.3, elevHere + 0.3);
       if (targetY < minSurface) targetY = minSurface;
     } else {
       const floorY = data.floorAt;
@@ -2732,15 +2780,20 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         if (data.type === 'seagull' && data.cy !== undefined && push > 1) {
           data.cy += push * GULL_CIRCLE_RAISE * dt;
         }
-        // (last resort on a sheer cliff the spring can't climb in time:
-        // never below the latest reading of the ground itself)
-        const hardFloor = data.floorTo - FLOOR_CLEARANCE;
-        if (targetY < hardFloor) {
-          targetY = hardFloor;
-          if (data.floorSm < hardFloor) {
-            data.floorSm = hardFloor;
-            data.floorVel = Math.max(0, data.floorVel);
+        // Smoothly cushion against the actual ground directly under the bird
+        // (never clamp to lookahead floorTo, which steps on rising slopes)
+        if (targetY < data.floorTo + 32) {
+          if (groundHere === undefined) {
+            groundHere = env.getElev(targetX, targetZ);
           }
+          const landBlend = smoothstep(groundHere, waterLevel, waterLevel + 2);
+          const hardFloor = Math.max(
+            waterLevel + 1,
+            groundHere + 2 * landBlend
+          );
+          const k =
+            6 * landBlend * (1 - smoothstep(targetY - hardFloor, 10, 26));
+          targetY = smoothMax(targetY, hardFloor, k);
         }
       }
     }
@@ -2762,11 +2815,22 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     data.yVel = 0;
   } else {
     targetY = springTo(data, 'ySm', 'yVel', targetY, HEIGHT_FOLLOW_OMEGA, dt);
-    // (still never below the last reading of the ground)
-    if (data.floorTo !== undefined && env.getElev) {
-      const hardFloor = data.floorTo - FLOOR_CLEARANCE;
-      if (targetY < hardFloor) {
-        targetY = data.ySm = hardFloor;
+    // Keep the final rendered height smoothly above actual ground under the
+    // bird, with a smoothMax band that vanishes cleanly above +26 u clearance
+    if (
+      data.floorTo !== undefined &&
+      env.getElev &&
+      targetY < data.floorTo + 32
+    ) {
+      if (groundHere === undefined) {
+        groundHere = env.getElev(targetX, targetZ);
+      }
+      const landBlend = smoothstep(groundHere, waterLevel, waterLevel + 2);
+      const hardFloor = Math.max(waterLevel + 1, groundHere + 2 * landBlend);
+      const k = 6 * landBlend * (1 - smoothstep(targetY - hardFloor, 10, 26));
+      targetY = smoothMax(targetY, hardFloor, k);
+      if (data.ySm < hardFloor - 6) {
+        data.ySm = hardFloor - 6;
         data.yVel = Math.max(0, data.yVel);
       }
     }

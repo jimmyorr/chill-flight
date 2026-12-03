@@ -1505,6 +1505,201 @@ const WATER = 45.5;
   check('Gulls and pelicans never splash down on land', landSplashes === 0);
 }
 
+// 11. Smooth mountain-slope terrain avoidance (no 8 Hz lookahead staircase),
+// non-stalling swallow jinks, and shore-safe roosting duck paddling
+{
+  // Smooth steep alpine ridge rising ~1:1 up to +260 u above base
+  const slopeElev = (x, z) =>
+    500 + 260 * Math.exp(-((x * x + (z - 120) * (z - 120)) / (160 * 160)));
+  const env = {
+    elapsed: 0,
+    dayFactor: 1,
+    rain: 0,
+    windDirX: 0.8,
+    windDirZ: 0.6,
+    windStrength: 1,
+    waterLevel: WATER,
+    getElev: slopeElev,
+    aircraft: {active: false},
+    checkAircraft: false,
+    floorProbeInterval: 0.12,
+  };
+  const mountainBirds = [
+    {
+      type: 'swallow',
+      x: 25,
+      y: 530,
+      z: 10,
+      cx: 0,
+      cy: 530,
+      cz: 40,
+      orbitA: 50,
+      orbitB: 45,
+      orbitRot: 0.3,
+      angle: 0.2,
+      dartSpeed: 1.0,
+      jinkFreq: 3.5,
+      jinkPhase: 0.4,
+      flapPhase: 0.5,
+      flapSpeed: 11.2,
+      flapDuration: 1.4,
+      soarDuration: 0.9,
+    },
+    {
+      type: 'raven',
+      x: 0,
+      y: 570,
+      z: 0,
+      cx: 0,
+      cy: 570,
+      cz: 40,
+      axisX: 0,
+      axisZ: 1,
+      ridgeHalfLen: 160,
+      ridgeWidth: 60,
+      angle: 0,
+      circleSpeed: 0.32,
+      flapPhase: 1.1,
+      flapSpeed: 6.2,
+      flapDuration: 2.2,
+      soarDuration: 5.5,
+      nextPlayWait: 30,
+    },
+    {
+      type: 'hawk',
+      x: 150,
+      y: 560,
+      z: 40,
+      cx: 0,
+      cy: 560,
+      cz: 40,
+      homeX: 0,
+      homeY: 560,
+      homeZ: 40,
+      circleSpeed: 0.36,
+      circleRadius: 150,
+      thermalTop: 680,
+      climbRate: 7,
+      angle: 0,
+      flapPhase: 2.0,
+      flapSpeed: 5.8,
+      flapDuration: 2.5,
+      soarDuration: 6.5,
+      nextStoopWait: 50,
+    },
+  ];
+  const out = {};
+  const dt = 1 / 60;
+  let maxStepY = 0;
+  let maxAccelY = 0;
+  let minClear = Infinity;
+  let minSwallowSpd = Infinity;
+  let maxSwallowDYaw = 0;
+
+  for (const b of mountainBirds) {
+    let x = b.x;
+    let y = b.y;
+    let z = b.z;
+    let prevY = y;
+    let prevVy = 0;
+    let prevX = x;
+    let prevZ = z;
+    let prevYaw = 0;
+    for (let f = 0; f < 900; f++) {
+      env.elapsed = f * dt;
+      stepBirdState(b, x, y, z, env, dt, out);
+      x = out.x;
+      y = out.y;
+      z = out.z;
+      if (f >= 30) {
+        const stepY = Math.abs(y - prevY);
+        const vy = (y - prevY) / dt;
+        const ay = Math.abs(vy - prevVy) / dt;
+        maxStepY = Math.max(maxStepY, stepY);
+        maxAccelY = Math.max(maxAccelY, ay);
+        minClear = Math.min(minClear, y - slopeElev(x, z));
+        if (b.type === 'swallow') {
+          const spd = Math.hypot(x - prevX, z - prevZ) / dt;
+          minSwallowSpd = Math.min(minSwallowSpd, spd);
+          const dYaw = Math.abs(
+            ((out.yaw - prevYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+          );
+          maxSwallowDYaw = Math.max(maxSwallowDYaw, dYaw);
+        }
+        prevVy = vy;
+      } else {
+        prevVy = (y - prevY) / dt;
+      }
+      prevX = x;
+      prevY = y;
+      prevZ = z;
+      prevYaw = out.yaw;
+    }
+  }
+  check(
+    'Birds climbing a steep alpine slope move smoothly with zero lookahead staircase jumps and stay above ground',
+    maxStepY < 2.5 && maxAccelY < 1500 && minClear >= 0,
+    `maxStepY=${maxStepY.toFixed(2)}, maxAccelY=${maxAccelY.toFixed(0)}, minClear=${minClear.toFixed(1)}`
+  );
+  check(
+    'Swallow weaves smoothly without mid-air stalls or abrupt yaw snaps',
+    minSwallowSpd > 15 && maxSwallowDYaw < 0.16,
+    `minSpd=${minSwallowSpd.toFixed(1)}, maxDYaw=${((maxSwallowDYaw * 180) / Math.PI).toFixed(1)} deg/f`
+  );
+
+  // Roosting duck parked right beside a dry bank should shrink its paddle
+  // figure-8 instead of snapping back to roost center
+  const bankDuck = {
+    type: 'duck',
+    homeRoost: true,
+    state: BIRD_STATES.ROOST,
+    wingFold: 1,
+    x: 0,
+    y: WATER + 0.36,
+    z: 0,
+    roostX: 0,
+    roostY: WATER + 0.36,
+    roostZ: 0,
+    roostWater: true,
+    roostYaw: 0,
+    rotY: 0,
+    idleSeed: 0.3,
+    flapPhase: 0,
+  };
+  let bx = bankDuck.x;
+  let by = bankDuck.y;
+  let bz = bankDuck.z;
+  let maxDuckStep = 0;
+  for (let f = 0; f < 300; f++) {
+    const px = bx;
+    const pz = bz;
+    stepBirdState(
+      bankDuck,
+      bx,
+      by,
+      bz,
+      {
+        ...env,
+        elapsed: f * dt,
+        getElev: (x) => (x > 1.2 ? WATER + 1.0 : WATER - 0.8),
+      },
+      dt,
+      out
+    );
+    bx = out.x;
+    by = out.y;
+    bz = out.z;
+    if (f > 0) {
+      maxDuckStep = Math.max(maxDuckStep, Math.hypot(bx - px, bz - pz));
+    }
+  }
+  check(
+    'Roosting duck beside a shoreline paddles smoothly without snapping back to center',
+    maxDuckStep < 0.2,
+    `maxDuckStep=${maxDuckStep.toFixed(4)}`
+  );
+}
+
 if (failed) {
   console.error('\nBird system tests failed!');
   process.exit(1);
