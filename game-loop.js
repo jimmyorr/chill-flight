@@ -1006,6 +1006,11 @@ function updateDayNightCycle(delta) {
     state.timeOfDay = sweep.tod * Math.PI * 2;
     state.currentWarpedProgress = sweep.tod;
   }
+  if (state.photoTimeOfDay !== null) {
+    // Photo mode's time slider lights the shot; leaving photo mode lets go
+    state.timeOfDay = state.photoTimeOfDay * Math.PI * 2;
+    state.currentWarpedProgress = state.photoTimeOfDay;
+  }
 
   // Update slider UI if not manual, or if manual but time is flowing, or on initial load
   const timeSlider = getCachedElement('debug-time-slider');

@@ -14,7 +14,7 @@ import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
 import {WATER_LEVEL} from './constants.js';
 import {hooks} from './hooks.js';
-import {t} from './i18n.js';
+import {LANG, t} from './i18n.js';
 import {log} from './logger.js';
 import {playShutter} from './sfx-events.js';
 import {uiImpactHaptic} from './haptics.js';
@@ -71,12 +71,18 @@ root.innerHTML = `
     <button type="button" data-zoom="1">−</button>
   </div>
   <button type="button" class="photo-shutter"></button>
+  <label class="photo-time">
+    <input type="range" class="photo-time-range" min="0" max="1" step="0.001" />
+    <span class="photo-time-val"></span>
+  </label>
 `;
 document.body.appendChild(root);
 const closeBtn = root.querySelector('.photo-close');
 const shutterBtn = root.querySelector('.photo-shutter');
 const hint = root.querySelector('.photo-hint');
 const flash = root.querySelector('.photo-flash');
+const timeRange = root.querySelector('.photo-time-range');
+const timeVal = root.querySelector('.photo-time-val');
 
 function label() {
   closeBtn.textContent = '✕';
@@ -92,7 +98,31 @@ function label() {
   root
     .querySelector('[data-zoom="1"]')
     .setAttribute('aria-label', t('Zoom out'));
+  timeRange.setAttribute('aria-label', t('Time of day'));
 }
+
+// --- TIME SLIDER ---
+// Lights the shot: drags the sun anywhere round the day (warped time of
+// day, 0 midnight, 0.5 noon), over the pause menu's pick or the live sky,
+// until photo mode is left
+const timeFormat = new Intl.DateTimeFormat(LANG, {
+  hour: 'numeric',
+  minute: '2-digit',
+});
+function showTime(tod) {
+  const minutes = Math.round(tod * 24 * 60) % (24 * 60);
+  timeVal.textContent = timeFormat.format(
+    new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60)
+  );
+}
+timeRange.addEventListener('input', () => {
+  state.photoTimeOfDay = parseFloat(timeRange.value);
+  state.snapEnvironment = true;
+  showTime(state.photoTimeOfDay);
+});
+// Arrow keys move the camera, not the slider
+timeRange.addEventListener('change', () => timeRange.blur());
+timeRange.addEventListener('keydown', (e) => e.preventDefault());
 
 let hintTimer = 0;
 let toldLeash = false;
@@ -313,6 +343,8 @@ export function enter() {
   fov = Math.max(FOV.MIN, Math.min(FOV.MAX, camera.fov));
   held.clear();
   toldLeash = false;
+  timeRange.value = String(state.currentWarpedProgress);
+  showTime(state.currentWarpedProgress);
   document.body.classList.add('photo-mode');
   root.hidden = false;
   say(t('Find something worth a photo'));
@@ -333,6 +365,11 @@ export function leave() {
   }
   input.climb = 0;
   input.zoom = 0;
+  if (state.photoTimeOfDay !== null) {
+    // Back to the pause menu's pick or the live sky
+    state.photoTimeOfDay = null;
+    state.snapEnvironment = true;
+  }
   if (savedFov !== null) {
     camera.fov = savedFov;
     camera.updateProjectionMatrix();
