@@ -26,7 +26,7 @@ import * as THREE from 'three';
 import {scene} from './scene.js';
 import {state} from './state.js';
 import {moonlightUniforms, terrainUniforms} from './constants.js';
-import {windUniforms} from './terrain-geometry.js';
+import {mushroomDanceUniforms, windUniforms} from './terrain-geometry.js';
 import {
   dirLight,
   hemiLight,
@@ -432,7 +432,14 @@ export function applyTrip() {
     rainbowUniforms.uTripTime.value = trip.clock;
   }
 
-  // 6. Slow, chill ground breathing and pastel breeze sheen: rides the ~42 s
+  // 6. Nearby mushrooms dance (terrain-geometry.js addMushroomDance),
+  // starting soon after the hit
+  mushroomDanceUniforms.uMushroomDance.value.set(
+    Math.min(1, aAny * 2.5),
+    trip.clock
+  );
+
+  // 7. Slow, chill ground breathing and pastel breeze sheen: rides the ~42 s
   // moon envelope (`aMoon`) so nothing shifts abruptly right on impact, and
   // eases back over ~30 s at the end of the trip
   if (HAS_GROUND_FX && aMoon > 0.001) {
@@ -484,6 +491,7 @@ export function restoreTrip() {
     moonlightUniforms.uMoonBright.value = _savedMoonBright;
     moonlightUniforms.uMoonCos.value = _savedMoonCos;
   }
+  mushroomDanceUniforms.uMushroomDance.value.set(0, 0);
   if (appliedRainbow) {
     appliedRainbow = false;
     rainbowMesh.visible = _savedRainbowVisible;

@@ -3283,6 +3283,73 @@ function addPropWash(material, {bendStart, bendPerUnit, push}) {
 addPropWash(treeLeavesBaseMat, {bendStart: 4, bendPerUnit: 0.08, push: 3.2});
 addPropWash(bushBaseMat, {bendStart: 0, bendPerUnit: 0.25, push: 3.2});
 
+// While a mushroom trip is on (mushroom-trip.js), the mushrooms near the
+// camera dance: each bobs (squash and stretch from its foot), sways its cap
+// side to side and twists, on its own phase. x = strength 0-1 (0 skips it
+// all, so it costs nothing the rest of the time), y = dance clock (s).
+// Stalk and cap run the same maths so they stay joined. Only the drawn shape
+// moves: hits still use the standing mushroom, and shadows stay still.
+export const mushroomDanceUniforms = {uMushroomDance: {value: new THREE.Vector2()}};
+const MUSHROOM_DANCE_RADIUS = 1200; // under the 1-chunk far-model swap
+function addMushroomDance(material) {
+  const base = material.onBeforeCompile;
+  const key = material.customProgramCacheKey?.() || '';
+  material.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.uniforms.uMushroomDance = mushroomDanceUniforms.uMushroomDance;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+       uniform vec2 uMushroomDance;`
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       #ifdef USE_INSTANCING
+       if (uMushroomDance.x > 0.001) {
+         vec2 danceDv = instanceMatrix[3].xz - uCameraPosXZ;
+         float danceD = length(danceDv);
+         if (danceD < ${MUSHROOM_DANCE_RADIUS.toFixed(1)}) {
+           float amt = uMushroomDance.x * (1.0 - smoothstep(${(MUSHROOM_DANCE_RADIUS * 0.6).toFixed(1)}, ${MUSHROOM_DANCE_RADIUS.toFixed(1)}, danceD));
+           float ph = dot(instanceMatrix[3].xz, vec2(0.031, 0.047));
+           float t = uMushroomDance.y;
+           // 0 at the foot (y -1.3), 1 at the crown (y 17.1)
+           float up = transformed.y + 1.3;
+           float h = clamp(up / 18.4, 0.0, 1.0);
+           // Bob ~1.6 times a second, squashing wide as it drops
+           float stretch = 0.16 * amt * sin(t * 10.0 + ph);
+           transformed.y = up * (1.0 + stretch) - 1.3;
+           transformed.xz *= 1.0 - 0.5 * stretch * h;
+           // Twist back and forth, more toward the cap
+           float tw = 0.7 * amt * sin(t * 2.5 + ph * 1.7) * h;
+           float tc = cos(tw);
+           float ts = sin(tw);
+           transformed.xz = vec2(tc * transformed.x - ts * transformed.z, ts * transformed.x + tc * transformed.z);
+           // Sway the cap side to side on the half beat, bending like a noodle
+           float lean = 6.0 * amt * sin(t * 5.0 + ph * 1.3) * h * h;
+           transformed.xz += vec2(cos(ph * 3.0), sin(ph * 3.0)) * lean;
+           transformed.y -= 0.12 * abs(lean) * h;
+         }
+       }
+       #endif`
+    );
+  };
+  material.customProgramCacheKey = () => key + 'mushroomDance';
+}
+// The caps used to share treeLeavesBaseMat; they get their own copy (same
+// look, same wind and prop wash) so only mushrooms dance. Instanced caps and
+// stalks are their own draw calls anyway, so this adds a shader, not calls.
+export var mushroomCapMat = createMaterial({
+  color: 0xffffff,
+  vertexColors: true,
+  flatShading: true,
+  foliage: true,
+});
+addWindSway(mushroomCapMat, {bendStart: 4, bendPerUnit: 0.08});
+addPropWash(mushroomCapMat, {bendStart: 4, bendPerUnit: 0.08, push: 3.2});
+addMushroomDance(mushroomCapMat);
+addMushroomDance(mushroomStalkMat);
+
 windmillBladesMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = animationUniforms.uTime;
   shader.vertexShader = shader.vertexShader.replace(

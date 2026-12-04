@@ -150,6 +150,7 @@ import {
   mountainRowanGeos,
   mushroomGeos,
   mushroomStalkMat,
+  mushroomCapMat,
   crystalClusterGeo,
   crystalMat,
   crystalShardGeo,
@@ -1376,7 +1377,7 @@ globalInstancer.registerType(
 globalInstancer.registerType(
   'mushroomCap',
   mushroomGeos.leaves,
-  treeLeavesBaseMat,
+  mushroomCapMat,
   30000,
   true
 );
