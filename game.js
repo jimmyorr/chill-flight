@@ -443,7 +443,7 @@ if (initialPreset) {
 }
 
 // Setup timeOfDay before chunk gen
-const secondsInCycleFirst = (Date.now() % 300000) / 1000;
+const secondsInCycleFirst = (Date.now() % 360000) / 1000;
 const currentWarpedProgressFirst =
   ChillFlightLogic.computeTimeOfDay(secondsInCycleFirst);
 state.timeOfDay = currentWarpedProgressFirst * Math.PI * 2;
