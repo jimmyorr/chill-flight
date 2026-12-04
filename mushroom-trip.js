@@ -28,6 +28,7 @@ import {state} from './state.js';
 import {moonlightUniforms, terrainUniforms} from './constants.js';
 import {mushroomDanceUniforms, windUniforms} from './terrain-geometry.js';
 import {
+  camera,
   dirLight,
   hemiLight,
   moonMesh,
@@ -70,6 +71,10 @@ const HUE_RATE = 1 / 70;
 const RAINBOW_DIST = 10000;
 const RAINBOW_DROP = -0.1;
 const RAINBOW_GROW = 1.15;
+// The view slowly stretches wider and back (a few degrees of field of view,
+// ~9 s a swing), so the whole world seems to breathe; ?tripFov=0 turns it off
+const FOV_WOBBLE = 6;
+const FOV_RATE = (Math.PI * 2) / 9;
 
 const _urlParams =
   typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
@@ -199,6 +204,9 @@ const _savedRainbowScale = new THREE.Vector3();
 let _savedRainbowVisible = false;
 let _savedRainbowAlpha = 0;
 let appliedRainbow = false;
+let _savedFov = 0;
+let appliedFov = false;
+const _fovOff = _urlParams?.get('tripFov') === '0';
 
 const _savedTop = new THREE.Color();
 const _savedBottom = new THREE.Color();
@@ -439,7 +447,16 @@ export function applyTrip() {
     trip.clock
   );
 
-  // 7. Slow, chill ground breathing and pastel breeze sheen: rides the ~42 s
+  // 7. The view breathes wider and back (not in VR, where it would hurt)
+  if (!_fovOff && !state.isVRPresenting) {
+    appliedFov = true;
+    _savedFov = camera.fov;
+    camera.fov +=
+      FOV_WOBBLE * aSky * (0.5 - 0.5 * Math.cos(trip.clock * FOV_RATE));
+    camera.updateProjectionMatrix();
+  }
+
+  // 8. Slow, chill ground breathing and pastel breeze sheen: rides the ~42 s
   // moon envelope (`aMoon`) so nothing shifts abruptly right on impact, and
   // eases back over ~30 s at the end of the trip
   if (HAS_GROUND_FX && aMoon > 0.001) {
@@ -492,6 +509,11 @@ export function restoreTrip() {
     moonlightUniforms.uMoonCos.value = _savedMoonCos;
   }
   mushroomDanceUniforms.uMushroomDance.value.set(0, 0);
+  if (appliedFov) {
+    appliedFov = false;
+    camera.fov = _savedFov;
+    camera.updateProjectionMatrix();
+  }
   if (appliedRainbow) {
     appliedRainbow = false;
     rainbowMesh.visible = _savedRainbowVisible;

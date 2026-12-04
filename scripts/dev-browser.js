@@ -333,6 +333,7 @@ const LOAD_TIME_PARAMS = [
   'tripMoon',
   'tripGround',
   'tripGroundAmt',
+  'tripFov',
 ];
 
 export function canReuseTab(prevQuery, nextQuery) {
