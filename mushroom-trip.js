@@ -204,6 +204,7 @@ const _savedRainbowScale = new THREE.Vector3();
 let _savedRainbowVisible = false;
 let _savedRainbowAlpha = 0;
 let appliedRainbow = false;
+let _rainbowPlaced = false;
 let _savedFov = 0;
 let appliedFov = false;
 const _fovOff = _urlParams?.get('tripFov') === '0';
@@ -418,22 +419,32 @@ export function applyTrip() {
   // 5. A big shimmering rainbow opposite the sun, fading in a little after
   // the sky starts to turn
   const aRain = THREE.MathUtils.smoothstep(aSky, 0.12, 0.6);
-  if (rainbowMesh && aRain > rainbowUniforms.uAlpha.value * 0.5) {
+  if (aRain <= 0.001) _rainbowPlaced = false;
+  if (rainbowMesh && aRain > 0.001) {
     appliedRainbow = true;
     _savedRainbowVisible = rainbowMesh.visible;
     _savedRainbowAlpha = rainbowUniforms.uAlpha.value;
     _savedRainbowPos.copy(rainbowMesh.position);
     _savedRainbowQuat.copy(rainbowMesh.quaternion);
     _savedRainbowScale.copy(rainbowMesh.scale);
-    _rainbowDir.set(-(state.sunX ?? 1), 0, -(state.sunZ ?? 0));
-    if (_rainbowDir.lengthSq() < 1e-6) _rainbowDir.set(0, 0, -1);
-    _rainbowDir.normalize();
-    _rainbowDir.y = RAINBOW_DROP;
-    rainbowMesh.position
-      .copy(_rainbowDir.normalize())
-      .multiplyScalar(RAINBOW_DIST);
+    // Its spot is picked once as it starts to fade in and held until it
+    // has faded out, so it never jumps. A weather rainbow already in the
+    // sky keeps its own spot and just takes on the trip's look.
+    if (!_rainbowPlaced) {
+      _rainbowPlaced = true;
+      if (_savedRainbowVisible) {
+        _rainbowDir.copy(_savedRainbowPos);
+      } else {
+        _rainbowDir.set(-(state.sunX ?? 1), 0, -(state.sunZ ?? 0));
+        if (_rainbowDir.lengthSq() < 1e-6) _rainbowDir.set(0, 0, -1);
+        _rainbowDir.normalize();
+        _rainbowDir.y = RAINBOW_DROP;
+        _rainbowDir.normalize().multiplyScalar(RAINBOW_DIST);
+      }
+    }
+    rainbowMesh.position.copy(_rainbowDir);
     rainbowMesh.lookAt(skyGroup.position);
-    rainbowMesh.scale.setScalar(RAINBOW_GROW);
+    rainbowMesh.scale.setScalar(1 + (RAINBOW_GROW - 1) * aRain);
     rainbowMesh.visible = true;
     rainbowUniforms.uAlpha.value = Math.max(_savedRainbowAlpha, aRain);
     rainbowUniforms.uTrip.value = aRain;
@@ -533,5 +544,6 @@ export function restoreTrip() {
 /** Immediately ends any active mushroom trip (e.g. on touching or splashing into water). */
 export function endTrip() {
   endTripState(trip);
+  _rainbowPlaced = false;
   if (applied) restoreTrip();
 }
