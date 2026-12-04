@@ -26,7 +26,16 @@ const _reduceMotion =
 // A storm far past the horizon on a dry night (after the Nightscape demo):
 // it stays in one direction for a minute or two, flickering now and then
 // with no thunder, then another may build elsewhere
-const _farStorm = {on: false, angle: 0, until: 0, next: 0, flash: null};
+const _farStorm = {
+  on: false,
+  angle: 0,
+  until: 0,
+  next: 0,
+  flash: null,
+  quietUntil: 0,
+};
+// Seconds after a distant storm before another can start
+const FAR_STORM_REST_S = 240;
 let _wasRaining;
 
 export var manualCloudCover =
@@ -95,7 +104,10 @@ function updateFarStorm(delta) {
     u.w = 0;
     // About one a minute of dry night, so on about half the nights (night
     // lasts about a minute of the 6 minute day)
-    if (allowed && Math.random() < delta / 60) {
+    // A few minutes' rest after each storm, so a night held from the pause
+    // menu (time-of-day-logic.js) gets one now and then, not one after
+    // another; the next night of the 6 minute day is that far off anyway
+    if (allowed && now >= fs.quietUntil && Math.random() < delta / 60) {
       fs.on = true;
       fs.angle = Math.random() * Math.PI * 2;
       fs.until = now + 60 + Math.random() * 120;
@@ -114,6 +126,7 @@ function updateFarStorm(delta) {
     u.w = 0;
     if (!allowed || now > fs.until) {
       fs.on = false;
+      fs.quietUntil = now + FAR_STORM_REST_S;
     } else if (now >= fs.next) {
       // Each flash lights a slightly different part of the storm
       const a = fs.angle + (Math.random() - 0.5) * 0.25;
