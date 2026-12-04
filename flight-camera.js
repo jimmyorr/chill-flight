@@ -180,7 +180,8 @@ const FORZA_BLUR = _forzaOptIn('blur');
 //   ?frame=0.6      plane's centre 60% of the way down the screen (0.5 = middle)
 //   ?frameDist=1.6  camera this many times further back, so the plane is
 //                   smaller (by default 1.6 on phones, about 47% of a
-//                   portrait screen's width instead of 71%, and 1 elsewhere)
+//                   portrait screen's width instead of 71%, and 1 elsewhere;
+//                   the buggy's chase camera too)
 //   ?frameBank=0.06 at a 45 deg bank, slide the plane this share of the
 //                   width away from the turn, so more of where it's going shows
 //   ?frameClimb=0.6 in a climb, give back this share of the drop so the
@@ -366,10 +367,9 @@ export function updateFlightCamera(delta, nowTime) {
     // Closer behind something small (the buggy)
     const followScale =
       mobileCameraScale * (state.airplaneModel?.cameraScale ?? 1);
-    // Further back behind a plane on a phone (FRAME_DIST), so it's smaller
-    const chaseDist = state.airplaneModel?.chaseFrame
-      ? 1
-      : (FRAME_DIST ?? (mobileCameraScale > 1.0 ? 1.6 : 1));
+    // Further back on a phone (FRAME_DIST), so the vehicle is smaller. The
+    // buggy too, so it doesn't sit three times closer than a plane
+    const chaseDist = FRAME_DIST ?? (mobileCameraScale > 1.0 ? 1.6 : 1);
     // (a pinch can still zoom in as close as before: zoomCamera)
     state.chaseDist = chaseDist;
     const chaseFrame = state.airplaneModel?.chaseFrame;

@@ -191,7 +191,7 @@ export const state = {
     cinematic: 1,
   },
   // How many times further back than usual the chase camera sits
-  // (flight-camera.js chaseDist: 1.6 behind a plane on a phone)
+  // (flight-camera.js chaseDist: 1.6 on a phone)
   chaseDist: 1,
   currentBirdEyeHeight:
     ChillFlightLogic.BIRDS_EYE_HEIGHT *
