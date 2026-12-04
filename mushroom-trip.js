@@ -13,10 +13,15 @@
 // melting gently back to normal (or ending at once on touching the water;
 // envelope maths in mushroom-trip-logic.js).
 //
-// It costs nothing on phones: no extra pass, shader or allocations, just
+// While it lasts the sky and land colours breathe in and out (~13 s) and
+// roll slowly round the colour wheel, and a big shimmering rainbow stands
+// opposite the sun.
+//
+// It costs next to nothing on phones: no extra pass or allocations, just
 // existing sky, light, terrain and moon uniforms nudged before the frame is
 // drawn (applyTrip) and restored straight after (restoreTrip), so the
-// day/night code underneath never sees them.
+// day/night code underneath never sees them. The rainbow is the weather's
+// rainbow ring (sky.js), one draw call, drawn only while the trip is on.
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {state} from './state.js';
@@ -27,6 +32,9 @@ import {
   hemiLight,
   moonMesh,
   moonUniforms,
+  rainbowMesh,
+  rainbowUniforms,
+  skyGroup,
   skyUniforms,
   starsMat,
 } from './sky.js';
@@ -52,6 +60,16 @@ const CLOUD_MORPH_Z = 0.09;
 const MOON_PHASE_RATE = 0.042; // ~150 s (2.5 min) per full lunar cycle (~2.4 deg/s)
 const MOON_TILT_RATE = 0.05; // ~126 s glacial libration breath
 const MOON_BASE_ANG_RAD = (440 * 1.827) / 27500; // ~1.68 deg normal radius
+// The sky and land colours breathe in and out every ~13 s while their hue
+// rolls slowly round (~70 s a lap), on top of the slower ground swell
+const BREATH_RATE = (Math.PI * 2) / 13;
+const HUE_RATE = 1 / 70;
+// The trip's rainbow: a big arc opposite the sun, its centre just under the
+// horizon so it always stands up in the sky (sky.js's rainbow ring, ~15%
+// bigger than a weather rainbow)
+const RAINBOW_DIST = 10000;
+const RAINBOW_DROP = -0.1;
+const RAINBOW_GROW = 1.15;
 
 const _urlParams =
   typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
@@ -170,6 +188,17 @@ const _cosmicHorizon = new THREE.Color(0x28386e);
 const _skyHemiTint = new THREE.Color(0x9a78ff);
 const _groundHemiTint = new THREE.Color(0x28e0d0);
 const _sunWarmTint = new THREE.Color(0xffb8e6);
+const _zenith = new THREE.Color();
+const _horizon = new THREE.Color();
+const _skyHemi = new THREE.Color();
+const _groundHemi = new THREE.Color();
+const _rainbowDir = new THREE.Vector3();
+const _savedRainbowPos = new THREE.Vector3();
+const _savedRainbowQuat = new THREE.Quaternion();
+const _savedRainbowScale = new THREE.Vector3();
+let _savedRainbowVisible = false;
+let _savedRainbowAlpha = 0;
+let appliedRainbow = false;
 
 const _savedTop = new THREE.Color();
 const _savedBottom = new THREE.Color();
@@ -234,10 +263,22 @@ export function applyTrip() {
   _savedTerrainTop.copy(terrainUniforms.uTopColor.value);
   _savedTerrainBottom.copy(terrainUniforms.uBottomColor.value);
 
-  skyUniforms.topColor.value.lerp(_cosmicZenith, aSky * (0.48 + 0.34 * day));
-  const horizonPull = aSky * (0.18 + 0.18 * day);
-  skyUniforms.bottomColor.value.lerp(_cosmicHorizon, horizonPull);
-  scene.fog.color.lerp(_cosmicHorizon, horizonPull * 0.85);
+  // The colours breathe (in on `breath` 1, out on 0) and their hue rolls
+  // slowly round: zenith and horizon turn opposite ways, so the sky never
+  // settles on one colour
+  const breath = 0.5 + 0.5 * Math.sin(trip.clock * BREATH_RATE);
+  const roll = Math.sin(trip.clock * HUE_RATE * Math.PI * 2);
+  _zenith.copy(_cosmicZenith).offsetHSL(0.16 * roll, 0.15, 0.04 * breath);
+  _horizon
+    .copy(_cosmicHorizon)
+    .offsetHSL(-0.22 * roll + 0.08 * breath, 0.25, 0.06 * breath);
+  skyUniforms.topColor.value.lerp(
+    _zenith,
+    Math.min(0.95, aSky * (0.6 + 0.3 * day) * (0.75 + 0.25 * breath))
+  );
+  const horizonPull = aSky * (0.3 + 0.22 * day) * (0.55 + 0.45 * breath);
+  skyUniforms.bottomColor.value.lerp(_horizon, horizonPull);
+  scene.fog.color.lerp(_horizon, horizonPull * 0.85);
   terrainUniforms.uTopColor.value.copy(skyUniforms.topColor.value);
   terrainUniforms.uBottomColor.value.copy(skyUniforms.bottomColor.value);
 
@@ -245,9 +286,13 @@ export function applyTrip() {
   _savedDirColor.copy(dirLight.color);
   _savedHemiColor.copy(hemiLight.color);
   _savedHemiGround.copy(hemiLight.groundColor);
-  dirLight.color.lerp(_sunWarmTint, 0.14 * aSky);
-  hemiLight.color.lerp(_skyHemiTint, 0.32 * aSky);
-  hemiLight.groundColor.lerp(_groundHemiTint, 0.3 * aSky);
+  // Bioluminescent light on the land, breathing with the sky and rolling
+  // the other way round the colour wheel (teal, then pink, then gold)
+  _skyHemi.copy(_skyHemiTint).offsetHSL(0.12 * roll, 0, 0);
+  _groundHemi.copy(_groundHemiTint).offsetHSL(-0.3 * roll, 0, 0);
+  dirLight.color.lerp(_sunWarmTint, aSky * (0.14 + 0.16 * breath));
+  hemiLight.color.lerp(_skyHemi, aSky * (0.3 + 0.25 * breath));
+  hemiLight.groundColor.lerp(_groundHemi, aSky * (0.3 + 0.35 * breath));
 
   // 2. Slow cloud curl between cumulus, cirrus streaks and mackerel rows
   _savedCloudTypes.copy(skyUniforms.uCloudTypes.value);
@@ -362,14 +407,39 @@ export function applyTrip() {
       .normalize();
   }
 
-  // 5. Slow, chill ground breathing and pastel breeze sheen: rides the ~42 s
+  // 5. A big shimmering rainbow opposite the sun, fading in a little after
+  // the sky starts to turn
+  const aRain = THREE.MathUtils.smoothstep(aSky, 0.12, 0.6);
+  if (rainbowMesh && aRain > rainbowUniforms.uAlpha.value * 0.5) {
+    appliedRainbow = true;
+    _savedRainbowVisible = rainbowMesh.visible;
+    _savedRainbowAlpha = rainbowUniforms.uAlpha.value;
+    _savedRainbowPos.copy(rainbowMesh.position);
+    _savedRainbowQuat.copy(rainbowMesh.quaternion);
+    _savedRainbowScale.copy(rainbowMesh.scale);
+    _rainbowDir.set(-(state.sunX ?? 1), 0, -(state.sunZ ?? 0));
+    if (_rainbowDir.lengthSq() < 1e-6) _rainbowDir.set(0, 0, -1);
+    _rainbowDir.normalize();
+    _rainbowDir.y = RAINBOW_DROP;
+    rainbowMesh.position
+      .copy(_rainbowDir.normalize())
+      .multiplyScalar(RAINBOW_DIST);
+    rainbowMesh.lookAt(skyGroup.position);
+    rainbowMesh.scale.setScalar(RAINBOW_GROW);
+    rainbowMesh.visible = true;
+    rainbowUniforms.uAlpha.value = Math.max(_savedRainbowAlpha, aRain);
+    rainbowUniforms.uTrip.value = aRain;
+    rainbowUniforms.uTripTime.value = trip.clock;
+  }
+
+  // 6. Slow, chill ground breathing and pastel breeze sheen: rides the ~42 s
   // moon envelope (`aMoon`) so nothing shifts abruptly right on impact, and
   // eases back over ~30 s at the end of the trip
   if (HAS_GROUND_FX && aMoon > 0.001) {
     appliedGround = true;
     terrainUniforms.uTripGround.value.set(
-      GROUND_MODES.breathe * aMoon,
-      GROUND_MODES.sheen * aMoon,
+      GROUND_MODES.breathe * aMoon * 1.4,
+      GROUND_MODES.sheen * aMoon * (0.9 + 0.8 * breath),
       trip.clock
     );
     _savedWindStrength = windUniforms.uWindStrength.value;
@@ -413,6 +483,15 @@ export function restoreTrip() {
     moonUniforms.dayFactor.value = _savedMoonDayFactor;
     moonlightUniforms.uMoonBright.value = _savedMoonBright;
     moonlightUniforms.uMoonCos.value = _savedMoonCos;
+  }
+  if (appliedRainbow) {
+    appliedRainbow = false;
+    rainbowMesh.visible = _savedRainbowVisible;
+    rainbowMesh.position.copy(_savedRainbowPos);
+    rainbowMesh.quaternion.copy(_savedRainbowQuat);
+    rainbowMesh.scale.copy(_savedRainbowScale);
+    rainbowUniforms.uAlpha.value = _savedRainbowAlpha;
+    rainbowUniforms.uTrip.value = 0;
   }
   if (appliedGround) {
     appliedGround = false;

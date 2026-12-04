@@ -875,8 +875,11 @@ export function updateShootingStar(delta, moonDir, sky, force = false) {
 
 // Rainbow
 
-const rainbowUniforms = {
+export const rainbowUniforms = {
   uAlpha: {value: 0.0},
+  // Mushroom trip (mushroom-trip.js): 0-1 brighter, shimmering, wobbling
+  uTrip: {value: 0.0},
+  uTripTime: {value: 0.0},
 };
 
 const rainbowGeo = new THREE.RingGeometry(11000, 13000, 128, 1, 0, Math.PI * 2);
@@ -892,7 +895,7 @@ const rainbowMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
 });
 
-const rainbowMesh = new THREE.Mesh(rainbowGeo, rainbowMat);
+export const rainbowMesh = new THREE.Mesh(rainbowGeo, rainbowMat);
 rainbowMesh.name = 'rainbow';
 rainbowMesh.visible = false;
 rainbowMesh.frustumCulled = false;

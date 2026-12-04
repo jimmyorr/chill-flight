@@ -622,7 +622,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
          float luma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
          vec3 vivid = clamp(vec3(luma) * tint * 1.14, 0.0, 1.0);
          float amt = (0.28 + 0.72 * smoothstep(-0.85, 0.85, gust)) * sFade;
-         gl_FragColor.rgb = mix(gl_FragColor.rgb, vivid, clamp(amt * 0.64, 0.0, 0.9));
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, vivid, clamp(amt * 0.8, 0.0, 0.92));
        }
      }
      #ifdef USE_FOG
