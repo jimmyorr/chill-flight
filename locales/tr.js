@@ -1253,4 +1253,11 @@ export default {
   'Hey bud, did you hear?': 'Hey dostum, duydun mu?',
   'Oh, buddy, one more thing.': 'Ha, dostum, bir şey daha.',
   'Psst. Buddy. Listen to this.': 'Pst. Dostum. Şunu dinle.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': 'Günün saati',
+  Live: 'Canlı',
+  Dawn: 'Şafak',
+  Day: 'Gündüz',
+  Sunset: 'Gün batımı',
+  Night: 'Gece',
 };

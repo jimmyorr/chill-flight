@@ -1217,4 +1217,11 @@ export default {
   'Hey bud, did you hear?': '이봐 친구, 그거 들었어?',
   'Oh, buddy, one more thing.': '아, 친구, 하나 더.',
   'Psst. Buddy. Listen to this.': '쉿. 친구. 이것 좀 들어 봐.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': '시간대',
+  Live: '실시간',
+  Dawn: '새벽',
+  Day: '낮',
+  Sunset: '노을',
+  Night: '밤',
 };

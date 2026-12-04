@@ -266,6 +266,68 @@
               </div>
             </div>
 
+            <!-- Time of day (game-ui.js): Live is the shared sky, the rest
+                 hold the sun there -->
+            <div class="pause-group-card">
+              <div class="customization-row">
+                <span id="time-of-day-label" class="customization-label"
+                  >Time of day</span
+                >
+                <div
+                  class="scheme-btn-group"
+                  id="time-of-day-group"
+                  role="radiogroup"
+                  aria-labelledby="time-of-day-label"
+                >
+                  <button
+                    type="button"
+                    class="scheme-btn active"
+                    data-time="live"
+                    role="radio"
+                    aria-checked="true"
+                  >
+                    Live
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="dawn"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Dawn
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="day"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Day
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="sunset"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Sunset
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="night"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Night
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div class="pause-group-card pause-group-card--divided">
               <label class="pause-row" for="music-toggle-input">
                 <span class="pause-row-text">

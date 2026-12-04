@@ -1260,4 +1260,11 @@ export default {
   'Hey bud, did you hear?': 'Hei kawan, sudah dengar?',
   'Oh, buddy, one more thing.': 'Oh, kawan, satu lagi.',
   'Psst. Buddy. Listen to this.': 'Psst. Kawan. Dengar ini.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': 'Waktu',
+  Live: 'Langsung',
+  Dawn: 'Fajar',
+  Day: 'Siang',
+  Sunset: 'Senja',
+  Night: 'Malam',
 };

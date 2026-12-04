@@ -1191,4 +1191,11 @@ export default {
   'Hey bud, did you hear?': '嘿，伙计，你听说了吗？',
   'Oh, buddy, one more thing.': '哦，伙计，还有一件事。',
   'Psst. Buddy. Listen to this.': '嘘。伙计。听我说。',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': '时间',
+  Live: '实时',
+  Dawn: '黎明',
+  Day: '白天',
+  Sunset: '日落',
+  Night: '夜晚',
 };

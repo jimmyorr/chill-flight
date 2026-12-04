@@ -923,9 +923,48 @@ async function runWebPolishPass(browser) {
       );
     }
 
+    // Time of day row: Sunset holds the sun at sunset after resuming, and
+    // Live goes back to the shared clock
+    const paneVisible = () =>
+      page.evaluate(
+        () =>
+          getComputedStyle(document.getElementById('pause-overlay')).display !==
+          'none'
+      );
+    if (!(await paneVisible())) await page.keyboard.press('Escape');
+    await settleAnimations(page);
+    const pickTime = (choice) =>
+      page.evaluate((c) => {
+        document.getElementById('pause-tab-flight').click();
+        const btn = document.querySelector(
+          `#time-of-day-group [data-time="${c}"]`
+        );
+        btn.click();
+        return btn.getAttribute('aria-checked');
+      }, choice);
+    const gameState = `(async () => {
+      const url = performance.getEntriesByType('resource').map((e) => e.name)
+        .find((u) => new URL(u).pathname === '/state.js') || '/state.js';
+      return (await import(url)).state;
+    })()`;
+    assert.equal(await pickTime('sunset'), 'true');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      `${gameState}.then((s) => s.heldTimeOfDay === 'sunset' &&
+        Math.abs(s.timeOfDay / (Math.PI * 2) - 0.738) < 0.001)`,
+      {timeout: 60000, polling: 250}
+    );
+    await page.keyboard.press('Escape');
+    await settleAnimations(page);
+    assert.equal(await pickTime('live'), 'true');
+    assert.equal(
+      await page.evaluate(`${gameState}.then((s) => s.heldTimeOfDay)`),
+      null
+    );
+
     assert.deepEqual(errors, []);
     console.log(
-      '  ui-polish (web): contrast, viewports, fixed-height tabs, sheets, ARIA, PWA layout ok'
+      '  ui-polish (web): contrast, viewports, fixed-height tabs, sheets, ARIA, PWA layout, time of day ok'
     );
   } finally {
     await context.close();

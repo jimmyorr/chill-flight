@@ -1252,4 +1252,11 @@ export default {
   'Hey bud, did you hear?': 'E aí, parceiro, ficou sabendo?',
   'Oh, buddy, one more thing.': 'Ah, parceiro, mais uma coisa.',
   'Psst. Buddy. Listen to this.': 'Psiu. Parceiro. Escuta só.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': 'Hora do dia',
+  Live: 'Ao vivo',
+  Dawn: 'Aurora',
+  Day: 'Dia',
+  Sunset: 'Pôr do sol',
+  Night: 'Noite',
 };

@@ -61,6 +61,7 @@ import {isSmokeOn, toggleSmoke} from './particles.js';
 import {t} from './i18n.js';
 import {refreshThemeChrome} from './ui-theme.js';
 import {uiImpactHaptic} from './haptics.js';
+import {TIME_CHOICES, pickedTimeChoice} from './time-of-day-logic.js';
 
 /* --- MOBILE ACTION MENU --- */
 const menuContainer = document.getElementById('mobile-action-menu');
@@ -555,6 +556,8 @@ if (timeSlider) {
 
   timeSlider.addEventListener('input', (e) => {
     state.manualTimeOfDay = parseFloat(e.target.value);
+    state.heldTimeOfDay = null;
+    state.shownTimeOfDay = null;
     state.snapEnvironment = true;
 
     // Automatically pause time so the user can observe the time they set
@@ -580,6 +583,58 @@ if (timeSlider) {
     });
   });
 }
+
+// --- TIME OF DAY (pause menu Flight tab, T key) ---
+// Live is the shared sky; Dawn, Day, Sunset and Night sweep the sun there
+// and hold it (game-loop.js updateDayNightCycle). Not saved: each launch
+// starts on Live.
+const timeOfDayGroup = document.getElementById('time-of-day-group');
+
+function syncTimeOfDayRow() {
+  if (!timeOfDayGroup) return;
+  const picked = pickedTimeChoice(state.heldTimeOfDay, state.manualTimeOfDay);
+  timeOfDayGroup.querySelectorAll('.scheme-btn').forEach((btn) => {
+    const active = btn.dataset.time === picked;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+  });
+}
+hooks.syncTimeOfDayRow = syncTimeOfDayRow;
+
+function pickTimeOfDay(choice) {
+  const held = choice === 'live' ? null : choice;
+  if (state.manualTimeOfDay !== undefined) {
+    // Takes over from the debug panel's slider or a ?tod= link
+    state.shownTimeOfDay = state.manualTimeOfDay;
+    state.manualTimeOfDay = undefined;
+    state.daySpeedMultiplier = 1;
+    speedBtns.forEach((b) =>
+      b.classList.toggle('active', b.getAttribute('data-speed') === '1')
+    );
+  } else if (state.shownTimeOfDay === null && held !== null) {
+    // Sweep on from where the live sun is now
+    state.shownTimeOfDay = state.currentWarpedProgress;
+  }
+  state.heldTimeOfDay = held;
+  syncTimeOfDayRow();
+}
+
+if (timeOfDayGroup) {
+  timeOfDayGroup.querySelectorAll('.scheme-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      uiImpactHaptic();
+      pickTimeOfDay(btn.dataset.time);
+    });
+  });
+  syncTimeOfDayRow();
+}
+
+// T steps through the row's choices in order
+inputManager.onTimeToggle = () => {
+  const picked = pickedTimeChoice(state.heldTimeOfDay, state.manualTimeOfDay);
+  const i = TIME_CHOICES.indexOf(picked ?? 'live');
+  pickTimeOfDay(TIME_CHOICES[(i + 1) % TIME_CHOICES.length]);
+};
 
 // --- PAUSE MENU TABS (Flight / Settings / Together) ---
 const pausePanelsWrap = document.querySelector('#pause-overlay .pause-panels');

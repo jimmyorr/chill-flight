@@ -52,6 +52,7 @@ export function togglePause() {
     setMusicVolume(MUSIC_PAUSED_VOLUME);
 
     updatePauseMenuMusicInfo();
+    hooks.syncTimeOfDayRow?.();
 
     if (checkVRPresenting() && hooks.openVRPauseMenu) {
       hooks.openVRPauseMenu();

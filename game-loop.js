@@ -205,6 +205,7 @@ import {
 import {t} from './i18n.js';
 import {xmasGlowMat} from './xmas-models.js';
 import {trackFrameGap} from './analytics.js';
+import {HELD_TIMES, sweepTimeOfDay} from './time-of-day-logic.js';
 
 let scriptedStartYaw = 0;
 let scriptedStartSpeed = 1;
@@ -991,6 +992,19 @@ function updateDayNightCycle(delta) {
     }
     state.timeOfDay = state.manualTimeOfDay * Math.PI * 2;
     state.currentWarpedProgress = state.manualTimeOfDay;
+  } else if (state.shownTimeOfDay !== null) {
+    // The player's Time of day pick: the sun sweeps forward to it and holds
+    // there (or sweeps on to catch the live clock after Live), while the
+    // world clock above runs on as for everyone else
+    const target =
+      state.heldTimeOfDay !== null
+        ? HELD_TIMES[state.heldTimeOfDay]
+        : state.currentWarpedProgress;
+    const sweep = sweepTimeOfDay(state.shownTimeOfDay, target, delta);
+    state.shownTimeOfDay =
+      sweep.done && state.heldTimeOfDay === null ? null : sweep.tod;
+    state.timeOfDay = sweep.tod * Math.PI * 2;
+    state.currentWarpedProgress = sweep.tod;
   }
 
   // Update slider UI if not manual, or if manual but time is flowing, or on initial load

@@ -15,6 +15,7 @@ import '../chill-flight-logic.js';
 import '../promo-script.js';
 import '../lightning-logic.js';
 import '../fireworks-logic.js';
+import '../time-of-day-logic.js';
 import '../art-style.js';
 import '../state.js';
 import '../hooks.js';

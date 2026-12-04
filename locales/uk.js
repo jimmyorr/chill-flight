@@ -1249,4 +1249,11 @@ export default {
   'Hey bud, did you hear?': 'Гей, друже, чув новину?',
   'Oh, buddy, one more thing.': 'Ой, друже, ще одне.',
   'Psst. Buddy. Listen to this.': 'Псс. Друже. Послухай.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': 'Час доби',
+  Live: 'Наживо',
+  Dawn: 'Світанок',
+  Day: 'День',
+  Sunset: 'Захід',
+  Night: 'Ніч',
 };

@@ -1253,4 +1253,11 @@ export default {
   'Hey bud, did you hear?': 'Hé, mon pote, tu es au courant ?',
   'Oh, buddy, one more thing.': 'Oh, mon pote, encore un truc.',
   'Psst. Buddy. Listen to this.': 'Psst. Mon pote. Écoute ça.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': 'Heure',
+  Live: 'Direct',
+  Dawn: 'Aube',
+  Day: 'Jour',
+  Sunset: 'Couchant',
+  Night: 'Nuit',
 };

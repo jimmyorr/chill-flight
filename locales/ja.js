@@ -1232,4 +1232,11 @@ export default {
   'Hey bud, did you hear?': 'よう相棒、聞いたか？',
   'Oh, buddy, one more thing.': 'あ、相棒、もうひとつ。',
   'Psst. Buddy. Listen to this.': 'おい、相棒。これ聞いてくれ。',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': '時間帯',
+  Live: 'ライブ',
+  Dawn: '夜明け',
+  Day: '昼',
+  Sunset: '夕暮れ',
+  Night: '夜',
 };

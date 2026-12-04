@@ -1190,4 +1190,11 @@ export default {
   'Hey bud, did you hear?': '嘿，夥計，你聽說了嗎？',
   'Oh, buddy, one more thing.': '喔，夥計，還有一件事。',
   'Psst. Buddy. Listen to this.': '噓。夥計。聽我說。',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': '時間',
+  Live: '即時',
+  Dawn: '黎明',
+  Day: '白天',
+  Sunset: '日落',
+  Night: '夜晚',
 };

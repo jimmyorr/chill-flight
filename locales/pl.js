@@ -1249,4 +1249,11 @@ export default {
   'Hey bud, did you hear?': 'Hej, kolego, słyszałeś?',
   'Oh, buddy, one more thing.': 'A, kolego, jeszcze jedno.',
   'Psst. Buddy. Listen to this.': 'Psst. Kolego. Posłuchaj.',
+  // Time of day row (pause menu Flight tab)
+  'Time of day': 'Pora dnia',
+  Live: 'Na żywo',
+  Dawn: 'Świt',
+  Day: 'Dzień',
+  Sunset: 'Zachód',
+  Night: 'Noc',
 };

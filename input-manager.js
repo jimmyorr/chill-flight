@@ -174,6 +174,7 @@ export class InputManager {
     this.onRainbowToggle = null;
     this.onShootingStarToggle = null;
     this.onWeatherToggle = null;
+    this.onTimeToggle = null; // Time of day picker (game-ui.js)
     this.onPauseToggle = null;
     this.onMusicToggle = null;
     this.onZenToggle = null;
@@ -444,6 +445,10 @@ export class InputManager {
     }
     if (key === 'g') {
       if (this.onWeatherToggle) this.onWeatherToggle();
+      return;
+    }
+    if (key === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (this.onTimeToggle) this.onTimeToggle();
       return;
     }
     if (key === 'z' && !e.metaKey && !e.ctrlKey) {

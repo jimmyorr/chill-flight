@@ -2487,10 +2487,12 @@ input[type='number'].customization-input {
 
 /* Vehicle names wrap onto a second row rather than cut off (German's
    Doppeldecker and Wasserflugzeug don't fit on one) */
-#plane-select-group {
+#plane-select-group,
+#time-of-day-group {
   flex-wrap: wrap;
 }
-#plane-select-group .scheme-btn {
+#plane-select-group .scheme-btn,
+#time-of-day-group .scheme-btn {
   min-width: max-content;
 }
 

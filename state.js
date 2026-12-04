@@ -296,6 +296,12 @@ export const state = {
   manualBaseFogDensity: undefined,
   manualPropLOD: undefined,
   manualTimeOfDay: undefined,
+  // The pause menu's Time of day pick (time-of-day-logic.js): null = Live,
+  // else 'dawn', 'day', 'sunset' or 'night', held until Live is picked.
+  // shownTimeOfDay is the sun's time while it sweeps to or holds a pick
+  // (null once back on the live clock)
+  heldTimeOfDay: null,
+  shownTimeOfDay: null,
 
   // Free camera (debug-ui.js)
   isFreeCamera: false,
