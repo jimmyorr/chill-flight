@@ -326,10 +326,10 @@ ${
     : ''
 }
   // Around sunrise and sunset the sky varies around the compass, not just
-  // with height: warm and bright toward the sun, cooler away from it, with
-  // the earth's shadow (a darker blue band) and the pink "belt of Venus"
-  // just above it on the opposite side.
-  float dusk = (1.0 - smoothstep(0.02, 0.3, abs(sunDir.y))) * smoothstep(-0.3, -0.02, sunDir.y);
+  // with height: warm and luminous toward the sun, cooling smoothly through
+  // soft apricot at 90 degrees into crisp twilight blue opposite, with a
+  // cool steel-blue earth's shadow and a delicate warm-salmon belt of Venus.
+  float dusk = (1.0 - smoothstep(0.02, 0.34, abs(sunDir.y))) * smoothstep(-0.21, -0.02, sunDir.y);
   vec3 col;
   // dusk depends only on the sun, so every pixel takes the same branch; the
   // compass-dependent work is skipped for most of the day and night.
@@ -339,34 +339,76 @@ ${
     vec2 sunH = length(sunDir.xz) > 0.001 ? normalize(sunDir.xz) : vec2(1.0, 0.0);
     vec2 dirH = length(d.xz) > 0.001 ? normalize(d.xz) : sunH;
     float toward = dot(dirH, sunH) * 0.5 + 0.5; // 1 toward the sun, 0 away
-    // A slightly richer zenith at dusk keeps the sky overhead from going grey.
+    float goldenHour = smoothstep(0.08, 0.24, sunDir.y);
+    float postSun = smoothstep(0.02, -0.09, sunDir.y);
+    // Keep zenith crisp, rich twilight cobalt/navy (and clear azure in golden hour) without violet drift.
     float topLum = dot(topCol, vec3(0.299, 0.587, 0.114));
-    topCol = clamp(mix(vec3(topLum), topCol, 1.0 + 0.5 * dusk), 0.0, 1.0);
-    vec3 warmSide = min(mix(bottomCol, vec3(1.0, 0.74, 0.45), 0.2) * 1.05, vec3(1.0));
-    // Opposite the sun: cool twilight periwinkle-lavender, bridging 90 deg
-    // through rose-pink so blue + orange never mixes in RGB to olive-khaki
-    vec3 coolBase = mix(topCol, vec3(0.52, 0.50, 0.72), 0.42);
-    vec3 coolSide = mix(coolBase, bottomCol * vec3(0.95, 0.76, 0.88), 0.28);
-    vec3 midRose = mix(bottomCol, vec3(0.92, 0.62, 0.72), 0.42);
+    topCol = clamp(mix(vec3(topLum), topCol, 1.0 + 0.28 * dusk + 0.22 * goldenHour), 0.0, 1.0);
+    // Warm sunward horizon stays vibrant golden-apricot in golden hour and rich
+    // coral/amber at sunset, capped cleanly below 1.0 so high-altitude glow never clips.
+    vec3 goldenSunHoriz = vec3(0.95, 0.77, 0.42);
+    vec3 warmSide = min(mix(bottomCol, vec3(1.0, 0.72, 0.38), 0.24) * 1.05, vec3(0.95, 0.93, 0.90));
+    warmSide = mix(warmSide, goldenSunHoriz, goldenHour * 0.62);
+    // Cool atmospheric twilight blue opposite the sun (strictly blue-slate, never violet)
+    vec3 coolAir = mix(topCol, vec3(0.28, 0.46, 0.74), 0.44 * (1.0 - postSun * 0.52));
+    vec3 dayBlueHoriz = mix(topCol, vec3(0.56, 0.76, 0.94), 0.48);
+    vec3 coolSide = mix(coolAir, dayBlueHoriz, goldenHour * 0.85);
+    coolSide = mix(coolSide, bottomCol * vec3(0.98, 0.82, 0.72), 0.10 * (1.0 - postSun) * (1.0 - goldenHour));
+    // 90 deg bridge: warm peach-apricot at sunset, crisp clear sky-blue in golden hour,
+    // cooling cleanly into twilight blue after sunset
+    vec3 midApricot = mix(bottomCol, vec3(0.98, 0.70, 0.48), 0.38);
+    vec3 midSide = mix(midApricot, dayBlueHoriz, goldenHour * 0.78);
+    midSide = mix(midSide, coolAir, postSun * 0.42);
     float tSun = smoothstep(0.08, 0.92, toward);
     vec3 compassCol = tSun < 0.5
-      ? mix(coolSide, midRose, tSun * 2.0)
-      : mix(midRose, warmSide, (tSun - 0.5) * 2.0);
-    vec3 horizonCol = mix(bottomCol, compassCol, dusk);
-    // Warm colors climb higher on the sun's side; blue comes lower opposite.
-    float gradientPow = mix(0.6, mix(0.45, 1.0, toward), dusk);
-    col = h < 0.0 ? horizonCol : mix(horizonCol, topCol, pow(h, gradientPow));
-    // The earth's shadow and the belt of Venus only appear with the sun right
-    // at the horizon (about 3 degrees above to 9 below), strongest just after
-    // sunset and just before sunrise.
-    float twilight = smoothstep(-0.16, -0.07, sunDir.y) * (1.0 - smoothstep(0.0, 0.055, sunDir.y));
-    float away = (1.0 - smoothstep(0.0, 0.35, toward)) * twilight;
-    vec3 shadowBlue = mix(clamp(mix(vec3(topLum), topCol, 1.6), 0.0, 1.0), vec3(0.3, 0.42, 0.66), 0.4) * 0.9;
-    float shadowBand = 1.0 - smoothstep(0.0, 0.05, max(h, 0.0));
-    float belt = smoothstep(0.03, 0.07, h) * (1.0 - smoothstep(0.09, 0.2, h));
-    vec3 beltPink = mix(vec3(1.0, 0.72, 0.78), bottomCol, 0.35);
-    col = mix(col, shadowBlue, shadowBand * away * 0.55);
-    col = mix(col, beltPink, belt * away * 0.45);
+      ? mix(coolSide, midSide, tSun * 2.0)
+      : mix(midSide, warmSide, (tSun - 0.5) * 2.0);
+    // Full compass separation through sunset & afterglow so opposite horizons
+    // never leak warm bottomCol into cool dusk navy
+    float compassWeight = smoothstep(-0.20, -0.07, sunDir.y) * (1.0 - smoothstep(0.14, 0.32, sunDir.y));
+    vec3 horizonCol = mix(bottomCol, compassCol, max(dusk, compassWeight));
+    // Warm glow climbs higher toward the sun at sunset, while crisp blue stays
+    // lower into the upper sky during golden hour.
+    float gradientPow = mix(0.6, mix(0.42, mix(0.84, 0.54, goldenHour), toward), dusk);
+    if (h < 0.0) {
+      col = horizonCol;
+    } else {
+      float t = pow(h, gradientPow);
+      // Clean warm-to-cobalt gradient: lift mid-sky through a luminous warm
+      // peach-coral arc so yellow/apricot horizons never cross through grey-olive
+      // on their way into rich twilight azure-cobalt.
+      vec3 upperCobalt = mix(topCol, vec3(0.20, 0.44, 0.78), 0.38 * (1.0 - postSun * 0.52));
+      vec3 duskGrad = t < 0.58
+        ? mix(horizonCol, upperCobalt, smoothstep(0.0, 0.58, t))
+        : mix(upperCobalt, topCol, smoothstep(0.58, 1.0, t));
+      float sMid = smoothstep(0.0, 0.58, t);
+      float bridgeArc = pow(4.0 * sMid * (1.0 - sMid), 1.2);
+      vec3 warmArc = vec3(0.15, 0.065, -0.025) * bridgeArc * (1.0 - goldenHour * 0.80)
+                   * mix(0.12, 1.0, smoothstep(0.18, 0.90, toward)) * (1.0 - postSun * 0.30);
+      duskGrad = clamp(duskGrad + warmArc, 0.0, 1.0);
+      col = mix(mix(horizonCol, topCol, t), duskGrad, dusk * (1.0 - goldenHour * 0.65));
+    }
+    // Earth's shadow (crisp cool steel-blue wedge hugging the horizon) and
+    // Belt of Venus (refined warm dusty-salmon arch cleanly above it) opposite the sun.
+    float twilight = smoothstep(-0.15, -0.055, sunDir.y) * (1.0 - smoothstep(0.005, 0.065, sunDir.y));
+    float away = (1.0 - smoothstep(0.0, 0.40, toward)) * twilight;
+    vec3 shadowBlue = mix(topCol, vec3(0.16, 0.30, 0.52), 0.50) * 0.76;
+    float shadowBand = 1.0 - smoothstep(0.0, 0.06, max(h, 0.0));
+    float belt = smoothstep(0.035, 0.082, h) * (1.0 - smoothstep(0.105, 0.22, h));
+    vec3 beltBlush = mix(vec3(1.0, 0.71, 0.56), bottomCol, 0.22);
+    col = mix(col, shadowBlue, shadowBand * away * 0.78);
+    col = mix(col, beltBlush, belt * away * 0.58);
+  }
+  // Golden-hour Mie forward scatter focused around the sun (+5 to +26 deg):
+  // replaces excess blue near the solar aureole with warm honey-gold while
+  // keeping the upper sky and 90/180-deg bearings crisp azure blue.
+  float goldenMie = smoothstep(0.46, 0.16, sunDir.y) * smoothstep(0.04, 0.14, sunDir.y);
+  if (goldenMie > 0.0) {
+    float sunAlign = max(0.0, dot(d, sunDir));
+    float aura = pow(sunAlign, ${ART_CLOUDS ? '8.5' : '6.5'}) * goldenMie
+               * (1.0 - smoothstep(0.18, 0.52, max(h, 0.0)))
+               * smoothstep(-0.10, 0.04, h);
+    col = mix(col, vec3(0.96, 0.77, 0.38), aura * ${ART_CLOUDS ? '0.45' : '0.68'});
   }
   return col;
 }
@@ -380,20 +422,20 @@ float sunGlowFade(vec3 d) {
 // twilight, and a warm halo around the disc.
 vec3 skyGlowAt(vec3 d, vec3 bottomCol, vec3 sunDir) {
   float baseSunInt = max(0.0, dot(d, sunDir));
-  float sunFade = smoothstep(-0.25, 0.0, sunDir.y);
-  // In golden light (the sun about 3 to 33 degrees up) the glow turns gold
-  // and spreads wider, while the rest of the sky stays blue
+  float sunFade = smoothstep(-0.20, 0.0, sunDir.y);
+  // In golden light (the sun about 3 to 33 degrees up) the glow turns warm gold
+  // tightly around the sun, leaving the upper sky crisp blue
   float golden = smoothstep(0.55, 0.15, sunDir.y) * smoothstep(-0.05, 0.05, sunDir.y);
-  vec3 glowCol = mix(bottomCol, vec3(1.0, 0.74, 0.40), golden * 0.86);
-  vec3 ambientSunGlow = glowCol * pow(baseSunInt, mix(6.0, 4.5, golden)${
+  vec3 glowCol = mix(bottomCol, vec3(1.0, 0.76, 0.34), golden * 0.88);
+  vec3 ambientSunGlow = glowCol * pow(baseSunInt, mix(5.8, 7.2, golden)${
     ART_CLOUDS
       ? // Anime: a tighter glow, or round a low sun it washes a quarter of
         // the deep blue sky out to a big pale patch
-        ' * 2.0'
+        ' * 1.6'
       : ''
-  }) * mix(0.48, 0.62, golden)
+  }) * mix(0.50, 0.56, golden)
     * (1.0 - max(d.y, 0.0)) * sunFade;
-  vec3 warmHalo = vec3(1.0, 0.62, 0.20) * pow(baseSunInt, ${ART_CLOUDS ? '70.0' : '28.0'}) * 0.65
+  vec3 warmHalo = vec3(1.0, 0.65, 0.22) * pow(baseSunInt, ${ART_CLOUDS ? '72.0' : '40.0'}) * 0.52
     * smoothstep(-0.03, 0.06, sunDir.y);
   return (ambientSunGlow + warmHalo) * sunGlowFade(d);
 }
@@ -407,7 +449,11 @@ vec3 sunCoreAt(vec3 d, vec3 sunDir) {
 }
 
 vec3 combineSky(vec3 base, vec3 glow, vec3 core) {
-  return base + (glow + core) * (vec3(1.0) - base);
+  // Soft highlight shoulder keeps wide atmospheric glow luminous without
+  // clipping channels >= 253 outside the solar disc core (even above the cloud deck)
+  vec3 softGlow = glow / (vec3(1.0) + glow * 0.38);
+  vec3 sky = base + min(softGlow, vec3(0.82)) * (vec3(0.96) - min(base, vec3(0.96)));
+  return sky + core * (vec3(1.0) - sky);
 }
 
 vec3 skyColorAt(vec3 d, vec3 topCol, vec3 bottomCol, vec3 sunDir, float coreAmount) {
@@ -627,13 +673,12 @@ float mackerelShape(vec2 uv) {
 }
 
 // Cloud lighting through the day. As the sun gets low it lights the clouds
-// from below: gold in the golden hour, fiery orange as it reaches the
-// horizon, then crimson and magenta in the afterglow once it has set, while
-// the clouds' shaded bodies darken to plum and slate so the lit undersides
+// from below: warm gold in the golden hour, fiery orange-coral as it reaches
+// the horizon, then glowing vermilion in the afterglow once it has set, while
+// shaded cloud bodies darken to cool twilight slate-blue so the lit edges
 // stand out. Toward the sun is hottest and brightest; opposite it the clouds
-// catch pink. Then they dim to a moonlit grey-blue for the night. The colors
-// stay below 1.0 per channel: there is no tone mapping, so brighter values
-// would clip to pale cream.
+// catch soft warm peach/dusty coral before settling into twilight blue. The
+// colors stay below 1.0 per channel so highlights never clip to flat cream.
 float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
                      vec3 topCol, vec3 bottomCol,
                      inout vec3 brightEdgeColor, inout vec3 shadowColor) {
@@ -647,25 +692,27 @@ float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
   // Storms mute the color but keep some of it
   float vivid = mix(1.0, stormDimming, 0.6);
 
-  vec3 hot = mix(vec3(0.98, 0.82, 0.5), vec3(0.98, 0.6, 0.3), low);
-  vec3 far = mix(vec3(0.98, 0.76, 0.7), vec3(0.96, 0.62, 0.68), low);
+  vec3 hot = mix(vec3(0.99, 0.85, 0.48), vec3(1.0, 0.58, 0.24), low);
+  vec3 far = mix(vec3(0.99, 0.86, 0.72), vec3(0.98, 0.70, 0.54), low);
   vec3 duskLit = mix(far, hot, sunward);
-  // A touch of the day's palette so sunsets differ from day to day
-  duskLit = mix(duskLit, min(bottomCol * 1.15, vec3(0.98)), 0.18);
-  duskLit *= mix(0.92, 1.0, sunward);
-  brightEdgeColor = mix(brightEdgeColor, duskLit, dusk * vivid);
-  // Backlit cloud bodies toward the sun go dusky plum; away, slate violet
-  vec3 duskShadow = mix(vec3(0.6, 0.52, 0.66), vec3(0.62, 0.45, 0.48), sunward);
-  duskShadow = mix(duskShadow, topCol, 0.2);
-  shadowColor = mix(shadowColor, duskShadow, dusk * mix(0.45, 0.7, low));
+  // Let the day's curated horizon palette shine through the clouds
+  duskLit = mix(duskLit, min(bottomCol * 1.15, vec3(0.99)), 0.26);
+  duskLit *= mix(0.90, 1.0, sunward);
+  brightEdgeColor = mix(brightEdgeColor, duskLit, dusk * mix(0.76, 1.0, sunward) * vivid);
+  // Shaded cloud bodies carry atmospheric twilight blue away from the sun and
+  // deep dusk charcoal-slate when backlit toward the sun (never bright purple)
+  vec3 duskShadow = mix(vec3(0.32, 0.45, 0.66), vec3(0.42, 0.40, 0.48), sunward);
+  duskShadow = mix(duskShadow, topCol, 0.34);
+  shadowColor = mix(shadowColor, duskShadow, dusk * mix(0.45, 0.74, low));
 
-  // After sunset the sun lights only their undersides, from below the
-  // horizon: crimson toward it, magenta opposite, fading as it sinks
+  // After sunset the sun lights only their undersides from below the horizon:
+  // glowing vermilion-orange toward it, warm peach-coral alpenglow opposite,
+  // paired with crisp twilight slate-indigo shaded bodies
   float afterglow = (1.0 - smoothstep(-0.03, 0.02, sy)) * smoothstep(-0.16, -0.05, sy);
-  vec3 emberLit = mix(vec3(0.86, 0.46, 0.6), vec3(1.0, 0.42, 0.26), sunward);
-  emberLit *= mix(0.75, 1.0, smoothstep(-0.12, -0.02, sy));
-  brightEdgeColor = mix(brightEdgeColor, emberLit, afterglow * mix(0.8, 0.95, sunward) * vivid);
-  shadowColor = mix(shadowColor, vec3(0.4, 0.3, 0.44), afterglow * 0.6);
+  vec3 emberLit = mix(vec3(0.95, 0.68, 0.54), vec3(1.0, 0.44, 0.22), sunward);
+  emberLit *= mix(0.74, 1.0, smoothstep(-0.12, -0.02, sy));
+  brightEdgeColor = mix(brightEdgeColor, emberLit, afterglow * mix(0.56, 0.96, sunward) * vivid);
+  shadowColor = mix(shadowColor, vec3(0.20, 0.28, 0.46), afterglow * 0.70);
 
   // Night: once the afterglow has faded, clouds are only moonlit, silver
   // near the moon and a dim grey-blue elsewhere.
@@ -796,7 +843,7 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
   vec2 sunDir2D = length(sunDir.xz) > 0.001 ? normalize(sunDir.xz) : vec2(1.0, 0.0);
   duskCloudLight(dir, sunDir2D, stormDimming, sunDir, topCol, bottomCol, bright, shadow);
 #ifdef ANIME_SKY
-  vec3 col = mix(shadow * vec3(0.94, 0.88, 1.1), bright, mix(0.62, 0.78, 1.0 - storm));
+  vec3 col = mix(shadow * vec3(0.86, 0.91, 1.08), bright, mix(0.62, 0.78, 1.0 - storm));
 #else
   vec3 col = mix(shadow, bright, 0.68);
 #endif

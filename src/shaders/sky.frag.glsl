@@ -161,7 +161,7 @@
                     // Opaque, like paint, with a lavender lower edge
                     float cirrusOpacity = 0.95;
                     float lowerEdge = smoothstep(0.55, 0.62, animeCirrus.y);
-                    cirrusColor = mix(cirrusColor, cirrusShadow * vec3(0.94, 0.88, 1.1), lowerEdge * 0.7);
+                    cirrusColor = mix(cirrusColor, cirrusShadow * vec3(0.86, 0.91, 1.08), lowerEdge * 0.7);
 #else
                     float cirrusOpacity = 0.6;
 #endif
@@ -197,7 +197,7 @@
                     // from the sun (shading by thickness reads as rings)
                     float awayMackerel = mackerelShape(uvMackerel - sunDir2D * 0.03);
                     lit = mix(0.35, 1.0, smoothstep(0.3, 0.42, awayMackerel));
-                    vec3 mackerelColor = mix(shadowColor * vec3(0.94, 0.88, 1.1), brightEdgeColor, lit);
+                    vec3 mackerelColor = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, lit);
                     float mackerelOpacity = 0.95;
 #else
                     vec3 mackerelColor = mix(shadowColor, brightEdgeColor, lit);
@@ -249,7 +249,7 @@
                     // the step, which breaks it into grey camouflage blotches)
                     lightFactorLow = mix(mix(0.35, 1.0, smoothstep(0.5, 0.65, lightFactorLow)),
                                          mix(0.7, 1.0, lightFactorLow), storm);
-                    vec3 cloudColorLow = mix(shadowColor * vec3(0.94, 0.88, 1.1), brightEdgeColor, lightFactorLow);
+                    vec3 cloudColorLow = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, lightFactorLow);
 #else
                     vec3 cloudColorLow = mix(shadowColor, brightEdgeColor, lightFactorLow);
 #endif
@@ -359,7 +359,7 @@
                 // storm deck, as above)
                 lightFactorHorizon = mix(mix(0.3, 1.0, smoothstep(0.55, 0.62, lightFactorHorizon)),
                                          mix(0.7, 1.0, lightFactorHorizon), stormHorizon);
-                vec3 cloudColorHorizon = mix(shadowColor * vec3(0.94, 0.88, 1.1), brightEdgeColor, lightFactorHorizon);
+                vec3 cloudColorHorizon = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, lightFactorHorizon);
 #else
                 vec3 cloudColorHorizon = mix(shadowColor, brightEdgeColor, lightFactorHorizon);
 #endif
@@ -400,7 +400,7 @@
                 vec3 brightEdgeColor = mix(baseBright, cloudSunWarmTint(bottomColor, sunDirection.y), sunProximity * 0.65);
                 duskCloudLight(dir, sunAz, stormDimming, sunDirection, topColor, bottomColor, brightEdgeColor, shadowColor);
                 float lit = smoothstep(-0.03, 0.03, bestToward);
-                vec3 towerColor = mix(shadowColor * vec3(0.94, 0.88, 1.1), brightEdgeColor, mix(0.6, 1.0, lit));
+                vec3 towerColor = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, mix(0.6, 1.0, lit));
                 towerColor = addCloudSunRim(towerColor, bottomColor, sunDirection.y, pow(sunIntensity, 16.0) * stormDimming * lit * 0.9);
                 col = mix(col, towerColor, towerAlpha * 0.96);
             }

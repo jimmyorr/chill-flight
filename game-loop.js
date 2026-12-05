@@ -2400,10 +2400,10 @@ function updateShadowSnapping() {
 // The sky light's warm tint in golden light, plus cool low-poly shadow fills
 const _goldenSkyLight = new THREE.Color(0xffc98a);
 const _dayHemiSky = new THREE.Color(0xcce0fc);
-const _duskHemiSky = new THREE.Color(0xbca8cc);
+const _duskHemiSky = new THREE.Color(0x9eb8d8);
 const _nightHemiSky = new THREE.Color(0xb8cbe8);
 const _dayHemiGround = new THREE.Color(0x465878);
-const _duskHemiGround = new THREE.Color(0x40385e);
+const _duskHemiGround = new THREE.Color(0x34415a);
 const _nightHemiGround = new THREE.Color(0x2b3348);
 const _hslA = {h: 0, s: 0, l: 0};
 const _hslB = {h: 0, s: 0, l: 0};
@@ -2420,13 +2420,13 @@ function lerpKeepSaturation(c, target, t) {
 // Warms the horizon color c (the day's blue) toward the sunset color target.
 // A blend that keeps saturation (above) swings the hue from blue through
 // indigo, magenta and red in a few game minutes, since blue and orange sit on
-// opposite sides of the color wheel. Instead the blue fades to a pale haze
-// (brighter, like the glare of a low sun), and the warm color grows out of it,
-// golden at first and turning to the target's orange. hueShift (degrees)
-// turns the warm side redder after sunset, for the afterglow.
-const HORIZON_HAZE_AT = 0.2; // where the blue has faded out
-const HORIZON_HAZE_LIFT = 0.11; // how much brighter the haze is
-const HORIZON_GOLD_DEGREES = 10; // how golden the warm color starts
+// opposite sides of the color wheel. Instead the blue eases quickly through a
+// light mist and warms into luminous honey-gold, then deepens to the target's
+// sunset orange/coral. hueShift (degrees) deepens the warm side toward rich
+// vermilion-crimson after sunset without wrapping across red into magenta.
+const HORIZON_HAZE_AT = 0.1; // quick blue-to-warm crossover (keeps golden hour luminous)
+const HORIZON_HAZE_LIFT = 0.035; // gentle horizon glow without clipping or grey washout
+const HORIZON_GOLD_DEGREES = 12; // how golden the warm color starts
 function warmHorizon(c, target, t, hueShift) {
   c.getHSL(_hslA);
   target.getHSL(_hslB);
@@ -2435,17 +2435,30 @@ function warmHorizon(c, target, t, hueShift) {
     l += HORIZON_HAZE_LIFT * Math.sin((Math.PI * t) / (2 * HORIZON_HAZE_AT));
   }
   if (t < HORIZON_HAZE_AT) {
-    const s = _hslA.s * (1 - t / HORIZON_HAZE_AT);
-    return c.setHSL(_hslA.h, s, Math.min(0.95, l));
+    const s = _hslA.s * (1 - 0.75 * (t / HORIZON_HAZE_AT));
+    return c.setHSL(_hslA.h, s, Math.min(0.92, l));
   }
   const v = (t - HORIZON_HAZE_AT) / (1 - HORIZON_HAZE_AT);
-  const h = _hslB.h + ((1 - v) * HORIZON_GOLD_DEGREES + hueShift) / 360;
-  return c.setHSL((h + 1) % 1, _hslB.s * Math.pow(v, 0.4), Math.min(0.95, l));
+  let h = _hslB.h + ((1 - v) * HORIZON_GOLD_DEGREES + hueShift) / 360;
+  // Warm sunset horizons (red-orange-gold) deepen toward crimson, never wrapping into magenta
+  if (_hslB.h <= 0.18 && h < 0.014) {
+    h = 0.014;
+  }
+  return c.setHSL(
+    (h + 1) % 1,
+    _hslB.s * (0.2 + 0.8 * Math.pow(v, 0.45)),
+    Math.min(0.92, l)
+  );
 }
-// How warm the sky is: full with the sun on the horizon, none from 24
-// degrees up (or down)
+// How warm the 360-degree base sky is: peaks with the sun on the horizon,
+// eases in gently from ~16 degrees above (so golden hour stays crisp blue
+// away from the sun while the solar glow warms the sunward side), and fades
+// cleanly to zero by ~11.5 degrees below so moonlit nights stay pure navy.
 function skyWarmth(sunY) {
-  return Math.max(0, Math.pow(1.0 - Math.min(1, Math.abs(sunY) * 2.5), 1.5));
+  if (sunY >= 0) {
+    return Math.pow(Math.max(0, 1.0 - sunY / 0.28), 1.8);
+  }
+  return Math.pow(Math.max(0, 1.0 + sunY / 0.2), 1.6);
 }
 
 function updateEnvironmentLighting(delta, now) {

@@ -140,14 +140,14 @@ function buildPresets() {
   const paletteTod = eveningTodForSunY(0.025);
   const paletteHdg = wrapDeg(sunAt(paletteTod).headingDeg - 20);
   const paletteSeeds = [
-    [23, 'Cyan · Slate Coral (#ff7e67)'],
-    [15, 'Cyan · Stormy Peach (#ffb08a)'],
-    [7, 'Cyan · Stormy Rose (#ffa3af)'],
-    [6, 'Blue · Abyss Sunset (#ff8260)'],
-    [5, 'Blue · Abyssal Mango (#ffb347)'],
-    [1, 'Blue · Deep Cowneck (#ff9542)'],
-    [3, 'Purple · Twilight Tropical (#e27a5e)'],
-    [2, 'Purple · Cosmic Lavender (#e2b6cf)'],
+    [23, 'Coastal · Coral (#ff7a5c)'],
+    [15, 'Coastal · Peach (#ffa878)'],
+    [7, 'Coastal · Apricot (#ffb672)'],
+    [6, 'Azure · Sunset (#ff7d54)'],
+    [5, 'Azure · Mango (#ffad42)'],
+    [1, 'Azure · Cowneck (#ff8838)'],
+    [3, 'Indigo · Ember (#f06848)'],
+    [2, 'Indigo · Alpenglow (#f48b74)'],
   ];
   const palettesTiles = paletteSeeds.map(([pSeed, name]) => ({
     label: `${name} [palette=${pSeed}]`,

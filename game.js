@@ -501,10 +501,11 @@ function updateSkyBaseColors(palette) {
   _sunriseSky.copy(top);
   _sunsetSky.copy(top);
 
-  // Golden hour adds a little warmth overhead: a touch brighter in the
-  // morning, a touch darker in the evening.
-  _goldenSky.copy(top).lerp(bottom, 0.25).lerp(new THREE.Color(0xffffff), 0.05);
-  _goldenSunsetSky.copy(top).lerp(bottom, 0.25).multiplyScalar(0.9);
+  // Golden hour keeps the zenith a clean atmospheric blue (mixing the
+  // complementary orange horizon into the blue zenith muddied it to taupe):
+  // slightly airier cerulean at dawn, deeper cobalt at dusk.
+  _goldenSky.copy(top).lerp(new THREE.Color(0x5288c8), 0.22);
+  _goldenSunsetSky.copy(top).lerp(new THREE.Color(0x1b3668), 0.18);
 
   // Update Splash Screen Background
   const overlay = document.getElementById('loading-overlay');

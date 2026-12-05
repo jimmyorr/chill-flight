@@ -31,21 +31,21 @@ export {skyUniforms};
 // --- DYNAMIC ATMOSPHERE PALETTE GENERATOR ---
 // Replaces the static ATMOSPHERE_PALETTES array
 
-// Curated horizon colors (derived from preset palettes) grouped by complementary zenith hues
+// Curated horizon colors grouped by complementary atmospheric twilight-blue zenith families
 const CURATED_HORIZONS = {
-  cyan: [
-    {name: 'Coral', color: 0xff7e67}, // Soft, vibrant pinkish-orange
-    {name: 'Peach', color: 0xffb08a}, // Light, warm pastel orange
-    {name: 'Rose', color: 0xffa3af}, // Delicate, cool-toned sunset pink
+  coastal: [
+    {name: 'Coral', color: 0xff7a5c}, // Vibrant coastal sunset coral-orange
+    {name: 'Peach', color: 0xffa878}, // Luminous warm golden-peach
+    {name: 'Apricot', color: 0xffb672}, // Sunlit warm honey-apricot
   ],
-  blue: [
-    {name: 'Sunset', color: 0xff8260}, // Warm, natural sunset pink-orange
-    {name: 'Mango', color: 0xffb347}, // Bright, clean golden yellow-orange
-    {name: 'Cowneck', color: 0xff9542}, // Bold, fiery saturated orange
+  azure: [
+    {name: 'Sunset', color: 0xff7d54}, // Classic warm sunset coral-orange
+    {name: 'Mango', color: 0xffad42}, // Rich golden amber-orange
+    {name: 'Cowneck', color: 0xff8838}, // Bold, fiery tangerine-orange
   ],
-  purple: [
-    {name: 'Tropical', color: 0xe27a5e}, // Warm, earthy terracotta sunrise
-    {name: 'Lavender', color: 0xe2b6cf}, // Soft, dreamy pastel purple-pink
+  indigo: [
+    {name: 'Ember', color: 0xf06848}, // Deep vermilion-terracotta dusk
+    {name: 'Alpenglow', color: 0xf48b74}, // Warm alpine salmon-coral dusk
   ],
 };
 
@@ -54,52 +54,52 @@ function generateDynamicPalette(rng) {
   const rand = (min, max) => min + rng() * (max - min);
 
   // --- ZENITH (Top Color) ---
-  // Darker, deeper tones. We bias towards blues, purples, and deep slates.
-  // HSL Hue in Three.js is 0.0 to 1.0 (0=Red, 0.33=Green, 0.66=Blue, 1.0=Red)
-  // 0.5 to 0.85 covers Cyan -> Blue -> Purple -> Deep Pink
-  const topHue = rand(0.5, 0.85);
+  // Realistic atmospheric twilight blues only (avoiding violet/magenta > 0.67).
+  // HSL Hue in Three.js is 0.0 to 1.0 (0=Red, 0.33=Green, 0.66=Blue, 1.0=Red).
+  // 0.545 to 0.665 spans coastal slate-cerulean -> twilight cobalt -> deep dusk navy-indigo.
+  const topHue = rand(0.545, 0.665);
 
   // Pick Top Names and matching horizon category based on Top Hue
   let tNames;
   let horizonCategory;
-  if (topHue < 0.6) {
-    // Cyan/Teal
-    tNames = ['Stormy', 'Deep', 'Slate'];
-    horizonCategory = 'cyan';
-  } else if (topHue < 0.75) {
-    // Core Blue
-    tNames = ['Midnight', 'Abyssal', 'Deep', 'Abyss'];
-    horizonCategory = 'blue';
+  if (topHue < 0.585) {
+    // Coastal slate-cerulean
+    tNames = ['Stormy', 'Coastal', 'Slate'];
+    horizonCategory = 'coastal';
+  } else if (topHue < 0.63) {
+    // Classic twilight cobalt / azure
+    tNames = ['Midnight', 'Cobalt', 'Deep', 'Abyss'];
+    horizonCategory = 'azure';
   } else {
-    // Purple/Indigo
-    tNames = ['Twilight', 'Cosmic', 'Velvet', 'Starry'];
-    horizonCategory = 'purple';
+    // Deep dusk navy-indigo (strictly blue-indigo, never purple)
+    tNames = ['Twilight', 'Dusk', 'Velvet', 'Starry'];
+    horizonCategory = 'indigo';
   }
 
-  const topSat = rand(0.3, 0.7); // Medium saturation so it isn't blindingly neon
-  const topLight = rand(0.1, 0.35); // Keep it dark and moody
+  const topSat = rand(0.54, 0.76); // Rich, clear atmospheric twilight blue without neon or grey
+  const topLight = rand(0.14, 0.26); // Deep twilight tone for dramatic warm-cool contrast
 
   const topColor = new THREE.Color().setHSL(topHue, topSat, topLight);
 
   // --- HORIZON (Bottom Color) ---
-  // We use our curated presets to guarantee vibrant, beautiful sunsets
+  // Curated warm sunset tones that stay natural across all solar elevations
   const horizons = CURATED_HORIZONS[horizonCategory];
   const selectedHorizon = horizons[Math.floor(rng() * horizons.length)];
   const bottomColor = selectedHorizon.color;
   const bName = selectedHorizon.name;
 
   // --- DAY BLUE (Day Sky Base Color) ---
-  // Harmonize day hue with the zenith hue / horizon category within natural sky-blue tones:
-  // cyan: fresh cerulean / alpine cyan (0.545 - 0.570)
-  // blue: vibrant azure / classic sky blue (0.570 - 0.595)
-  // purple: rich cobalt / cornflower blue (0.595 - 0.612) - strictly blue, avoiding violet/purple
+  // Harmonize day hue with the zenith family within natural sky-blue tones:
+  // coastal: fresh cerulean / alpine sky (0.550 - 0.575)
+  // azure: vibrant azure / classic sky blue (0.575 - 0.598)
+  // indigo: rich cobalt / cornflower blue (0.598 - 0.614)
   let dayHue;
-  if (horizonCategory === 'cyan') {
-    dayHue = rand(0.545, 0.57);
-  } else if (horizonCategory === 'blue') {
-    dayHue = rand(0.57, 0.595);
+  if (horizonCategory === 'coastal') {
+    dayHue = rand(0.55, 0.575);
+  } else if (horizonCategory === 'azure') {
+    dayHue = rand(0.575, 0.598);
   } else {
-    dayHue = rand(0.595, 0.612);
+    dayHue = rand(0.598, 0.614);
   }
 
   const daySat = rand(0.7, 0.85);

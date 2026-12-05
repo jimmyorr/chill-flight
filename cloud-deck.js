@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {skyUniforms} from './sky-uniforms.js';
+import {camera} from './sky.js';
 import {CLOUD_GLSL, SKY_COLOR_GLSL} from './constants.js';
 import {ART_POST} from './art-style.js';
 import {state} from './state.js';
@@ -197,7 +198,7 @@ function deckMaterial(domes) {
       float storm = stormDeck(uCloudDensity);
       float animeLit = mix(mix(0.32, 1.0, smoothstep(0.46, 0.60, lit)),
                            mix(0.68, 1.0, lit), storm);
-      vec3 col = mix(shade * vec3(0.94, 0.88, 1.1), sunlit, animeLit);
+      vec3 col = mix(shade * vec3(0.86, 0.91, 1.08), sunlit, animeLit);
 #else
       vec3 col = mix(shade, sunlit, lit);
 #endif
@@ -302,6 +303,11 @@ const veilMaterial = new THREE.ShaderMaterial({
     uBand: {value: 0},
     uCamXZ: {value: new THREE.Vector2()},
     uCamY: {value: 0},
+    uCamFwd: {value: new THREE.Vector3(0, 0, -1)},
+    uCamRight: {value: new THREE.Vector3(1, 0, 0)},
+    uCamUp: {value: new THREE.Vector3(0, 1, 0)},
+    sunDirection: skyUniforms.sunDirection,
+    topColor: skyUniforms.topColor,
     uDeckHeight: deckUniforms.uDeckHeight,
     uCloudDensity: skyUniforms.uCloudDensity,
     uTime: skyUniforms.uTime,
@@ -313,7 +319,15 @@ const veilMaterial = new THREE.ShaderMaterial({
     uCloudTypes: deckUniforms.uCloudTypes,
   },
   vertexShader: /* glsl */ `
-    void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }
+    uniform vec3 uCamFwd;
+    uniform vec3 uCamRight;
+    uniform vec3 uCamUp;
+    varying vec3 vRay;
+    void main() {
+      vec2 ndc = position.xy * 2.0;
+      vRay = uCamFwd + uCamRight * ndc.x + uCamUp * ndc.y;
+      gl_Position = vec4(ndc, 0.0, 1.0);
+    }
   `,
   fragmentShader:
     CLOUD_GLSL +
@@ -323,15 +337,35 @@ const veilMaterial = new THREE.ShaderMaterial({
     uniform float uBand;
     uniform vec2 uCamXZ;
     uniform float uCamY;
+    uniform vec3 sunDirection;
+    uniform vec3 topColor;
+    varying vec3 vRay;
     void main() {
       float edge = cloudEdge();
-      // Thicker toward the middle of a cloud, so the white builds and clears
+      // Thicker toward the middle of a cloud, so the mist builds and clears
       float inside = smoothstep(edge, edge + 0.12, cumulusAt(uCamXZ, 0.0))
         * uCloudTypes.x;
-      // Over the deck, white only inside a dome, thickening past its skin
+      // Over the deck, misty only inside a dome, thickening past its skin
       float under = uDeckHeight + domeHeight(uCamXZ) - uCamY;
       float band = uCamY > uDeckHeight ? smoothstep(-20.0, 60.0, under) : uBand;
-      gl_FragColor = vec4(uColor, min(0.95, band * inside * 1.15));
+      vec3 dir = normalize(vRay);
+      float dayLit = smoothstep(-0.16, 0.06, sunDirection.y);
+      float sunAlign = max(0.0, dot(dir, sunDirection)) * dayLit;
+      // Soft drifting mist density breaks up a flat uniform screen fill
+      vec2 wispUV = dir.xz * 2.4 + vec2(dir.y * 1.5, -dir.y * 0.9)
+                  + uCamXZ * 0.0008 + CLOUD_WIND * uTime * 0.05;
+      float wisp = fbmMacro(wispUV);
+      // Slightly deeper shade toward the cloud belly and away from the sun;
+      // warm forward-scattered glow toward the sun (capped cleanly below 0.95)
+      vec3 coolShade = mix(uColor * 0.82, mix(uColor, topColor, 0.28), 0.55);
+      vec3 litCol = mix(coolShade, uColor, smoothstep(-0.35, 0.45, dir.y) * 0.65 + 0.35);
+      vec3 sunGlowCol = min(uColor * 1.15 + vec3(0.08, 0.07, 0.03), vec3(0.95, 0.91, 0.82));
+      float forward = pow(sunAlign, 2.5) * 0.42 + pow(sunAlign, 10.0) * 0.32;
+      litCol = mix(litCol, sunGlowCol, clamp(forward, 0.0, 0.72));
+      litCol *= mix(0.94, 1.04, wisp);
+      litCol = min(litCol, vec3(0.95));
+      float alpha = min(0.94, band * inside * 1.12 * mix(0.86, 1.0, wisp));
+      gl_FragColor = vec4(litCol, alpha);
     }
   `,
   transparent: true,
@@ -364,7 +398,7 @@ if (ART_POST) {
 const _dayMist = new THREE.Color(0xedf1f6);
 const _stormMist = new THREE.Color(0x8893a2);
 const _duskCream = new THREE.Color(0xffd8b4);
-const _afterglowMist = new THREE.Color(0xb87890);
+const _afterglowMist = new THREE.Color(0xc4806e);
 const _nightMist = new THREE.Color(0x28303d);
 const _moonMist = new THREE.Color(0x58657c);
 const _litCloud = new THREE.Color(0x9a9286);
@@ -372,7 +406,7 @@ const _mistWork = new THREE.Color();
 
 // Shared color for cloud-base fog (game-loop.js) and the in-cloud whiteout
 // veil: sunlit white-blue by day, warm apricot-coral at sunrise and sunset,
-// rose-plum in the afterglow, and moonlit slate-silver at night.
+// warm ember-coral in the afterglow, and moonlit slate-silver at night.
 export function cloudMistColor(out) {
   const sy = state.sunY ?? skyUniforms.sunDirection.value.y;
   const density = skyUniforms.uCloudDensity.value;
@@ -414,6 +448,10 @@ export function cloudMistColor(out) {
   return out;
 }
 
+const _veilRight = new THREE.Vector3();
+const _veilUp = new THREE.Vector3();
+const _veilFwd = new THREE.Vector3();
+
 export function updateCloudVeil(camPos) {
   if (!ABOVE_CLOUDS) return;
   const h = skyUniforms.uCloudHeight.value;
@@ -431,6 +469,13 @@ export function updateCloudVeil(camPos) {
   u.uBand.value = band;
   u.uCamXZ.value.set(camPos.x, camPos.z);
   u.uCamY.value = camPos.y;
+  camera.updateMatrixWorld();
+  camera.matrixWorld.extractBasis(_veilRight, _veilUp, _veilFwd);
+  const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  const halfW = halfH * (camera.aspect || 1);
+  u.uCamFwd.value.copy(_veilFwd).negate();
+  u.uCamRight.value.copy(_veilRight).multiplyScalar(halfW);
+  u.uCamUp.value.copy(_veilUp).multiplyScalar(halfH);
   u.uDeckHeight.value = h;
   deckUniforms.uCloudTypes.value.set(skyUniforms.uCloudTypes.value.x, 0, 0);
   cloudMistColor(u.uColor.value);

@@ -10,7 +10,7 @@ description: >-
 
 # Visual critique and art-direction workflow
 
-Use this workflow whenever tuning or auditing how Chill Flight looks or moves. Never judge a shader or visual tweak from code alone: render deterministic contact sheets, compare against real references when available, check the slop list for the active art style, and stop after two fix rounds per system if tweaks are not converging.
+Use this workflow whenever tuning or auditing how Chill Flight looks or moves. Never judge a shader or visual tweak from code alone: render deterministic contact sheets, compare against real references when available, check the slop list for the active art style, and keep iterating while scores meaningfully improve (switching techniques rather than looping on micro-tweaks if two consecutive rounds stall).
 
 ## Guardrails
 
@@ -58,7 +58,7 @@ When evaluating a contact sheet, separate **building** from **critiquing** (eith
 
 ### Convergence rule
 
-**Maximum 2 polish rounds per visual system.** If a system still fails after 2 rounds of uniform/parameter tweaks, stop tweaking numbers and change the underlying technique (for example, replace raw additive rim lighting with bounded blending, or hand off translucent cloud fringes from depth-writing domes to a non-depth-writing sheet).
+**Iterate until the critic passes cleanly or scores plateau.** Do not stop arbitrarily if each round is producing clear visual gains, and do not thrash on constant tweaks if progress stalls. If two consecutive rounds of uniform/parameter tweaks fail to improve a failing system, stop tweaking numbers and change the underlying technique (for example, replace raw additive/screen blending with extinction-preserving blending, or hand off translucent cloud fringes from depth-writing domes to a non-depth-writing sheet).
 
 ## Step 4: Chill Flight slop lists
 
