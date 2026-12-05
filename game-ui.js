@@ -54,7 +54,9 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {hooks} from './hooks.js';
-import {getChunkLoadingProgress} from './terrain-chunks.js';
+import {getChunkLoadingProgress, globalInstancer} from './terrain-chunks.js';
+import {warmWaterReflection} from './water-reflection.js';
+import {warmCloudShadows} from './cloud-shadow.js';
 import {performanceMonitor} from './game-performance.js';
 import {resetAutopilot} from './autopilot.js';
 import {isSmokeOn, toggleSmoke} from './particles.js';
@@ -713,7 +715,7 @@ if (overlay && renderer) {
       overlay.style.transition = 'opacity 0.15s ease';
       overlay.style.opacity = '0';
       overlay.style.pointerEvents = 'none';
-      refreshThemeChrome();
+      requestAnimationFrame(() => refreshThemeChrome());
       setTimeout(() => {
         overlay.style.display = 'none';
         refreshThemeChrome();
@@ -722,7 +724,7 @@ if (overlay && renderer) {
       overlay.style.transition = 'opacity 1.25s ease-in-out';
       overlay.style.opacity = '0';
       overlay.style.pointerEvents = 'none';
-      refreshThemeChrome();
+      requestAnimationFrame(() => refreshThemeChrome());
       setTimeout(() => {
         overlay.style.display = 'none';
         refreshThemeChrome();
@@ -748,6 +750,7 @@ if (overlay && renderer) {
 
     // Unpause the game and clear the clock delta
     state.isPaused = false;
+    inputManager.state.isPaused = false;
     state.justResumed = true;
     clock.update();
     hooks.onResume?.();
@@ -874,13 +877,12 @@ if (overlay && renderer) {
       await compileAll();
       // One frame drawn with them, shadows included: compileAll doesn't reach
       // the shadow pass's shaders, or the flare's (drawn inside its own
-      // onBeforeRender). The sun's shadow box only follows the plane in
-      // flight, so it's centred on the plane for this frame
-      const sunPos = dirLight.position.clone();
-      const sunTarget = dirLight.target.position.clone();
+      // onBeforeRender). Snap the sun's shadow box to the plane (and keep it
+      // there) and flush globalInstancer first so shadow-casting instanced
+      // props compile here instead of rebuilding on the opening flight frames.
       try {
         // 4000 units sunward, as updateShadowSnapping (game-loop.js) puts it
-        const toSun = sunPos.clone().sub(sunTarget);
+        const toSun = dirLight.position.clone().sub(dirLight.target.position);
         if (toSun.lengthSq() < 1e-6) toSun.set(0, 1, 0);
         dirLight.target.position.copy(planeGroup.position);
         dirLight.position
@@ -888,28 +890,40 @@ if (overlay && renderer) {
           .addScaledVector(toSun.normalize(), 4000);
         dirLight.updateMatrixWorld();
         dirLight.target.updateMatrixWorld();
+        if (globalInstancer) globalInstancer.rebuildAll();
+        warmCloudShadows(camera.position);
         renderer.shadowMap.needsUpdate = true;
         renderFrame(scene, camera);
       } catch (e) {
         log.warn('Warm-up frame failed', e);
       } finally {
-        dirLight.position.copy(sunPos);
-        dirLight.target.position.copy(sunTarget);
-        dirLight.updateMatrixWorld();
-        dirLight.target.updateMatrixWorld();
+        for (const undo of undos) undo();
+        undos = [];
+      }
+      // Allocate the planar water reflection FBO and run one inverted pass
+      // after the shadow map exists (on mid, the boot orbit camera sits above
+      // altMax so updateWaterReflection would otherwise wait until intro swoop).
+      try {
+        warmWaterReflection(scene, camera);
+      } catch (e) {
+        log.warn('Water reflection warm-up failed', e);
       }
     } finally {
       for (const undo of undos) undo();
       state.isWarmingUp = false;
     }
     const tShaders = performance.now();
-    performanceMonitor.reset();
     try {
       prebakeSfxBuffers();
     } catch (e) {
       log.warn('Sound warm-up failed', e);
     }
     hooks.warmMap?.();
+    // Let the compositor/GPU retire the warm-up frame (and present a clean
+    // post-undo frame behind the overlay) before dismissing, then reset DRS so
+    // the warm-up delta doesn't carry into the opening flight window.
+    await new Promise((r) => requestAnimationFrame(r));
+    performanceMonitor.reset();
     log.info(
       `Warm-up: shaders ${Math.round(tShaders - t0)} ms (${Math.round(tEarly - t0)} ms waiting for the early ${early}, ${renderer.info.programs.length} in all), sound and map ${Math.round(performance.now() - tShaders)} ms`
     );

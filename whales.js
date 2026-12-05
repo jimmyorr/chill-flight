@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {scene} from './scene.js';
 import {state} from './state.js';
+import {hooks} from './hooks.js';
 import {WATER_LEVEL, createMaterial} from './constants.js';
 import {getElevation} from './terrain-geometry.js';
 import {planeGroup} from './airplane.js';
@@ -86,6 +87,18 @@ whale.scale.setScalar(WHALE_SCALE);
 whale.visible = false;
 whale.castShadow = true;
 scene.add(whale);
+
+hooks.warmUps.push(async (at) => {
+  if (ChillFlightLogic.TRAFFIC_PARAM === false) return null;
+  const prevPos = whale.position.clone();
+  const prevVisible = whale.visible;
+  whale.position.copy(at);
+  whale.visible = true;
+  return () => {
+    whale.position.copy(prevPos);
+    whale.visible = prevVisible;
+  };
+});
 
 let wait = WHALE_FIRST_WAIT;
 let age = -1;

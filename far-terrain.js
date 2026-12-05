@@ -156,12 +156,13 @@ farMaterial.onBeforeCompile = (shader) => {
 };
 
 const cells = new Map(); // key -> {i, j, mesh, pending}
+const readyMeshes = []; // completed worker results awaiting main-thread buildMesh
 let generation = 0; // bumped on clear, so stale results are dropped
 let lastCellX = null;
 let lastCellZ = null;
 let lastRadius = null;
 let wantedCount = 0;
-let wantedCells = []; // [i, j] pairs the ring should have, nearest first
+let wantedCells = []; // [i, j, nearDist] tuples the ring should have, nearest first
 let edgeFadeTarget = 1; // uNearEdgeFade's target (see updateFarTerrain)
 
 // Off for custom maps: everything beyond a map's edge is open sea, and the
@@ -199,6 +200,25 @@ function buildMesh(result) {
   return mesh;
 }
 
+function flushReadyMeshes(maxCount) {
+  let built = 0;
+  while (readyMeshes.length > 0 && built < maxCount) {
+    const item = readyMeshes.shift();
+    if (item.gen !== generation || cells.get(item.key) !== item.cell) continue;
+    if (item.cell.mesh) continue;
+    item.cell.pending = false;
+    item.cell.mesh = buildMesh(item.result);
+    item.cell.mesh.position.set(
+      item.i * FAR_CELL,
+      -FAR_SINK,
+      item.j * FAR_CELL
+    );
+    item.cell.mesh.updateMatrix();
+    scene.add(item.cell.mesh);
+    built++;
+  }
+}
+
 function disposeCell(key) {
   const cell = cells.get(key);
   if (!cell) return;
@@ -212,6 +232,7 @@ function disposeCell(key) {
 
 export function clearFarTerrain() {
   generation++;
+  readyMeshes.length = 0;
   for (const key of [...cells.keys()]) disposeCell(key);
   lastCellX = null;
   lastCellZ = null;
@@ -222,7 +243,26 @@ export function clearFarTerrain() {
 }
 hooks.clearFarTerrain = clearFarTerrain;
 
-function requestCell(i, j) {
+// Warm farMaterial during the loading screen even if no far cell mesh has
+// arrived yet, so its custom shader never compiles lazily in flight.
+hooks.warmUps.push(async (at) => {
+  if (!isActive()) return null;
+  flushReadyMeshes(Infinity);
+  for (const cell of cells.values()) {
+    if (cell.mesh) return null;
+  }
+  const geo = new THREE.PlaneGeometry(1, 1, 1, 1);
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 3));
+  const mesh = new THREE.Mesh(geo, farMaterial);
+  mesh.position.copy(at);
+  scene.add(mesh);
+  return () => {
+    scene.remove(mesh);
+    geo.dispose();
+  };
+});
+
+function requestCell(i, j, nearDist = 0) {
   const key = `${i},${j}`;
   const cell = {i, j, mesh: null, pending: true};
   cells.set(key, cell);
@@ -230,7 +270,7 @@ function requestCell(i, j) {
   terrainWorkerManager
     .requestChunk(i, j, {
       kind: 'far',
-      priority: -1e6, // after every near chunk
+      priority: -1e6 - nearDist, // strictly after every near chunk, nearest far cells first
       segments: FAR_SEGMENTS,
       chunkSize: FAR_CELL,
       elevParams: {
@@ -245,11 +285,7 @@ function requestCell(i, j) {
     })
     .then((result) => {
       if (gen !== generation || cells.get(key) !== cell) return;
-      cell.pending = false;
-      cell.mesh = buildMesh(result);
-      cell.mesh.position.set(i * FAR_CELL, -FAR_SINK, j * FAR_CELL);
-      cell.mesh.updateMatrix();
-      scene.add(cell.mesh);
+      readyMeshes.push({key, cell, gen, i, j, result});
     })
     .catch(() => {
       if (cells.get(key) === cell) cells.delete(key); // retried on next update
@@ -308,18 +344,37 @@ export function updateFarTerrain(position) {
     log.info(`[FarTerrain] ${wanted.size} cells around ${cellX},${cellZ}`);
   }
 
-  // Near terrain loads first: only ask the workers for far cells once the
-  // near chunk queue is empty, a couple per frame.
-  if (state.chunkQueue.length === 0) {
+  const fastDrain = Boolean(state.isPaused || state.fastChunkDrain);
+
+  // During loading/fast-drain, queue far cells early at priority -1e6 once
+  // near chunks are already underway so workers roll straight into the far
+  // ring during late loading and warm-up without delaying near terrain.
+  // In flight, wait for the near queue to clear and trickle 2 cells per frame.
+  if (fastDrain) {
+    if (
+      state.chunkQueue.length === 0 ||
+      terrainWorkerManager.busyWorkers.size > 0
+    ) {
+      for (const [i, j, nearDist] of wantedCells) {
+        if (!cells.has(`${i},${j}`)) {
+          requestCell(i, j, nearDist);
+        }
+      }
+    }
+  } else if (state.chunkQueue.length === 0) {
     let requested = 0;
-    for (const [i, j] of wantedCells) {
+    for (const [i, j, nearDist] of wantedCells) {
       if (requested >= 2) break;
       if (!cells.has(`${i},${j}`)) {
-        requestCell(i, j);
+        requestCell(i, j, nearDist);
         requested++;
       }
     }
   }
+
+  // Build completed meshes on the main thread: drain all during loading or
+  // fast-drain, and pace to 1 per frame in live flight so arrivals never spike.
+  flushReadyMeshes(fastDrain ? Infinity : 1);
 
   // Let the near terrain run to its edge (instead of fading into the sky)
   // once most of the ring is there to continue it. With hysteresis: entering

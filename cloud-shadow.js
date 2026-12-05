@@ -107,3 +107,21 @@ export function updateCloudShadows(camPos) {
   renderer.render(quad, quadCamera);
   renderer.setRenderTarget(prev);
 }
+
+// Allocates the offscreen cloud-shadow target and compiles its shader during
+// loading-screen warm-up regardless of the current solar elevation.
+export function warmCloudShadows(camPos) {
+  if (!enabled || !renderer) return;
+  const u = atmosphereUniforms;
+  const deck = skyUniforms.uCloudHeight.value || 3000;
+  u.uShadowDeck.value = deck;
+  u.uCloudShadowRect.value.set(
+    (camPos?.x || 0) / deck,
+    (camPos?.z || 0) / deck,
+    deck / SPAN
+  );
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.render(quad, quadCamera);
+  renderer.setRenderTarget(prev);
+}

@@ -11,6 +11,7 @@ import {chunks, waterUniforms} from './terrain-geometry.js';
 import {performanceMonitor} from './game-performance.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {
+  WATER_REFL_TIERS,
   computeReflectionCamera,
   parseWaterReflParam,
   resolveWaterReflectionPlan,
@@ -54,47 +55,8 @@ function hideForPass(obj) {
   }
 }
 
-export function updateWaterReflection(scene, camera) {
-  if (!renderer || !camera) {
-    waterUniforms.uWaterReflAmt.value = 0;
-    return;
-  }
-
-  // Wait until the directional shadow map has been allocated on frame 1 so
-  // WebGL2 never samples a null depth map during the reflection pass.
-  if (dirLight.castShadow && !dirLight.shadow.map) {
-    waterUniforms.uWaterReflAmt.value = 0;
-    return;
-  }
-
-  let hasVisibleWater = false;
-  for (const chunk of chunks.values()) {
-    const w = chunk.userData?.water;
-    if (w && w.visible && chunk.visible) {
-      hasVisibleWater = true;
-      break;
-    }
-  }
-
-  camera.updateMatrixWorld();
-  _camPos.setFromMatrixPosition(camera.matrixWorld);
-
-  const plan = resolveWaterReflectionPlan({
-    preset: state.graphicsPreset,
-    urlOverride,
-    isVR: renderer.xr.isPresenting || state.isVRPresenting,
-    camY: _camPos.y,
-    waterLevel: WATER_LEVEL,
-    hasVisibleWater,
-    pixelRatioMultiplier: performanceMonitor.pixelRatioMultiplier,
-  });
-
-  if (!plan) {
-    waterUniforms.uWaterReflAmt.value = 0;
-    return;
-  }
-
-  const target = ensureTarget(plan.tier.scale);
+function renderReflectionPass(scene, camera, tier) {
+  const target = ensureTarget(tier.scale);
   computeReflectionCamera(
     camera,
     reflCam,
@@ -107,7 +69,7 @@ export function updateWaterReflection(scene, camera) {
   // auxiliary overlays, and (on mid) global instanced props for low draw-call cost.
   _hidden.length = 0;
   hideForPass(skyGroup);
-  if (!plan.tier.includeInstances) {
+  if (!tier.includeInstances) {
     hideForPass(globalInstancer.group);
   }
   for (const chunk of chunks.values()) {
@@ -149,5 +111,75 @@ export function updateWaterReflection(scene, camera) {
   }
 
   waterUniforms.uWaterReflTex.value = target.texture;
+}
+
+export function updateWaterReflection(scene, camera) {
+  if (!renderer || !camera) {
+    waterUniforms.uWaterReflAmt.value = 0;
+    return;
+  }
+
+  // Wait until the directional shadow map has been allocated on frame 1 so
+  // WebGL2 never samples a null depth map during the reflection pass.
+  if (dirLight.castShadow && !dirLight.shadow.map) {
+    waterUniforms.uWaterReflAmt.value = 0;
+    return;
+  }
+
+  let hasVisibleWater = false;
+  for (const chunk of chunks.values()) {
+    const w = chunk.userData?.water;
+    if (w && w.visible && chunk.visible) {
+      hasVisibleWater = true;
+      break;
+    }
+  }
+
+  camera.updateMatrixWorld();
+  _camPos.setFromMatrixPosition(camera.matrixWorld);
+
+  const plan = resolveWaterReflectionPlan({
+    preset: state.graphicsPreset,
+    urlOverride,
+    isVR: renderer.xr.isPresenting || state.isVRPresenting,
+    camY: _camPos.y,
+    waterLevel: WATER_LEVEL,
+    hasVisibleWater,
+    pixelRatioMultiplier: performanceMonitor.pixelRatioMultiplier,
+  });
+
+  if (!plan) {
+    waterUniforms.uWaterReflAmt.value = 0;
+    return;
+  }
+
+  renderReflectionPass(scene, camera, plan.tier);
   waterUniforms.uWaterReflAmt.value = plan.strength;
+}
+
+// Allocates the planar reflection FBO and runs one inverted pass during
+// loading-screen warm-up regardless of camera altitude (on mid, the boot orbit
+// camera sits above altMax so updateWaterReflection would otherwise wait until
+// the intro camera swoops down).
+export function warmWaterReflection(scene, camera) {
+  if (
+    !renderer ||
+    !camera ||
+    renderer.xr.isPresenting ||
+    state.isVRPresenting ||
+    urlOverride === false
+  ) {
+    return;
+  }
+  if (dirLight.castShadow && !dirLight.shadow.map) return;
+
+  let tier = WATER_REFL_TIERS[state.graphicsPreset] || null;
+  if (urlOverride === true && !tier) {
+    tier = WATER_REFL_TIERS.high;
+  }
+  if (!tier) return;
+
+  camera.updateMatrixWorld();
+  renderReflectionPass(scene, camera, tier);
+  waterUniforms.uWaterReflAmt.value = 0;
 }

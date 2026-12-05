@@ -562,15 +562,42 @@ function arrayContext(sampleRate) {
   };
 }
 
-export function prebakeSfxBuffers() {
-  if (isInitialized || prebaked.size > 0) return;
+const PREBAKE_GENERATORS = [
+  ['wind', createNoiseBuffer],
+  ['eventNoise', createNoiseBuffer],
+  ['crickets', createCricketBuffer],
+  ['breeze', createBreezeBuffer],
+  ['frogs', createFrogBuffer],
+];
+
+function prebakeOne(name, make) {
+  if (prebaked.has(name)) return;
   const context = arrayContext(PREBAKE_RATE);
-  prebaked.set('wind', createNoiseBuffer(context).data);
-  prebaked.set('crickets', createCricketBuffer(context).data);
-  prebaked.set('breeze', createBreezeBuffer(context).data);
-  prebaked.set('frogs', createFrogBuffer(context).data);
-  prebaked.set('eventNoise', createNoiseBuffer(context).data);
+  prebaked.set(name, make(context).data);
 }
+
+export function prebakeSfxBuffers() {
+  for (const [name, make] of PREBAKE_GENERATORS) {
+    if (isInitialized && name === 'wind') continue;
+    if (name === 'crickets' && cricketSource) continue;
+    if (name === 'breeze' && breezeSource) continue;
+    if (name === 'frogs' && frogSource) continue;
+    prebakeOne(name, make);
+  }
+}
+
+// Prebake procedural SFX buffers in background slices during terrain loading
+// so warmUp() doesn't block for ~1.5s at the end of the loading bar.
+hooks.earlyWarmUps.push(async () => {
+  for (const [name, make] of PREBAKE_GENERATORS) {
+    if (isInitialized && name === 'wind') continue;
+    if (name === 'crickets' && cricketSource) continue;
+    if (name === 'breeze' && breezeSource) continue;
+    if (name === 'frogs' && frogSource) continue;
+    prebakeOne(name, make);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+});
 
 // The prebaked buffer `name` (each is used once), or make(context) if there
 // isn't one
@@ -585,6 +612,85 @@ export function prebakedBuffer(name, context, make) {
   );
   data.forEach((channel, i) => buffer.copyToChannel(channel, i));
   return buffer;
+}
+
+// Attaches one landed-only ambient loop (crickets, breeze, or frogs) on demand
+// or on a staggered post-intro timer so initAudioContext() never blocks launch
+// copying ~26 MB of stereo AudioBuffers that are silent in flight.
+function attachLandedAmbiance(which) {
+  if (!audioCtx || !masterGain) return;
+  if (which === 'crickets') {
+    if (cricketSource) return;
+    cricketSource = audioCtx.createBufferSource();
+    cricketSource.buffer = prebakedBuffer(
+      'crickets',
+      audioCtx,
+      createCricketBuffer
+    );
+    cricketSource.loop = true;
+
+    cricketGain = audioCtx.createGain();
+    cricketGain.gain.setValueAtTime(0, audioCtx.currentTime);
+
+    cricketSource.connect(cricketGain);
+    cricketGain.connect(masterGain);
+    cricketSource.start(0);
+  } else if (which === 'breeze') {
+    if (breezeSource) return;
+    breezeSource = audioCtx.createBufferSource();
+    breezeSource.buffer = prebakedBuffer(
+      'breeze',
+      audioCtx,
+      createBreezeBuffer
+    );
+    breezeSource.loop = true;
+
+    breezeFilter = audioCtx.createBiquadFilter();
+    breezeFilter.type = 'lowpass';
+    breezeFilter.frequency.setValueAtTime(360, audioCtx.currentTime);
+    breezeFilter.Q.setValueAtTime(0.7, audioCtx.currentTime);
+
+    breezeGain = audioCtx.createGain();
+    breezeGain.gain.setValueAtTime(0, audioCtx.currentTime);
+
+    breezeSource.connect(breezeFilter);
+    breezeFilter.connect(breezeGain);
+    breezeGain.connect(masterGain);
+    breezeSource.start(0);
+  } else if (which === 'frogs') {
+    if (frogSource) return;
+    frogSource = audioCtx.createBufferSource();
+    frogSource.buffer = prebakedBuffer('frogs', audioCtx, createFrogBuffer);
+    frogSource.loop = true;
+
+    frogGain = audioCtx.createGain();
+    frogGain.gain.setValueAtTime(0, audioCtx.currentTime);
+
+    frogSource.connect(frogGain);
+    frogGain.connect(masterGain);
+    frogSource.start(0);
+  }
+}
+
+let landedAmbianceScheduled = false;
+function scheduleLandedAmbiance() {
+  if (landedAmbianceScheduled || typeof window === 'undefined') return;
+  landedAmbianceScheduled = true;
+  const runIdle = (fn) => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(fn, {timeout: 2000});
+    } else {
+      fn();
+    }
+  };
+  const layers = [
+    ['crickets', 8000],
+    ['breeze', 10000],
+    ['frogs', 12000],
+  ];
+  for (const [layer, delay] of layers) {
+    setTimeout(() => runIdle(() => attachLandedAmbiance(layer)), delay);
+  }
 }
 
 let initUnlockArmed = false;
@@ -661,55 +767,9 @@ export function initAudioContext() {
     windGain.connect(masterGain);
     windSource.start(0);
 
-    // --- Stopped land crickets ambiance (night/dusk) ---
-    cricketSource = audioCtx.createBufferSource();
-    cricketSource.buffer = prebakedBuffer(
-      'crickets',
-      audioCtx,
-      createCricketBuffer
-    );
-    cricketSource.loop = true;
-
-    cricketGain = audioCtx.createGain();
-    cricketGain.gain.setValueAtTime(0, audioCtx.currentTime);
-
-    cricketSource.connect(cricketGain);
-    cricketGain.connect(masterGain);
-    cricketSource.start(0);
-
-    // --- Stopped land meadow breeze ambiance (daytime) ---
-    breezeSource = audioCtx.createBufferSource();
-    breezeSource.buffer = prebakedBuffer(
-      'breeze',
-      audioCtx,
-      createBreezeBuffer
-    );
-    breezeSource.loop = true;
-
-    breezeFilter = audioCtx.createBiquadFilter();
-    breezeFilter.type = 'lowpass';
-    breezeFilter.frequency.setValueAtTime(360, audioCtx.currentTime);
-    breezeFilter.Q.setValueAtTime(0.7, audioCtx.currentTime);
-
-    breezeGain = audioCtx.createGain();
-    breezeGain.gain.setValueAtTime(0, audioCtx.currentTime);
-
-    breezeSource.connect(breezeFilter);
-    breezeFilter.connect(breezeGain);
-    breezeGain.connect(masterGain);
-    breezeSource.start(0);
-
-    // --- Stopped swamp frog ambiance ---
-    frogSource = audioCtx.createBufferSource();
-    frogSource.buffer = prebakedBuffer('frogs', audioCtx, createFrogBuffer);
-    frogSource.loop = true;
-
-    frogGain = audioCtx.createGain();
-    frogGain.gain.setValueAtTime(0, audioCtx.currentTime);
-
-    frogSource.connect(frogGain);
-    frogGain.connect(masterGain);
-    frogSource.start(0);
+    // Landed-only loops (crickets, meadow breeze, swamp frogs) attach lazily
+    // after the opening intro swoop (or immediately if parked on land).
+    scheduleLandedAmbiance();
 
     // --- Engine synthesis ---
     // Primary oscillator (sawtooth for rich harmonic body)
@@ -939,14 +999,25 @@ export function updateSfx() {
     if (swamp > 0.15) {
       targetFrogGain = 0.25 * swamp * (0.45 + 0.55 * nightFactor);
     }
+    if (targetCricketGain > 0 && !cricketGain) attachLandedAmbiance('crickets');
+    if (targetBreezeGain > 0 && !breezeGain) attachLandedAmbiance('breeze');
+    if (targetFrogGain > 0 && !frogGain) attachLandedAmbiance('frogs');
   }
 
-  cricketGain.gain.setTargetAtTime(
-    targetCricketGain,
-    audioCtx.currentTime,
-    0.8
-  );
-  breezeGain.gain.setTargetAtTime(targetBreezeGain, audioCtx.currentTime, 0.4);
+  if (cricketGain) {
+    cricketGain.gain.setTargetAtTime(
+      targetCricketGain,
+      audioCtx.currentTime,
+      0.8
+    );
+  }
+  if (breezeGain) {
+    breezeGain.gain.setTargetAtTime(
+      targetBreezeGain,
+      audioCtx.currentTime,
+      0.4
+    );
+  }
   if (frogGain) {
     frogGain.gain.setTargetAtTime(targetFrogGain, audioCtx.currentTime, 0.8);
   }

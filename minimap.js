@@ -745,9 +745,13 @@ import {uiImpactHaptic} from './haptics.js';
   // Draws the tiles the map would open on now (around the plane, at the
   // current zoom) ahead of time, so the first open shows the map at once
   // instead of every map worker starting up and drawing while you wait.
-  // Runs when loading finishes, then every few seconds; cached tiles cost
-  // nothing, so in flight it only draws the odd new tile as the plane moves.
+  // Deferred until after the opening intro swoop so spawning the map worker
+  // pool never competes with the first seconds of flight, then runs every
+  // 10 seconds; cached tiles cost nothing, and opening the map early still
+  // draws immediately on demand.
+  const MAP_WARM_DELAY_MS = 6000;
   let mapWarmTimer = null;
+  let mapWarmDelayTimer = null;
   function warmMapView() {
     if (!mapWarmTimer) {
       mapWarmTimer = setInterval(warmMapView, 10000);
@@ -787,7 +791,13 @@ import {uiImpactHaptic} from './haptics.js';
       ...tilesAt(level),
     ]);
   }
-  hooks.warmMap = warmMapView;
+  hooks.warmMap = () => {
+    if (mapWarmTimer || mapWarmDelayTimer) return;
+    mapWarmDelayTimer = setTimeout(() => {
+      mapWarmDelayTimer = null;
+      warmMapView();
+    }, MAP_WARM_DELAY_MS);
+  };
 
   function drawWorldMapViewport(
     targetCtx,

@@ -8,6 +8,7 @@ import {BASE_FLIGHT_SPEED, WATER_LEVEL} from './constants.js';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {state} from './state.js';
+import {hooks} from './hooks.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
 import {BIRD_SPECIES, computeWingFlap, stepBirdState} from './birds-logic.js';
 import {
@@ -75,6 +76,29 @@ const _rigBuckets = BIRD_RIG_LIST.map((rig) => {
     bodyMesh,
     wingRMesh,
     wingLMesh,
+  };
+});
+
+// For the loading screen's warm-up (hooks.warmUps): all bird buckets start
+// hidden with count 0, so temporarily show a single instance by the plane to
+// compile birdVertexColorMat's instanced vertex-color shader before flight.
+const _warmMatrix = new THREE.Matrix4();
+hooks.warmUps.push(async (at) => {
+  const mesh = _rigBuckets[0]?.bodyMesh;
+  if (!mesh) return null;
+  const prevCount = mesh.count;
+  const prevVisible = mesh.visible;
+  _warmMatrix.makeTranslation(at.x, at.y, at.z);
+  mesh.setMatrixAt(0, _warmMatrix);
+  mesh.count = Math.max(1, prevCount);
+  mesh.visible = true;
+  mesh.instanceMatrix.clearUpdateRanges();
+  mesh.instanceMatrix.addUpdateRange(0, 16);
+  mesh.instanceMatrix.needsUpdate = true;
+  return () => {
+    mesh.count = prevCount;
+    mesh.visible = prevVisible;
+    mesh.instanceMatrix.needsUpdate = true;
   };
 });
 
