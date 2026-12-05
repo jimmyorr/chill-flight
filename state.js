@@ -305,6 +305,11 @@ export const state = {
   // Photo mode's time slider (photo-mode.js): the sun's time while it's
   // been moved, over everything else; null otherwise
   photoTimeOfDay: null,
+  // First-ever solo flight curated Sunrise + calm weather (time-of-day-logic.js):
+  // anchored on loading dismissal, flowing forward at 1x, cleared on Fly Together
+  firstFlightActive: false,
+  firstFlightStarted: false,
+  firstFlightElapsed: null,
 
   // Free camera (debug-ui.js)
   isFreeCamera: false,

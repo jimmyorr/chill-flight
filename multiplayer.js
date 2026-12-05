@@ -2448,6 +2448,16 @@ function openRoom(code, mode) {
 }
 
 function enterRoom(ws, welcome, code) {
+  if (state.firstFlightActive) {
+    if (
+      state.shownTimeOfDay === null &&
+      state.manualTimeOfDay === undefined &&
+      state.currentWarpedProgress !== undefined
+    ) {
+      state.shownTimeOfDay = state.currentWarpedProgress;
+    }
+    state.firstFlightActive = false;
+  }
   if (room?.code === code) oldIds.add(room.id);
   socket = ws;
   room = {

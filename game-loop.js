@@ -205,7 +205,13 @@ import {
 import {t} from './i18n.js';
 import {xmasGlowMat} from './xmas-models.js';
 import {trackFrameGap} from './analytics.js';
-import {HELD_TIMES, sweepTimeOfDay} from './time-of-day-logic.js';
+import {
+  FIRST_FLIGHT,
+  HELD_TIMES,
+  firstFlightSecondsInCycle,
+  firstFlightWeatherWeight,
+  sweepTimeOfDay,
+} from './time-of-day-logic.js';
 
 let scriptedStartYaw = 0;
 let scriptedStartSpeed = 1;
@@ -843,7 +849,12 @@ const _cloudTypesTarget = new THREE.Vector3();
 function updateCloudMood(delta, overcast) {
   const day =
     Math.floor(state.worldClockNow / DAY_CYCLE_MS) + state.cloudDayOffset;
-  const forced = state.cloudMoodOverride;
+  const ffMoodWeight = state.firstFlightActive
+    ? firstFlightWeatherWeight(state.firstFlightElapsed)
+    : 0;
+  const forced =
+    state.cloudMoodOverride ||
+    (ffMoodWeight > 0.5 ? FIRST_FLIGHT.cloudMood : null);
   const first = _cloudMood === null;
   if (
     day !== _cloudMoodDay ||
@@ -971,7 +982,19 @@ function updateDayNightCycle(delta) {
     _debugVirtualClockNow = undefined;
 
     state.worldClockNow = Date.now();
-    state.secondsInCycle = (state.worldClockNow % CYCLE_DURATION_MS) / 1000;
+    if (state.firstFlightActive) {
+      if (state.firstFlightStarted && !state.isPaused) {
+        state.firstFlightElapsed =
+          (state.firstFlightElapsed ?? 0) + Math.max(0, delta);
+      }
+      state.secondsInCycle = firstFlightSecondsInCycle(
+        ChillFlightLogic.secondsInCycleForTimeOfDay(FIRST_FLIGHT.tod),
+        state.firstFlightStarted ? state.firstFlightElapsed : 0,
+        CYCLE_DURATION_MS / 1000
+      );
+    } else {
+      state.secondsInCycle = (state.worldClockNow % CYCLE_DURATION_MS) / 1000;
+    }
   }
 
   state.latScale = 5000;
@@ -2490,6 +2513,17 @@ function updateEnvironmentLighting(delta, now) {
     state.worldClockNow || now,
     simplex
   ).cloud;
+  const ffCloudWeight = state.firstFlightActive
+    ? firstFlightWeatherWeight(state.firstFlightElapsed)
+    : 0;
+  const targetOvercast =
+    ffCloudWeight > 0
+      ? THREE.MathUtils.lerp(
+          weatherNoise,
+          FIRST_FLIGHT.cloudCover,
+          ffCloudWeight
+        )
+      : weatherNoise;
 
   // 3. The world is overcast if there are thick clouds (we don't force overcast for snow/rain so we can have beautiful snowy sunsets)
   if (manualCloudCover !== null) {
@@ -2500,10 +2534,10 @@ function updateEnvironmentLighting(delta, now) {
     // CLOUD_EASE_SECONDS, whatever the frame rate
     _currentOvercast =
       _currentOvercast === undefined || state.snapEnvironment
-        ? weatherNoise
+        ? targetOvercast
         : THREE.MathUtils.lerp(
             _currentOvercast,
-            weatherNoise,
+            targetOvercast,
             1 - Math.exp(-delta / CLOUD_EASE_SECONDS)
           );
     const coverValElem = getCachedElement('debug-cloud-cover-val');

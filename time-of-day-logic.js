@@ -48,3 +48,59 @@ export function pickedTimeChoice(held, manualTimeOfDay) {
   if (manualTimeOfDay !== undefined) return null;
   return held || 'live';
 }
+
+// --- FIRST-EVER FLIGHT ATMOSPHERE ---
+// Brand-new players (before chill_flight_played_before is set) always spawn at
+// the Falls heading 15 deg NNW with "Birds of a Feather" playing. Starting at
+// Sunrise (0.268, ~06:26) puts a warm golden glow behind the Falls and ocean
+// on the right while crisp blue fills the left, then flows naturally forward
+// into bright day and sunset. Weather starts dry with scattered mixed clouds
+// for holdSeconds, then eases smoothly into live procedural weather over
+// fadeSeconds.
+export const FIRST_FLIGHT = {
+  tod: 0.268,
+  cloudMood: 'mixed',
+  cloudCover: 0.28,
+  holdSeconds: 45,
+  fadeSeconds: 90,
+};
+
+export function shouldUseFirstFlightAtmosphere({
+  playedBefore = false,
+  roomParam = null,
+  startTod = null,
+  startClock = null,
+} = {}) {
+  return (
+    !playedBefore &&
+    !roomParam &&
+    (startTod === null || startTod === undefined || Number.isNaN(startTod)) &&
+    (startClock === null ||
+      startClock === undefined ||
+      Number.isNaN(startClock))
+  );
+}
+
+// Cycle position (seconds in [0, cycleDurationS)) for a first-ever flight
+// starting at targetCycleSeconds and flowing forward with unpaused flight time
+// (so slow initial shader compiles or pausing never skip past Sunrise).
+export function firstFlightSecondsInCycle(
+  targetCycleSeconds,
+  elapsedSeconds = 0,
+  cycleDurationS = 360
+) {
+  const s = targetCycleSeconds + Math.max(0, elapsedSeconds || 0);
+  return ((s % cycleDurationS) + cycleDurationS) % cycleDurationS;
+}
+
+// Weight in [0, 1] for the curated first-flight clouds and dry weather:
+// 1 while on the loading screen (elapsed == null) and for the first
+// holdSeconds of flight, then smoothstepped down to 0 over fadeSeconds.
+export function firstFlightWeatherWeight(elapsedSeconds) {
+  if (elapsedSeconds === null || elapsedSeconds === undefined) return 1;
+  if (elapsedSeconds <= FIRST_FLIGHT.holdSeconds) return 1;
+  const t =
+    (elapsedSeconds - FIRST_FLIGHT.holdSeconds) / FIRST_FLIGHT.fadeSeconds;
+  if (t >= 1) return 0;
+  return 1 - t * t * (3 - 2 * t);
+}

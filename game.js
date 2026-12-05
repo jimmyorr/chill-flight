@@ -40,6 +40,10 @@ import {
   setHapticsEnabled,
 } from './haptics.js';
 import {boatHash, initLighthouse} from './terrain-geometry.js';
+import {
+  FIRST_FLIGHT,
+  shouldUseFirstFlightAtmosphere,
+} from './time-of-day-logic.js';
 
 typeof state.daySpeedMultiplier !== 'undefined' ? state.daySpeedMultiplier : 1;
 
@@ -442,11 +446,22 @@ if (initialPreset) {
   applyGraphicsPreset(defaultPreset);
 }
 
-// Setup timeOfDay before chunk gen
-const secondsInCycleFirst = (Date.now() % 360000) / 1000;
-const currentWarpedProgressFirst =
-  ChillFlightLogic.computeTimeOfDay(secondsInCycleFirst);
-state.timeOfDay = currentWarpedProgressFirst * Math.PI * 2;
+// Setup timeOfDay before chunk gen. First-ever solo players start at Sunrise
+// (0.268) with dry partly-cloudy skies, anchored again on loading dismissal.
+state.firstFlightActive = shouldUseFirstFlightAtmosphere({
+  playedBefore: ChillFlightLogic.PLAYED_BEFORE,
+  roomParam: ChillFlightLogic.ROOM_PARAM,
+  startTod: ChillFlightLogic.START_TOD,
+  startClock: ChillFlightLogic.START_CLOCK,
+});
+if (state.firstFlightActive) {
+  state.timeOfDay = FIRST_FLIGHT.tod * Math.PI * 2;
+} else {
+  const secondsInCycleFirst = (Date.now() % 360000) / 1000;
+  const currentWarpedProgressFirst =
+    ChillFlightLogic.computeTimeOfDay(secondsInCycleFirst);
+  state.timeOfDay = currentWarpedProgressFirst * Math.PI * 2;
+}
 
 // Initial chunk generation
 updateChunks();

@@ -1017,6 +1017,9 @@ export function applyViewParams(input) {
   }
 
   const cloudMood = getRaw('cloudMood');
+  if (isQuery && state.firstFlightActive) {
+    state.firstFlightActive = false;
+  }
   if (cloudMood !== undefined) {
     state.cloudMoodOverride =
       !cloudMood || cloudMood === 'auto' ? null : String(cloudMood);

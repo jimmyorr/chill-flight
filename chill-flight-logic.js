@@ -863,6 +863,23 @@ export const ChillFlightLogic = {};
     return p; // fallback (should never reach here)
   }
 
+  // Inverse of computeTimeOfDay: returns the seconds into the 360 s cycle
+  // that map to a target warped time of day in [0, 1).
+  function secondsInCycleForTimeOfDay(targetTod) {
+    const CYCLE_DURATION_S = 360;
+    const w = ((targetTod % 1) + 1) % 1;
+    for (let i = 0; i < DAY_WARP_KNOTS.length - 1; i++) {
+      const [p0, w0] = DAY_WARP_KNOTS[i];
+      const [p1, w1] = DAY_WARP_KNOTS[i + 1];
+      if (w >= w0 && w <= w1) {
+        const span = w1 - w0;
+        const frac = span > 0 ? (w - w0) / span : 0;
+        return (p0 + frac * (p1 - p0)) * CYCLE_DURATION_S;
+      }
+    }
+    return w * CYCLE_DURATION_S;
+  }
+
   // --- INPUT NORMALIZATION ---
   // Maps client pixel coordinates to a normalized range:
   //   x: [-1 (left), +1 (right)]
@@ -5247,6 +5264,7 @@ export const ChillFlightLogic = {};
   exports.LIVERY_NAMES = LIVERY_NAMES;
   exports.getPlaneColor = getPlaneColor;
   exports.computeTimeOfDay = computeTimeOfDay;
+  exports.secondsInCycleForTimeOfDay = secondsInCycleForTimeOfDay;
   exports.computeInputPosition = computeInputPosition;
   exports.computeHeadingDirection = computeHeadingDirection;
 

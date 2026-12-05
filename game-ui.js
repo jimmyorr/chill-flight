@@ -615,6 +615,9 @@ function pickTimeOfDay(choice) {
     // Sweep on from where the live sun is now
     state.shownTimeOfDay = state.currentWarpedProgress;
   }
+  if (held === null && state.firstFlightActive) {
+    state.firstFlightActive = false;
+  }
   state.heldTimeOfDay = held;
   syncTimeOfDayRow();
 }
@@ -734,6 +737,13 @@ if (overlay && renderer) {
         _virtualCameraPos.copy(camera.position);
         _virtualLookTarget.copy(_currentLookTarget);
       }
+    }
+
+    // Start first-ever solo flight right at Sunrise on launch so slow loads
+    // or waiting on Enter VR never burn through sunrise before flight begins
+    if (state.firstFlightActive && !state.firstFlightStarted) {
+      state.firstFlightStarted = true;
+      state.firstFlightElapsed = 0;
     }
 
     // Unpause the game and clear the clock delta

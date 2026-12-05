@@ -12,6 +12,7 @@ import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
 import {playThunder} from './sfx-events.js';
 import {thunderHaptic} from './haptics.js';
 import {lightningBrightness, lightningTimeline} from './lightning-logic.js';
+import {firstFlightWeatherWeight} from './time-of-day-logic.js';
 
 export let lightningLight;
 // The flash in progress: its timeline (lightning-logic.js), age in seconds,
@@ -708,8 +709,11 @@ export function updateWeather(delta) {
       state.worldClockNow || performance.now(),
       simplex
     );
-    targetSnowOpacity = weather.snow;
-    targetRainOpacity = weather.rain;
+    const ffWeight = state.firstFlightActive
+      ? firstFlightWeatherWeight(state.firstFlightElapsed)
+      : 0;
+    targetSnowOpacity = weather.snow * (1 - ffWeight);
+    targetRainOpacity = weather.rain * (1 - ffWeight);
 
     // Expose debug data
     state._weatherDebug = {
