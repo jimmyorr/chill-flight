@@ -104,3 +104,49 @@ export function firstFlightWeatherWeight(elapsedSeconds) {
   if (t >= 1) return 0;
   return 1 - t * t * (3 - 2 * t);
 }
+
+// --- SMOOTH HORIZON WARMING ---
+// Warms a cool horizon color (hslA: daytime or twilight blue) toward a sunset
+// target (hslB: coral/orange/gold) through a neutral mist crossover at
+// HORIZON_HAZE_AT. Both sides meet at exact 0 saturation with zero slope
+// (C1 continuous) so twilight transitions (such as 18:36->18:37 and
+// 05:21->05:22) never snap across the color wheel like a switch.
+export const HORIZON_HAZE_AT = 0.16;
+const HORIZON_HAZE_LIFT = 0.025;
+const HORIZON_GOLD_DEGREES = 12;
+
+export function warmHorizonHSL(
+  hslA,
+  hslB,
+  t,
+  hueShift = 0,
+  out = {h: 0, s: 0, l: 0}
+) {
+  const ct = Math.max(0, Math.min(1, t));
+  let l = hslA.l + (hslB.l - hslA.l) * ct;
+  if (ct < 2 * HORIZON_HAZE_AT) {
+    const s = Math.sin((Math.PI * ct) / (2 * HORIZON_HAZE_AT));
+    l += HORIZON_HAZE_LIFT * s * s;
+  }
+  const clampedL = Math.min(0.92, l);
+  if (ct < HORIZON_HAZE_AT) {
+    const u = ct / HORIZON_HAZE_AT;
+    const cool = (1 - u) * (1 - u);
+    out.h = hslA.h;
+    out.s = hslA.s * cool;
+    out.l = clampedL;
+    return out;
+  }
+  const v = (ct - HORIZON_HAZE_AT) / (1 - HORIZON_HAZE_AT);
+  let h = hslB.h + ((1 - v) * HORIZON_GOLD_DEGREES + hueShift) / 360;
+  // Warm sunset horizons (red-orange-gold) deepen toward crimson, never wrapping into magenta
+  if (hslB.h <= 0.18 && h < 0.014) {
+    h = 0.014;
+  }
+  const omv = 1 - v;
+  const warmSat = (v * v) / (v * v + 0.18 * omv * omv);
+  out.h = (h + 1) % 1;
+  out.s = hslB.s * warmSat;
+  out.l = clampedL;
+  return out;
+}

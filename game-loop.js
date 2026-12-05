@@ -211,6 +211,7 @@ import {
   firstFlightSecondsInCycle,
   firstFlightWeatherWeight,
   sweepTimeOfDay,
+  warmHorizonHSL,
 } from './time-of-day-logic.js';
 
 let scriptedStartYaw = 0;
@@ -2441,37 +2442,13 @@ function lerpKeepSaturation(c, target, t) {
   return c.setHSL(_hslA.h, s, _hslA.l);
 }
 // Warms the horizon color c (the day's blue) toward the sunset color target.
-// A blend that keeps saturation (above) swings the hue from blue through
-// indigo, magenta and red in a few game minutes, since blue and orange sit on
-// opposite sides of the color wheel. Instead the blue eases quickly through a
-// light mist and warms into luminous honey-gold, then deepens to the target's
-// sunset orange/coral. hueShift (degrees) deepens the warm side toward rich
-// vermilion-crimson after sunset without wrapping across red into magenta.
-const HORIZON_HAZE_AT = 0.1; // quick blue-to-warm crossover (keeps golden hour luminous)
-const HORIZON_HAZE_LIFT = 0.035; // gentle horizon glow without clipping or grey washout
-const HORIZON_GOLD_DEGREES = 12; // how golden the warm color starts
+// Uses warmHorizonHSL (time-of-day-logic.js) so cool-to-warm crossover passes
+// smoothly through neutral mist at exact 0 saturation with zero slope.
 function warmHorizon(c, target, t, hueShift) {
   c.getHSL(_hslA);
   target.getHSL(_hslB);
-  let l = _hslA.l + (_hslB.l - _hslA.l) * t;
-  if (t < 2 * HORIZON_HAZE_AT) {
-    l += HORIZON_HAZE_LIFT * Math.sin((Math.PI * t) / (2 * HORIZON_HAZE_AT));
-  }
-  if (t < HORIZON_HAZE_AT) {
-    const s = _hslA.s * (1 - 0.75 * (t / HORIZON_HAZE_AT));
-    return c.setHSL(_hslA.h, s, Math.min(0.92, l));
-  }
-  const v = (t - HORIZON_HAZE_AT) / (1 - HORIZON_HAZE_AT);
-  let h = _hslB.h + ((1 - v) * HORIZON_GOLD_DEGREES + hueShift) / 360;
-  // Warm sunset horizons (red-orange-gold) deepen toward crimson, never wrapping into magenta
-  if (_hslB.h <= 0.18 && h < 0.014) {
-    h = 0.014;
-  }
-  return c.setHSL(
-    (h + 1) % 1,
-    _hslB.s * (0.2 + 0.8 * Math.pow(v, 0.45)),
-    Math.min(0.92, l)
-  );
+  warmHorizonHSL(_hslA, _hslB, t, hueShift, _hslA);
+  return c.setHSL(_hslA.h, _hslA.s, _hslA.l);
 }
 // How warm the 360-degree base sky is: peaks with the sun on the horizon,
 // eases in gently from ~16 degrees above (so golden hour stays crisp blue

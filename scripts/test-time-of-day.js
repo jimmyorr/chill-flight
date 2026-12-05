@@ -6,6 +6,7 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {
   FIRST_FLIGHT,
   HELD_TIMES,
+  HORIZON_HAZE_AT,
   TIME_CHOICES,
   firstFlightSecondsInCycle,
   firstFlightWeatherWeight,
@@ -13,6 +14,7 @@ import {
   pickedTimeChoice,
   shouldUseFirstFlightAtmosphere,
   sweepTimeOfDay,
+  warmHorizonHSL,
 } from '../time-of-day-logic.js';
 
 console.log('Checking time of day picker...');
@@ -124,5 +126,80 @@ assert.strictEqual(
   0
 );
 assert.strictEqual(firstFlightWeatherWeight(999), 0);
+
+// warmHorizonHSL stays C1-continuous across HORIZON_HAZE_AT (no lightswitch
+// jump at dusk 18:36->18:37, pre-dawn 05:21->05:22, or golden hour)
+{
+  const hslToRgb = ({h, s, l}) => {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+    const m = l - c / 2;
+    const seg = Math.floor(h * 6) % 6;
+    const [r, g, b] = [
+      [c, x, 0],
+      [x, c, 0],
+      [0, c, x],
+      [0, x, c],
+      [x, 0, c],
+      [c, 0, x],
+    ][seg];
+    return [r + m, g + m, b + m];
+  };
+  const coolDusk = {h: 0.62, s: 0.6, l: 0.25};
+  const coolDay = {h: 0.58, s: 0.85, l: 0.62};
+  const warmCoral = {h: 0.06, s: 0.9, l: 0.62};
+  for (const [label, a, shift] of [
+    ['dusk', coolDusk, -18],
+    ['golden', coolDay, 0],
+  ]) {
+    // Both sides of HORIZON_HAZE_AT converge to exact 0 saturation
+    const justBelow = warmHorizonHSL(
+      a,
+      warmCoral,
+      HORIZON_HAZE_AT - 1e-4,
+      shift
+    );
+    const justAbove = warmHorizonHSL(
+      a,
+      warmCoral,
+      HORIZON_HAZE_AT + 1e-4,
+      shift
+    );
+    assert.ok(justBelow.s < 1e-4, `${label} cool side hits 0 sat at crossover`);
+    assert.ok(
+      justAbove.s < 1e-4,
+      `${label} warm side starts at 0 sat at crossover`
+    );
+    const rgbB = hslToRgb(justBelow);
+    const rgbA = hslToRgb(justAbove);
+    const crossJump = Math.hypot(
+      rgbA[0] - rgbB[0],
+      rgbA[1] - rgbB[1],
+      rgbA[2] - rgbB[2]
+    );
+    assert.ok(
+      crossJump < 0.002,
+      `${label} crossover jump ${crossJump.toFixed(5)} must be negligible`
+    );
+
+    // Bounded max RGB change per 0.005 step across the full [0, 1] curve
+    let prev = null;
+    let maxStep = 0;
+    for (let i = 0; i <= 200; i++) {
+      const rgb = hslToRgb(warmHorizonHSL(a, warmCoral, i / 200, shift));
+      if (prev) {
+        maxStep = Math.max(
+          maxStep,
+          Math.hypot(rgb[0] - prev[0], rgb[1] - prev[1], rgb[2] - prev[2])
+        );
+      }
+      prev = rgb;
+    }
+    assert.ok(
+      maxStep < 0.04,
+      `${label} max 0.005-step RGB delta ${maxStep.toFixed(4)} must stay smooth`
+    );
+  }
+}
 
 console.log('✅ Time of day picker');
