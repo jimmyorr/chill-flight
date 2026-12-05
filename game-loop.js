@@ -208,6 +208,7 @@ import {trackFrameGap} from './analytics.js';
 import {
   FIRST_FLIGHT,
   HELD_TIMES,
+  SWEEP_CLOUD_BOOST,
   firstFlightSecondsInCycle,
   firstFlightWeatherWeight,
   sweepTimeOfDay,
@@ -1008,6 +1009,7 @@ function updateDayNightCycle(delta) {
   state.timeOfDay = state.currentWarpedProgress * Math.PI * 2;
 
   if (state.manualTimeOfDay !== undefined) {
+    state.timeSweepSpeed = 0;
     if (state.daySpeedMultiplier !== 0) {
       state.manualTimeOfDay +=
         (delta * state.daySpeedMultiplier) / (CYCLE_DURATION_MS / 1000);
@@ -1024,14 +1026,23 @@ function updateDayNightCycle(delta) {
       state.heldTimeOfDay !== null
         ? HELD_TIMES[state.heldTimeOfDay]
         : state.currentWarpedProgress;
-    const sweep = sweepTimeOfDay(state.shownTimeOfDay, target, delta);
+    const sweep = sweepTimeOfDay(
+      state.shownTimeOfDay,
+      target,
+      delta,
+      state.timeSweepSpeed
+    );
+    state.timeSweepSpeed = sweep.speed;
     state.shownTimeOfDay =
       sweep.done && state.heldTimeOfDay === null ? null : sweep.tod;
     state.timeOfDay = sweep.tod * Math.PI * 2;
     state.currentWarpedProgress = sweep.tod;
+  } else {
+    state.timeSweepSpeed = 0;
   }
   if (state.photoTimeOfDay !== null) {
     // Photo mode's time slider lights the shot; leaving photo mode lets go
+    state.timeSweepSpeed = 0;
     state.timeOfDay = state.photoTimeOfDay * Math.PI * 2;
     state.currentWarpedProgress = state.photoTimeOfDay;
   }
@@ -2813,7 +2824,18 @@ function updateEnvironmentLighting(delta, now) {
   if (state.snapEnvironment) {
     scene.fog.color.copy(_finalFogColor);
   } else {
-    scene.fog.color.lerp(_finalFogColor, 1 - Math.pow(1 - 0.05, delta * 60));
+    const fogCatchUp =
+      state.timeSweepSpeed > 0.005
+        ? THREE.MathUtils.lerp(
+            0.05,
+            0.28,
+            Math.min(1, state.timeSweepSpeed / 0.15)
+          )
+        : 0.05;
+    scene.fog.color.lerp(
+      _finalFogColor,
+      1 - Math.pow(1 - fogCatchUp, delta * 60)
+    );
   }
 
   // Fog density follows the conditions: clear skies, morning fog, clouds,
@@ -2934,12 +2956,17 @@ function updateEnvironmentLighting(delta, now) {
 
   const cloudSpeed =
     typeof manualCloudSpeed === 'number' ? manualCloudSpeed : 1.0;
+  const sweepCloudBoost =
+    ChillFlightLogic.START_CLOUD_TIME === null
+      ? (state.timeSweepSpeed || 0) * SWEEP_CLOUD_BOOST
+      : 0;
   state.cloudTime =
     (state.cloudTime ?? now * 0.001) +
     delta *
-      (typeof state.daySpeedMultiplier !== 'undefined'
+      ((typeof state.daySpeedMultiplier !== 'undefined'
         ? state.daySpeedMultiplier
-        : 1) *
+        : 1) +
+        sweepCloudBoost) *
       cloudSpeed;
   skyUniforms.uTime.value = state.cloudTime;
   updateCloudMood(delta, overcast);

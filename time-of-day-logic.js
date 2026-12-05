@@ -16,30 +16,59 @@ export const HELD_TIMES = {
   night: 0.96, // 23:02, stars and moon, windows still lit
 };
 
-// A new pick sweeps the sun there forward in time (never backward), like a
-// time-lapse, rather than snapping: about 3 s for any distance.
-const SWEEP_RATE = 1.6; // per second, of the distance left
-const SWEEP_MIN_SPEED = 0.03; // of a day per second, so it lands
+// A new pick sweeps the sun forward like a cinematic time-lapse (never
+// backward): smooth acceleration from standstill, a capped cruise speed so
+// sunrises, sunsets and starry nights remain readable instead of strobing past
+// in two frames, and an unhurried ease-out landing (~2.3-3.0 s for 4-7 h,
+// scaling smoothly to ~5.3-5.6 s for an 18-20 h wrap).
+export const SWEEP_MAX_SPEED = 0.2; // day/s (~4.8 in-game hours/s peak)
+const SWEEP_ACCEL = 0.16; // day/s^2 (~1.25 s ease-in to full cruise)
+const SWEEP_DECEL = 0.1; // day/s^2 (~2.0 s ease-out settle)
+const SWEEP_MIN_SPEED = 0.012; // day/s (clean landing, still >3x live clock)
 const SETTLED = 0.0005;
+// Extra cloud-drift multiplier per unit of sweep speed (at peak 0.20 day/s,
+// clouds glide ~4.6x normal speed in lockstep with the sweeping sun)
+export const SWEEP_CLOUD_BOOST = 18;
 
 // How far forward (0..1) from time a to time b, round the day
 export function forwardGap(a, b) {
   return (((b - a) % 1) + 1) % 1;
 }
 
-// Moves the shown time of day toward target, forward only. Returns the new
-// shown time and whether it has arrived.
-export function sweepTimeOfDay(shown, target, delta) {
+// Moves the shown time of day forward toward target with smooth ease-in,
+// capped cruise speed, and ease-out braking. Pass the previous frame's
+// `speed` (default 0) so mid-sweep retargeting stays velocity-continuous.
+export function sweepTimeOfDay(shown, target, delta, speed = 0) {
   const gap = forwardGap(shown, target);
   // A pick just behind (a moment ago, e.g. Live catching its own clock) is
   // reached by standing still, not by going round the whole day
-  if (gap < SETTLED || gap > 1 - SETTLED) return {tod: target, done: true};
-  const step = Math.max(
-    gap * (1 - Math.exp(-SWEEP_RATE * delta)),
-    SWEEP_MIN_SPEED * delta
+  if (gap < SETTLED || gap > 1 - SETTLED) {
+    return {tod: target, speed: 0, done: true};
+  }
+  const dt = Math.max(0, Math.min(0.1, delta));
+  if (dt === 0) return {tod: shown, speed: Math.max(0, speed), done: false};
+  const v0 = Math.max(0, speed);
+  // Braking envelope: sqrt(2 * decel * gap) lands smoothly at 0 right on target
+  const brakeSpeed = Math.max(
+    SWEEP_MIN_SPEED,
+    Math.sqrt(2 * SWEEP_DECEL * gap)
   );
-  if (step >= gap) return {tod: target, done: true};
-  return {tod: (shown + step) % 1, done: false};
+  const desired = Math.min(SWEEP_MAX_SPEED, brakeSpeed);
+  let nextSpeed;
+  if (desired >= v0) {
+    nextSpeed = Math.min(desired, v0 + SWEEP_ACCEL * dt);
+  } else {
+    // If retargeted close in while already cruising, brake smoothly over the
+    // exact remaining distance instead of clamping speed abruptly
+    const neededDecel = Math.max(
+      SWEEP_DECEL * 1.5,
+      (v0 * v0) / Math.max(2 * gap, 1e-4)
+    );
+    nextSpeed = Math.max(desired, v0 - neededDecel * dt);
+  }
+  const step = 0.5 * (v0 + nextSpeed) * dt;
+  if (step >= gap) return {tod: target, speed: 0, done: true};
+  return {tod: (shown + step) % 1, speed: nextSpeed, done: false};
 }
 
 // Which choice the row shows as picked: null (none) when the debug panel or

@@ -7,6 +7,7 @@ import {
   FIRST_FLIGHT,
   HELD_TIMES,
   HORIZON_HAZE_AT,
+  SWEEP_MAX_SPEED,
   TIME_CHOICES,
   firstFlightSecondsInCycle,
   firstFlightWeatherWeight,
@@ -28,31 +29,77 @@ for (const c of TIME_CHOICES) {
 assert.ok(Math.abs(forwardGap(0.9, 0.1) - 0.2) < 1e-9);
 assert.ok(Math.abs(forwardGap(0.1, 0.9) - 0.8) < 1e-9);
 
-// Sweeps forward only (noon to dawn goes through the night) and lands
-function sweep(from, to, maxSeconds) {
+// Sweeps forward only (noon to dawn goes through the night) with smooth
+// ease-in, capped cruise speed, and silky ease-out landing
+function sweep(from, to, maxSeconds, fps = 60, initialSpeed = 0) {
   let tod = from;
+  let speed = initialSpeed;
+  let peakSpeed = initialSpeed;
   let passedMidnight = false;
-  for (let s = 0; s < maxSeconds; s += 1 / 60) {
+  let progressAtHalfSec = 0;
+  const totalGap = forwardGap(from, to);
+  const dt = 1 / fps;
+  for (let s = 0; s < maxSeconds; s += dt) {
     const prev = tod;
-    const r = sweepTimeOfDay(tod, to, 1 / 60);
+    const r = sweepTimeOfDay(tod, to, dt, speed);
     if (r.tod < prev) passedMidnight = true;
     else assert.ok(r.tod >= prev, 'never backward');
     tod = r.tod;
-    if (r.done) return {tod, seconds: s, passedMidnight};
+    speed = r.speed;
+    if (speed > peakSpeed) peakSpeed = speed;
+    if (Math.abs(s + dt - 0.5) < dt / 2 && totalGap > 0) {
+      progressAtHalfSec = 1 - forwardGap(tod, to) / totalGap;
+    }
+    if (r.done) {
+      return {
+        tod,
+        seconds: s + dt,
+        passedMidnight,
+        peakSpeed,
+        progressAtHalfSec,
+      };
+    }
   }
   throw new Error(`no landing from ${from} to ${to}`);
 }
 const toDawn = sweep(0.5, HELD_TIMES.dawn, 10);
 assert.strictEqual(toDawn.tod, HELD_TIMES.dawn);
 assert.ok(toDawn.passedMidnight, 'noon to dawn runs on through the night');
-assert.ok(toDawn.seconds < 6, `whole-day sweep took ${toDawn.seconds}s`);
+assert.ok(
+  toDawn.seconds >= 4.5 && toDawn.seconds <= 6.2,
+  `18.3h sweep should be cinematic 4.5-6.2s, got ${toDawn.seconds.toFixed(2)}s`
+);
+assert.ok(
+  toDawn.peakSpeed <= SWEEP_MAX_SPEED + 1e-6,
+  `peak speed ${toDawn.peakSpeed} must stay capped at ${SWEEP_MAX_SPEED}`
+);
+assert.ok(
+  toDawn.progressAtHalfSec < 0.15,
+  `ease-in should keep first 0.5s gentle (<15%), got ${(toDawn.progressAtHalfSec * 100).toFixed(1)}%`
+);
+const dawnToDay = sweep(HELD_TIMES.dawn, HELD_TIMES.day, 10);
+assert.ok(
+  dawnToDay.seconds >= 1.9 && dawnToDay.seconds <= 3.0,
+  `4.5h hop should take ~2.0-3.0s, got ${dawnToDay.seconds.toFixed(2)}s`
+);
 const toSunset = sweep(0.5, HELD_TIMES.sunset, 10);
-assert.ok(toSunset.seconds < 6);
+assert.ok(toSunset.seconds >= 2.2 && toSunset.seconds <= 3.5);
+// Framerate independence: 20 fps lands within 0.15 s of 60 fps
+const toDawn20 = sweep(0.5, HELD_TIMES.dawn, 10, 20);
+assert.ok(
+  Math.abs(toDawn20.seconds - toDawn.seconds) < 0.15,
+  `20fps (${toDawn20.seconds.toFixed(2)}s) vs 60fps (${toDawn.seconds.toFixed(2)}s)`
+);
+// Mid-sweep retargeting close ahead brakes smoothly without overshooting
+const retargeted = sweep(0.4, 0.45, 5, 60, SWEEP_MAX_SPEED);
+assert.strictEqual(retargeted.tod, 0.45);
+assert.ok(!retargeted.passedMidnight, 'close retarget must not overshoot');
+assert.ok(retargeted.seconds > 0.3 && retargeted.seconds < 2.0);
 
 // A target a moment behind (Live's clock just ahead of a held time that
 // has crept past it) is reached at once, not by going round the day
 const r = sweepTimeOfDay(0.5002, 0.5, 1 / 60);
-assert.ok(r.done && r.tod === 0.5);
+assert.ok(r.done && r.tod === 0.5 && r.speed === 0);
 
 // Which choice the row shows
 assert.strictEqual(pickedTimeChoice(null, undefined), 'live');

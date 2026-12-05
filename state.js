@@ -302,6 +302,7 @@ export const state = {
   // (null once back on the live clock)
   heldTimeOfDay: null,
   shownTimeOfDay: null,
+  timeSweepSpeed: 0,
   // Photo mode's time slider (photo-mode.js): the sun's time while it's
   // been moved, over everything else; null otherwise
   photoTimeOfDay: null,
