@@ -6749,6 +6749,9 @@ body.ui-hidden #fight-touch-controls {
   #fight-touch-controls {
     display: flex;
   }
+}
+
+@media (pointer: coarse), (max-width: 520px) {
   .fight-key-hint {
     display: none;
   }

@@ -817,6 +817,13 @@ node scripts/sky-sheet.js out.jpg "Golden|tod=0.71" "Afterglow|tod=0.77" --stats
 Renders a labeled contact sheet of sky, cloud and sunset states in one tab (composited on an HTML canvas, with no `ffmpeg` needed): `arc` (default, 6 sun elevations from golden hour through Belt of Venus and ember afterglow to moonlit night across 3 compass bearings), `moods` (all 5 cloud moods, storm overcast, under-base mist and 3D above-deck domes), `palettes` (all 8 curated horizon pairings across coastal cerulean, twilight azure and deep dusk indigo zeniths), `styles` (`lowpoly` vs. `anime`), `climb` (sunrise valley mist, water cloud reflections, snow-storm dusk, in-cloud whiteout veil, wing-level 3D dome skimming and anime dome haze), or custom `Label|query` tiles. `--stats` computes and badges sky-only highlight clipping (`clip%`), mean saturation (`sat%`), mid-tone muddiness (`mud%`) and luminance span, masking the hot solar core. `--refs=<dir>` appends a strip of local reference photos (from `<dir>/<preset>/` or `<dir>/`; `refs/` is gitignored) directly beneath the rendered tiles for side-by-side visual critique. `TILE=640x360`, `COLS`, `SCALE=1` and `SETTLE_MS=120` adjust layout and resolution.
 
 ```bash
+npm run sim:fight [-- --planes=biplane,jet --seeds=4]
+npm run hud:sheet -- out.jpg [fight|tag|pursuit|race] [--plane=biplane]
+```
+
+Audits multiplayer balance and responsive HUD layouts (used by the `gameplay-critic` skill). `sim:fight` runs deterministic 2-minute headless Fight Flight dogfights (1 scripted player + 3 bots) and reports kills, deaths, bot-vs-bot activity, incoming missiles per minute, 3-on-1 focus-fire %, and combat density against balance thresholds. `hud:sheet` opens the chosen multiplayer mode in one headless Chrome tab, checks DOM overlap and viewport clipping across Desktop (`1280x720`), iPhone portrait dark and light (`390x844`), and iPad landscape (`1024x768`), and writes a labeled 2x2 JPEG contact sheet.
+
+```bash
 npm run bench [-- label]
 ```
 

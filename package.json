@@ -79,6 +79,8 @@
     "audit:models": "node scripts/audit-models.js",
     "perf:track": "node scripts/perf-track.js",
     "sky:sheet": "node scripts/sky-sheet.js",
+    "hud:sheet": "node scripts/hud-sheet.js",
+    "sim:fight": "node scripts/sim-fight.js",
     "promo": "npm run promo:stills && npm run promo:artwork && npm run promo:video -- iphone-preview && npm run promo:video -- ipad-preview && npm run promo:video -- trailer",
     "promo:stills": "node scripts/promo.js stills",
     "promo:video": "node scripts/promo.js video",
