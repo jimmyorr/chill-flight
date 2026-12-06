@@ -271,9 +271,11 @@ function getOrCreateBotAI(id) {
   if (!ai) {
     ai = {
       weapons: newWeaponState(),
-      burstTimer: 0.4 + Math.random() * 0.6,
+      burstTimer: 0.9 + Math.random() * 1.1,
       burstOn: false,
-      missileCd: 6 + Math.random() * 6,
+      missileCd: 10 + Math.random() * 10,
+      lockTargetId: null,
+      lockTime: 0,
       flareChecked: new Set(),
     };
     botAI.set(id, ai);
@@ -341,6 +343,7 @@ function spawnTracer({
   ownerId,
   ownerTeam,
   isLocalAuth,
+  damage = FIGHT.MG_DAMAGE,
   x,
   y,
   z,
@@ -362,6 +365,7 @@ function spawnTracer({
   slot.ownerId = ownerId;
   slot.ownerTeam = ownerTeam;
   slot.isLocalAuth = isLocalAuth;
+  slot.damage = damage;
   slot.x = x;
   slot.y = y;
   slot.z = z;
@@ -380,6 +384,7 @@ function spawnMissile({
   ownerId,
   ownerTeam,
   isLocalAuth,
+  damage = FIGHT.MISSILE_DAMAGE,
   targetId,
   x,
   y,
@@ -402,6 +407,7 @@ function spawnMissile({
   slot.ownerId = ownerId;
   slot.ownerTeam = ownerTeam;
   slot.isLocalAuth = isLocalAuth;
+  slot.damage = damage;
   slot.targetId = targetId;
   slot.decoyPos = null;
   slot.x = x;
@@ -1005,13 +1011,13 @@ export function updateFight(delta) {
         }
       }
 
-      // Burst cadence so bots fire readable bursts instead of endless streams
+      // Burst cadence so bots fire short readable bursts with generous pauses
       ai.burstTimer -= dt;
       if (ai.burstTimer <= 0) {
         ai.burstOn = !ai.burstOn;
         ai.burstTimer = ai.burstOn
-          ? 0.55 + Math.random() * 0.55
-          : 0.75 + Math.random() * 0.9;
+          ? 0.35 + Math.random() * 0.3
+          : 1.2 + Math.random() * 0.85;
       }
       const botWantFire = Boolean(aimTarget && ai.burstOn);
       const bMg = stepMachineGun(ai.weapons, botWantFire, dt);
@@ -1027,8 +1033,9 @@ export function updateFight(delta) {
           y: aimTarget.vy || 0,
           z: aimTarget.vz || 0,
         });
-        // Intentional slight scatter so dogfights feel lively and fair
-        const spread = 0.048;
+        // Wide arcade scatter so enemy tracers streak past dramatically without
+        // laser-beaming the player
+        const spread = FIGHT.BOT_MG_SPREAD;
         let dx = lead.x - tg.x;
         let dy = lead.y - tg.y;
         let dz = lead.z - tg.z;
@@ -1041,6 +1048,7 @@ export function updateFight(delta) {
           ownerId: tg.id,
           ownerTeam: tg.team,
           isLocalAuth: true,
+          damage: FIGHT.BOT_MG_DAMAGE,
           x: tg.x + tg.fx * 7,
           y: tg.y + tg.fy * 7,
           z: tg.z + tg.fz * 7,
@@ -1056,42 +1064,62 @@ export function updateFight(delta) {
         if (camD < 650) playGunShot(true);
       }
 
-      // Occasional bot missile launch when lined up
-      if (aimTarget && ai.missileCd <= 0 && aimDist > 260 && aimDist < 1650) {
-        ai.missileCd = FIGHT.BOT_MISSILE_COOLDOWN + Math.random() * 5;
-        const mSpd = Math.max(
-          FIGHT.MISSILE_SPEED,
-          tg.speed + FIGHT.MISSILE_SPEED_BOOST
+      // Bots must hold a target in their nose cone for BOT_MISSILE_LOCK_TIME
+      // before firing, and never pile a second missile onto a target that
+      // already has one incoming
+      if (aimTarget && ai.missileCd <= 0 && aimDist > 320 && aimDist < 1450) {
+        if (ai.lockTargetId !== aimTarget.id) {
+          ai.lockTargetId = aimTarget.id;
+          ai.lockTime = 0;
+        }
+        ai.lockTime += dt;
+        const targetAlreadyHunted = missilePool.some(
+          (m) => m.active && !m.decoyPos && m.targetId === aimTarget.id
         );
-        spawnMissile({
-          ownerId: tg.id,
-          ownerTeam: tg.team,
-          isLocalAuth: true,
-          targetId: aimTarget.id,
-          x: tg.x + tg.fx * 8,
-          y: tg.y + tg.fy * 8 - 1.5,
-          z: tg.z + tg.fz * 8,
-          dx: tg.fx,
-          dy: tg.fy,
-          dz: tg.fz,
-          speed: mSpd,
-        });
-        sendCombatMessage({
-          t: 'msl',
-          from: tg.id,
-          to: aimTarget.id,
-          p: [Math.round(tg.x), Math.round(tg.y), Math.round(tg.z)],
-          d: [
-            Math.round(tg.fx * 1000) / 1000,
-            Math.round(tg.fy * 1000) / 1000,
-            Math.round(tg.fz * 1000) / 1000,
-          ],
-          v: Math.round(mSpd),
-        });
-        const camD = getCameraWorldPosition().distanceTo(
-          _tmp.set(tg.x, tg.y, tg.z)
-        );
-        if (camD < 1400) playMissileLaunch(true);
+        if (
+          ai.lockTime >= FIGHT.BOT_MISSILE_LOCK_TIME &&
+          !targetAlreadyHunted
+        ) {
+          ai.lockTime = 0;
+          ai.missileCd = FIGHT.BOT_MISSILE_COOLDOWN + Math.random() * 8;
+          const mSpd = Math.max(
+            FIGHT.MISSILE_SPEED,
+            tg.speed + FIGHT.MISSILE_SPEED_BOOST
+          );
+          spawnMissile({
+            ownerId: tg.id,
+            ownerTeam: tg.team,
+            isLocalAuth: true,
+            damage: FIGHT.BOT_MISSILE_DAMAGE,
+            targetId: aimTarget.id,
+            x: tg.x + tg.fx * 8,
+            y: tg.y + tg.fy * 8 - 1.5,
+            z: tg.z + tg.fz * 8,
+            dx: tg.fx,
+            dy: tg.fy,
+            dz: tg.fz,
+            speed: mSpd,
+          });
+          sendCombatMessage({
+            t: 'msl',
+            from: tg.id,
+            to: aimTarget.id,
+            p: [Math.round(tg.x), Math.round(tg.y), Math.round(tg.z)],
+            d: [
+              Math.round(tg.fx * 1000) / 1000,
+              Math.round(tg.fy * 1000) / 1000,
+              Math.round(tg.fz * 1000) / 1000,
+            ],
+            v: Math.round(mSpd),
+          });
+          const camD = getCameraWorldPosition().distanceTo(
+            _tmp.set(tg.x, tg.y, tg.z)
+          );
+          if (camD < 1400) playMissileLaunch(true);
+        }
+      } else {
+        ai.lockTime = Math.max(0, ai.lockTime - dt * 1.5);
+        if (ai.lockTime <= 0) ai.lockTargetId = null;
       }
     } else if (tg.firing) {
       // Remote player's visual tracer stream driven by FLAGS.firing bit
@@ -1165,18 +1193,12 @@ export function updateFight(delta) {
           tg.z
         ) <= hitR2
       ) {
+        const dmg = b.damage ?? FIGHT.MG_DAMAGE;
         if (tg.isLocalPlayer) {
-          applyLocalDamage(FIGHT.MG_DAMAGE, b.ownerId, 'mg', nowSec);
+          applyLocalDamage(dmg, b.ownerId, 'mg', nowSec);
           spawnHitEffects(b.x, b.y, b.z, false);
         } else {
-          registerHitOnTarget(
-            tg,
-            FIGHT.MG_DAMAGE,
-            b.ownerId,
-            'mg',
-            session,
-            nowSec
-          );
+          registerHitOnTarget(tg, dmg, b.ownerId, 'mg', session, nowSec);
         }
         hit = true;
         break;
@@ -1228,13 +1250,14 @@ export function updateFight(delta) {
 
     if (status === 'hit') {
       if (m.isLocalAuth && targetObj) {
+        const dmg = m.damage ?? FIGHT.MISSILE_DAMAGE;
         if (targetObj.isLocalPlayer) {
-          applyLocalDamage(FIGHT.MISSILE_DAMAGE, m.ownerId, 'msl', nowSec);
+          applyLocalDamage(dmg, m.ownerId, 'msl', nowSec);
           spawnHitEffects(m.x, m.y, m.z, true);
         } else {
           registerHitOnTarget(
             targetObj,
-            FIGHT.MISSILE_DAMAGE,
+            dmg,
             m.ownerId,
             'msl',
             session,
@@ -1364,7 +1387,7 @@ export function updateFight(delta) {
         lockBoxEl.style.transform = `translate(${sp.sx.toFixed(1)}px, ${sp.sy.toFixed(1)}px)`;
         lockBoxEl.classList.toggle('locked', myLock.locked);
         if (lockRingEl) {
-          const scale = 1.65 - myLock.progress * 0.65;
+          const scale = 1.45 - myLock.progress * 0.45;
           const rot = (1 - myLock.progress) * 45;
           lockRingEl.style.transform = `scale(${scale.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
         }

@@ -6512,10 +6512,10 @@ body.ui-hidden #fight-touch-controls {
   position: fixed;
   top: 0;
   left: 0;
-  width: 44px;
-  height: 44px;
-  margin-left: -22px;
-  margin-top: -22px;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  margin-top: -18px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6612,6 +6612,8 @@ body.ui-hidden #fight-touch-controls {
   bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 60px);
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -6651,7 +6653,7 @@ body.ui-hidden #fight-touch-controls {
   width: 100%;
   height: 6px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.35);
+  background: rgba(128, 138, 155, 0.32);
   overflow: hidden;
 }
 
@@ -6702,6 +6704,7 @@ body.ui-hidden #fight-touch-controls {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.6px;
+  white-space: nowrap;
 }
 
 .fight-pill.ready {
@@ -6733,7 +6736,7 @@ body.ui-hidden #fight-touch-controls {
 #fight-touch-controls {
   position: fixed;
   right: max(14px, env(safe-area-inset-right, 0px) + 10px);
-  bottom: max(92px, env(safe-area-inset-bottom, 0px) + 86px);
+  bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 126px);
   z-index: 165;
   display: none;
   flex-direction: column;
@@ -6754,7 +6757,11 @@ body.ui-hidden #fight-touch-controls {
     padding: 6px 10px;
   }
   .fight-gauge {
-    min-width: 68px;
+    min-width: 64px;
+  }
+  .fight-pill {
+    padding: 4px 7px;
+    font-size: 10px;
   }
 }
 

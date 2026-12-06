@@ -977,9 +977,9 @@ function shove(bot, dt, ctx) {
 // overshooting too close (so it loops back around for another pass), pulls a
 // sharp evasive break when a missile is incoming, and curves back toward the
 // combat center if the dogfight drifts far away.
-const FIGHT_TURN = 0.78;
-const FIGHT_EVADE_TURN = 1.15;
-const FIGHT_BREAK_DIST = 210;
+const FIGHT_TURN = 0.58;
+const FIGHT_EVADE_TURN = 0.92;
+const FIGHT_BREAK_DIST = 300;
 const FIGHT_REJOIN_CENTER = 2800;
 
 function stepFighter(bot, dt, ctx) {
@@ -995,7 +995,7 @@ function stepFighter(bot, dt, ctx) {
       bot.heading + (bot.evadeDir || 1) * Math.PI * 0.55
     );
     steer(bot, ctx, dt, breakHeading, FIGHT_EVADE_TURN);
-    move(bot, dt, ctx, bot.y + 45, ctx.topSpeed * 0.96, CHASE_CLEARANCE);
+    move(bot, dt, ctx, bot.y + 45, ctx.topSpeed * 0.88, CHASE_CLEARANCE);
     return;
   }
 
@@ -1013,19 +1013,23 @@ function stepFighter(bot, dt, ctx) {
       dt,
       ctx,
       fight.center.y + 40,
-      ctx.topSpeed * 0.95,
+      ctx.topSpeed * 0.88,
       WING_CLEARANCE
     );
     return;
   }
 
-  // Pick a target, holding briefly to avoid oscillation
+  // Pick a target evenly across humans and other bots so bots fight each other
+  // too instead of dogpiling the player 3-on-1
   let target = targets.find((t) => t.id === bot.chaseId) || null;
   bot.chaseFor = (bot.chaseFor || 0) + dt;
-  if (!target || bot.chaseFor > 14) {
+  if (!target || bot.chaseFor > 11) {
     let bestScore = Infinity;
-    for (const t of targets) {
-      const d = distance2d(bot, t) * (t.bot ? 1.35 : 1);
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      // Slight per-slot affinity spreads bots onto different targets
+      const spreadBias = (i + bot.slot) % targets.length === 0 ? 0.78 : 1;
+      const d = distance2d(bot, t) * spreadBias;
       if (d < bestScore) {
         bestScore = d;
         target = t;
@@ -1042,29 +1046,29 @@ function stepFighter(bot, dt, ctx) {
     const ax = c.x + Math.cos(angle) * ORBIT_RADIUS;
     const az = c.z + Math.sin(angle) * ORBIT_RADIUS;
     steer(bot, ctx, dt, headingToward(bot.x, bot.z, ax, az), WING_TURN);
-    move(bot, dt, ctx, c.y + 60, ctx.topSpeed * 0.8, WING_CLEARANCE);
+    move(bot, dt, ctx, c.y + 60, ctx.topSpeed * 0.78, WING_CLEARANCE);
     return;
   }
 
   const d2 = distance2d(bot, target);
   // Lead target slightly for smooth pursuit curves
-  const leadTime = clamp(d2 / Math.max(200, ctx.topSpeed * 2), 0.1, 0.8);
+  const leadTime = clamp(d2 / Math.max(200, ctx.topSpeed * 2), 0.1, 0.7);
   const tx = target.x + (target.vx || 0) * leadTime;
   const ty = target.y + (target.vy || 0) * leadTime;
   const tz = target.z + (target.vz || 0) * leadTime;
 
   let desiredHeading = headingToward(bot.x, bot.z, tx, tz);
   let targetY = ty;
-  let speedShare = 0.92;
+  let speedShare = 0.83;
   if (d2 < FIGHT_BREAK_DIST) {
-    // Break off slightly upward and sideways so it swings around for a new pass
+    // Break off upward and sideways so it swings wide for another pass
     desiredHeading = wrapAngle(
-      desiredHeading + (bot.slot % 2 === 0 ? 0.95 : -0.95)
+      desiredHeading + (bot.slot % 2 === 0 ? 1.1 : -1.1)
     );
-    targetY = ty + 75;
-    speedShare = 0.96;
+    targetY = ty + 85;
+    speedShare = 0.88;
   } else if (d2 > 1400) {
-    speedShare = 0.98;
+    speedShare = 0.9;
   }
 
   steer(bot, ctx, dt, desiredHeading, FIGHT_TURN);

@@ -19,9 +19,9 @@ export const FIGHT = Object.freeze({
   MG_HEAT_PER_SEC: 0.32, // ~3.1 s continuous fire to overheat
   MG_COOL_PER_SEC: 0.42,
   MG_OVERHEAT_RESET: 0.35, // locked out until cooled down to 35%
-  MG_HIT_RADIUS: 18, // arcade aircraft fuselage + wing radius (units)
-  MG_ASSIST_ANGLE_DEG: 5.5, // subtle nose-cone gimbal assist
-  MG_ASSIST_RANGE: 1400,
+  MG_HIT_RADIUS: 22, // arcade aircraft fuselage + wing radius (units)
+  MG_ASSIST_ANGLE_DEG: 7.0, // subtle nose-cone gimbal assist
+  MG_ASSIST_RANGE: 1450,
 
   MISSILE_LOCK_ANGLE_DEG: 16,
   MISSILE_LOCK_MIN_RANGE: 140,
@@ -41,10 +41,14 @@ export const FIGHT = Object.freeze({
   FLARE_DECOY_RANGE: 650, // incoming missiles within this distance break lock
 
   BOT_RESPAWN_TIME: 2.3, // matches CRASH.DURATION (crash-logic.js)
-  BOT_MG_RANGE: 1050,
-  BOT_MG_CONE_DEG: 12,
-  BOT_MISSILE_COOLDOWN: 14.0,
-  BOT_FLARE_CHANCE: 0.6,
+  BOT_MG_RANGE: 820,
+  BOT_MG_CONE_DEG: 9,
+  BOT_MG_SPREAD: 0.13, // wide scatter so bot tracers streak dramatically without laser-beaming
+  BOT_MG_DAMAGE: 4,
+  BOT_MISSILE_DAMAGE: 35,
+  BOT_MISSILE_LOCK_TIME: 2.4, // bots must hold a target in cone before firing
+  BOT_MISSILE_COOLDOWN: 22.0,
+  BOT_FLARE_CHANCE: 0.3,
 });
 
 const DEG2RAD = Math.PI / 180;
