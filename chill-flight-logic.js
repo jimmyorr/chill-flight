@@ -257,6 +257,8 @@ export const ChillFlightLogic = {};
   // link), ?relay= a relay to use instead of the game's own (local testing)
   const ROOM_PARAM = getParam('room', null);
   const RELAY_PARAM = getParam('relay', null);
+  // ?fight=1: auto-enter Fight Flight sandbox mode with bots (multiplayer.js)
+  const START_FIGHT = getSwitchParam('fight') === true;
   const MUSIC_PARAM = getSwitchParam('music');
   const _musicModeRaw = getParam('musicMode', getParam('musicmode', null));
   const MUSIC_MODE_PARAM =
@@ -7929,6 +7931,7 @@ export const ChillFlightLogic = {};
   exports.PERF_HUD = PERF_HUD;
   exports.ROOM_PARAM = ROOM_PARAM;
   exports.RELAY_PARAM = RELAY_PARAM;
+  exports.START_FIGHT = START_FIGHT;
   exports.GRAPHICS_PRESET = GRAPHICS_PRESET;
   exports.isVRHeadsetUserAgent = isVRHeadsetUserAgent;
   exports.shouldEnforceVROnly = shouldEnforceVROnly;

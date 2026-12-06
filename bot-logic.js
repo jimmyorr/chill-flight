@@ -973,6 +973,104 @@ function shove(bot, dt, ctx) {
   bot.z += step.z * AVOID.SPEED * dt;
 }
 
+// In Fight Flight: pursues the nearest enemy target, breaks off when
+// overshooting too close (so it loops back around for another pass), pulls a
+// sharp evasive break when a missile is incoming, and curves back toward the
+// combat center if the dogfight drifts far away.
+const FIGHT_TURN = 0.78;
+const FIGHT_EVADE_TURN = 1.15;
+const FIGHT_BREAK_DIST = 210;
+const FIGHT_REJOIN_CENTER = 2800;
+
+function stepFighter(bot, dt, ctx) {
+  const fight = ctx.fight;
+  const targets = fight.targets || [];
+  bot.evadeFor = Math.max(0, (bot.evadeFor || 0) - dt);
+  if (fight.evade && bot.evadeFor <= 0) {
+    bot.evadeFor = 1.6;
+    bot.evadeDir = (bot.slot % 2 === 0 ? 1 : -1) * (bot.age % 6 < 3 ? 1 : -1);
+  }
+  if (bot.evadeFor > 0) {
+    const breakHeading = wrapAngle(
+      bot.heading + (bot.evadeDir || 1) * Math.PI * 0.55
+    );
+    steer(bot, ctx, dt, breakHeading, FIGHT_EVADE_TURN);
+    move(bot, dt, ctx, bot.y + 45, ctx.topSpeed * 0.96, CHASE_CLEARANCE);
+    return;
+  }
+
+  // Softly pull back toward the combat area if drifted far out
+  if (fight.center && distance2d(bot, fight.center) > FIGHT_REJOIN_CENTER) {
+    steer(
+      bot,
+      ctx,
+      dt,
+      headingToward(bot.x, bot.z, fight.center.x, fight.center.z),
+      FIGHT_TURN
+    );
+    move(
+      bot,
+      dt,
+      ctx,
+      fight.center.y + 40,
+      ctx.topSpeed * 0.95,
+      WING_CLEARANCE
+    );
+    return;
+  }
+
+  // Pick a target, holding briefly to avoid oscillation
+  let target = targets.find((t) => t.id === bot.chaseId) || null;
+  bot.chaseFor = (bot.chaseFor || 0) + dt;
+  if (!target || bot.chaseFor > 14) {
+    let bestScore = Infinity;
+    for (const t of targets) {
+      const d = distance2d(bot, t) * (t.bot ? 1.35 : 1);
+      if (d < bestScore) {
+        bestScore = d;
+        target = t;
+      }
+    }
+    bot.chaseId = target ? target.id : null;
+    bot.chaseFor = 0;
+  }
+
+  if (!target) {
+    // Circle near the leader/center if everyone else is currently respawning
+    const c = fight.center || ctx.leader;
+    const angle = bot.age * 0.45 + bot.slot * 2.1;
+    const ax = c.x + Math.cos(angle) * ORBIT_RADIUS;
+    const az = c.z + Math.sin(angle) * ORBIT_RADIUS;
+    steer(bot, ctx, dt, headingToward(bot.x, bot.z, ax, az), WING_TURN);
+    move(bot, dt, ctx, c.y + 60, ctx.topSpeed * 0.8, WING_CLEARANCE);
+    return;
+  }
+
+  const d2 = distance2d(bot, target);
+  // Lead target slightly for smooth pursuit curves
+  const leadTime = clamp(d2 / Math.max(200, ctx.topSpeed * 2), 0.1, 0.8);
+  const tx = target.x + (target.vx || 0) * leadTime;
+  const ty = target.y + (target.vy || 0) * leadTime;
+  const tz = target.z + (target.vz || 0) * leadTime;
+
+  let desiredHeading = headingToward(bot.x, bot.z, tx, tz);
+  let targetY = ty;
+  let speedShare = 0.92;
+  if (d2 < FIGHT_BREAK_DIST) {
+    // Break off slightly upward and sideways so it swings around for a new pass
+    desiredHeading = wrapAngle(
+      desiredHeading + (bot.slot % 2 === 0 ? 0.95 : -0.95)
+    );
+    targetY = ty + 75;
+    speedShare = 0.96;
+  } else if (d2 > 1400) {
+    speedShare = 0.98;
+  }
+
+  steer(bot, ctx, dt, desiredHeading, FIGHT_TURN);
+  move(bot, dt, ctx, targetY, ctx.topSpeed * speedShare, CHASE_CLEARANCE);
+}
+
 /**
  * Advances a bot by dt seconds, in place. ctx:
  * - elevationAt(x, z), waterLevel: the ground and the sea
@@ -987,6 +1085,8 @@ function shove(bot, dt, ctx) {
  * - race: null out of races; else {hold, holdSpeed, gate: {x, y, z} the
  *   next gate (null once finished), road: a road course's road or null,
  *   speed: share of top speed (botRaceSpeed)}
+ * - fight: null out of Fight Flight; else {targets: [{id, x, y, z, vx?,
+ *   vy?, vz?, bot?}], evade?: boolean, center?: {x, y, z}}
  * - others: optional [{x, y, z, vx?, vz?}], everyone else close by, to
  *   keep clear of (bumps-logic.js avoidStep)
  */
@@ -998,6 +1098,9 @@ export function stepBot(bot, dt, ctx) {
     bot.chaseId = null;
     bot.aim = null;
     stepRacer(bot, dt, ctx);
+  } else if (ctx.fight) {
+    bot.aim = null;
+    stepFighter(bot, dt, ctx);
   } else if (!ctx.tag) {
     bot.chaseId = null;
     bot.aim = null;

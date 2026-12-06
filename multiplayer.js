@@ -166,6 +166,13 @@ import {
   waggleRoll,
   wantedBotSeats,
 } from './multiplayer-logic.js';
+import {
+  FIGHT,
+  NO_FIGHT,
+  fightPlane,
+  isNewerFight,
+  readFight,
+} from './fight-logic.js';
 import {joinList, t} from './i18n.js';
 import {trackShare} from './analytics.js';
 
@@ -228,6 +235,7 @@ const gamesPicker = document.getElementById('fly-games');
 const gameTagBtn = document.getElementById('fly-game-tag');
 const gamePursuitBtn = document.getElementById('fly-game-pursuit');
 const gameRaceBtn = document.getElementById('fly-game-race');
+const gameFightBtn = document.getElementById('fly-game-fight');
 const raceCount = document.getElementById('race-count');
 const tagChip = document.getElementById('tag-chip');
 const tagGlow = document.getElementById('tag-glow');
@@ -330,6 +338,10 @@ let raceOverSince = null;
 // In someone's slipstream until then (performance.now())
 let slipUntil = 0;
 let countShown = '';
+// Fight Flight combat session ({active, mode, plane, n, by}, fight-logic.js)
+let fight = NO_FIGHT;
+let fightCenter = null;
+let myFightKills = 0;
 
 function myName() {
   try {
@@ -390,6 +402,7 @@ function sendHello() {
       : tag;
   }
   if (race.n > 0) hello.race = raceMessage();
+  if (fight.n > 0) hello.fight = fight;
   sentProfile = `${hello.name}|${hello.plane}|${hello.livery}`;
   send(hello);
 }
@@ -494,7 +507,7 @@ function removePeer(id) {
 function onHello(peer, msg) {
   const name = cleanName(msg.name) || defaultCallsign;
   const homePlane = typeof msg.plane === 'string' ? msg.plane : 'biplane';
-  const plane = tag.it && tag.plane ? tag.plane : homePlane;
+  const plane = gamePlane() || homePlane;
   const wantPolice =
     !!room && !!tag.it && tag.mode === 'pursuit' && tag.it !== peer.id;
   const livery =
@@ -517,6 +530,7 @@ function onHello(peer, msg) {
   if (isNew && peer.announce) toast(t('{name} joined', {name}));
   applyTag(readTag(msg.tag));
   if (msg.race) applyRace(readRace(msg.race));
+  if (msg.fight) applyFight(readFight(msg.fight));
   if (isNew && !ownerOf(peer.id)) syncBots();
   renderPanel();
 }
@@ -610,6 +624,10 @@ function onMessage(event) {
     applyTag(readTag({...msg, by: msg.f}));
   } else if (msg.t === 'race') {
     applyRace(readRace({...msg, by: msg.f}));
+  } else if (msg.t === 'fight') {
+    applyFight(readFight({...msg, by: msg.f}));
+  } else if (msg.t === 'hit' || msg.t === 'msl' || msg.t === 'flr') {
+    hooks.onCombatMessage?.(msg);
   }
 }
 
@@ -659,7 +677,13 @@ function findItPosition(rawNow) {
 // The vehicle everyone's in for the game on (null: none)
 function gamePlane() {
   if (!room) return null;
-  return tag.it ? tag.plane : race.course ? race.plane : null;
+  return tag.it
+    ? tag.plane
+    : race.course
+      ? race.plane
+      : fight.active
+        ? fight.plane
+        : null;
 }
 
 // The top-speed boost now: whoever's it in tag, police/runner in pursuit, a
@@ -726,11 +750,11 @@ function refreshTag() {
   state.mpForceSmoke = inTag && (pursuit ? amIt : !amIt);
   hooks.syncSmokeUI?.();
 
+  const locked = gamePlane();
   for (const peer of peers.values()) {
     peer.markerKey = '';
     const wantPolice = pursuit && tag.it !== peer.id;
-    const wantPlane =
-      inTag && tag.plane ? tag.plane : peer.homePlane || peer.plane;
+    const wantPlane = locked || peer.homePlane || peer.plane;
     if (
       peer.name &&
       (Boolean(peer.police) !== wantPolice ||
@@ -749,12 +773,24 @@ function refreshTag() {
   renderPanel();
 }
 
-// The chip under the HUD in a game of tag or pursuit: who's it / on the run,
-// your points and the time left
+function killsText(n) {
+  return n === 1 ? t('1 kill') : t('{n} kills', {n});
+}
+
+// The chip under the HUD in a game of tag, pursuit, race or fight
 function renderTagChip() {
   if (!tagChip) return;
   if (room && race.course) {
     renderRaceChip();
+    return;
+  }
+  if (room && fight.active) {
+    tagChip.hidden = false;
+    tagChip.classList.remove('mine');
+    const text = `${t('Fight')} · ${killsText(myFightKills)}`;
+    if (text === chipText) return;
+    chipText = text;
+    tagChip.textContent = text;
     return;
   }
   const inTag = !!room && !!tag.it;
@@ -845,9 +881,10 @@ function setTag(next) {
     myPoints = 0;
     lastBustAward = null;
     for (const peer of peers.values()) peer.points = 0;
-    // Any race gives way (and its results go); a dash's crate is picked up
+    // Any race or fight gives way (and its results go); a dash's crate is picked up
     if (fromDash && next.dash === 1) hideCourse(true);
     if (race.n > 0) clearRace();
+    if (fight.active) clearFight();
   }
   // Award +25 bust bounty to whoever landed the catch in pursuit (rolling back
   // if a simultaneous optimistic local bust lost a tie-breaker on the same `n`).
@@ -1385,8 +1422,9 @@ function setRace(next) {
   raceOverSince = null;
   if (race.course) {
     raceGoAt = performance.now() + race.go;
-    // Any game of tag gives way
+    // Any game of tag or fight gives way
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
+    if (fight.active) clearFight();
     myRace = {gates: 0, finish: null};
     racePrevSet = false;
     slipUntil = 0;
@@ -1480,6 +1518,115 @@ function endRace() {
   const next = readRace({n: race.n + 1, by: room.id, end: true, results});
   setRace(next);
   send({t: 'race', n: next.n, end: true, results});
+}
+
+// --- FIGHT FLIGHT ---
+
+function clearFight() {
+  fight = {...NO_FIGHT, n: fight.n};
+  fightCenter = null;
+  myFightKills = 0;
+  state.fightActive = false;
+  state.fightFiring = false;
+  for (const {bot} of myBots.values()) {
+    bot.crashedUntil = 0;
+    bot.firing = false;
+    bot.fightEvade = false;
+  }
+  hooks.onFightChange?.(fight);
+}
+
+function setFight(next) {
+  const wasActive = fight.active;
+  fight = next;
+  state.fightActive = Boolean(room && fight.active);
+  state.fightFiring = false;
+  if (fight.active) {
+    if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
+    if (race.n > 0) clearRace();
+    if (!wasActive) {
+      myFightKills = 0;
+      const lead = leaderNow();
+      fightCenter = {x: lead.x, y: Math.max(lead.y, 180), z: lead.z};
+      // Fan owned bots out ahead and around so the dogfight opens cleanly
+      const f = forwardOf(lead.heading);
+      const rx = -f.z;
+      const rz = f.x;
+      let idx = 0;
+      for (const {bot} of myBots.values()) {
+        const side = [-260, 260, 0][idx % 3];
+        const ahead = idx % 3 === 2 ? 620 : 480;
+        const bx = lead.x + f.x * ahead + rx * side;
+        const bz = lead.z + f.z * ahead + rz * side;
+        const by = Math.max(
+          lead.y + 40 + (idx % 2) * 35,
+          getElevation(bx, bz) + 120
+        );
+        Object.assign(bot, {
+          x: bx,
+          y: by,
+          z: bz,
+          heading: lead.heading,
+          pitch: 0,
+          bank: 0,
+          vs: 0,
+          crashedUntil: 0,
+          firing: false,
+          fightEvade: false,
+          evadeFor: 0,
+          chaseId: null,
+          chaseFor: 0,
+        });
+        idx++;
+      }
+      if (fight.by === room?.id) toast(t('Fight flight · weapons hot'));
+      else toast(t('{name} started a fight', {name: nameOf(fight.by)}));
+    }
+  } else {
+    fightCenter = null;
+    for (const {bot} of myBots.values()) {
+      bot.crashedUntil = 0;
+      bot.firing = false;
+      bot.fightEvade = false;
+    }
+    if (wasActive) toast(t('Fight over'));
+  }
+  refreshTag();
+  hooks.onFightChange?.(fight);
+}
+
+function applyFight(next) {
+  if (!next || !room || !isNewerFight(next, fight)) return;
+  setFight(next);
+}
+
+function startFight(mode = 'sandbox') {
+  if (!room) return;
+  const plane = fightPlane(activePlaneType);
+  if (tag.it) sendTag(null);
+  if (race.course) endRace();
+  const next = {
+    active: true,
+    mode,
+    plane,
+    n: fight.n + 1,
+    by: room.id,
+  };
+  setFight(next);
+  send({t: 'fight', ...next});
+}
+
+function stopFight() {
+  if (!room || !fight.active) return;
+  const next = {
+    active: false,
+    mode: fight.mode,
+    plane: null,
+    n: fight.n + 1,
+    by: room.id,
+  };
+  setFight(next);
+  send({t: 'fight', ...next});
 }
 
 // Everyone onto the grid: this player and their bots, each in their slot
@@ -2010,7 +2157,16 @@ function stepMyBots(delta, rawNow) {
   if (!room || !myBots.size) return;
   trackLeaderTurn(delta);
   const leader = leaderNow();
-  const spots = tag.it || race.course ? playerSpots(rawNow) : [];
+  if (fight.active && fightCenter && !state.isCrashed) {
+    // Gently pull the sandbox skirmish center toward the player so the fight
+    // follows you if you cruise to another valley
+    const pull = Math.min(1, delta * 0.15);
+    fightCenter.x += (leader.x - fightCenter.x) * pull;
+    fightCenter.y += (Math.max(leader.y, 180) - fightCenter.y) * pull;
+    fightCenter.z += (leader.z - fightCenter.z) * pull;
+  }
+  const spots =
+    tag.it || race.course || fight.active ? playerSpots(rawNow) : [];
   const sinceGo = rawNow - raceGoAt;
   const itSpot = spots.find((p) => p.id === tag.it) || null;
   let centre = null;
@@ -2033,6 +2189,41 @@ function stepMyBots(delta, rawNow) {
       bot.plane = plane;
       sendBotHello(k);
     }
+    if (bot.crashedUntil) {
+      if (rawNow < bot.crashedUntil) {
+        bot.firing = false;
+        continue;
+      }
+      // Respawn overhead in clear air around the combat center
+      bot.crashedUntil = 0;
+      const anchor = fightCenter || leader;
+      const angle = (bot.slot * 2.1 + rawNow * 0.001) % (Math.PI * 2);
+      const dist = 620 + (bot.slot % 3) * 140;
+      const rx = anchor.x + Math.cos(angle) * dist;
+      const rz = anchor.z + Math.sin(angle) * dist;
+      const ry = Math.max(
+        anchor.y + 120,
+        getElevation(rx, rz) + 180,
+        WATER_LEVEL + 160
+      );
+      const baseTop = PLANE_HANDLING[plane]?.topKts ?? 280;
+      Object.assign(bot, {
+        x: rx,
+        y: ry,
+        z: rz,
+        heading: Math.atan2(-(anchor.x - rx), -(anchor.z - rz)),
+        pitch: 0,
+        bank: 0,
+        speed: baseTop * 0.78,
+        vs: 0,
+        aim: null,
+        evadeFor: 0,
+        chaseId: null,
+        chaseFor: 0,
+        firing: false,
+        fightEvade: false,
+      });
+    }
     const driving = plane === 'buggy';
     const away = Math.hypot(bot.x - leader.x, bot.z - leader.z);
     const dash = !!race.course?.dash;
@@ -2042,7 +2233,7 @@ function stepMyBots(delta, rawNow) {
     if (racing && bot.needsRescue) {
       backOnCourse(bot, peer);
     } else if (
-      (!tag.it && !racing && away > REJOIN_DISTANCE) ||
+      (!tag.it && !racing && !fight.active && away > REJOIN_DISTANCE) ||
       bot.needsRescue
     ) {
       rejoinBot(bot, leader, driving);
@@ -2143,14 +2334,32 @@ function stepMyBots(delta, rawNow) {
           : {it: false, chaser: itSpot, centre};
       }
     }
+    let fightCtx = null;
+    if (fight.active) {
+      const targets = spots
+        .filter((p) => {
+          if (p.id === peer.id || p.paused) return false;
+          if (p.id === room.id && state.isCrashed) return false;
+          const tp = peers.get(p.id);
+          if (tp?.crashed) return false;
+          return true;
+        })
+        .map((p) => ({...p, bot: !!ownerOf(p.id)}));
+      fightCtx = {
+        targets,
+        evade: Boolean(bot.fightEvade),
+        center: fightCenter || leader,
+      };
+    }
     const prev = racing ? {x: bot.x, y: bot.y, z: bot.z} : null;
     stepBot(bot, Math.min(delta, 0.1), {
       elevationAt: getElevation,
       waterLevel: WATER_LEVEL,
       leader,
       topSpeed,
-      tag: raceCtx ? null : tagCtx,
+      tag: raceCtx || fightCtx ? null : tagCtx,
       race: raceCtx,
+      fight: raceCtx ? null : fightCtx,
       driving,
       surfaceAt,
       others: others.filter((o) => o.id !== peer.id),
@@ -2346,6 +2555,8 @@ function packMyBots(now) {
       if (surfaceIsWater) flags |= FLAGS.water;
     }
     if (state.isPaused) flags |= FLAGS.paused;
+    if (bot.crashedUntil && heardAt < bot.crashedUntil) flags |= FLAGS.crashed;
+    else if (bot.firing) flags |= FLAGS.firing;
     _botEuler.set(bot.pitch, bot.heading, bot.bank, 'YXZ');
     _botQuat.setFromEuler(_botEuler);
     _botPos.set(bot.x, bot.y, bot.z);
@@ -2484,10 +2695,12 @@ function enterRoom(ws, welcome, code) {
   }
   for (const id of welcome.peers || []) if (!oldIds.has(id)) addPeer(id);
   // Back after a dropped connection (with a new id): the others' hellos
-  // bring any game of tag, or race
+  // bring any game of tag, race or fight
   tag = NO_TAG;
   race = NO_RACE;
   clearRace();
+  fight = NO_FIGHT;
+  clearFight();
   refreshTag();
   ws.onmessage = onMessage;
   ws.onclose = onDropped;
@@ -2565,6 +2778,8 @@ function flyWithBots() {
   tag = NO_TAG;
   race = NO_RACE;
   clearRace();
+  fight = NO_FIGHT;
+  clearFight();
   refreshTag();
   setSmokeTint(state.planeColor);
   if (!sendTimer) sendTimer = setInterval(sendState, SEND_INTERVAL_MS);
@@ -2586,6 +2801,8 @@ function clearRoom() {
   tag = NO_TAG;
   race = NO_RACE;
   clearRace();
+  fight = NO_FIGHT;
+  clearFight();
   refreshTag();
   waggleAt = -Infinity;
   state.waggleRoll = 0;
@@ -2865,6 +3082,7 @@ function sendState(frameClock) {
   if (state.isOnWater) flags |= FLAGS.water;
   if (state.isPaused) flags |= FLAGS.paused;
   if (isPlaneWrecked()) flags |= FLAGS.crashed;
+  else if (state.fightFiring) flags |= FLAGS.firing;
   planeGroup.getWorldQuaternion(_quat);
   const update = packState(
     now,
@@ -2955,7 +3173,7 @@ function gatherForTag() {
 // when they're out of view
 function placeMarker(peer, dist) {
   const marker = peer.marker;
-  if (!marker || state.isVRPresenting) {
+  if (!marker || state.isVRPresenting || (fight.active && peer.crashed)) {
     if (marker) marker.hidden = true;
     return;
   }
@@ -2973,7 +3191,13 @@ function placeMarker(peer, dist) {
   marker.style.setProperty('--friend-shift', `${(-100 * along).toFixed(0)}%`);
   const isPaused = !!(peer.track?.latest?.flags & FLAGS.paused);
   const distText = formatDistance(dist);
-  const key = `${peer.name}|${distText}|${tag.it === peer.id}|${tag.mode}|${isPaused}`;
+  const hpVal =
+    fight.active && !peer.crashed ? hooks.getPeerHp?.(peer.id) : null;
+  const hpPct =
+    typeof hpVal === 'number'
+      ? Math.max(0, Math.min(100, Math.round((hpVal / FIGHT.MAX_HP) * 100)))
+      : -1;
+  const key = `${peer.name}|${distText}|${tag.it === peer.id}|${tag.mode}|${isPaused}|${hpPct}`;
   if (key === peer.markerKey) return;
   peer.markerKey = key;
   peer.markerText.textContent = `${peer.name} · ${distText}`;
@@ -2988,6 +3212,20 @@ function placeMarker(peer, dist) {
     paused.className = 'friend-paused';
     paused.textContent = t('paused');
     peer.markerText.append(paused);
+  }
+  if (hpPct >= 0) {
+    const bar = document.createElement('span');
+    bar.className = 'friend-hp';
+    const fill = document.createElement('span');
+    fill.className =
+      hpPct <= 25
+        ? 'friend-hp-fill low'
+        : hpPct <= 55
+          ? 'friend-hp-fill mid'
+          : 'friend-hp-fill';
+    fill.style.width = `${hpPct}%`;
+    bar.append(fill);
+    peer.markerText.append(bar);
   }
 }
 
@@ -3039,13 +3277,148 @@ export function raceNow() {
 }
 
 /**
- * Whether a game (tag or a race) is on in this room. Warping is off while it is, since
+ * Whether a game (tag, race or fight) is on in this room. Warping is off while it is, since
  * it would skip the game (minimap.js); the game's own gathering still warps.
  */
 export function inGameMode() {
-  return !!room && (!!tag.it || !!race.course);
+  return !!room && (!!tag.it || !!race.course || !!fight.active);
 }
 hooks.inGameMode = inGameMode;
+
+// --- FIGHT FLIGHT BRIDGE (consumed by fight.js) ---
+
+const _combatFwd = new THREE.Vector3();
+const _combatTargets = [];
+
+/** Current Fight Flight session info, or null if not active. */
+export function getFightSession() {
+  if (!room || !fight.active) return null;
+  return {
+    active: true,
+    roomId: room.id,
+    local: Boolean(room.local),
+    mode: fight.mode,
+    plane: fight.plane,
+    name: myName(),
+  };
+}
+
+/** Sends a combat event message ({t: 'hit'|'msl'|'flr', ...}) over the room relay. */
+export function sendCombatMessage(msg) {
+  if (!room || room.local) return;
+  send(msg);
+}
+
+/** Looks up a player or bot display name by room id. */
+export function getPeerName(id) {
+  if (room && id === room.id) return myName();
+  return peers.get(id)?.name || t('A friend');
+}
+
+/** Increments local kill counter shown in the top chip when this player scores a kill. */
+export function recordFightKill(killerId) {
+  if (!room || !fight.active) return;
+  if (killerId === room.id) {
+    myFightKills++;
+    renderTagChip();
+  }
+}
+
+/** Wrecks an owned bot for `durationMs` (triggers wreck pieces + overhead respawn). */
+export function setBotCrashed(id, durationMs = FIGHT.BOT_RESPAWN_TIME * 1000) {
+  const peer = peers.get(id);
+  if (!peer) return false;
+  const bot = ownBot(peer);
+  if (!bot) return false;
+  const now = performance.now();
+  if (bot.crashedUntil && now < bot.crashedUntil) return false;
+  bot.crashedUntil = now + durationMs;
+  bot.firing = false;
+  bot.fightEvade = false;
+  if (peer.group?.visible && !peer.crashed && !peer.model?.isBuggy) {
+    peer.group.updateMatrixWorld(true);
+    triggerPeerCrash(peer.model, peer.group);
+    peer.crashed = true;
+    peer.model.visible = false;
+  }
+  return true;
+}
+
+/** Updates an owned bot's combat flags (tracer firing and missile evasion). */
+export function setBotFightControl(id, {firing, evade}) {
+  const peer = peers.get(id);
+  if (!peer) return;
+  const bot = ownBot(peer);
+  if (!bot) return;
+  if (typeof firing === 'boolean') bot.firing = firing;
+  if (typeof evade === 'boolean') bot.fightEvade = evade;
+}
+
+/**
+ * Active peers/bots for combat targeting and visuals this frame.
+ * Returns a reused array of lightweight target descriptors.
+ */
+export function getCombatTargets() {
+  _combatTargets.length = 0;
+  if (!room || !fight.active) return _combatTargets;
+  const rawNow = performance.now();
+  const units = BASE_FLIGHT_SPEED * 60;
+  for (const peer of peers.values()) {
+    if (!peer.group?.visible || !peer.name) continue;
+    const bot = ownBot(peer);
+    let vx = 0;
+    let vy = 0;
+    let vz = 0;
+    let fx = 0;
+    let fy = 0;
+    let fz = -1;
+    let speed = 0;
+    if (bot) {
+      const f = forwardOf(bot.heading);
+      const cp = Math.cos(bot.pitch);
+      fx = f.x * cp;
+      fy = Math.sin(bot.pitch);
+      fz = f.z * cp;
+      speed = bot.speed;
+      vx = f.x * bot.speed;
+      vy = bot.vs || 0;
+      vz = f.z * bot.speed;
+    } else if (peer.track.latest) {
+      _combatFwd.set(0, 0, -1).applyQuaternion(peer.group.quaternion);
+      fx = _combatFwd.x;
+      fy = _combatFwd.y;
+      fz = _combatFwd.z;
+      speed = (peer.track.latest.speed || 0) * units;
+      vx = fx * speed;
+      vy = fy * speed;
+      vz = fz * speed;
+    }
+    const pos = peer.group.position;
+    _combatTargets.push({
+      id: peer.id,
+      name: peer.name,
+      team: peer.team || null,
+      isBot: Boolean(peer.isBot),
+      isOwnedBot: Boolean(bot),
+      x: pos.x,
+      y: pos.y,
+      z: pos.z,
+      vx,
+      vy,
+      vz,
+      fx,
+      fy,
+      fz,
+      speed,
+      crashed: Boolean(peer.crashed),
+      away: isAway(peer, rawNow),
+      firing: Boolean(peer.firing),
+      group: peer.group,
+      model: peer.model,
+    });
+  }
+  return _combatTargets;
+}
 
 // --- EACH FRAME ---
 
@@ -3075,7 +3448,7 @@ export function updateMultiplayer(delta) {
     smoothNow += dtMs + (rawNow - (smoothNow + dtMs)) * 0.02;
   }
   const now = smoothNow;
-  // No autopilot or zen during tag or a race
+  // No autopilot or zen during tag, race or fight
   if (inGameMode()) {
     if (state.autopilotEnabled) hooks.toggleAutopilot?.(false);
     if (hooks.isZen?.()) hooks.setZen?.(false);
@@ -3104,12 +3477,16 @@ export function updateMultiplayer(delta) {
     g.position.copy(_pos);
     g.quaternion.copy(_quat);
     const flags = own ? peer.track.latest.flags : peer.track.sampledFlags;
-    const isCrashed = !!(flags & FLAGS.crashed);
+    const isCrashed =
+      !!(flags & FLAGS.crashed) ||
+      Boolean(own && own.crashedUntil && rawNow < own.crashedUntil);
     if (isCrashed && !peer.crashed && !peer.model.isBuggy) {
       g.updateMatrixWorld(true);
       triggerPeerCrash(peer.model, g);
     }
     peer.crashed = isCrashed;
+    peer.firing =
+      !isCrashed && (own ? Boolean(own.firing) : !!(flags & FLAGS.firing));
     peer.model.visible = !isCrashed;
     const isPaused = isAway(peer, rawNow);
 
@@ -3297,7 +3674,7 @@ function renderPanel() {
   shareBtn.textContent = room.local ? t('Invite friends') : t('Share link');
   shareBtn.disabled = busy;
   if (botsRow) botsRow.hidden = !!room.local;
-  const gameOn = !!tag.it || !!race.course;
+  const gameOn = !!tag.it || !!race.course || !!fight.active;
   // The games always sit under the list (greyed out until there's someone
   // to play with, so the tab isn't half empty while you wait for friends);
   // in one, a single Stop button takes the tiles' place
@@ -3306,7 +3683,7 @@ function renderPanel() {
   if (gamesPicker) gamesPicker.hidden = gameOn;
   // Nobody to play with alone, or while the connection is down
   const offline = !socket && !room.local;
-  for (const btn of [gameTagBtn, gamePursuitBtn, gameRaceBtn]) {
+  for (const btn of [gameTagBtn, gamePursuitBtn, gameRaceBtn, gameFightBtn]) {
     if (btn) btn.disabled = offline || !canPlay;
   }
   if (tagBtn) {
@@ -3316,7 +3693,9 @@ function renderPanel() {
         ? t('Stop pursuit')
         : tag.it
           ? t('Stop tag')
-          : t('Stop race');
+          : fight.active
+            ? t('Stop fight')
+            : t('Stop race');
   }
   if (localBotsRow) localBotsRow.hidden = !room.local;
   // In a game, live points or race places; after one, how it ended
@@ -3595,6 +3974,7 @@ if (RELAY && tabBtn && panel) {
     if (!room) return;
     if (tag.it) sendTag(null);
     else if (race.course) endRace();
+    else if (fight.active) stopFight();
     renderPanel();
   });
   gameTagBtn?.addEventListener('click', () => {
@@ -3613,6 +3993,11 @@ if (RELAY && tabBtn && panel) {
     startRace();
     if (race.course) closePanel();
     else renderPanel();
+  });
+  gameFightBtn?.addEventListener('click', () => {
+    if (!room) return;
+    startFight();
+    closePanel();
   });
   inputManager.onWave = wave;
   waveBtn?.addEventListener('click', (e) => {
@@ -3657,7 +4042,14 @@ if (RELAY && tabBtn && panel) {
 
   // An invite link: join that room (the link's seed already chose its world)
   const linkCode = parseRoomCode(ChillFlightLogic.ROOM_PARAM);
-  if (linkCode) join(linkCode, true);
+  if (linkCode) {
+    join(linkCode, true).then(() => {
+      if (ChillFlightLogic.START_FIGHT && room && !fight.active) startFight();
+    });
+  } else if (ChillFlightLogic.START_FIGHT) {
+    flyWithBots();
+    startFight();
+  }
 
   listenForAppLinks();
 }

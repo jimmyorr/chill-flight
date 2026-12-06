@@ -39,6 +39,7 @@ export const SFX_EVENTS = [
   {key: 'fireworks', label: 'Fireworks'},
   {key: 'geese', label: 'Startled geese'},
   {key: 'siren', label: 'Police pursuit yelp'},
+  {key: 'combat', label: 'Combat weapons and alerts'},
 ];
 
 const STORAGE_KEY = 'chill_flight_sfx_events';
@@ -933,6 +934,177 @@ export function playGooseStartle(distance = 0.2, force = false, pan = 0) {
   }
 }
 
+/** Crisp autocannon shot for Fight Flight. */
+export function playGunShot(remote = false, force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  const vol = remote ? 0.14 : 0.34;
+  const pitch = 0.94 + Math.random() * 0.12;
+  tone(t, {
+    type: 'triangle',
+    freq: 210 * pitch,
+    freqEnd: 58,
+    gain: vol,
+    attack: 0.003,
+    decay: 0.048,
+    lowpass: 650,
+  });
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 1900 * pitch,
+    freqEnd: 700,
+    q: 1.2,
+    gain: vol * 0.72,
+    attack: 0.002,
+    decay: 0.036,
+  });
+}
+
+/** Hit confirmation tick (or resonant kill chime when `kill` is true). */
+export function playHitMarker(kill = false, force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  if (kill) {
+    tone(t, {
+      type: 'triangle',
+      freq: 880,
+      freqEnd: 1180,
+      gain: 0.24,
+      attack: 0.004,
+      decay: 0.12,
+    });
+    tone(t + 0.075, {
+      type: 'sine',
+      freq: 1320,
+      freqEnd: 1560,
+      gain: 0.22,
+      attack: 0.004,
+      decay: 0.18,
+    });
+  } else {
+    tone(t, {
+      type: 'triangle',
+      freq: 1450,
+      freqEnd: 920,
+      gain: 0.16,
+      attack: 0.002,
+      decay: 0.038,
+    });
+  }
+}
+
+/** Missile target acquisition chirp (higher and firmer when locked). */
+export function playLockTone(locked = false, force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: locked ? 'square' : 'sine',
+    freq: locked ? 1180 : 660,
+    gain: locked ? 0.11 : 0.08,
+    attack: 0.004,
+    decay: locked ? 0.09 : 0.055,
+    lowpass: 2400,
+  });
+}
+
+/** Rocket motor whoosh on missile launch. */
+export function playMissileLaunch(remote = false, force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  const vol = remote ? 0.16 : 0.42;
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 520,
+    freqEnd: 2400,
+    q: 0.9,
+    gain: vol,
+    attack: 0.025,
+    decay: 0.38,
+  });
+  tone(t, {
+    type: 'sawtooth',
+    freq: 160,
+    freqEnd: 460,
+    gain: vol * 0.35,
+    attack: 0.02,
+    decay: 0.26,
+    lowpass: 900,
+  });
+}
+
+/** Urgent radar warning beep when an enemy missile is homing on you. */
+export function playMissileWarning(force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'sawtooth',
+    freq: 1480,
+    gain: 0.12,
+    attack: 0.003,
+    decay: 0.065,
+    lowpass: 2600,
+  });
+  tone(t + 0.09, {
+    type: 'sawtooth',
+    freq: 1760,
+    gain: 0.12,
+    attack: 0.003,
+    decay: 0.065,
+    lowpass: 2600,
+  });
+}
+
+/** Countermeasure flare pop-and-crackle burst. */
+export function playFlarePop(remote = false, force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  const vol = remote ? 0.14 : 0.32;
+  for (let i = 0; i < 3; i++) {
+    const dt = i * 0.045;
+    noiseBurst(t + dt, {
+      type: 'highpass',
+      freq: 1600 + i * 350,
+      q: 0.8,
+      gain: vol * (1 - i * 0.18),
+      attack: 0.004,
+      decay: 0.11,
+    });
+    tone(t + dt, {
+      type: 'triangle',
+      freq: 340 - i * 40,
+      freqEnd: 95,
+      gain: vol * 0.45,
+      attack: 0.003,
+      decay: 0.05,
+    });
+  }
+}
+
+/** Airburst explosion for missile hits and shoot-downs. */
+export function playCombatExplosion(distance = 0, force = false) {
+  if ((!force && !isSfxEventEnabled('combat')) || !ready(force)) return;
+  const atten = THREE.MathUtils.clamp(1 - distance / 2200, 0.12, 1);
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'sine',
+    freq: 115,
+    freqEnd: 32,
+    gain: 0.48 * atten,
+    attack: 0.006,
+    decay: 0.42,
+    lowpass: 260,
+  });
+  noiseBurst(t, {
+    type: 'lowpass',
+    freq: 1200,
+    freqEnd: 180,
+    q: 0.7,
+    gain: 0.44 * atten,
+    attack: 0.008,
+    decay: 0.52,
+  });
+}
+
 // Audition each one-shot from the debug menu and sound lab, even when it's
 // switched off
 export const SFX_EVENT_PLAYERS = {
@@ -969,6 +1141,12 @@ export const SFX_EVENT_PLAYERS = {
     }
   },
   siren: () => playPoliceYelp(true),
+  combat: () => {
+    playGunShot(false, true);
+    setTimeout(() => playMissileLaunch(false, true), 260);
+    setTimeout(() => playFlarePop(false, true), 700);
+    setTimeout(() => playCombatExplosion(120, true), 1150);
+  },
 };
 
 // Loops forced on for auditioning in the sound lab, whatever the plane is

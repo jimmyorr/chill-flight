@@ -87,6 +87,14 @@ export class InputManager {
         gripTurn: 0,
         gripRoll: 0,
       },
+      combat: {
+        mgKey: false,
+        mgMouse: false,
+        mgGamepad: false,
+        mgTouch: false,
+        missilePressed: false,
+        flarePressed: false,
+      },
       controlScheme: ChillFlightLogic.resolveControlScheme(
         localStorage.getItem('chill_flight_control_scheme'),
         typeof navigator !== 'undefined' ? navigator.userAgent : ''
@@ -528,6 +536,17 @@ export class InputManager {
     if (e.key === ' ' && !this.state.isPaused) {
       // Not a click on whichever button has focus
       e.preventDefault();
+      if (state.fightActive) this.state.combat.mgKey = true;
+    }
+    if (
+      state.fightActive &&
+      !this.state.isPaused &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey
+    ) {
+      if (key === 'f' && !e.repeat) this.state.combat.missilePressed = true;
+      if (key === 'r' && !e.repeat) this.state.combat.flarePressed = true;
     }
   }
 
@@ -573,6 +592,7 @@ export class InputManager {
     if (e.key === '-' || e.key === '_') this.state.keys.Minus = false;
     if (key === 'q') this.state.keys.Q = false;
     if (key === 'e') this.state.keys.E = false;
+    if (e.key === ' ') this.state.combat.mgKey = false;
   }
 
   handleBlur() {
@@ -581,6 +601,12 @@ export class InputManager {
     for (const k in this.state.doubleTap) this.state.doubleTap[k] = false;
     for (const k in this.state.tripleTap) this.state.tripleTap[k] = false;
     for (const k in this._tapCount) this._tapCount[k] = 0;
+    this.state.combat.mgKey = false;
+    this.state.combat.mgMouse = false;
+    this.state.combat.mgGamepad = false;
+    this.state.combat.mgTouch = false;
+    this.state.combat.missilePressed = false;
+    this.state.combat.flarePressed = false;
     this.state.mouse.controlActive = false;
     this.state.mouse.x = 0;
     this.state.mouse.y = 0;
@@ -624,20 +650,32 @@ export class InputManager {
       }
     } else if (this.state.isCinematic && !this.isOverUI(e.target)) {
       this.state.cinematicDrag.dragging = true;
+    } else if (
+      state.fightActive &&
+      !this.state.isPaused &&
+      !this.isOverUI(e.target)
+    ) {
+      if (e.button === 0) this.state.combat.mgMouse = true;
+      else if (e.button === 2) this.state.combat.missilePressed = true;
+      else if (e.button === 1) {
+        e.preventDefault();
+        this.state.combat.flarePressed = true;
+      }
     }
   }
 
-  handleMouseUp() {
+  handleMouseUp(e) {
     this.state.freeCam.dragging = false;
     this._isTouchFreeCamDrag = false;
     this.state.cinematicDrag.dragging = false;
+    if (!e || e.button === 0) this.state.combat.mgMouse = false;
   }
 
   // Whether the pointer is over a menu, button or panel rather than the view
   isOverUI(target) {
     return !!target.closest?.(
       '#loading-overlay, #cockpit-ui, #hud-vr-btn, #npc-dialog, #debug-menu, .title, ' +
-        '#mobile-controls, #pause-overlay, ' +
+        '#mobile-controls, #fight-touch-controls, #pause-overlay, ' +
         '#achievements-overlay, #help-overlay, #language-overlay, ' +
         '#fullscreen-map-overlay, #mobile-action-menu, #minimap-container, ' +
         '.mobile-btn, .sub-btn, button, input, select, a'
@@ -1483,6 +1521,22 @@ export class InputManager {
         this.state.tripleTap[map.key] = false;
       }
     });
+
+    // 5. Fight Flight combat buttons while unpaused: A (0) MG, X (2) Missile, B (1) Flares
+    if (state.fightActive) {
+      const btnA = Boolean(gp.buttons?.[0]?.pressed);
+      const btnB = Boolean(gp.buttons?.[1]?.pressed);
+      const btnX = Boolean(gp.buttons?.[2]?.pressed);
+      this.state.combat.mgGamepad = btnA;
+      if (btnX && !this._lastGamepadButtons[2]) {
+        this.state.combat.missilePressed = true;
+      }
+      if (btnB && !this._lastGamepadButtons[1]) {
+        this.state.combat.flarePressed = true;
+      }
+    } else {
+      this.state.combat.mgGamepad = false;
+    }
 
     // Update tracked buttons
     if (gp.buttons) {

@@ -125,6 +125,9 @@ export const state = {
   mpSpeedBoost: 1,
   mpForceSmoke: false,
   mpPolice: false,
+  // Fight Flight combat state (multiplayer.js, fight.js)
+  fightActive: false,
+  fightFiring: false,
   isOnWater: false,
   isOnGround: false,
   // While the plane is wrecked and the camera orbits the crash site (crash.js)

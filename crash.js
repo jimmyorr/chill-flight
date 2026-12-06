@@ -284,6 +284,13 @@ export function isPlaneWrecked() {
   return !!(seq && !seq.placed);
 }
 
+/** Triggers a full wreck tumble and overhead respawn when shot down in combat. */
+export function triggerCombatCrash() {
+  if (seq || state.isFreeCamera) return false;
+  crashState.cooldown = 0;
+  return triggerCrash();
+}
+
 function triggerCrash() {
   if (crashState.cooldown > 0 || seq) return false;
   crashState.strain = 0;

@@ -165,6 +165,7 @@ import {updateTreeWash} from './tree-wash.js';
 import {updateFireflies} from './fireflies.js';
 import {updateFireworks} from './fireworks.js';
 import {updateMultiplayer} from './multiplayer.js';
+import {updateFight} from './fight.js';
 import {updateBreakables} from './breakables.js';
 import {applyTrip, restoreTrip, updateTrip} from './mushroom-trip.js';
 import {rushTarget, updateRush} from './crystal-rush.js';
@@ -766,6 +767,7 @@ function performFrame(timestamp) {
   updateRoadTraffic(delta);
   updateBeacons();
   updateMultiplayer(delta);
+  updateFight(delta);
   updateBumps(delta);
   updateBreakables(delta);
   updateTrip(delta);

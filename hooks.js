@@ -21,7 +21,10 @@ export const hooks = {
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there
   parkBuggy: null, // buggy.js: sets the buggy down where it is, stopped
   syncSmokeUI: null, // game-ui.js: updates the smoke button when forced on/off
-  inGameMode: null, // multiplayer.js: () => whether tag or a race is on
+  inGameMode: null, // multiplayer.js: () => whether tag, race or fight is on
+  onFightChange: null, // fight.js: (fightState) => void
+  onCombatMessage: null, // fight.js: (msg) => void
+  getPeerHp: null, // fight.js: (id) => number | null
   toggleAutopilot: null, // game-ui.js: (on?) => void
   setZen: null, // zen.js: (on) => void
   isZen: null, // zen.js: () => whether zen is on

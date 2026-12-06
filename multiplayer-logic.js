@@ -54,6 +54,7 @@ export const FLAGS = {
   water: 8,
   paused: 16,
   crashed: 32,
+  firing: 64,
 };
 
 /** A new room code from `rng` (Math.random or a seeded one). */

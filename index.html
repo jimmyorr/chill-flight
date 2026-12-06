@@ -880,6 +880,12 @@
                       >Through the gates, first wins</span
                     >
                   </button>
+                  <button id="fly-game-fight" class="fly-game">
+                    <span class="fly-game-name">Fight</span>
+                    <span class="fly-game-rule"
+                      >Dogfight with guns and missiles</span
+                    >
+                  </button>
                 </div>
                 <button id="fly-tag-btn" class="fly-btn fly-stop-btn" hidden>
                   Stop tag
@@ -1826,6 +1832,74 @@
     <div id="friend-markers" aria-hidden="true"></div>
     <!-- A race's countdown: 3, 2, 1, Go! (multiplayer.js) -->
     <div id="race-count" hidden aria-live="polite"></div>
+
+    <!-- Fight Flight tactical combat HUD (fight.js) -->
+    <div id="fight-hud" hidden aria-hidden="true">
+      <div id="fight-vignette"></div>
+      <div id="fight-crosshair" hidden>
+        <div id="fight-hitmarker" hidden></div>
+      </div>
+      <div id="fight-lead-pip" hidden></div>
+      <div id="fight-lock-box" hidden>
+        <div id="fight-lock-ring"></div>
+        <span id="fight-lock-label"></span>
+      </div>
+      <div id="fight-missile-warning" hidden>MISSILE</div>
+      <div id="fight-kill-feed"></div>
+      <div id="fight-status-bar">
+        <div class="fight-gauge fight-hp-gauge">
+          <div class="fight-gauge-head">
+            <span class="fight-gauge-label">HP</span>
+            <span id="fight-hp-text" class="fight-gauge-val">100</span>
+          </div>
+          <div class="fight-gauge-track">
+            <div id="fight-hp-fill" class="fight-gauge-fill"></div>
+          </div>
+        </div>
+        <div class="fight-gauge fight-heat-gauge">
+          <div class="fight-gauge-head">
+            <span id="fight-heat-label" class="fight-gauge-label">GUN</span>
+            <span class="fight-key-hint" data-no-translate>Space</span>
+          </div>
+          <div class="fight-gauge-track">
+            <div id="fight-heat-fill" class="fight-gauge-fill"></div>
+          </div>
+        </div>
+        <div id="fight-msl-pill" class="fight-pill">
+          <span class="fight-pill-name">MSL</span>
+          <span id="fight-msl-state" class="fight-pill-state">READY</span>
+          <span class="fight-key-hint" data-no-translate>F</span>
+        </div>
+        <div id="fight-flr-pill" class="fight-pill">
+          <span class="fight-pill-name">FLR</span>
+          <span id="fight-flr-state" class="fight-pill-state">READY</span>
+          <span class="fight-key-hint" data-no-translate>R</span>
+        </div>
+      </div>
+    </div>
+    <div id="fight-touch-controls" hidden>
+      <button
+        id="fight-btn-flr"
+        type="button"
+        class="fight-touch-btn fight-touch-flr"
+      >
+        FLR
+      </button>
+      <button
+        id="fight-btn-msl"
+        type="button"
+        class="fight-touch-btn fight-touch-msl"
+      >
+        MSL
+      </button>
+      <button
+        id="fight-btn-mg"
+        type="button"
+        class="fight-touch-btn fight-touch-mg"
+      >
+        GUN
+      </button>
+    </div>
 
     <!-- Points the way to the map's waypoint (waypoint.js) -->
     <div id="waypoint-indicator" hidden aria-hidden="true">
