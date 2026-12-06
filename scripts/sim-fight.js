@@ -75,7 +75,11 @@ function unitForwardOf(heading, pitch = 0) {
 function simulateMatch({plane, mode, seed}) {
   const rng = makeRng(seed);
   const topSpeed = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const accel = PLANE_HANDLING[plane]?.accelKts ?? 45;
   const botConeCos = Math.cos((FIGHT.BOT_MG_CONE_DEG * Math.PI) / 180);
+  const botMissileConeCos = Math.cos(
+    (FIGHT.BOT_MISSILE_CONE_DEG * Math.PI) / 180
+  );
   const playerConeCos = Math.cos((11 * Math.PI) / 180);
 
   const player = {
@@ -308,6 +312,7 @@ function simulateMatch({plane, mode, seed}) {
         waterLevel: WATER_LEVEL,
         leader,
         topSpeed,
+        accel,
         fight: {targets, evade: e.fightEvade, center},
       });
       if (e.bot.chaseId === player.id) botsTargetingPlayer++;
@@ -524,28 +529,36 @@ function simulateMatch({plane, mode, seed}) {
         }
       }
 
+      const botMgRange = Math.min(
+        1500,
+        Math.max(FIGHT.BOT_MG_RANGE, (tg.speed || 280) * 1.35)
+      );
       let aimTarget = null;
       let aimDot = botConeCos;
-      let aimDist = Infinity;
+      let missileTarget = null;
+      let missileDot = botMissileConeCos;
       for (const other of combatants) {
         if (other.id === tg.id || !canDamage(tg.team, other.team)) continue;
         const dx = other.x - tg.x;
         const dy = other.y - tg.y;
         const dz = other.z - tg.z;
         const d = Math.hypot(dx, dy, dz);
-        if (d < 80 || d > FIGHT.BOT_MG_RANGE) continue;
+        if (d < 80 || d > FIGHT.BOT_MISSILE_RANGE) continue;
         const dot = (dx * tg.fx + dy * tg.fy + dz * tg.fz) / d;
-        if (dot > aimDot) {
+        if (d <= botMgRange && dot > aimDot) {
           aimDot = dot;
           aimTarget = other;
-          aimDist = d;
+        }
+        if (d >= 300 && dot > missileDot) {
+          missileDot = dot;
+          missileTarget = other;
         }
       }
 
       ai.burstTimer -= DT;
       if (ai.burstTimer <= 0) {
         ai.burstOn = !ai.burstOn;
-        ai.burstTimer = ai.burstOn ? 0.35 + rng() * 0.3 : 1.2 + rng() * 0.85;
+        ai.burstTimer = ai.burstOn ? 0.55 + rng() * 0.35 : 0.85 + rng() * 0.55;
       }
       const bMg = stepMachineGun(
         ai.weapons,
@@ -582,25 +595,25 @@ function simulateMatch({plane, mode, seed}) {
         });
       }
 
-      if (aimTarget && ai.missileCd <= 0 && aimDist > 320 && aimDist < 1450) {
-        if (ai.lockTargetId !== aimTarget.id) {
-          ai.lockTargetId = aimTarget.id;
+      if (missileTarget && ai.missileCd <= 0) {
+        if (ai.lockTargetId !== missileTarget.id) {
+          ai.lockTargetId = missileTarget.id;
           ai.lockTime = 0;
         }
         ai.lockTime += DT;
         const alreadyHunted = missiles.some(
-          (m) => m.active && !m.decoyPos && m.targetId === aimTarget.id
+          (m) => m.active && !m.decoyPos && m.targetId === missileTarget.id
         );
         if (ai.lockTime >= FIGHT.BOT_MISSILE_LOCK_TIME && !alreadyHunted) {
           ai.lockTime = 0;
-          ai.missileCd = FIGHT.BOT_MISSILE_COOLDOWN + rng() * 8;
-          if (aimTarget.id === player.id) stats.playerMissilesIncoming++;
+          ai.missileCd = FIGHT.BOT_MISSILE_COOLDOWN + rng() * 6;
+          if (missileTarget.id === player.id) stats.playerMissilesIncoming++;
           missiles.push({
             active: true,
             ownerId: tg.id,
             ownerTeam: tg.team,
             damage: FIGHT.BOT_MISSILE_DAMAGE,
-            targetId: aimTarget.id,
+            targetId: missileTarget.id,
             decoyPos: null,
             x: tg.x + tg.fx * 8,
             y: tg.y + tg.fy * 8 - 1.5,

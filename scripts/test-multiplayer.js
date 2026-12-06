@@ -751,7 +751,7 @@ check(
       def?.mode === 'tag' &&
       def?.bustedBy === '' &&
       NO_TAG.mode === 'tag' &&
-      PURSUIT_BUST_POINTS === 25
+      PURSUIT_BUST_POINTS === 60
   );
 
   check(
@@ -763,13 +763,23 @@ check(
       pursuitPointsRate({isRunner: true, nearestCopDist: TAG_FAR + 50}) ===
         PURSUIT_EVADE_POINTS &&
       pursuitPointsRate({
+        isRunner: true,
+        nearestCopDist: TAG_FAR + 200,
+        topKts: 1100,
+      }) === PURSUIT_HEAT_POINTS &&
+      pursuitPointsRate({
         isRunner: false,
         runnerDist: PURSUIT_PRESSURE_DIST,
       }) === PURSUIT_PRESSURE_POINTS &&
       pursuitPointsRate({
         isRunner: false,
         runnerDist: PURSUIT_PRESSURE_DIST + 10,
-      }) === 0
+      }) === 0 &&
+      pursuitPointsRate({
+        isRunner: false,
+        runnerDist: PURSUIT_PRESSURE_DIST + 200,
+        topKts: 1100,
+      }) === PURSUIT_PRESSURE_POINTS
   );
 
   check(

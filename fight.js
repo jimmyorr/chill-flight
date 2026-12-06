@@ -929,6 +929,9 @@ export function updateFight(delta) {
       ];
 
   const botConeCos = Math.cos((FIGHT.BOT_MG_CONE_DEG * Math.PI) / 180);
+  const botMissileConeCos = Math.cos(
+    (FIGHT.BOT_MISSILE_CONE_DEG * Math.PI) / 180
+  );
 
   for (const tg of targets) {
     if (tg.crashed || tg.away) {
@@ -985,10 +988,15 @@ export function updateFight(delta) {
         }
       }
 
-      // Look for an enemy target inside forward firing cone
+      // Look for an enemy target inside forward MG cone and wider missile cone
+      const botMgRange = Math.min(
+        1500,
+        Math.max(FIGHT.BOT_MG_RANGE, (tg.speed || 280) * 1.35)
+      );
       let aimTarget = null;
       let aimDot = botConeCos;
-      let aimDist = Infinity;
+      let missileTarget = null;
+      let missileDot = botMissileConeCos;
       for (const other of allTargetsWithMe) {
         if (
           other.id === tg.id ||
@@ -1002,22 +1010,25 @@ export function updateFight(delta) {
         const dy = other.y - tg.y;
         const dz = other.z - tg.z;
         const d = Math.hypot(dx, dy, dz);
-        if (d < 80 || d > FIGHT.BOT_MG_RANGE) continue;
+        if (d < 80 || d > FIGHT.BOT_MISSILE_RANGE) continue;
         const dot = (dx * tg.fx + dy * tg.fy + dz * tg.fz) / d;
-        if (dot > aimDot) {
+        if (d <= botMgRange && dot > aimDot) {
           aimDot = dot;
           aimTarget = other;
-          aimDist = d;
+        }
+        if (d >= 300 && dot > missileDot) {
+          missileDot = dot;
+          missileTarget = other;
         }
       }
 
-      // Burst cadence so bots fire short readable bursts with generous pauses
+      // Burst cadence so bots fire readable bursts that punish flying straight
       ai.burstTimer -= dt;
       if (ai.burstTimer <= 0) {
         ai.burstOn = !ai.burstOn;
         ai.burstTimer = ai.burstOn
-          ? 0.35 + Math.random() * 0.3
-          : 1.2 + Math.random() * 0.85;
+          ? 0.55 + Math.random() * 0.35
+          : 0.85 + Math.random() * 0.55;
       }
       const botWantFire = Boolean(aimTarget && ai.burstOn);
       const bMg = stepMachineGun(ai.weapons, botWantFire, dt);
@@ -1033,8 +1044,7 @@ export function updateFight(delta) {
           y: aimTarget.vy || 0,
           z: aimTarget.vz || 0,
         });
-        // Wide arcade scatter so enemy tracers streak past dramatically without
-        // laser-beaming the player
+        // Readable scatter so enemy tracers streak past while rewarding evasion
         const spread = FIGHT.BOT_MG_SPREAD;
         let dx = lead.x - tg.x;
         let dy = lead.y - tg.y;
@@ -1064,24 +1074,24 @@ export function updateFight(delta) {
         if (camD < 650) playGunShot(true);
       }
 
-      // Bots must hold a target in their nose cone for BOT_MISSILE_LOCK_TIME
+      // Bots must hold a target in their missile cone for BOT_MISSILE_LOCK_TIME
       // before firing, and never pile a second missile onto a target that
       // already has one incoming
-      if (aimTarget && ai.missileCd <= 0 && aimDist > 320 && aimDist < 1450) {
-        if (ai.lockTargetId !== aimTarget.id) {
-          ai.lockTargetId = aimTarget.id;
+      if (missileTarget && ai.missileCd <= 0) {
+        if (ai.lockTargetId !== missileTarget.id) {
+          ai.lockTargetId = missileTarget.id;
           ai.lockTime = 0;
         }
         ai.lockTime += dt;
         const targetAlreadyHunted = missilePool.some(
-          (m) => m.active && !m.decoyPos && m.targetId === aimTarget.id
+          (m) => m.active && !m.decoyPos && m.targetId === missileTarget.id
         );
         if (
           ai.lockTime >= FIGHT.BOT_MISSILE_LOCK_TIME &&
           !targetAlreadyHunted
         ) {
           ai.lockTime = 0;
-          ai.missileCd = FIGHT.BOT_MISSILE_COOLDOWN + Math.random() * 8;
+          ai.missileCd = FIGHT.BOT_MISSILE_COOLDOWN + Math.random() * 6;
           const mSpd = Math.max(
             FIGHT.MISSILE_SPEED,
             tg.speed + FIGHT.MISSILE_SPEED_BOOST
@@ -1091,7 +1101,7 @@ export function updateFight(delta) {
             ownerTeam: tg.team,
             isLocalAuth: true,
             damage: FIGHT.BOT_MISSILE_DAMAGE,
-            targetId: aimTarget.id,
+            targetId: missileTarget.id,
             x: tg.x + tg.fx * 8,
             y: tg.y + tg.fy * 8 - 1.5,
             z: tg.z + tg.fz * 8,
@@ -1103,7 +1113,7 @@ export function updateFight(delta) {
           sendCombatMessage({
             t: 'msl',
             from: tg.id,
-            to: aimTarget.id,
+            to: missileTarget.id,
             p: [Math.round(tg.x), Math.round(tg.y), Math.round(tg.z)],
             d: [
               Math.round(tg.fx * 1000) / 1000,

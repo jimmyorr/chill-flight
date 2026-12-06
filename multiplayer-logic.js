@@ -555,11 +555,11 @@ export const TAG_END_LATE_MS = 4000;
 // Reverse tag / police pursuit (#186): `it` is the lone fugitive (own livery,
 // forced smoke) and everyone else is police in pursuit.
 export const PURSUIT_GRACE_MS = 5000;
-export const PURSUIT_BUST_POINTS = 25;
-export const PURSUIT_EVADE_POINTS = 2;
-export const PURSUIT_HEAT_POINTS = 4;
+export const PURSUIT_BUST_POINTS = 60;
+export const PURSUIT_EVADE_POINTS = 1;
+export const PURSUIT_HEAT_POINTS = 3;
 export const PURSUIT_PRESSURE_DIST = 650;
-export const PURSUIT_PRESSURE_POINTS = 1;
+export const PURSUIT_PRESSURE_POINTS = 2;
 export const PURSUIT_GETAWAY_BOOST = 1.12;
 export const PURSUIT_CATCHUP_DIST = 1800;
 
@@ -640,10 +640,28 @@ export function tagPlane(type) {
   return typeof type === 'string' ? type : 'biplane';
 }
 
+/**
+ * Gentle spatial distance multiplier for faster aircraft (1.0 for biplane/buggy
+ * up to 2.2 for jet) so Tag and Pursuit engagement rings stay playable at high speed.
+ */
+export function speedDistScale(topKts = 280) {
+  return Math.min(2.2, Math.max(1, (topKts || 280) / 280));
+}
+
+/**
+ * Tag / bust contact radius scaled gently by aircraft speed (117 m for
+ * biplane/buggy up to 176 m for jet) so high-speed flybys register cleanly.
+ */
+export function tagRadiusFor(topKts = 280) {
+  const s = Math.min(1.5, Math.max(1, Math.sqrt((topKts || 280) / 280)));
+  return Math.round(TAG_RADIUS * s);
+}
+
 /** Points a second for being `dist` (units) from whoever's it. */
-export function tagPointsRate(dist) {
-  if (dist <= TAG_NEAR) return TAG_NEAR_POINTS;
-  if (dist <= TAG_FAR) return TAG_FAR_POINTS;
+export function tagPointsRate(dist, topKts = 280) {
+  const s = speedDistScale(topKts);
+  if (dist <= TAG_NEAR * s) return TAG_NEAR_POINTS;
+  if (dist <= TAG_FAR * s) return TAG_FAR_POINTS;
   return 0;
 }
 
@@ -684,24 +702,26 @@ export function pursuitSpeedBoost({
 
 /**
  * Points per second in a pursuit round:
- * - Fugitive (`isRunner`): +4 pts/s "under heat" when any cop is within
- *   TAG_FAR (1,555 m), else +2 pts/s base; nothing off the highway in a
+ * - Fugitive (`isRunner`): +3 pts/s "under heat" when any cop is within
+ *   TAG_FAR * scale, else +1 pt/s base; nothing off the highway in a
  *   buggy pursuit (`onRoad` false), so the chase stays on the road.
- * - Police (`!isRunner`): +1 pt/s hot-pursuit pressure within 650 m.
+ * - Police (`!isRunner`): +2 pts/s hot-pursuit pressure within 650 m * scale.
  */
 export function pursuitPointsRate({
   isRunner,
   nearestCopDist = Infinity,
   runnerDist = Infinity,
   onRoad = true,
+  topKts = 280,
 }) {
+  const s = speedDistScale(topKts);
   if (isRunner) {
     if (!onRoad) return 0;
-    return nearestCopDist <= TAG_FAR
+    return nearestCopDist <= TAG_FAR * s
       ? PURSUIT_HEAT_POINTS
       : PURSUIT_EVADE_POINTS;
   }
-  return runnerDist <= PURSUIT_PRESSURE_DIST ? PURSUIT_PRESSURE_POINTS : 0;
+  return runnerDist <= PURSUIT_PRESSURE_DIST * s ? PURSUIT_PRESSURE_POINTS : 0;
 }
 
 /** Picks the starting fugitive deterministically from active seat `ids`. */

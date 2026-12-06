@@ -81,22 +81,24 @@ const STACK_UP = 45;
 const LOOPING_PITCH = 1.15;
 // ...and as hard as this bending clear of someone (bot.keep)
 const KEEP_TURN = 1.6;
-export const CHASE_TURN = 0.5;
+export const CHASE_TURN = 0.62;
+export const PURSUIT_CHASE_TURN = 0.84;
 const RUN_TURN = 0.6;
 // The chaser reacts to where its target is going with this much lag (s)
-const CHASE_REACTION = 0.7;
+const CHASE_REACTION = 0.42;
+const PURSUIT_CHASE_REACTION = 0.25;
 const MAX_BANK = 0.75;
 const ROLL_IN = 0.3;
 const MAX_CLIMB = 60;
 const MAX_SINK = 45;
-const ACCEL = 45; // units/s²
+const ACCEL = 45; // units/s² fallback when ctx.accel is not provided
 const MIN_SPEED = 90;
 
 // In tag, as fractions of the bot's top speed (whoever's it is 15% faster
 // on top, multiplayer-logic.js): a bot runner can be caught, and a bot
-// chaser a little slower than a player who's it
-export const CHASE_SPEED = 0.93;
-export const PURSUIT_CHASE_SPEED = 0.985;
+// chaser puts real pressure on turning players
+export const CHASE_SPEED = 0.95;
+export const PURSUIT_CHASE_SPEED = 1.0;
 export const RUN_SPEED = 0.88;
 export const PURSUIT_RUN_SPEED = 0.96;
 // The same in a buggy pursuit: a player's buggy rarely holds top speed over
@@ -125,10 +127,10 @@ export function pursuitDriveChase(gap) {
 }
 // Plane cops rubber-band too: PURSUIT_CHASE_SPEED close in, rising to
 // PURSUIT_FLY_CATCHUP_SPEED from PURSUIT_FLY_NEAR to PURSUIT_FLY_FAR behind
-// (about 1.17 of a player's top with the cop boost), so a pack left behind
+// (about 1.23 of a player's top with the cop boost), so a pack left behind
 // by the dash to the crate, or shaken off, is back on the runner's tail in
 // well under a round
-export const PURSUIT_FLY_CATCHUP_SPEED = 1.1;
+export const PURSUIT_FLY_CATCHUP_SPEED = 1.16;
 const PURSUIT_FLY_NEAR = 250;
 const PURSUIT_FLY_FAR = 1000;
 
@@ -145,7 +147,7 @@ export function pursuitFlyChase(gap) {
 }
 export const PURSUIT_DRIVE_RUN_SPEED = 0.86;
 // Bot cops' speed while a new runner has their head start after a bust
-export const PURSUIT_GRACE_EASE = 0.8;
+export const PURSUIT_GRACE_EASE = 0.88;
 // Other bots count as this many times further off when picking who to
 // chase, so bots go after people
 const BOT_TARGET_WEIGHT = 3;
@@ -332,12 +334,15 @@ function steer(bot, ctx, dt, heading, maxTurn) {
     maxTurn = Math.max(maxTurn, KEEP_TURN * k.urgency);
   }
   const err = wrapAngle(heading - bot.heading);
-  let rate = clamp(err * 1.5, -maxTurn, maxTurn);
+  const pursuitCop = Boolean(ctx.tag?.pursuit && ctx.tag.it && !ctx.driving);
+  const gain = pursuitCop ? 1.9 : 1.5;
+  let rate = clamp(err * gain, -maxTurn, maxTurn);
   // Flying, it rolls into and out of a turn over ROLL_IN seconds rather
   // than snapping to a new turn rate
   if (!ctx.driving) {
+    const rollIn = pursuitCop ? 0.22 : ROLL_IN;
     rate =
-      (bot.turn || 0) + (rate - (bot.turn || 0)) * Math.min(1, dt / ROLL_IN);
+      (bot.turn || 0) + (rate - (bot.turn || 0)) * Math.min(1, dt / rollIn);
   }
   bot.heading = wrapAngle(bot.heading + rate * dt);
   bot.turn = rate;
@@ -379,7 +384,8 @@ function fly(bot, dt, ctx, y, speed, floor, steep = null) {
     const ease = k.ahead > 0 ? 1 - 0.3 * k.urgency : 1 + 0.12 * k.urgency;
     speed = Math.max(MIN_SPEED * 0.8, speed * ease);
   }
-  bot.speed += clamp(speed - bot.speed, -ACCEL * dt, ACCEL * dt);
+  const accel = ctx.accel ?? Math.max(ACCEL, (ctx.topSpeed || 280) * 0.11);
+  bot.speed += clamp(speed - bot.speed, -accel * dt, accel * dt);
   const f = forwardOf(bot.heading);
   bot.x += f.x * bot.speed * dt;
   bot.z += f.z * bot.speed * dt;
@@ -657,11 +663,23 @@ function stepChaser(bot, dt, ctx) {
     bot.chaseFor = 0;
   }
   // Where the target will be when the bot gets there, roughly, eased so the
-  // bot reacts late to a turn. In pursuit, multiple bot cops flank slightly
-  // left/right until closing inside the final 160 units.
-  const t = clamp(gap / Math.max(1, bot.speed), 0, 4);
-  const flankScale = ctx.tag.pursuit ? clamp((gap - 140) / 220, 0, 1) : 0;
-  const flankSide = [-32, 32, 0][bot.slot % 3] * flankScale;
+  // bot reacts late to a turn. In flying pursuit, slot 2 presses straight down
+  // the runner's tail while slots 0 and 1 run left/right lead pincers to cut
+  // across weaves before collapsing inward at bust range.
+  const pursuitFly = Boolean(ctx.tag.pursuit && !ctx.driving);
+  const role = bot.slot % 3;
+  const distScale = ctx.driving
+    ? 1
+    : clamp((ctx.topSpeed || 280) / 280, 1, 2.2);
+  const t = pursuitFly
+    ? role === 2
+      ? clamp((gap - 120 * distScale) / Math.max(1, bot.speed), 0, 0.55)
+      : clamp((gap / Math.max(1, bot.speed)) * 0.95, 0.25, 1.35)
+    : clamp(gap / Math.max(1, bot.speed), 0, 1.8);
+  const flankScale = ctx.tag.pursuit
+    ? clamp((gap - 180 * distScale) / (260 * distScale), 0, 1)
+    : 0;
+  const flankSide = [-45, 45, 0][role] * flankScale * distScale;
   const toTarget = headingToward(bot.x, bot.z, target.x, target.z);
   const tf = forwardOf(toTarget);
   const ahead = {
@@ -670,7 +688,8 @@ function stepChaser(bot, dt, ctx) {
     z: target.z + (target.vz || 0) * t + tf.x * flankSide,
   };
   if (!bot.aim) bot.aim = {...ahead};
-  const k = 1 - Math.exp(-dt / CHASE_REACTION);
+  const reaction = pursuitFly ? PURSUIT_CHASE_REACTION : CHASE_REACTION;
+  const k = 1 - Math.exp(-dt / reaction);
   bot.aim.x = lerp(bot.aim.x, ahead.x, k);
   bot.aim.y = lerp(bot.aim.y, ahead.y, k);
   bot.aim.z = lerp(bot.aim.z, ahead.z, k);
@@ -679,7 +698,7 @@ function stepChaser(bot, dt, ctx) {
     ctx,
     dt,
     headingToward(bot.x, bot.z, bot.aim.x, bot.aim.z),
-    CHASE_TURN
+    pursuitFly ? PURSUIT_CHASE_TURN : CHASE_TURN
   );
   const chaseMult = ctx.tag.pursuit
     ? ctx.driving
@@ -703,6 +722,9 @@ function stepChaser(bot, dt, ctx) {
 // back toward the others
 function stepRunner(bot, dt, ctx) {
   const {chaser, centre, pursuit} = ctx.tag;
+  const distScale = ctx.driving
+    ? 1
+    : clamp((ctx.topSpeed || 280) / 280, 1, 2.2);
   bot.mistakeAt -= dt;
   if (bot.mistakeAt < -MISTAKE_FOR) {
     bot.mistakeAt = MISTAKE_EVERY * (0.7 + 0.6 * ((bot.age * 7.3) % 1));
@@ -713,7 +735,7 @@ function stepRunner(bot, dt, ctx) {
   }
   if (!chaser) {
     const home = centre || ctx.leader;
-    if (distance2d(bot, home) > REGROUP_DISTANCE) {
+    if (distance2d(bot, home) > REGROUP_DISTANCE * distScale) {
       steer(
         bot,
         ctx,
@@ -734,7 +756,7 @@ function stepRunner(bot, dt, ctx) {
     return;
   }
   const gap = distance2d(bot, chaser);
-  const fleeUnder = pursuit ? 820 : FLEE_DISTANCE;
+  const fleeUnder = (pursuit ? 820 : FLEE_DISTANCE) * distScale;
   if (gap < fleeUnder) {
     let away = headingToward(chaser.x, chaser.z, bot.x, bot.z);
     away += Math.sin(bot.age * (pursuit ? 0.6 : 0.45) + bot.slot * 2) * 0.65;
@@ -759,13 +781,13 @@ function stepRunner(bot, dt, ctx) {
     const jitter = 0.7 + 0.6 * ((bot.age * 3.7) % 1);
     bot.spell = (bot.daring ? DARE_FOR : WARY_FOR) * jitter;
   }
-  const want = bot.daring === false ? HOVER_FAR : HOVER_NEAR;
+  const want = (bot.daring === false ? HOVER_FAR : HOVER_NEAR) * distScale;
   // Round the chaser (each bot its own way), in or out toward `want`,
   // keeping up with where they're going
   const rx = (bot.x - chaser.x) / gap;
   const rz = (bot.z - chaser.z) / gap;
   const side = bot.slot % 2 ? 1 : -1;
-  const push = clamp((want - gap) / 250, -1.5, 1.5);
+  const push = clamp((want - gap) / (250 * distScale), -1.5, 1.5);
   // (flat out to catch up)
   const run = ctx.topSpeed * (dawdling ? 0.6 : gap > want ? 1 : RUN_SPEED);
   const vx = (chaser.vx || 0) + (-rz * side + rx * push) * run * 0.6;
@@ -977,14 +999,21 @@ function shove(bot, dt, ctx) {
 // overshooting too close (so it loops back around for another pass), pulls a
 // sharp evasive break when a missile is incoming, and curves back toward the
 // combat center if the dogfight drifts far away.
-const FIGHT_TURN = 0.58;
-const FIGHT_EVADE_TURN = 0.92;
+const FIGHT_TURN = 0.78;
+const FIGHT_EVADE_TURN = 1.05;
 const FIGHT_BREAK_DIST = 300;
 const FIGHT_REJOIN_CENTER = 2800;
 
 function stepFighter(bot, dt, ctx) {
   const fight = ctx.fight;
   const targets = fight.targets || [];
+  const speedScale = clamp((ctx.topSpeed || 280) / 280, 1, 1.8);
+  const rejoinCenter = Math.max(
+    FIGHT_REJOIN_CENTER,
+    ((ctx.topSpeed || 280) / FIGHT_TURN) * 2.2
+  );
+  const breakDist = FIGHT_BREAK_DIST * speedScale;
+
   bot.evadeFor = Math.max(0, (bot.evadeFor || 0) - dt);
   if (fight.evade && bot.evadeFor <= 0) {
     bot.evadeFor = 1.6;
@@ -995,12 +1024,12 @@ function stepFighter(bot, dt, ctx) {
       bot.heading + (bot.evadeDir || 1) * Math.PI * 0.55
     );
     steer(bot, ctx, dt, breakHeading, FIGHT_EVADE_TURN);
-    move(bot, dt, ctx, bot.y + 45, ctx.topSpeed * 0.88, CHASE_CLEARANCE);
+    move(bot, dt, ctx, bot.y + 45, ctx.topSpeed * 0.95, CHASE_CLEARANCE);
     return;
   }
 
   // Softly pull back toward the combat area if drifted far out
-  if (fight.center && distance2d(bot, fight.center) > FIGHT_REJOIN_CENTER) {
+  if (fight.center && distance2d(bot, fight.center) > rejoinCenter) {
     steer(
       bot,
       ctx,
@@ -1013,7 +1042,7 @@ function stepFighter(bot, dt, ctx) {
       dt,
       ctx,
       fight.center.y + 40,
-      ctx.topSpeed * 0.88,
+      ctx.topSpeed * 1.05,
       WING_CLEARANCE
     );
     return;
@@ -1043,32 +1072,34 @@ function stepFighter(bot, dt, ctx) {
     // Circle near the leader/center if everyone else is currently respawning
     const c = fight.center || ctx.leader;
     const angle = bot.age * 0.45 + bot.slot * 2.1;
-    const ax = c.x + Math.cos(angle) * ORBIT_RADIUS;
-    const az = c.z + Math.sin(angle) * ORBIT_RADIUS;
+    const orbitR = ORBIT_RADIUS * speedScale;
+    const ax = c.x + Math.cos(angle) * orbitR;
+    const az = c.z + Math.sin(angle) * orbitR;
     steer(bot, ctx, dt, headingToward(bot.x, bot.z, ax, az), WING_TURN);
-    move(bot, dt, ctx, c.y + 60, ctx.topSpeed * 0.78, WING_CLEARANCE);
+    move(bot, dt, ctx, c.y + 60, ctx.topSpeed * 0.85, WING_CLEARANCE);
     return;
   }
 
   const d2 = distance2d(bot, target);
   // Lead target slightly for smooth pursuit curves
-  const leadTime = clamp(d2 / Math.max(200, ctx.topSpeed * 2), 0.1, 0.7);
+  const leadTime = clamp(d2 / Math.max(200, ctx.topSpeed * 2), 0.1, 0.75);
   const tx = target.x + (target.vx || 0) * leadTime;
   const ty = target.y + (target.vy || 0) * leadTime;
   const tz = target.z + (target.vz || 0) * leadTime;
 
   let desiredHeading = headingToward(bot.x, bot.z, tx, tz);
   let targetY = ty;
-  let speedShare = 0.83;
-  if (d2 < FIGHT_BREAK_DIST) {
+  let speedShare = 0.9;
+  if (d2 < breakDist) {
     // Break off upward and sideways so it swings wide for another pass
     desiredHeading = wrapAngle(
       desiredHeading + (bot.slot % 2 === 0 ? 1.1 : -1.1)
     );
     targetY = ty + 85;
-    speedShare = 0.88;
-  } else if (d2 > 1400) {
-    speedShare = 0.9;
+    speedShare = 0.95;
+  } else if (d2 > 1100 * speedScale) {
+    // Catch-up boost so bots reel in a fleeing player instead of falling km behind
+    speedShare = 1.05;
   }
 
   steer(bot, ctx, dt, desiredHeading, FIGHT_TURN);

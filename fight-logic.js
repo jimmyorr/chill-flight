@@ -41,14 +41,16 @@ export const FIGHT = Object.freeze({
   FLARE_DECOY_RANGE: 650, // incoming missiles within this distance break lock
 
   BOT_RESPAWN_TIME: 2.3, // matches CRASH.DURATION (crash-logic.js)
-  BOT_MG_RANGE: 820,
-  BOT_MG_CONE_DEG: 9,
-  BOT_MG_SPREAD: 0.13, // wide scatter so bot tracers streak dramatically without laser-beaming
-  BOT_MG_DAMAGE: 4,
-  BOT_MISSILE_DAMAGE: 35,
-  BOT_MISSILE_LOCK_TIME: 2.4, // bots must hold a target in cone before firing
-  BOT_MISSILE_COOLDOWN: 22.0,
-  BOT_FLARE_CHANCE: 0.3,
+  BOT_MG_RANGE: 950,
+  BOT_MG_CONE_DEG: 10,
+  BOT_MG_SPREAD: 0.075, // readable tracer scatter that punishes flying straight without laser-beaming
+  BOT_MG_DAMAGE: 6,
+  BOT_MISSILE_RANGE: 1750,
+  BOT_MISSILE_CONE_DEG: 15,
+  BOT_MISSILE_DAMAGE: 40,
+  BOT_MISSILE_LOCK_TIME: 1.5, // bots must hold a target in missile cone before firing
+  BOT_MISSILE_COOLDOWN: 14.0,
+  BOT_FLARE_CHANCE: 0.35,
 });
 
 const DEG2RAD = Math.PI / 180;

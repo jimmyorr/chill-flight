@@ -160,6 +160,7 @@ import {
   roomSocketUrl,
   tagPlane,
   tagPointsRate,
+  tagRadiusFor,
   tagTarget,
   tagWinner,
   unpackState,
@@ -1212,6 +1213,8 @@ function scoreTag(rawNow) {
   scoredAt = rawNow;
   if (rawNow < tagEndsAt) {
     const itPos = findItPosition(rawNow);
+    const tagTopKts =
+      PLANE_HANDLING[tag.plane || activePlaneType()]?.topKts ?? 280;
     if (tag.mode === 'pursuit') {
       const spots = playerSpots(rawNow);
       const nearestCopTo = (rx, ry, rz) => {
@@ -1232,12 +1235,14 @@ function scoreTag(rawNow) {
             isRunner: true,
             nearestCopDist: runnerCopDist,
             onRoad: !myOffRoad,
+            topKts: tagTopKts,
           });
           myPoints += scoringRate * dt;
         } else if (itPos) {
           scoringRate = pursuitPointsRate({
             isRunner: false,
             runnerDist: planeGroup.position.distanceTo(itPos),
+            topKts: tagTopKts,
           });
           myPoints += scoringRate * dt;
         }
@@ -1249,6 +1254,7 @@ function scoreTag(rawNow) {
             nearestCopDist: nearestCopTo(bot.x, bot.y, bot.z),
             onRoad:
               !tag.road || (bot.y > WATER_LEVEL + 1 && onHighway(bot.x, bot.z)),
+            topKts: tagTopKts,
           });
           peer.points = (peer.points || 0) + rate * dt;
         } else if (itPos) {
@@ -1257,19 +1263,26 @@ function scoreTag(rawNow) {
             bot.y - itPos.y,
             bot.z - itPos.z
           );
-          const rate = pursuitPointsRate({isRunner: false, runnerDist: d});
+          const rate = pursuitPointsRate({
+            isRunner: false,
+            runnerDist: d,
+            topKts: tagTopKts,
+          });
           peer.points = (peer.points || 0) + rate * dt;
         }
       }
     } else if (itPos) {
       if (tag.it !== room.id && !state.isPaused && !state.isCrashed) {
-        scoringRate = tagPointsRate(planeGroup.position.distanceTo(itPos));
+        scoringRate = tagPointsRate(
+          planeGroup.position.distanceTo(itPos),
+          tagTopKts
+        );
         myPoints += scoringRate * dt;
       }
       for (const {bot, peer} of myBots.values()) {
         if (peer.id === tag.it) continue;
         const d = Math.hypot(bot.x - itPos.x, bot.y - itPos.y, bot.z - itPos.z);
-        peer.points = (peer.points || 0) + tagPointsRate(d) * dt;
+        peer.points = (peer.points || 0) + tagPointsRate(d, tagTopKts) * dt;
       }
     }
   } else {
@@ -1746,7 +1759,11 @@ function stepRace(rawNow) {
   // Close behind another racer: a tow
   if (racing && sinceGo >= 0 && myRace.finish === null && !state.isPaused) {
     const me = leaderNow();
-    if (inSlipstream(me, slipOthers(playerSpots(rawNow), room.id))) {
+    const raceTopKts =
+      PLANE_HANDLING[race.plane || activePlaneType()]?.topKts ?? 280;
+    if (
+      inSlipstream(me, slipOthers(playerSpots(rawNow), room.id), raceTopKts)
+    ) {
       slipUntil = rawNow + SLIP_HOLD * 1000;
     }
   }
@@ -2280,7 +2297,7 @@ function stepMyBots(delta, rawNow) {
       };
       if (sinceGo >= 0 && gate) {
         const me = {x: bot.x, y: bot.y, z: bot.z, heading: bot.heading};
-        if (inSlipstream(me, slipOthers(spots, peer.id))) {
+        if (inSlipstream(me, slipOthers(spots, peer.id), baseTop)) {
           bot.slipUntil = rawNow + SLIP_HOLD * 1000;
         }
         if (rawNow < (bot.slipUntil || 0)) topSpeed *= SLIP.BOOST;
@@ -2357,6 +2374,7 @@ function stepMyBots(delta, rawNow) {
       waterLevel: WATER_LEVEL,
       leader,
       topSpeed,
+      accel: PLANE_HANDLING[plane]?.accelKts,
       tag: raceCtx || fightCtx ? null : tagCtx,
       race: raceCtx,
       fight: raceCtx ? null : fightCtx,
@@ -2583,6 +2601,9 @@ function botTags(rawNow) {
   const pursuit = tag.mode === 'pursuit';
   const graceMs = pursuit ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
   if (rawNow - tagSince <= graceMs || rawNow >= tagEndsAt) return;
+  const tagTopKts =
+    PLANE_HANDLING[tag.plane || activePlaneType()]?.topKts ?? 280;
+  const radius = tagRadiusFor(tagTopKts);
   if (pursuit) {
     const itSpot = playerSpots(rawNow).find((p) => p.id === tag.it);
     if (!itSpot || itSpot.paused) return;
@@ -2594,7 +2615,7 @@ function botTags(rawNow) {
         bot.y - _botPos.y,
         bot.z - _botPos.z
       );
-      if (d < TAG_RADIUS) {
+      if (d < radius) {
         sendTag(peer.id, {mode: 'pursuit', bustedBy: peer.id});
         return;
       }
@@ -2615,7 +2636,7 @@ function botTags(rawNow) {
     paused: p.paused,
   }));
   _botPos.set(mine.bot.x, mine.bot.y, mine.bot.z);
-  const target = tagTarget(_botPos, others);
+  const target = tagTarget(_botPos, others, radius);
   if (target) sendTag(target);
 }
 
@@ -3169,8 +3190,11 @@ function gatherForTag() {
 
 // --- MARKERS ---
 
+const pendingMarkers = [];
+
 // A friend's marker: over their plane when in view, at the screen's edge
-// when they're out of view
+// when they're out of view. Positioned in layoutMarkers() so nearby labels
+// don't stack on top of each other or clip into the bottom throttle/combat bar.
 function placeMarker(peer, dist) {
   const marker = peer.marker;
   if (!marker || state.isVRPresenting || (fight.active && peer.crashed)) {
@@ -3178,9 +3202,13 @@ function placeMarker(peer, dist) {
     return;
   }
   const place = screenPlacement(_pos.x, _pos.y + 10, _pos.z);
+  const h = window.innerHeight;
+  const topSafe = 96;
+  const bottomSafe = Math.max(topSafe + 40, h - (fight.active ? 156 : 104));
+  const sy = THREE.MathUtils.clamp(place.sy, topSafe, bottomSafe);
   marker.hidden = false;
   marker.classList.toggle('offscreen', !place.onScreen);
-  marker.style.transform = `translate(${place.sx.toFixed(1)}px, ${place.sy.toFixed(1)}px)`;
+  pendingMarkers.push({marker, sx: place.sx, sy, topSafe, bottomSafe});
   if (!place.onScreen) {
     marker.style.setProperty('--friend-angle', `${place.angle.toFixed(3)}rad`);
   }
@@ -3227,6 +3255,34 @@ function placeMarker(peer, dist) {
     bar.append(fill);
     peer.markerText.append(bar);
   }
+}
+
+function layoutMarkers() {
+  if (pendingMarkers.length === 0) return;
+  pendingMarkers.sort((a, b) => a.sy - b.sy);
+  const minDx = 116;
+  const minDy = 22;
+  for (let i = 1; i < pendingMarkers.length; i++) {
+    const cur = pendingMarkers[i];
+    for (let j = 0; j < i; j++) {
+      const prev = pendingMarkers[j];
+      if (Math.abs(cur.sx - prev.sx) < minDx && cur.sy - prev.sy < minDy) {
+        cur.sy = Math.min(cur.bottomSafe, prev.sy + minDy);
+      }
+    }
+  }
+  // If pushed against bottomSafe, nudge earlier overlapping markers upward
+  for (let i = pendingMarkers.length - 2; i >= 0; i--) {
+    const cur = pendingMarkers[i];
+    const next = pendingMarkers[i + 1];
+    if (Math.abs(next.sx - cur.sx) < minDx && next.sy - cur.sy < minDy) {
+      cur.sy = Math.max(cur.topSafe, next.sy - minDy);
+    }
+  }
+  for (const m of pendingMarkers) {
+    m.marker.style.transform = `translate(${m.sx.toFixed(1)}px, ${m.sy.toFixed(1)}px)`;
+  }
+  pendingMarkers.length = 0;
 }
 
 const _mapPos = new THREE.Vector3();
@@ -3549,6 +3605,7 @@ export function updateMultiplayer(delta) {
     const dist = camera.position.distanceTo(_pos);
     placeMarker(peer, dist);
   }
+  layoutMarkers();
   // In tag, whoever's it tags anyone in reach; in pursuit, any cop busts the
   // fugitive in reach (after the round's or handoff's grace window).
   const graceMs = isPursuitMode() ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
@@ -3558,10 +3615,13 @@ export function updateMultiplayer(delta) {
     rawNow - tagSince > graceMs &&
     rawNow < tagEndsAt
   ) {
+    const tagTopKts =
+      PLANE_HANDLING[tag.plane || activePlaneType()]?.topKts ?? 280;
+    const radius = tagRadiusFor(tagTopKts);
     if (isPursuitMode()) {
       if (tag.it !== room.id) {
         const itPos = findItPosition(rawNow);
-        if (itPos && planeGroup.position.distanceTo(itPos) < TAG_RADIUS) {
+        if (itPos && planeGroup.position.distanceTo(itPos) < radius) {
           sendTag(room.id, {mode: 'pursuit', bustedBy: room.id});
         }
       }
@@ -3575,7 +3635,7 @@ export function updateMultiplayer(delta) {
             paused: isAway(peer, rawNow) || !!peer.crashed,
           });
       }
-      const target = tagTarget(planeGroup.position, others);
+      const target = tagTarget(planeGroup.position, others, radius);
       if (target) sendTag(target);
     }
   }

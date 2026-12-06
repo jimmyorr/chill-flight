@@ -20,14 +20,15 @@ import {forwardOf, headingToward} from '../traffic-logic.js';
 import {
   TAG_FAR,
   TAG_GRACE_MS,
-  TAG_RADIUS,
   TAG_ROUND_MS,
   TAG_SPEED_BOOST,
   PURSUIT_BUST_POINTS,
   PURSUIT_GRACE_MS,
   pursuitPointsRate,
   pursuitSpeedBoost,
+  speedDistScale,
   tagPointsRate,
+  tagRadiusFor,
 } from '../multiplayer-logic.js';
 import {
   fanSpot,
@@ -74,14 +75,30 @@ function makeTerrain(seed) {
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-function moveHuman(p, dt, desiredHeading, targetY, speed, turnRate, elevAt) {
+// Matches game-loop.js agility + high-speed turn fade (biplane nimble, jet wider)
+const humanTurnRate = (plane) =>
+  plane === 'jet' ? 0.72 : plane === 'twin' ? 0.82 : 0.95;
+
+function moveHuman(
+  p,
+  dt,
+  desiredHeading,
+  targetY,
+  targetSpeed,
+  turnRate,
+  elevAt,
+  accelKts = 45,
+  decelKts = 45
+) {
   const diff = wrapAngle(desiredHeading - p.heading);
   const step = Math.max(-turnRate * dt, Math.min(turnRate * dt, diff));
   p.heading = wrapAngle(p.heading + step);
   const f = forwardOf(p.heading);
-  p.speed = speed;
-  p.vx = f.x * speed;
-  p.vz = f.z * speed;
+  const deltaV = targetSpeed - p.speed;
+  const maxDv = (deltaV >= 0 ? accelKts : decelKts) * dt;
+  p.speed += Math.max(-maxDv, Math.min(maxDv, deltaV));
+  p.vx = f.x * p.speed;
+  p.vz = f.z * p.speed;
   p.vy = Math.max(-55, Math.min(55, (targetY - p.y) * 0.85));
   p.x += p.vx * dt;
   p.z += p.vz * dt;
@@ -96,7 +113,12 @@ function moveHuman(p, dt, desiredHeading, targetY, speed, turnRate, elevAt) {
 function simulateTagMatch({plane, seed}) {
   const rng = makeRng(seed);
   const elevAt = makeTerrain(seed);
-  const baseTop = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const handling = PLANE_HANDLING[plane] || {};
+  const baseTop = handling.topKts ?? 280;
+  const accelKts = handling.accelKts ?? 45;
+  const decelKts = handling.decelKts ?? 45;
+  const radius = tagRadiusFor(baseTop);
+  const dScale = speedDistScale(baseTop);
   const startY = Math.max(elevAt(0, 0), WATER_LEVEL) + 220;
 
   const human = {
@@ -169,7 +191,7 @@ function simulateTagMatch({plane, seed}) {
       z: spots.reduce((s, p) => s + p.z, 0) / spots.length,
     };
 
-    // Human AI: chases nearest runner when "it", else orbits at daring 450m and flees under 220m
+    // Human AI: chases nearest runner when "it", else orbits at daring range and flees when close
     if (itId === 'human') {
       humanItSteps++;
       let best = null;
@@ -191,20 +213,22 @@ function simulateTagMatch({plane, seed}) {
         aimH,
         best?.y ?? human.y,
         baseTop * TAG_SPEED_BOOST * 0.94,
-        0.92,
-        elevAt
+        humanTurnRate(plane),
+        elevAt,
+        accelKts,
+        decelKts
       );
     } else {
       humanNonItSteps++;
       const dIt = dist3(human, itSpot);
       let aimH;
-      if (dIt < 240) {
+      if (dIt < 240 * dScale) {
         // Break away from "it"
         aimH = wrapAngle(
           headingToward(itSpot.x, itSpot.z, human.x, human.z) +
             Math.sin(nowSec * 0.8) * 0.5
         );
-      } else if (dIt > 540) {
+      } else if (dIt > 540 * dScale) {
         // Turn back in to keep scoring near "it"
         aimH = headingToward(human.x, human.z, itSpot.x, itSpot.z);
       } else {
@@ -212,7 +236,17 @@ function simulateTagMatch({plane, seed}) {
         const toIt = headingToward(human.x, human.z, itSpot.x, itSpot.z);
         aimH = wrapAngle(toIt + Math.PI * 0.48);
       }
-      moveHuman(human, DT, aimH, itSpot.y + 20, baseTop * 0.93, 0.92, elevAt);
+      moveHuman(
+        human,
+        DT,
+        aimH,
+        itSpot.y + 20,
+        baseTop * 0.93,
+        humanTurnRate(plane),
+        elevAt,
+        accelKts,
+        decelKts
+      );
     }
 
     // Bots step via real stepBot()
@@ -239,6 +273,7 @@ function simulateTagMatch({plane, seed}) {
         waterLevel: WATER_LEVEL,
         leader,
         topSpeed,
+        accel: accelKts,
         tag: tagCtx,
       });
     }
@@ -247,14 +282,14 @@ function simulateTagMatch({plane, seed}) {
     const itNow =
       itId === 'human' ? human : bots.find((b) => b.id === itId).bot;
     if (itId !== 'human') {
-      const rate = tagPointsRate(dist3(human, itNow));
+      const rate = tagPointsRate(dist3(human, itNow), baseTop);
       human.points += rate * DT;
       if (rate > 0) humanScoringSteps++;
       if (rate >= 3) humanNearSteps++;
     }
     for (const entry of bots) {
       if (entry.id === itId) continue;
-      entry.points += tagPointsRate(dist3(entry.bot, itNow)) * DT;
+      entry.points += tagPointsRate(dist3(entry.bot, itNow), baseTop) * DT;
     }
 
     // Tag handoff check
@@ -264,7 +299,7 @@ function simulateTagMatch({plane, seed}) {
         ...bots.map((b) => ({id: b.id, pos: b.bot})),
       ].filter((c) => c.id !== itId);
       let tagged = null;
-      let bestD = TAG_RADIUS;
+      let bestD = radius;
       for (const c of candidates) {
         if (itId !== 'human' && c.id === tagBefore) continue;
         const d = dist3(itNow, c.pos);
@@ -309,7 +344,12 @@ function simulateTagMatch({plane, seed}) {
 
 function simulatePursuitMatch({plane, seed}) {
   const elevAt = makeTerrain(seed);
-  const baseTop = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const handling = PLANE_HANDLING[plane] || {};
+  const baseTop = handling.topKts ?? 280;
+  const accelKts = handling.accelKts ?? 45;
+  const decelKts = handling.decelKts ?? 45;
+  const radius = tagRadiusFor(baseTop);
+  const heatDist = TAG_FAR * speedDistScale(baseTop);
   const startY = Math.max(elevAt(0, 0), WATER_LEVEL) + 220;
 
   let runnerId = seed % 2 === 0 ? 'human' : `bot-${seed % 3}`;
@@ -421,8 +461,10 @@ function simulatePursuitMatch({plane, seed}) {
         awayH,
         startY + Math.sin(nowSec * 0.4) * 80,
         baseTop * humanBoost * 0.96,
-        0.95,
-        elevAt
+        humanTurnRate(plane),
+        elevAt,
+        accelKts,
+        decelKts
       );
     } else {
       const aimH = headingToward(
@@ -437,8 +479,10 @@ function simulatePursuitMatch({plane, seed}) {
         aimH,
         runnerSpot.y,
         baseTop * humanBoost * 0.96,
-        0.95,
-        elevAt
+        humanTurnRate(plane),
+        elevAt,
+        accelKts,
+        decelKts
       );
     }
 
@@ -493,6 +537,7 @@ function simulatePursuitMatch({plane, seed}) {
         waterLevel: WATER_LEVEL,
         leader,
         topSpeed,
+        accel: accelKts,
         tag: tagCtx,
       });
     }
@@ -511,7 +556,7 @@ function simulatePursuitMatch({plane, seed}) {
     }
 
     runnerTotalSteps++;
-    if (nearestCopToRunner <= TAG_FAR) runnerHeatSteps++;
+    if (nearestCopToRunner <= heatDist) runnerHeatSteps++;
 
     for (const e of allEnts) {
       const isR = e.id === runnerId;
@@ -520,6 +565,7 @@ function simulatePursuitMatch({plane, seed}) {
         nearestCopDist: isR ? nearestCopToRunner : Infinity,
         runnerDist: isR ? 0 : dist3(e.pos, rEnt.pos),
         onRoad: true,
+        topKts: baseTop,
       });
       e.ref.points += rate * DT;
       if (!isR) {
@@ -531,7 +577,7 @@ function simulatePursuitMatch({plane, seed}) {
     // Bust check
     if (!grace) {
       let buster = null;
-      let bestD = TAG_RADIUS;
+      let bestD = radius;
       for (const e of allEnts) {
         if (e.id === runnerId) continue;
         const d = dist3(e.pos, rEnt.pos);
@@ -578,7 +624,10 @@ function simulatePursuitMatch({plane, seed}) {
 
 function simulateRaceMatch({plane, seed}) {
   const elevAt = makeTerrain(seed);
-  const topKts = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const handling = PLANE_HANDLING[plane] || {};
+  const topKts = handling.topKts ?? 280;
+  const accelKts = handling.accelKts ?? 45;
+  const decelKts = handling.decelKts ?? 45;
   const startY = Math.max(elevAt(0, 0), WATER_LEVEL) + 220;
   const course = planeCourse(
     {x: 0, y: startY, z: 0, heading: 0},
@@ -589,7 +638,7 @@ function simulateRaceMatch({plane, seed}) {
   );
 
   const ids = ['human', 'bot-0', 'bot-1', 'bot-2'];
-  const holdSpeed = (PLANE_HANDLING[plane]?.levelKts ?? 180) * 0.7;
+  const holdSpeed = (handling.levelKts ?? 180) * 0.7;
 
   const hSpot = gridSpot(course, 0, holdSpeed, 0);
   const human = {
@@ -657,12 +706,13 @@ function simulateRaceMatch({plane, seed}) {
       })),
     ];
 
-    // Human flies through gates at ~92% top speed (average player line), with slipstream
+    // Human flies through gates at ~94% top speed (good average line), with slipstream
     if (human.finish === null) {
       if (
         inSlipstream(
           allPos[0],
-          allPos.filter((p) => p.id !== 'human')
+          allPos.filter((p) => p.id !== 'human'),
+          topKts
         )
       ) {
         human.slipUntil = nowSec + SLIP_HOLD;
@@ -677,9 +727,11 @@ function simulateRaceMatch({plane, seed}) {
         DT,
         aimH,
         gate.y,
-        topKts * 0.92 * (inSlip ? SLIP.BOOST : 1),
-        0.95,
-        elevAt
+        topKts * 0.94 * (inSlip ? SLIP.BOOST : 1),
+        humanTurnRate(plane),
+        elevAt,
+        accelKts,
+        decelKts
       );
       if (passesGate(gate, course.kind, prev, human)) {
         human.gates++;
@@ -708,7 +760,8 @@ function simulateRaceMatch({plane, seed}) {
         if (
           inSlipstream(
             me,
-            allPos.filter((p) => p.id !== entry.id)
+            allPos.filter((p) => p.id !== entry.id),
+            topKts
           )
         ) {
           entry.slipUntil = nowSec + SLIP_HOLD;
@@ -721,6 +774,7 @@ function simulateRaceMatch({plane, seed}) {
         waterLevel: WATER_LEVEL,
         leader,
         topSpeed,
+        accel: accelKts,
         race: {
           hold: false,
           holdSpeed,

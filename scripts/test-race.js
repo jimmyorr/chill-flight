@@ -208,6 +208,11 @@ const runsAt = (n, along) =>
     'Head on does not',
     !inSlipstream(me, [{x: 0, y: 100, z: -150, heading: Math.PI}])
   );
+  check(
+    'Jet slipstream scales trailing reach with top speed',
+    !inSlipstream(me, [{x: 0, y: 100, z: -900, heading: 0}], 280) &&
+      inSlipstream(me, [{x: 0, y: 100, z: -900, heading: 0}], 1100)
+  );
 }
 
 // --- RESULTS ---

@@ -544,20 +544,27 @@ export function missedGate(gate, x, z) {
 
 // --- SLIPSTREAM ---
 
+/** Slipstream trailing reach scaled to aircraft speed (~1.1 s behind). */
+export function slipRange(topKts = 280) {
+  return Math.max(SLIP.RANGE, Math.round((topKts || 280) * 1.1));
+}
+
 /**
  * Whether `me` ({x, y, z, heading}) is in the slipstream of any of
  * `others`: close behind one going much the same way.
  */
-export function inSlipstream(me, others) {
+export function inSlipstream(me, others, topKts = 280) {
   const f = forwardOf(me.heading);
+  const range = slipRange(topKts);
+  const up = Math.max(SLIP.UP, range * 0.14);
   for (const o of others) {
     const dx = o.x - me.x;
     const dz = o.z - me.z;
     const ahead = dx * f.x + dz * f.z;
-    if (ahead <= 0 || ahead > SLIP.RANGE) continue;
+    if (ahead <= 0 || ahead > range) continue;
     const across = Math.abs(-dx * f.z + dz * f.x);
     if (across > ahead * Math.tan(SLIP.CONE) + 15) continue;
-    if (Math.abs((o.y ?? me.y) - me.y) > SLIP.UP) continue;
+    if (Math.abs((o.y ?? me.y) - me.y) > up) continue;
     if (Math.abs(wrap(o.heading - me.heading)) > SLIP.HEADING) continue;
     return true;
   }

@@ -166,7 +166,8 @@
    theme still covers splash, menus, dialogs and the map. These repeat the
    dark :root values; the --hud-* tokens only exist there. */
 #cockpit-ui,
-#mobile-controls {
+#mobile-controls,
+#fight-hud {
   --surface-floating: rgba(14, 18, 28, 0.86);
   --surface-floating-hover: rgba(24, 30, 44, 0.92);
   --text-primary: #f8fafc;
@@ -4362,14 +4363,17 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   top: 10px;
   left: 0;
   transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(14, 18, 28, 0.52);
   font:
     600 10px Inter,
     -apple-system,
     sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
-  color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   white-space: nowrap;
 }
 
@@ -4531,14 +4535,17 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   top: 9px;
   left: 0;
   transform: translateX(var(--friend-shift, -50%));
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(14, 18, 28, 0.52);
   font:
     600 10px Inter,
     -apple-system,
     sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   white-space: nowrap;
 }
 
