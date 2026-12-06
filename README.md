@@ -818,10 +818,11 @@ Renders a labeled contact sheet of sky, cloud and sunset states in one tab (comp
 
 ```bash
 npm run sim:fight [-- --planes=biplane,jet --seeds=4]
+npm run sim:modes [-- --modes=tag,pursuit,race --seeds=4]
 npm run hud:sheet -- out.jpg [fight|tag|pursuit|race] [--plane=biplane]
 ```
 
-Audits multiplayer balance and responsive HUD layouts (used by the `gameplay-critic` skill). `sim:fight` runs deterministic 2-minute headless Fight Flight dogfights (1 scripted player + 3 bots) and reports kills, deaths, bot-vs-bot activity, incoming missiles per minute, 3-on-1 focus-fire %, and combat density against balance thresholds. `hud:sheet` opens the chosen multiplayer mode in one headless Chrome tab, checks DOM overlap and viewport clipping across Desktop (`1280x720`), iPhone portrait dark and light (`390x844`), and iPad landscape (`1024x768`), and writes a labeled 2x2 JPEG contact sheet.
+Audits multiplayer balance and responsive HUD layouts (used by the `gameplay-critic` skill). `sim:fight` runs deterministic 2-minute headless Fight Flight dogfights (1 scripted player + 3 bots) and reports kills, deaths, bot-vs-bot activity, incoming missiles per minute, 3-on-1 focus-fire %, and combat density against balance thresholds. `sim:modes` runs full 4-player Tag, Pursuit, and Race matches on seeded terrain and reports handoffs/busts, run durations, heat/pressure uptime, race finish times, slipstream usage, and 1st-vs-2nd margins. `hud:sheet` opens the chosen multiplayer mode in one headless Chrome tab, checks DOM overlap and viewport clipping across Desktop (`1280x720`), iPhone portrait dark and light (`390x844`), and iPad landscape (`1024x768`), and writes a labeled 2x2 JPEG contact sheet.
 
 ```bash
 npm run bench [-- label]

@@ -29,7 +29,11 @@ Run the deterministic Node balance harness for the mode(s) being tuned:
 npm run sim:fight
 node scripts/sim-fight.js --planes=biplane,jet --seeds=6
 
-# Tag, Pursuit, and Race bot & scoring simulations
+# Tag, Pursuit, and Race full-match gameplay simulator (pacing, busts/tags, close finishes)
+npm run sim:modes
+node scripts/sim-modes.js --modes=tag,pursuit,race --seeds=6
+
+# Unit checks for bots, race courses, multiplayer, and fight mechanics
 npm run test:bots
 npm run test:race
 npm run test:multiplayer
