@@ -1160,17 +1160,23 @@ waterMaterial.onBeforeCompile = function (shader) {
         // submerged bubble halo, dimmed naturally at night.
         if (uWhitecaps > 0.01 && vDistanceXZ < 4500.0) {
           vec2 wp = vWorldPosition.xz - windDir * (uTime * 2.2);
-          float capN = noise(wp * 0.05) * 0.42 + noise(wp * 0.22) * 0.58;
+          float foamDetailAA = 1.0 - smoothstep(1.2, 4.8, footprint);
+          float fineFoam = noise(wp * 0.68 + vec2(3.1, 7.4));
+          float capN = noise(wp * 0.05) * 0.38 + noise(wp * 0.22) * 0.44
+                     + mix(0.5, fineFoam, foamDetailAA) * 0.18;
           vec2 streakWarp = vec2(noise(wp * 0.018 + 2.3), noise(wp * 0.018 - 5.1)) * 18.0;
           vec2 wpS = wp + streakWarp;
           vec2 streakUV = vec2(dot(wpS, windDir) * 0.022, dot(wpS, windCross) * 0.075);
           float streakN = noise(streakUV) * 0.55 + noise(streakUV * 2.4 + vec2(4.1, 1.7)) * 0.45;
           float life = fract(uTime / 12.0 + noise(wp * 0.008 + 17.3) * 3.0);
           float bloom = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.2, 0.95, life));
-          float capEdge = 0.81 - uWhitecaps * 0.11 + (1.0 - bloom) * 0.10;
+          float capEdge = 0.80 - uWhitecaps * 0.11 + (1.0 - bloom) * 0.10;
           float capDist = 1.0 - smoothstep(1400.0, 4500.0, vDistanceXZ);
-          float crestCap = smoothstep(capEdge, capEdge + 0.08, capN) * bloom;
-          float lacyBreak = smoothstep(0.38, 0.74, capN);
+          // Up close, carve fine lacy pockets inside breaking whitecaps so they
+          // read as aerated sea-spray froth rather than smooth round puddles
+          float laceMask = mix(1.0, smoothstep(0.24, 0.62, fineFoam) * 0.88 + 0.12, foamDetailAA);
+          float crestCap = smoothstep(capEdge, capEdge + 0.06, capN) * bloom * laceMask;
+          float lacyBreak = smoothstep(0.38, 0.74, capN) * laceMask;
           float windStreak = smoothstep(0.75 - uWhitecaps * 0.10, 0.90 - uWhitecaps * 0.08, streakN)
                            * lacyBreak * 0.48 * uWhitecaps;
           float cap = clamp(max(crestCap, windStreak), 0.0, 1.0) * openSea * capDist;

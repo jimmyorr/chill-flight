@@ -718,10 +718,10 @@ float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
   duskLit *= mix(0.90, 1.0, sunward);
   brightEdgeColor = mix(brightEdgeColor, duskLit, dusk * mix(0.76, 1.0, sunward) * vivid);
   // Shaded cloud bodies carry atmospheric twilight blue away from the sun and
-  // deep dusk indigo-slate when backlit toward the sun (never muddy grey)
-  vec3 duskShadow = mix(vec3(0.28, 0.42, 0.66), vec3(0.32, 0.36, 0.50), sunward);
-  duskShadow = mix(duskShadow, topCol, 0.32);
-  shadowColor = mix(shadowColor, duskShadow, dusk * mix(0.48, 0.78, low));
+  // deep dusk indigo-slate when backlit toward the sun (never khaki/muddy grey)
+  vec3 duskShadow = mix(vec3(0.24, 0.38, 0.64), vec3(0.25, 0.30, 0.49), sunward);
+  duskShadow = mix(duskShadow, topCol, 0.30);
+  shadowColor = mix(shadowColor, duskShadow, dusk * mix(0.52, 0.82, low));
 
   // After sunset the sun lights only their undersides from below the horizon:
   // glowing vermilion-orange toward it, warm peach-coral alpenglow opposite,
@@ -730,16 +730,16 @@ float duskCloudLight(vec3 dir, vec2 sunDir2D, float stormDimming, vec3 sunDir,
   vec3 emberLit = mix(vec3(0.95, 0.68, 0.54), vec3(1.0, 0.44, 0.22), sunward);
   emberLit *= mix(0.74, 1.0, smoothstep(-0.12, -0.02, sy));
   brightEdgeColor = mix(brightEdgeColor, emberLit, afterglow * mix(0.56, 0.96, sunward) * vivid);
-  shadowColor = mix(shadowColor, vec3(0.18, 0.26, 0.46), afterglow * 0.72);
+  shadowColor = mix(shadowColor, vec3(0.16, 0.24, 0.45), afterglow * 0.74);
 
   // Night: once the afterglow has faded, clouds are moonlit with crisp silver
   // highlights near the moon and deep cool midnight-indigo undersides elsewhere.
   float daylight = smoothstep(-0.22, -0.1, sunDir.y);
-  float nearMoon = pow(max(dot(dir, uMoonDir), 0.0), 5.0);
-  vec3 moonlit = mix(vec3(0.16, 0.21, 0.32), vec3(0.68, 0.78, 0.95),
-                     uMoonBright * (0.28 + 0.72 * nearMoon));
+  float nearMoon = pow(max(dot(dir, uMoonDir), 0.0), 4.0);
+  vec3 moonlit = mix(vec3(0.16, 0.21, 0.33), vec3(0.74, 0.84, 0.98),
+                     clamp(uMoonBright * (0.32 + 0.85 * nearMoon), 0.0, 1.0));
   brightEdgeColor = mix(moonlit, brightEdgeColor, daylight);
-  shadowColor = mix(vec3(0.045, 0.072, 0.145), shadowColor, daylight);
+  shadowColor = mix(vec3(0.042, 0.070, 0.148), shadowColor, daylight);
   return dusk;
 }
 
