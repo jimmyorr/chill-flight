@@ -77,6 +77,9 @@ const uniforms = {
   uTime: {value: 0},
   uDrag: {value: DRAG},
   uLight: {value: new THREE.Color(1, 1, 1)},
+  // Spray, mist and foam off the water: at night they take the moonlit
+  // water's blue rather than going dark grey, which read as dust
+  uWaterLight: {value: new THREE.Color(1, 1, 1)},
   uWaterTime: waterUniforms.uTime,
   // How hard the wind blows (stronger when overcast), shared with the trees
   uWindStrength: windUniforms.uWindStrength,
@@ -102,6 +105,7 @@ const material = new THREE.ShaderMaterial({
     varying vec2 vUv;
     varying vec4 vColor;
     varying float vGlow;
+    varying float vWet;
     // 0 a soft puff, 1 a leaf, 2 a petal, 3 a pine needle (crisp, lit)
     varying float vShape;
     // A leaf's back shows as it tumbles over (0 front, 1 back)
@@ -115,6 +119,7 @@ const material = new THREE.ShaderMaterial({
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vColor = vec4(0.0);
         vGlow = 0.0;
+        vWet = 0.0;
         vShape = 0.0;
         vBack = 0.0;
         return;
@@ -172,19 +177,24 @@ const material = new THREE.ShaderMaterial({
       vUv = uv;
       // Negative alpha: glows, unaffected by the light
       vGlow = aColor.a < 0.0 ? 1.0 : 0.0;
+      // Alpha over 1 (2 added): water spray, lit like the water
+      vWet = aColor.a > 1.5 ? 1.0 : 0.0;
+      float alpha = abs(aColor.a) - 2.0 * vWet;
       // Leaves stay solid until they're nearly down, then fade
       float fade = leaf ? 1.0 - smoothstep(0.75, 1.0, age) : pow(1.0 - age, 1.5);
       vColor = vec4(
         aColor.rgb,
-        abs(aColor.a) * smoothstep(0.0, 0.06 * min(aLife.y, 4.0), t) * fade
+        alpha * smoothstep(0.0, 0.06 * min(aLife.y, 4.0), t) * fade
       );
     }
   `,
   fragmentShader: /* glsl */ `
     uniform vec3 uLight;
+    uniform vec3 uWaterLight;
     varying vec2 vUv;
     varying vec4 vColor;
     varying float vGlow;
+    varying float vWet;
     varying float vShape;
     varying float vBack;
     void main() {
@@ -207,7 +217,7 @@ const material = new THREE.ShaderMaterial({
       float d = length(vUv - 0.5) * 2.0;
       float soft = 1.0 - d * d;
       if (soft <= 0.0) discard;
-      vec3 light = mix(uLight, vec3(1.0), vGlow);
+      vec3 light = mix(mix(uLight, uWaterLight, vWet), vec3(1.0), vGlow);
       gl_FragColor = vec4(vColor.rgb * light, vColor.a * soft * soft);
     }
   `,
@@ -231,6 +241,8 @@ let allDeadAt = 0;
  * (negative falls); sizes in units; flat lays it on the water; glow keeps
  * it bright at night.
  */
+// Set while spawnWet() spawns
+let wet = false;
 function spawn(
   p,
   v,
@@ -267,8 +279,15 @@ function spawn(
   c[j] = color.r;
   c[j + 1] = color.g;
   c[j + 2] = color.b;
-  c[j + 3] = glow ? -alpha : alpha;
+  c[j + 3] = glow ? -alpha : wet ? alpha + 2 : alpha;
   allDeadAt = Math.max(allDeadAt, uniforms.uTime.value + life);
+}
+
+// spawn() for spray, mist and foam off the water (lit by uWaterLight)
+function spawnWet(...args) {
+  wet = true;
+  spawn(...args);
+  wet = false;
 }
 
 // Uploads only the slots written this frame
@@ -376,6 +395,9 @@ const CRATER_DEPTH = 450;
 const WHITE = new THREE.Color(1, 1, 1);
 // Rain splashing on the vehicle, a touch blue so it shows on white wings
 const RAIN_SPLASH = new THREE.Color(0.82, 0.88, 0.96);
+// Spray and foam at night: a little brighter than the moonlit water, and as
+// blue, so it reads as white water rather than a dark cloud
+const WATER_NIGHT_LIGHT = new THREE.Color(0.5, 0.64, 0.76);
 const FOAM = new THREE.Color(0.93, 0.97, 1.0);
 const EXHAUST = new THREE.Color(0.45, 0.45, 0.45);
 const EMBER = new THREE.Color(1.0, 0.45, 0.12);
@@ -585,7 +607,7 @@ function splash(strength) {
       planePoint(side * half, along, surfaceY + 0.5, _p);
       const out = rand(4, 14) * (0.5 + strength);
       const h = planeGroup.rotation.y;
-      spawn(
+      spawnWet(
         _p,
         {
           x: Math.cos(h) * side * out + fwd.x,
@@ -603,7 +625,7 @@ function splash(strength) {
   }
   for (let i = 0; i < 6 + strength * 6; i++) {
     planePoint(rand(-half - 2, half + 2), rand(-6, 8), surfaceY + 1.5, _p);
-    spawn(
+    spawnWet(
       _p,
       {x: fwd.x * 0.5, y: rand(1, 3), z: fwd.z * 0.5},
       0,
@@ -645,7 +667,7 @@ function wake(delta, speed) {
     for (let k = 1; k <= steps; k++) {
       _q.lerpVectors(last, stern, k / steps);
       const spread = rand(7, 11);
-      spawn(
+      spawnWet(
         _q,
         {x: Math.cos(h) * side * spread, y: 0, z: -Math.sin(h) * side * spread},
         0,
@@ -664,7 +686,7 @@ function wake(delta, speed) {
       const bow = sternOf(activePlaneType);
       planePoint(side * half, rand(-0.8, -0.27) * bow, surfaceY + 0.5, _q);
       const out = rand(3, 8);
-      spawn(
+      spawnWet(
         _q,
         {
           x: Math.cos(h) * side * out,
@@ -869,7 +891,7 @@ function skim(delta, speed) {
   const steps = Math.floor(skimLast.distanceTo(here) / WAKE_SPACING);
   for (let k = 1; k <= steps; k++) {
     _q.lerpVectors(skimLast, here, k / steps);
-    spawn(
+    spawnWet(
       _q,
       {x: rand(-2, 2), y: 0, z: rand(-2, 2)},
       0,
@@ -890,7 +912,7 @@ function skim(delta, speed) {
   for (let i = 0; i < count; i++) {
     planePoint(rand(-3, 3), rand(2, 8), surfaceY + 0.3, _p);
     const out = rand(-6, 6);
-    spawn(
+    spawnWet(
       _p,
       {
         x: fwd.x * 0.3 + Math.cos(h) * out,
@@ -1121,7 +1143,7 @@ function boatWake(boats, scale) {
         b.worldZ - (fz * 7 - fx * side * 2.5) * scale
       );
       const out = rand(4, 7) * scale;
-      spawn(
+      spawnWet(
         _p,
         {x: -fz * side * out, y: 0, z: fx * side * out},
         0,
@@ -1160,7 +1182,7 @@ function waterfallMist(delta) {
         foot.z + Math.sin(a) * r
       );
       const out = rand(15, 30);
-      spawn(
+      spawnWet(
         _p,
         {x: Math.cos(a) * out, y: rand(15, 30), z: Math.sin(a) * out},
         3,
@@ -1405,7 +1427,7 @@ export function whaleSplash(x, z, size) {
   for (let i = 0; i < Math.round(12 * size); i++) {
     _p.set(x + rand(-4, 4) * size, WATER_LEVEL + 0.5, z + rand(-4, 4) * size);
     _v.set(rand(-5, 5), rand(6, 16) * size, rand(-5, 5));
-    spawn(
+    spawnWet(
       _p,
       _v,
       -40,
@@ -1419,7 +1441,7 @@ export function whaleSplash(x, z, size) {
   for (let i = 0; i < 8; i++) {
     _p.set(x + rand(-5, 5) * size, WATER_LEVEL + 0.3, z + rand(-5, 5) * size);
     _v.set(0, 0, 0);
-    spawn(
+    spawnWet(
       _p,
       _v,
       0,
@@ -1496,6 +1518,9 @@ export function updateParticles(delta) {
   // Darker at night, like the chimney smoke
   const light = 0.3 + 0.7 * THREE.MathUtils.clamp(state.dayFactor, 0, 1);
   uniforms.uLight.value.setRGB(light, light, light * 1.04);
+  uniforms.uWaterLight.value
+    .copy(WATER_NIGHT_LIGHT)
+    .lerp(WHITE, THREE.MathUtils.clamp(state.dayFactor, 0, 1));
 
   // Vertical speed (units/s, positive falling), smoothed
   const y = planeGroup.position.y;
