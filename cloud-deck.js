@@ -151,14 +151,37 @@ function deckMaterial(domes) {
       // solid 3D domes (here >= 0.70, alpha == 1.0) overwrite it cleanly.
       if (here < 0.004) discard;
       // The noise as the height of the tops, well past where the cloud
-      // turns solid: a slope down toward the sun faces it, one up toward it
-      // is in shadow, so billows show all across the deck, not just at
-      // its edges; the hollows between billows are darker too
+      // turns solid: 2 stepped taps toward the sun give sharp billow rims
+      // and deeper volumetric self-shadowing across the deck, plus cauliflower
+      // micro-relief so 3D domes read as billowing cumulus rather than snowdrifts.
       vec2 sun2D = length(sunDirection.xz) > 0.001
         ? normalize(sunDirection.xz) : vec2(1.0, 0.0);
-      float towardSun = cumulusAt(vWorld.xz + sun2D * 0.008 * uDeckHeight, 1.0);
-      float lit = clamp(0.6 + (n - towardSun) * 14.0, 0.0, 1.0);
+      vec3 viewDir = normalize(vWorld - uCameraPos);
+      float cosSun = dot(viewDir, sunDirection);
+      float towardSun1 = cumulusAt(vWorld.xz + sun2D * 0.007 * uDeckHeight, 1.0);
+      float towardSun2 = cumulusAt(vWorld.xz + sun2D * 0.022 * uDeckHeight, 0.0);
+      float slopeLit = clamp(0.58 + (n - towardSun1) * 14.0, 0.0, 1.0);
+      float sunOD = (max(towardSun1 - edge, 0.0) * 0.6 + max(towardSun2 - edge, 0.0) * 0.4)
+                  * (1.55 + uCloudDensity * 0.85);
+      float beerPow = cloudBeerPowder(sunOD, cosSun);
+      // Two-octave cauliflower billow micro-detail on tops (fades smoothly with
+      // distance to prevent shimmer while giving close 3D domes puffy relief)
+      float lumpFade = 1.0 - smoothstep(0.08, 0.42, far);
+      float fineFade = 1.0 - smoothstep(0.03, 0.18, far);
+      vec2 lumpP = vWorld.xz / 320.0 + vec2(5.0, 2.3);
+      float lump0 = fbmMacro(lumpP);
+      float lumpSun = fbmMacro(lumpP + sun2D * 0.16);
+      vec2 fineP = vWorld.xz / 140.0 + vec2(11.7, 4.1);
+      float fine0 = fbmMacro(fineP);
+      float fineSun = fbmMacro(fineP + sun2D * 0.18);
+      float billowLit = smoothstep(-0.14, 0.18, (lump0 - lumpSun) * 0.72 + (fine0 - fineSun) * 0.36 * fineFade);
+      float billowCrease = smoothstep(0.26, 0.74, mix(lump0, lump0 * 0.72 + fine0 * 0.28, fineFade));
+      float lit = mix(slopeLit * 0.62 + beerPow * 0.38,
+                      (slopeLit * 0.42 + beerPow * 0.26 + billowLit * 0.32),
+                      lumpFade * 0.90);
       float hollow = smoothstep(edge, edge + 0.45, n);
+      // Nubis dark creases between cauliflower billows (faded with distance)
+      hollow *= mix(1.0, 0.60 + 0.40 * billowCrease, lumpFade * 0.88);
       // Low sun: longer shadows across the billows
       float lowSun = 1.0 - smoothstep(0.05, 0.5, sunDirection.y);
 #ifdef DOMES
@@ -167,47 +190,47 @@ function deckMaterial(domes) {
       // sheet beyond
       vec3 nrm = normalize(vNormal2);
       if (!gl_FrontFacing) nrm = -nrm;
-      float sunSide = clamp(dot(nrm, normalize(sunDirection)) * 0.8 + 0.5, 0.0, 1.0);
+      float sunSide = clamp(dot(nrm, normalize(sunDirection)) * 0.85 + 0.52, 0.0, 1.0);
       float slopeSteep = smoothstep(0.01, 0.15, 1.0 - nrm.y);
-      lit = mix(lit, lit * sunSide, slopeSteep);
-      // Dome bases sit in their own shadow
-      float baseHollow = min(hollow, mix(0.35, 1.0, smoothstep(0.0, 0.5, vLift)));
+      lit = mix(lit, lit * mix(0.48, 1.18, sunSide), slopeSteep);
+      // Dome bases sit in their own Nubis in-scatter shadow
+      float baseHollow = min(hollow, mix(0.36, 1.0, smoothstep(0.0, 0.50, vLift)));
       hollow = mix(hollow, baseHollow, slopeSteep);
       // Thick 3D cloud volume is optically solid even when its 2D footprint is
       // small, so dome walls aren't hollow arches or front-to-back depth cutouts
       here = max(here, smoothstep(0.002, 0.03, vLift) * 0.75);
       if (here < 0.70) discard;
 #endif
-      lit = mix(lit, lit * lit, lowSun * 0.25);
+      lit = mix(lit, lit * lit, lowSun * 0.22);
       // Hollows and dome bases shift toward sky-tinted/plum shade rather than
       // multiplying RGB toward cold grey
-      lit *= mix(0.68, 1.0, hollow);
+      lit = clamp(lit * mix(0.64, 1.08, hollow), 0.0, 1.0);
 
-      vec3 viewDir = normalize(vWorld - uCameraPos);
       // From above, even an overcast storm deck has its tops in the sun
       float stormDimming = 1.0 - uCloudDensity * 0.35;
-      float sunForward = pow(max(0.0, dot(viewDir, sunDirection)), 10.0)
-                       * smoothstep(-0.08, 0.05, sunDirection.y) * stormDimming;
+      float sunVis = smoothstep(-0.08, 0.05, sunDirection.y) * stormDimming;
+      float sunForward = pow(max(0.0, cosSun), 10.0) * sunVis;
+      float phaseFwd = cloudPhaseDual(cosSun) * sunVis;
       vec3 sunlit = mix(vec3(0.99, 0.98, 0.96),
                         cloudSunWarmTint(bottomColor, sunDirection.y),
-                        pow(sunForward, 0.45) * 0.55);
-      vec3 shade = mix(vec3(0.70, 0.74, 0.83), topColor, 0.24);
+                        pow(max(sunForward, phaseFwd * 0.55), 0.45) * 0.55);
+      vec3 shade = mix(vec3(0.68, 0.73, 0.84), topColor, 0.28);
       duskCloudLight(viewDir, sun2D, stormDimming, sunDirection,
                      topColor, bottomColor, sunlit, shade);
 #ifdef ANIME_SKY
       float storm = stormDeck(uCloudDensity);
-      float animeLit = mix(mix(0.32, 1.0, smoothstep(0.46, 0.60, lit)),
+      float animeLit = mix(mix(0.30, 1.0, smoothstep(0.28, 0.44, lit)),
                            mix(0.68, 1.0, lit), storm);
       vec3 col = mix(shade * vec3(0.86, 0.91, 1.08), sunlit, animeLit);
 #else
       vec3 col = mix(shade, sunlit, lit);
 #endif
-      float rimBoost = sunForward * (0.45 + 0.55 * lit);
+      float rimBoost = max(sunForward, phaseFwd * 0.62) * (0.42 + 0.58 * lit);
 #ifdef DOMES
-      rimBoost += smoothstep(0.55, 0.95, sunSide) * slopeSteep
+      rimBoost += smoothstep(0.50, 0.92, sunSide) * slopeSteep
                 * smoothstep(-0.05, 0.25, sunDirection.y)
                 * (1.0 - smoothstep(0.25, 0.55, sunDirection.y))
-                * stormDimming * 0.45;
+                * stormDimming * 0.52;
 #endif
       col = addCloudSunRim(col, bottomColor, sunDirection.y, rimBoost);
       if (uLampColor.r + uLampColor.g + uLampColor.b > 0.0) {

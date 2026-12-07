@@ -729,6 +729,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform vec3 uBottomColor;
         varying vec3 vWorldPosition;
         varying vec3 vSmoothNormal;
+        varying float vSwellHeight;
         // Which way a river runs here, scaled by how much it's in the
         // channel (getRiverFlow; zero on the sea and lakes), then how swampy
         // the water is, 0 to 1 (terrain-gen.js)
@@ -777,6 +778,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         vec3 transformed = vec3(position);
         // (Same vertex as the normal above: reuse its swell)
         transformed.y += swellN.x;
+        vSwellHeight = swellN.x;
         vWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vDistanceXZ = length(vWorldPosition.xz - uCameraPosXZ);
         vFlow = flow.xy;
@@ -814,6 +816,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform vec3 uBottomColor;
         varying vec3 vWorldPosition;
         varying vec3 vSmoothNormal;
+        varying float vSwellHeight;
         uniform float uRenderRadius;
         uniform float uNearEdgeFade;
         varying float vDistanceXZ;
@@ -834,6 +837,15 @@ waterMaterial.onBeforeCompile = function (shader) {
     CLOUD_SHADOW_GLSL +
     GROUND_FOG_GLSL +
     `
+        // Smith geometric masking for Gaussian wave slopes (after web-ocean):
+        // damps grazing-angle specular grazing-lobe spikes physically.
+        float lambdaSmith(vec3 w, float sig2) {
+          float xz2 = max(dot(w.xz, w.xz), 1e-6);
+          float cotT = max(w.y, 0.001) * inversesqrt(xz2);
+          float a = cotT / sqrt(2.0 * max(sig2, 1e-6));
+          if (a >= 1.6) return 0.0;
+          return (1.0 - 1.259 * a + 0.396 * a * a) / (3.535 * a + 2.181 * a * a);
+        }
         // Glints: finer, faster ripples that break the sun's path into
         // bright sparkles near the camera
         float waterGlint(vec2 p, float gt, vec3 n, vec3 halfVector) {
@@ -934,44 +946,95 @@ waterMaterial.onBeforeCompile = function (shader) {
         float rippleAA = 1.0 - smoothstep(3.0, 12.0, footprint);
         float rippleFade = nearFade * rippleAA;
 
+        // Wind gusts ("cat's paws", after web-ocean): organic downwind-drifting
+        // patches where short ripples and surface roughness are stronger or calmer.
+        vec2 windDir = vec2(0.944, 0.33);
+        vec2 windCross = vec2(-0.33, 0.944);
+        float openSea = deep * (1.0 - swampWater);
+        vec2 gustUV = vec2(dot(vWorldPosition.xz, windDir), dot(vWorldPosition.xz, windCross));
+        float gustN = noise(gustUV * vec2(0.0014, 0.0026) - vec2(uTime * 0.012, 0.0)) * 0.65
+                    + noise(gustUV * vec2(0.0046, 0.0078) - vec2(uTime * 0.022, 3.7)) * 0.35;
+        float gust = mix(1.0, mix(0.38, 1.48, smoothstep(0.24, 0.74, gustN)), openSea);
+        float chopFade = (1.0 - smoothstep(10.0, 32.0, footprint)) * nearFade * openSea;
+
         vec3 rippleNormal = vec3(0.0);
-        if (rippleFade > 0.001) {
-          // Add macro-scale spatial variation to break up monotony across different water bodies
-          float macro = sin(vWorldPosition.x * 0.0002) * cos(vWorldPosition.z * 0.00025);
+        float waveCrestBoost = 0.0;
+        if (max(rippleFade, chopFade) > 0.001) {
           // Constant ripple frequency: varying it across space bunches the
-          // ripple phases into visible bands. Only their strength varies.
+          // ripple phases into visible bands. Only their strength varies with
+          // wind gusts and sea state.
           const float rippleScale = 0.1;
           const float timeScale = 1.5;
-          float perturbStrength = 0.05 + macro * 0.03; // 0.02 to 0.08
+          float perturbStrength = (0.068 + 0.030 * uWhitecaps) * gust;
 
-          // Organic high-frequency ripples for shimmering specular
+          // Multi-scale wind waves: medium chop + short capillary ripples
           vec2 pos = vWorldPosition.xz * rippleScale;
           float t = uTime * timeScale;
 
-          // 3 non-axis-aligned waves to break the grid interference pattern
-          float dx = sin(dot(pos, vec2(0.8, 0.6)) + t) * 0.8
-                   + sin(dot(pos, vec2(-0.6, 0.8)) + t * 1.3) * -0.6
-                   + sin(dot(pos, vec2(0.9, -0.4)) + t * 0.7) * 0.9;
-          float dz = sin(dot(pos, vec2(0.8, 0.6)) + t) * 0.6
-                   + sin(dot(pos, vec2(-0.6, 0.8)) + t * 1.3) * 0.8
-                   + sin(dot(pos, vec2(0.9, -0.4)) + t * 0.7) * -0.4;
-          rippleNormal = vec3(dx, 0.0, dz) * (perturbStrength * rippleFade);
+          float w1 = sin(dot(pos, vec2(0.8, 0.6)) + t);
+          float w2 = sin(dot(pos, vec2(-0.6, 0.8)) + t * 1.3);
+          float w3 = sin(dot(pos, vec2(0.9, -0.4)) + t * 0.7);
+          float w4 = sin(dot(pos * 1.73, vec2(0.41, 0.91)) - t * 1.65);
+          // Longer mid-scale chop (~30m wavelength) breaks up glassy flats at mid range
+          vec2 cpos = vWorldPosition.xz * 0.032;
+          float c1 = sin(dot(cpos, vec2(0.92, 0.39)) + t * 0.55);
+          float c2 = sin(dot(cpos, vec2(0.54, -0.84)) + t * 0.42);
+          float dx = (w1 * 0.75 - w2 * 0.55 + w3 * 0.85 + w4 * 0.38) * rippleAA
+                   + (c1 * 0.62 + c2 * 0.38) * chopFade;
+          float dz = (w1 * 0.55 + w2 * 0.75 - w3 * 0.38 + w4 * 0.74) * rippleAA
+                   + (c1 * 0.26 - c2 * 0.58) * chopFade;
+          rippleNormal = vec3(dx, 0.0, dz) * (perturbStrength * nearFade);
+          waveCrestBoost = max(0.0, (c1 * 0.55 + c2 * 0.45) * 0.35) * chopFade;
         }
         vec3 n = normalize(vSmoothNormal + rippleNormal);
+
+        // Specular anti-aliasing: slope variation across the pixel widens the
+        // glitter lobe (after web-ocean; derivatives stay outside branches).
+        vec2 surfSlope = -n.xz / max(n.y, 0.15);
+        vec2 dSlopeX = dFdx(surfSlope);
+        vec2 dSlopeY = dFdy(surfSlope);
+        float slopeAA = min((dot(dSlopeX, dSlopeX) + dot(dSlopeY, dSlopeY)) * 0.35, 0.055);
+
+        // Under a cloud the water body is duller, SSS dims, and the sun's path goes out
+        float waterCloudShade = cloudShadowAt(vWorldPosition);
+
+        // Backlit wave-crest subsurface scattering glow (after web-ocean):
+        // sunlight transmitted through thin upper swell crests adds a jewel-like
+        // turquoise-emerald glow to the water body underneath the sky reflection.
+        float sssSun = smoothstep(0.01, 0.16, uSunDirection.y);
+        if (openSea > 0.01 && sssSun > 0.001 && vDistanceXZ < 2400.0) {
+          float crest = clamp((vSwellHeight + waveCrestBoost + 0.25) / 1.25, 0.0, 1.0);
+          float toSun = max(dot(uSunDirection, -viewDir), 0.0);
+          float thin = pow(clamp(0.55 - 0.45 * dot(uSunDirection, n), 0.0, 1.0), 1.8);
+          float sssK = crest * crest * (0.30 + 0.70 * pow(toSun, 2.5)) * thin
+                     * exp(-vDistanceXZ / 1600.0) * openSea * sssSun;
+          vec3 sssCol = mix(vec3(0.05, 0.42, 0.42), vec3(0.10, 0.56, 0.50),
+                            smoothstep(0.05, 0.35, uSunDirection.y));
+          gl_FragColor.rgb += sssCol * uSunColor * sssK * 1.25 * waterCloudShade;
+        }
 
         // Sky reflection (Fresnel): looking down you see the water's color;
         // toward the horizon it mirrors the sky, so the sea takes on the
         // sunset's colors.
+        // At grazing angles the visible wave facets are biased toward the viewer
+        // (after web-ocean), tilting the effective reflection slightly upward
+        // so the horizon line stays crisp and readable.
+        vec3 vh = normalize(vec3(viewDir.x, 0.0, viewDir.z) + vec3(1e-5, 0.0, 0.0));
+        float sigV = 0.10 + 0.07 * gust * openSea + 0.04 * uWhitecaps;
+        float sinV = sqrt(max(1.0 - viewDir.y * viewDir.y, 1e-6));
+        float aV = max(viewDir.y, 0.001) / sinV / (1.4142 * sigV);
+        float reflTilt = 0.25 * sigV * (1.0 - smoothstep(0.0, 2.5, aV));
         // The large vertex waves have a regular period; tilting the reflection
         // by their full slope shows up as stripes, so they count for less here.
-        vec3 reflNormal = normalize(mix(vec3(0.0, 1.0, 0.0), vSmoothNormal, 0.35) + rippleNormal * 0.5);
+        vec3 reflNormal = normalize(mix(vec3(0.0, 1.0, 0.0), vSmoothNormal, 0.38) + rippleNormal * 0.85 + vh * reflTilt);
         vec3 reflDir = reflect(-viewDir, reflNormal);
-        reflDir.y = abs(reflDir.y);
-        // Ripples too small to see still tilt the surface toward the
-        // viewer at grazing angles, so the far sea never turns into a
-        // perfect mirror of the sky and the horizon line stays readable
-        // (after NeuralSpecOcean's roughness-limited Fresnel)
-        float cosTheta = max(dot(viewDir, n), 0.07);
+        reflDir.y = abs(reflDir.y) * 0.4 + max(reflDir.y, 0.0) * 0.6;
+        reflDir = normalize(reflDir);
+        // Fresnel from a partially smoothed normal (after web-ocean): keeps
+        // grazing reflections coherent instead of breaking into dark flecks,
+        // while still capping grazing reflectivity so the horizon reads cleanly.
+        vec3 nF = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.45));
+        float cosTheta = max(dot(viewDir, nF), 0.06);
         float skyFresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 5.0);
         vec3 reflected = skyColorAt(reflDir, uTopColor, uBottomColor, uSunDirection, 0.0);
         // Only where the reflection is strong and near enough to resolve clouds
@@ -1026,24 +1089,29 @@ waterMaterial.onBeforeCompile = function (shader) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, reflected, clamp(reflMix, 0.0, 0.88));
         gl_FragColor.a = max(gl_FragColor.a, max(skyFresnel, planarStrength * 0.45) * depthOpacity);
 
-        // Sun glitter path. Waves tilt small facets of the surface in every
-        // direction; the path is where some of them are tilted just right to
-        // reflect the sun at the camera. A Beckmann slope distribution gives
-        // that fraction, producing the tall path from the horizon toward the
-        // viewer (a single highlight lobe collapses into a thin line).
+        // Sun glitter path (after web-ocean's anisotropic Gaussian slope
+        // distribution with Smith masking and derivative specular AA):
+        // steeper slopes along the wind than across crests widen the path
+        // organically across wind gusts and keep distant sheen alias-free.
         vec3 halfVector = normalize(uSpecularDir + viewDir);
-        float cosT = clamp(dot(halfVector, n), 0.001, 1.0);
-        float cosT2 = cosT * cosT;
-        // Mean squared wave slope. Ripples faded out with distance (or too
-        // fine for the pixel) still roughen the surface, so their slope
-        // moves into the path's spread and the path keeps its width out to
-        // the horizon instead of thinning (NeuralSpecOcean does the same)
-        float slopeVar = 0.035 + 0.012 * (1.0 - rippleFade);
-        float beckmann = exp(-(1.0 - cosT2) / (cosT2 * slopeVar)) / (slopeVar * cosT2 * cosT2);
+        vec2 hs = -halfVector.xz / max(halfVector.y, 0.01);
+        vec2 dsl = hs - surfSlope;
+        float dAlong = dot(dsl, windDir);
+        float dCross = dot(dsl, windCross);
+        float gustNorm = clamp((gust - 0.38) / 1.10, 0.0, 1.0);
+        float baseVar = (0.028 + 0.016 * (1.0 - rippleFade) + 0.014 * uWhitecaps) * mix(0.62, 1.42, gustNorm) + slopeAA;
+        float varAlong = baseVar * 1.45;
+        float varCross = baseVar * 0.72;
+        float slopeExp = (dAlong * dAlong) / max(varAlong, 1e-5) + (dCross * dCross) / max(varCross, 1e-5);
+        float hy2 = max(halfVector.y * halfVector.y, 1e-4);
+        float slopePdf = exp(-0.5 * slopeExp) / (6.2831853 * sqrt(max(varAlong * varCross, 1e-8)));
+        float Dm = slopePdf / (hy2 * hy2);
+        float varMean = 0.5 * (varAlong + varCross);
+        float G = 1.0 / (1.0 + lambdaSmith(viewDir, varMean) + lambdaSmith(uSpecularDir, varMean));
 
         // Glints: finer, faster ripples break the path into bright sparkles
-        // near the camera (faded out before they'd alias).
-        float glintFade = 1.0 - smoothstep(200.0, 2500.0, vDistanceXZ);
+        // near the camera (faded out before they'd alias), modulated by wind gusts.
+        float glintFade = 1.0 - smoothstep(250.0, 2600.0, vDistanceXZ);
         // On a river the glints and foam drift downstream with the current
         float flowAmt = length(vFlow);
         vec2 flowOff0 = vec2(0.0), flowOff1 = vec2(0.0);
@@ -1067,40 +1135,33 @@ waterMaterial.onBeforeCompile = function (shader) {
           } else {
             glint = waterGlint(vWorldPosition.xz, gt, n, halfVector);
           }
-          sparkle = mix(1.0, 0.35 + glint * 8.0, glintFade);
+          sparkle = mix(1.0, 0.45 + glint * (7.5 + 3.5 * gust), glintFade);
         }
 
         float pathFresnel = 0.02 + 0.98 * pow(1.0 - max(dot(viewDir, halfVector), 0.0), 5.0);
-        float glitter = beckmann * pathFresnel * sparkle * 0.02;
-        // Low sun: the path glows gold rather than white.
+        float glitter = (Dm * G * pathFresnel / (4.0 * max(viewDir.y, 0.06))) * sparkle * 0.18;
+        // Low sun: the path glows rich gold-amber rather than flat white.
         float lowSun = (1.0 - smoothstep(0.04, 0.35, uSpecularDir.y)) * uGlitterWarm;
-        vec3 glitterColor = uSunColor * mix(vec3(1.0), vec3(1.0, 0.72, 0.38), lowSun);
-        // Under a cloud the water is duller and the sun's path goes out
-        float waterCloudShade = cloudShadowAt(vWorldPosition);
+        vec3 glitterColor = uSunColor * mix(vec3(1.0), vec3(1.0, 0.70, 0.34), lowSun);
         gl_FragColor.rgb *= mix(1.0, waterCloudShade, 0.35);
-        gl_FragColor.rgb += glitterColor * min(glitter, 3.0) * waterCloudShade * waterCloudShade;
+        gl_FragColor.rgb += glitterColor * min(glitter, 2.8) * waterCloudShade * waterCloudShade;
 
-        // Whitecaps (after NeuralSpecOcean's offshore foam): when the
-        // weather whips the sea up, small patches of foam break on the
-        // swell's crests out on the open sea, broken up by noise and
-        // drifting, more and bigger the rougher it is. Faded out before
-        // they'd shimmer in the distance.
+        // Whitecaps (after web-ocean and NeuralSpecOcean): when the weather
+        // whips the sea up, patches of foam break on the open sea with a subtle
+        // submerged bubble halo beneath them so foam feels rooted in the water.
         if (uWhitecaps > 0.01 && vDistanceXZ < 4500.0) {
-          // Each patch of foam stays where it broke, drifting slowly
-          // downwind, flares up in about a second and then shrinks away
-          // over several more, on its own clock (the start time varies
-          // smoothly across the sea, so neighbours break at different
-          // moments). Not tied to the swell's crests: they travel far too
-          // fast to carry foam that reads as foam.
           vec2 wp = vWorldPosition.xz - vec2(0.944, 0.33) * (uTime * 2.0);
           float capN = noise(wp * 0.05) * 0.45 + noise(wp * 0.2) * 0.55;
           float life = fract(uTime / 12.0 + noise(wp * 0.008 + 17.3) * 3.0);
           float bloom = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.2, 0.95, life));
           float capEdge = 0.83 - uWhitecaps * 0.1 + (1.0 - bloom) * 0.1;
-          float cap = smoothstep(capEdge, capEdge + 0.06, capN) * bloom * deep * (1.0 - swampWater)
-                    * (1.0 - smoothstep(1500.0, 4500.0, vDistanceXZ));
+          float capDist = 1.0 - smoothstep(1500.0, 4500.0, vDistanceXZ);
+          float cap = smoothstep(capEdge, capEdge + 0.06, capN) * bloom * openSea * capDist;
+          float subBubbles = smoothstep(capEdge - 0.14, capEdge + 0.02, capN) * bloom * openSea * capDist;
           float capLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.2);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.94, 0.97, 1.0) * capLight, cap * 0.75);
+          // Submerged bubbles brighten and tint the water just beneath foam
+          gl_FragColor.rgb += vec3(0.08, 0.28, 0.30) * capLight * subBubbles * 0.28;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.94, 0.97, 1.0) * capLight, cap * 0.78);
         }
 
         // River current: flecks of foam drifting downstream, faded out
@@ -3289,7 +3350,9 @@ addPropWash(bushBaseMat, {bendStart: 0, bendPerUnit: 0.25, push: 3.2});
 // all, so it costs nothing the rest of the time), y = dance clock (s).
 // Stalk and cap run the same maths so they stay joined. Only the drawn shape
 // moves: hits still use the standing mushroom, and shadows stay still.
-export const mushroomDanceUniforms = {uMushroomDance: {value: new THREE.Vector2()}};
+export const mushroomDanceUniforms = {
+  uMushroomDance: {value: new THREE.Vector2()},
+};
 const MUSHROOM_DANCE_RADIUS = 1200; // under the 1-chunk far-model swap
 function addMushroomDance(material) {
   const base = material.onBeforeCompile;

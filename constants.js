@@ -497,9 +497,20 @@ vec3 fogSkyColorAt(vec3 worldPos) {
 // Needs SKY_COLOR_GLSL. viewDirW points from the surface to the camera.
 export const FAR_SEA_GLSL = `
 vec3 farSeaColor(vec3 viewDirW, vec3 topCol, vec3 bottomCol, vec3 sunDir) {
-  vec3 reflDir = reflect(-viewDirW, vec3(0.0, 1.0, 0.0));
-  reflDir.y = abs(reflDir.y);
-  float fresnel = 0.04 + 0.96 * pow(1.0 - max(viewDirW.y, 0.0), 5.0);
+  // Grazing-angle visible-facet tilt (matching waterMaterial, after web-ocean):
+  // unresolved distant ripples bias visible facets toward the viewer so the
+  // far sea reflects slightly higher sky and keeps a crisp horizon line.
+  vec3 vh = normalize(vec3(viewDirW.x, 0.0, viewDirW.z) + vec3(1e-5, 0.0, 0.0));
+  const float sigV = 0.14;
+  float sinV = sqrt(max(1.0 - viewDirW.y * viewDirW.y, 1e-6));
+  float aV = max(viewDirW.y, 0.001) / sinV / (1.4142 * sigV);
+  float tilt = 0.24 * sigV * (1.0 - smoothstep(0.0, 2.5, aV));
+  vec3 nV = normalize(vec3(0.0, 1.0, 0.0) + vh * tilt);
+  vec3 reflDir = reflect(-viewDirW, nV);
+  reflDir.y = abs(reflDir.y) * 0.4 + max(reflDir.y, 0.0) * 0.6;
+  reflDir = normalize(reflDir);
+  float cosF = max(viewDirW.y, 0.06);
+  float fresnel = 0.04 + 0.96 * pow(1.0 - cosF, 5.0);
   return mix(vec3(0.08, 0.22, 0.4), skyColorAt(reflDir, topCol, bottomCol, sunDir, 0.0), fresnel * 0.85);
 }
 `;
@@ -743,6 +754,28 @@ vec3 addCloudSunRim(vec3 c, vec3 bottomCol, float sunY, float amount) {
                        vec3(1.0, 0.90, 0.70), 0.30);
   vec3 rimCol = mix(vec3(0.99, 0.97, 0.93), sunsetRim, warm);
   return mix(c, max(c, rimCol), clamp(amount, 0.0, 0.82));
+}
+
+// Henyey-Greenstein scattering phase (after Schneider / Cloudscape): forward
+// peak creates luminous silver linings when backlit; mild backscatter keeps
+// sun-facing cumulus bright when viewed opposite the sun.
+float cloudPhaseHG(float cosT, float g) {
+  float g2 = g * g;
+  float denom = max(1.0 + g2 - 2.0 * g * cosT, 0.001);
+  return (1.0 - g2) / (4.0 * 3.14159265 * denom * sqrt(denom));
+}
+// Dual-lobe phase mapped smoothly into [0, 1] for bounded LDR cloud rims.
+float cloudPhaseDual(float cosT) {
+  float p = mix(cloudPhaseHG(cosT, -0.22), cloudPhaseHG(cosT, 0.76), 0.72);
+  return clamp(p / (p + 0.32), 0.0, 1.0);
+}
+// Nubis multi-octave Beer-Lambert + powder sugar scattering (after Cloudscape):
+// darkens thick interior creases while keeping thin edges and sunlit crests bright.
+float cloudBeerPowder(float od, float cosT) {
+  float beer = exp(-od * 2.4) * 0.62 + exp(-od * 0.85) * 0.38;
+  float powderW = 0.55 * clamp(0.5 - 0.5 * cosT, 0.0, 1.0) + 0.15;
+  float powder = mix(1.0, 1.0 - exp(-max(od, 0.0) * 3.2), powderW);
+  return clamp(beer * mix(1.0, 0.45 + 0.85 * powder, 0.65), 0.0, 1.0);
 }
 
 // Clouds seen from p along dir (for water reflections and lens-flare sun
