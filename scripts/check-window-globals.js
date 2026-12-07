@@ -26,6 +26,7 @@ const ALLOWED = new Set([
   ...Object.keys(globals.worker),
   '__APP_VERSION__', // injected by vite.config.js
   '__COMMIT_HASH__',
+  '__COMMIT_TIME__',
   '__IS_DIRTY__',
   '__IS_DEV__',
   '__TAURI__', // desktop (Tauri) runtime

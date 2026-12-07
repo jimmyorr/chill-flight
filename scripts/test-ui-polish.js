@@ -916,7 +916,7 @@ async function runWebPolishPass(browser) {
     assert.equal(pwaLayout.hudPadTop, pwaLayout.hudPadBottom);
     assert.equal(pwaLayout.controlsBottomGap, 16);
     if (pwaLayout.expectedHash && pwaLayout.expectedHash !== 'unknown') {
-      const expectedSuffix = `(${pwaLayout.expectedHash}${pwaLayout.expectedDirty ? '*' : ''})`;
+      const expectedSuffix = `(${pwaLayout.expectedHash}${pwaLayout.expectedDirty ? '*' : ''}`;
       assert.ok(
         pwaLayout.pauseVersionText.includes(expectedSuffix),
         `expected Pause version "${pwaLayout.pauseVersionText}" to include "${expectedSuffix}"`

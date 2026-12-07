@@ -1504,9 +1504,21 @@
                 window.__APP_VERSION__.includes('-preview') ||
                 Boolean(window.__IS_DEV__) ||
                 Boolean(window.__IS_DIRTY__);
+              // How long ago the build's commit was made, e.g. " · 2h ago"
+              // ("Dec 1" once it's a week old), in the viewer's own time
+              window.__commitAge = () => {
+                const t = Date.parse(window.__COMMIT_TIME__ || '');
+                if (!Number.isFinite(t)) return '';
+                const min = Math.max(0, Math.floor((Date.now() - t) / 60000));
+                if (min < 1) return ' · just now';
+                if (min < 60) return ` · ${min}m ago`;
+                if (min < 1440) return ` · ${Math.floor(min / 60)}h ago`;
+                if (min < 10080) return ` · ${Math.floor(min / 1440)}d ago`;
+                return ` · ${new Date(t).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}`;
+              };
               v.textContent =
                 showCommit && hash && hash !== 'unknown'
-                  ? `v${window.__APP_VERSION__} (${hash}${dirty})`
+                  ? `v${window.__APP_VERSION__} (${hash}${dirty}${window.__commitAge()})`
                   : `v${window.__APP_VERSION__}${dirty}`;
             }
             const p = new URLSearchParams(location.search);
@@ -3169,19 +3181,33 @@
         Boolean(import.meta.env?.DEV);
       const dirty = isDirty ? '*' : '';
       const showCommit = appVersion.includes('-preview') || isDev || isDirty;
-      const versionText =
+      const commitAge = () => window.__commitAge?.() || '';
+      const versionText = () =>
         showCommit && commitHash && commitHash !== 'unknown'
-          ? `v${appVersion} (${commitHash}${dirty})`
+          ? `v${appVersion} (${commitHash}${dirty}${commitAge()})`
           : `v${appVersion}${dirty}`;
 
       document.querySelectorAll('.version-tag').forEach((el) => {
-        el.textContent = versionText;
+        el.textContent = versionText();
       });
+      // Keep "2h ago" current in the pause menu during long sessions
+      if (showCommit) {
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) return;
+          document.querySelectorAll('.version-tag').forEach((el) => {
+            el.textContent = versionText();
+          });
+        });
+      }
 
-      // Set version info in debug telemetry
+      // Set version info in debug telemetry, with the full local commit time
       const debugVersionInfo = document.getElementById('debug-version-info');
       if (debugVersionInfo) {
-        debugVersionInfo.textContent = `v${appVersion} (${commitHash}${dirty})`;
+        const t = Date.parse(window.__COMMIT_TIME__ || '');
+        const when = Number.isFinite(t)
+          ? ` · ${new Date(t).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}`
+          : '';
+        debugVersionInfo.textContent = `v${appVersion} (${commitHash}${dirty})${when}`;
       }
     </script>
   </body>

@@ -11,6 +11,15 @@ function getGitInfo(isBuild = false, isPreview = false) {
     // fallback if git is unavailable
   }
 
+  // Committer date of HEAD (ISO 8601). Git doesn't record push time; on
+  // preview, main is pushed right after committing, so this is close.
+  let commitTime = '';
+  try {
+    commitTime = execSync('git log -1 --format=%cI HEAD').toString().trim();
+  } catch {
+    // fallback if git is unavailable
+  }
+
   let isDirty = false;
   try {
     const status = execSync('git status --porcelain', {
@@ -70,7 +79,7 @@ function getGitInfo(isBuild = false, isPreview = false) {
     // fallback
   }
 
-  return {commitHash, isDirty, version};
+  return {commitHash, commitTime, isDirty, version};
 }
 
 export default defineConfig({
@@ -150,11 +159,14 @@ export default defineConfig({
         handler(html, ctx) {
           const isBuild = !ctx.server;
           const isPreview = process.env.VITE_PREVIEW === 'true';
-          const {commitHash, isDirty, version} = getGitInfo(isBuild, isPreview);
+          const {commitHash, commitTime, isDirty, version} = getGitInfo(
+            isBuild,
+            isPreview
+          );
           return [
             {
               tag: 'script',
-              children: `window.__APP_VERSION__ = ${JSON.stringify(version)};\nwindow.__COMMIT_HASH__ = ${JSON.stringify(commitHash)};\nwindow.__IS_DIRTY__ = ${JSON.stringify(isDirty)};\nwindow.__IS_DEV__ = ${JSON.stringify(!isBuild)};`,
+              children: `window.__APP_VERSION__ = ${JSON.stringify(version)};\nwindow.__COMMIT_HASH__ = ${JSON.stringify(commitHash)};\nwindow.__COMMIT_TIME__ = ${JSON.stringify(commitTime)};\nwindow.__IS_DIRTY__ = ${JSON.stringify(isDirty)};\nwindow.__IS_DEV__ = ${JSON.stringify(!isBuild)};`,
               injectTo: 'head-prepend',
             },
           ];
