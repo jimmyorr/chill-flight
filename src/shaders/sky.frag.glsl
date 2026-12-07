@@ -233,52 +233,76 @@
                                * horizonFade * uCloudTypes.x;
                 
                 if (alphaLow > 0.0) {
+                    // Blend cloud light direction from sun to moon after sunset so
+                    // night clouds cast directional shadows and silver rims from the moon.
+                    float nightMix = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
+                    vec2 moonDir2D = length(uMoonDir.xz) > 0.001 ? normalize(uMoonDir.xz) : sunDir2D;
+                    vec2 lightDir2D = normalize(mix(sunDir2D, moonDir2D, nightMix));
                     float cosSun = dot(dir, sunDirection);
+                    float cosMoon = dot(dir, uMoonDir);
+                    float cosLight = mix(cosSun, cosMoon, nightMix);
                     float nLowMacro = fbmMacro(q);
-                    // 3 stepped taps toward the sun: near for sharp sunlit
+                    // 3 stepped taps toward the active light (sun or moon): near for sharp
                     // billow rims, mid/far for volumetric belly self-shadowing
-                    float s1 = fbmMacro(q + sunDir2D * 0.065);
-                    float s2 = fbmMacro(q + sunDir2D * 0.19);
-                    float s3 = fbmMacro(q + sunDir2D * 0.42);
+                    float s1 = fbmMacro(q + lightDir2D * 0.065);
+                    float s2 = fbmMacro(q + lightDir2D * 0.19);
+                    float s3 = fbmMacro(q + lightDir2D * 0.42);
                     float rimSlope = nLowMacro - s1;
                     float litEdgeLow = smoothstep(-0.10, 0.22, rimSlope);
                     float d1 = max(s1 - edgeStart, 0.0);
                     float d2 = max(s2 - edgeStart, 0.0);
                     float d3 = max(s3 - edgeStart, 0.0);
                     float sunOD = (d1 * 0.45 + d2 * 0.35 + d3 * 0.20) * (1.85 + uCloudDensity * 1.1);
-                    float beerPow = cloudBeerPowder(sunOD, cosSun);
+                    float beerPow = cloudBeerPowder(sunOD, cosLight);
                     // Thick cores and billow crevices darken via Nubis in-scatter
                     // probability while sunlit faces and thin edges stay bright
                     float thickness = smoothstep(edgeStart + 0.08, edgeStart + 0.48, nLow);
                     float crease = smoothstep(0.28, 0.76, nLowMacro);
-                    float inScat = mix(1.0, 0.62 + 0.38 * pow(crease, 0.85), 0.78 * (1.0 - storm * 0.55));
+                    float inScat = mix(1.0, 0.62 + 0.38 * pow(crease, 0.85), 0.78 * (1.0 - storm * 0.30));
                     float lightFactorLow = mix(0.22, 1.0, litEdgeLow * 0.54 + beerPow * 0.46)
                                          * mix(1.0, 0.78, thickness) * inScat;
-                    // Only compress shadow contrast in thick storm overcast so fair
-                    // and sunset clouds keep deep sculpted Nubis relief
-                    lightFactorLow = mix(lightFactorLow, mix(0.5, lightFactorLow, contrastFactor), storm);
+                    // Storm thunderheads keep brooding dark rain bellies beneath
+                    // rolling luminous breaks rather than flattening into uniform grey
+                    float stormBelly = smoothstep(edgeStart + 0.04, edgeStart + 0.44, nLow);
+                    float stormRelief = clamp(
+                        mix(0.88, 0.14, stormBelly) * (0.62 + 0.38 * litEdgeLow) + (1.0 - stormBelly) * 0.22,
+                        0.06, 1.0);
+                    lightFactorLow = mix(lightFactorLow, mix(lightFactorLow, stormRelief, 0.68), storm);
                     // Thin edges let light through, so they're bright rather
                     // than shadowed (no dark outline against the sky)
                     float thinEdge = 1.0 - smoothstep(edgeStart, edgeStart + edgeWidth * 1.5, nLow);
-                    lightFactorLow = mix(lightFactorLow, 1.0, thinEdge * 0.78 * (1.0 - storm * 0.65));
+                    lightFactorLow = mix(lightFactorLow, 1.0, thinEdge * 0.78 * (1.0 - storm * 0.45));
                     
 #ifdef ANIME_SKY
                     // Two tones: lush sunlit cream/white and crisp lavender shade;
-                    // a storm deck shades gently instead of breaking into blotches
+                    // storms switch to smooth, wide-range sculpted shading so thunderheads
+                    // stay dramatic without breaking into hard grey blotches
                     lightFactorLow = mix(mix(0.32, 1.0, smoothstep(0.34, 0.48, lightFactorLow)),
-                                         mix(0.7, 1.0, lightFactorLow), storm);
+                                         mix(0.20, 1.0, lightFactorLow), storm);
                     vec3 cloudColorLow = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, lightFactorLow);
 #else
                     // Deep crevices carry cool sky-blue/twilight shade rather than neutral grey
-                    vec3 deepShadow = mix(shadowColor * vec3(0.86, 0.93, 1.09), shadowColor, smoothstep(0.0, 0.55, lightFactorLow));
+                    vec3 deepShadow = mix(shadowColor * vec3(0.84, 0.92, 1.10), shadowColor, smoothstep(0.0, 0.55, lightFactorLow));
                     vec3 cloudColorLow = mix(deepShadow, brightEdgeColor, lightFactorLow);
 #endif
                     // Dual-lobe HG forward-scattering silver/gold lining on
                     // sunlit and backlit billow rims (bounded by addCloudSunRim)
-                    float phaseRim = cloudPhaseDual(cosSun) * sunFade * stormDimming;
+                    float phaseRim = cloudPhaseDual(cosSun) * sunFade * mix(stormDimming, 0.65, storm * 0.5);
                     float silverMask = max(litEdgeLow * 0.88, thinEdge * 0.98) * (0.38 + 0.62 * beerPow);
                     float rimAmt = max(sunRim * litEdgeLow * 1.15, phaseRim * silverMask * 0.80);
                     cloudColorLow = addCloudSunRim(cloudColorLow, bottomColor, sunDirection.y, rimAmt);
+                    // Moonlit silver lining around cloud edges near the moon at night
+                    if (nightMix > 0.01 && uMoonBright > 0.01) {
+                        float moonPhase = cloudPhaseDual(cosMoon) * nightMix * uMoonBright;
+                        float moonRimAmt = clamp(moonPhase * silverMask * 0.72, 0.0, 0.72);
+                        cloudColorLow = mix(cloudColorLow, max(cloudColorLow, vec3(0.76, 0.85, 0.98)), moonRimAmt);
+                    }
+                    // Sheet lightning illuminates storm cloud billows and edges from within
+                    if (uFlash.w > 0.001) {
+                        float fAlign = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
+                        float fEdge = 0.35 + 0.65 * max(thinEdge, litEdgeLow);
+                        cloudColorLow += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlign * fEdge * 0.55;
+                    }
                     col = mix(col, cloudColorLow, alphaLow * 0.92);
                 }
             }
@@ -359,10 +383,14 @@
                 vec2 sunDirH = length(sunDirection.xz) > 0.001 ? normalize(sunDirection.xz) : vec2(1.0, 0.0);
                 duskCloudLight(dir, sunDirH, stormDimming, sunDirection, topColor, bottomColor, brightEdgeColor, shadowColor);
                 
-                // Dynamic volumetric shadowing based on true sun position (2-step optical depth)
+                // Dynamic volumetric shadowing toward sun (or moon at night)
+                float nightMixH = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
+                vec3 activeLightH = normalize(mix(sunDirection, uMoonDir, nightMixH));
+                float cosMoonH = dot(dir, uMoonDir);
+                float cosLightH = mix(cosSunH, cosMoonH, nightMixH);
                 vec3 tangentU = normalize(vec3(dir.z, 0.0, -dir.x));
                 vec3 tangentV = cross(dir, tangentU);
-                vec2 sunOffsetDir = vec2(dot(sunDirection, tangentU), dot(sunDirection, tangentV));
+                vec2 sunOffsetDir = vec2(dot(activeLightH, tangentU), dot(activeLightH, tangentV));
                 
                 vec2 dynamicOffset = sunOffsetDir * 0.055 * uvScale;
                 vec2 farOffset = dynamicOffset * 2.4;
@@ -381,27 +409,38 @@
                 float slopeHorizon = nHorizonMacro - nHorizon_offset;
                 float litEdgeHorizon = smoothstep(-0.12, 0.22, slopeHorizon);
                 float odH = (max(nHorizon_offset - shapeThreshold, 0.0) * 0.6
-                           + max(nHorizon_far - shapeThreshold, 0.0) * 0.4) * (2.6 + uCloudDensity);
-                float beerH = cloudBeerPowder(odH, cosSunH);
+                           + max(nHorizon_far - shapeThreshold, 0.0) * 0.4) * (2.2 + uCloudDensity);
+                float beerH = cloudBeerPowder(odH, cosLightH);
                 
-                float lightFactorHorizon = mix(0.28, 1.0, litEdgeHorizon * 0.55 + beerH * 0.45);
-                lightFactorHorizon = mix(0.5, lightFactorHorizon, mix(1.0, 0.65, uCloudDensity));
+                float lightFactorHorizon = mix(0.24, 1.0, litEdgeHorizon * 0.55 + beerH * 0.45);
+                float stormBellyH = smoothstep(shapeThreshold + 0.04, shapeThreshold + 0.42, nHorizon);
+                float stormReliefH = clamp(mix(0.85, 0.16, stormBellyH) * (0.62 + 0.38 * litEdgeHorizon), 0.08, 1.0);
+                lightFactorHorizon = mix(lightFactorHorizon, mix(lightFactorHorizon, stormReliefH, 0.62), stormHorizon);
                 
 #ifdef ANIME_SKY
-                // Two tones: lit and a lavender shade (shaded gently in a
-                // storm deck, as above)
-                lightFactorHorizon = mix(mix(0.3, 1.0, smoothstep(0.50, 0.60, lightFactorHorizon)),
-                                         mix(0.7, 1.0, lightFactorHorizon), stormHorizon);
+                // Two tones in fair weather; smooth sculpted storm banks in storms
+                lightFactorHorizon = mix(mix(0.3, 1.0, smoothstep(0.46, 0.58, lightFactorHorizon)),
+                                         mix(0.22, 1.0, lightFactorHorizon), stormHorizon);
                 vec3 cloudColorHorizon = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, lightFactorHorizon);
 #else
-                vec3 cloudColorHorizon = mix(shadowColor, brightEdgeColor, lightFactorHorizon);
+                vec3 deepShadowH = mix(shadowColor * vec3(0.84, 0.92, 1.10), shadowColor, smoothstep(0.0, 0.55, lightFactorHorizon));
+                vec3 cloudColorHorizon = mix(deepShadowH, brightEdgeColor, lightFactorHorizon);
 #endif
                 
                 float thinH = 1.0 - smoothstep(shapeThreshold, shapeThreshold + horizonEdge * 1.5, nHorizon);
-                float phaseRimH = cloudPhaseDual(cosSunH) * sunFade * stormDimming;
+                float phaseRimH = cloudPhaseDual(cosSunH) * sunFade * mix(stormDimming, 0.65, stormHorizon * 0.5);
+                float silverMaskH = max(litEdgeHorizon * 0.8, thinH * 0.9) * (0.35 + 0.65 * beerH);
                 float sunRimHorizon = max(pow(sunIntensity, 16.0) * litEdgeHorizon * stormDimming * 1.1,
-                                          phaseRimH * max(litEdgeHorizon * 0.8, thinH * 0.9) * (0.35 + 0.65 * beerH) * 0.62);
+                                          phaseRimH * silverMaskH * 0.68);
                 cloudColorHorizon = addCloudSunRim(cloudColorHorizon, bottomColor, sunDirection.y, sunRimHorizon);
+                if (nightMixH > 0.01 && uMoonBright > 0.01) {
+                    float moonRimH = clamp(cloudPhaseDual(cosMoonH) * nightMixH * uMoonBright * silverMaskH * 0.65, 0.0, 0.68);
+                    cloudColorHorizon = mix(cloudColorHorizon, max(cloudColorHorizon, vec3(0.76, 0.85, 0.98)), moonRimH);
+                }
+                if (uFlash.w > 0.001) {
+                    float fAlignH = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
+                    cloudColorHorizon += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlignH * (0.35 + 0.65 * thinH) * 0.48;
+                }
                 
                 // Blend them beautifully into the sky
                 col = mix(col, cloudColorHorizon, alphaHorizon);

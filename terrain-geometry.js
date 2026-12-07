@@ -904,6 +904,14 @@ waterMaterial.onBeforeCompile = function (shader) {
         float swampWater = smoothstep(0.0, 1.0, vSwamp);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, waterLit, swampWater);
         gl_FragColor.a = mix(gl_FragColor.a, 0.93, swampWater);
+        // Under heavy storm overcast the open sea cools and desaturates into
+        // moody steel-teal; at night it deepens into midnight ink-navy so the
+        // sea matches the sky and lets the moon's silver path stand out.
+        float stormSea = smoothstep(0.42, 0.88, uCloudDensity) * deep * (1.0 - swampWater);
+        float seaLum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(seaLum) * vec3(0.56, 0.72, 0.84), stormSea * 0.72);
+        float nightSea = (1.0 - smoothstep(-0.18, 0.08, uSunDirection.y)) * deep * (1.0 - swampWater);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.32, 0.44, 0.64), nightSea * 0.68);
         // Coral reefs in the warm shallows (terrain-gen.js reefWeights): as
         // seen from the air, broad soft blotches of dark blue-green under the
         // bright shallow water, mottled inside, a little bluer where
@@ -1099,7 +1107,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         float dAlong = dot(dsl, windDir);
         float dCross = dot(dsl, windCross);
         float gustNorm = clamp((gust - 0.38) / 1.10, 0.0, 1.0);
-        float baseVar = (0.028 + 0.016 * (1.0 - rippleFade) + 0.014 * uWhitecaps) * mix(0.62, 1.42, gustNorm) + slopeAA;
+        float baseVar = (0.028 + 0.016 * (1.0 - rippleFade) + 0.014 * uWhitecaps) * mix(0.62, 1.42, gustNorm) * mix(0.84, 1.0, uGlitterWarm) + slopeAA;
         float varAlong = baseVar * 1.45;
         float varCross = baseVar * 0.72;
         float slopeExp = (dAlong * dAlong) / max(varAlong, 1e-5) + (dCross * dCross) / max(varCross, 1e-5);
@@ -1139,29 +1147,39 @@ waterMaterial.onBeforeCompile = function (shader) {
         }
 
         float pathFresnel = 0.02 + 0.98 * pow(1.0 - max(dot(viewDir, halfVector), 0.0), 5.0);
-        float glitter = (Dm * G * pathFresnel / (4.0 * max(viewDir.y, 0.06))) * sparkle * 0.18;
-        // Low sun: the path glows rich gold-amber rather than flat white.
+        float glitter = (Dm * G * pathFresnel / (4.0 * max(viewDir.y, 0.06))) * sparkle * mix(0.24, 0.18, uGlitterWarm);
+        // Low sun: rich gold-amber path; night moon: cool luminous silver ribbon.
         float lowSun = (1.0 - smoothstep(0.04, 0.35, uSpecularDir.y)) * uGlitterWarm;
-        vec3 glitterColor = uSunColor * mix(vec3(1.0), vec3(1.0, 0.70, 0.34), lowSun);
+        vec3 glitterTint = mix(vec3(0.86, 0.93, 1.0), mix(vec3(1.0), vec3(1.0, 0.70, 0.34), lowSun), uGlitterWarm);
+        vec3 glitterColor = uSunColor * glitterTint;
         gl_FragColor.rgb *= mix(1.0, waterCloudShade, 0.35);
         gl_FragColor.rgb += glitterColor * min(glitter, 2.8) * waterCloudShade * waterCloudShade;
 
-        // Whitecaps (after web-ocean and NeuralSpecOcean): when the weather
-        // whips the sea up, patches of foam break on the open sea with a subtle
-        // submerged bubble halo beneath them so foam feels rooted in the water.
+        // Whitecaps and downwind foam streaks (after web-ocean): stormy seas
+        // break into foaming crests and trailing windrow streaks over a subtle
+        // submerged bubble halo, dimmed naturally at night.
         if (uWhitecaps > 0.01 && vDistanceXZ < 4500.0) {
-          vec2 wp = vWorldPosition.xz - vec2(0.944, 0.33) * (uTime * 2.0);
-          float capN = noise(wp * 0.05) * 0.45 + noise(wp * 0.2) * 0.55;
+          vec2 wp = vWorldPosition.xz - windDir * (uTime * 2.2);
+          float capN = noise(wp * 0.05) * 0.42 + noise(wp * 0.22) * 0.58;
+          vec2 streakWarp = vec2(noise(wp * 0.018 + 2.3), noise(wp * 0.018 - 5.1)) * 18.0;
+          vec2 wpS = wp + streakWarp;
+          vec2 streakUV = vec2(dot(wpS, windDir) * 0.022, dot(wpS, windCross) * 0.075);
+          float streakN = noise(streakUV) * 0.55 + noise(streakUV * 2.4 + vec2(4.1, 1.7)) * 0.45;
           float life = fract(uTime / 12.0 + noise(wp * 0.008 + 17.3) * 3.0);
           float bloom = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.2, 0.95, life));
-          float capEdge = 0.83 - uWhitecaps * 0.1 + (1.0 - bloom) * 0.1;
-          float capDist = 1.0 - smoothstep(1500.0, 4500.0, vDistanceXZ);
-          float cap = smoothstep(capEdge, capEdge + 0.06, capN) * bloom * openSea * capDist;
+          float capEdge = 0.81 - uWhitecaps * 0.11 + (1.0 - bloom) * 0.10;
+          float capDist = 1.0 - smoothstep(1400.0, 4500.0, vDistanceXZ);
+          float crestCap = smoothstep(capEdge, capEdge + 0.08, capN) * bloom;
+          float lacyBreak = smoothstep(0.38, 0.74, capN);
+          float windStreak = smoothstep(0.75 - uWhitecaps * 0.10, 0.90 - uWhitecaps * 0.08, streakN)
+                           * lacyBreak * 0.48 * uWhitecaps;
+          float cap = clamp(max(crestCap, windStreak), 0.0, 1.0) * openSea * capDist;
           float subBubbles = smoothstep(capEdge - 0.14, capEdge + 0.02, capN) * bloom * openSea * capDist;
-          float capLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.2);
+          float dayFoam = max(smoothstep(-0.14, 0.12, uSunDirection.y), 0.18 + uMoonBright * 0.42);
+          float capLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.15) * dayFoam;
           // Submerged bubbles brighten and tint the water just beneath foam
-          gl_FragColor.rgb += vec3(0.08, 0.28, 0.30) * capLight * subBubbles * 0.28;
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.94, 0.97, 1.0) * capLight, cap * 0.78);
+          gl_FragColor.rgb += vec3(0.07, 0.24, 0.28) * capLight * subBubbles * 0.26;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.88, 0.93, 0.98) * capLight, cap * 0.72);
         }
 
         // River current: flecks of foam drifting downstream, faded out
@@ -1181,19 +1199,21 @@ waterMaterial.onBeforeCompile = function (shader) {
         // out before they'd shimmer in the distance. Open sea only: the
         // strokes fade in with depth (the open ocean is ~10 units deep;
         // rivers, ponds and most of a lake are shallower), so calm inland
-        // water stays calm.
+        // water stays calm. Softened in storms and dimmed to moonlight at night.
         if (vDistanceXZ < 2800.0 && softDepth > 8.0) {
           vec2 swellDir = vec2(0.944, 0.33);
           vec2 crestDir = vec2(-0.33, 0.944);
           vec2 wp = vWorldPosition.xz;
           float phase = dot(wp, swellDir) * 0.018 + uTime;
+          float strokeDay = max(smoothstep(-0.14, 0.12, uSunDirection.y), 0.14 + uMoonBright * 0.30);
           float strokeFade = (1.0 - smoothstep(600.0, 2800.0, vDistanceXZ))
-                           * smoothstep(8.0, 9.5, softDepth);
+                           * smoothstep(8.0, 9.5, softDepth)
+                           * strokeDay * (1.0 - stormSea * 0.42);
           vec2 sp = vec2(dot(wp, crestDir) / 22.0, dot(wp, swellDir) / 3.0 - uTime * 0.15);
           float crest = smoothstep(0.35, 0.9, sin(phase));
           float lightStroke = smoothstep(0.66, 0.71, noise(sp)) * crest * strokeFade;
-          float strokeLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.2);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.95, 1.0) * strokeLight, lightStroke * 0.45);
+          float strokeLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.15);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.88, 0.94, 1.0) * strokeLight, lightStroke * 0.45);
         }
         #endif
 
