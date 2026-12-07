@@ -3878,7 +3878,7 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   );
   position: fixed;
   inset: 0;
-  background: #090e17;
+  background: #142a54;
   z-index: 520;
   overflow: hidden;
   user-select: none;

@@ -12,7 +12,7 @@ import {activePlaneType, planeGroup, planeHandling} from './airplane.js';
 import {suppressPauseClick, togglePause} from './game-state.js';
 import {hooks} from './hooks.js';
 import {resetSteering} from './game-ui.js';
-import {mapColor} from './map-palette.js';
+import {mapColor, shadeMapPixel} from './map-palette.js';
 import {MapTiles, MAX_LEVEL, TILE_PX} from './map-tiles.js';
 import {updateChunks} from './terrain-chunks.js';
 import {cameraDolly} from './game-input-bindings.js';
@@ -67,8 +67,9 @@ import {uiImpactHaptic} from './haptics.js';
     MAP_HEIGHT_SCALE: 400,
   };
 
-  // Scratch [r, g, b] for mapColor
+  // Scratch [r, g, b] for mapColor and reusable height grid for relief shading
   const _color = [0, 0, 0];
+  const bgHeights = new Float32Array(gridSize * gridSize);
 
   // A friend flying with you (friendsOnMap): the player's arrow, smaller,
   // in their livery colour; `scale` 1 is the world map's size
@@ -197,25 +198,34 @@ import {uiImpactHaptic} from './haptics.js';
     const simplexInstance = simplex;
     if (!simplexInstance) return;
 
+    const spacing = (viewRadius * 2) / (gridSize - 1);
     for (let gz = 0; gz < gridSize; gz++) {
+      const wz = pz + (gz / (gridSize - 1) - 0.5) * viewRadius * 2;
       for (let gx = 0; gx < gridSize; gx++) {
         // Map grid coordinates to world coordinates (centered around player position)
         const wx = px + (gx / (gridSize - 1) - 0.5) * viewRadius * 2;
-        const wz = pz + (gz / (gridSize - 1) - 0.5) * viewRadius * 2;
-
         let h;
         try {
           h = ChillFlightLogic.getElevation(wx, wz, simplexInstance, constants);
         } catch {
           h = 40;
         }
+        bgHeights[gz * gridSize + gx] = h;
+      }
+    }
 
-        const [r, g, b] = mapColor(h, wx, wz, simplexInstance, _color);
+    for (let gz = 0; gz < gridSize; gz++) {
+      const wz = pz + (gz / (gridSize - 1) - 0.5) * viewRadius * 2;
+      for (let gx = 0; gx < gridSize; gx++) {
+        const wx = px + (gx / (gridSize - 1) - 0.5) * viewRadius * 2;
+        const cellIdx = gz * gridSize + gx;
+        mapColor(bgHeights[cellIdx], wx, wz, simplexInstance, _color);
+        shadeMapPixel(_color, bgHeights, cellIdx, gridSize, gridSize, spacing);
 
-        const idx = (gz * gridSize + gx) * 4;
-        data[idx] = r;
-        data[idx + 1] = g;
-        data[idx + 2] = b;
+        const idx = cellIdx * 4;
+        data[idx] = _color[0];
+        data[idx + 1] = _color[1];
+        data[idx + 2] = _color[2];
         data[idx + 3] = 255; // fully opaque
       }
     }
@@ -817,7 +827,7 @@ import {uiImpactHaptic} from './haptics.js';
     const vMinX = centerX - visibleWorldW / 2;
     const vMinZ = centerZ - visibleWorldH / 2;
 
-    targetCtx.fillStyle = '#090e17';
+    targetCtx.fillStyle = '#142a54';
     targetCtx.fillRect(0, 0, screenW, screenH);
 
     // 1. The map itself, from cached tiles (map-tiles.js): coarser levels
@@ -862,9 +872,10 @@ import {uiImpactHaptic} from './haptics.js';
     const stepUnits = gridStepDeg * LAT_SCALE;
     const prec = gridStepDeg < 0.5 ? 2 : gridStepDeg < 1 ? 1 : 0;
     const gridFontPx = Math.round(10 * uiScale);
+    const gridHaloW = Math.max(2, 2.5 * uiScale);
 
-    targetCtx.lineWidth = 1;
     targetCtx.font = `${gridFontPx}px SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace`;
+    targetCtx.lineJoin = 'round';
 
     // Horizontal latitude lines
     const startLatStep = Math.floor(vMinZ / stepUnits);
@@ -876,9 +887,10 @@ import {uiImpactHaptic} from './haptics.js';
       const lat = -s * gridStepDeg;
 
       const isEquator = Math.abs(lat) < 0.0001;
+      targetCtx.lineWidth = 1;
       targetCtx.strokeStyle = isEquator
-        ? 'rgba(255, 215, 0, 0.28)'
-        : 'rgba(255, 255, 255, 0.08)';
+        ? 'rgba(255, 215, 0, 0.34)'
+        : 'rgba(255, 255, 255, 0.1)';
       targetCtx.beginPath();
       targetCtx.moveTo(0, lineY);
       targetCtx.lineTo(screenW, lineY);
@@ -889,11 +901,14 @@ import {uiImpactHaptic} from './haptics.js';
         : lat > 0
           ? `${lat.toFixed(prec)}° N`
           : `${Math.abs(lat).toFixed(prec)}° S`;
-      targetCtx.fillStyle = isEquator
-        ? 'rgba(255, 215, 0, 0.65)'
-        : 'rgba(255, 255, 255, 0.45)';
       targetCtx.textAlign = 'left';
       targetCtx.textBaseline = 'bottom';
+      targetCtx.lineWidth = gridHaloW;
+      targetCtx.strokeStyle = 'rgba(8, 14, 24, 0.8)';
+      targetCtx.strokeText(latLabel, 14, lineY - 4);
+      targetCtx.fillStyle = isEquator
+        ? 'rgba(255, 220, 64, 0.9)'
+        : 'rgba(255, 255, 255, 0.78)';
       targetCtx.fillText(latLabel, 14, lineY - 4);
     }
 
@@ -907,9 +922,10 @@ import {uiImpactHaptic} from './haptics.js';
       const lon = s * gridStepDeg;
 
       const isPrime = Math.abs(lon) < 0.0001;
+      targetCtx.lineWidth = 1;
       targetCtx.strokeStyle = isPrime
-        ? 'rgba(52, 152, 219, 0.28)'
-        : 'rgba(255, 255, 255, 0.08)';
+        ? 'rgba(52, 152, 219, 0.34)'
+        : 'rgba(255, 255, 255, 0.1)';
       targetCtx.beginPath();
       targetCtx.moveTo(screenX, 0);
       targetCtx.lineTo(screenX, screenH);
@@ -920,11 +936,14 @@ import {uiImpactHaptic} from './haptics.js';
         : lon > 0
           ? `${lon.toFixed(prec)}° E`
           : `${Math.abs(lon).toFixed(prec)}° W`;
-      targetCtx.fillStyle = isPrime
-        ? 'rgba(52, 152, 219, 0.65)'
-        : 'rgba(255, 255, 255, 0.45)';
       targetCtx.textAlign = 'center';
       targetCtx.textBaseline = 'top';
+      targetCtx.lineWidth = gridHaloW;
+      targetCtx.strokeStyle = 'rgba(8, 14, 24, 0.8)';
+      targetCtx.strokeText(lonLabel, screenX, lonLabelTop);
+      targetCtx.fillStyle = isPrime
+        ? 'rgba(116, 198, 255, 0.9)'
+        : 'rgba(255, 255, 255, 0.78)';
       targetCtx.fillText(lonLabel, screenX, lonLabelTop);
     }
 
@@ -957,15 +976,22 @@ import {uiImpactHaptic} from './haptics.js';
           targetCtx.textBaseline = 'middle';
           targetCtx.fillText(lm.symbol, lx, lz);
 
+          targetCtx.lineJoin = 'round';
+          targetCtx.strokeStyle = 'rgba(8, 14, 24, 0.88)';
+          targetCtx.lineWidth = 3 * uiScale;
           targetCtx.fillStyle = '#ffffff';
           targetCtx.font = `600 ${Math.round(12 * uiScale)}px Inter, -apple-system, sans-serif`;
-          targetCtx.fillText(t(lm.name), lx, lz + 18 * uiScale);
+          const lmName = t(lm.name);
+          targetCtx.strokeText(lmName, lx, lz + 18 * uiScale);
+          targetCtx.fillText(lmName, lx, lz + 18 * uiScale);
 
           const lmLat = -lm.z / 5000;
           const lmLon = lm.x / 5000;
           const lmCoordStr = `${Math.abs(lmLat).toFixed(1)}° ${lmLat >= 0 ? 'N' : 'S'}, ${Math.abs(lmLon).toFixed(1)}° ${lmLon >= 0 ? 'E' : 'W'}`;
-          targetCtx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+          targetCtx.lineWidth = 2.5 * uiScale;
+          targetCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
           targetCtx.font = `${gridFontPx}px SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace`;
+          targetCtx.strokeText(lmCoordStr, lx, lz + 32 * uiScale);
           targetCtx.fillText(lmCoordStr, lx, lz + 32 * uiScale);
         }
 

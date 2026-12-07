@@ -91,10 +91,19 @@ function tintForRegion(out, wx, wz, elev, simplex) {
 export function mapColor(elev, wx, wz, simplex, out = [0, 0, 0]) {
   if (elev <= 40) {
     // Bathymetry depth variation for crisp, clean coastlines
-    const depth = Math.min(1.0, (40 - elev) / 12);
-    let r = 34 - depth * 12;
-    let g = 66 - depth * 22;
-    let b = 120 - depth * 32;
+    const depth = Math.min(1.0, (40 - elev) / 22);
+    let r = 38 - depth * 18;
+    let g = 74 - depth * 32;
+    let b = 128 - depth * 44;
+    // Warm tropical turquoise coastal shelf south of 1.2 South (Z > 6000)
+    if (wz > 6000 && elev > 28) {
+      const south = Math.min(1.0, (wz - 6000) / 4000);
+      const shoal = Math.min(1.0, (elev - 28) / 12);
+      const tk = south * shoal * 0.72;
+      r += (44 - r) * tk;
+      g += (144 - g) * tk;
+      b += (166 - b) * tk;
+    }
     const swamp = ChillFlightLogic.swampFactorAt(wx, wz, simplex);
     if (swamp > 0) {
       const k = swamp * 0.78;
@@ -159,4 +168,69 @@ export function mapShade(heights, idx, gridW, gridH, spacing) {
   const dx = heights[idx + 1] - heights[idx - 1];
   const slope = (-dx - dz) / (2 * spacing);
   return Math.max(-32, Math.min(32, slope * SHADE_PER_SLOPE));
+}
+
+// Cartographic relief shading applied in-place to RGB `out` using the already-
+// sampled height grid (zero extra getElevation calls):
+// - Water bordering land gets a crisp coastal surf/shoal highlight rim
+// - Land gets Swiss-style warm sunlit NW / cool slate-blue SE hillshade
+//   (keeping snow and sand shadows crisp rather than muddy brown-grey)
+// - Regional and close-up zooms (spacing < 90) add subtle 100 m / 500 m
+//   topographic contour hairlines
+export function shadeMapPixel(out, heights, idx, gridW, gridH, spacing) {
+  const gx = idx % gridW;
+  const gz = (idx - gx) / gridW;
+  if (gx === 0 || gz === 0 || gx === gridW - 1 || gz === gridH - 1) return out;
+
+  const h = heights[idx];
+  const hN = heights[idx - gridW];
+  const hS = heights[idx + gridW];
+  const hW = heights[idx - 1];
+  const hE = heights[idx + 1];
+
+  if (h <= 40) {
+    if (hN > 40 || hS > 40 || hW > 40 || hE > 40) {
+      out[0] = Math.min(255, out[0] + 22);
+      out[1] = Math.min(255, out[1] + 34);
+      out[2] = Math.min(255, out[2] + 36);
+    }
+    return out;
+  }
+
+  const slope = (-(hE - hW) - (hS - hN)) / (2 * spacing);
+  const shade = Math.max(-32, Math.min(32, slope * SHADE_PER_SLOPE));
+  let r = out[0];
+  let g = out[1];
+  let b = out[2];
+  if (shade >= 0) {
+    r += shade * 1.1;
+    g += shade * 1.0;
+    b += shade * 0.74;
+  } else {
+    r += shade * 1.16;
+    g += shade * 0.96;
+    b += shade * 0.64;
+  }
+
+  if (h > 46 && spacing < 90) {
+    const cFade = Math.min(1, (90 - spacing) / 50);
+    const b0 = Math.floor(h / 100);
+    const crossN = hN > 44 && Math.floor(hN / 100) !== b0;
+    const crossW = hW > 44 && Math.floor(hW / 100) !== b0;
+    if (crossN || crossW) {
+      const isMajor =
+        b0 % 5 === 0 ||
+        (crossN && Math.floor(hN / 100) % 5 === 0) ||
+        (crossW && Math.floor(hW / 100) % 5 === 0);
+      const k = (isMajor ? 0.22 : 0.1) * cFade;
+      r += (34 - r) * k;
+      g += (42 - g) * k;
+      b += (54 - b) * k;
+    }
+  }
+
+  out[0] = Math.max(0, Math.min(255, r));
+  out[1] = Math.max(0, Math.min(255, g));
+  out[2] = Math.max(0, Math.min(255, b));
+  return out;
 }

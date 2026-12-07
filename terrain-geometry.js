@@ -463,9 +463,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
       }
       return sqrt(d2) - sqrt(d1);
     }
-    // Surface detail for temperate ground and desert landforms, faded out with
-    // distance and in the snow biome, and clamped by screen-space derivative so
-    // distant terrain stays clean.
+    // Surface detail for temperate ground, desert landforms, steep rock cliffs,
+    // and wind-sculpted snow, faded out with distance and clamped by screen-space
+    // derivatives so distant terrain stays clean.
     void terrainSurfaceDetail(inout vec3 c, float snowW) {
       vec2 wp = vWorldPosition.xz;
       vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
@@ -475,6 +475,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       float nonDesert = (1.0 - smoothstep(7500.0, 12000.0, wp.y)) * (1.0 - desertSand);
       float green = smoothstep(0.015, 0.08, c.g - max(c.r, c.b));
       float foot = length(fwidth(wp));
+      float yFoot = length(vec2(dFdx(vWorldPosition.y), dFdy(vWorldPosition.y)));
 
       // Close-range temperate ground mottling (soil, rock & meadow patches)
       float groundFade = (1.0 - smoothstep(350.0, 1800.0, vDistanceXZ)) * smoothstep(0.55, 0.80, upY) * nonSnow * nonDesert;
@@ -524,7 +525,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
         // 2. Sedimentary sandstone strata on steeper red-rock canyon & mesa walls
         float slopeRock = (1.0 - looseSand) * (1.0 - 0.78 * smoothstep(0.78, 0.95, upY));
         if (slopeRock > 0.01) {
-          float strataAA = 1.0 - smoothstep(2.5, 8.5, length(vec2(dFdx(vWorldPosition.y), dFdy(vWorldPosition.y))));
+          float strataAA = 1.0 - smoothstep(2.5, 8.5, yFoot);
           float strataY = vWorldPosition.y * 0.14 + (terrainFbm2(wp * 0.005 + 11.2) - 0.5) * 3.4;
           float strata = (sin(strataY) * 0.68 + sin(strataY * 2.6 + 1.1) * 0.32) * strataAA;
           vec3 rockTint = mix(vec3(0.915, 0.94, 0.98), vec3(1.085, 1.045, 0.97), 0.5 + 0.5 * strata);
@@ -548,6 +549,37 @@ terrainMaterial.onBeforeCompile = (shader) => {
           float sandGrain = (terrainFbm2(wp * 1.45 + 7.7) - 0.5) * fineAA;
           c *= 1.0 + sandGrain * 0.08 * mix(0.6, 1.0, looseSand) * desertNearFade;
         }
+      }
+
+      // Steep non-desert rock cliffs (Falls, Volcano basalt, alpine crags,
+      // coastal headlands, alien walls): geological strata and weathered crags
+      float nonDesertRock = (1.0 - smoothstep(0.58, 0.84, upY)) * nonSnow * (1.0 - green) * (1.0 - desertAmt);
+      float rockFade = (1.0 - smoothstep(1400.0, 3800.0, vDistanceXZ)) * nonDesertRock;
+      if (rockFade > 0.005) {
+        float strataAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
+        float cragAA = 1.0 - smoothstep(2.0, 7.5, foot);
+        float bandY = vWorldPosition.y * 0.11 + (terrainFbm2(wp * 0.0042 + vec2(9.1, 4.3)) - 0.5) * 4.2;
+        float strata = (sin(bandY) * 0.65 + sin(bandY * 2.35 + 1.4) * 0.35) * strataAA;
+        float crag = (terrainFbm2(wp * 0.022 + vec2(vWorldPosition.y * 0.018, 13.7)) - 0.5) * cragAA;
+        vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.42 * strata + 0.55 * crag, 0.0, 1.0));
+        c = mix(c, c * rockTint, rockFade * 0.74);
+        c *= 1.0 + (strata * 0.075 + crag * 0.14) * rockFade;
+      }
+
+      // Wind-sculpted snow sastrugi & frost grain across alpine snowfields and
+      // the frozen north: breaks up flat white sheets with crisp drift texture
+      float snowFade = snowW * (1.0 - smoothstep(1100.0, 3200.0, vDistanceXZ)) * smoothstep(0.42, 0.78, upY);
+      if (snowFade > 0.005) {
+        float driftAA = 1.0 - smoothstep(4.5, 16.0, foot);
+        float fineSnowAA = 1.0 - smoothstep(1.2, 4.2, foot);
+        vec2 swd = normalize(vec2(0.89, 0.45));
+        vec2 swp = vec2(-swd.y, swd.x);
+        float sWarp = (terrainFbm2(wp * 0.0038 + vec2(4.2, 8.6)) - 0.5) * 58.0;
+        float sastrugi = (terrainFbm2(vec2(dot(wp, swd) * 0.0055, (dot(wp, swp) + sWarp) * 0.022)) - 0.5) * driftAA;
+        float frost = (terrainNoise(wp * 0.16 + 21.3) - 0.5) * fineSnowAA;
+        vec3 snowTint = mix(vec3(0.88, 0.94, 1.07), vec3(1.04, 1.03, 0.99), smoothstep(-0.28, 0.28, sastrugi));
+        c = mix(c, c * snowTint, snowFade * 0.85);
+        c *= 1.0 + (sastrugi * 0.095 + frost * 0.05) * snowFade;
       }
     }
     void main() {`
@@ -595,6 +627,38 @@ terrainMaterial.onBeforeCompile = (shader) => {
         float sky = 0.7 + 0.45 * smoothstep(-0.2, 0.8, faceN.y * 0.6 + sunFace * 0.4);
         reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.1, 1.02, 0.88) * lit, rock);
         reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.92, 0.94, 1.1) * sky, rock);
+      }`
+    );
+  } else {
+    // Low-poly style: keep shadowed volcanic/alpine cliffs sculpted with cool
+    // sky-bounce facet readability (instead of flat charcoal silhouettes) and
+    // lift shadowed snow & ice toward crisp glacial powder-blue against warm
+    // sunlit crests.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      {
+        vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
+        if (faceN.y < 0.0) faceN = -faceN;
+        vec3 albedo = diffuseColor.rgb;
+        float green = smoothstep(0.02, 0.10, albedo.g - max(albedo.r, albedo.b));
+        float white = smoothstep(0.55, 0.82, min(albedo.r, min(albedo.g, albedo.b)));
+        float rock = (1.0 - smoothstep(0.64, 0.84, faceN.y)) * (1.0 - green) * (1.0 - white);
+        float dayFac = smoothstep(-0.18, 0.12, uSunDirection.y);
+        if (rock > 0.005) {
+          vec3 skyBiasDir = normalize(vec3(uSunDirection.x, 0.42, uSunDirection.z));
+          float facetSky = 0.76 + 0.46 * smoothstep(-0.35, 0.75, faceN.y * 0.48 + dot(faceN, skyBiasDir) * 0.52);
+          float sunlit = smoothstep(-0.15, 0.65, dot(faceN, uSunDirection));
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.07, 1.01, 0.91), rock * sunlit * 0.75);
+          reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.90, 0.95, 1.12) * facetSky, rock * 0.85);
+        }
+        if (white > 0.005) {
+          float snowSun = smoothstep(-0.10, 0.65, dot(faceN, uSunDirection));
+          vec3 coolSnowBounce = mix(vec3(0.84, 0.94, 1.18), vec3(0.80, 0.95, 1.22), dayFac);
+          float snowRelief = 0.88 + 0.26 * smoothstep(0.25, 0.95, faceN.y);
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.05, 1.02, 0.94), white * snowSun * dayFac * 0.65);
+          reflectedLight.indirectDiffuse *= mix(vec3(1.0), coolSnowBounce * snowRelief, white * 0.80);
+        }
       }`
     );
   }

@@ -5,7 +5,7 @@
 // export page (debug/debug-export-map.html) draw with it.
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {SimplexNoise} from './noise.js';
-import {mapColor, mapShade} from './map-palette.js';
+import {mapColor, shadeMapPixel} from './map-palette.js';
 
 const CONSTANTS = {
   WATER_LEVEL: 40,
@@ -80,11 +80,11 @@ export function renderMapRows({
         const v = ((h + 100) / 800) * 255;
         pixels[out] = pixels[out + 1] = pixels[out + 2] = v;
       } else {
-        const shade = mapShade(heights, idx, w, rows, upp);
         mapColor(h, x0 + (c - 1 + 0.5) * upp, wz, simplex, color);
-        pixels[out] = color[0] + shade;
-        pixels[out + 1] = color[1] + shade;
-        pixels[out + 2] = color[2] + shade;
+        shadeMapPixel(color, heights, idx, w, rows, upp);
+        pixels[out] = color[0];
+        pixels[out + 1] = color[1];
+        pixels[out + 2] = color[2];
       }
       pixels[out + 3] = 255;
     }
