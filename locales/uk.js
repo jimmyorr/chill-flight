@@ -1273,4 +1273,8 @@ export default {
   HP: 'ОЗ',
   MSL: 'РАК',
   FLR: 'ПТЦ',
+  'Map places': 'Місця на карті',
+  Airports: 'Аеропорти',
+  Towns: 'Містечка',
+  Sights: 'Пам’ятки',
 };

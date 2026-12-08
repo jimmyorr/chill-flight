@@ -1215,4 +1215,8 @@ export default {
   HP: '生命',
   MSL: '导弹',
   FLR: '热诱',
+  'Map places': '地图地点',
+  Airports: '机场',
+  Towns: '城镇',
+  Sights: '景点',
 };

@@ -1285,4 +1285,8 @@ export default {
   HP: 'HP',
   MSL: 'RDL',
   FLR: 'FLR',
+  'Map places': 'Tempat di peta',
+  Airports: 'Bandara',
+  Towns: 'Kota',
+  Sights: 'Wisata',
 };

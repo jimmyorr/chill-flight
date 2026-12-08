@@ -1256,4 +1256,8 @@ export default {
   HP: 'HP',
   MSL: 'MSL',
   FLR: 'FLR',
+  'Map places': 'マップの場所',
+  Airports: '空港',
+  Towns: '町',
+  Sights: '名所',
 };

@@ -24,10 +24,16 @@ import {
   _virtualLookTarget,
 } from './game.js';
 import {state} from './state.js';
-import {clearWaypoint, getWaypoint, setWaypoint} from './waypoint.js';
+import {
+  clearWaypoint,
+  formatDistance,
+  getWaypoint,
+  setWaypoint,
+} from './waypoint.js';
 import {
   AIRPORT_COLOR,
   LANDMARKS,
+  TOWN_COLOR,
   arrivalAt,
   buggyArrivalAt,
   nearestLandmark,
@@ -434,11 +440,23 @@ import {uiImpactHaptic} from './haptics.js';
       const dz = waypoint.z - pz;
       const k = Math.min(
         1,
-        (viewRadius * 0.92) / Math.max(Math.abs(dx), Math.abs(dz))
+        (viewRadius * 0.92) / Math.max(Math.abs(dx), Math.abs(dz), 1)
       );
       const cx = 90 + ((dx * k) / viewRadius) * 90;
       const cy = 90 + ((dz * k) / viewRadius) * 90;
       ctx.save();
+      ctx.lineCap = 'round';
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = 'rgba(8, 14, 24, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(90, 90);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.88)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.shadowColor = 'black';
       ctx.shadowBlur = 4;
       ctx.fillStyle = '#ffd700';
@@ -1011,8 +1029,112 @@ import {uiImpactHaptic} from './haptics.js';
       showFullLandmarks
     );
 
-    // 3.4 The waypoint: a gold diamond
+    // 3.3 Aviation route preview line from plane to waypoint / dropped pin
     const waypoint = getWaypoint();
+    if (planeGroup && (waypoint || activePin)) {
+      const px = planeGroup.position.x;
+      const pz = planeGroup.position.z;
+      const spx = (px - vMinX) / worldUnitsPerPixel;
+      const spz = (pz - vMinZ) / worldUnitsPerPixel;
+      const drawCourseLine = (dest, color, dash, badgeColor) => {
+        const ddx = dest.x - px;
+        const ddz = dest.z - pz;
+        const worldDist = Math.hypot(ddx, ddz);
+        if (worldDist < 50) return;
+        const tx = (dest.x - vMinX) / worldUnitsPerPixel;
+        const tz = (dest.z - vMinZ) / worldUnitsPerPixel;
+        targetCtx.save();
+        targetCtx.lineCap = 'round';
+        targetCtx.setLineDash(dash.map((d) => d * uiScale));
+        targetCtx.strokeStyle = 'rgba(8, 14, 24, 0.78)';
+        targetCtx.lineWidth = 4.2 * uiScale;
+        targetCtx.beginPath();
+        targetCtx.moveTo(spx, spz);
+        targetCtx.lineTo(tx, tz);
+        targetCtx.stroke();
+        targetCtx.strokeStyle = color;
+        targetCtx.lineWidth = 2.0 * uiScale;
+        targetCtx.stroke();
+        targetCtx.setLineDash([]);
+
+        // Clip segment into safe viewport interior so midpoint badge stays readable
+        let t0 = 0;
+        let t1 = 1;
+        const sx = tx - spx;
+        const sy = tz - spz;
+        const padX = 56 * uiScale;
+        const minY = Math.max(lonLabelTop + 22 * uiScale, 86 * uiScale);
+        const maxY = screenH - 128 * uiScale;
+        const clip = (p, q) => {
+          if (Math.abs(p) < 1e-6) return q >= 0;
+          const r = q / p;
+          if (p < 0) {
+            if (r > t1) return false;
+            if (r > t0) t0 = r;
+          } else {
+            if (r < t0) return false;
+            if (r < t1) t1 = r;
+          }
+          return true;
+        };
+        if (
+          clip(-sx, spx - padX) &&
+          clip(sx, screenW - padX - spx) &&
+          clip(-sy, spz - minY) &&
+          clip(sy, maxY - spz)
+        ) {
+          const visLen = Math.hypot(sx * (t1 - t0), sy * (t1 - t0));
+          if (visLen > 78 * uiScale) {
+            const tm = (t0 + t1) * 0.5;
+            const mx = spx + sx * tm;
+            const my = spz + sy * tm;
+            const hdg =
+              ((Math.round((Math.atan2(ddx, -ddz) * 180) / Math.PI) % 360) +
+                360) %
+              360;
+            const hdgStr = String(hdg).padStart(3, '0');
+            const label = `${formatDistance(worldDist)} · ${hdgStr}°`;
+            targetCtx.font = `600 ${Math.round(11 * uiScale)}px SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace`;
+            const tw = targetCtx.measureText(label).width;
+            const bw = tw + 14 * uiScale;
+            const bh = 20 * uiScale;
+            const br = bh * 0.5;
+            const bx = mx - bw * 0.5;
+            const by = my - bh * 0.5;
+            targetCtx.fillStyle = 'rgba(10, 18, 32, 0.84)';
+            targetCtx.strokeStyle = badgeColor;
+            targetCtx.lineWidth = 1.25 * uiScale;
+            targetCtx.beginPath();
+            targetCtx.roundRect(bx, by, bw, bh, br);
+            targetCtx.fill();
+            targetCtx.stroke();
+            targetCtx.fillStyle = badgeColor;
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(label, mx, my + 0.5 * uiScale);
+          }
+        }
+        targetCtx.restore();
+      };
+
+      if (waypoint) {
+        drawCourseLine(waypoint, 'rgba(255, 215, 0, 0.92)', [7, 5], '#ffd700');
+      }
+      if (
+        activePin &&
+        (!waypoint ||
+          Math.hypot(activePin.x - waypoint.x, activePin.z - waypoint.z) > 25)
+      ) {
+        drawCourseLine(
+          activePin,
+          'rgba(255, 236, 158, 0.85)',
+          [3, 5],
+          '#ffec9e'
+        );
+      }
+    }
+
+    // 3.4 The waypoint: a gold diamond
     if (waypoint) {
       const wx = (waypoint.x - vMinX) / worldUnitsPerPixel;
       const wz = (waypoint.z - vMinZ) / worldUnitsPerPixel;
@@ -1322,9 +1444,18 @@ import {uiImpactHaptic} from './haptics.js';
     return `${met} · ${more}`;
   }
 
-  // Whether the map shows a landmark: under the uncharted cloud
-  // (?fog=1) only the airports do
+  // Category filters toggled from the fullscreen map header legend chips
+  const mapFilters = {airport: true, town: true, landmark: true};
+  function landmarkKind(lm) {
+    if (lm.color === AIRPORT_COLOR) return 'airport';
+    if (lm.color === TOWN_COLOR) return 'town';
+    return 'landmark';
+  }
+
+  // Whether the map shows a landmark: respects header category filters and,
+  // under the uncharted cloud (?fog=1), keeps only airports visible
   function onMap(lm) {
+    if (!mapFilters[landmarkKind(lm)]) return false;
     return lm.color === AIRPORT_COLOR || isCharted(lm.x, lm.z);
   }
   // With ?fog=1 you can only warp to land you've charted today
@@ -1352,7 +1483,15 @@ import {uiImpactHaptic} from './haptics.js';
     }
     const coords = document.getElementById('fullscreen-map-warp-coords');
     if (coords) {
-      const where = formatLatLon(spot.x, spot.z);
+      const baseWhere = formatLatLon(spot.x, spot.z);
+      const dist = planeGroup
+        ? Math.hypot(
+            spot.x - planeGroup.position.x,
+            spot.z - planeGroup.position.z
+          )
+        : 0;
+      const where =
+        dist >= 50 ? `${baseWhere} · ${formatDistance(dist)}` : baseWhere;
       coords.textContent = warpPin ? where : t('Waypoint {where}', {where});
     }
     const people = document.getElementById('fullscreen-map-warp-people');
@@ -1631,6 +1770,21 @@ import {uiImpactHaptic} from './haptics.js';
         updateFsMapUrlParams(true);
       }
     });
+
+    const filterGroup = document.getElementById('fullscreen-map-filters');
+    if (filterGroup) {
+      filterGroup.querySelectorAll('[data-map-filter]').forEach((chip) => {
+        const kind = chip.getAttribute('data-map-filter');
+        if (!kind || !(kind in mapFilters)) return;
+        attachButtonAction(chip, () => {
+          mapFilters[kind] = !mapFilters[kind];
+          chip.classList.toggle('active', mapFilters[kind]);
+          chip.setAttribute('aria-pressed', String(mapFilters[kind]));
+          uiImpactHaptic('LIGHT');
+          renderFullscreenMap();
+        });
+      });
+    }
 
     // Pointer events for mobile pinch-zoom and drag-to-pan
     fsCanvas.addEventListener('pointerdown', (e) => {

@@ -1241,4 +1241,8 @@ export default {
   HP: 'HP',
   MSL: 'MSL',
   FLR: 'FLR',
+  'Map places': '지도 장소',
+  Airports: '공항',
+  Towns: '마을',
+  Sights: '명소',
 };

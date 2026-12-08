@@ -1277,4 +1277,8 @@ export default {
   HP: 'CAN',
   MSL: 'FÜZ',
   FLR: 'FLR',
+  'Map places': 'Harita yerleri',
+  Airports: 'Havaalanları',
+  Towns: 'Kasabalar',
+  Sights: 'Yerler',
 };

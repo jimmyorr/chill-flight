@@ -1273,4 +1273,8 @@ export default {
   HP: 'PŻ',
   MSL: 'RAK',
   FLR: 'FLR',
+  'Map places': 'Miejsca na mapie',
+  Airports: 'Lotniska',
+  Towns: 'Miasta',
+  Sights: 'Atrakcje',
 };

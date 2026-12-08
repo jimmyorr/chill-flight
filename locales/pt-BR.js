@@ -1276,4 +1276,8 @@ export default {
   HP: 'PV',
   MSL: 'MSL',
   FLR: 'FLR',
+  'Map places': 'Lugares no mapa',
+  Airports: 'Aeroportos',
+  Towns: 'Cidades',
+  Sights: 'Pontos',
 };

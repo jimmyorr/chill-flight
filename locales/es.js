@@ -1277,4 +1277,8 @@ export default {
   HP: 'PV',
   MSL: 'MSL',
   FLR: 'BENG',
+  'Map places': 'Lugares del mapa',
+  Airports: 'Aeropuertos',
+  Towns: 'Pueblos',
+  Sights: 'Lugares',
 };

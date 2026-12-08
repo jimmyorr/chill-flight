@@ -1284,4 +1284,8 @@ export default {
   HP: 'LP',
   MSL: 'RAK',
   FLR: 'FLR',
+  'Map places': 'Orte auf der Karte',
+  Airports: 'Flugplätze',
+  Towns: 'Städte',
+  Sights: 'Wahrzeichen',
 };

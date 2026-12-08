@@ -1214,4 +1214,8 @@ export default {
   HP: '生命',
   MSL: '飛彈',
   FLR: '熱誘',
+  'Map places': '地圖地點',
+  Airports: '機場',
+  Towns: '城鎮',
+  Sights: '景點',
 };
