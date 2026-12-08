@@ -43,6 +43,9 @@ function ensureTarget(scale) {
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
       stencilBuffer: false,
+      // Smooths the stair-stepped edges of mountains and the plane, which
+      // the water magnifies several times (cheap on phone GPUs)
+      samples: 4,
     });
     reflTarget.texture.generateMipmaps = false;
   } else if (reflTarget.width !== w || reflTarget.height !== h) {
