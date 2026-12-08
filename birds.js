@@ -50,6 +50,8 @@ const INITIAL_RIG_CAPACITY = 128;
 const birdInstancedGroup = new THREE.Group();
 birdInstancedGroup.name = 'birdsInstanced';
 birdInstancedGroup.matrixAutoUpdate = false;
+// Birds are specks in the low-res water mirror but cost a draw call per rig
+birdInstancedGroup.userData.skipWaterReflection = true;
 scene.add(birdInstancedGroup);
 
 function makePartInstancedMesh(geo, capacity) {
