@@ -129,6 +129,26 @@ function buildPlane(p) {
   return group;
 }
 
+// Planes that flew off, kept by type for the next one: building a plane
+// took 20-30 ms (a visible hitch every 15-45 s), so a new arrival reuses one
+// that left, in its old livery. At most one of each type is kept.
+const spare = new Map();
+
+function retirePlane(p) {
+  scene.remove(p.group);
+  if (spare.has(p.type)) disposePlane(p.group);
+  else spare.set(p.type, {group: p.group, livery: p.livery});
+}
+
+function takeSpare(p) {
+  const s = spare.get(p.type);
+  if (!s) return null;
+  spare.delete(p.type);
+  p.livery = s.livery;
+  scene.add(s.group);
+  return s.group;
+}
+
 function disposePlane(group) {
   scene.remove(group);
   const shared = new Set(Object.values(navMats));
@@ -165,6 +185,8 @@ hooks.warmUps.push(async () => {
 function removeAll() {
   for (const p of planes) disposePlane(p.group);
   planes.length = 0;
+  for (const s of spare.values()) disposePlane(s.group);
+  spare.clear();
 }
 
 export function setTrafficEnabled(on) {
@@ -213,7 +235,7 @@ export function updateTraffic(delta) {
       velocity.x,
       velocity.z
     );
-    p.group = buildPlane(p);
+    p.group = takeSpare(p) || buildPlane(p);
     planes.push(p);
     spawnTimer =
       SPAWN_DELAY_MIN + Math.random() * (SPAWN_DELAY_MAX - SPAWN_DELAY_MIN);
@@ -246,7 +268,7 @@ export function updateTraffic(delta) {
       if (Math.hypot(p.push.x, p.push.y, p.push.z) < 1) p.push = null;
     }
     if (isTrafficPlaneGone(p, center.x, center.z)) {
-      disposePlane(p.group);
+      retirePlane(p);
       planes.splice(i, 1);
       continue;
     }
