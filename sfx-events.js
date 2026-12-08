@@ -1189,26 +1189,50 @@ function nearestFall(pos) {
 
 // Glide the falls' sound to the waterfall's foot, where it lands
 function placeFalls(foot) {
-  const now = ctx.currentTime;
-  fallsPanner.positionX.setTargetAtTime(foot.x, now, 0.03);
-  fallsPanner.positionY.setTargetAtTime(WATER_LEVEL, now, 0.03);
-  fallsPanner.positionZ.setTargetAtTime(foot.z, now, 0.03);
+  if (!fallsPanner) return;
+  if (fallsPanner.positionX && fallsPanner.positionY && fallsPanner.positionZ) {
+    const now = ctx.currentTime;
+    fallsPanner.positionX.setTargetAtTime(foot.x, now, 0.03);
+    fallsPanner.positionY.setTargetAtTime(WATER_LEVEL, now, 0.03);
+    fallsPanner.positionZ.setTargetAtTime(foot.z, now, 0.03);
+  } else if (typeof fallsPanner.setPosition === 'function') {
+    fallsPanner.setPosition(foot.x, WATER_LEVEL, foot.z);
+  }
 }
 
-// The listener is the camera, so what's on screen is what you hear
+// The listener is the camera, so what's on screen is what you hear.
+// Firefox (desktop and Android) does not implement the AudioParam properties
+// (positionX/forwardX/upX) on AudioListener, so fall back to setPosition and
+// setOrientation when they are absent.
 function placeListener() {
   const l = ctx.listener;
+  if (!l) return;
   const p = getCameraWorldPosition();
-  l.positionX.value = p.x;
-  l.positionY.value = p.y;
-  l.positionZ.value = p.z;
+  if (l.positionX && l.positionY && l.positionZ) {
+    l.positionX.value = p.x;
+    l.positionY.value = p.y;
+    l.positionZ.value = p.z;
+  } else if (typeof l.setPosition === 'function') {
+    l.setPosition(p.x, p.y, p.z);
+  }
   camera.getWorldDirection(listenerForward);
-  l.forwardX.value = listenerForward.x;
-  l.forwardY.value = listenerForward.y;
-  l.forwardZ.value = listenerForward.z;
-  l.upX.value = camera.up.x;
-  l.upY.value = camera.up.y;
-  l.upZ.value = camera.up.z;
+  if (l.forwardX && l.forwardY && l.forwardZ && l.upX && l.upY && l.upZ) {
+    l.forwardX.value = listenerForward.x;
+    l.forwardY.value = listenerForward.y;
+    l.forwardZ.value = listenerForward.z;
+    l.upX.value = camera.up.x;
+    l.upY.value = camera.up.y;
+    l.upZ.value = camera.up.z;
+  } else if (typeof l.setOrientation === 'function') {
+    l.setOrientation(
+      listenerForward.x,
+      listenerForward.y,
+      listenerForward.z,
+      camera.up.x,
+      camera.up.y,
+      camera.up.z
+    );
+  }
 }
 
 // --- PER FRAME ---

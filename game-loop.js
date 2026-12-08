@@ -340,7 +340,13 @@ function animate(timestamp) {
 
     const pre = document.createElement('pre');
     pre.style.cssText = 'margin:0;white-space:pre-wrap;word-break:break-all;';
-    pre.textContent = err && err.stack ? err.stack : err;
+    const summary = err ? String(err) : '';
+    const stack = err && err.stack ? String(err.stack) : '';
+    pre.textContent = stack
+      ? summary && !stack.includes(err.message || summary)
+        ? `${summary}\n${stack}`
+        : stack
+      : summary;
     preContainer.appendChild(pre);
 
     const btn = document.createElement('button');
