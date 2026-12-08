@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script>window.__APP_VERSION__ = "1.3.2";
-window.__COMMIT_HASH__ = "9a9a122";
+    <script>window.__APP_VERSION__ = "1.3.3";
+window.__COMMIT_HASH__ = "a41184d";
+window.__COMMIT_TIME__ = "2026-12-08T04:29:49+00:00";
 window.__IS_DIRTY__ = false;
 window.__IS_DEV__ = false;</script>
 
@@ -114,12 +115,12 @@ window.__IS_DEV__ = false;</script>
       }
     </script>
     <!-- sync-end:description -->
-    <script type="module" crossorigin src="./assets/main-B0Lnwbsu.js"></script>
+    <script type="module" crossorigin src="./assets/main-38OtLggD.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-pL_pn_gw.js">
     <link rel="modulepreload" crossorigin href="./assets/models-am7-DGeB.js">
     <link rel="modulepreload" crossorigin href="./assets/vendor-hT2mXm-q.js">
     <link rel="stylesheet" crossorigin href="./assets/vendor-DaUQA3Zt.css">
-    <link rel="stylesheet" crossorigin href="./assets/main-DtZB5g6a.css">
+    <link rel="stylesheet" crossorigin href="./assets/main-1irxJCoF.css">
   </head>
 
   <body>
@@ -272,6 +273,68 @@ window.__IS_DEV__ = false;</script>
                 aria-label="Livery"
               >
                 <!-- Swatches are generated dynamically in game.js from ChillFlightLogic.PLANE_COLORS -->
+              </div>
+            </div>
+
+            <!-- Time of day (game-ui.js): Live is the shared sky, the rest
+                 hold the sun there -->
+            <div class="pause-group-card">
+              <div class="customization-row">
+                <span id="time-of-day-label" class="customization-label"
+                  >Time of day</span
+                >
+                <div
+                  class="scheme-btn-group"
+                  id="time-of-day-group"
+                  role="radiogroup"
+                  aria-labelledby="time-of-day-label"
+                >
+                  <button
+                    type="button"
+                    class="scheme-btn active"
+                    data-time="live"
+                    role="radio"
+                    aria-checked="true"
+                  >
+                    Live
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="dawn"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Dawn
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="day"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Day
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="sunset"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Sunset
+                  </button>
+                  <button
+                    type="button"
+                    class="scheme-btn"
+                    data-time="night"
+                    role="radio"
+                    aria-checked="false"
+                  >
+                    Night
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -827,6 +890,12 @@ window.__IS_DEV__ = false;</script>
                       >Through the gates, first wins</span
                     >
                   </button>
+                  <button id="fly-game-fight" class="fly-game">
+                    <span class="fly-game-name">Fight</span>
+                    <span class="fly-game-rule"
+                      >Dogfight with guns and missiles</span
+                    >
+                  </button>
                 </div>
                 <button id="fly-tag-btn" class="fly-btn fly-stop-btn" hidden>
                   Stop tag
@@ -1351,6 +1420,46 @@ window.__IS_DEV__ = false;</script>
             >0.0° N, 0.0° E</span
           >
         </div>
+        <div
+          id="fullscreen-map-filters"
+          class="fullscreen-map-filters"
+          role="group"
+          aria-label="Map places"
+        >
+          <button
+            type="button"
+            class="map-filter-chip active"
+            data-map-filter="airport"
+            aria-pressed="true"
+          >
+            <span class="map-filter-dot map-filter-airport" aria-hidden="true"
+              >✈</span
+            >
+            <span>Airports</span>
+          </button>
+          <button
+            type="button"
+            class="map-filter-chip active"
+            data-map-filter="town"
+            aria-pressed="true"
+          >
+            <span class="map-filter-dot map-filter-town" aria-hidden="true"
+              >⌂</span
+            >
+            <span>Towns</span>
+          </button>
+          <button
+            type="button"
+            class="map-filter-chip active"
+            data-map-filter="landmark"
+            aria-pressed="true"
+          >
+            <span class="map-filter-dot map-filter-landmark" aria-hidden="true"
+              >▲</span
+            >
+            <span>Sights</span>
+          </button>
+        </div>
         <button
           id="fullscreen-map-vr-btn"
           class="fullscreen-map-vr-btn"
@@ -1445,9 +1554,21 @@ window.__IS_DEV__ = false;</script>
                 window.__APP_VERSION__.includes('-preview') ||
                 Boolean(window.__IS_DEV__) ||
                 Boolean(window.__IS_DIRTY__);
+              // How long ago the build's commit was made, e.g. " · 2h ago"
+              // ("Dec 1" once it's a week old), in the viewer's own time
+              window.__commitAge = () => {
+                const t = Date.parse(window.__COMMIT_TIME__ || '');
+                if (!Number.isFinite(t)) return '';
+                const min = Math.max(0, Math.floor((Date.now() - t) / 60000));
+                if (min < 1) return ' · just now';
+                if (min < 60) return ` · ${min}m ago`;
+                if (min < 1440) return ` · ${Math.floor(min / 60)}h ago`;
+                if (min < 10080) return ` · ${Math.floor(min / 1440)}d ago`;
+                return ` · ${new Date(t).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}`;
+              };
               v.textContent =
                 showCommit && hash && hash !== 'unknown'
-                  ? `v${window.__APP_VERSION__} (${hash}${dirty})`
+                  ? `v${window.__APP_VERSION__} (${hash}${dirty}${window.__commitAge()})`
                   : `v${window.__APP_VERSION__}${dirty}`;
             }
             const p = new URLSearchParams(location.search);
@@ -1773,6 +1894,74 @@ window.__IS_DEV__ = false;</script>
     <div id="friend-markers" aria-hidden="true"></div>
     <!-- A race's countdown: 3, 2, 1, Go! (multiplayer.js) -->
     <div id="race-count" hidden aria-live="polite"></div>
+
+    <!-- Fight Flight tactical combat HUD (fight.js) -->
+    <div id="fight-hud" hidden aria-hidden="true">
+      <div id="fight-vignette"></div>
+      <div id="fight-crosshair" hidden>
+        <div id="fight-hitmarker" hidden></div>
+      </div>
+      <div id="fight-lead-pip" hidden></div>
+      <div id="fight-lock-box" hidden>
+        <div id="fight-lock-ring"></div>
+        <span id="fight-lock-label"></span>
+      </div>
+      <div id="fight-missile-warning" hidden>MISSILE</div>
+      <div id="fight-kill-feed"></div>
+      <div id="fight-status-bar">
+        <div class="fight-gauge fight-hp-gauge">
+          <div class="fight-gauge-head">
+            <span class="fight-gauge-label">HP</span>
+            <span id="fight-hp-text" class="fight-gauge-val">100</span>
+          </div>
+          <div class="fight-gauge-track">
+            <div id="fight-hp-fill" class="fight-gauge-fill"></div>
+          </div>
+        </div>
+        <div class="fight-gauge fight-heat-gauge">
+          <div class="fight-gauge-head">
+            <span id="fight-heat-label" class="fight-gauge-label">GUN</span>
+            <span class="fight-key-hint" data-no-translate>Space</span>
+          </div>
+          <div class="fight-gauge-track">
+            <div id="fight-heat-fill" class="fight-gauge-fill"></div>
+          </div>
+        </div>
+        <div id="fight-msl-pill" class="fight-pill">
+          <span class="fight-pill-name">MSL</span>
+          <span id="fight-msl-state" class="fight-pill-state">READY</span>
+          <span class="fight-key-hint" data-no-translate>F</span>
+        </div>
+        <div id="fight-flr-pill" class="fight-pill">
+          <span class="fight-pill-name">FLR</span>
+          <span id="fight-flr-state" class="fight-pill-state">READY</span>
+          <span class="fight-key-hint" data-no-translate>R</span>
+        </div>
+      </div>
+    </div>
+    <div id="fight-touch-controls" hidden>
+      <button
+        id="fight-btn-flr"
+        type="button"
+        class="fight-touch-btn fight-touch-flr"
+      >
+        FLR
+      </button>
+      <button
+        id="fight-btn-msl"
+        type="button"
+        class="fight-touch-btn fight-touch-msl"
+      >
+        MSL
+      </button>
+      <button
+        id="fight-btn-mg"
+        type="button"
+        class="fight-touch-btn fight-touch-mg"
+      >
+        GUN
+      </button>
+    </div>
 
     <!-- Points the way to the map's waypoint (waypoint.js) -->
     <div id="waypoint-indicator" hidden aria-hidden="true">

@@ -1,5 +1,11 @@
 # Release notes
 
+## [1.3.3](https://v1-3-3.chill-flight.pages.dev)
+
+- **Fight mode:** New aerial dogfight mode with machine guns, lock-on missiles, flares, and bot pilots, plus rebalanced Tag, Pursuit, and Race.
+- **Time & map:** Time-of-day picker on the Flight tab, a sun slider in photo mode, and map route lines, bearings, and place filters.
+- **World & sky:** Richer cloud, storm, ocean, and terrain shading; livelier goose formations; and smoother startup and frame pacing.
+
 ## [1.3.2](https://v1-3-2.chill-flight.pages.dev)
 
 - **Finds & photo mode:** Discover 10 rotating hidden finds each day from local rumors, snap photos to log them, and browse your album.
