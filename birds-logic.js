@@ -274,6 +274,21 @@ function localToWorldXZ(rightOff, backOff, rotY, out) {
 
 const _slot = {x: 0, z: 0};
 
+// Evaluates a migratory goose flock's sweeping S-curve heading offset (rad) and
+// angular turn rate (rad/s) at time `t`. Pure function of shared flock curve
+// parameters so every goose in a skein curves coherently with zero cross-bird state.
+function gooseCurveOffset(t, amp, freq, phase) {
+  const a1 = t * freq + phase;
+  const a2 = t * freq * 0.43 + phase * 1.7;
+  return amp * (Math.sin(a1) + 0.28 * Math.sin(a2));
+}
+
+function gooseCurveRate(t, amp, freq, phase) {
+  const a1 = t * freq + phase;
+  const a2 = t * freq * 0.43 + phase * 1.7;
+  return amp * freq * (Math.cos(a1) + 0.28 * 0.43 * Math.cos(a2));
+}
+
 // --- CHUNK HABITAT SPAWNER (WORKER-SAFE) ---
 // Deterministically populates `birds` for a terrain chunk based on its biome,
 // water coverage, relief, landmarks, and world coordinates.
@@ -684,8 +699,39 @@ export function generateChunkBirds({
   // 6. High-altitude migratory V / J-echelon Canada Geese
   if (worldOffsetZ >= HABITAT_LIMITS.GOOSE_MAX_NORTH && rng() < 0.042) {
     const flockSize = 7 + Math.floor(rng() * 7); // 7..13 geese
-    // Asymmetric J-echelon bias: one wing of the V has 1-3 extra birds
-    const leftBias = Math.floor(rng() * 3);
+    // Vary skein silhouette: classic asymmetric V, tight steep chevron,
+    // wide wavy V, or lopsided / single-arm diagonal J-echelon
+    const styleRoll = rng();
+    const heavySign = rng() < 0.5 ? -1 : 1; // -1 = left-heavy, +1 = right-heavy
+    let latRatio;
+    let spacing;
+    let armBias = 0;
+    let shortArmCap = 99;
+    if (styleRoll < 0.45) {
+      // Classic asymmetric V (~37-48 deg half-angle)
+      latRatio = rand(0.76, 1.12);
+      spacing = rand(29, 37);
+      armBias = Math.floor(rng() * 3);
+    } else if (styleRoll < 0.65) {
+      // Tight steep chevron (~33-38 deg)
+      latRatio = rand(0.64, 0.78);
+      spacing = rand(30, 36);
+      armBias = Math.floor(rng() * 2);
+    } else if (styleRoll < 0.8) {
+      // Wide open V (~48-53 deg)
+      latRatio = rand(1.1, 1.34);
+      spacing = rand(32, 40);
+      armBias = Math.floor(rng() * 3);
+    } else {
+      // Lopsided or single-arm diagonal J-echelon (0-1 birds on short arm)
+      latRatio = rand(0.78, 1.1);
+      spacing = rand(29, 36);
+      shortArmCap = rng() < 0.45 ? 0 : 1;
+    }
+    const stragglerCount =
+      flockSize >= 9 && rng() < 0.45 ? (rng() < 0.55 ? 1 : 2) : 0;
+    const stepPerRow = rand(1.1, 2.2); // subtle upward stepping down each arm
+
     const baseX = worldOffsetX + rand(-0.45, 0.45) * chunkSize;
     const baseZ = worldOffsetZ + rand(-0.45, 0.45) * chunkSize;
     const baseY = Math.min(
@@ -695,58 +741,92 @@ export function generateChunkBirds({
     const baseRotY = rng() * TAU;
     const speed = rand(54, 66); // units/s (~1.1-1.3 * 50 in legacy scale)
     const leaderFlapPhase = rng() * TAU;
-    const spacing = 34;
+    // Shared flock cadence keeps the wingtip-vortex phase ripple cohesive over time
+    const flockFlapSpeed = rand(5.75, 6.25);
+    // Shared sweeping S-curve parameters (±17-33 deg lazy turns over ~70-120s)
+    const curveAmp = rand(0.3, 0.58);
+    const curveFreq = rand(0.052, 0.088);
+    const curvePhase = rng() * TAU;
     const flockChunkX = Math.round(worldOffsetX / chunkSize);
     const flockChunkZ = Math.round(worldOffsetZ / chunkSize);
     const flockId =
       ((flockChunkX & 0x7fff) << 16) | (flockChunkZ & 0x7fff) || 1;
 
-    let leftRow = 0;
-    let rightRow = 0;
+    let heavyRow = 0;
+    let lightRow = 0;
     for (let i = 0; i < flockSize; i++) {
       let offRight = 0;
       let offBack = 0;
       let row = 0;
+      const isStraggler = stragglerCount > 0 && i >= flockSize - stragglerCount;
       if (i > 0) {
-        const goLeft =
-          leftRow - rightRow < leftBias
-            ? i % 2 === 1 || rightRow > leftRow + 1
-            : false;
-        if (goLeft || (i % 2 === 1 && leftRow <= rightRow + leftBias)) {
-          leftRow++;
-          row = leftRow;
-          offRight = -row * spacing * 0.94;
+        let onHeavy;
+        if (lightRow >= shortArmCap) {
+          onHeavy = true;
+        } else {
+          const goHeavy =
+            heavyRow - lightRow < armBias
+              ? i % 2 === 1 || lightRow > heavyRow + 1
+              : false;
+          onHeavy = goHeavy || (i % 2 === 1 && heavyRow <= lightRow + armBias);
+        }
+        if (onHeavy) {
+          heavyRow++;
+          row = heavyRow;
+          offRight = heavySign * row * spacing * latRatio;
           offBack = row * spacing;
         } else {
-          rightRow++;
-          row = rightRow;
-          offRight = row * spacing * 0.94;
+          lightRow++;
+          row = lightRow;
+          offRight = -heavySign * row * spacing * latRatio;
           offBack = row * spacing;
         }
+        if (isStraggler) {
+          offBack += rand(18, 34);
+          offRight += rand(-10, 10);
+        }
       }
+      const slotUp = row === 0 ? 0 : row * stepPerRow + rand(-1.8, 1.8);
+      const driftSeed = rng() * TAU;
+      const driftAmp = isStraggler ? rand(1.25, 1.55) : rand(0.82, 1.22);
+      // Point leader breaks clean air continuously; trailing birds take occasional
+      // brief cupped-wing glide rests in the wingtip upwash
+      const flapDuration = row === 0 ? 1000.0 : rand(4.8, 9.2);
+      const soarDuration = row === 0 ? 0.0 : rand(1.2, 2.3);
+      const wingCycleT = rng() * (flapDuration + soarDuration);
+
       localToWorldXZ(offRight, offBack, baseRotY, _slot);
       birds.push({
         type: 'goose',
         flockId,
-        scale: rand(3.35, 3.65),
+        scale: rand(3.28, 3.7),
         x: baseX + _slot.x,
-        y: baseY + rand(-2.5, 2.5),
+        y: baseY + slotUp,
         z: baseZ + _slot.z,
         leaderX: baseX,
         leaderY: baseY,
         leaderZ: baseZ,
         slotRight: offRight,
         slotBack: offBack,
+        slotUp,
         slotWorldX: _slot.x,
         slotWorldZ: _slot.z,
+        baseRotY,
         rotY: baseRotY,
+        curveAmp,
+        curveFreq,
+        curvePhase,
+        driftSeed,
+        driftAmp,
+        isStraggler,
         speed,
         row,
         // Wingtip-vortex phase lag: wingbeats ripple smoothly back down the V!
         flapPhase: leaderFlapPhase - row * 0.55 + rand(-0.08, 0.08),
-        flapSpeed: 6.0 + rand(-0.04, 0.04),
-        flapDuration: 1000.0,
-        soarDuration: 0.0,
+        flapSpeed: flockFlapSpeed,
+        flapDuration,
+        soarDuration,
+        wingCycleT,
         weatherSeed: rng(),
       });
     }
@@ -1341,7 +1421,9 @@ export function evaluateRoostThreat(bx, by, bz, aircraft, baseRadius, out) {
 // and state transitions (`FLUSH -> SOAR`, `SOAR -> FORAGE`, `SETTLE`) never snap.
 function stepWingKinematics(data, spec, dt) {
   const baseSpeed = data.flapSpeed || spec.flapSpeed;
+  const isGoose = data.type === 'goose';
   let targetFlap;
+  let targetLift = 0;
   if (data.state === BIRD_STATES.ROOST) {
     targetFlap = 0;
   } else if (data.state === BIRD_STATES.FLUSH) {
@@ -1370,7 +1452,11 @@ function stepWingKinematics(data, spec, dt) {
     const rate = baseSpeed * (1.12 + 0.25 * urgency);
     const amp = spec.flapAmp * (1.04 + 0.16 * urgency);
     data.wingPhase = (data.wingPhase + rate * dt) % TAU;
-    targetFlap = spec.dihedral + Math.sin(data.wingPhase) * amp;
+    const wave = isGoose
+      ? Math.sin(data.wingPhase - 0.24 * Math.sin(data.wingPhase))
+      : Math.sin(data.wingPhase);
+    targetFlap = spec.dihedral + wave * amp;
+    if (isGoose && !data.homeRoost) targetLift = -wave * 0.52;
   } else if (
     data.type === 'pelican' &&
     data.state === BIRD_STATES.FORAGE &&
@@ -1389,8 +1475,17 @@ function stepWingKinematics(data, spec, dt) {
     const flapDur = data.flapDuration ?? 3.0;
     const soarDur = data.soarDuration ?? 4.0;
     data.wingPhase = (data.wingPhase + baseSpeed * dt) % TAU;
+    const ph =
+      isGoose && data.driftSeed !== undefined
+        ? data.wingPhase +
+          Math.sin(data.wingCycleT * 0.27 + data.driftSeed) * 0.11
+        : data.wingPhase;
+    // Asymmetric power-stroke for geese: crisper downstroke (~1.6x faster than
+    // recovery upstroke) while staying C-infinity smooth
+    const wave = isGoose ? Math.sin(ph - 0.24 * Math.sin(ph)) : Math.sin(ph);
     if (soarDur <= 0.01) {
-      targetFlap = spec.dihedral + Math.sin(data.wingPhase) * spec.flapAmp;
+      targetFlap = spec.dihedral + wave * spec.flapAmp;
+      if (isGoose && !data.homeRoost) targetLift = -wave * 0.48;
     } else {
       const effSoar =
         data.state === BIRD_STATES.THERMAL || data.state === BIRD_STATES.SKIM
@@ -1398,8 +1493,13 @@ function stepWingKinematics(data, spec, dt) {
           : soarDur;
       const total = flapDur + effSoar;
       data.wingCycleT = (data.wingCycleT + dt) % total;
-      if (data.wingCycleT > flapDur) {
-        targetFlap = spec.dihedral;
+      if (isGoose && data.gooseClimbing) {
+        // Climbing over a mountain ridge keeps trailing geese flapping continuously
+        targetFlap = spec.dihedral + wave * spec.flapAmp;
+        if (!data.homeRoost) targetLift = -wave * 0.48;
+      } else if (data.wingCycleT > flapDur) {
+        // Trailing geese hold a subtle cupped-wing posture during brief glides
+        targetFlap = isGoose ? -0.055 : spec.dihedral;
       } else {
         const fade = Math.min(0.65, flapDur * 0.35);
         let env = 1;
@@ -1407,14 +1507,21 @@ function stepWingKinematics(data, spec, dt) {
         else if (flapDur - data.wingCycleT < fade) {
           env = smoothstep(flapDur - data.wingCycleT, 0, fade);
         }
-        targetFlap =
-          spec.dihedral + Math.sin(data.wingPhase) * spec.flapAmp * env;
+        const baseDihedral = isGoose
+          ? -0.055 + (spec.dihedral + 0.055) * env
+          : spec.dihedral;
+        targetFlap = baseDihedral + wave * spec.flapAmp * env;
+        if (isGoose && !data.homeRoost) targetLift = -wave * 0.48 * env;
       }
     }
   }
 
   const flapEase = (16.0 * dt) / (1 + 16.0 * dt);
   data.wingFlap += (targetFlap - data.wingFlap) * flapEase;
+  if (isGoose) {
+    data.flapLift =
+      (data.flapLift || 0) + (targetLift - (data.flapLift || 0)) * flapEase;
+  }
   return data.wingFlap;
 }
 
@@ -1538,8 +1645,9 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     }
     data.wingFold = data.wingFold ?? (data.state === BIRD_STATES.ROOST ? 1 : 0);
     data.wingPhase = data.flapPhase || 0;
-    data.wingCycleT = (data.flapPhase || 0) * 1.9;
+    data.wingCycleT = data.wingCycleT ?? (data.flapPhase || 0) * 1.9;
     data.wingFlap = data.state === BIRD_STATES.ROOST ? 0 : spec.dihedral;
+    data.flapLift = 0;
     data.evadeT = 0;
     data.evadeOx = 0;
     data.evadeOy = 0;
@@ -2033,9 +2141,33 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           wantBank = sign * 0.28;
           break;
         }
-        // Advance virtual V-leader along heading + subtle crosswind drift
-        const fwdX = -Math.sin(data.rotY);
-        const fwdZ = -Math.cos(data.rotY);
+        // Sweeping migratory S-curves with subtle trailing-arm lag & banked turns
+        const t = env.elapsed || 0;
+        const curveAmp = data.curveAmp || 0;
+        const row = data.row || 0;
+        let curHeading = data.rotY;
+        let slotHeading = data.rotY;
+        let localTurnRate = 0;
+        if (curveAmp > 0) {
+          const baseH = data.baseRotY ?? data.rotY;
+          const freq = data.curveFreq || 0.068;
+          const phase = data.curvePhase || 0;
+          curHeading = wrapAngle(
+            baseH + gooseCurveOffset(t, curveAmp, freq, phase)
+          );
+          data.rotY = curHeading;
+          const lagT = t - row * 0.38;
+          slotHeading =
+            row > 0
+              ? wrapAngle(baseH + gooseCurveOffset(lagT, curveAmp, freq, phase))
+              : curHeading;
+          localTurnRate = gooseCurveRate(lagT, curveAmp, freq, phase);
+          if (!wasInit) data.yaw = slotHeading;
+        }
+
+        // Advance virtual V-leader along live curved heading + subtle crosswind drift
+        const fwdX = -Math.sin(curHeading);
+        const fwdZ = -Math.cos(curHeading);
         const stepFwd = (data.speed || 58) * dt;
         data.leaderX =
           (data.leaderX ?? curX - (data.slotWorldX || 0)) +
@@ -2046,46 +2178,110 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           fwdZ * stepFwd +
           windVz * 0.18 * dt;
 
+        // Independent multi-frequency slot breathing (fore/aft, lateral, vertical)
+        const driftAmp = data.driftAmp || 0;
+        let breathRight = 0;
+        let dBreathRight = 0;
+        let breathBack = 0;
+        let breathUp = data.slotUp || 0;
+        let dBreathUp = 0;
+        if (driftAmp > 0) {
+          const ds = data.driftSeed || 0;
+          const latScale =
+            (row === 0 ? 0.35 : row === 1 ? 0.65 : 1.0) * driftAmp;
+          const backScale =
+            (row === 0 ? 0.25 : data.isStraggler ? 1.45 : 1.0) * driftAmp;
+          const upScale = (row === 0 ? 0.45 : 1.0) * driftAmp;
+          breathRight =
+            (Math.sin(t * 0.39 + ds) * 3.1 +
+              Math.sin(t * 0.17 + ds * 2.3) * 2.2) *
+            latScale;
+          dBreathRight =
+            (Math.cos(t * 0.39 + ds) * 3.1 * 0.39 +
+              Math.cos(t * 0.17 + ds * 2.3) * 2.2 * 0.17) *
+            latScale;
+          breathBack =
+            (Math.sin(t * 0.31 + ds * 1.4) * 4.4 +
+              Math.cos(t * 0.13 + ds * 0.7) * 3.1) *
+            backScale;
+          breathUp +=
+            (Math.sin(t * 0.35 + ds * 1.9) * 2.6 +
+              Math.cos(t * 0.15 + ds * 1.1) * 1.5) *
+            upScale;
+          dBreathUp =
+            (Math.cos(t * 0.35 + ds * 1.9) * 2.6 * 0.35 -
+              Math.sin(t * 0.15 + ds * 1.1) * 1.5 * 0.15) *
+            upScale;
+        }
+
+        // Keep live rotated + breathing world slot synced so regroup stays exact
+        if (curveAmp > 0 || driftAmp > 0) {
+          localToWorldXZ(
+            (data.slotRight || 0) + breathRight,
+            (data.slotBack || 0) + breathBack,
+            slotHeading,
+            _slot
+          );
+          data.slotWorldX = _slot.x;
+          data.slotWorldZ = _slot.z;
+        }
+
         const slotX = data.leaderX + (data.slotWorldX || 0);
         const slotZ = data.leaderZ + (data.slotWorldZ || 0);
 
         // Staggered 4 Hz terrain lookahead so V-flocks climb smoothly over peaks
         if (env.getElev) {
-          const phase = (((data.rotY / TAU) % 1) + 1) % 1;
-          const slot = Math.floor((env.elapsed || 0) / 0.25 + phase);
+          const phase = ((((data.baseRotY ?? data.rotY) / TAU) % 1) + 1) % 1;
+          const slot = Math.floor(t / 0.25 + phase);
           if (slot !== data.groundSlot) {
             data.groundSlot = slot;
             // Probe slightly ahead of the goose so climb starts before a ridge
             data.groundY = env.getElev(slotX + fwdX * 80, slotZ + fwdZ * 80);
           }
         }
+        if (data.cruiseY === undefined) {
+          data.cruiseY = data.leaderY ?? curY - (data.evadeOy || 0);
+        }
         const minAlt = Math.max(waterLevel, data.groundY ?? waterLevel) + 250;
-        const baseAlt = Math.max(data.leaderY ?? curY, minAlt);
-        const climbDiff = baseAlt - (curY - (data.evadeOy || 0));
-        const baseCurY =
-          curY -
-          (data.evadeOy || 0) +
-          clamp(climbDiff * 2.4 * dt, -18 * dt, 32 * dt);
+        const baseAlt = Math.max(data.leaderY ?? data.cruiseY, minAlt);
+        const climbDiff = baseAlt - data.cruiseY;
+        data.cruiseY += clamp(climbDiff * 2.4 * dt, -18 * dt, 32 * dt);
+        data.gooseClimbing = climbDiff > 10;
 
         targetX = slotX + data.evadeOx;
-        targetY = Math.max(waterLevel + 12, baseCurY + data.evadeOy);
+        targetY = Math.max(
+          waterLevel + 12,
+          data.cruiseY + breathUp + (data.flapLift || 0) + data.evadeOy
+        );
         targetZ = slotZ + data.evadeOz;
 
-        wantYaw = data.rotY;
-        wantPitch = clamp(climbDiff * 0.004, -0.18, 0.28);
+        const turnBank = clamp(localTurnRate * 7.8, -0.28, 0.28);
+        const driftBank = clamp(-dBreathRight * 0.045, -0.075, 0.075);
+        const driftYaw = clamp(
+          -dBreathRight / Math.max(25, data.speed || 58),
+          -0.05,
+          0.05
+        );
+        wantYaw = wrapAngle(slotHeading + driftYaw);
+        wantPitch = clamp(climbDiff * 0.004 + dBreathUp * 0.028, -0.18, 0.28);
+        wantBank = clamp(turnBank + driftBank, -0.32, 0.32);
         if (evadeWeight > 0.05) {
           // Bank and pitch into evasion peel-break, then counter-bank back into V
           const escaping = data.evadeT < 0.8 ? 1 : -0.45;
           const sideDot =
-            data.evadeDx * Math.cos(data.rotY) -
-            data.evadeDz * Math.sin(data.rotY);
-          wantYaw = data.rotY - sideDot * 0.56 * evadeWeight * escaping;
+            data.evadeDx * Math.cos(curHeading) -
+            data.evadeDz * Math.sin(curHeading);
+          wantYaw = curHeading - sideDot * 0.56 * evadeWeight * escaping;
           wantPitch = clamp(
             wantPitch + data.evadeDy * 0.45 * evadeWeight * escaping,
             -0.35,
             0.42
           );
-          wantBank = -sideDot * 0.68 * evadeWeight * escaping;
+          wantBank = clamp(
+            wantBank - sideDot * 0.68 * evadeWeight * escaping,
+            -0.82,
+            0.82
+          );
         }
         break;
       }

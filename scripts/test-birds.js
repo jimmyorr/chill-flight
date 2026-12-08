@@ -536,6 +536,251 @@ const WATER = 45.5;
     `devs=${maxDevs.map((d) => d.toFixed(1)).join(',')}, splitL=${leftSplitX.toFixed(1)}, splitR=${rightSplitX.toFixed(1)}`
   );
 
+  // 3a-iii. Skein shape variety, sweeping banked S-curves, organic slot
+  // breathing, asymmetric power-strokes, body lift bob, and glide pauses
+  const spawnedSkeins = [];
+  for (let c = 0; c < 900 && spawnedSkeins.length < 36; c++) {
+    const chunkBirds = generateChunkBirds({
+      worldOffsetX: ((c % 30) - 15) * 1200,
+      worldOffsetZ: (Math.floor(c / 30) - 10) * 1200,
+      chunkSize: 1200,
+      waterLevel: WATER,
+      waterShare: 0.1,
+      minElev: 60,
+      maxElev: 120,
+      getElev: () => 85,
+      rng: mulberry32(20260928 + c * 7919),
+    });
+    const geese = chunkBirds.filter((b) => b.type === 'goose' && !b.homeRoost);
+    if (geese.length >= 7) spawnedSkeins.push(geese);
+  }
+  let minAngleDeg = 90;
+  let maxAngleDeg = 0;
+  let sawLeftHeavy = false;
+  let sawRightHeavy = false;
+  let sawJEchelon = false;
+  let sawStraggler = false;
+  let allSharedCadence = true;
+  let allStepUpward = true;
+  let leaderNeverGlides = true;
+  let trailersHaveGlides = true;
+  for (const flock of spawnedSkeins) {
+    const leader = flock[0];
+    const leftCount = flock.filter((b) => b.slotRight < -1).length;
+    const rightCount = flock.filter((b) => b.slotRight > 1).length;
+    if (leftCount > rightCount) sawLeftHeavy = true;
+    if (rightCount > leftCount) sawRightHeavy = true;
+    if (Math.min(leftCount, rightCount) <= 1) sawJEchelon = true;
+    if (flock.some((b) => b.isStraggler)) sawStraggler = true;
+    if (leader.soarDuration > 0.01) leaderNeverGlides = false;
+    const nonStragglers = flock.filter((b) => b.row > 0 && !b.isStraggler);
+    if (nonStragglers.length > 0) {
+      const sample = nonStragglers[0];
+      const deg =
+        (Math.atan2(Math.abs(sample.slotRight), sample.slotBack) * 180) /
+        Math.PI;
+      if (deg < minAngleDeg) minAngleDeg = deg;
+      if (deg > maxAngleDeg) maxAngleDeg = deg;
+    }
+    const maxRowBird = flock.reduce(
+      (best, b) => (b.row > best.row ? b : best),
+      leader
+    );
+    if ((maxRowBird.slotUp || 0) <= 0) allStepUpward = false;
+    for (const b of flock) {
+      if (b.flapSpeed !== leader.flapSpeed) allSharedCadence = false;
+      if (b.row > 0 && !(b.soarDuration > 0.8)) trailersHaveGlides = false;
+    }
+  }
+  check(
+    'Spawned goose skeins span tight chevrons to wide Vs, left/right handedness, J-echelons, stragglers, upward stepping, and shared vortex cadence',
+    spawnedSkeins.length >= 20 &&
+      minAngleDeg < 37 &&
+      maxAngleDeg > 47 &&
+      sawLeftHeavy &&
+      sawRightHeavy &&
+      sawJEchelon &&
+      sawStraggler &&
+      allSharedCadence &&
+      allStepUpward &&
+      leaderNeverGlides &&
+      trailersHaveGlides,
+    `n=${spawnedSkeins.length}, deg=${minAngleDeg.toFixed(1)}..${maxAngleDeg.toFixed(1)}, L=${sawLeftHeavy}, R=${sawRightHeavy}, J=${sawJEchelon}, strag=${sawStraggler}`
+  );
+
+  // Simulate a real spawned skein across a 40s sweeping S-curve + breathing flight
+  const liveFlock = spawnedSkeins[0].map((b) => ({...b}));
+  const spawnRadii = liveFlock.map((b) => Math.hypot(b.slotRight, b.slotBack));
+  let minYawDelta = 0;
+  let maxYawDelta = 0;
+  let maxAbsBank = 0;
+  let bankSignMatches = 0;
+  let bankSignChecks = 0;
+  let maxCohesionDrift = 0;
+  let minPairDist = Infinity;
+  let maxBreathLat = 0;
+  let maxBreathBack = 0;
+  let maxBreathVert = 0;
+  let maxFlapStepGoose = 0;
+  let maxDownRate = 0;
+  let maxUpRate = 0;
+  let minLift = Infinity;
+  let maxLift = -Infinity;
+  let sawTrailerGlide = false;
+  let leaderMinFlapSpan = Infinity;
+  const startYaw = liveFlock[0].baseRotY;
+  const prevFlaps = new Array(liveFlock.length).fill(null);
+  let prevLeaderYaw = null;
+  let leaderWindowMin = Infinity;
+  let leaderWindowMax = -Infinity;
+  const trailer = liveFlock.find((b) => b.row >= 2) || liveFlock[1];
+  const trailerIdx = liveFlock.indexOf(trailer);
+
+  for (let f = 0; f < 2400; f++) {
+    const tNow = f / 60;
+    const envNow = {...baseEnv, elapsed: tNow, getElev: () => 85};
+    for (let k = 0; k < liveFlock.length; k++) {
+      const b = liveFlock[k];
+      stepBirdState(b, b.x, b.y, b.z, envNow, 1 / 60, pose);
+      b.x = pose.x;
+      b.y = pose.y;
+      b.z = pose.z;
+
+      if (f > 5 && prevFlaps[k] !== null) {
+        const df = pose.flap - prevFlaps[k];
+        if (Math.abs(df) > maxFlapStepGoose) maxFlapStepGoose = Math.abs(df);
+        if (k === 0) {
+          if (-df * 60 > maxDownRate) maxDownRate = -df * 60;
+          if (df * 60 > maxUpRate) maxUpRate = df * 60;
+        }
+      }
+      prevFlaps[k] = pose.flap;
+
+      if (k === 0) {
+        const dYaw =
+          ((((pose.yaw - startYaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) %
+            (Math.PI * 2)) -
+          Math.PI;
+        if (dYaw < minYawDelta) minYawDelta = dYaw;
+        if (dYaw > maxYawDelta) maxYawDelta = dYaw;
+        if (Math.abs(pose.bank) > maxAbsBank) maxAbsBank = Math.abs(pose.bank);
+        if (prevLeaderYaw !== null && Math.abs(pose.bank) > 0.08) {
+          const dy =
+            ((((pose.yaw - prevLeaderYaw + Math.PI) % (Math.PI * 2)) +
+              Math.PI * 2) %
+              (Math.PI * 2)) -
+            Math.PI;
+          if (Math.abs(dy) > 1e-4) {
+            bankSignChecks++;
+            if (Math.sign(dy) === Math.sign(pose.bank)) bankSignMatches++;
+          }
+        }
+        prevLeaderYaw = pose.yaw;
+        if (pose.flap < leaderWindowMin) leaderWindowMin = pose.flap;
+        if (pose.flap > leaderWindowMax) leaderWindowMax = pose.flap;
+        if (f > 0 && f % 120 === 0) {
+          const span = leaderWindowMax - leaderWindowMin;
+          if (span < leaderMinFlapSpan) leaderMinFlapSpan = span;
+          leaderWindowMin = Infinity;
+          leaderWindowMax = -Infinity;
+        }
+        if (b.flapLift < minLift) minLift = b.flapLift;
+        if (b.flapLift > maxLift) maxLift = b.flapLift;
+      }
+
+      if (k === trailerIdx) {
+        // Measure local breathing relative to spawn slot in live heading frame
+        const rx = b.slotWorldX;
+        const rz = b.slotWorldZ;
+        const cH = Math.cos(b.rotY);
+        const sH = Math.sin(b.rotY);
+        const curLocalR = rx * cH - rz * sH;
+        const curLocalB = rx * sH + rz * cH;
+        const dR = Math.abs(curLocalR - b.slotRight);
+        const dB = Math.abs(curLocalB - b.slotBack);
+        const dU = Math.abs(b.y - (b.cruiseY + (b.slotUp || 0)));
+        if (dR > maxBreathLat) maxBreathLat = dR;
+        if (dB > maxBreathBack) maxBreathBack = dB;
+        if (dU > maxBreathVert) maxBreathVert = dU;
+        if (b.wingCycleT > b.flapDuration + 0.45 && pose.flap < -0.02) {
+          sawTrailerGlide = true;
+        }
+      }
+
+      const distToLeader = Math.hypot(
+        b.x - liveFlock[0].leaderX,
+        b.z - liveFlock[0].leaderZ
+      );
+      const radialDrift = Math.abs(distToLeader - spawnRadii[k]);
+      if (radialDrift > maxCohesionDrift) maxCohesionDrift = radialDrift;
+    }
+    if (f % 15 === 0) {
+      for (let a = 0; a < liveFlock.length; a++) {
+        for (let bIdx = a + 1; bIdx < liveFlock.length; bIdx++) {
+          const d = Math.hypot(
+            liveFlock[a].x - liveFlock[bIdx].x,
+            liveFlock[a].y - liveFlock[bIdx].y,
+            liveFlock[a].z - liveFlock[bIdx].z
+          );
+          if (d < minPairDist) minPairDist = d;
+        }
+      }
+    }
+  }
+  const yawSpan = maxYawDelta - minYawDelta;
+  check(
+    'Migratory goose V flies sweeping banked S-curves with matching turn bank while staying cohesive',
+    yawSpan > 0.35 &&
+      maxAbsBank > 0.1 &&
+      bankSignChecks > 100 &&
+      bankSignMatches / bankSignChecks > 0.9 &&
+      maxCohesionDrift < 28 &&
+      minPairDist > 18,
+    `yawSpan=${((yawSpan * 180) / Math.PI).toFixed(1)}deg, maxBank=${((maxAbsBank * 180) / Math.PI).toFixed(1)}deg, bankMatch=${bankSignMatches}/${bankSignChecks}, maxDrift=${maxCohesionDrift.toFixed(1)}, minPair=${minPairDist.toFixed(1)}`
+  );
+  check(
+    'Trailing geese breathe organically in 3D without rigid lockstep or jerky wingbeats',
+    maxBreathLat > 2.5 &&
+      maxBreathBack > 3.5 &&
+      maxBreathVert > 2.0 &&
+      maxFlapStepGoose < 0.12,
+    `lat=${maxBreathLat.toFixed(1)}, back=${maxBreathBack.toFixed(1)}, vert=${maxBreathVert.toFixed(1)}, maxFlapStep=${maxFlapStepGoose.toFixed(4)}`
+  );
+
+  // Check climb override: a trailing goose forced into its glide window must
+  // still flap continuously when climbing over a high mountain ridge
+  const climbTrailer = {...trailer, wingCycleT: trailer.flapDuration + 0.6};
+  let climbFlapMin = Infinity;
+  let climbFlapMax = -Infinity;
+  for (let f = 0; f < 90; f++) {
+    stepBirdState(
+      climbTrailer,
+      climbTrailer.x,
+      climbTrailer.y,
+      climbTrailer.z,
+      {...baseEnv, elapsed: 10 + f / 60, getElev: () => 950},
+      1 / 60,
+      pose
+    );
+    climbTrailer.x = pose.x;
+    climbTrailer.y = pose.y;
+    climbTrailer.z = pose.z;
+    if (f >= 20) {
+      if (pose.flap < climbFlapMin) climbFlapMin = pose.flap;
+      if (pose.flap > climbFlapMax) climbFlapMax = pose.flap;
+    }
+  }
+  const downUpRatio = maxDownRate / (maxUpRate || 1);
+  check(
+    'Geese use asymmetric power-strokes with body lift bob, trailing cupped glides in cruise, and continuous flapping on climbs',
+    downUpRatio > 1.25 &&
+      maxLift - minLift > 0.4 &&
+      sawTrailerGlide &&
+      leaderMinFlapSpan > 0.5 &&
+      climbFlapMax - climbFlapMin > 0.5,
+    `down/up=${downUpRatio.toFixed(2)}, liftSpan=${(maxLift - minLift).toFixed(2)}, glide=${sawTrailerGlide}, leaderSpan=${leaderMinFlapSpan.toFixed(2)}, climbSpan=${(climbFlapMax - climbFlapMin).toFixed(2)}`
+  );
+
   // 3b. Hawk: thermal spiral climb + downwind drift -> stoop/glide transition
   const hawk = {
     type: 'hawk',
