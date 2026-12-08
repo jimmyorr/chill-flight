@@ -4,9 +4,10 @@ import * as THREE from 'three';
 
 export const WATER_REFL_ALT_MIN = 1.5;
 
-// Tiered budgets per graphics preset:
+// Tiered budgets per graphics preset (scale is of the screen at its own pixel
+// density up to 2x, whatever the preset's or adaptive resolution's buffer):
 // - low: off (sky + clouds only)
-// - mid: 0.25x buffer scale (~6% pixels), skips global instanced props so only
+// - mid: 0.25x scale (~6% pixels), skips global instanced props so only
 //   terrain, mountains, islands, arches, waterfalls, airports and landmarks reflect
 // - high: 0.40x buffer scale (~16% pixels), full landscape + trees/buildings/piers
 // - ultra: 0.50x buffer scale (25% pixels), sharper full reflection

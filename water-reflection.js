@@ -30,9 +30,13 @@ const _hidden = [];
 let reflTarget = null;
 
 function ensureTarget(scale) {
-  renderer.getDrawingBufferSize(_bufSize);
-  const w = Math.max(128, Math.round(_bufSize.x * scale));
-  const h = Math.max(128, Math.round(_bufSize.y * scale));
+  // Sized from the screen at its own pixel density (up to 2x), not the
+  // drawing buffer: Mid draws at 0.75x and adaptive resolution can drop that
+  // to 0.56x, which left a phone's Mid mirror about 110 px wide and blocky
+  renderer.getSize(_bufSize);
+  const density = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  const w = Math.max(128, Math.round(_bufSize.x * density));
+  const h = Math.max(128, Math.round(_bufSize.y * density));
   if (!reflTarget) {
     reflTarget = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
