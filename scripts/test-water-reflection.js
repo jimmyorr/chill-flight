@@ -61,7 +61,7 @@ check(
   );
 }
 
-// 3. Preset tiering, DRS shedding on mid, VR and URL overrides
+// 3. Preset tiering, VR and URL overrides
 {
   const base = {
     camY: 120,
@@ -84,12 +84,12 @@ check(
       midPlan.strength === 1
   );
   check(
-    'mid sheds planar reflections when DRS hits its 0.75 floor',
+    'mid keeps planar reflections when DRS hits its 0.75 floor',
     resolveWaterReflectionPlan({
       ...base,
       preset: 'mid',
       pixelRatioMultiplier: 0.75,
-    }) === null
+    }) !== null
   );
   const highPlan = resolveWaterReflectionPlan({...base, preset: 'high'});
   const ultraPlan = resolveWaterReflectionPlan({...base, preset: 'ultra'});

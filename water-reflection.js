@@ -8,7 +8,6 @@ import {WATER_LEVEL} from './constants.js';
 import {state} from './state.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
 import {chunks, waterUniforms} from './terrain-geometry.js';
-import {performanceMonitor} from './game-performance.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {
   WATER_REFL_TIERS,
@@ -145,7 +144,6 @@ export function updateWaterReflection(scene, camera) {
     camY: _camPos.y,
     waterLevel: WATER_LEVEL,
     hasVisibleWater,
-    pixelRatioMultiplier: performanceMonitor.pixelRatioMultiplier,
   });
 
   if (!plan) {

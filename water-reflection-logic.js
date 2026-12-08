@@ -60,7 +60,6 @@ export function resolveWaterReflectionPlan({
   camY,
   waterLevel,
   hasVisibleWater = true,
-  pixelRatioMultiplier = 1,
 }) {
   if (isVR || !hasVisibleWater || urlOverride === false) return null;
 
@@ -69,16 +68,6 @@ export function resolveWaterReflectionPlan({
     tier = WATER_REFL_TIERS.high;
   }
   if (!tier) return null;
-
-  // On mid, shed planar reflections if DRS has already stepped down to its floor
-  // under sustained frame-time pressure (unless explicitly forced via URL).
-  if (
-    preset === 'mid' &&
-    urlOverride !== true &&
-    pixelRatioMultiplier <= 0.75 + 1e-6
-  ) {
-    return null;
-  }
 
   const strength = waterReflectionStrength(
     camY,
