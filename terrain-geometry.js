@@ -1231,7 +1231,11 @@ waterMaterial.onBeforeCompile = function (shader) {
             // Horizontal-biased ripple breakup tied to the water's own swell and
             // ripples, calmed right at the waterline so shoreline contact stays tight
             float shoreCalm = smoothstep(0.25, 4.0, softDepth);
-            vec2 waveTilt = vSmoothNormal.xz * 0.55 + rippleNormal.xz * 1.45;
+            // Fine ripples are damped close to the camera, where the reflection
+            // of the plane itself sits: full-strength chop there shredded it
+            // into jumping slivers while floating still
+            float nearCalm = mix(0.2, 1.0, smoothstep(25.0, 140.0, vDistanceXZ));
+            vec2 waveTilt = vSmoothNormal.xz * 0.55 + rippleNormal.xz * (1.45 * nearCalm);
             vec2 rippleOff = vec2(waveTilt.x * 0.24, waveTilt.y * 0.085)
                            * (0.35 + 0.65 * nearFade) * shoreCalm * edgeTaper;
             vec2 sampleUV = clamp(planarUV + rippleOff, vec2(0.002), vec2(0.998));
