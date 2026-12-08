@@ -214,6 +214,9 @@ function flushReadyMeshes(maxCount) {
       item.j * FAR_CELL
     );
     item.cell.mesh.updateMatrix();
+    // Beyond the view distance and fogged: nothing the water mirror can show
+    // (mountains in lakes come from the near chunks), half its triangles
+    item.cell.mesh.userData.skipWaterReflection = true;
     scene.add(item.cell.mesh);
     built++;
   }
