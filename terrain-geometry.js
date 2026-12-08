@@ -491,6 +491,22 @@ terrainMaterial.onBeforeCompile = (shader) => {
         c *= 1.0 + modAmt * groundFade;
       }
 
+      #ifndef ANIME_TERRAIN
+      // Macro rolling-hill hue modulation across temperate grasslands (~300-1200 m):
+      // sunlit ridges lean warm olive-gold, valley hollows lean cool emerald-teal.
+      float grassMacroFade = (1.0 - smoothstep(2600.0, 5800.0, vDistanceXZ)) * green * nonSnow * nonDesert;
+      if (grassMacroFade > 0.005) {
+        float macroNoise = terrainFbm2(wp * 0.0014 + vec2(3.7, 11.2)) * 0.72
+                         + terrainNoise(wp * 0.0042 + vec2(19.1, 6.4)) * 0.28;
+        float crestBias = smoothstep(55.0, 260.0, vWorldPosition.y) * 0.26 - 0.11;
+        float hueShift = clamp(macroNoise + crestBias, 0.0, 1.0);
+        vec3 coolHollow = vec3(0.83, 0.99, 1.13);
+        vec3 warmCrest = vec3(1.14, 1.06, 0.78);
+        c = mix(c, c * mix(coolHollow, warmCrest, smoothstep(0.20, 0.80, hueShift)), grassMacroFade * 0.65);
+        c *= 1.0 + (macroNoise - 0.5) * 0.09 * grassMacroFade;
+      }
+      #endif
+
       // Desert detail across landforms & ~3 km regions (excludes snow, green
       // vegetation, and neutral grey roadbeds)
       float desertAmt = (1.0 - nonDesert) * nonSnow * (1.0 - green) * smoothstep(0.04, 0.10, c.r - c.b);
@@ -552,18 +568,46 @@ terrainMaterial.onBeforeCompile = (shader) => {
       }
 
       // Steep non-desert rock cliffs (Falls, Volcano basalt, alpine crags,
-      // coastal headlands, alien walls): geological strata and weathered crags
+      // coastal headlands, alien walls): geological strata and weathered crags,
+      // shifting to vertical columnar basalt flutes inside East Alien (X > 42000).
       float nonDesertRock = (1.0 - smoothstep(0.58, 0.84, upY)) * nonSnow * (1.0 - green) * (1.0 - desertAmt);
       float rockFade = (1.0 - smoothstep(1400.0, 3800.0, vDistanceXZ)) * nonDesertRock;
       if (rockFade > 0.005) {
+        float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
         float strataAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
         float cragAA = 1.0 - smoothstep(2.0, 7.5, foot);
         float bandY = vWorldPosition.y * 0.11 + (terrainFbm2(wp * 0.0042 + vec2(9.1, 4.3)) - 0.5) * 4.2;
         float strata = (sin(bandY) * 0.65 + sin(bandY * 2.35 + 1.4) * 0.35) * strataAA;
         float crag = (terrainFbm2(wp * 0.022 + vec2(vWorldPosition.y * 0.018, 13.7)) - 0.5) * cragAA;
         vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.42 * strata + 0.55 * crag, 0.0, 1.0));
+        float rockMod = strata * 0.075 + crag * 0.14;
+        if (eastAlien > 0.005) {
+          float colAA = 1.0 - smoothstep(1.8, 7.2, foot);
+          vec2 absN = abs(faceN.xz);
+          float wZWall = smoothstep(0.30, 0.70, absN.x / max(absN.x + absN.y, 1e-4));
+          vec2 lwp = mod(wp, 1024.0);
+          float phaseX = lwp.x * 0.22 + sin(lwp.x * 0.045) * 0.35;
+          float phaseZ = lwp.y * 0.22 + sin(lwp.y * 0.045) * 0.35;
+          float idX = floor(phaseX / 3.14159);
+          float idZ = floor(phaseZ / 3.14159);
+          float fluteX = abs(sin(phaseX));
+          float fluteZ = abs(sin(phaseZ));
+          float grooveX = 1.0 - smoothstep(0.06, 0.28, fluteX);
+          float grooveZ = 1.0 - smoothstep(0.06, 0.28, fluteZ);
+          float faceX = smoothstep(0.24, 0.90, fluteX) * (0.54 + 0.46 * terrainHash(vec2(idX, 7.3)));
+          float faceZ = smoothstep(0.24, 0.90, fluteZ) * (0.54 + 0.46 * terrainHash(vec2(idZ, 13.9)));
+          float jointX = 1.0 - smoothstep(0.04, 0.16, abs(sin(vWorldPosition.y * 0.15 + terrainHash(vec2(idX, 19.1)) * 2.4)));
+          float jointZ = 1.0 - smoothstep(0.04, 0.16, abs(sin(vWorldPosition.y * 0.15 + terrainHash(vec2(idZ, 23.7)) * 2.4)));
+          float colFace = mix(faceX, faceZ, wZWall);
+          float groove = mix(grooveX, grooveZ, wZWall);
+          float joint = mix(jointX, jointZ, wZWall);
+          vec3 basaltTint = mix(vec3(0.72, 0.86, 1.05), vec3(0.95, 1.08, 1.15), colFace);
+          float basaltMod = (colFace - 0.42) * 0.24 * colAA - (groove * 0.26 * colAA + joint * 0.11 * strataAA);
+          rockTint = mix(rockTint, basaltTint, eastAlien);
+          rockMod = mix(rockMod, basaltMod, eastAlien);
+        }
         c = mix(c, c * rockTint, rockFade * 0.74);
-        c *= 1.0 + (strata * 0.075 + crag * 0.14) * rockFade;
+        c *= 1.0 + rockMod * rockFade;
       }
 
       // Wind-sculpted snow sastrugi & frost grain across alpine snowfields and
@@ -659,6 +703,27 @@ terrainMaterial.onBeforeCompile = (shader) => {
           reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.05, 1.02, 0.94), white * snowSun * dayFac * 0.65);
           reflectedLight.indirectDiffuse *= mix(vec3(1.0), coolSnowBounce * snowRelief, white * 0.80);
         }
+        // Wet-rock & shoreline-to-cliff base contact AO so steep headlands
+        // sit solidly anchored in coves and valleys (zero effect on flat beaches).
+        float steepness = 1.0 - smoothstep(0.52, 0.86, faceN.y);
+        float shoreBase = (1.0 - smoothstep(${WATER_LEVEL.toFixed(1)}, ${(WATER_LEVEL + 26.0).toFixed(1)}, vWorldPosition.y))
+                        * smoothstep(${(WATER_LEVEL - 2.0).toFixed(1)}, ${(WATER_LEVEL + 1.5).toFixed(1)}, vWorldPosition.y);
+        if (steepness * shoreBase > 0.005) {
+          float baseW = steepness * shoreBase;
+          reflectedLight.indirectDiffuse *= 1.0 - 0.30 * baseW;
+          reflectedLight.directDiffuse *= 1.0 - 0.16 * baseW;
+        }
+        // Warm golden-hour grazing rim on sunlit elevated ridges and cliffs
+        // (strictly gated to low-sun dawn/dusk; zero at noon and night).
+        float goldenHour = smoothstep(-0.04, 0.14, uSunDirection.y) * (1.0 - smoothstep(0.24, 0.50, uSunDirection.y));
+        if (goldenHour > 0.005) {
+          vec3 vDir = normalize(cameraPosition - vWorldPosition);
+          float grazing = pow(1.0 - clamp(dot(faceN, vDir), 0.0, 1.0), 2.1);
+          float sunFace = smoothstep(-0.12, 0.60, dot(faceN, uSunDirection));
+          float ridgeLift = smoothstep(55.0, 210.0, vWorldPosition.y);
+          float rimAmt = goldenHour * grazing * sunFace * ridgeLift * (0.45 + 0.55 * steepness);
+          reflectedLight.directDiffuse += albedo * vec3(1.25, 0.72, 0.32) * rimAmt * 0.42;
+        }
       }`
     );
   }
@@ -666,6 +731,33 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     `#include <fog_fragment>`,
     `
+     // Volcano caldera twilight & night ember glow around (-5000, 5000):
+     // upward magma bounce inside the crater throat, warm rim halo along the
+     // summit crest, and glowing radial volcanic fissures at dusk and night.
+     {
+       vec2 vd = vWorldPosition.xz - vec2(-5000.0, 5000.0);
+       float vDistSq = dot(vd, vd);
+       if (vDistSq < 340000.0 && vWorldPosition.y > 950.0) {
+         float emberNight = 1.0 - smoothstep(-0.08, 0.22, uSunDirection.y);
+         if (emberNight > 0.005) {
+           float vDist = sqrt(vDistSq);
+           vec3 vFaceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
+           if (vFaceN.y < 0.0) vFaceN = -vFaceN;
+           vec3 toCrater = normalize(vec3(-vd.x, 0.0, -vd.y) + vec3(1e-4, 0.0, 0.0));
+           float inward = smoothstep(-0.15, 0.65, dot(toCrater, vFaceN));
+           float throatGlow = smoothstep(280.0, 55.0, vDist) * (0.42 + 0.58 * inward);
+           float rimHalo = smoothstep(420.0, 130.0, vDist) * smoothstep(1380.0, 1820.0, vWorldPosition.y) * 0.52;
+           float ang = atan(vd.y, vd.x);
+           float veinA = terrainFbm2(vec2(ang * 3.0, vDist * 0.0085) + vec2(3.1, 7.4));
+           float veinB = terrainFbm2(vec2(ang * 6.5 + 4.2, vDist * 0.017) + vec2(11.3, 2.9));
+           float fissureMask = smoothstep(0.60, 0.84, veinA * 0.65 + veinB * 0.35);
+           float fissures = fissureMask * smoothstep(550.0, 140.0, vDist) * smoothstep(1120.0, 1620.0, vWorldPosition.y) * 0.78;
+           float emberAmt = clamp(max(throatGlow, max(rimHalo, fissures)), 0.0, 1.0) * emberNight;
+           vec3 emberCol = mix(vec3(0.95, 0.16, 0.02), vec3(1.55, 0.56, 0.08), clamp(throatGlow * 1.15 + fissures * 0.45, 0.0, 1.0));
+           gl_FragColor.rgb += emberCol * emberAmt * 0.82;
+         }
+       }
+     }
      // Mushroom-trip iridescent breeze sheen (mushroom-trip.js): lazy, soft
      // seafoam / orchid / warm-gold gusts drifting slowly across dry land
      if (uTripGround.y > 0.001 && vDistanceXZ < 8500.0) {
@@ -1296,18 +1388,29 @@ waterMaterial.onBeforeCompile = function (shader) {
         float depthSlope = length(vec2(dFdx(vWaterDepth), dFdy(vWaterDepth)))
                          / max(length(vec2(length(dWpX), length(dWpY))), 0.001);
         float shoreDist = max(vWaterDepth, 0.0) / max(depthSlope, 0.02);
-        if (vWaterDepth > 0.0 && swampWater < 0.999 && shoreDist < 28.0) {
+        if (vWaterDepth > 0.0 && swampWater < 0.999 && shoreDist < 34.0) {
           float lightLevel = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.2);
+          float steepCoast = smoothstep(0.14, 0.48, depthSlope);
           float foamNoise = sin(vWorldPosition.x * 0.09 + vWorldPosition.z * 0.07) * 0.5
                           + sin(vWorldPosition.x * -0.05 + vWorldPosition.z * 0.11 + uTime * 0.7) * 0.5;
+          float laceNoise = noise(vWorldPosition.xz * 0.065 + vec2(uTime * 0.12, -uTime * 0.08));
           // Rings of foam that move toward the shore (phase rises with distance).
-          float foamRings = smoothstep(0.35, 0.8, 0.5 + 0.5 * sin(uTime * 1.3 + shoreDist * 0.3 + foamNoise * 1.5));
-          float foamEdge = 1.0 - smoothstep(3.0, 8.0, shoreDist); // solid at the waterline
-          float foam = (1.0 - smoothstep(12.0, 28.0, shoreDist)) * smoothstep(0.0, 0.05, vWaterDepth)
-                     * max(foamRings * 0.8, foamEdge) * (1.0 - swampWater);
-          vec3 foamCol = vec3(0.95, 0.97, 1.0) * lightLevel;
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, foamCol, foam * 0.9);
-          gl_FragColor.a = max(gl_FragColor.a, foam * 0.9);
+          // Steep rocky headlands get crisper lacy breakers and a subtle aerated
+          // seafoam-turquoise wash right behind the surf line.
+          float reach = mix(28.0, 34.0, steepCoast);
+          float ringWave = 0.5 + 0.5 * sin(uTime * 1.3 + shoreDist * mix(0.30, 0.25, steepCoast) + foamNoise * 1.5);
+          float foamRings = smoothstep(mix(0.35, 0.26, steepCoast), 0.78, ringWave)
+                          * mix(1.0, 0.55 + 0.65 * laceNoise, steepCoast);
+          float foamEdge = 1.0 - smoothstep(mix(3.0, 5.2, steepCoast), mix(8.0, 13.0, steepCoast), shoreDist);
+          float foam = (1.0 - smoothstep(mix(12.0, 16.0, steepCoast), reach, shoreDist)) * smoothstep(0.0, 0.05, vWaterDepth)
+                     * max(foamRings * mix(0.8, 0.95, steepCoast), foamEdge) * (1.0 - swampWater);
+          float surfWash = (1.0 - smoothstep(5.0, 26.0, shoreDist)) * smoothstep(0.05, 0.35, vWaterDepth)
+                         * steepCoast * (1.0 - swampWater) * (0.55 + 0.45 * laceNoise);
+          vec3 washCol = vec3(0.36, 0.84, 0.88) * lightLevel;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, washCol, surfWash * 0.38);
+          vec3 foamCol = vec3(0.95, 0.98, 1.0) * min(lightLevel * mix(1.0, 1.15, steepCoast), 1.25);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, foamCol, clamp(foam * 0.94, 0.0, 0.96));
+          gl_FragColor.a = max(gl_FragColor.a, clamp(max(foam * 0.94, surfWash * 0.55), 0.0, 0.98));
         }
 
         // Where the terrain is right at the surface, the swell pokes the water
@@ -2303,12 +2406,56 @@ for (let i = 0; i < posFloe.length; i += 3) {
 iceFloeMainGeo.computeVertexNormals();
 
 export var icebergMat = createMaterial({
-  color: 0xd0f0f5,
-  emissive: 0x0a1c28,
-  roughness: 0.15,
-  metalness: 0.05,
+  color: 0xeaf9ff,
+  emissive: 0x04121b,
+  roughness: 0.42,
+  metalness: 0.0,
   flatShading: true,
 });
+const baseIcebergCompile = icebergMat.onBeforeCompile;
+icebergMat.customProgramCacheKey = () => 'iceberg-glacial-sss';
+icebergMat.onBeforeCompile = (shader, renderer) => {
+  if (baseIcebergCompile) baseIcebergCompile(shader, renderer);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      varying float vIceLocalY;
+      varying float vIceNormalY;`
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vIceLocalY = position.y;
+      vIceNormalY = abs(normal.y);`
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      varying float vIceLocalY;
+      varying float vIceNormalY;`
+    )
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      // Snow-capped flat tops stay crisp icy white; steep flanks and waterline
+      // edges show compressed translucent glacial aquamarine.
+      float iceTop = max(smoothstep(0.45, 0.80, vIceNormalY), smoothstep(8.0, 16.5, vIceLocalY));
+      diffuseColor.rgb *= mix(vec3(0.56, 0.89, 0.99), vec3(0.96, 0.99, 1.0), iceTop);`
+    )
+    .replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      // Gentle polar sky bounce and subtle cyan subsurface scatter on steep
+      // glacial flanks (daytime-gated; never neon on flat floe tops or at night).
+      float iceDay = smoothstep(-0.14, 0.16, uSunDirection.y);
+      float iceFlank = 1.0 - max(smoothstep(0.45, 0.80, vIceNormalY), smoothstep(9.0, 17.0, vIceLocalY));
+      vec3 sssTint = vec3(0.28, 0.78, 0.96);
+      reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.05, 1.22, 1.42), iceDay * (0.35 + 0.55 * iceFlank));
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * sssTint * 0.14 * iceFlank * iceDay;`
+    );
+};
 
 // Emperor penguin geometry & vertex-colored material (farm-models.js)
 export var penguinGeo = buildPenguinGeo();
