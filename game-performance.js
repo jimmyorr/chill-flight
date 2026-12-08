@@ -31,6 +31,11 @@ class DynamicPerformanceMonitor {
     this._calmFrames = 0;
     this._stepUpWait = 360; // ~6s at steady 60 FPS before stepping back up
     this._sinceLastStepUp = Infinity;
+    // Each resize stalls a frame for ~50-70 ms (Mac, 2x Retina), and under a
+    // 60 fps cap a full-resolution frame always looks "calm", so a machine on
+    // the edge stepped up and back down every ~30 s. Each failed step up
+    // doubles the wait, up to 5 minutes
+    this._maxStepUpWait = 18000;
 
     // Shadows update every frame while the sun is up (0 = off at night). They
     // aren't throttled under load: the plane's shadow visibly steps along
@@ -77,7 +82,10 @@ class DynamicPerformanceMonitor {
         this._calmFrames = 0;
         if (this.pixelRatioMultiplier > this._minPixelRatioMult) {
           if (this._sinceLastStepUp < 600) {
-            this._stepUpWait = Math.min(1800, this._stepUpWait * 2);
+            this._stepUpWait = Math.min(
+              this._maxStepUpWait,
+              this._stepUpWait * 2
+            );
           }
           this.pixelRatioMultiplier = Math.max(
             this._minPixelRatioMult,
@@ -89,7 +97,10 @@ class DynamicPerformanceMonitor {
         this._calmFrames = 0;
         if (this.pixelRatioMultiplier > this._minPixelRatioMult) {
           if (this._sinceLastStepUp < 600) {
-            this._stepUpWait = Math.min(1800, this._stepUpWait * 2);
+            this._stepUpWait = Math.min(
+              this._maxStepUpWait,
+              this._stepUpWait * 2
+            );
           }
           this.pixelRatioMultiplier = Math.max(
             this._minPixelRatioMult,
