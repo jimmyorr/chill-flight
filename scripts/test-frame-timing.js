@@ -3,6 +3,7 @@
 // step that assumes even frames makes the view lurch back and forth.
 import {readFileSync} from 'node:fs';
 import {followStep, FOLLOW_RATE} from '../follow-logic.js';
+import {createFramePacer, paceFrame} from '../frame-pacing-logic.js';
 
 let failed = false;
 function check(name, ok, detail = '') {
@@ -97,6 +98,49 @@ check(
   Math.abs(jumped.x - 5000) < 1e-6,
   `${jumped.x.toFixed(0)}`
 );
+
+// Frame stamps that wobble a millisecond either side of an even 60 Hz screen
+// (Chrome on a Mac) step the world by whole refreshes, and dropped frames by
+// two; game time stays with the clock
+{
+  const pacer = createFramePacer();
+  const P = 1000 / 60;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let vsync = 0;
+  let lastStamp = 0;
+  let worst = 0;
+  let stepped = 0;
+  for (let i = 0; i < 600; i++) {
+    vsync += P * (rnd() < 0.1 ? 2 : 1);
+    const stamp = vsync + (rnd() - 0.5) * 2.2;
+    const step = paceFrame(pacer, stamp - lastStamp);
+    if (i > 40) {
+      const n = Math.round(step / P);
+      worst = Math.max(worst, Math.abs(step - n * P));
+    }
+    stepped += step;
+    lastStamp = stamp;
+  }
+  check(
+    'wobbly 60 Hz stamps step by whole refreshes',
+    worst < 1e-9,
+    `${worst.toFixed(3)} ms off`
+  );
+  check(
+    'paced game time stays with the clock',
+    Math.abs(stepped - lastStamp) < P,
+    `${(stepped - lastStamp).toFixed(2)} ms`
+  );
+  const free = createFramePacer();
+  const odd = [11, 23, 7, 31, 14, 19, 26, 9, 17, 22];
+  let same = true;
+  for (let i = 0; i < 60; i++) {
+    const g = odd[i % odd.length];
+    if (paceFrame(free, g) !== g) same = false;
+  }
+  check('frames with no steady refresh keep their own lengths', same);
+}
 
 // The game loop steps the world by each frame's own timestamp, not an
 // average of recent frames (that lurched the view at 40 fps)

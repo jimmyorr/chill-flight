@@ -206,6 +206,7 @@ import {
 import {t} from './i18n.js';
 import {xmasGlowMat} from './xmas-models.js';
 import {trackFrameGap} from './analytics.js';
+import {createFramePacer, paceFrame} from './frame-pacing-logic.js';
 import {
   FIRST_FLIGHT,
   HELD_TIMES,
@@ -215,6 +216,9 @@ import {
   sweepTimeOfDay,
   warmHorizonHSL,
 } from './time-of-day-logic.js';
+
+// Rounds frame lengths to whole screen refreshes (frame-pacing-logic.js)
+const framePacer = createFramePacer();
 
 let scriptedStartYaw = 0;
 let scriptedStartSpeed = 1;
@@ -481,7 +485,11 @@ function performFrame(timestamp) {
   // Clamp negative deltas (e.g. switching between window.requestAnimationFrame
   // and XRSession.requestAnimationFrame clocks) as well as >100ms stalls
   if (!(rawDelta > 0)) rawDelta = 0;
-  else if (rawDelta > 0.1) rawDelta = 0.1;
+  // Whole screen refreshes, not the stamps' millisecond wobble (frame-pacing-
+  // logic.js); headsets keep their own XR frame times
+  else if (!state.isVRPresenting)
+    rawDelta = paceFrame(framePacer, rawDelta * 1000) / 1000;
+  if (rawDelta > 0.1) rawDelta = 0.1;
   state.smoothedDelta = rawDelta;
 
   const delta = state.smoothedDelta;

@@ -93,6 +93,7 @@ import '../flight-physics-logic.js';
 import '../cloud-deck.js';
 import '../cloud-shadow.js';
 import '../follow-logic.js';
+import '../frame-pacing-logic.js';
 import '../flight-physics.js';
 import '../particles.js';
 import '../package-flare.js';
