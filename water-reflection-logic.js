@@ -81,6 +81,47 @@ export function resolveWaterReflectionPlan({
   return {strength, tier};
 }
 
+// Computes how the player vehicle's water reflection should behave near or on
+// water:
+// - Parked / slow on water: strongly calms swell & ripple distortion locally
+//   around the hull/floats so the reflection stays steady instead of shearing.
+// - Accelerating across water (10..36 kts): smoothly dissolves the reflection
+//   into the vehicle's churned wake footprint (zero pop).
+// - High speed on water (>= 36 kts): hides planeGroup from the reflection pass
+//   once dissolved so stray wingtips/tail never wobble, and relaxes the local
+//   wake mask back to a subtle 0.35 churn so nearby mountain reflections remain.
+// - Airborne low passes or dry coastal roads: full reflection stays untouched.
+export function computePlayerWaterReflection({
+  isOnWater = false,
+  isOnGround = false,
+  planeY = 0,
+  waterLevel = 40,
+  speedKts = 0,
+  isBuggy = false,
+}) {
+  if (isOnGround && !isOnWater) {
+    return {calmAmt: 0, wakeFade: 0, hidePlayer: false};
+  }
+  const restHeight = isBuggy ? 2.0 : 5.0;
+  const agl = isOnWater ? 0 : Math.max(0, planeY - waterLevel - restHeight);
+
+  const lowProx = isOnWater ? 1 : 1 - smoothstep(0, 14, agl);
+  const calmAmt = 0.92 * lowProx;
+
+  const wakeContact = isOnWater ? 1 : 1 - smoothstep(0.5, 3.0, agl);
+  if (wakeContact <= 0.001) {
+    return {calmAmt, wakeFade: 0, hidePlayer: false};
+  }
+
+  const absSpeed = Math.abs(speedKts || 0);
+  const rampUp = smoothstep(10, 36, absSpeed);
+  const hidePlayer = wakeContact >= 0.98 && rampUp >= 0.99;
+  const highSpeedRelax = hidePlayer ? smoothstep(36, 56, absSpeed) * 0.65 : 0;
+  const wakeFade = wakeContact * Math.max(0, rampUp - highSpeedRelax);
+
+  return {calmAmt, wakeFade, hidePlayer};
+}
+
 // Reusable scratch objects for computeReflectionCamera (zero per-frame GC)
 const _camPos = new THREE.Vector3();
 const _camFwd = new THREE.Vector3();

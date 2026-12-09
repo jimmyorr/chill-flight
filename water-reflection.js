@@ -4,13 +4,15 @@
 // piers, buildings, and trees seamlessly over its full-res procedural sky/clouds.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {WATER_LEVEL} from './constants.js';
+import {BASE_FLIGHT_SPEED, WATER_LEVEL} from './constants.js';
 import {state} from './state.js';
+import {planeGroup} from './airplane.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
 import {chunks, waterUniforms} from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {
   WATER_REFL_TIERS,
+  computePlayerWaterReflection,
   computeReflectionCamera,
   parseWaterReflParam,
   resolveWaterReflectionPlan,
@@ -61,7 +63,7 @@ function hideForPass(obj) {
   }
 }
 
-function renderReflectionPass(scene, camera, tier) {
+function renderReflectionPass(scene, camera, tier, hidePlayer = false) {
   const target = ensureTarget(tier.scale);
   computeReflectionCamera(
     camera,
@@ -76,6 +78,9 @@ function renderReflectionPass(scene, camera, tier) {
   // tiles on high/ultra (distant 1-pixel tree smears in a low-res mirror).
   _hidden.length = 0;
   hideForPass(skyGroup);
+  if (hidePlayer) {
+    hideForPass(planeGroup);
+  }
   if (!tier.includeInstances) {
     hideForPass(globalInstancer.group);
   } else {
@@ -125,6 +130,7 @@ function renderReflectionPass(scene, camera, tier) {
 export function updateWaterReflection(scene, camera) {
   if (!renderer || !camera) {
     waterUniforms.uWaterReflAmt.value = 0;
+    waterUniforms.uPlaneReflWake.value.set(0, 0, 0, 0);
     return;
   }
 
@@ -132,6 +138,7 @@ export function updateWaterReflection(scene, camera) {
   // WebGL2 never samples a null depth map during the reflection pass.
   if (dirLight.castShadow && !dirLight.shadow.map) {
     waterUniforms.uWaterReflAmt.value = 0;
+    waterUniforms.uPlaneReflWake.value.set(0, 0, 0, 0);
     return;
   }
 
@@ -158,10 +165,31 @@ export function updateWaterReflection(scene, camera) {
 
   if (!plan) {
     waterUniforms.uWaterReflAmt.value = 0;
+    waterUniforms.uPlaneReflWake.value.set(0, 0, 0, 0);
     return;
   }
 
-  renderReflectionPass(scene, camera, plan.tier);
+  const speedKts =
+    BASE_FLIGHT_SPEED * Math.abs(state.flightSpeedMultiplier || 0) * 60;
+  const playerRefl = planeGroup
+    ? computePlayerWaterReflection({
+        isOnWater: Boolean(state.isOnWater),
+        isOnGround: Boolean(state.isOnGround),
+        planeY: planeGroup.position.y,
+        waterLevel: WATER_LEVEL,
+        speedKts,
+        isBuggy: Boolean(state.airplaneModel?.isBuggy),
+      })
+    : {calmAmt: 0, wakeFade: 0, hidePlayer: false};
+
+  waterUniforms.uPlaneReflWake.value.set(
+    planeGroup ? planeGroup.position.x : 0,
+    planeGroup ? planeGroup.position.z : 0,
+    playerRefl.wakeFade,
+    playerRefl.calmAmt
+  );
+
+  renderReflectionPass(scene, camera, plan.tier, playerRefl.hidePlayer);
   waterUniforms.uWaterReflAmt.value = plan.strength;
 }
 

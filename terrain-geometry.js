@@ -236,6 +236,8 @@ export const waterUniforms = {
   uWaterReflTex: {value: _dummyWaterReflTex},
   uWaterReflMatrix: {value: new THREE.Matrix4()},
   uWaterReflAmt: {value: 0},
+  // Player vehicle near-water calm & wake fade: (planeX, planeZ, wakeFade, calmAmt)
+  uPlaneReflWake: {value: new THREE.Vector4(0, 0, 0, 0)},
 };
 
 var _initPresetForTerrain =
@@ -855,6 +857,7 @@ waterMaterial.onBeforeCompile = function (shader) {
   shader.uniforms.uWaterReflTex = waterUniforms.uWaterReflTex;
   shader.uniforms.uWaterReflMatrix = waterUniforms.uWaterReflMatrix;
   shader.uniforms.uWaterReflAmt = waterUniforms.uWaterReflAmt;
+  shader.uniforms.uPlaneReflWake = waterUniforms.uPlaneReflWake;
   const depth = this.userData.depthUniforms || waterUniforms;
   shader.uniforms.uDepthTex = depth.uDepthTex;
   shader.uniforms.uDepthGridSize = depth.uDepthGridSize;
@@ -985,6 +988,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform sampler2D uWaterReflTex;
         uniform mat4 uWaterReflMatrix;
         uniform float uWaterReflAmt;
+        uniform vec4 uPlaneReflWake;
     ` +
     SKY_COLOR_GLSL +
     FAR_SEA_GLSL +
@@ -1231,11 +1235,14 @@ waterMaterial.onBeforeCompile = function (shader) {
             // Horizontal-biased ripple breakup tied to the water's own swell and
             // ripples, calmed right at the waterline so shoreline contact stays tight
             float shoreCalm = smoothstep(0.25, 4.0, softDepth);
-            // Fine ripples are damped close to the camera, where the reflection
-            // of the plane itself sits: full-strength chop there shredded it
-            // into jumping slivers while floating still
+            // Damp both swell and fine ripples tightly around the player vehicle
+            // when floating or landing so its reflection stays steady instead of
+            // shearing sideways as waves pass underneath
+            float planeDist = length(vWorldPosition.xz - uPlaneReflWake.xy);
+            float vehCalm = 1.0 - uPlaneReflWake.w * (1.0 - smoothstep(14.0, 42.0, planeDist));
             float nearCalm = mix(0.2, 1.0, smoothstep(25.0, 140.0, vDistanceXZ));
-            vec2 waveTilt = vSmoothNormal.xz * 0.55 + rippleNormal.xz * (1.45 * nearCalm);
+            vec2 waveTilt = vSmoothNormal.xz * (0.55 * vehCalm)
+                          + rippleNormal.xz * (1.45 * nearCalm * vehCalm);
             vec2 rippleOff = vec2(waveTilt.x * 0.24, waveTilt.y * 0.085)
                            * (0.35 + 0.65 * nearFade) * shoreCalm * edgeTaper;
             vec2 sampleUV = clamp(planarUV + rippleOff, vec2(0.002), vec2(0.998));
@@ -1247,7 +1254,10 @@ waterMaterial.onBeforeCompile = function (shader) {
               float edgeAlpha = smoothstep(0.05, 0.75, planarSample.a);
               float calm = (1.0 - uWhitecaps * 0.55) * (1.0 - swampWater * 0.65);
               float distFade = 1.0 - smoothstep(uRenderRadius * 0.65, uRenderRadius * 0.90, vDistanceXZ);
-              float pMask = edgeAlpha * uWaterReflAmt * calm * distFade;
+              // Dissolve the vehicle's own reflection smoothly into its wake as
+              // water speed builds, keeping distant landscape reflections intact
+              float wakeClear = 1.0 - uPlaneReflWake.z * (1.0 - smoothstep(12.0, 28.0, planeDist));
+              float pMask = edgeAlpha * uWaterReflAmt * calm * distFade * wakeClear;
               reflected = mix(reflected, planarRGB, pMask);
               planarStrength = pMask;
             }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   WATER_REFL_ALT_MIN,
   WATER_REFL_TIERS,
+  computePlayerWaterReflection,
   computeReflectionCamera,
   parseWaterReflParam,
   resolveWaterReflectionPlan,
@@ -185,6 +186,91 @@ check(
       `aboveZ=${aOblique.z.toFixed(3)} underZ=${uOblique.z.toFixed(3)}`
     );
   }
+}
+
+// 5. Player vehicle near-water calm, speed-based wake fade, and high-speed handoff
+{
+  const H = 40;
+  const parked = computePlayerWaterReflection({
+    isOnWater: true,
+    planeY: H + 4.8,
+    waterLevel: H,
+    speedKts: 0,
+  });
+  check(
+    'parked on water calms ripples strongly around the vehicle without hiding it',
+    parked.calmAmt > 0.85 && parked.wakeFade === 0 && !parked.hidePlayer,
+    `calm=${parked.calmAmt.toFixed(2)} wake=${parked.wakeFade.toFixed(2)}`
+  );
+
+  const midAccel = computePlayerWaterReflection({
+    isOnWater: true,
+    planeY: H + 2.0,
+    waterLevel: H,
+    speedKts: 23,
+    isBuggy: true,
+  });
+  check(
+    'accelerating on water dissolves reflection smoothly into the wake before hiding planeGroup',
+    midAccel.wakeFade > 0.35 &&
+      midAccel.wakeFade < 0.65 &&
+      !midAccel.hidePlayer,
+    `wake=${midAccel.wakeFade.toFixed(2)} hide=${midAccel.hidePlayer}`
+  );
+
+  const handoff = computePlayerWaterReflection({
+    isOnWater: true,
+    planeY: H + 2.0,
+    waterLevel: H,
+    speedKts: 36,
+    isBuggy: true,
+  });
+  check(
+    'at handoff speed (36 kts) wake fade reaches 1.0 right as planeGroup hides (zero pop)',
+    handoff.wakeFade >= 0.99 && handoff.hidePlayer === true,
+    `wake=${handoff.wakeFade.toFixed(2)} hide=${handoff.hidePlayer}`
+  );
+
+  const fastRun = computePlayerWaterReflection({
+    isOnWater: true,
+    planeY: H + 4.8,
+    waterLevel: H,
+    speedKts: 90,
+  });
+  check(
+    'at high water speed planeGroup stays hidden and wake mask relaxes to preserve nearby mountain reflections',
+    fastRun.hidePlayer === true &&
+      fastRun.wakeFade > 0.25 &&
+      fastRun.wakeFade < 0.45,
+    `wake=${fastRun.wakeFade.toFixed(2)} hide=${fastRun.hidePlayer}`
+  );
+
+  const lowPass = computePlayerWaterReflection({
+    isOnWater: false,
+    planeY: H + 25,
+    waterLevel: H,
+    speedKts: 120,
+  });
+  check(
+    'airborne low overflight preserves full vehicle reflection with zero wake fade',
+    lowPass.wakeFade === 0 && !lowPass.hidePlayer && lowPass.calmAmt === 0,
+    `calm=${lowPass.calmAmt.toFixed(2)} wake=${lowPass.wakeFade.toFixed(2)}`
+  );
+
+  const coastalRoad = computePlayerWaterReflection({
+    isOnWater: false,
+    isOnGround: true,
+    planeY: H + 2.5,
+    waterLevel: H,
+    speedKts: 100,
+    isBuggy: true,
+  });
+  check(
+    'driving fast on a dry coastal road near water leaves reflections untouched',
+    coastalRoad.calmAmt === 0 &&
+      coastalRoad.wakeFade === 0 &&
+      !coastalRoad.hidePlayer
+  );
 }
 
 console.log(`Water reflection tests: ${passed} passed, ${failed} failed.`);
