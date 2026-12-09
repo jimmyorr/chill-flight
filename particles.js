@@ -227,6 +227,7 @@ const mesh = new THREE.Mesh(geometry, material);
 mesh.frustumCulled = false;
 // After water, waterfalls, and cloud-deck domes, so puffs above clouds draw cleanly
 mesh.renderOrder = 3;
+mesh.userData.skipWaterReflection = true;
 mesh.visible = false;
 scene.add(mesh);
 

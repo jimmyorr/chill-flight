@@ -6,8 +6,10 @@
 // `smoke` on a group's userData marks where smoke or steam rises from
 // (discoveries.js puffs it).
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createMaterial} from './constants.js';
 
+const mergedFindMat = createMaterial({vertexColors: true, flatShading: true});
 const mat = (color) => createMaterial({color, flatShading: true});
 const M = {
   sand: mat(0xcdb68a),
@@ -916,11 +918,108 @@ export const FIND_MODELS = {
   mountainShrine,
 };
 
+function canMergeFindMesh(obj) {
+  if (!obj.isMesh || !obj.geometry || obj.userData?.conformToGround) {
+    return false;
+  }
+  const m = obj.material;
+  if (!m || Array.isArray(m) || !m.color) return false;
+  if (m.transparent || m.opacity < 1 || m.map) return false;
+  if (m.side !== THREE.FrontSide) return false;
+  if (
+    m.emissive &&
+    (m.emissive.r > 0 || m.emissive.g > 0 || m.emissive.b > 0)
+  ) {
+    return false;
+  }
+  return Boolean(obj.castShadow && obj.receiveShadow);
+}
+
+function mergeStaticFindMeshes(root) {
+  root.updateMatrixWorld(true);
+  const candidates = [];
+  root.traverse((obj) => {
+    if (canMergeFindMesh(obj)) candidates.push(obj);
+  });
+  if (candidates.length < 2) return;
+
+  const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const relMatrix = new THREE.Matrix4();
+  const geos = [];
+  const merged = [];
+
+  for (const mesh of candidates) {
+    const src = mesh.geometry;
+    if (!src.attributes?.position) continue;
+    const g = src.index ? src.toNonIndexed() : src.clone();
+    relMatrix.multiplyMatrices(rootInv, mesh.matrixWorld);
+    g.applyMatrix4(relMatrix);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    for (const attr of Object.keys(g.attributes)) {
+      if (attr !== 'position' && attr !== 'normal') g.deleteAttribute(attr);
+    }
+    const count = g.attributes.position.count;
+    const col = new Float32Array(count * 3);
+    const {r, g: cg, b} = mesh.material.color;
+    for (let i = 0; i < count; i++) {
+      col[i * 3] = r;
+      col[i * 3 + 1] = cg;
+      col[i * 3 + 2] = b;
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geos.push(g);
+    merged.push(mesh);
+  }
+
+  if (geos.length < 2) {
+    for (const g of geos) g.dispose();
+    return;
+  }
+
+  const combined = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  if (!combined) return;
+
+  const keptGeos = new Set();
+  const mergedSet = new Set(merged);
+  root.traverse((obj) => {
+    if (obj.isMesh && !mergedSet.has(obj) && obj.geometry) {
+      keptGeos.add(obj.geometry);
+    }
+  });
+  for (const mesh of merged) {
+    mesh.parent?.remove(mesh);
+    if (!keptGeos.has(mesh.geometry)) mesh.geometry.dispose();
+  }
+
+  // Prune child groups left empty after merging their meshes
+  const prune = (node) => {
+    for (let i = node.children.length - 1; i >= 0; i--) {
+      const child = node.children[i];
+      prune(child);
+      if (
+        !child.isMesh &&
+        child.children.length === 0 &&
+        Object.keys(child.userData || {}).length === 0
+      ) {
+        node.remove(child);
+      }
+    }
+  };
+  prune(root);
+
+  const out = new THREE.Mesh(combined, mergedFindMat);
+  out.castShadow = true;
+  out.receiveShadow = true;
+  root.add(out);
+}
+
 // A find's model (finds.js `model`), or an empty group if there's no
 // such builder
 export function buildFindModel(name) {
   const build = FIND_MODELS[name];
   const g = build ? build() : new THREE.Group();
+  mergeStaticFindMeshes(g);
   g.name = `find-${name}`;
   return g;
 }

@@ -18,11 +18,21 @@ const out = await page.evaluate(async () => {
     g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : null;
   const rows = {};
   for (const [type, info] of tc.globalInstancer.types) {
+    const farBucket = info.farShare?.bucket
+      ? tc.globalInstancer.types.get(info.farShare.bucket)
+      : null;
+    const shadowBucket = info.shadowShare?.bucket
+      ? tc.globalInstancer.types.get(info.shadowShare.bucket)
+      : null;
     rows[type] = {
       near: tris(info.nearGeo),
       base: tris(info.geo),
-      far: tris(info.farGeo),
-      shadow: tris(info.shadowMesh?.geometry),
+      far: farBucket
+        ? `${info.farShare.bucket} (${tris(farBucket.geo)})`
+        : tris(info.farGeo),
+      shadow: shadowBucket
+        ? `${info.shadowShare.bucket} (${tris(shadowBucket.shadowMesh?.geometry ?? shadowBucket.geo)})`
+        : tris(info.shadowMesh?.geometry),
     };
   }
   return rows;

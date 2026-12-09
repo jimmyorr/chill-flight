@@ -30,6 +30,8 @@ const LIMITS = {
   tris: 0.1,
   shadowCalls: 0.15,
   shadowTris: 0.15,
+  reflCalls: 0.15,
+  reflTris: 0.15,
   instances: 0.1,
   heapMB: 0.15,
   lateCompiles: 0, // any new one
@@ -39,6 +41,8 @@ const METRICS = [
   'tris',
   'shadowCalls',
   'shadowTris',
+  'reflCalls',
+  'reflTris',
   'instances',
   'lateCompiles',
   'programs',
@@ -98,6 +102,8 @@ async function measureView(browser, name) {
     tris: r.tot.main.tris,
     shadowCalls: r.tot.shadow.calls,
     shadowTris: r.tot.shadow.tris,
+    reflCalls: r.tot.reflection?.calls ?? 0,
+    reflTris: r.tot.reflection?.tris ?? 0,
     instances,
     programs: programsNow,
     lateCompiles: programsNow - programsAtStart,
@@ -138,6 +144,7 @@ for (const [name, v] of Object.entries(entry.views)) {
   const p = prev?.views?.[name];
   if (!p) continue;
   for (const [m, limit] of Object.entries(LIMITS)) {
+    if (p[m] === undefined) continue;
     const rise = m === 'lateCompiles' ? v[m] - p[m] : pct(v[m], p[m]);
     if (rise > limit) {
       // Categories whose triangles grew the most
@@ -164,7 +171,10 @@ md += `| View | ${METRICS.join(' | ')} |\n|${'---|'.repeat(METRICS.length + 1)}\
 for (const [name, v] of Object.entries(entry.views)) {
   const p = prev?.views?.[name];
   const cells = METRICS.map((m) => {
-    const d = p && p[m] !== v[m] ? ` (${fmtPct(pct(v[m], p[m]))})` : '';
+    const d =
+      p && p[m] !== undefined && p[m] !== v[m]
+        ? ` (${fmtPct(pct(v[m], p[m]))})`
+        : '';
     return num(v[m]) + d;
   });
   md += `| ${name} | ${cells.join(' | ')} |\n`;

@@ -72,11 +72,14 @@ function renderReflectionPass(scene, camera, tier) {
 
   // Hide water (prevents sampling the target we are writing to), skyGroup
   // (keeps open sky at alpha = 0 so waterMaterial preserves full-res sky/clouds),
-  // auxiliary overlays, and (on mid) global instanced props for low draw-call cost.
+  // auxiliary overlays, global instanced props on mid, and far-LOD instanced
+  // tiles on high/ultra (distant 1-pixel tree smears in a low-res mirror).
   _hidden.length = 0;
   hideForPass(skyGroup);
   if (!tier.includeInstances) {
     hideForPass(globalInstancer.group);
+  } else {
+    hideForPass(globalInstancer.farGroup);
   }
   for (const chunk of chunks.values()) {
     hideForPass(chunk.userData?.water);

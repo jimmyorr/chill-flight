@@ -328,15 +328,19 @@ const CANOPY_DETAIL_PIXELS = 8;
 // units of the plane, usually one or two
 const CLOSE_UP_RANGE = 500;
 // Which of the nine chunks round (cx, cz) are within CLOSE_UP_RANGE of
-// (x, z), as bits
-function closeUpMask(x, z, cx, cz) {
+// (x, y, z) in 3D (measured above each chunk's maxY so flying high above the
+// clouds drops close-up prop models down to their base stand-ins), as bits.
+function closeUpMask(x, y, z, cx, cz) {
   let mask = 0;
   let bit = 1;
   for (let dz = -1; dz <= 1; dz++) {
     for (let dx = -1; dx <= 1; dx++, bit <<= 1) {
+      const chunk = chunks.get(`${cx + dx},${cz + dz}`);
+      const maxY = chunk?.userData?.maxY ?? 800;
       const ox = Math.abs(x - (cx + dx) * CHUNK_SIZE) - CHUNK_SIZE / 2;
+      const oy = Math.max(y - maxY, 0);
       const oz = Math.abs(z - (cz + dz) * CHUNK_SIZE) - CHUNK_SIZE / 2;
-      if (Math.hypot(Math.max(ox, 0), Math.max(oz, 0)) <= CLOSE_UP_RANGE) {
+      if (Math.hypot(Math.max(ox, 0), oy, Math.max(oz, 0)) <= CLOSE_UP_RANGE) {
         mask |= bit;
       }
     }
@@ -452,6 +456,10 @@ class GlobalInstanceManager {
     this.group = new THREE.Group();
     this.group.name = 'GlobalInstances';
     this.group.matrixAutoUpdate = false;
+    this.farGroup = new THREE.Group();
+    this.farGroup.name = 'GlobalFarInstances';
+    this.farGroup.matrixAutoUpdate = false;
+    this.group.add(this.farGroup);
     this.shadowGroup = new THREE.Group();
     this.shadowGroup.name = 'GlobalShadowInstances';
     this.shadowGroup.visible = false;
@@ -635,7 +643,7 @@ class GlobalInstanceManager {
     const tileSize = isFar ? FAR_TILE_SIZE : TREE_TILE_SIZE;
     const cullRadius = isFar ? FAR_TILE_CULL_RADIUS : TREE_TILE_CULL_RADIUS;
     if (!mesh || mesh.instanceMatrix.count < count) {
-      if (mesh) this.group.remove(mesh);
+      if (mesh) mesh.parent?.remove(mesh);
       // Round capacity up so tiles don't reallocate for every few trees.
       const capacity = Math.max(64, 2 ** Math.ceil(Math.log2(count)));
       mesh = createTreeInstancedMesh(geo, mat, capacity, typeInfo.useColor);
@@ -652,7 +660,7 @@ class GlobalInstanceManager {
         cullRadius
       );
       typeInfo.tiles.set(tileKey, mesh);
-      this.group.add(mesh);
+      (isFar ? this.farGroup : this.group).add(mesh);
     } else {
       if (mesh.geometry !== geo) mesh.geometry = geo;
       if (mesh.material !== mat) mesh.material = mat;
@@ -663,7 +671,7 @@ class GlobalInstanceManager {
   _removeTileMesh(typeInfo, meshKey) {
     const mesh = typeInfo.tiles.get(meshKey);
     if (!mesh) return;
-    this.group.remove(mesh);
+    mesh.parent?.remove(mesh);
     mesh.dispose();
     typeInfo.tiles.delete(meshKey);
   }
@@ -683,6 +691,7 @@ class GlobalInstanceManager {
     }
     const closeMask = closeUpMask(
       target.position.x,
+      target.position.y,
       target.position.z,
       planeChunkX,
       planeChunkZ
@@ -2065,10 +2074,14 @@ for (const [type, geo] of [
   globalInstancer.setFarGeometry(type, geo, {
     farRadius: SMALL_PROP_FAR_RADIUS,
   });
+  if (geo === rockGeo) {
+    globalInstancer.setShadowGeometry(type, shadowBox(rockGeo));
+  }
 }
 // Granite boulders are big enough to see from further off: a 20-triangle
-// lump past the detail radius
+// lump past the detail radius (and for shadows)
 globalInstancer.setFarGeometry('granite', graniteFarGeo, {farRadius: 6});
+globalInstancer.setShadowGeometry('granite', graniteFarGeo);
 globalInstancer.setFarGeometry('snowman', null);
 globalInstancer.setFarGeometry('hayBale', null);
 globalInstancer.setFarGeometry('fallenLog', null);

@@ -30,20 +30,33 @@ for (const name of names) {
   results[name] = await page.evaluate(async () => {
     const {state} = await window.gameModule('state.js');
     const {scene} = await window.gameModule('scene.js');
-    const {renderer, camera} = await window.gameModule('sky.js');
+    const {renderer, camera, dirLight} = await window.gameModule('sky.js');
     const {renderFrame} = await window.gameModule('outline-pass.js');
+    const {updateWaterReflection} = await window.gameModule(
+      'water-reflection.js'
+    );
+    const {updateCloudShadows} = await window.gameModule('cloud-shadow.js');
     state.isPaused = true;
     await new Promise((r) => setTimeout(r, 300));
     renderer.setPixelRatio(1.5);
+    if (dirLight.castShadow && !dirLight.shadow.map) {
+      renderer.shadowMap.needsUpdate = true;
+      renderFrame(scene, camera);
+    }
+    const drawAllPasses = () => {
+      updateCloudShadows(camera.position);
+      updateWaterReflection(scene, camera);
+      renderer.shadowMap.needsUpdate = true;
+      renderFrame(scene, camera);
+    };
     const gl = renderer.getContext();
     const px = new Uint8Array(4);
     const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
     const cpu = [];
     const total = [];
     for (let i = 0; i < 170; i++) {
-      renderer.shadowMap.needsUpdate = true;
       const t0 = performance.now();
-      renderFrame(scene, camera);
+      drawAllPasses();
       const t1 = performance.now();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const t2 = performance.now();
@@ -58,10 +71,9 @@ for (const name of names) {
     if (ext) {
       const queries = [];
       for (let i = 0; i < 80; i++) {
-        renderer.shadowMap.needsUpdate = true;
         const q = gl.createQuery();
         gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-        renderFrame(scene, camera);
+        drawAllPasses();
         gl.endQuery(ext.TIME_ELAPSED_EXT);
         if (i >= 10) queries.push(q);
         await new Promise((r) => requestAnimationFrame(r));

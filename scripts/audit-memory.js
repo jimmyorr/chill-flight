@@ -42,7 +42,11 @@ for (const name of names) {
           o.instanceMatrix.array.byteLength +
           (o.instanceColor ? o.instanceColor.array.byteLength : 0);
         if (shadowMeshes.has(o)) inst.shadow += bytes;
-        else if (o.parent === tc.globalInstancer.group) inst.tiles += bytes;
+        else if (
+          o.parent === tc.globalInstancer.group ||
+          o.parent === tc.globalInstancer.farGroup
+        )
+          inst.tiles += bytes;
         else inst.other += bytes;
       }
       if (o.geometry && !geometries.has(o.geometry)) {
