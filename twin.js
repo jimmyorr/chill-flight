@@ -17,6 +17,7 @@ import {
   createPoliceStrobeMaterials,
   mergeStaticMeshes,
 } from './biplane.js';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 
 export function createTwinModel(opts = {}) {
@@ -35,9 +36,7 @@ export function createTwinModel(opts = {}) {
 
   const whiteColor = isPolice
     ? POLICE_DARK_COLOR
-    : planeColor === 0xe8c382
-      ? 0x1c3144
-      : 0xf8fafc;
+    : ChillFlightLogic.getPlaneBodyColor(planeColor, 0xf8fafc);
 
   const accentMat = isPolice
     ? makeMat({
@@ -47,7 +46,7 @@ export function createTwinModel(opts = {}) {
       })
     : opts.planeMat ||
       makeMat({
-        color: planeColor,
+        color: ChillFlightLogic.getPlaneAccentColor(planeColor),
         flatShading: true,
         roughness: 0.36,
       });
@@ -71,11 +70,18 @@ export function createTwinModel(opts = {}) {
     roughness: 0.74,
   });
 
-  const pinstripeMat = makeMat({
-    color: planeColor === 0xe8c382 && !isPolice ? 0xf5d99b : 0x222c3a,
-    flatShading: true,
-    roughness: 0.48,
-  });
+  const pinstripeMat = isPolice
+    ? makeMat({
+        color: 0x222c3a,
+        flatShading: true,
+        roughness: 0.48,
+      })
+    : opts.planePinstripeMat ||
+      makeMat({
+        color: ChillFlightLogic.getPlanePinstripeColor(planeColor, 0x222c3a),
+        flatShading: true,
+        roughness: 0.48,
+      });
 
   const windowMat = makeMat({
     color: 0x132235,

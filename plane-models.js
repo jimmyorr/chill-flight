@@ -22,30 +22,42 @@ export const PLANE_BUILDERS = {
   buggy: createBuggyModel,
 };
 
-// One pair of materials per livery, shared by every plane wearing it (the
-// light trim is dark on sand, as on the player's plane)
+// One set of materials per livery, shared by every plane wearing it
 const liveryMats = new Map();
 function materialsFor(livery) {
   if (!liveryMats.has(livery)) {
-    const color = ChillFlightLogic.PLANE_COLORS[livery];
+    const entry =
+      ChillFlightLogic.PLANE_LIVERIES[livery] ||
+      ChillFlightLogic.PLANE_LIVERIES[0];
     liveryMats.set(livery, {
-      planeMat: createMaterial({color, flatShading: true}),
-      planeWhiteMat: createMaterial({
-        color: color === 0xe8c382 ? 0x1c3144 : 0xffffff,
+      planeMat: createMaterial({color: entry.accent, flatShading: true}),
+      planeWhiteMat: createMaterial({color: entry.body, flatShading: true}),
+      planePinstripeMat: createMaterial({
+        color: entry.pinstripe,
         flatShading: true,
+        roughness: 0.48,
       }),
+      planePaintMat: createMaterial({color: entry.paint, flatShading: true}),
     });
   }
   return liveryMats.get(livery);
 }
 
 // A plane of the given type (a PLANE_BUILDERS key) in livery number `livery`
-// (ChillFlightLogic.PLANE_COLORS), or its police pursuit variant when `police`
+// (ChillFlightLogic.PLANE_LIVERIES), or its police pursuit variant when `police`
 // is true, casting shadows
 export function buildPlaneModel(type, livery, {police = false} = {}) {
+  const mats = police ? null : materialsFor(livery);
+  const usePaint = type === 'jet' || type === 'buggy';
   const model = PLANE_BUILDERS[type]({
     planeColor: ChillFlightLogic.PLANE_COLORS[livery],
-    ...(police ? {} : materialsFor(livery)),
+    ...(mats
+      ? {
+          planeMat: usePaint ? mats.planePaintMat : mats.planeMat,
+          planeWhiteMat: mats.planeWhiteMat,
+          planePinstripeMat: mats.planePinstripeMat,
+        }
+      : {}),
     police,
   });
   model.traverse((child) => {
@@ -62,7 +74,14 @@ export function buildPlaneModel(type, livery, {police = false} = {}) {
 // disposed with a plane)
 export function isLiveryMaterial(material) {
   for (const m of liveryMats.values()) {
-    if (m.planeMat === material || m.planeWhiteMat === material) return true;
+    if (
+      m.planeMat === material ||
+      m.planeWhiteMat === material ||
+      m.planePinstripeMat === material ||
+      m.planePaintMat === material
+    ) {
+      return true;
+    }
   }
   return false;
 }

@@ -626,9 +626,13 @@ function viewModel(type, e, colorSeed = 0) {
           const colors = ChillFlightLogic.PLANE_COLORS;
           const newColor = colors[colorSeed % colors.length];
           const newAccentMat = planeMat.clone();
-          newAccentMat.color?.setHex(newColor);
+          newAccentMat.color?.setHex(
+            ChillFlightLogic.getPlaneAccentColor(newColor)
+          );
           const newBodyMat = planeWhiteMat.clone();
-          newBodyMat.color?.setHex(newColor === 0xe8c382 ? 0x1c3144 : 0xffffff);
+          newBodyMat.color?.setHex(
+            ChillFlightLogic.getPlaneBodyColor(newColor)
+          );
 
           ap.traverse((child) => {
             if (child.isMesh && child.material) {

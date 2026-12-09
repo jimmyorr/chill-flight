@@ -103,12 +103,15 @@ export const state = {
 
   // Airplane (game.js changes the color; physics/debug drive the pontoons)
   planeType: undefined, // active plane type: 'biplane', 'twin', 'jet', 'buggy', 'seaplane'
-  planeColor:
-    ChillFlightLogic.START_LIVERY !== null
-      ? ChillFlightLogic.START_LIVERY
-      : storedColor !== null && !isNaN(parseInt(storedColor))
-        ? parseInt(storedColor)
-        : ChillFlightLogic.PLANE_COLORS[0],
+  planeColor: (() => {
+    if (ChillFlightLogic.START_LIVERY !== null) {
+      return ChillFlightLogic.START_LIVERY;
+    }
+    const parsed = storedColor !== null ? parseInt(storedColor, 10) : NaN;
+    return ChillFlightLogic.PLANE_COLORS.includes(parsed)
+      ? parsed
+      : ChillFlightLogic.PLANE_COLORS[0];
+  })(),
   // Landing gear (the seaplane's pontoons, the twin's and jet's wheels):
   // whether it should be down (set in flight-physics.js), and how far down it
   // is, 0 to 1 (eased toward that in game-loop.js; poseGear in airplane.js)

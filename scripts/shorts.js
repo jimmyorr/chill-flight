@@ -1321,13 +1321,13 @@ export async function renderMatchCutClip(browser, clipSpec) {
               'chill-flight-logic.js'
             );
             const {state} = await window.gameModule('state.js');
-            const {setActivePlane, planeMat} =
+            const {setActivePlane, applyPlayerLivery} =
               await window.gameModule('airplane.js');
-            const idx = liv ? ChillFlightLogic.LIVERY_NAMES.indexOf(liv) : -1;
+            const idx = liv ? ChillFlightLogic.resolveLiveryIndex(liv) : -1;
             if (idx >= 0 && ChillFlightLogic.PLANE_COLORS?.[idx] != null) {
               const hex = ChillFlightLogic.PLANE_COLORS[idx];
               state.planeColor = hex;
-              planeMat.color.setHex(hex);
+              applyPlayerLivery(hex);
             }
             setActivePlane(p, true);
           },

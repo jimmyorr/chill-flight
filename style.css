@@ -1021,12 +1021,9 @@ input[type='number'].customization-input {
   font-weight: 800;
   line-height: 1;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
-}
-
-.color-swatch[data-light-swatch='1'].active::after {
-  color: #0f172a;
-  text-shadow: none;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 4px rgba(0, 0, 0, 0.75);
 }
 
 .customization-footer {

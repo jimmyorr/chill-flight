@@ -264,18 +264,18 @@ These areas are layered on top of the primary biomes using noise-based "patches"
 
 ## Liveries
 
-The plane's color is deterministically chosen based on a hash of the player's unique UID. There are 8 available liveries:
+The plane's livery is deterministically chosen based on a hash of the player's unique UID. There are 8 available two-tone liveries (shown as diagonal split swatches in the pause menu):
 
-- Sunset Coral
-- Chill Teal
-- Muted Sage
-- Lofi Purple
-- Ocean Slate
-- Soft Sand
-- Deep Rose
-- Charcoal Black
+- Sunset coral (white and sunset coral)
+- Chill teal (white and deep teal)
+- Alpine spruce (emerald spruce and warm cream)
+- Airmail cobalt (cobalt blue and warm cream)
+- Coastal sky (sky blue and coral orange)
+- Soft sand (deep navy and soft sand)
+- Burgundy rose (rich wine and warm blush)
+- Trainer ochre (Piper yellow and charcoal)
 
-You can pick a livery for one visit with the `?livery=` URL parameter: an index (0-7) or a name (`coral`, `teal`, `sage`, `purple`, `slate`, `sand`, `rose`, `black`).
+You can pick a livery for one visit with the `?livery=` URL parameter: an index (0-7) or a name (`coral`, `teal`, `spruce`, `cobalt`, `coastal`, `sand`, `burgundy`, `ochre`; legacy names `sage`, `purple`, `slate`, `gold`, `rose`, and `black` also work as aliases).
 
 ## Wildlife
 

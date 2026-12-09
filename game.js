@@ -14,9 +14,8 @@ import {
 } from './sky.js';
 import {
   activePlaneType,
+  applyPlayerLivery,
   planeGroup,
-  planeMat,
-  planeWhiteMat,
   setActivePlane,
 } from './airplane.js';
 import {updateChunks} from './terrain-chunks.js';
@@ -258,24 +257,25 @@ function liveryColorLabel(index) {
     case 1:
       return t('Teal');
     case 2:
-      return t('Sage');
+      return t('Spruce');
     case 3:
-      return t('Purple');
+      return t('Cobalt');
     case 4:
-      return t('Slate');
+      return t('Coastal');
     case 5:
       return t('Sand');
     case 6:
-      return t('Rose');
+      return t('Burgundy');
     default:
-      return t('Black');
+      return t('Ochre');
   }
 }
 
 const colorOptionsInit = document.getElementById('plane-color-options');
 if (colorOptionsInit && typeof state.planeColor !== 'undefined') {
   colorOptionsInit.innerHTML = ''; // Clear fallback or existing content
-  ChillFlightLogic.PLANE_COLORS.forEach((color, idx) => {
+  ChillFlightLogic.PLANE_LIVERIES.forEach((livery, idx) => {
+    const color = livery.paint;
     const sw = document.createElement('button');
     sw.type = 'button';
     const active = color === state.planeColor;
@@ -287,9 +287,9 @@ if (colorOptionsInit && typeof state.planeColor !== 'undefined') {
     sw.setAttribute('title', label);
     sw.tabIndex = active ? 0 : -1;
     sw.setAttribute('data-color', color);
-    if (color === 0xe8c382) sw.setAttribute('data-light-swatch', '1');
-    // Ensure hex string is always 6 characters with leading zeros
-    sw.style.backgroundColor = '#' + color.toString(16).padStart(6, '0');
+    const bodyHex = '#' + livery.body.toString(16).padStart(6, '0');
+    const accentHex = '#' + livery.accent.toString(16).padStart(6, '0');
+    sw.style.background = `linear-gradient(135deg, ${bodyHex} 50%, ${accentHex} 50%)`;
     colorOptionsInit.appendChild(sw);
   });
 
@@ -298,12 +298,7 @@ if (colorOptionsInit && typeof state.planeColor !== 'undefined') {
     if (target) {
       state.planeColor = parseInt(target.getAttribute('data-color'));
       localStorage.setItem('chill_flight_color', state.planeColor.toString());
-      if (planeMat?.color) planeMat.color.setHex(state.planeColor);
-      if (planeWhiteMat?.color) {
-        planeWhiteMat.color.setHex(
-          state.planeColor === 0xe8c382 ? 0x1c3144 : 0xffffff
-        );
-      }
+      applyPlayerLivery(state.planeColor);
       colorOptionsInit.querySelectorAll('.color-swatch').forEach((sw) => {
         const active =
           parseInt(sw.getAttribute('data-color')) === state.planeColor;

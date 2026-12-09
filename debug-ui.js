@@ -41,12 +41,11 @@ import {
   HEADLIGHT_GLOW_INTENSITY,
   HEADLIGHT_INTENSITY,
   activePlaneType,
+  applyPlayerLivery,
   getMaxFlightSpeedMult,
   headlight,
   headlightGlow,
   planeGroup,
-  planeMat,
-  planeWhiteMat,
   poseGear,
   setActivePlane,
 } from './airplane.js';
@@ -978,17 +977,10 @@ export function applyViewParams(input) {
 
   const liveryVal = getRaw('livery');
   if (liveryVal !== undefined && liveryVal !== null && liveryVal !== '') {
-    const s = String(liveryVal).trim().toLowerCase();
-    const byName = ChillFlightLogic.LIVERY_NAMES.indexOf(s);
-    const idx = byName >= 0 ? byName : parseInt(s, 10);
-    if (!isNaN(idx) && ChillFlightLogic.PLANE_COLORS[idx] !== undefined) {
+    const idx = ChillFlightLogic.resolveLiveryIndex(String(liveryVal));
+    if (idx >= 0 && ChillFlightLogic.PLANE_COLORS[idx] !== undefined) {
       state.planeColor = ChillFlightLogic.PLANE_COLORS[idx];
-      if (planeMat?.color) planeMat.color.setHex(state.planeColor);
-      if (planeWhiteMat?.color) {
-        planeWhiteMat.color.setHex(
-          state.planeColor === 0xe8c382 ? 0x1c3144 : 0xffffff
-        );
-      }
+      applyPlayerLivery(state.planeColor);
     }
   }
 

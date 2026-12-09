@@ -771,19 +771,120 @@ export const ChillFlightLogic = {};
     return {x, z, rotY: r() * Math.PI * 2};
   }
 
-  // --- PLANE COLOR ---
-  // Deterministic color picker based on a hash of the user's UID.
-  const PLANE_COLORS = [
-    0xd16d6a, // Sunset Coral
-    0x47949b, // Chill Teal
-    0x7a9e7e, // Muted Sage
-    0x8675a9, // Lofi Purple
-    0x5c8092, // Ocean Slate
-    0xe8c382, // Soft Sand
-    0xa75a7a, // Deep Rose
-    0x333333, // Charcoal Black
+  // --- PLANE LIVERIES ---
+  // Each livery pairs a fuselage/wing body color, an accent color (cheatlines,
+  // wingtips, tail, cowl), a contrasting twin-engine pinstripe color, and a
+  // signature paint color (Jet markings, Buggy body, smoke tint, map dots).
+  const PLANE_LIVERIES = [
+    {
+      name: 'coral',
+      accent: 0xd16d6a,
+      body: 0xffffff,
+      pinstripe: 0x222c3a,
+      paint: 0xd16d6a,
+    },
+    {
+      name: 'teal',
+      accent: 0x2e8790,
+      body: 0xffffff,
+      pinstripe: 0x222c3a,
+      paint: 0x2e8790,
+    },
+    {
+      name: 'spruce',
+      aliases: ['sage'],
+      accent: 0xf2e5c6,
+      body: 0x346c57,
+      pinstripe: 0x1e3a30,
+      paint: 0x346c57,
+    },
+    {
+      name: 'cobalt',
+      aliases: ['purple'],
+      accent: 0xf5efe2,
+      body: 0x32629e,
+      pinstripe: 0x1c3352,
+      paint: 0x32629e,
+    },
+    {
+      name: 'coastal',
+      aliases: ['slate'],
+      accent: 0xdf7348,
+      body: 0x6296be,
+      pinstripe: 0x223240,
+      paint: 0x6296be,
+    },
+    {
+      name: 'sand',
+      aliases: ['gold'],
+      accent: 0xe8c382,
+      body: 0x1c3144,
+      pinstripe: 0xf5d99b,
+      paint: 0xe5dbc3,
+    },
+    {
+      name: 'burgundy',
+      aliases: ['rose'],
+      accent: 0xf2d8e0,
+      body: 0x642940,
+      pinstripe: 0xe3a8bc,
+      paint: 0x823554,
+    },
+    {
+      name: 'ochre',
+      aliases: ['black'],
+      accent: 0x2a2f38,
+      body: 0xeab53a,
+      pinstripe: 0x1f242c,
+      paint: 0xeab53a,
+    },
   ];
 
+  // Derived arrays kept for compatibility (URL params, saved colors,
+  // multiplayer indices, traffic, smoke, dots, and tests).
+  const PLANE_COLORS = PLANE_LIVERIES.map((l) => l.paint);
+  const LIVERY_NAMES = PLANE_LIVERIES.map((l) => l.name);
+
+  function resolveLiveryIndex(value) {
+    if (typeof value === 'number' && Number.isInteger(value)) {
+      return value >= 0 && value < PLANE_LIVERIES.length ? value : -1;
+    }
+    if (typeof value !== 'string') return -1;
+    const s = value.trim().toLowerCase();
+    if (!s) return -1;
+    if (/^\d+$/.test(s)) {
+      const idx = parseInt(s, 10);
+      return idx >= 0 && idx < PLANE_LIVERIES.length ? idx : -1;
+    }
+    return PLANE_LIVERIES.findIndex(
+      (l) => l.name === s || l.aliases?.includes(s)
+    );
+  }
+
+  function getLiveryByColor(color) {
+    return (
+      PLANE_LIVERIES.find((l) => l.paint === color || l.accent === color) ||
+      null
+    );
+  }
+
+  function getPlaneAccentColor(color, fallback = color) {
+    return getLiveryByColor(color)?.accent ?? fallback;
+  }
+
+  function getPlaneBodyColor(color, fallback = 0xffffff) {
+    return getLiveryByColor(color)?.body ?? fallback;
+  }
+
+  function getPlanePinstripeColor(color, fallback = 0x222c3a) {
+    return getLiveryByColor(color)?.pinstripe ?? fallback;
+  }
+
+  function getPlanePaintColor(color, fallback = color) {
+    return getLiveryByColor(color)?.paint ?? fallback;
+  }
+
+  // Deterministic color picker based on a hash of the user's UID.
   function getPlaneColor(uid) {
     if (!uid) return PLANE_COLORS[0];
     let hash = 0;
@@ -794,27 +895,10 @@ export const ChillFlightLogic = {};
     return PLANE_COLORS[index];
   }
 
-  // ?livery= an index (0-7) or name, for this visit only (not saved)
-  const LIVERY_NAMES = [
-    'coral',
-    'teal',
-    'sage',
-    'purple',
-    'slate',
-    'sand',
-    'rose',
-    'black',
-  ];
+  // ?livery= an index (0-7) or name (or legacy alias), for this visit only
   const _liveryParam = (getParam('livery', '') || '').trim().toLowerCase();
-  const _liveryIndex = /^\d+$/.test(_liveryParam)
-    ? parseInt(_liveryParam, 10)
-    : LIVERY_NAMES.indexOf(_liveryParam);
-  const START_LIVERY =
-    _liveryParam !== '' &&
-    _liveryIndex >= 0 &&
-    _liveryIndex < PLANE_COLORS.length
-      ? PLANE_COLORS[_liveryIndex]
-      : null;
+  const _liveryIndex = resolveLiveryIndex(_liveryParam);
+  const START_LIVERY = _liveryIndex >= 0 ? PLANE_COLORS[_liveryIndex] : null;
 
   // --- DAY / NIGHT WARP ---
   // Maps raw cycle progress [0,1) to a warped time of day [0,1) (0 midnight,
@@ -5262,8 +5346,15 @@ export const ChillFlightLogic = {};
   exports.fallsSiteAt = fallsSiteAt;
   exports.chunkRng = chunkRng;
   exports.giantSwampOak = giantSwampOak;
+  exports.PLANE_LIVERIES = PLANE_LIVERIES;
   exports.PLANE_COLORS = PLANE_COLORS;
   exports.LIVERY_NAMES = LIVERY_NAMES;
+  exports.resolveLiveryIndex = resolveLiveryIndex;
+  exports.getLiveryByColor = getLiveryByColor;
+  exports.getPlaneAccentColor = getPlaneAccentColor;
+  exports.getPlaneBodyColor = getPlaneBodyColor;
+  exports.getPlanePinstripeColor = getPlanePinstripeColor;
+  exports.getPlanePaintColor = getPlanePaintColor;
   exports.getPlaneColor = getPlaneColor;
   exports.computeTimeOfDay = computeTimeOfDay;
   exports.secondsInCycleForTimeOfDay = secondsInCycleForTimeOfDay;

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createMaterial} from './constants.js';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 
 export const POLICE_DARK_COLOR = 0x151c26;
@@ -245,9 +246,7 @@ export function createBiplaneModel(opts = {}) {
 
   const whiteColor = isPolice
     ? POLICE_DARK_COLOR
-    : planeColor === 0xe8c332 || planeColor === 0xe8c382
-      ? 0x1c3144
-      : 0xf7f5ef;
+    : ChillFlightLogic.getPlaneBodyColor(planeColor, 0xf7f5ef);
 
   const accentMat = isPolice
     ? makeMat({
@@ -257,7 +256,7 @@ export function createBiplaneModel(opts = {}) {
       })
     : opts.planeMat ||
       makeMat({
-        color: planeColor,
+        color: ChillFlightLogic.getPlaneAccentColor(planeColor),
         flatShading: true,
         roughness: 0.45,
       });

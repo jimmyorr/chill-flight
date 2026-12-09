@@ -60,13 +60,41 @@ scene.add(planeGroup);
 planeGroup.rotation.order = 'YXZ';
 
 export const planeWhiteMat = createMaterial({
-  color: state.planeColor === 0xe8c382 ? 0x1c3144 : 0xffffff,
+  color: ChillFlightLogic.getPlaneBodyColor(state.planeColor),
   flatShading: true,
 });
 export const planeMat = createMaterial({
-  color: state.planeColor,
+  color: ChillFlightLogic.getPlaneAccentColor(state.planeColor),
   flatShading: true,
 });
+export const planePinstripeMat = createMaterial({
+  color: ChillFlightLogic.getPlanePinstripeColor(state.planeColor),
+  flatShading: true,
+  roughness: 0.48,
+});
+export const planePaintMat = createMaterial({
+  color: ChillFlightLogic.getPlanePaintColor(state.planeColor),
+  flatShading: true,
+});
+
+export function applyPlayerLivery(liveryColor) {
+  if (planeMat?.color) {
+    planeMat.color.setHex(ChillFlightLogic.getPlaneAccentColor(liveryColor));
+  }
+  if (planeWhiteMat?.color) {
+    planeWhiteMat.color.setHex(ChillFlightLogic.getPlaneBodyColor(liveryColor));
+  }
+  if (planePinstripeMat?.color) {
+    planePinstripeMat.color.setHex(
+      ChillFlightLogic.getPlanePinstripeColor(liveryColor)
+    );
+  }
+  if (planePaintMat?.color) {
+    planePaintMat.color.setHex(
+      ChillFlightLogic.getPlanePaintColor(liveryColor)
+    );
+  }
+}
 
 // Pontoons Group (created for the seaplane's water landing)
 export const pontoonGroup = new THREE.Group();
@@ -916,11 +944,13 @@ export function setActivePlane(
     planeGroup.remove(prevModel);
   }
 
+  const usePaint = planeType === 'jet' || planeType === 'buggy';
   const buildOpts = {
     planeColor:
       typeof state.planeColor !== 'undefined' ? state.planeColor : 0xffffff,
-    planeMat: planeMat,
+    planeMat: usePaint ? planePaintMat : planeMat,
     planeWhiteMat: planeWhiteMat,
+    planePinstripeMat: planePinstripeMat,
     police: !!state.mpPolice,
   };
 

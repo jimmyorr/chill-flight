@@ -115,7 +115,7 @@ function resolveLiveryIndex(livery, fallbackIndex) {
     if (/^\d+$/.test(clean)) {
       return ((parseInt(clean, 10) % count) + count) % count;
     }
-    const idx = ChillFlightLogic.LIVERY_NAMES.indexOf(clean);
+    const idx = ChillFlightLogic.resolveLiveryIndex(clean);
     if (idx >= 0) return idx;
   }
   return ((fallbackIndex % count) + count) % count;
