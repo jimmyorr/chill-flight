@@ -22,15 +22,15 @@ const TAU = Math.PI * 2;
 // slower env.floorProbeInterval for far birds), this far ahead along its
 // path (s), and the bird kept this far (units) above it
 const FLOOR_PROBE_INTERVAL = 0.12;
-const FLOOR_PROBE_LEAD = 0.75;
+const FLOOR_PROBE_LEAD = 1.35;
 const FLOOR_CLEARANCE = 6;
 // The probed ground changes in steps (one new reading per probe), so the
 // floor a bird keeps above follows it on a critically damped spring of this
 // stiffness (1/s): its height and climb rate both change smoothly
-const FLOOR_FOLLOW_OMEGA = 7;
-// How fast (per second, times the push) a gull raises its circle when the
-// ground keeps lifting it
-const GULL_CIRCLE_RAISE = 0.8;
+const FLOOR_FOLLOW_OMEGA = 5.2;
+// How fast (per second, times the push) an orbiting bird raises its circle
+// when the ground keeps lifting it
+const ORBIT_CIRCLE_RAISE = 1.1;
 // Gulls circling higher than this over the water (raised over a hill)
 // wheel on instead of plunging for fish
 const GULL_MAX_PLUNGE_HEIGHT = 150;
@@ -56,13 +56,15 @@ export const BIRD_STATES = {
   REGROUP: 'regroup',
 };
 
-// Per-species profile: visual scale, squared cull distance, diurnal light floor,
-// rain shelter threshold (above this rain intensity, non-hardy flyers thin out),
-// wing kinematics, and base startle distance (units).
+// Per-species profile: visual scale, exact model half-wingspan (bird-models.js),
+// squared cull distance, diurnal light floor, rain shelter threshold (above
+// this rain intensity, non-hardy flyers thin out), wing kinematics, and base
+// startle distance (units).
 export const BIRD_SPECIES = {
   goose: {
     scaleMin: 3.3,
     scaleMax: 3.7,
+    halfSpan: 5.9,
     drawDistSq: 5600 * 5600, // migratory V-geese use propLodSq; meadow geese use drawDistSq
     minDayFactor: 0.08,
     maxRain: 0.92,
@@ -77,6 +79,7 @@ export const BIRD_SPECIES = {
   hawk: {
     scaleMin: 3.8,
     scaleMax: 4.4,
+    halfSpan: 5.35,
     drawDistSq: 6600 * 6600,
     minDayFactor: 0.14,
     maxRain: 0.65,
@@ -90,6 +93,7 @@ export const BIRD_SPECIES = {
   seagull: {
     scaleMin: 2.5,
     scaleMax: 3.4,
+    halfSpan: 5.05,
     drawDistSq: 5800 * 5800,
     minDayFactor: 0.08,
     maxRain: 0.95,
@@ -104,6 +108,7 @@ export const BIRD_SPECIES = {
   heron: {
     scaleMin: 3.6,
     scaleMax: 4.3,
+    halfSpan: 5.85,
     drawDistSq: 5600 * 5600,
     minDayFactor: 0.05, // active at dawn and dusk in the marshes
     maxRain: 0.85,
@@ -118,6 +123,7 @@ export const BIRD_SPECIES = {
   pelican: {
     scaleMin: 3.8,
     scaleMax: 4.5,
+    halfSpan: 5.95,
     drawDistSq: 6000 * 6000,
     minDayFactor: 0.09,
     maxRain: 0.9,
@@ -131,6 +137,7 @@ export const BIRD_SPECIES = {
   swallow: {
     scaleMin: 1.55,
     scaleMax: 1.95,
+    halfSpan: 4.15,
     drawDistSq: 3200 * 3200, // tiny agile flyers: tighter cull saves draw calls
     minDayFactor: 0.14,
     maxRain: 0.48, // insectivores shelter when rain sets in
@@ -144,6 +151,7 @@ export const BIRD_SPECIES = {
   raven: {
     scaleMin: 3.0,
     scaleMax: 3.6,
+    halfSpan: 5.15,
     drawDistSq: 5800 * 5800,
     minDayFactor: 0.05,
     maxRain: 0.82,
@@ -157,6 +165,7 @@ export const BIRD_SPECIES = {
   albatross: {
     scaleMin: 5.2,
     scaleMax: 6.1, // giant open-ocean wingspan
+    halfSpan: 7.75,
     drawDistSq: 7200 * 7200,
     minDayFactor: 0.06,
     maxRain: 1.0, // flies right through ocean squalls
@@ -170,6 +179,7 @@ export const BIRD_SPECIES = {
   duck: {
     scaleMin: 2.35,
     scaleMax: 2.85,
+    halfSpan: 4.8,
     drawDistSq: 4800 * 4800,
     minDayFactor: 0.06,
     maxRain: 0.95,
@@ -184,6 +194,7 @@ export const BIRD_SPECIES = {
   plover: {
     scaleMin: 1.25,
     scaleMax: 1.55,
+    halfSpan: 4.15,
     drawDistSq: 3800 * 3800,
     minDayFactor: 0.07,
     maxRain: 0.9,
@@ -327,11 +338,37 @@ export function generateChunkBirds({
   const wx = windDirX / windLen;
   const wz = windDirZ / windLen;
 
+  // Samples 8 perimeter points + center around an orbit so birds spawning near
+  // sheer canyon walls or volcanic cliffs start cleanly above the highest rim
+  // their orbit crosses (consumes zero rng() calls to preserve determinism).
+  const orbitPeakElev = (cx, cz, rx, rz) => {
+    let peak = Math.max(waterLevel, getElev(cx, cz));
+    const dx = rx * 0.7071;
+    const dz = rz * 0.7071;
+    const pts = [
+      [cx + rx, cz],
+      [cx - rx, cz],
+      [cx, cz + rz],
+      [cx, cz - rz],
+      [cx + dx, cz + dz],
+      [cx - dx, cz + dz],
+      [cx + dx, cz - dz],
+      [cx - dx, cz - dz],
+    ];
+    for (let k = 0; k < pts.length; k++) {
+      const h = getElev(pts[k][0], pts[k][1]);
+      if (h > peak) peak = h;
+    }
+    return peak;
+  };
+
   const pushGullFlock = (cx, cz, cy, count, radius) => {
+    const rimPeak = orbitPeakElev(cx, cz, radius * 1.55, radius * 1.55);
+    const safeBaseCy = Math.max(cy, rimPeak + 24);
     for (let i = 0; i < count; i++) {
       const r = radius * rand(0.85, 1.65);
       const ang = rng() * TAU;
-      const baseCy = cy + rand(-18, 22);
+      const baseCy = safeBaseCy + rand(-18, 22);
       birds.push({
         type: 'seagull',
         scale: rand(2.5, 3.4),
@@ -524,7 +561,7 @@ export function generateChunkBirds({
     const crossZ = wx * crossSign;
     const initCross = Math.sin(initPhase) * crossAmp;
     const initWind = -Math.sin(initPhase * 2) * windAmp;
-    const initY = waterLevel + 36 + Math.sin(initPhase * 2) * 26;
+    const initY = waterLevel + 54 + Math.sin(initPhase * 2) * 22;
     birds.push({
       type: 'albatross',
       scale: rand(5.2, 6.0),
@@ -532,7 +569,7 @@ export function generateChunkBirds({
       y: initY,
       z: az + crossZ * initCross + wz * initWind,
       cx: ax,
-      cy: waterLevel + 36,
+      cy: waterLevel + 54,
       cz: az,
       windX: wx,
       windZ: wz,
@@ -573,17 +610,19 @@ export function generateChunkBirds({
     if (swallowHabitat && rng() < (farmFactor > 0.25 ? 0.34 : 0.22)) {
       const sx = worldOffsetX + rand(-0.35, 0.35) * chunkSize;
       const sz = worldOffsetZ + rand(-0.35, 0.35) * chunkSize;
-      const groundH = Math.max(waterLevel, getElev(sx, sz));
+      const groundH = orbitPeakElev(sx, sz, 84, 84);
       const swarmSize = 5 + Math.floor(rng() * 4); // 5..8 swallows
       for (let i = 0; i < swarmSize; i++) {
+        const yInit = groundH + rand(20, 38);
+        const yCy = groundH + rand(22, 36);
         birds.push({
           type: 'swallow',
           scale: rand(1.55, 1.95),
           x: sx + rand(-35, 35),
-          y: groundH + rand(18, 36),
+          y: yInit,
           z: sz + rand(-35, 35),
           cx: sx,
-          cy: groundH + rand(20, 34),
+          cy: yCy,
           cz: sz,
           orbitA: rand(42, 78),
           orbitB: rand(28, 56),
@@ -621,7 +660,7 @@ export function generateChunkBirds({
           rz = tz;
         }
       }
-      const groundH = Math.max(waterLevel, bestH);
+      const groundH = orbitPeakElev(rx, rz, 210, 210);
       const groupCount = 3 + Math.floor(rng() * 3); // 3..5 ravens surfing ridge
       // Ridge patrol axis perpendicular to wind
       const ridgeAxisX = -wz;
@@ -664,8 +703,11 @@ export function generateChunkBirds({
       // Inland thermal columns: Red-Tailed Hawk
       const hx = worldOffsetX + rand(-0.42, 0.42) * chunkSize;
       const hz = worldOffsetZ + rand(-0.42, 0.42) * chunkSize;
-      const groundH = Math.max(waterLevel, getElev(hx, hz));
-      const baseAlt = Math.min(480, groundH + rand(145, 290));
+      const groundH = orbitPeakElev(hx, hz, 225, 225);
+      const baseAlt = Math.max(
+        groundH + 55,
+        Math.min(480, groundH + rand(145, 290))
+      );
       const hRad = rand(135, 225);
       const hAng = rng() * TAU;
       birds.push({
@@ -1493,10 +1535,13 @@ function stepWingKinematics(data, spec, dt) {
           : soarDur;
       const total = flapDur + effSoar;
       data.wingCycleT = (data.wingCycleT + dt) % total;
-      if (isGoose && data.gooseClimbing) {
-        // Climbing over a mountain ridge keeps trailing geese flapping continuously
+      if (
+        (isGoose && data.gooseClimbing) ||
+        (data.terrainClimbing && data.state !== BIRD_STATES.THERMAL)
+      ) {
+        // Climbing over a ridge or cliff keeps wings flapping continuously
         targetFlap = spec.dihedral + wave * spec.flapAmp;
-        if (!data.homeRoost) targetLift = -wave * 0.48;
+        if (isGoose && !data.homeRoost) targetLift = -wave * 0.48;
       } else if (data.wingCycleT > flapDur) {
         // Trailing geese hold a subtle cupped-wing posture during brief glides
         targetFlap = isGoose ? -0.055 : spec.dihedral;
@@ -1597,6 +1642,9 @@ function findGooseFlockAlert(flockId, elapsed) {
 // bank, wingFold, splash, flushed, gooseStartled, visible}` into `out` with zero heap allocations.
 export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
   const dt = clamp(rawDelta, 0, 0.1);
+  const prevWorldX = curX;
+  const prevRenderedY = curY;
+  const prevWorldZ = curZ;
   // Paths that climb or sink from the current height carry on from their
   // own height, not the eased one drawn (see HEIGHT_FOLLOW_OMEGA)
   if (data.ySm !== undefined && data.pathY !== undefined) curY = data.pathY;
@@ -1730,9 +1778,31 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     if (_threat.triggered) {
       data.evadeT = 0.001;
       data.evadeDelay = 0;
-      data.evadeDx = _threat.dx;
+      let edx = _threat.dx;
+      let edz = _threat.dz;
+      // Never pull an airborne bird straight backwards against its current
+      // heading (which stalls airspeed and flips yaw 180 deg); deflect lateral
+      if (!isMigratoryGoose) {
+        const fwdX = -Math.sin(data.yaw || 0);
+        const fwdZ = -Math.cos(data.yaw || 0);
+        const fwdDot = edx * fwdX + edz * fwdZ;
+        if (fwdDot < -0.15) {
+          edx -= fwdX * (fwdDot + 0.15);
+          edz -= fwdZ * (fwdDot + 0.15);
+          const hLen = Math.hypot(edx, edz);
+          if (hLen > 1e-3) {
+            edx /= hLen;
+            edz /= hLen;
+          } else {
+            // Pure head-on threat: peel cleanly to right wing
+            edx = Math.cos(data.yaw || 0);
+            edz = -Math.sin(data.yaw || 0);
+          }
+        }
+      }
+      data.evadeDx = edx;
       data.evadeDy = _threat.dy;
-      data.evadeDz = _threat.dz;
+      data.evadeDz = edz;
       data.evadeMag = spec.evadeDist * (0.65 + 0.55 * _threat.strength);
       if (_threat.wake) {
         data.wakeRoll = (_threat.dx >= 0 ? 1 : -1) * 0.75 * _threat.strength;
@@ -1835,12 +1905,12 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       data.evadeOz = 0;
       if (isMigratoryGoose) data.state = BIRD_STATES.CRUISE;
     } else {
-      // Fast burst away over first 0.65s, smooth regroup glide back to slot
+      // C1-smooth burst away over first 0.75s, smooth regroup glide back to slot
       const u = data.evadeT;
       evadeWeight =
-        u < 0.65
-          ? Math.sin((u / 0.65) * Math.PI * 0.5)
-          : 1 - smoothstep(u, 0.65, spec.evadeDuration);
+        u < 0.75
+          ? smoothstep(u, 0, 0.75)
+          : 1 - smoothstep(u, 0.75, spec.evadeDuration);
       data.evadeOx = data.evadeDx * data.evadeMag * evadeWeight;
       data.evadeOy = data.evadeDy * data.evadeMag * evadeWeight;
       data.evadeOz = data.evadeDz * data.evadeMag * evadeWeight;
@@ -2045,12 +2115,23 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       data.flushDz = nz;
 
       const hSpd = (data.flushSpeed || 36) * (1 - 0.18 * u);
-      const vSpd = (data.flushClimb || 15) * (1 - 0.78 * u * u);
+      let vSpd = (data.flushClimb || 15) * (1 - 0.78 * u * u);
       targetX = curX + nx * hSpd * dt;
       targetZ = curZ + nz * hSpd * dt;
-      let minFloor = waterLevel + 1.5;
+      let minFloor = waterLevel + 0.3;
       if (env.getElev) {
-        minFloor = Math.max(minFloor, env.getElev(targetX, targetZ) + 2.0);
+        const groundNow = env.getElev(targetX, targetZ);
+        minFloor = Math.max(minFloor, groundNow + 0.3);
+        // Anticipate rising coastal bluffs/slopes 1.0s ahead so flushed birds
+        // climb smoothly over them instead of arriving flush with the cliff rim
+        const aheadElev = Math.max(
+          waterLevel,
+          env.getElev(targetX + nx * hSpd * 0.9, targetZ + nz * hSpd * 0.9)
+        );
+        const needClimb = aheadElev + 12 - curY;
+        if (needClimb > vSpd) {
+          vSpd = Math.min(34, needClimb);
+        }
       }
       targetY = Math.max(minFloor, curY + vSpd * dt);
 
@@ -2062,12 +2143,14 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       if (data.flushT >= dur) {
         data.wingFold = 0;
         if (data.type === 'heron') {
-          // C0-exact handoff into Lissajous marsh patrol (`lx = lz = 0` at angle 0)
+          // C1-exact position & heading handoff into Lissajous marsh patrol:
+          // at angle=0, rotateXZ(1, 0.96, rotY) aligns with (nx, nz) when
+          // rotY = atan2(nx, -nz) - atan2(0.96, 1).
           data.cx = targetX;
           data.cz = targetZ;
           data.cy = targetY;
           data.angle = 0;
-          data.rotY = Math.atan2(-nx, -nz);
+          data.rotY = Math.atan2(nx, -nz) - Math.atan2(0.96, 1);
           data.state = BIRD_STATES.CRUISE;
           data.stateTimer = 8.5;
         } else {
@@ -2297,18 +2380,18 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
             ? 1
             : data.state === BIRD_STATES.FORAGE
               ? 0.85
-              : 0.6;
+              : 0.72;
         const hawkRate =
           data.state === BIRD_STATES.THERMAL
             ? 1
             : data.state === BIRD_STATES.FORAGE
               ? 1.25
-              : 0.5;
+              : 0.55;
         if (data.radMul === undefined) {
           data.radMul = hawkRad;
           data.radMulV = 0;
         }
-        springTo(data, 'radMul', 'radMulV', hawkRad, 1.2, dt);
+        springTo(data, 'radMul', 'radMulV', hawkRad, 0.85, dt);
         data.rateMul = easeToward(data.rateMul ?? hawkRate, hawkRate, 2, dt);
         const hawkR = data.circleRadius * data.radMul;
         // The circle's centre drifts downwind in a thermal and heads home in
@@ -2431,8 +2514,22 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           targetX = data.cx + Math.cos(data.angle) * data.circleRadius;
           targetZ = data.cz + Math.sin(data.angle) * data.circleRadius;
           targetY = data.cy + Math.sin(data.divePhase * Math.PI) * 5;
-          wantYaw = Math.atan2(env.windDirX ?? 0.8, env.windDirZ ?? 0.6);
-          wantPitch = 0.15;
+          const tangX = -Math.sin(data.angle) * Math.sign(data.circleSpeed);
+          const tangZ = Math.cos(data.angle) * Math.sign(data.circleSpeed);
+          const windHeading = Math.atan2(
+            env.windDirX ?? 0.8,
+            env.windDirZ ?? 0.6
+          );
+          const tangHeading = Math.atan2(-tangX, -tangZ);
+          wantYaw =
+            data.divePhase > 0.6
+              ? lerpAngle(
+                  windHeading,
+                  tangHeading,
+                  smoothstep(data.divePhase, 0.6, 1.0)
+                )
+              : windHeading;
+          wantPitch = 0.15 * (1 - smoothstep(data.divePhase, 0.7, 1.0));
           wantBank = 0;
           if (data.divePhase >= 1) {
             data.state = BIRD_STATES.FORAGE;
@@ -2530,12 +2627,23 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
 
         if (data.state === BIRD_STATES.SKIM) {
           data.angle += data.circleSpeed * dt;
-          const wantY = waterLevel + skimH + swell;
+          const pelBank = Math.sign(data.circleSpeed) * 0.22;
+          const pelWingClear =
+            (spec.halfSpan || 5.95) *
+              (data.scale || 4.1) *
+              Math.abs(
+                Math.sin(Math.max(Math.abs(pelBank), Math.abs(data.bank || 0)))
+              ) +
+            2.5;
+          const wantY = Math.max(
+            waterLevel + skimH + swell,
+            waterLevel + pelWingClear
+          );
           const baseY = curY - (data.evadeOy || 0);
           targetY =
             baseY + clamp((wantY - baseY) * 2.2 * dt, -18 * dt, 18 * dt);
           wantPitch = clamp((wantY - baseY) * 0.02, -0.12, 0.12);
-          wantBank = Math.sign(data.circleSpeed) * 0.22;
+          wantBank = pelBank;
           if (data.stateTimer <= 0) {
             data.state = BIRD_STATES.SOAR;
             data.stateTimer = 6.5;
@@ -2760,12 +2868,12 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         const sWind = -B * s2;
         targetX = data.cx + crossX * sCross + wx * sWind;
         targetZ = data.cz + crossZ * sCross + wz * sWind;
-        targetY = waterLevel + 36 + 26 * s2;
+        targetY = waterLevel + 54 + 22 * s2;
 
         // Exact analytical first & second derivatives with respect to time
         const vCross = A * w * c1;
         const vWind = -2 * B * w * c2;
-        const vy = 52 * w * c2;
+        const vy = 44 * w * c2;
         const aCross = -A * w * w * s1;
         const aWind = 4 * B * w * w * s2;
 
@@ -2778,8 +2886,15 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         if (hSpd > 0.5) {
           wantYaw = Math.atan2(-vx, -vz);
           wantPitch = clamp(Math.atan2(vy, hSpd), -0.36, 0.36);
-          wantBank = clamp(-(vx * accZ - vz * accX) / (hSpd * 18), -0.78, 0.78);
+          wantBank = clamp(-(vx * accZ - vz * accX) / (hSpd * 18), -0.72, 0.72);
         }
+        // Keep the 40+ unit albatross wingtip skimming above the ocean surface
+        // even during steep dynamic-soaring banks
+        const albWingDrop =
+          (spec.halfSpan || 7.75) *
+          (data.scale || 5.6) *
+          Math.abs(Math.sin(wantBank));
+        targetY = Math.max(targetY, waterLevel + albWingDrop + 4.0);
         break;
       }
 
@@ -2860,27 +2975,20 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     targetX += data.evadeOx;
     targetY = Math.max(waterLevel + 3, targetY + data.evadeOy);
     targetZ += data.evadeOz;
-    if (data.evadeT < 0.75) {
-      wantYaw = lerpAngle(
-        wantYaw,
-        Math.atan2(-data.evadeDx, -data.evadeDz),
-        evadeWeight * 0.75
-      );
-      wantPitch = clamp(
-        wantPitch + data.evadeDy * 0.45 * evadeWeight,
-        -0.7,
-        0.7
-      );
-      wantBank = clamp(wantBank + 0.55 * evadeWeight, -0.95, 0.95);
-    }
   }
 
-  // Keep every bird above the ground: the flight paths above are drawn round
-  // a centre point with water level as their floor, but a coastal circle or a
-  // meadow orbit crosses shores, hills and cliffs. The ground under the bird
-  // and a little ahead of it is probed a few times a second (staggered), and
-  // the bird is lifted smoothly over it
+  // Keep every bird above the ground and laterally clear of sheer cliffs: the
+  // flight paths above orbit a centre point with water level as their floor,
+  // but a coastal circle or canyon Lissajous can cross shores, hills, and sheer
+  // rock walls. Probe underneath, ahead along velocity, and across both wingtips
+  // so birds begin climbing smoothly before reaching a cliff face.
   let groundHere;
+  let terrainPush = 0;
+  const effScale = data.homeRoost
+    ? (data.scale || 2.0) * (1 + 0.38 * (1 - (data.wingFold || 0)))
+    : data.scale || 3.2;
+  const wingR = (spec.halfSpan || 5.0) * effScale;
+
   if (env.getElev) {
     const interval = env.floorProbeInterval || FLOOR_PROBE_INTERVAL;
     const slot = Math.floor(
@@ -2890,16 +2998,16 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       data.floorSlot = slot;
       // Probe ahead along velocity, clamped so a first-frame or post-cull step
       // never projects hundreds of units onto a distant peak
-      const probeLead = Math.max(FLOOR_PROBE_LEAD, interval * 1.1);
+      const probeLead = Math.max(FLOOR_PROBE_LEAD, interval * 1.4);
       let lx = 0;
       let lz = 0;
       if (wasInit && dt > 1e-4) {
         const lead = probeLead / dt;
-        lx = (targetX - curX) * lead;
-        lz = (targetZ - curZ) * lead;
+        lx = (targetX - prevWorldX) * lead;
+        lz = (targetZ - prevWorldZ) * lead;
         const lSq = lx * lx + lz * lz;
-        if (lSq > 95 * 95) {
-          const s = 95 / Math.sqrt(lSq);
+        if (lSq > 115 * 115) {
+          const s = 115 / Math.sqrt(lSq);
           lx *= s;
           lz *= s;
         }
@@ -2907,24 +3015,52 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       groundHere = env.getElev(targetX, targetZ);
       let maxGround = Math.max(waterLevel, groundHere);
       const lSq = lx * lx + lz * lz;
+      let rightX = Math.cos(data.yaw || 0);
+      let rightZ = -Math.sin(data.yaw || 0);
       if (lSq > 1) {
+        const lLen = Math.sqrt(lSq);
+        rightX = -lz / lLen;
+        rightZ = lx / lLen;
         const aheadElev = env.getElev(targetX + lx, targetZ + lz);
         if (aheadElev > maxGround) maxGround = aheadElev;
-        // Also check the midpoint on faster birds so narrow mountain ridges
-        // between current position and 0.6 s ahead are not stepped over
-        if (lSq > 20 * 20) {
+        // Also check the midpoint on faster birds so narrow ridges and cliff
+        // rims between current position and probeLead ahead are not stepped over
+        if (lSq > 16 * 16) {
           const midElev = env.getElev(targetX + lx * 0.5, targetZ + lz * 0.5);
           if (midElev > maxGround) maxGround = midElev;
         }
       }
+      // Lateral wingtip probes so birds banking beside a sheer canyon wall or
+      // cliff rim clear the rock with both wings
+      const wingSpanProbe = wingR * 1.15;
+      const rx = rightX * wingSpanProbe;
+      const rz = rightZ * wingSpanProbe;
+      const leftElev = env.getElev(targetX - rx, targetZ - rz);
+      if (leftElev > maxGround) maxGround = leftElev;
+      const rightElev = env.getElev(targetX + rx, targetZ + rz);
+      if (rightElev > maxGround) maxGround = rightElev;
+      if (maxGround > waterLevel + 2 && lSq > 16 * 16) {
+        const midLeft = env.getElev(
+          targetX + lx * 0.5 - rx,
+          targetZ + lz * 0.5 - rz
+        );
+        if (midLeft > maxGround) maxGround = midLeft;
+        const midRight = env.getElev(
+          targetX + lx * 0.5 + rx,
+          targetZ + lz * 0.5 + rz
+        );
+        if (midRight > maxGround) maxGround = midRight;
+      }
+
       data.floorY = maxGround;
-      // Height to keep above: clear of the land, or just over open water
-      // (where a plunge-diver may touch the surface), blended across the
-      // shoreline so it doesn't jump there
+      // Height to keep above: clear of the land (scaled with wingspan so
+      // banked wings never slice into slopes), or just over open water (where
+      // a plunge-diver may touch the surface), blended across the shoreline
+      const landClear = FLOOR_CLEARANCE + wingR * 0.55;
       const floorFor = Math.max(
         waterLevel + 1,
         data.floorY +
-          FLOOR_CLEARANCE * smoothstep(data.floorY, waterLevel, waterLevel + 2)
+          landClear * smoothstep(data.floorY, waterLevel, waterLevel + 2)
       );
       data.floorFrom =
         data.floorTo === undefined ? floorFor : (data.floorAt ?? floorFor);
@@ -2941,7 +3077,8 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         : data.floorFrom +
           (data.floorTo - data.floorFrom) * clamp(data.floorT / interval, 0, 1);
     if (inGroundCycle) {
-      data.floorSm = undefined;
+      data.floorSm = data.floorAt;
+      data.floorVel = 0;
       const elevHere = groundHere ?? env.getElev(targetX, targetZ);
       const minSurface = Math.max(waterLevel + 0.3, elevHere + 0.3);
       if (targetY < minSurface) targetY = minSurface;
@@ -2949,13 +3086,16 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       const floorY = data.floorAt;
       if (data.type === 'goose' && !data.homeRoost) {
         // (migratory geese keep their own 250-unit climb; this only stops a cliff face)
-        if (targetY < floorY) targetY = floorY;
+        if (targetY < floorY) {
+          terrainPush = floorY - targetY;
+          targetY = floorY;
+        }
       } else {
         // Follow the floor on a spring so a bird rides up over a ridge with
         // no jolts, then round the corner where its own path meets the floor
         // (only over land, so a plunge still reaches the water)
         if (data.floorSm === undefined) {
-          data.floorSm = floorY;
+          data.floorSm = Math.min(targetY, floorY);
           data.floorVel = 0;
         }
         const floorSm = springTo(
@@ -2966,26 +3106,37 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           FLOOR_FOLLOW_OMEGA,
           dt
         );
-        const round = 8 * smoothstep(floorSm, waterLevel + 1, waterLevel + 7);
+        const round = 10 * smoothstep(floorSm, waterLevel + 1, waterLevel + 7);
         const pathY = targetY;
         targetY = smoothMax(targetY, floorSm, round);
-        // A gull circle that runs into a hill keeps getting pushed up its
-        // face; raise the whole circle instead, so after a lap or two the
-        // gull wheels over the top rather than skimming the slope
-        const push = targetY - pathY;
-        if (data.type === 'seagull' && data.cy !== undefined && push > 1) {
-          data.cy += push * GULL_CIRCLE_RAISE * dt;
+        terrainPush = Math.max(0, targetY - pathY);
+
+        // An orbit that runs into a hill or canyon cliff keeps getting pushed
+        // up its face; raise the whole orbit smoothly so after climbing over
+        // the rim the bird wheels cleanly above it instead of hitting the wall
+        // every lap
+        if (data.cy !== undefined && terrainPush > 1) {
+          const raise = terrainPush * ORBIT_CIRCLE_RAISE * dt;
+          data.cy += raise;
+          if (data.type === 'hawk') {
+            if (data.homeY !== undefined) data.homeY += raise;
+            if (data.thermalTop !== undefined) data.thermalTop += raise;
+          }
         }
+
         // Smoothly cushion against the actual ground directly under the bird
-        // (never clamp to lookahead floorTo, which steps on rising slopes)
+        // and its wingspan (never clamp to lookahead floorTo, which steps on
+        // rising slopes)
         if (targetY < data.floorTo + 32) {
           if (groundHere === undefined) {
             groundHere = env.getElev(targetX, targetZ);
           }
           const landBlend = smoothstep(groundHere, waterLevel, waterLevel + 2);
+          const wingDrop =
+            wingR * Math.min(0.6, Math.abs(Math.sin(data.bank || 0)));
           const hardFloor = Math.max(
             waterLevel + 1,
-            groundHere + 2 * landBlend
+            groundHere + (2.5 + wingDrop) * landBlend
           );
           const k =
             6 * landBlend * (1 - smoothstep(targetY - hardFloor, 10, 26));
@@ -2996,21 +3147,43 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
   }
 
   // Ease the height through hand-overs between flight paths (each path is
-  // smooth, but the next one starts a few metres off). Ground hopping and
-  // perching keep their exact heights
+  // smooth, but the next one starts a few metres off) with realistic vertical
+  // rate bounds so sheer cliffs and flush handovers never teleport in 1 frame.
   data.pathY = targetY;
-  if (inGroundCycle || (data.type === 'goose' && !data.homeRoost)) {
-    data.ySm = undefined;
-  } else if (
-    data.ySm === undefined ||
-    Math.abs(data.ySm - targetY) > 60 ||
-    !(data.ySm === data.ySm)
-  ) {
-    // (first frame, or back from a pause: start where the path is)
+  if (data.state === BIRD_STATES.ROOST || data.state === BIRD_STATES.SETTLE) {
+    data.ySm = targetY;
+    data.yVel = 0;
+  } else if (data.state === BIRD_STATES.FLUSH) {
+    data.ySm = targetY;
+    data.yVel = dt > 1e-4 ? clamp((targetY - prevRenderedY) / dt, -30, 35) : 0;
+  } else if (data.ySm === undefined || !(data.ySm === data.ySm)) {
+    // First frame: start where the path is
     data.ySm = targetY;
     data.yVel = 0;
   } else {
-    targetY = springTo(data, 'ySm', 'yVel', targetY, HEIGHT_FOLLOW_OMEGA, dt);
+    const prevSm = data.ySm;
+    let nextY = springTo(data, 'ySm', 'yVel', targetY, HEIGHT_FOLLOW_OMEGA, dt);
+    // Bound aerodynamic climb/sink rate except when hard terrain clearance
+    // directly underfoot requires lifting clear of the mesh
+    const isDiving =
+      data.state === BIRD_STATES.FORAGE &&
+      (data.type === 'seagull' ||
+        data.type === 'pelican' ||
+        data.type === 'hawk');
+    const maxUpStep = 44 * dt;
+    const maxDownStep = (isDiving ? 78 : 48) * dt;
+    const dySm = nextY - prevSm;
+    if (dySm > maxUpStep) {
+      nextY = prevSm + maxUpStep;
+      data.ySm = nextY;
+      data.yVel = Math.min(data.yVel, 44);
+    } else if (dySm < -maxDownStep) {
+      nextY = prevSm - maxDownStep;
+      data.ySm = nextY;
+      data.yVel = Math.max(data.yVel, isDiving ? -78 : -48);
+    }
+    targetY = nextY;
+
     // Keep the final rendered height smoothly above actual ground under the
     // bird, with a smoothMax band that vanishes cleanly above +26 u clearance
     if (
@@ -3022,7 +3195,12 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         groundHere = env.getElev(targetX, targetZ);
       }
       const landBlend = smoothstep(groundHere, waterLevel, waterLevel + 2);
-      const hardFloor = Math.max(waterLevel + 1, groundHere + 2 * landBlend);
+      const wingDrop =
+        wingR * Math.min(0.6, Math.abs(Math.sin(data.bank || 0)));
+      const hardFloor = Math.max(
+        waterLevel + 1,
+        groundHere + (2.5 + wingDrop) * landBlend
+      );
       const k = 6 * landBlend * (1 - smoothstep(targetY - hardFloor, 10, 26));
       targetY = smoothMax(targetY, hardFloor, k);
       if (data.ySm < hardFloor - 6) {
@@ -3032,14 +3210,93 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     }
   }
 
-  // Smoothly filter attitude angles (skip yaw/bank filter clamp during raven 360 roll)
-  const attEase = (9.0 * dt) / (1 + 9.0 * dt);
-  data.yaw = lerpAngle(data.yaw, wantYaw, attEase);
-  data.pitch += (wantPitch - data.pitch) * attEase;
-  if (data.type === 'raven' && data.state === BIRD_STATES.PLAY) {
-    data.bank = wantBank + data.wakeRoll;
+  // Align airborne pitch & yaw to the bird's ACTUAL post-terrain/post-evasion
+  // 3D flight velocity so birds never elevator-climb cliffs horizontally, fly
+  // backwards during hawk glides, crab sideways on evades, or fall belly-first
+  // during plunge dives.
+  const isPelicanFloat =
+    data.type === 'pelican' &&
+    data.state === BIRD_STATES.FORAGE &&
+    (data.divePhase || 0) >= 0.44 &&
+    (data.divePhase || 0) <= 0.74;
+  const isPlayRoll = data.type === 'raven' && data.state === BIRD_STATES.PLAY;
+  const inSettleFlare =
+    data.state === BIRD_STATES.SETTLE && (data.settlePhase || 0) > 0.72;
+
+  let actualVy = 0;
+  if (
+    wasInit &&
+    dt > 1e-4 &&
+    data.state !== BIRD_STATES.ROOST &&
+    data.state !== BIRD_STATES.KITE &&
+    !isPelicanFloat
+  ) {
+    const vx = (targetX - prevWorldX) / dt;
+    const vy = (targetY - prevRenderedY) / dt;
+    const vz = (targetZ - prevWorldZ) / dt;
+    const hSpd = Math.hypot(vx, vz);
+    const spd = Math.hypot(hSpd, vy);
+    actualVy = vy;
+
+    if (!inSettleFlare && spd > 5.0) {
+      const pathPitch = clamp(Math.atan2(vy, Math.max(1.5, hSpd)), -1.18, 1.05);
+      const pitchBlend = smoothstep(spd, 5.0, 10.0);
+      wantPitch = wantPitch + (pathPitch - wantPitch) * pitchBlend;
+    }
+
+    if (!inSettleFlare && hSpd > 2.5 && data.state !== BIRD_STATES.FLUSH) {
+      const pathYaw = Math.atan2(-vx, -vz);
+      const yawBlend = smoothstep(hSpd, 2.5, 5.5);
+      wantYaw = lerpAngle(wantYaw, pathYaw, yawBlend);
+      if (evadeWeight > 0.05 && !isMigratoryGoose && !isPlayRoll) {
+        const turnDelta = wrapAngle(pathYaw - data.yaw);
+        const evadeBank = clamp(-turnDelta * 1.4, -0.78, 0.78);
+        wantBank = wantBank + (evadeBank - wantBank) * evadeWeight;
+      }
+    }
+  }
+
+  // Level out steep banks while climbing closely over a cliff or ridge rim so
+  // wingtips stay clear of the slope
+  if (!isPlayRoll && terrainPush > 2.0) {
+    wantBank /= 1 + (terrainPush - 2.0) * 0.09;
+  }
+
+  data.terrainClimbing = terrainPush > 2.5 || actualVy > 15;
+
+  // Smoothly filter attitude angles with realistic angular-rate caps (skip
+  // bank clamp during raven 360 roll)
+  const attEase = (12.0 * dt) / (1 + 12.0 * dt);
+  if (!wasInit) {
+    data.yaw = wantYaw;
+    data.pitch = wantPitch;
+    data.bank = isPlayRoll ? wantBank : wantBank + data.wakeRoll;
   } else {
-    data.bank = lerpAngle(data.bank, wantBank + data.wakeRoll, attEase);
+    const maxYawStep = 3.6 * dt;
+    const maxPitchStep = 3.2 * dt;
+    const maxBankStep = 4.6 * dt;
+    const dYaw = clamp(
+      wrapAngle(wantYaw - data.yaw) * attEase,
+      -maxYawStep,
+      maxYawStep
+    );
+    data.yaw = wrapAngle(data.yaw + dYaw);
+    const dPitch = clamp(
+      (wantPitch - data.pitch) * attEase,
+      -maxPitchStep,
+      maxPitchStep
+    );
+    data.pitch += dPitch;
+    if (isPlayRoll) {
+      data.bank = wantBank + data.wakeRoll;
+    } else {
+      const dBank = clamp(
+        wrapAngle(wantBank + data.wakeRoll - data.bank) * attEase,
+        -maxBankStep,
+        maxBankStep
+      );
+      data.bank = wrapAngle(data.bank + dBank);
+    }
   }
 
   out.x = targetX;

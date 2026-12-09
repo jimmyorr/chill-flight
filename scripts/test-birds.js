@@ -21,6 +21,13 @@ import {
   getBirdPropParts,
   writeBirdMatrices,
 } from '../bird-models.js';
+import {
+  createBirdAuditTracker,
+  createBirdScenario,
+  evaluateAircraftScript,
+  recordBirdAuditFrame,
+  summarizeBirdTracker,
+} from '../src/anim-audit-core.js';
 
 console.log(
   'Testing expanded 8-species bird ecology, behaviors, and 3D rigs...'
@@ -1942,6 +1949,103 @@ const WATER = 45.5;
     'Roosting duck beside a shoreline paddles smoothly without snapping back to center',
     maxDuckStep < 0.2,
     `maxDuckStep=${maxDuckStep.toFixed(4)}`
+  );
+}
+
+// 12. Kinematic & biomechanical regression gates (via src/anim-audit-core.js)
+{
+  const runScenario = (speciesKey, scenarioId, seconds = 20) => {
+    const sc = createBirdScenario(speciesKey, scenarioId);
+    const bird = sc.birds[0];
+    const tracker = createBirdAuditTracker(bird);
+    const out = {};
+    const aircraft = {
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      fx: 1,
+      fy: 0,
+      fz: 0,
+      speed: 0,
+      isJet: false,
+    };
+    const env = {
+      elapsed: 0,
+      dayFactor: 1,
+      rain: 0,
+      windDirX: sc.windDirX,
+      windDirZ: sc.windDirZ,
+      windStrength: 1,
+      waterLevel: sc.terrain.waterLevel,
+      getElev: sc.terrain.getElev,
+      aircraft,
+      checkAircraft: false,
+      floorProbeInterval: 0.12,
+    };
+    const dt = 1 / 60;
+    let minDivePitch = 0;
+    for (let f = 0; f < Math.round(seconds * 60); f++) {
+      env.elapsed = f * dt;
+      env.checkAircraft = evaluateAircraftScript(
+        sc.aircraftScript,
+        env.elapsed,
+        bird,
+        aircraft
+      );
+      stepBirdState(bird, bird.x, bird.y, bird.z, env, dt, out);
+      bird.x = out.x;
+      bird.y = out.y;
+      bird.z = out.z;
+      recordBirdAuditFrame(
+        tracker,
+        bird,
+        out,
+        dt,
+        env.elapsed,
+        sc.terrain.getElev,
+        sc.terrain.waterLevel
+      );
+      if (bird.state === BIRD_STATES.FORAGE && out.pitch < minDivePitch) {
+        minDivePitch = out.pitch;
+      }
+    }
+    return {summary: summarizeBirdTracker(tracker), minDivePitch};
+  };
+
+  const alb = runScenario('albatross', 'natural', 22).summary;
+  check(
+    'Albatross wingtips stay clear of ocean waves across dynamic-soaring turns',
+    alb.minWingtipClear > 1.0 && alb.wingtipClipFrames === 0,
+    `minTipClr=${alb.minWingtipClear.toFixed(1)}, clipFrames=${alb.wingtipClipFrames}`
+  );
+
+  const hawk = runScenario('hawk', 'natural', 22).summary;
+  check(
+    'Hawk never glides backwards during THERMAL <-> GLIDE transitions',
+    hawk.maxYawSlipDeg < 85 && hawk.wingtipClipFrames === 0,
+    `maxYawSlip=${hawk.maxYawSlipDeg.toFixed(1)} deg`
+  );
+
+  const heron = runScenario('heron', 'roost_flush', 18).summary;
+  check(
+    'Flushed heron hands off cleanly into CRUISE Lissajous without yaw crabbing',
+    heron.maxYawSlipDeg < 28 && heron.maxClimbRate <= 45,
+    `maxYawSlip=${heron.maxYawSlipDeg.toFixed(1)} deg, maxVy=${heron.maxClimbRate.toFixed(1)}`
+  );
+
+  const duck = runScenario('duck', 'roost_flush', 18).summary;
+  check(
+    'Flushed marsh duck lifts off smoothly without frame-1 vertical pop',
+    duck.maxClimbRate < 32 && duck.maxPitchSlipDeg < 28,
+    `maxVy=${duck.maxClimbRate.toFixed(1)}, maxPitchSlip=${duck.maxPitchSlipDeg.toFixed(1)} deg`
+  );
+
+  const gull = runScenario('seagull', 'kite_dive', 12);
+  check(
+    'Seagull plunge dive pitches nose-down along steep descent trajectory',
+    gull.minDivePitch < -0.85,
+    `minDivePitch=${((gull.minDivePitch * 180) / Math.PI).toFixed(1)} deg`
   );
 }
 
