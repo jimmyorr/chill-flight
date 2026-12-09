@@ -353,8 +353,6 @@ function getCarParts() {
 
   const paintPos = [];
   const paintNorm = [];
-  const accentPaintPos = [];
-  const accentPaintNorm = [];
   const headPos = [];
   const headNorm = [];
   const tailPos = [];
@@ -363,32 +361,14 @@ function getCarParts() {
   const trimNorm = [];
   const trimCol = [];
 
-  // Native hood slope plane in asset coords: z=0.62 (y=1.03) to z=1.89 (y=0.88)
-  const hoodPlaneY = (zOrig) => 0.88 + (0.15 * (1.89 - zOrig)) / 1.27;
-
   for (let i = 0; i < pos.length; i += 9) {
     const r = col[i];
     const g = col[i + 1];
     const b = col[i + 2];
     if (matchCol(r, g, b, bodyCol)) {
-      const ys = [pos[i + 1], pos[i + 4], pos[i + 7]];
-      const zs = [pos[i + 2], pos[i + 5], pos[i + 8]];
-      const xs = [pos[i], pos[i + 3], pos[i + 6]];
-      const minY = Math.min(...ys);
-      const minZ = Math.min(...zs);
-      const maxZ = Math.max(...zs);
-      const maxAbsX = Math.max(...xs.map(Math.abs));
-      const isRoofCap = minY >= 1.54;
-      const isHoodDome =
-        minZ >= 0.65 &&
-        maxZ <= 1.86 &&
-        maxAbsX <= 0.46 &&
-        Math.max(...ys.map((y, k) => y - hoodPlaneY(zs[k]))) > 0.005;
-      const dstPos = isRoofCap || isHoodDome ? accentPaintPos : paintPos;
-      const dstNorm = isRoofCap || isHoodDome ? accentPaintNorm : paintNorm;
       for (let k = 0; k < 9; k++) {
-        dstPos.push(pos[i + k]);
-        dstNorm.push(norm[i + k]);
+        paintPos.push(pos[i + k]);
+        paintNorm.push(norm[i + k]);
       }
     } else if (matchCol(r, g, b, headCol)) {
       for (let k = 0; k < 9; k++) {
@@ -502,11 +482,9 @@ function getCarParts() {
     return {arm, accentRing};
   };
 
-  // Two-tone rally livery accent shell: native roof cap + raised hood power-dome
-  // merged with tucked rear roof lip spoiler, side belt stripes, and continuous
-  // wrap-around rear tailgate band (single draw call).
+  // Two-tone rally livery accent trim: tucked rear roof lip spoiler, side belt
+  // stripes, and continuous wrap-around rear tailgate band (single draw call).
   const rallyTrimParts = [
-    makeSubGeometry(accentPaintPos, accentPaintNorm),
     // Tucked flush 1980s hatch lip spoiler integrated onto trailing roof edge
     box(4.24, 0.16, 0.56, 0, 5.56, 4.76, 0.18),
     box(0.12, 0.24, 0.58, -2.08, 5.52, 4.74, 0.18),
