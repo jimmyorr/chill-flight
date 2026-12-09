@@ -354,6 +354,10 @@ export function generateChunkBirds({
       [cx - dx, cz + dz],
       [cx + dx, cz - dz],
       [cx - dx, cz - dz],
+      [cx + rx * 0.5, cz],
+      [cx - rx * 0.5, cz],
+      [cx, cz + rz * 0.5],
+      [cx, cz - rz * 0.5],
     ];
     for (let k = 0; k < pts.length; k++) {
       const h = getElev(pts[k][0], pts[k][1]);
@@ -2537,7 +2541,8 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
             data.splashed = false;
           }
         } else {
-          // FORAGE: parabolic plunge to WATER_LEVEL + 2 and climb out
+          // FORAGE: C1-smooth plunge to WATER_LEVEL + 2.5 and climb out (zero
+          // vertical velocity discontinuity at dive entry and recovery)
           const prevPhase = data.divePhase;
           data.divePhase += dt / 3.4;
           data.angle += data.circleSpeed * data.rateMul * dt;
@@ -2545,7 +2550,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           const depth = Math.max(10, data.cy - (waterLevel + 2.5));
           targetX = data.cx + Math.cos(data.angle) * data.circleRadius;
           targetZ = data.cz + Math.sin(data.angle) * data.circleRadius;
-          targetY = data.cy - Math.sin(p * Math.PI) * depth;
+          targetY = data.cy - (0.5 - 0.5 * Math.cos(p * TAU)) * depth;
           if (!data.splashed && prevPhase < 0.5 && data.divePhase >= 0.5) {
             data.splashed = true;
             out.splash = (data.floorY ?? waterLevel) <= waterLevel + 0.5;
@@ -2553,7 +2558,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           const tangX = -Math.sin(data.angle) * Math.sign(data.circleSpeed);
           const tangZ = Math.cos(data.angle) * Math.sign(data.circleSpeed);
           wantYaw = Math.atan2(-tangX, -tangZ);
-          wantPitch = -Math.cos(p * Math.PI) * 0.78;
+          wantPitch = -Math.sin(p * TAU) * 0.82;
           wantBank = 0.08 * Math.sign(data.circleSpeed);
           if (data.divePhase >= 1) {
             data.state = BIRD_STATES.SOAR;
@@ -2695,7 +2700,10 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
             data.angle += data.circleSpeed * smoothstep(u, 0, 1) * dt;
             targetY = waterLevel + 2.0 + smoothstep(u, 0, 1) * (skimH - 2.0);
             wantPitch = 0.22;
-            wantBank = Math.sign(data.circleSpeed) * 0.16;
+            wantBank =
+              Math.sign(data.circleSpeed) *
+              0.16 *
+              smoothstep(targetY - waterLevel, 7, 12);
           }
           if (data.divePhase >= 1) {
             data.state = BIRD_STATES.SKIM;
@@ -3207,6 +3215,9 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         data.ySm = hardFloor - 6;
         data.yVel = Math.max(0, data.yVel);
       }
+      if (data.cy !== undefined && hardFloor + 12 > data.cy) {
+        data.cy = easeToward(data.cy, hardFloor + 18, 4.0, dt);
+      }
     }
   }
 
@@ -3256,10 +3267,19 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     }
   }
 
-  // Level out steep banks while climbing closely over a cliff or ridge rim so
-  // wingtips stay clear of the slope
+  // Level out steep banks while climbing closely over a cliff or ridge rim,
+  // or skimming low above water/ground, so wingtips stay clear of the surface
   if (!isPlayRoll && terrainPush > 2.0) {
     wantBank /= 1 + (terrainPush - 2.0) * 0.09;
+  }
+  if (!isPlayRoll && !inGroundCycle && wingR > 1) {
+    const surfaceRef = Math.max(waterLevel, groundHere ?? waterLevel);
+    const lowMargin = targetY - surfaceRef - 2.2;
+    if (lowMargin < wingR * 0.78) {
+      const maxSin = clamp(lowMargin / wingR, 0, 1);
+      const maxSafeBank = Math.asin(maxSin);
+      wantBank = clamp(wantBank, -maxSafeBank, maxSafeBank);
+    }
   }
 
   data.terrainClimbing = terrainPush > 2.5 || actualVy > 15;
@@ -3272,7 +3292,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     data.pitch = wantPitch;
     data.bank = isPlayRoll ? wantBank : wantBank + data.wakeRoll;
   } else {
-    const maxYawStep = 3.6 * dt;
+    const maxYawStep = (data.type === 'swallow' ? 4.1 : 3.8) * dt;
     const maxPitchStep = 3.2 * dt;
     const maxBankStep = 4.6 * dt;
     const dYaw = clamp(

@@ -98,6 +98,7 @@ import '../flight-physics.js';
 import '../particles.js';
 import '../package-flare.js';
 import '../tire-tracks.js';
+import '../wildlife-logic.js';
 import '../whales.js';
 import '../dolphins.js';
 import '../grass.js';

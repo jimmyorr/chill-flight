@@ -5,18 +5,222 @@
 // registry so ocean wildlife (whales, dolphins) and animated props plug in next.
 
 import {BIRD_SPECIES, BIRD_STATES, wrapAngle} from '../birds-logic.js';
+import {
+  DOLPHIN_SCALE,
+  POD_DURATION,
+  WHALE_DURATION,
+  evaluateWhalePose,
+  stepDolphinPose,
+} from '../wildlife-logic.js';
 
 const RAD2DEG = 180 / Math.PI;
 const TAU = Math.PI * 2;
 
 export const DEFAULT_WATER_LEVEL = 40;
 
-// Extensible category registry for Animation Lab & audit suites.
+// Category registry for Animation Lab & audit suites.
 export const ACTOR_CATEGORIES = [
   {id: 'birds', label: 'Birds (10 species)', enabled: true},
-  {id: 'wildlife', label: 'Ocean wildlife (coming soon)', enabled: false},
-  {id: 'props', label: 'World props (coming soon)', enabled: false},
+  {id: 'wildlife', label: 'Ocean wildlife', enabled: true},
+  {id: 'props', label: 'World props', enabled: true},
 ];
+
+export const WILDLIFE_CATALOG = [
+  {
+    key: 'whale',
+    label: 'Humpback whale',
+    duration: WHALE_DURATION,
+    camDist: 72,
+    scenarios: ['sighting'],
+  },
+  {
+    key: 'dolphin_pod',
+    label: 'Bottlenose dolphin pod',
+    duration: POD_DURATION,
+    camDist: 44,
+    scenarios: ['pod_swim'],
+  },
+];
+
+export const PROP_CATALOG = [
+  {
+    key: 'windsock',
+    label: 'Airport windsock',
+    camDist: 26,
+    targetY: 8,
+  },
+  {
+    key: 'ferris_wheel',
+    label: 'Ferris wheel',
+    camDist: 145,
+    targetY: 42,
+  },
+  {
+    key: 'millbrook',
+    label: 'Millbrook wind-spinner',
+    camDist: 145,
+    targetY: 44,
+  },
+  {
+    key: 'oakridge',
+    label: 'Oakridge clock tower',
+    camDist: 135,
+    targetY: 38,
+  },
+  {
+    key: 'clearwater',
+    label: 'Clearwater fountain',
+    camDist: 150,
+    targetY: 38,
+  },
+  {
+    key: 'westgate',
+    label: 'Westgate moored airship',
+    camDist: 175,
+    targetY: 62,
+  },
+  {
+    key: 'redstone',
+    label: 'Redstone mine headframe',
+    camDist: 140,
+    targetY: 42,
+  },
+  {
+    key: 'stone_windmill',
+    label: 'Farm stone windmill',
+    camDist: 75,
+    targetY: 22,
+  },
+];
+
+export const WILDLIFE_CATALOG_BY_KEY = Object.fromEntries(
+  WILDLIFE_CATALOG.map((e) => [e.key, e])
+);
+export const PROP_CATALOG_BY_KEY = Object.fromEntries(
+  PROP_CATALOG.map((e) => [e.key, e])
+);
+
+// Audits a full humpback whale sighting cycle for smooth surfacing/dive pitch,
+// finite positions, non-frozen surface bob, and accurate fluke water-crossing.
+export function auditWhaleCycle(waterLevel = DEFAULT_WATER_LEVEL) {
+  const dt = 1 / 60;
+  const steps = Math.round(WHALE_DURATION / dt);
+  const pose = {};
+  let prev = null;
+  let maxPitchRateDeg = 0;
+  let maxVertSpeed = 0;
+  let peakFlukeAboveWater = -Infinity;
+  let flukeCrossedDown = false;
+  let flukeSplashAt = -1;
+  let nanCount = 0;
+
+  for (let f = 0; f <= steps; f++) {
+    const t = f * dt;
+    evaluateWhalePose(t, 0, 0, 0, 1, waterLevel, pose);
+    if (
+      !Number.isFinite(pose.x) ||
+      !Number.isFinite(pose.y) ||
+      !Number.isFinite(pose.pitch)
+    ) {
+      nanCount++;
+      continue;
+    }
+    const flukeClear = pose.flukeY - waterLevel;
+    if (flukeClear > peakFlukeAboveWater) peakFlukeAboveWater = flukeClear;
+    if (
+      t > 6.0 &&
+      peakFlukeAboveWater > 1.5 &&
+      !flukeCrossedDown &&
+      flukeClear <= 0.5
+    ) {
+      flukeCrossedDown = true;
+      flukeSplashAt = t;
+    }
+    if (prev) {
+      const pRate = (Math.abs(pose.pitch - prev.pitch) / dt) * RAD2DEG;
+      const vy = Math.abs(pose.y - prev.y) / dt;
+      if (pRate > maxPitchRateDeg) maxPitchRateDeg = pRate;
+      if (vy > maxVertSpeed) maxVertSpeed = vy;
+    }
+    prev = {y: pose.y, pitch: pose.pitch};
+  }
+  return {
+    nanCount,
+    maxPitchRateDeg,
+    maxVertSpeed,
+    peakFlukeAboveWater,
+    flukeCrossedDown,
+    flukeSplashAt,
+  };
+}
+
+// Audits a full 5-dolphin pod sighting for smooth leap pitch (zero +/-59 deg
+// entry/exit snaps), surface-accurate breach/re-entry splashes, and clean dive.
+export function auditDolphinPodCycle(waterLevel = DEFAULT_WATER_LEVEL) {
+  const dt = 1 / 60;
+  const steps = Math.round(POD_DURATION / dt);
+  const pod = {startX: 0, startZ: 0, dirX: 0, dirZ: 1};
+  let seed = 12345;
+  const detRand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const dolphins = Array.from({length: 5}, (_, i) => ({
+    along: (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 7,
+    across: (i % 2 ? 1 : -1) * 6,
+    nextLeap: 1.5 + i * 0.45,
+    leap: -1,
+    pitch: 0,
+    beat: i * 1.1,
+  }));
+  const prevs = dolphins.map(() => null);
+  const pose = {};
+
+  let maxPitchRateDeg = 0;
+  let maxVertJump = 0;
+  let totalSplashes = 0;
+  let underwaterSplashes = 0;
+  let peakLeapAboveWater = -Infinity;
+  let nanCount = 0;
+
+  for (let f = 0; f <= steps; f++) {
+    const t = f * dt;
+    for (let i = 0; i < dolphins.length; i++) {
+      stepDolphinPose(dolphins[i], i, pod, t, dt, waterLevel, detRand, pose);
+      if (
+        !Number.isFinite(pose.x) ||
+        !Number.isFinite(pose.y) ||
+        !Number.isFinite(pose.pitch)
+      ) {
+        nanCount++;
+        continue;
+      }
+      const above = pose.y - waterLevel;
+      if (above > peakLeapAboveWater) peakLeapAboveWater = above;
+      if (pose.splashScale > 0) {
+        totalSplashes++;
+        if (Math.abs(above) > 1.8 * DOLPHIN_SCALE) {
+          underwaterSplashes++;
+        }
+      }
+      if (prevs[i]) {
+        const pRate = (Math.abs(pose.pitch - prevs[i].pitch) / dt) * RAD2DEG;
+        const dy = Math.abs(pose.y - prevs[i].y);
+        if (pRate > maxPitchRateDeg) maxPitchRateDeg = pRate;
+        if (dy > maxVertJump) maxVertJump = dy;
+      }
+      prevs[i] = {y: pose.y, pitch: pose.pitch};
+    }
+  }
+  return {
+    nanCount,
+    maxPitchRateDeg,
+    maxVertJump,
+    totalSplashes,
+    underwaterSplashes,
+    peakLeapAboveWater,
+  };
+}
 
 // Per-rig bird catalog: exact model-space half-wingspan (from bird-models.js),
 // flight envelopes, supported states, and camera framing defaults.
@@ -535,11 +739,11 @@ function buildAirborneBird(
         variant: 0,
         flockId: 1,
         scale,
-        x: 0,
-        y: cliffMode ? waterLevel + 70 : waterLevel + 250,
+        x: cliffMode ? -120 : 0,
+        y: cliffMode ? waterLevel + 120 : waterLevel + 250,
         z: 0,
-        leaderX: 0,
-        leaderY: cliffMode ? waterLevel + 70 : waterLevel + 250,
+        leaderX: cliffMode ? -120 : 0,
+        leaderY: cliffMode ? waterLevel + 120 : waterLevel + 250,
         leaderZ: 0,
         slotRight: 0,
         slotBack: 0,

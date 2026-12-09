@@ -3,7 +3,7 @@
  * scripts/anim-sheet.js
  *
  * Deterministic visual tracking contact-sheet generator for Chill Flight
- * animations (birds first; extensible to ocean wildlife and world props).
+ * animations (all 10 bird species, ocean wildlife, and animated world props).
  *
  * Drives the Animation Lab (debug/debug-animations.html) or the live game
  * world in a single headless Chrome tab (scripts/dev-browser.js) and
@@ -14,6 +14,8 @@
  *   npm run anim:sheet -- out.jpg species
  *   npm run anim:sheet -- out.jpg cliff
  *   npm run anim:sheet -- out.jpg transitions
+ *   npm run anim:sheet -- out.jpg wildlife
+ *   npm run anim:sheet -- out.jpg props
  *   npm run anim:sheet -- out.jpg strip --species=swallow --scenario=cliff_wall --camera=side --frames=8 --step-ms=167 [--start-s=0 | --seek=anomaly]
  *   npm run anim:sheet -- out.jpg world [--spot=falls|canyon|coast|swamp] [--frames=6] [--step-ms=167]
  *
@@ -28,7 +30,7 @@ import path from 'path';
 import {BASE, launch, openGame} from './dev-browser.js';
 import {AUDIT_SEED} from './views.js';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
-import {BIRD_CATALOG} from '../src/anim-audit-core.js';
+import {BIRD_CATALOG, PROP_CATALOG} from '../src/anim-audit-core.js';
 
 function parseArgs(argv) {
   const positional = [];
@@ -77,6 +79,8 @@ if (!outFile) {
       '  npm run anim:sheet -- out.jpg species\n' +
       '  npm run anim:sheet -- out.jpg cliff\n' +
       '  npm run anim:sheet -- out.jpg transitions\n' +
+      '  npm run anim:sheet -- out.jpg wildlife\n' +
+      '  npm run anim:sheet -- out.jpg props\n' +
       '  npm run anim:sheet -- out.jpg strip --species=swallow --scenario=cliff_wall --camera=side --frames=8 --step-ms=167\n' +
       '  npm run anim:sheet -- out.jpg world --spot=falls --frames=6 --step-ms=167'
   );
@@ -86,8 +90,22 @@ if (!outFile) {
 const [tileW, tileH] = (process.env.TILE || '480x270').split('x').map(Number);
 const scale = Number(process.env.SCALE || 1);
 
-function formatBadge(tel) {
+function formatBadge(tel, category = 'birds') {
   if (!tel) return {text: 'no telemetry', tone: 'neutral'};
+  if (category === 'wildlife') {
+    const tone = tel.pitchSlipDeg > 55 ? 'warn' : 'ok';
+    const text =
+      `${tel.state} | v=${tel.spd.toFixed(1)} vy=${tel.vy >= 0 ? '+' : ''}${tel.vy.toFixed(1)} | ` +
+      `pitch=${tel.pitchDeg.toFixed(0)}d | y=${tel.agl >= 0 ? '+' : ''}${tel.agl.toFixed(1)}u` +
+      (tel.extra ? ` | ${tel.extra}` : '');
+    return {text, tone};
+  }
+  if (category === 'props') {
+    const parts = [tel.state || 'active'];
+    if (tel.metricA) parts.push(tel.metricA);
+    if (tel.metricB) parts.push(tel.metricB);
+    return {text: parts.join(' | '), tone: 'ok'};
+  }
   const flags = tel.flags || [];
   const hasErr =
     flags.includes('GROUND_CLIP') ||
@@ -186,7 +204,10 @@ async function captureLabStrip(
       i === 0 ? 0 : stepFrames
     );
     const pngBuf = await page.screenshot({type: 'png'});
-    const badge = formatBadge(res.telemetry);
+    const badge = formatBadge(
+      res.telemetry,
+      res.category || scenarioCfg.category
+    );
     tiles.push({
       label: `${rowLabel ? `${rowLabel} · ` : ''}#${i + 1} t=${res.elapsed.toFixed(2)}s`,
       sublabel: badge.text,
@@ -598,6 +619,89 @@ try {
             'Chill Flight Bird State Transitions · slow-motion tracking strips',
           tiles,
           defaultCols: perRow,
+        };
+      } else if (mode === 'wildlife') {
+        const rows = [
+          {
+            label: 'Humpback whale',
+            cfg: {
+              category: 'wildlife',
+              wildlife: 'whale',
+              camera: 'side',
+              overlays: ov,
+            },
+            startSec: 1.4,
+            stepMs: 2300,
+          },
+          {
+            label: 'Dolphin pod',
+            cfg: {
+              category: 'wildlife',
+              wildlife: 'dolphin_pod',
+              camera: 'side',
+              overlays: ov,
+            },
+            startSec: 1.55,
+            stepMs: 320,
+          },
+        ];
+        const perRow = 4;
+        const tiles = [];
+        for (const r of rows) {
+          const rowTiles = await captureLabStrip(page, r.cfg, {
+            framesCount: perRow,
+            stepMs: r.stepMs,
+            startSec: r.startSec,
+            rowLabel: r.label,
+          });
+          tiles.push(...rowTiles);
+        }
+        result = {
+          title:
+            'Chill Flight Ocean Wildlife · whale surfacing/fluke dive & dolphin pod leaps',
+          tiles,
+          defaultCols: perRow,
+        };
+      } else if (mode === 'props') {
+        const propOv = {
+          vel: false,
+          axes: false,
+          wings: false,
+          trail: false,
+          terrain: true,
+        };
+        const tiles = [];
+        for (const entry of PROP_CATALOG) {
+          const res = await page.evaluate(
+            ({key, overlays}) => {
+              const lab = window.__ANIM_LAB__;
+              lab.setScenario({
+                category: 'props',
+                prop: key,
+                camera: 'chase',
+                wind: 1.2,
+                overlays,
+                paused: true,
+                hud: false,
+              });
+              return lab.stepFrames(90);
+            },
+            {key: entry.key, overlays: propOv}
+          );
+          const pngBuf = await page.screenshot({type: 'png'});
+          const badge = formatBadge(res.telemetry, 'props');
+          tiles.push({
+            label: `${entry.label} (${entry.key})`,
+            sublabel: badge.text,
+            tone: badge.tone,
+            base64: Buffer.from(pngBuf).toString('base64'),
+          });
+        }
+        result = {
+          title:
+            'Chill Flight Animated World Props · windsock, Ferris wheel, town plazas & windmill',
+          tiles,
+          defaultCols: 4,
         };
       } else {
         // Custom 'strip' mode

@@ -16,6 +16,15 @@ import {planeGroup} from './airplane.js';
 import {whaleSplash} from './particles.js';
 import {whaleAge} from './whales.js';
 
+import {
+  DOLPHIN_SCALE,
+  DOLPHIN_SPINE,
+  POD_DURATION,
+  POD_MAX,
+  POD_SPEED,
+  stepDolphinPose,
+} from './wildlife-logic.js';
+
 // Seconds between sightings (a random wait in this range), and the first
 // wait after the game starts
 const POD_WAIT_MIN = 40;
@@ -31,22 +40,6 @@ const POD_SIDE = 200;
 const POD_MIN_DEPTH = 4;
 // Not in the frozen north's pack ice
 const POD_MAX_NORTH = -18000;
-// Swimming speed (units/s) and the length of one sighting (s)
-const POD_SPEED = 16;
-const POD_DURATION = 16;
-// Dolphins in the biggest pod (each sighting has 3 to this many)
-const POD_MAX = 5;
-// The model is 2.5 to 2.8 m long; drawn bigger so it reads from the air
-const DOLPHIN_SCALE = 2.6;
-// One leap: seconds in the air, peak height (units, before scale) and how
-// long each dolphin swims between leaps
-const LEAP_TIME = 1.1;
-const LEAP_HEIGHT = 1.6;
-const LEAP_GAP_MIN = 1.6;
-const LEAP_GAP_MAX = 3.2;
-// Swimming depth under the surface, and how deep it starts and ends
-const SWIM_DEPTH = 1.2;
-const HIDDEN_DEPTH = 8;
 // The model's body centre above its belly
 const BODY_Y = 0.47;
 
@@ -70,6 +63,7 @@ for (let i = 0; i < POD_MAX; i++) {
     // while swimming)
     nextLeap: 0,
     leap: -1,
+    pitch: 0,
     beat: Math.random() * Math.PI * 2,
   });
 }
@@ -77,14 +71,12 @@ for (let i = 0; i < POD_MAX; i++) {
 let wait = POD_FIRST_WAIT;
 let age = -1;
 let podSize = 0;
-const start = new THREE.Vector3();
-const dir = new THREE.Vector3();
+const pod = {startX: 0, startZ: 0, dirX: 0, dirZ: 1};
 const lastPlane = new THREE.Vector3();
 let hasLast = false;
 const _fwd = new THREE.Vector3();
+const _pose = {};
 
-const smooth = (t) => t * t * (3 - 2 * t);
-const ramp = (t, a, b) => smooth(Math.max(0, Math.min(1, (t - a) / (b - a))));
 const rand = (a, b) => a + Math.random() * (b - a);
 
 function deepAt(x, z) {
@@ -103,8 +95,10 @@ export function spawnDolphins(x, z, dx, dz, size = 0) {
   }
   if (!deepAt(x - dz * 40, z + dx * 40) || !deepAt(x + dz * 40, z - dx * 40))
     return false;
-  start.set(x, 0, z);
-  dir.set(dx, 0, dz);
+  pod.startX = x;
+  pod.startZ = z;
+  pod.dirX = dx;
+  pod.dirZ = dz;
   podSize = size || 3 + Math.floor(Math.random() * (POD_MAX - 2));
   dolphins.forEach((d, i) => {
     d.holder.visible = i < podSize;
@@ -114,6 +108,8 @@ export function spawnDolphins(x, z, dx, dz, size = 0) {
     d.across = (i % 2 ? 1 : -1) * rand(3, 10);
     d.nextLeap = 1.5 + i * 0.45 + rand(0, 1);
     d.leap = -1;
+    d.pitch = 0;
+    d._prevY = undefined;
   });
   age = 0;
   return true;
@@ -150,20 +146,12 @@ function hidePod() {
   dolphins.forEach((d) => (d.holder.visible = false));
 }
 
-// Tail beat: a wave down the spine, stronger toward the flukes
-const SPINE = [
-  ['Spine1', 0.05],
-  ['Spine2', 0.08],
-  ['Spine3', 0.12],
-  ['Tail', 0.18],
-  ['TailEnd', 0.24],
-];
-function swimPose(d, delta, rate) {
-  d.beat += delta * rate;
-  SPINE.forEach(([name, amp], k) => {
+function applySpinePose(d, beat) {
+  for (let k = 0; k < DOLPHIN_SPINE.length; k++) {
+    const [name, amp] = DOLPHIN_SPINE[k];
     const b = d.bones[name];
-    if (b) b.rotation.x = Math.sin(d.beat - k * 0.6) * amp;
-  });
+    if (b) b.rotation.x = Math.sin(beat - k * 0.6) * amp;
+  }
 }
 
 export function updateDolphins(delta) {
@@ -190,51 +178,15 @@ export function updateDolphins(delta) {
   lastPlane.copy(p);
   age += delta;
   const t = age;
-  // Rise from the deep at the start, sink away at the end
-  const surface =
-    ramp(t, 0, 1.5) * (1 - ramp(t, POD_DURATION - 1.5, POD_DURATION));
-  const swimY = -HIDDEN_DEPTH + (HIDDEN_DEPTH - SWIM_DEPTH) * surface;
-  const s = POD_SPEED * t;
   for (let i = 0; i < podSize; i++) {
     const d = dolphins[i];
-    // Leaps only while the pod is up
-    if (d.leap < 0) {
-      d.nextLeap -= delta;
-      if (d.nextLeap <= 0 && surface > 0.95) {
-        d.leap = 0;
-        const h = d.holder;
-        whaleSplash(h.position.x, h.position.z, 0.35);
-      }
+    stepDolphinPose(d, i, pod, t, delta, WATER_LEVEL, Math.random, _pose);
+    d.holder.position.set(_pose.x, _pose.y, _pose.z);
+    d.holder.rotation.set(_pose.pitch, _pose.yaw, _pose.roll);
+    if (_pose.splashScale > 0) {
+      whaleSplash(_pose.x, _pose.z, _pose.splashScale);
     }
-    let y = swimY;
-    let pitch = 0;
-    if (d.leap >= 0) {
-      d.leap += delta;
-      const u = d.leap / LEAP_TIME;
-      if (u >= 1) {
-        d.leap = -1;
-        d.nextLeap = rand(LEAP_GAP_MIN, LEAP_GAP_MAX);
-        whaleSplash(d.holder.position.x, d.holder.position.z, 0.45);
-      } else {
-        // A parabola from swimming depth up through the surface and back,
-        // nose following the arc
-        const top = LEAP_HEIGHT + SWIM_DEPTH;
-        y = -SWIM_DEPTH + 4 * top * u * (1 - u);
-        const slope = (4 * top * (1 - 2 * u)) / (POD_SPEED * LEAP_TIME);
-        pitch = -Math.atan(slope * DOLPHIN_SCALE);
-      }
-    }
-    // Weave gently side to side as they swim
-    const weave = Math.sin(t * 0.7 + i * 1.3) * 2;
-    const along = s + d.along;
-    const across = d.across + weave;
-    d.holder.position.set(
-      start.x + dir.x * along - dir.z * across,
-      WATER_LEVEL + y * DOLPHIN_SCALE,
-      start.z + dir.z * along + dir.x * across
-    );
-    d.holder.rotation.x = pitch;
-    swimPose(d, delta, d.leap >= 0 ? 4 : 9);
+    applySpinePose(d, _pose.beat);
   }
   if (t >= POD_DURATION) {
     hidePod();

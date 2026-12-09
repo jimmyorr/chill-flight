@@ -22,6 +22,7 @@
  */
 
 import fs from 'fs';
+import path from 'path';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {generateChunkData, WIND_DIR_X, WIND_DIR_Z} from '../terrain-gen.js';
@@ -532,6 +533,7 @@ if (opts.jsonOut) {
     anomaliesByCode: Object.fromEntries(byCode),
     topAnomalies: allAnomalies.slice(0, 40),
   };
+  fs.mkdirSync(path.dirname(path.resolve(opts.jsonOut)), {recursive: true});
   fs.writeFileSync(opts.jsonOut, JSON.stringify(payload, null, 2));
   console.log(`\nWrote JSON audit report to ${opts.jsonOut}`);
 }

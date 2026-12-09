@@ -14,6 +14,13 @@ import {getElevation} from './terrain-geometry.js';
 import {planeGroup} from './airplane.js';
 import {whaleBlow, whaleSplash} from './particles.js';
 
+import {
+  WHALE_DURATION,
+  WHALE_SCALE,
+  WHALE_SPEED,
+  evaluateWhalePose,
+} from './wildlife-logic.js';
+
 // Seconds between sightings (a random wait in this range), and the first
 // wait after the game starts
 const WHALE_WAIT_MIN = 50;
@@ -30,15 +37,10 @@ const WHALE_SIDE = 350;
 const WHALE_MIN_DEPTH = 8;
 // Not in the frozen north's pack ice
 const WHALE_MAX_NORTH = -18000;
-// Swimming speed (units/s) and the length of one sighting (s)
-const WHALE_SPEED = 7;
-const WHALE_DURATION = 11;
-// The model is about 15 m long; drawn a little bigger so it reads from the air
-const WHALE_SCALE = 1.3;
 
 // A humpback about 15 m long: a long, low body (head toward +z), flippers
 // and a broad tail fluke
-function createWhaleGeometry() {
+export function createWhaleGeometry() {
   const parts = [];
   const body = new THREE.SphereGeometry(1, 10, 6);
   body.scale(4.5, 3.6, 15);
@@ -103,13 +105,14 @@ hooks.warmUps.push(async (at) => {
 let wait = WHALE_FIRST_WAIT;
 let age = -1;
 let blown = false;
+let flukeRose = false;
 let tailSplashed = false;
 const start = new THREE.Vector3();
 const dir = new THREE.Vector3();
 const lastPlane = new THREE.Vector3();
 let hasLast = false;
 const _fwd = new THREE.Vector3();
-const _tail = new THREE.Vector3();
+const _pose = {};
 
 function deepAt(x, z) {
   return getElevation(x, z) < WATER_LEVEL - WHALE_MIN_DEPTH;
@@ -132,6 +135,7 @@ export function spawnWhale(x, z, dx, dz) {
   whale.rotation.y = Math.atan2(dx, dz);
   age = 0;
   blown = false;
+  flukeRose = false;
   tailSplashed = false;
   whale.visible = true;
   return true;
@@ -165,9 +169,6 @@ export function whaleAge() {
   return age;
 }
 
-const smooth = (t) => t * t * (3 - 2 * t);
-const ramp = (t, a, b) => smooth(Math.max(0, Math.min(1, (t - a) / (b - a))));
-
 export function updateWhales(delta) {
   if (ChillFlightLogic.TRAFFIC_PARAM === false) {
     if (whale.visible) {
@@ -196,37 +197,24 @@ export function updateWhales(delta) {
   lastPlane.copy(p);
   age += delta;
   const t = age;
-  // Rises (0-2 s), rolls along the surface (2-5 s), arches into a dive
-  // lifting its tail (5-8.5 s), and sinks away (8.5-11 s)
-  const depth =
-    -14 + 11.5 * ramp(t, 0, 2) - 3.5 * ramp(t, 5, 8) - 22 * ramp(t, 8.5, 11);
-  // A gentle rise and fall while it rolls along the surface
-  const bob = Math.sin(Math.min(t, 5) * 1.6) * 0.4 * ramp(t, 2, 3);
-  const pitch = -0.12 * (1 - ramp(t, 0, 2)) + 1.0 * ramp(t, 5, 8.5);
-  const s = WHALE_SPEED * t;
-  whale.position.set(
-    start.x + dir.x * s,
-    WATER_LEVEL + depth + bob,
-    start.z + dir.z * s
-  );
-  whale.rotation.x = pitch;
+  evaluateWhalePose(t, start.x, start.z, dir.x, dir.z, WATER_LEVEL, _pose);
+  whale.position.set(_pose.x, _pose.y, _pose.z);
+  whale.rotation.y = _pose.yaw;
+  whale.rotation.x = _pose.pitch;
+
   if (!blown && t > 1.9) {
     blown = true;
-    whaleBlow(
-      whale.position.x + dir.x * 9 * WHALE_SCALE,
-      whale.position.z + dir.z * 9 * WHALE_SCALE
-    );
-    whaleSplash(whale.position.x, whale.position.z, 0.8);
+    whaleBlow(_pose.blowX, _pose.blowZ);
+    whaleSplash(_pose.x, _pose.z, 0.8);
   }
-  if (!tailSplashed && t > 9.4) {
+  if (t > 6.0 && _pose.flukeY > WATER_LEVEL + 1.5) {
+    flukeRose = true;
+  }
+  if (!tailSplashed && flukeRose && _pose.flukeY <= WATER_LEVEL + 0.5) {
     tailSplashed = true;
-    _tail
-      .set(0, 0, -20 * WHALE_SCALE)
-      .applyEuler(whale.rotation)
-      .add(whale.position);
-    whaleSplash(_tail.x, _tail.z, 1.1);
+    whaleSplash(_pose.flukeX, _pose.flukeZ, 1.1);
   }
-  if (t >= WHALE_DURATION) {
+  if (_pose.done) {
     age = -1;
     whale.visible = false;
     wait = WHALE_WAIT_MIN + Math.random() * (WHALE_WAIT_MAX - WHALE_WAIT_MIN);
