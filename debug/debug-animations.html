@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Debug | Animation lab</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <script type="module" src="/src/debug-animations.js"></script>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --border: rgba(148, 163, 184, 0.18);
+        --accent: #38bdf8;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --ok: #34d399;
+        --warn: #fbbf24;
+        --err: #f87171;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        font-family:
+          'Inter',
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        overflow: hidden;
+        display: flex;
+        height: 100vh;
+      }
+
+      body.hud-hidden #sidebar,
+      body.hud-hidden #telemetry,
+      body.hud-hidden #transport,
+      body.hud-hidden #controls-hint {
+        display: none;
+      }
+
+      #sidebar {
+        width: 308px;
+        height: 100vh;
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        z-index: 10;
+      }
+
+      .sidebar-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+      }
+
+      .sidebar-header h1 {
+        margin: 0;
+        font-size: 1rem;
+        letter-spacing: 0.4px;
+        color: var(--accent);
+      }
+
+      .header-links {
+        display: flex;
+        gap: 8px;
+        font-size: 0.78rem;
+      }
+
+      .header-links a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+
+      .header-links a:hover {
+        color: var(--text);
+      }
+
+      .section-title {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.9px;
+        color: var(--muted);
+        margin: 0 0 6px 0;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 6px;
+      }
+
+      .tab-btn {
+        flex: 1;
+        padding: 6px 8px;
+        font-size: 0.76rem;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: rgba(15, 23, 42, 0.55);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .tab-btn.active {
+        background: var(--accent);
+        color: #0b1220;
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      .tab-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .species-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+
+      .chip-btn {
+        padding: 7px 9px;
+        font-size: 0.78rem;
+        text-align: left;
+        background: rgba(15, 23, 42, 0.45);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        cursor: pointer;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .chip-btn:hover {
+        background: #334155;
+        border-color: var(--accent);
+      }
+
+      .chip-btn.active {
+        background: var(--accent);
+        color: #0b1220;
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .field label {
+        font-size: 0.75rem;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      select,
+      input[type='range'] {
+        width: 100%;
+      }
+
+      select {
+        background: #0f172a;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 7px 9px;
+        font-size: 0.82rem;
+      }
+
+      .action-row {
+        display: flex;
+        gap: 6px;
+      }
+
+      .action-btn {
+        flex: 1;
+        padding: 7px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #0f172a;
+        color: var(--text);
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+
+      .action-btn:hover {
+        border-color: var(--accent);
+        background: #334155;
+      }
+
+      .cam-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+
+      .overlay-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 0.8rem;
+      }
+
+      .overlay-list label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        color: var(--text);
+      }
+
+      #viewer {
+        flex: 1;
+        position: relative;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      #telemetry {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 280px;
+        background: rgba(15, 23, 42, 0.86);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 0.78rem;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .tel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 6px;
+      }
+
+      .tel-title {
+        font-weight: 600;
+        font-size: 0.86rem;
+      }
+
+      .state-pill {
+        background: rgba(56, 189, 248, 0.2);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        border-radius: 999px;
+        padding: 2px 8px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .tel-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 10px;
+      }
+
+      .tel-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .tel-k {
+        color: var(--muted);
+      }
+
+      .tel-v {
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+
+      .tel-v.ok {
+        color: var(--ok);
+      }
+
+      .tel-v.warn {
+        color: var(--warn);
+      }
+
+      .tel-v.err {
+        color: var(--err);
+      }
+
+      #anomaly-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        min-height: 18px;
+      }
+
+      .flag-chip {
+        font-size: 0.68rem;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(248, 113, 113, 0.22);
+        color: #fecaca;
+        border: 1px solid rgba(248, 113, 113, 0.5);
+      }
+
+      .flag-chip.ok {
+        background: rgba(52, 211, 153, 0.16);
+        color: #a7f3d0;
+        border-color: rgba(52, 211, 153, 0.4);
+      }
+
+      #controls-hint {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        background: rgba(15, 23, 42, 0.7);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 0.72rem;
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      #transport {
+        position: absolute;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.88);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.78rem;
+      }
+
+      .t-btn {
+        padding: 5px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #1e293b;
+        color: var(--text);
+        cursor: pointer;
+        font-size: 0.76rem;
+      }
+
+      .t-btn:hover {
+        border-color: var(--accent);
+      }
+
+      .t-btn.active {
+        background: var(--accent);
+        color: #0b1220;
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      #clock-readout {
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+        min-width: 112px;
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <h1>Animation lab</h1>
+        <div class="header-links">
+          <a href="debug.html">Debug</a>
+          <a href="debug-models.html">Models</a>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Actor category</div>
+        <div class="tabs" id="category-tabs"></div>
+      </div>
+
+      <div>
+        <div class="section-title">Bird species</div>
+        <div class="species-grid" id="species-list"></div>
+      </div>
+
+      <div class="field">
+        <label for="scenario-select">Behavior scenario</label>
+        <select id="scenario-select"></select>
+      </div>
+
+      <div class="field">
+        <label for="terrain-select">Terrain testbed</label>
+        <select id="terrain-select"></select>
+      </div>
+
+      <div class="field">
+        <label for="wind-slider">
+          <span>Wind strength</span>
+          <span id="wind-val">1.0x</span>
+        </label>
+        <input
+          id="wind-slider"
+          type="range"
+          min="0"
+          max="2"
+          step="0.1"
+          value="1"
+        />
+      </div>
+
+      <div class="action-row">
+        <button class="action-btn" id="btn-aircraft">Aircraft pass</button>
+        <button class="action-btn" id="btn-reset">Reset</button>
+      </div>
+
+      <div>
+        <div class="section-title">Camera tracking</div>
+        <div class="cam-grid" id="camera-buttons"></div>
+      </div>
+
+      <div>
+        <div class="section-title">Diagnostic overlays</div>
+        <div class="overlay-list">
+          <label
+            ><input type="checkbox" id="ov-vel" checked /> Velocity vector
+            (green)</label
+          >
+          <label
+            ><input type="checkbox" id="ov-axes" checked /> Nose & up axes (cyan
+            / blue)</label
+          >
+          <label
+            ><input type="checkbox" id="ov-wings" checked /> Wingspan & ground
+            probes</label
+          >
+          <label
+            ><input type="checkbox" id="ov-trail" checked /> Trajectory
+            ribbon</label
+          >
+          <label
+            ><input type="checkbox" id="ov-terrain" checked /> Terrain & water
+            mesh</label
+          >
+        </div>
+      </div>
+    </aside>
+
+    <main id="viewer">
+      <div id="controls-hint">
+        Drag to orbit | Scroll to zoom | Space: play/pause | , / . : step frame
+      </div>
+
+      <section id="telemetry">
+        <div class="tel-header">
+          <span class="tel-title" id="tel-species">Barn swallow</span>
+          <span class="state-pill" id="tel-state">dart</span>
+        </div>
+        <div class="tel-grid">
+          <div class="tel-row">
+            <span class="tel-k">Airspeed</span>
+            <span class="tel-v" id="tel-speed">0.0 u/s</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">Vert vy</span>
+            <span class="tel-v" id="tel-vy">0.0 u/s</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">Pitch / Bank</span>
+            <span class="tel-v" id="tel-att">0 / 0 deg</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">Pitch slip</span>
+            <span class="tel-v" id="tel-pslip">0.0 deg</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">Yaw slip</span>
+            <span class="tel-v" id="tel-yslip">0.0 deg</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">AGL</span>
+            <span class="tel-v" id="tel-agl">0.0 u</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">Tip clear</span>
+            <span class="tel-v" id="tel-tip">0.0 u</span>
+          </div>
+          <div class="tel-row">
+            <span class="tel-k">Flap / Fold</span>
+            <span class="tel-v" id="tel-wing">0 deg / 0.0</span>
+          </div>
+        </div>
+        <div class="tel-row">
+          <span class="tel-k">Active rig</span>
+          <span class="tel-v" id="tel-rig">flying</span>
+        </div>
+        <div id="anomaly-chips"></div>
+      </section>
+
+      <div id="transport">
+        <button class="t-btn" id="btn-play">Pause</button>
+        <button class="t-btn" id="btn-step-back">-1f</button>
+        <button class="t-btn" id="btn-step-fwd">+1f</button>
+        <button class="t-btn speed-btn" data-speed="0.1">0.1x</button>
+        <button class="t-btn speed-btn" data-speed="0.25">0.25x</button>
+        <button class="t-btn speed-btn" data-speed="0.5">0.5x</button>
+        <button class="t-btn speed-btn active" data-speed="1">1x</button>
+        <button class="t-btn speed-btn" data-speed="2">2x</button>
+        <span id="clock-readout">t=0.00s (f 0)</span>
+      </div>
+    </main>
+  </body>
+</html>
