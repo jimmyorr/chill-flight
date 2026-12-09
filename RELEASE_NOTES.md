@@ -1,5 +1,11 @@
 # Release notes
 
+## [1.3.4](https://v1-3-4.chill-flight.pages.dev)
+
+- **Liveries:** 8 two-tone paint schemes across every aircraft and the rally car, with split-color swatches in the pause menu.
+- **Wildlife:** Smoother bird cliff clearance, flight-path banking, and takeoff transitions, plus refined whale and dolphin motion.
+- **Water & performance:** Anti-aliased water reflections, calmer close-up mirror ripples, and lighter shadow and high-altitude rendering.
+
 ## [1.3.3](https://v1-3-3.chill-flight.pages.dev)
 
 - **Fight mode:** New aerial dogfight mode with machine guns, lock-on missiles, flares, and bot pilots, plus rebalanced Tag, Pursuit, and Race.
