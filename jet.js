@@ -9,6 +9,7 @@ import {
   createPoliceStrobeMaterials,
   mergeStaticMeshes,
 } from './biplane.js';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 
 export function createJetModel(opts = {}) {
@@ -22,28 +23,45 @@ export function createJetModel(opts = {}) {
       : typeof state.planeColor !== 'undefined'
         ? state.planeColor
         : 0x4794db;
+  const jetColors = ChillFlightLogic.getJetColors(planeColor);
 
-  // Materials: USAF F-16 two-tone tactical grey scheme (or black-and-white
-  // police interceptor in pursuit mode) + squadron livery accent
-  const upperGreyMat = createMaterial({
-    color: isPolice ? POLICE_DARK_COLOR : 0x76808e,
-    flatShading: true,
-    roughness: isPolice ? 0.38 : 0.45,
-    metalness: 0.14,
-  });
+  // Materials: two-tone airshow or tactical slate-grey F-16 scheme (or
+  // black-and-white police interceptor in pursuit mode) + squadron accent
+  const upperGreyMat = isPolice
+    ? createMaterial({
+        color: POLICE_DARK_COLOR,
+        flatShading: true,
+        roughness: 0.38,
+        metalness: 0.14,
+      })
+    : opts.jetUpperMat ||
+      createMaterial({
+        color: jetColors.upper,
+        flatShading: true,
+        roughness: 0.44,
+        metalness: 0.14,
+      });
 
-  const lowerGreyMat = createMaterial({
-    color: isPolice ? POLICE_WHITE_COLOR : 0xb2bcc8,
-    flatShading: true,
-    roughness: isPolice ? 0.4 : 0.46,
-    metalness: 0.12,
-  });
+  const lowerGreyMat = isPolice
+    ? createMaterial({
+        color: POLICE_WHITE_COLOR,
+        flatShading: true,
+        roughness: 0.4,
+        metalness: 0.12,
+      })
+    : opts.jetLowerMat ||
+      createMaterial({
+        color: jetColors.lower,
+        flatShading: true,
+        roughness: 0.45,
+        metalness: 0.12,
+      });
 
   const radomeMat = createMaterial({
-    color: isPolice ? POLICE_WHITE_COLOR : 0x959fa9,
+    color: isPolice ? POLICE_WHITE_COLOR : 0x2a303a,
     flatShading: true,
     roughness: 0.44,
-    metalness: 0.08,
+    metalness: 0.12,
   });
 
   const accentMat = isPolice
@@ -53,9 +71,10 @@ export function createJetModel(opts = {}) {
         roughness: 0.36,
         metalness: 0.1,
       })
-    : opts.planeMat ||
+    : opts.jetAccentMat ||
+      opts.planeMat ||
       createMaterial({
-        color: planeColor,
+        color: jetColors.accent,
         flatShading: true,
         roughness: 0.38,
         metalness: 0.1,
@@ -124,6 +143,15 @@ export function createJetModel(opts = {}) {
   radomeGeo.computeVertexNormals();
   radomeGeo.translate(0, 0.1, 0);
   noseGroup.add(new THREE.Mesh(radomeGeo, radomeMat));
+
+  // Flush squadron accent collar band behind the radome seam
+  if (!isPolice) {
+    const collarGeo = new THREE.CylinderGeometry(0.935, 0.96, 0.42, 12);
+    collarGeo.rotateX(Math.PI / 2);
+    collarGeo.scale(1.16, 0.88, 1.0);
+    collarGeo.translate(0, 0.12, -9.35);
+    noseGroup.add(new THREE.Mesh(collarGeo, accentMat));
+  }
 
   // Silver pitot probe at tip of radome
   const pitotGeo = new THREE.CylinderGeometry(0.016, 0.044, 1.4, 6);
@@ -363,7 +391,7 @@ export function createJetModel(opts = {}) {
 
   const helmetGeo = new THREE.SphereGeometry(0.25, 8, 6);
   helmetGeo.translate(0, 1.36, -5.38);
-  cockpitGroup.add(new THREE.Mesh(helmetGeo, lowerGreyMat));
+  cockpitGroup.add(new THREE.Mesh(helmetGeo, strutMat));
 
   const visorGeo = new THREE.SphereGeometry(
     0.255,
@@ -466,7 +494,7 @@ export function createJetModel(opts = {}) {
     const mBodyGeo = new THREE.CylinderGeometry(0.095, 0.095, 3.65, 8);
     mBodyGeo.rotateX(Math.PI / 2);
     mBodyGeo.translate(mX, railY, 4.0);
-    wGroup.add(new THREE.Mesh(mBodyGeo, lowerGreyMat));
+    wGroup.add(new THREE.Mesh(mBodyGeo, strutMat));
 
     const mNoseGeo = new THREE.ConeGeometry(0.095, 0.55, 8);
     mNoseGeo.rotateX(-Math.PI / 2);

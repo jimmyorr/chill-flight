@@ -72,9 +72,35 @@ export const planePinstripeMat = createMaterial({
   flatShading: true,
   roughness: 0.48,
 });
-export const planePaintMat = createMaterial({
-  color: ChillFlightLogic.getPlanePaintColor(state.planeColor),
+const initialJetColors = ChillFlightLogic.getJetColors(state.planeColor);
+export const planeJetUpperMat = createMaterial({
+  color: initialJetColors.upper,
   flatShading: true,
+  roughness: 0.44,
+  metalness: 0.14,
+});
+export const planeJetLowerMat = createMaterial({
+  color: initialJetColors.lower,
+  flatShading: true,
+  roughness: 0.45,
+  metalness: 0.12,
+});
+export const planeJetAccentMat = createMaterial({
+  color: initialJetColors.accent,
+  flatShading: true,
+  roughness: 0.38,
+  metalness: 0.1,
+});
+const initialCarColors = ChillFlightLogic.getCarColors(state.planeColor);
+export const planeCarBodyMat = createMaterial({
+  color: initialCarColors.body,
+  flatShading: true,
+  roughness: 0.55,
+});
+export const planeCarAccentMat = createMaterial({
+  color: initialCarColors.accent,
+  flatShading: true,
+  roughness: 0.52,
 });
 
 export function applyPlayerLivery(liveryColor) {
@@ -89,10 +115,16 @@ export function applyPlayerLivery(liveryColor) {
       ChillFlightLogic.getPlanePinstripeColor(liveryColor)
     );
   }
-  if (planePaintMat?.color) {
-    planePaintMat.color.setHex(
-      ChillFlightLogic.getPlanePaintColor(liveryColor)
-    );
+  const jetColors = ChillFlightLogic.getJetColors(liveryColor);
+  if (planeJetUpperMat?.color) planeJetUpperMat.color.setHex(jetColors.upper);
+  if (planeJetLowerMat?.color) planeJetLowerMat.color.setHex(jetColors.lower);
+  if (planeJetAccentMat?.color) {
+    planeJetAccentMat.color.setHex(jetColors.accent);
+  }
+  const carColors = ChillFlightLogic.getCarColors(liveryColor);
+  if (planeCarBodyMat?.color) planeCarBodyMat.color.setHex(carColors.body);
+  if (planeCarAccentMat?.color) {
+    planeCarAccentMat.color.setHex(carColors.accent);
   }
 }
 
@@ -944,13 +976,17 @@ export function setActivePlane(
     planeGroup.remove(prevModel);
   }
 
-  const usePaint = planeType === 'jet' || planeType === 'buggy';
   const buildOpts = {
     planeColor:
       typeof state.planeColor !== 'undefined' ? state.planeColor : 0xffffff,
-    planeMat: usePaint ? planePaintMat : planeMat,
+    planeMat: planeMat,
     planeWhiteMat: planeWhiteMat,
     planePinstripeMat: planePinstripeMat,
+    jetUpperMat: planeJetUpperMat,
+    jetLowerMat: planeJetLowerMat,
+    jetAccentMat: planeJetAccentMat,
+    carBodyMat: planeCarBodyMat,
+    carAccentMat: planeCarAccentMat,
     police: !!state.mpPolice,
   };
 

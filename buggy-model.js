@@ -18,6 +18,7 @@ import {
   createPoliceStrobeMaterials,
 } from './biplane.js';
 import {createMaterial} from './constants.js';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 
 // Matches POLYFORK_SCALE / ROAD_VEHICLE_SCALE so the player car is the exact
@@ -352,6 +353,8 @@ function getCarParts() {
 
   const paintPos = [];
   const paintNorm = [];
+  const accentPaintPos = [];
+  const accentPaintNorm = [];
   const headPos = [];
   const headNorm = [];
   const tailPos = [];
@@ -360,14 +363,32 @@ function getCarParts() {
   const trimNorm = [];
   const trimCol = [];
 
+  // Native hood slope plane in asset coords: z=0.62 (y=1.03) to z=1.89 (y=0.88)
+  const hoodPlaneY = (zOrig) => 0.88 + (0.15 * (1.89 - zOrig)) / 1.27;
+
   for (let i = 0; i < pos.length; i += 9) {
     const r = col[i];
     const g = col[i + 1];
     const b = col[i + 2];
     if (matchCol(r, g, b, bodyCol)) {
+      const ys = [pos[i + 1], pos[i + 4], pos[i + 7]];
+      const zs = [pos[i + 2], pos[i + 5], pos[i + 8]];
+      const xs = [pos[i], pos[i + 3], pos[i + 6]];
+      const minY = Math.min(...ys);
+      const minZ = Math.min(...zs);
+      const maxZ = Math.max(...zs);
+      const maxAbsX = Math.max(...xs.map(Math.abs));
+      const isRoofCap = minY >= 1.54;
+      const isHoodDome =
+        minZ >= 0.65 &&
+        maxZ <= 1.86 &&
+        maxAbsX <= 0.46 &&
+        Math.max(...ys.map((y, k) => y - hoodPlaneY(zs[k]))) > 0.005;
+      const dstPos = isRoofCap || isHoodDome ? accentPaintPos : paintPos;
+      const dstNorm = isRoofCap || isHoodDome ? accentPaintNorm : paintNorm;
       for (let k = 0; k < 9; k++) {
-        paintPos.push(pos[i + k]);
-        paintNorm.push(norm[i + k]);
+        dstPos.push(pos[i + k]);
+        dstNorm.push(norm[i + k]);
       }
     } else if (matchCol(r, g, b, headCol)) {
       for (let k = 0; k < 9; k++) {
@@ -481,8 +502,27 @@ function getCarParts() {
     return {arm, accentRing};
   };
 
+  // Two-tone rally livery accent shell: native roof cap + raised hood power-dome
+  // merged with tucked rear roof lip spoiler, side belt stripes, and continuous
+  // wrap-around rear tailgate band (single draw call).
+  const rallyTrimParts = [
+    makeSubGeometry(accentPaintPos, accentPaintNorm),
+    // Tucked flush 1980s hatch lip spoiler integrated onto trailing roof edge
+    box(4.24, 0.16, 0.56, 0, 5.56, 4.76, 0.18),
+    box(0.12, 0.24, 0.58, -2.08, 5.52, 4.74, 0.18),
+    box(0.12, 0.24, 0.58, 2.08, 5.52, 4.74, 0.18),
+    // Crisp side rally belt stripes just above the black door rubbing strip
+    box(0.06, 0.24, 5.95, -3.03, 2.34, 0.12),
+    box(0.06, 0.24, 5.95, 3.03, 2.34, 0.12),
+    // Continuous horizontal rear tailgate accent band + upper hatch sill strip
+    box(5.52, 0.26, 0.06, 0, 2.28, 6.81),
+    box(4.1, 0.14, 0.06, 0, 3.42, 6.72),
+  ];
+  const accentGeo = prepMerge(rallyTrimParts);
+
   cachedParts = {
     paintGeo: makeSubGeometry(paintPos, paintNorm),
+    accentGeo,
     trimGeo: makeSubGeometry(trimPos, trimNorm, trimCol),
     headLensGeo: makeSubGeometry(headPos, headNorm),
     tailLensGeo: makeSubGeometry(tailPos, tailNorm),
@@ -693,15 +733,32 @@ export function createBuggyModel(opts = {}) {
       : typeof state.planeColor !== 'undefined'
         ? state.planeColor
         : 0xb58941;
+  const carColors = ChillFlightLogic.getCarColors(planeColor);
 
+  const bodyPaintMat = isPolice
+    ? createMaterial({
+        color: POLICE_BLUE_COLOR,
+        flatShading: true,
+        roughness: 0.5,
+      })
+    : opts.carBodyMat ||
+      createMaterial({
+        color: carColors.body,
+        flatShading: true,
+        roughness: 0.55,
+      });
   const accentMat = isPolice
     ? createMaterial({
         color: POLICE_BLUE_COLOR,
         flatShading: true,
         roughness: 0.5,
       })
-    : opts.planeMat ||
-      createMaterial({color: planeColor, flatShading: true, roughness: 0.55});
+    : opts.carAccentMat ||
+      createMaterial({
+        color: carColors.accent,
+        flatShading: true,
+        roughness: 0.52,
+      });
   const trimMat = createMaterial({
     vertexColors: true,
     flatShading: true,
@@ -746,7 +803,8 @@ export function createBuggyModel(opts = {}) {
     body.add(new THREE.Mesh(parts.lampRedGeo.clone(), redMat));
     body.add(new THREE.Mesh(parts.lampBlueGeo.clone(), blueMat));
   } else {
-    body.add(new THREE.Mesh(parts.paintGeo.clone(), accentMat));
+    body.add(new THREE.Mesh(parts.paintGeo.clone(), bodyPaintMat));
+    body.add(new THREE.Mesh(parts.accentGeo.clone(), accentMat));
     body.add(new THREE.Mesh(parts.trimGeo.clone(), trimMat));
   }
   body.add(new THREE.Mesh(parts.headLensGeo.clone(), lensMat));

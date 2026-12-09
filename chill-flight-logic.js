@@ -880,6 +880,37 @@ export const ChillFlightLogic = {};
     return getLiveryByColor(color)?.pinstripe ?? fallback;
   }
 
+  const JET_SLATE_UPPER = 0x6f7c8a;
+  const JET_SLATE_LOWER = 0x9aa6b4;
+  const CAR_OFF_WHITE = 0xf5f2eb;
+
+  function getJetColors(color) {
+    const l = getLiveryByColor(color);
+    if (!l) {
+      return {
+        upper: JET_SLATE_UPPER,
+        lower: JET_SLATE_LOWER,
+        accent: color,
+      };
+    }
+    const useSlate = l.body === 0xffffff;
+    return {
+      upper: l.jetUpper ?? (useSlate ? JET_SLATE_UPPER : l.body),
+      lower: l.jetLower ?? (useSlate ? JET_SLATE_LOWER : l.body),
+      accent: l.jetAccent ?? l.accent,
+    };
+  }
+
+  function getCarColors(color) {
+    const l = getLiveryByColor(color);
+    if (!l) return {body: color, accent: CAR_OFF_WHITE};
+    const flipWhite = l.body === 0xffffff;
+    return {
+      body: l.carBody ?? (flipWhite ? l.accent : l.body),
+      accent: l.carAccent ?? (flipWhite ? CAR_OFF_WHITE : l.accent),
+    };
+  }
+
   function getPlanePaintColor(color, fallback = color) {
     return getLiveryByColor(color)?.paint ?? fallback;
   }
@@ -5355,6 +5386,8 @@ export const ChillFlightLogic = {};
   exports.getPlaneBodyColor = getPlaneBodyColor;
   exports.getPlanePinstripeColor = getPlanePinstripeColor;
   exports.getPlanePaintColor = getPlanePaintColor;
+  exports.getJetColors = getJetColors;
+  exports.getCarColors = getCarColors;
   exports.getPlaneColor = getPlaneColor;
   exports.computeTimeOfDay = computeTimeOfDay;
   exports.secondsInCycleForTimeOfDay = secondsInCycleForTimeOfDay;

@@ -29,6 +29,8 @@ function materialsFor(livery) {
     const entry =
       ChillFlightLogic.PLANE_LIVERIES[livery] ||
       ChillFlightLogic.PLANE_LIVERIES[0];
+    const jetColors = ChillFlightLogic.getJetColors(entry.paint);
+    const carColors = ChillFlightLogic.getCarColors(entry.paint);
     liveryMats.set(livery, {
       planeMat: createMaterial({color: entry.accent, flatShading: true}),
       planeWhiteMat: createMaterial({color: entry.body, flatShading: true}),
@@ -37,7 +39,34 @@ function materialsFor(livery) {
         flatShading: true,
         roughness: 0.48,
       }),
-      planePaintMat: createMaterial({color: entry.paint, flatShading: true}),
+      jetUpperMat: createMaterial({
+        color: jetColors.upper,
+        flatShading: true,
+        roughness: 0.44,
+        metalness: 0.14,
+      }),
+      jetLowerMat: createMaterial({
+        color: jetColors.lower,
+        flatShading: true,
+        roughness: 0.45,
+        metalness: 0.12,
+      }),
+      jetAccentMat: createMaterial({
+        color: jetColors.accent,
+        flatShading: true,
+        roughness: 0.38,
+        metalness: 0.1,
+      }),
+      carBodyMat: createMaterial({
+        color: carColors.body,
+        flatShading: true,
+        roughness: 0.55,
+      }),
+      carAccentMat: createMaterial({
+        color: carColors.accent,
+        flatShading: true,
+        roughness: 0.52,
+      }),
     });
   }
   return liveryMats.get(livery);
@@ -48,16 +77,9 @@ function materialsFor(livery) {
 // is true, casting shadows
 export function buildPlaneModel(type, livery, {police = false} = {}) {
   const mats = police ? null : materialsFor(livery);
-  const usePaint = type === 'jet' || type === 'buggy';
   const model = PLANE_BUILDERS[type]({
     planeColor: ChillFlightLogic.PLANE_COLORS[livery],
-    ...(mats
-      ? {
-          planeMat: usePaint ? mats.planePaintMat : mats.planeMat,
-          planeWhiteMat: mats.planeWhiteMat,
-          planePinstripeMat: mats.planePinstripeMat,
-        }
-      : {}),
+    ...(mats || {}),
     police,
   });
   model.traverse((child) => {
@@ -78,7 +100,11 @@ export function isLiveryMaterial(material) {
       m.planeMat === material ||
       m.planeWhiteMat === material ||
       m.planePinstripeMat === material ||
-      m.planePaintMat === material
+      m.jetUpperMat === material ||
+      m.jetLowerMat === material ||
+      m.jetAccentMat === material ||
+      m.carBodyMat === material ||
+      m.carAccentMat === material
     ) {
       return true;
     }
