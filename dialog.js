@@ -79,7 +79,7 @@ function showLine() {
   // Room for the answer buttons only on a question's last line
   dialog.classList.toggle(
     'will-ask',
-    Boolean(onAnswer) && lineIndex === lines.length - 1,
+    Boolean(onAnswer) && lineIndex === lines.length - 1
   );
   const line = lines[lineIndex];
   const started = performance.now();
