@@ -1,7 +1,7 @@
 // --- THE CHRISTMAS VILLAGE: LAYOUT ---
 // Where everything in the Christmas village stands (specs/christmas-village.md),
 // in the village's own frame: units, +z away from the airport, the entrance
-// and its sign at -z facing Pinewood Field. chill-flight-logic.js picks the
+// and its sign at -z facing Spruce Field. chill-flight-logic.js picks the
 // site (xmasVillageSite) and flattens the ground; terrain-gen.js clears it and
 // draws these (models in xmas-models.js). Pure data, no three.js: the terrain
 // workers use it too.

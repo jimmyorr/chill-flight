@@ -83,7 +83,7 @@ export const PEOPLE = [
         id: 'roasted-bags',
         kind: 'one way',
         to: [
-          'Pinewood Field',
+          'Spruce Field',
           'Lagoon Field',
           'Mesa Field',
           'Frost Field',
@@ -282,7 +282,7 @@ export const PEOPLE = [
         id: 'moonwater',
         kind: 'one way',
         to: [
-          'Pinewood Field',
+          'Spruce Field',
           'Lagoon Field',
           'Mesa Field',
           'Frost Field',
@@ -358,10 +358,10 @@ export const PEOPLE = [
   },
   {
     name: 'Esther',
-    airport: 'Pinewood Field',
+    airport: 'Spruce Field',
     partner: 'Doug',
     intro: [
-      "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.",
+      "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.",
     ],
     hello: [
       ['Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!'],
@@ -490,7 +490,7 @@ export const PEOPLE = [
         to: [
           'Meadow Field',
           'Mesa Field',
-          'Pinewood Field',
+          'Spruce Field',
           'Dune Field',
           'Sagebrush Field',
           'Frost Field',
@@ -609,7 +609,7 @@ export const PEOPLE = [
         kind: 'one way',
         to: [
           'Meadow Field',
-          'Pinewood Field',
+          'Spruce Field',
           'Dune Field',
           'Frost Field',
           'Sagebrush Field',
@@ -744,7 +744,7 @@ export const PEOPLE = [
         kind: 'one way',
         to: [
           'Frost Field',
-          'Pinewood Field',
+          'Spruce Field',
           'Meadow Field',
           'Mesa Field',
           'Dune Field',

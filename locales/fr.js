@@ -275,7 +275,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     'Tu as sauvé la matinée ! Je vais donner le nom de ton atterrissage à cette torréfaction.',
   'Roasted coffee': 'Café torréfié',
-  'Pinewood Field': 'Pinède-Haute',
+  'Spruce Field': 'Val-Épicéa',
   'Frost Field': 'Givre-Blanc',
   'Coral Field': 'Corail-Bleu',
   'Basalt Field': 'Champ-de-Basalte',
@@ -381,8 +381,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Encore une âme heureuse. Merci pour le trajet !',
   Esther: 'Esther',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    "Salut, moi c'est Esther ! Bienvenue à Pinède-Haute. J'étudie les protéines, et je fais des cookies quand les expériences traînent.",
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    "Salut, moi c'est Esther ! Bienvenue à Val-Épicéa. J'étudie les protéines, et je fais des cookies quand les expériences traînent.",
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hé, toi ! Prends un cookie, validé par les pairs pour un moelleux maximal !',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -662,12 +662,12 @@ export default {
   'Christmas village': 'Village de Noël',
   'East portal': 'Portail est',
   'West portal': 'Portail ouest',
-  Crossroads: 'Croisée',
-  Millbrook: 'Ruisseau-du-Moulin',
-  Oakridge: 'Crête-aux-Chênes',
-  Clearwater: 'Eau-Claire',
-  Westgate: 'Porte-Ouest',
-  Redstone: 'Pierre-Rouge',
+  Midway: 'Mi-Chemin',
+  Spindle: 'Fuseau',
+  Cadence: 'Cadence',
+  Terrace: 'Terrasse',
+  Haven: 'Havre',
+  Quarry: 'Carrière',
   'If something comes up, just clear the waypoint on the map.':
     'Si un imprévu arrive, efface simplement le point de passage sur la carte.',
   'ACHIEVEMENT UNLOCKED': 'SUCCÈS DÉBLOQUÉ',

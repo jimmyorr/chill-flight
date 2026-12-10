@@ -135,7 +135,7 @@ const TEST_PEOPLE = [
       {
         id: 'drop',
         kind: 'one way',
-        to: ['Pinewood Field'],
+        to: ['Spruce Field'],
         cargo: 'Pie',
         offer: ['Take this pie to {to}?'],
         thanks: ['They loved it.'],
@@ -236,7 +236,7 @@ check(
   const bo = {...newProgress(), done: {Ann: 1}};
   const offered = land(bo, 'Meadow Field', () => 0, TEST_PEOPLE);
   const taken = accept(bo, offered.offer, () => 0, TEST_PEOPLE).progress;
-  const thanked = land(taken, 'Pinewood Field', () => 0, TEST_PEOPLE);
+  const thanked = land(taken, 'Spruce Field', () => 0, TEST_PEOPLE);
   const fetchOffer = land(newProgress(), 'Meadow Field', () => 0, TEST_PEOPLE);
   check(
     "a job's outfit is worn for it",
@@ -549,6 +549,16 @@ check(
 check(
   'a saved job comes back',
   validProgress(onJob, TEST_PEOPLE)?.job !== null
+);
+check(
+  'a saved job targeting legacy Pinewood Field migrates to Spruce Field',
+  validProgress(
+    {
+      ...newProgress(),
+      job: {person: 'Bo', id: 'drop', to: 'Pinewood Field', step: 'out'},
+    },
+    TEST_PEOPLE
+  )?.job?.to === 'Spruce Field'
 );
 check(
   "a saved job that's gone from people.js is dropped",

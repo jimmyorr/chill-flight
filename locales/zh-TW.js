@@ -259,7 +259,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     '你拯救了這個早晨！這批豆子我就用你的降落來命名。',
   'Roasted coffee': '烘焙咖啡',
-  'Pinewood Field': '松林機場',
+  'Spruce Field': '雲杉機場',
   'Frost Field': '寒霜機場',
   'Coral Field': '珊瑚機場',
   'Basalt Field': '玄武岩機場',
@@ -360,8 +360,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     '又一個快樂的靈魂。謝謝你幫忙，朋友！',
   Esther: '埃絲特',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    '嗨，我是埃絲特！歡迎來到松林機場。我研究蛋白質，實驗拖得久的時候就烤餅乾。',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    '嗨，我是埃絲特！歡迎來到雲杉機場。我研究蛋白質，實驗拖得久的時候就烤餅乾。',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     '嘿，你！拿塊餅乾吧，經同行評審，嚼勁最佳！',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -617,12 +617,12 @@ export default {
   'Christmas village': '聖誕村',
   'East portal': '東傳送門',
   'West portal': '西傳送門',
-  Crossroads: '十字鎮',
-  Millbrook: '磨溪鎮',
-  Oakridge: '橡嶺鎮',
-  Clearwater: '清水鎮',
-  Westgate: '西門鎮',
-  Redstone: '紅石鎮',
+  Midway: '中途鎮',
+  Spindle: '紡錘鎮',
+  Cadence: '節拍鎮',
+  Terrace: '露台鎮',
+  Haven: '港灣鎮',
+  Quarry: '採石鎮',
   'If something comes up, just clear the waypoint on the map.':
     '如果有事，在地圖上清除航點就行。',
   'ACHIEVEMENT UNLOCKED': '成就解鎖',

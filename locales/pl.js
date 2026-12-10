@@ -272,7 +272,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     'Uratowałeś poranek! Nazwę to palenie na cześć twojego lądowania.',
   'Roasted coffee': 'Palona kawa',
-  'Pinewood Field': 'Sosnowe Pole',
+  'Spruce Field': 'Świerkowe Pole',
   'Frost Field': 'Mroźne Pole',
   'Coral Field': 'Koralowe Pole',
   'Basalt Field': 'Bazaltowe Pole',
@@ -380,8 +380,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Kolejna szczęśliwa dusza. Dzięki za podwózkę, przyjacielu!',
   Esther: 'Esther',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    'Cześć, jestem Esther! Witaj na Sosnowym Polu. Badam białka i piekę ciasteczka, gdy eksperymenty się przeciągają.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    'Cześć, jestem Esther! Witaj na Świerkowym Polu. Badam białka i piekę ciasteczka, gdy eksperymenty się przeciągają.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hej, ty! Weź ciasteczko - zrecenzowane naukowo pod kątem idealnej miękkości!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -660,12 +660,12 @@ export default {
   'Christmas village': 'Wioska świąteczna',
   'East portal': 'Portal wschodni',
   'West portal': 'Portal zachodni',
-  Crossroads: 'Rozdroże',
-  Millbrook: 'Młyński Potok',
-  Oakridge: 'Dębowy Grzbiet',
-  Clearwater: 'Czysta Woda',
-  Westgate: 'Zachodnia Brama',
-  Redstone: 'Czerwony Kamień',
+  Midway: 'Półdroże',
+  Spindle: 'Wrzeciono',
+  Cadence: 'Kadencja',
+  Terrace: 'Taras',
+  Haven: 'Przystań',
+  Quarry: 'Kamieniołom',
   'If something comes up, just clear the waypoint on the map.':
     'Jeśli coś ci wypadnie, po prostu usuń punkt trasy na mapie.',
   'ACHIEVEMENT UNLOCKED': 'ODBLOKOWANO OSIĄGNIĘCIE',

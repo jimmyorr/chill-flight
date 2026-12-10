@@ -76,17 +76,17 @@ import {
   buildTentGeos,
 } from '../building-models.js';
 import {
-  CLEARWATER_COLORWAYS,
-  MILLBROOK_COLORWAYS,
-  OAKRIDGE_COLORWAYS,
-  REDSTONE_COLORWAYS,
-  WESTGATE_COLORWAYS,
-  clearwaterPlazaGroup,
+  CADENCE_COLORWAYS,
+  QUARRY_COLORWAYS,
+  HAVEN_COLORWAYS,
+  SPINDLE_COLORWAYS,
+  TERRACE_COLORWAYS,
+  cadencePlazaGroup,
   conservatoryGlassMat,
-  millbrookPlazaGroup,
-  oakridgePlazaGroup,
-  redstonePlazaGroup,
-  westgatePlazaGroup,
+  quarryPlazaGroup,
+  havenPlazaGroup,
+  spindlePlazaGroup,
+  terracePlazaGroup,
 } from '../town-models.js';
 import {createTwinModel, setGearExtension} from '../twin.js';
 import {createBuggyModel, setBuggyHoverFold} from '../buggy-model.js';
@@ -474,11 +474,11 @@ function viewModel(type, e, colorSeed = 0) {
     'dragon_skeleton',
     'portal',
     'ferris_wheel',
-    'millbrook_plaza',
-    'oakridge_plaza',
-    'clearwater_plaza',
-    'westgate_plaza',
-    'redstone_plaza',
+    'spindle_plaza',
+    'cadence_plaza',
+    'terrace_plaza',
+    'haven_plaza',
+    'quarry_plaza',
     'dinosaur_skull',
     'birch',
     'broadleaf_oak',
@@ -1639,40 +1639,38 @@ function viewModel(type, e, colorSeed = 0) {
         previewGroup.add(ferrisWheelGroup(colorway));
         break;
       }
-      case 'millbrook_plaza': {
+      case 'spindle_plaza': {
         const colorway =
-          MILLBROOK_COLORWAYS[colorSeed % MILLBROOK_COLORWAYS.length];
+          SPINDLE_COLORWAYS[colorSeed % SPINDLE_COLORWAYS.length];
         ferrisGlowMat.emissiveIntensity = 0.85;
-        previewGroup.add(millbrookPlazaGroup(colorway));
+        previewGroup.add(spindlePlazaGroup(colorway));
         break;
       }
-      case 'oakridge_plaza': {
+      case 'cadence_plaza': {
         const colorway =
-          OAKRIDGE_COLORWAYS[colorSeed % OAKRIDGE_COLORWAYS.length];
+          CADENCE_COLORWAYS[colorSeed % CADENCE_COLORWAYS.length];
         ferrisGlowMat.emissiveIntensity = 0.85;
-        previewGroup.add(oakridgePlazaGroup(colorway));
+        previewGroup.add(cadencePlazaGroup(colorway));
         break;
       }
-      case 'clearwater_plaza': {
+      case 'terrace_plaza': {
         const colorway =
-          CLEARWATER_COLORWAYS[colorSeed % CLEARWATER_COLORWAYS.length];
+          TERRACE_COLORWAYS[colorSeed % TERRACE_COLORWAYS.length];
         ferrisGlowMat.emissiveIntensity = 0.85;
         conservatoryGlassMat.emissiveIntensity = 0.55;
-        previewGroup.add(clearwaterPlazaGroup(colorway));
+        previewGroup.add(terracePlazaGroup(colorway));
         break;
       }
-      case 'westgate_plaza': {
-        const colorway =
-          WESTGATE_COLORWAYS[colorSeed % WESTGATE_COLORWAYS.length];
+      case 'haven_plaza': {
+        const colorway = HAVEN_COLORWAYS[colorSeed % HAVEN_COLORWAYS.length];
         ferrisGlowMat.emissiveIntensity = 0.85;
-        previewGroup.add(westgatePlazaGroup(colorway));
+        previewGroup.add(havenPlazaGroup(colorway));
         break;
       }
-      case 'redstone_plaza': {
-        const colorway =
-          REDSTONE_COLORWAYS[colorSeed % REDSTONE_COLORWAYS.length];
+      case 'quarry_plaza': {
+        const colorway = QUARRY_COLORWAYS[colorSeed % QUARRY_COLORWAYS.length];
         ferrisGlowMat.emissiveIntensity = 0.85;
-        previewGroup.add(redstonePlazaGroup(colorway));
+        previewGroup.add(quarryPlazaGroup(colorway));
         break;
       }
       case 'pier':

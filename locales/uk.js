@@ -274,7 +274,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     'Ти рятуєш ранок! Назву це обсмаження на честь твоєї посадки.',
   'Roasted coffee': 'Обсмажена кава',
-  'Pinewood Field': 'Соснове Поле',
+  'Spruce Field': 'Смерекове Поле',
   'Frost Field': 'Морозне Поле',
   'Coral Field': 'Коралове Поле',
   'Basalt Field': 'Базальтове Поле',
@@ -382,8 +382,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Ще одна щаслива душа. Дякую за допомогу, друже!',
   Esther: 'Естер',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    'Привіт, я Естер! Ласкаво просимо на Соснове Поле. Я досліджую білки й печу печиво, коли експерименти затягуються.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    'Привіт, я Естер! Ласкаво просимо на Смерекове Поле. Я досліджую білки й печу печиво, коли експерименти затягуються.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Агов! Пригощайся печивом: пройшло наукове рецензування на максимальну ніжність!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -660,12 +660,12 @@ export default {
   'Christmas village': 'Різдвяне селище',
   'East portal': 'Східний портал',
   'West portal': 'Західний портал',
-  Crossroads: 'Перехрестя',
-  Millbrook: 'Млинів Потік',
-  Oakridge: 'Дубовий Гребінь',
-  Clearwater: 'Чиста Вода',
-  Westgate: 'Західна Брама',
-  Redstone: 'Червоний Камінь',
+  Midway: 'Півдороги',
+  Spindle: 'Веретено',
+  Cadence: 'Каденція',
+  Terrace: 'Тераса',
+  Haven: 'Пристань',
+  Quarry: 'Кар’єр',
   'If something comes up, just clear the waypoint on the map.':
     'Якщо зміняться плани, просто прибери точку маршруту на карті.',
   'ACHIEVEMENT UNLOCKED': 'ДОСЯГНЕННЯ ВІДКРИТО',

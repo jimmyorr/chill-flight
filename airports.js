@@ -94,7 +94,7 @@ const TOWER_COLORS = {
   'Mesa Field': 'desert-tan',
   'Dune Field': 'desert-tan',
   'Sagebrush Field': 'desert-tan',
-  'Pinewood Field': 'winter-ash',
+  'Spruce Field': 'winter-ash',
   'Frost Field': 'winter-ash',
 };
 

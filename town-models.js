@@ -1,6 +1,6 @@
 // --- TOWN PLAZA MODELS ---
 // Civic plazas and signature Polyfork centerpieces for the five market towns
-// west of Crossroads (Millbrook, Oakridge, Clearwater, Westgate, Redstone),
+// west of Midway (Spindle, Cadence, Terrace, Haven, Quarry),
 // each set on a stepped stone or timber town square with perimeter dusk
 // bollards and two-band LOD support (pyramids.js, debug-models.js).
 import * as THREE from 'three';
@@ -17,38 +17,38 @@ import * as mineHeadframe from './third-party/polyfork/mine-headframe-735cf4.mjs
 
 const TAU = Math.PI * 2;
 
-export const MILLBROOK_COLORWAYS = [
+export const SPINDLE_COLORWAYS = [
   'mint-oxide',
   'barn-red',
   'seafoam-slate',
   'cream-brass',
 ];
-export const OAKRIDGE_COLORWAYS = [
+export const CADENCE_COLORWAYS = [
   'sandstone-slate',
   'as-founded',
   'zinc-timber',
   'weathered-grey',
 ];
-export const CLEARWATER_COLORWAYS = [
+export const TERRACE_COLORWAYS = [
   'seafoam-brass',
   'mint-iron',
   'cream-copper',
   'barn-red',
 ];
-export const WESTGATE_COLORWAYS = [
+export const HAVEN_COLORWAYS = [
   'cream-mint',
   'seafoam-copper',
   'verdigris',
   'barn-red',
 ];
-export const REDSTONE_COLORWAYS = [
+export const QUARRY_COLORWAYS = [
   'pine-and-rust',
   'new-strike',
   'silvered-old-workings',
   'tarred-timber',
 ];
 
-// Translucent glazing for Clearwater's botanical glasshouse: cool solar blue
+// Translucent glazing for Terrace's botanical glasshouse: cool solar blue
 // in daylight so interior foliage shows through, warming to amber lamplight at
 // dusk (updated alongside ferrisGlowMat in game-loop.js).
 export const conservatoryGlassMat = createMaterial({
@@ -333,16 +333,16 @@ function appendCivicPlazaBase(
   }
 }
 
-// --- 1. MILLBROOK: GIANT FOLK-ART WIND-SPINNER PLAZA ---
+// --- 1. SPINDLE: GIANT FOLK-ART WIND-SPINNER PLAZA ---
 // ~88 units tall (almost 2x the 45-unit farm stone windmill), turned into the
 // breeze on a stepped octagonal millstone plinth with a 38-unit 10-petal
 // painted rotor and dusk hub/petal lantern bulbs.
 const SPINNER_SCALE = 11.2;
 const SPINNER_DIAL_HEX = new THREE.Color('#ffe6b0').getHexString();
-const _millbrookGeos = new Map();
+const _spindleGeos = new Map();
 
-function buildMillbrookGeos(colorway = 'mint-oxide') {
-  if (_millbrookGeos.has(colorway)) return _millbrookGeos.get(colorway);
+function buildSpindleGeos(colorway = 'mint-oxide') {
+  if (_spindleGeos.has(colorway)) return _spindleGeos.get(colorway);
   const asset = windSpinner.createAsset({
     colorway,
     wear: 'kept',
@@ -475,17 +475,17 @@ function buildMillbrookGeos(colorway = 'mint-oxide') {
     rotorBody: extractAssetGeo(rotorObj, SPINNER_SCALE),
     rotorGlow: buildBufferGeo(rotorGlowPos, rotorGlowCol),
   };
-  _millbrookGeos.set(colorway, out);
+  _spindleGeos.set(colorway, out);
   return out;
 }
 
-export function millbrookPlazaGroup(
+export function spindlePlazaGroup(
   colorway = 'mint-oxide',
   {detail = true} = {}
 ) {
-  const geos = buildMillbrookGeos(colorway);
+  const geos = buildSpindleGeos(colorway);
   const group = new THREE.Group();
-  group.name = 'millbrook-plaza';
+  group.name = 'spindle-plaza';
   group.add(buildingMesh(geos.plazaBase));
   group.add(new THREE.Mesh(geos.plazaGlow, ferrisGlowMat));
 
@@ -523,12 +523,12 @@ export function millbrookPlazaGroup(
   return group;
 }
 
-// --- 2. OAKRIDGE: LIVE CIVIC CLOCK TOWER & PROMENADE BANDSTAND ---
+// --- 2. CADENCE: LIVE CIVIC CLOCK TOWER & PROMENADE BANDSTAND ---
 const CLOCK_SCALE = 5.3;
 const BANDSTAND_SCALE = 4.0;
 const CLOCK_DIAL_HEX = new THREE.Color('#fff3d1').getHexString();
 const BANDSTAND_LIT_HEX = new THREE.Color('#ffd484').getHexString();
-const _oakridgeGeos = new Map();
+const _cadenceGeos = new Map();
 
 const CLOCK_FACES = [
   {side: 'front', axis: 'z', sign: -1},
@@ -537,8 +537,8 @@ const CLOCK_FACES = [
   {side: 'left', axis: 'x', sign: 1},
 ];
 
-function buildOakridgeGeos(colorway = 'sandstone-slate') {
-  if (_oakridgeGeos.has(colorway)) return _oakridgeGeos.get(colorway);
+function buildCadenceGeos(colorway = 'sandstone-slate') {
+  if (_cadenceGeos.has(colorway)) return _cadenceGeos.get(colorway);
   const tower = clockTower.createAsset({
     colorway,
     storeys: 4,
@@ -626,17 +626,17 @@ function buildOakridgeGeos(colorway = 'sandstone-slate') {
       keepHex: (hex) => hex === BANDSTAND_LIT_HEX,
     }),
   };
-  _oakridgeGeos.set(colorway, out);
+  _cadenceGeos.set(colorway, out);
   return out;
 }
 
-export function oakridgePlazaGroup(
+export function cadencePlazaGroup(
   colorway = 'sandstone-slate',
   {detail = true} = {}
 ) {
-  const geos = buildOakridgeGeos(colorway);
+  const geos = buildCadenceGeos(colorway);
   const group = new THREE.Group();
-  group.name = 'oakridge-plaza';
+  group.name = 'cadence-plaza';
   group.add(buildingMesh(geos.plazaBase));
   group.add(new THREE.Mesh(geos.plazaGlow, ferrisGlowMat));
 
@@ -687,14 +687,14 @@ export function oakridgePlazaGroup(
   return group;
 }
 
-// --- 3. CLEARWATER: THREE-TIER FOUNTAIN & GLASS CONSERVATORY ---
+// --- 3. TERRACE: THREE-TIER FOUNTAIN & GLASS CONSERVATORY ---
 const FOUNTAIN_SCALE = 8.6;
 const CONSERVATORY_SCALE = 8.4;
 const CONSERVATORY_LAMP_HEX = new THREE.Color('#ffb85c').getHexString();
-const _clearwaterGeos = new Map();
+const _terraceGeos = new Map();
 
-function buildClearwaterGeos(colorway = 'seafoam-brass') {
-  if (_clearwaterGeos.has(colorway)) return _clearwaterGeos.get(colorway);
+function buildTerraceGeos(colorway = 'seafoam-brass') {
+  if (_terraceGeos.has(colorway)) return _terraceGeos.get(colorway);
   const ftnColorway =
     colorway === 'barn-red' ? 'bronze-sapphire' : 'lobby-gold';
   const ftn = tieredFountain.createAsset({
@@ -814,17 +814,17 @@ function buildClearwaterGeos(colorway = 'seafoam-brass') {
       keepHex: (_hex, o) => isGlazing(o),
     }),
   };
-  _clearwaterGeos.set(colorway, out);
+  _terraceGeos.set(colorway, out);
   return out;
 }
 
-export function clearwaterPlazaGroup(
+export function terracePlazaGroup(
   colorway = 'seafoam-brass',
   {detail = true} = {}
 ) {
-  const geos = buildClearwaterGeos(colorway);
+  const geos = buildTerraceGeos(colorway);
   const group = new THREE.Group();
-  group.name = 'clearwater-plaza';
+  group.name = 'terrace-plaza';
   group.add(buildingMesh(geos.plazaBase));
   group.add(new THREE.Mesh(geos.plazaGlow, ferrisGlowMat));
 
@@ -882,7 +882,7 @@ export function clearwaterPlazaGroup(
   return group;
 }
 
-// --- 4. WESTGATE: COPPER MOORING DOME & WIND-TETHERED AIRSHIP ---
+// --- 4. HAVEN: COPPER MOORING DOME & WIND-TETHERED AIRSHIP ---
 const DOME_SCALE = 5.5;
 const AIRSHIP_SCALE = 10.2;
 // Cut loose from its mast: top speed downwind and climb (units/s), and how
@@ -898,7 +898,7 @@ const AIRSHIP_GLOW_HEXES = new Set([
   new THREE.Color('#ffb454').getHexString(),
   new THREE.Color('#7fe0c8').getHexString(),
 ]);
-const _westgateGeos = new Map();
+const _havenGeos = new Map();
 
 function buildUnitCableGeo(radius, colorHex) {
   const pos = [];
@@ -917,8 +917,8 @@ function buildUnitCableGeo(radius, colorHex) {
   return buildBufferGeo(pos, col);
 }
 
-function buildWestgateGeos(colorway = 'cream-mint') {
-  if (_westgateGeos.has(colorway)) return _westgateGeos.get(colorway);
+function buildHavenGeos(colorway = 'cream-mint') {
+  if (_havenGeos.has(colorway)) return _havenGeos.get(colorway);
   const domeColorway =
     colorway === 'seafoam-copper'
       ? 'seafoam-verdigris'
@@ -1053,17 +1053,14 @@ function buildWestgateGeos(colorway = 'cream-mint') {
     }),
     cableGeo: buildUnitCableGeo(0.2, '#5a4b3a'),
   };
-  _westgateGeos.set(colorway, out);
+  _havenGeos.set(colorway, out);
   return out;
 }
 
-export function westgatePlazaGroup(
-  colorway = 'cream-mint',
-  {detail = true} = {}
-) {
-  const geos = buildWestgateGeos(colorway);
+export function havenPlazaGroup(colorway = 'cream-mint', {detail = true} = {}) {
+  const geos = buildHavenGeos(colorway);
   const group = new THREE.Group();
-  group.name = 'westgate-plaza';
+  group.name = 'haven-plaza';
   group.add(buildingMesh(geos.plazaBase));
   group.add(new THREE.Mesh(geos.plazaGlow, ferrisGlowMat));
 
@@ -1191,15 +1188,15 @@ export function westgatePlazaGroup(
   return group;
 }
 
-// --- 5. REDSTONE: SOLO THREE-LIFT TIMBER MINE HEADFRAME ---
+// --- 5. QUARRY: SOLO THREE-LIFT TIMBER MINE HEADFRAME ---
 // ~88 units tall, centered cleanly on a red-ochre shaft-collar square with a
 // narrow-gauge tramway spur, spinning hooded sheave wheel, and hoist bucket.
 const HEADFRAME_SCALE = 7.4;
 const HEADFRAME_LAMP_HEX = new THREE.Color('#ffca68').getHexString();
-const _redstoneGeos = new Map();
+const _quarryGeos = new Map();
 
-function buildRedstoneGeos(colorway = 'pine-and-rust') {
-  if (_redstoneGeos.has(colorway)) return _redstoneGeos.get(colorway);
+function buildQuarryGeos(colorway = 'pine-and-rust') {
+  if (_quarryGeos.has(colorway)) return _quarryGeos.get(colorway);
   const hf = mineHeadframe.createAsset({
     colorway,
     lifts: 3,
@@ -1287,17 +1284,17 @@ function buildRedstoneGeos(colorway = 'pine-and-rust') {
     bucketGeo: extractAssetGeo(bucket, HEADFRAME_SCALE),
     ropeGeo: buildBufferGeo(ropePos, ropeCol),
   };
-  _redstoneGeos.set(colorway, out);
+  _quarryGeos.set(colorway, out);
   return out;
 }
 
-export function redstonePlazaGroup(
+export function quarryPlazaGroup(
   colorway = 'pine-and-rust',
   {detail = true} = {}
 ) {
-  const geos = buildRedstoneGeos(colorway);
+  const geos = buildQuarryGeos(colorway);
   const group = new THREE.Group();
-  group.name = 'redstone-plaza';
+  group.name = 'quarry-plaza';
   group.add(buildingMesh(geos.plazaBase));
   group.add(new THREE.Mesh(geos.plazaGlow, ferrisGlowMat));
 
@@ -1344,16 +1341,16 @@ export function redstonePlazaGroup(
 
 export function createTownPlazaGroup(kind, opts = {}) {
   switch (kind) {
-    case 'millbrook':
-      return millbrookPlazaGroup(opts.colorway, opts);
-    case 'oakridge':
-      return oakridgePlazaGroup(opts.colorway, opts);
-    case 'clearwater':
-      return clearwaterPlazaGroup(opts.colorway, opts);
-    case 'westgate':
-      return westgatePlazaGroup(opts.colorway, opts);
-    case 'redstone':
-      return redstonePlazaGroup(opts.colorway, opts);
+    case 'spindle':
+      return spindlePlazaGroup(opts.colorway, opts);
+    case 'cadence':
+      return cadencePlazaGroup(opts.colorway, opts);
+    case 'terrace':
+      return terracePlazaGroup(opts.colorway, opts);
+    case 'haven':
+      return havenPlazaGroup(opts.colorway, opts);
+    case 'quarry':
+      return quarryPlazaGroup(opts.colorway, opts);
     default:
       return null;
   }

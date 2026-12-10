@@ -276,7 +276,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     'Kamu menyelamatkan pagi ini! Aku akan menamai sangraian ini dari pendaratanmu.',
   'Roasted coffee': 'Kopi sangrai',
-  'Pinewood Field': 'Lapangan Hutan Pinus',
+  'Spruce Field': 'Lapangan Cemara',
   'Frost Field': 'Lapangan Embun Beku',
   'Coral Field': 'Lapangan Karang',
   'Basalt Field': 'Lapangan Basal',
@@ -383,8 +383,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Satu lagi jiwa yang bahagia. Terima kasih tumpangannya, kawan!',
   Esther: 'Esther',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    'Hai, aku Esther! Selamat datang di Lapangan Hutan Pinus. Aku meneliti protein, dan aku memanggang kue kering kalau eksperimennya berlangsung lama.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    'Hai, aku Esther! Selamat datang di Lapangan Cemara. Aku meneliti protein, dan aku memanggang kue kering kalau eksperimennya berlangsung lama.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hai, kamu! Ambil kue keringnya - sudah ditinjau sejawat untuk kelembutan maksimal!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -663,12 +663,12 @@ export default {
   'Christmas village': 'Desa Natal',
   'East portal': 'Portal timur',
   'West portal': 'Portal barat',
-  Crossroads: 'Persimpangan',
-  Millbrook: 'Kali Penggilingan',
-  Oakridge: 'Punggung Ek',
-  Clearwater: 'Air Jernih',
-  Westgate: 'Gerbang Barat',
-  Redstone: 'Batu Merah',
+  Midway: 'Tengah Jalan',
+  Spindle: 'Kumparan',
+  Cadence: 'Irama',
+  Terrace: 'Teras',
+  Haven: 'Singgahan',
+  Quarry: 'Tambang Batu',
   'If something comes up, just clear the waypoint on the map.':
     'Jika ada urusan lain, cukup hapus titik arah di peta.',
   'ACHIEVEMENT UNLOCKED': 'PENCAPAIAN TERBUKA',

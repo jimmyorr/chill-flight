@@ -276,7 +276,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     '¡Has salvado la mañana! Le voy a poner tu aterrizaje de nombre a este tueste.',
   'Roasted coffee': 'Café tostado',
-  'Pinewood Field': 'Campo Pinar',
+  'Spruce Field': 'Campo Abeto',
   'Frost Field': 'Campo Escarcha',
   'Coral Field': 'Campo Coral',
   'Basalt Field': 'Campo Basalto',
@@ -383,8 +383,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Otra alma feliz. ¡Gracias por el viaje!',
   Esther: 'Esther',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    '¡Hola, soy Esther! Bienvenido a Campo Pinar. Estudio proteínas y horneo galletas cuando los experimentos se alargan.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    '¡Hola, soy Esther! Bienvenido a Campo Abeto. Estudio proteínas y horneo galletas cuando los experimentos se alargan.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     '¡Hola! Toma una galleta: revisada por pares para ser lo más masticable posible.',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -660,12 +660,12 @@ export default {
   'Christmas village': 'Pueblo navideño',
   'East portal': 'Portal este',
   'West portal': 'Portal oeste',
-  Crossroads: 'Cruces',
-  Millbrook: 'Arroyo del Molino',
-  Oakridge: 'Loma del Roble',
-  Clearwater: 'Aguas Claras',
-  Westgate: 'Puerta Oeste',
-  Redstone: 'Piedra Roja',
+  Midway: 'Medio Camino',
+  Spindle: 'Huso',
+  Cadence: 'Cadencia',
+  Terrace: 'Terraza',
+  Haven: 'Refugio',
+  Quarry: 'Cantera',
   'If something comes up, just clear the waypoint on the map.':
     'Si te surge algo, borra el punto de ruta en el mapa y listo.',
   'ACHIEVEMENT UNLOCKED': 'LOGRO DESBLOQUEADO',

@@ -274,7 +274,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     'Sabahı kurtardın! Bu kavurmaya senin inişinin adını veriyorum.',
   'Roasted coffee': 'Kavrulmuş kahve',
-  'Pinewood Field': 'Çamlık Meydanı',
+  'Spruce Field': 'Ladin Meydanı',
   'Frost Field': 'Kırağı Meydanı',
   'Coral Field': 'Mercan Meydanı',
   'Basalt Field': 'Bazalt Meydanı',
@@ -380,8 +380,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Bir mutlu ruh daha. Taşıdığın için teşekkürler dostum!',
   Esther: 'Esther',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    'Merhaba, ben Esther! Çamlık Meydanı’na hoş geldin. Proteinleri inceliyorum ve deneyler uzadığında kurabiye pişiriyorum.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    'Merhaba, ben Esther! Ladin Meydanı’na hoş geldin. Proteinleri inceliyorum ve deneyler uzadığında kurabiye pişiriyorum.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hey, sen! Bir kurabiye al - maksimum yumuşaklık için hakem onaylı!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -662,12 +662,12 @@ export default {
   'Christmas village': 'Noel köyü',
   'East portal': 'Doğu geçidi',
   'West portal': 'Batı geçidi',
-  Crossroads: 'Dörtyol',
-  Millbrook: 'Değirmendere',
-  Oakridge: 'Meşesırtı',
-  Clearwater: 'Durusu',
-  Westgate: 'Batıkapı',
-  Redstone: 'Kızıltaş',
+  Midway: 'Yolortası',
+  Spindle: 'Çıkrık',
+  Cadence: 'Ahenk',
+  Terrace: 'Teras',
+  Haven: 'Liman',
+  Quarry: 'Taşocağı',
   'If something comes up, just clear the waypoint on the map.':
     'Bir işin çıkarsa haritadaki rota noktasını kaldırman yeterli.',
   'ACHIEVEMENT UNLOCKED': 'BAŞARIM AÇILDI',

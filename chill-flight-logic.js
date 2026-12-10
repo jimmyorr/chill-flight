@@ -1238,7 +1238,7 @@ export const ChillFlightLogic = {};
       crossCountry: true,
     },
     {name: 'Mesa Field', x: -4800, z: 16200, angle: Math.PI / 4, access: -1},
-    {name: 'Pinewood Field', x: -4000, z: -17200, angle: 0, access: -1},
+    {name: 'Spruce Field', x: -4000, z: -17200, angle: 0, access: -1},
     {name: 'Lagoon Field', x: 5000, z: 4800, angle: (3 * Math.PI) / 4},
     {name: 'Dune Field', x: 10000, z: 25000, angle: Math.PI / 2},
     {
@@ -3203,7 +3203,7 @@ export const ChillFlightLogic = {};
 
   // --- THE DRAGON SKELETON ---
   // The bleached bones of a giant dragon curled in a wind-scoured hollow in
-  // the northern tundra between Pinewood Field and Frost Field. Where
+  // the northern tundra between Spruce Field and Frost Field. Where
   // depends on the world: the first spot in DRAGON_SITES (nearest
   // DRAGON_HEART first) that sits on dry, level tundra clear of the
   // highways and airfields.
@@ -3312,13 +3312,13 @@ export const ChillFlightLogic = {};
 
   // --- THE CHRISTMAS VILLAGE ---
   // In the Christmas season (exports.XMAS, seasonOf), a little village stands
-  // in the snow beside Pinewood Field (specs/christmas-village.md; layout in
+  // in the snow beside Spruce Field (specs/christmas-village.md; layout in
   // xmas-village-logic.js, drawn by terrain-gen.js). Its ground is eased flat
   // out to XMAS_BED, blending back into the land by XMAS_BED_EDGE. The spot
   // is the first in XMAS_SITES (nearest the runway first, on the side away
   // from the tower and its road) that's dry, clear of the highways and level
   // enough; the village's entrance faces the airport.
-  const XMAS_AIRPORT = 'Pinewood Field';
+  const XMAS_AIRPORT = 'Spruce Field';
   const XMAS_BED = 170;
   const XMAS_BED_EDGE = 300;
   const XMAS_PROBES = [[0, 0]];
@@ -5310,7 +5310,7 @@ export const ChillFlightLogic = {};
       }
     }
 
-    // The Christmas village's level ground beside Pinewood Field, in the season
+    // The Christmas village's level ground beside Spruce Field, in the season
     if (xmasAt(origX, origZ, simplex, constants, _lerp)) {
       n = _lerp(n, _xmas.base, _xmas.bed);
     }
@@ -5320,7 +5320,7 @@ export const ChillFlightLogic = {};
       n = _lerp(n, _portal.base, _portal.bed);
     }
 
-    // The market towns' level civic plazas and Crossroads fairground green
+    // The market towns' level civic plazas and Midway fairground green
     if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       n = applyTownPlazaBed(n, origX, origZ, simplex, constants, _lerp);
     }
@@ -7283,12 +7283,12 @@ export const ChillFlightLogic = {};
   // the western alien land or out in open lakes where houses cannot stand are
   // left out so the map and terrain-gen.js agree on which towns exist.
   const TOWN_NAMES = [
-    'Crossroads',
-    'Millbrook',
-    'Oakridge',
-    'Clearwater',
-    'Westgate',
-    'Redstone',
+    'Midway',
+    'Spindle',
+    'Cadence',
+    'Terrace',
+    'Haven',
+    'Quarry',
   ];
   const TOWN_RADIUS = 650;
   const TOWN_RADIUS_MIN = 380;
@@ -7395,12 +7395,12 @@ export const ChillFlightLogic = {};
   }
 
   // Shared civic plaza / town green placement across the six market towns:
-  // - 0 Crossroads: fairground green & Ferris wheel
-  // - 1 Millbrook: giant 10-blade folk-art wind-spinner & pinwheel plaza
-  // - 2 Oakridge: live 4-faced civic clock tower & promenade bandstand green
-  // - 3 Clearwater: three-tier turquoise fountain & 3-storey glass conservatory
-  // - 4 Westgate: copper mooring dome & wind-tethered patchwork airship
-  // - 5 Redstone: 3-lift braced timber mine headframe & shaft collar square
+  // - 0 Midway: fairground green & Ferris wheel
+  // - 1 Spindle: giant 10-blade folk-art wind-spinner & pinwheel plaza
+  // - 2 Cadence: live 4-faced civic clock tower & promenade bandstand green
+  // - 3 Terrace: three-tier turquoise fountain & 3-storey glass conservatory
+  // - 4 Haven: copper mooring dome & wind-tethered patchwork airship
+  // - 5 Quarry: 3-lift braced timber mine headframe & shaft collar square
   const FERRIS_BED = 84;
   const FERRIS_BED_EDGE = 135;
   const FERRIS_CLEAR_RADIUS = 58;
@@ -7417,7 +7417,7 @@ export const ChillFlightLogic = {};
       elevWeight: 0.22,
     },
     {
-      kind: 'millbrook',
+      kind: 'spindle',
       bed: 78,
       bedEdge: 126,
       probeRadius: 48,
@@ -7428,7 +7428,7 @@ export const ChillFlightLogic = {};
       elevWeight: 0.06,
     },
     {
-      kind: 'oakridge',
+      kind: 'cadence',
       bed: 82,
       bedEdge: 130,
       probeRadius: 50,
@@ -7439,7 +7439,7 @@ export const ChillFlightLogic = {};
       elevWeight: 0.05,
     },
     {
-      kind: 'clearwater',
+      kind: 'terrace',
       bed: 80,
       bedEdge: 128,
       probeRadius: 50,
@@ -7450,7 +7450,7 @@ export const ChillFlightLogic = {};
       elevWeight: 0.06,
     },
     {
-      kind: 'westgate',
+      kind: 'haven',
       bed: 80,
       bedEdge: 128,
       probeRadius: 48,
@@ -7461,7 +7461,7 @@ export const ChillFlightLogic = {};
       elevWeight: 0.05,
     },
     {
-      kind: 'redstone',
+      kind: 'quarry',
       bed: 78,
       bedEdge: 126,
       probeRadius: 48,

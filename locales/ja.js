@@ -270,7 +270,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     '朝を救ってくれたね！この焙煎、きみの着陸にちなんで名前をつけるよ。',
   'Roasted coffee': '焙煎コーヒー',
-  'Pinewood Field': 'パインウッド飛行場',
+  'Spruce Field': 'スプルース飛行場',
   'Frost Field': 'フロスト飛行場',
   'Coral Field': 'コーラル飛行場',
   'Basalt Field': 'バサルト飛行場',
@@ -375,8 +375,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'またひとつ幸せな魂が。運んでくれてありがとう！',
   Esther: 'エスター',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    'こんにちは、エスターよ！パインウッド飛行場へようこそ。タンパク質の研究をしてて、実験が長引くとクッキーを焼くの。',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    'こんにちは、エスターよ！スプルース飛行場へようこそ。タンパク質の研究をしてて、実験が長引くとクッキーを焼くの。',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'やあ！クッキーをどうぞ。もちもち度は査読済みよ！',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -648,12 +648,12 @@ export default {
   'Christmas village': 'クリスマス村',
   'East portal': '東のポータル',
   'West portal': '西のポータル',
-  Crossroads: 'クロスローズ',
-  Millbrook: 'ミルブルック',
-  Oakridge: 'オークリッジ',
-  Clearwater: 'クリアウォーター',
-  Westgate: 'ウエストゲート',
-  Redstone: 'レッドストーン',
+  Midway: 'ミッドウェイ',
+  Spindle: 'スピンドル',
+  Cadence: 'ケイデンス',
+  Terrace: 'テラス',
+  Haven: 'ヘイブン',
+  Quarry: 'クォーリー',
   'If something comes up, just clear the waypoint on the map.':
     '何か用事ができたら、マップでウェイポイントを消せば大丈夫。',
   'ACHIEVEMENT UNLOCKED': '実績解除',

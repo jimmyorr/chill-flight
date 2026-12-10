@@ -138,7 +138,7 @@ export function nightClockState(worldClockNow) {
 // Builds the deterministic roster of ~8 iconic firework venues across the map:
 // the 3 populated heartland/west highway-crossing market towns (`n = 0..2`),
 // Montauk Lighthouse harbor, Lagoon Bay, Great Falls plunge tarn, Christmas
-// Village / Pinewood valley in the north, and Mesa overlook in the south.
+// Village / Spruce valley in the north, and Mesa overlook in the south.
 export function buildFireworkVenues(seed, helpers = {}) {
   const waterLevel = helpers.waterLevel ?? 40;
   const getElev = helpers.getElev || (() => waterLevel + 12);
@@ -156,7 +156,7 @@ export function buildFireworkVenues(seed, helpers = {}) {
   };
 
   // 1-3. Heartland & western highway-crossing market towns (`n = 0, 1, 2`)
-  const townNames = ['Crossroads', 'Millbrook', 'Oakridge'];
+  const townNames = ['Midway', 'Spindle', 'Cadence'];
   for (let n = 0; n <= 2; n++) {
     const c = helpers.highwayCrossing
       ? helpers.highwayCrossing(n)
@@ -178,7 +178,7 @@ export function buildFireworkVenues(seed, helpers = {}) {
   const fallsZ = (helpers.fallsLipZ ?? -2750) + 380;
   pushVenue('falls', 'Great Falls tarn', fallsX, fallsZ, 'harbor');
 
-  // 7. Northern settlement: Christmas Village in season, or Pinewood valley
+  // 7. Northern settlement: Christmas Village in season, or Spruce valley
   if (helpers.xmasSite) {
     pushVenue(
       'north',
@@ -188,7 +188,7 @@ export function buildFireworkVenues(seed, helpers = {}) {
       'town'
     );
   } else {
-    pushVenue('north', 'Pinewood valley', -3250, -17200, 'town');
+    pushVenue('north', 'Spruce valley', -3250, -17200, 'town');
   }
 
   // 8. Southern red-rock desert: Mesa overlook (broadside clear of Mesa runway)

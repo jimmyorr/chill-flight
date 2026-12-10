@@ -628,7 +628,7 @@ function buildPropActor(propKey) {
           yawDeg: 0,
           bankDeg: 0,
           metricA:
-            propKey === 'oakridge'
+            propKey === 'cadence'
               ? `tod ${(dayProgress * 24).toFixed(1)}h`
               : `wind ${wind.toFixed(1)}x`,
           metricB:
@@ -1462,7 +1462,7 @@ function syncSidebarUI() {
       appState.wildlifeKey === 'dolphin_pod' ? 'Trigger leap' : 'Jump to arch';
   } else {
     btnAction.textContent =
-      appState.propKey === 'westgate' ? 'Cut airship loose' : 'Gust wind';
+      appState.propKey === 'haven' ? 'Cut airship loose' : 'Gust wind';
   }
 
   windSlider.value = String(appState.windStrength);
@@ -1594,7 +1594,7 @@ function triggerPrimaryAction() {
       stepSimulation(FIXED_DT);
       updateCamera(true);
     }
-  } else if (appState.propKey === 'westgate') {
+  } else if (appState.propKey === 'haven') {
     propAdriftAt = propAdriftAt === null ? simElapsed : null;
   } else {
     appState.windStrength = appState.windStrength > 1.5 ? 0.6 : 1.9;

@@ -1988,7 +1988,7 @@ console.log(
     });
     if (checkedPoints === 0) {
       console.error(
-        `FAIL: expected town street points within grass radius at Westgate (hdg=${hdg})`
+        `FAIL: expected town street points within grass radius at Haven (hdg=${hdg})`
       );
       process.exit(1);
     }

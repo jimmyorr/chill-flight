@@ -12,7 +12,7 @@ const pyramids = ChillFlightLogic.pyramidSite(simplex, {WATER_LEVEL: 40});
 const dragon = ChillFlightLogic.dragonSite(simplex, {WATER_LEVEL: 40});
 const portals = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL: 40});
 const towns = ChillFlightLogic.townSites(simplex, {WATER_LEVEL: 40});
-// The Christmas village beside Pinewood Field, only in the season
+// The Christmas village beside Spruce Field, only in the season
 const xmasVillage = ChillFlightLogic.XMAS
   ? ChillFlightLogic.xmasVillageSite(simplex, {WATER_LEVEL: 40})
   : null;

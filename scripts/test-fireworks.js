@@ -185,7 +185,7 @@ function check(name, cond, detail = '') {
   const site = {
     id: 'town_0',
     idHash: 0x11223344,
-    name: 'Crossroads town',
+    name: 'Midway town',
     x: -3201,
     y: 55,
     z: 2071,

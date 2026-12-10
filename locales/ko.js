@@ -266,7 +266,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     '네가 아침을 구했어! 이번 로스팅은 네 착륙 이름을 붙일게.',
   'Roasted coffee': '원두 커피',
-  'Pinewood Field': '파인우드 비행장',
+  'Spruce Field': '스프루스 비행장',
   'Frost Field': '프로스트 비행장',
   'Coral Field': '코럴 비행장',
   'Basalt Field': '바솔트 비행장',
@@ -369,8 +369,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     '또 하나의 행복한 영혼. 태워줘서 고마워, 친구!',
   Esther: '에스더',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    '안녕, 난 에스더야! 파인우드 비행장에 온 걸 환영해. 단백질을 연구하고, 실험이 길어지면 쿠키를 구워.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    '안녕, 난 에스더야! 스프루스 비행장에 온 걸 환영해. 단백질을 연구하고, 실험이 길어지면 쿠키를 구워.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     '안녕! 쿠키 하나 가져가. 쫀득함 최대로 동료 검토 마쳤어!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -637,12 +637,12 @@ export default {
   'Christmas village': '크리스마스 마을',
   'East portal': '동쪽 포털',
   'West portal': '서쪽 포털',
-  Crossroads: '크로스로드',
-  Millbrook: '밀브룩',
-  Oakridge: '오크리지',
-  Clearwater: '클리어워터',
-  Westgate: '웨스트게이트',
-  Redstone: '레드스톤',
+  Midway: '미드웨이',
+  Spindle: '스핀들',
+  Cadence: '케이던스',
+  Terrace: '테라스',
+  Haven: '헤이븐',
+  Quarry: '쿼리',
   'If something comes up, just clear the waypoint on the map.':
     '무슨 일이 생기면 지도에서 웨이포인트를 지우면 돼.',
   'ACHIEVEMENT UNLOCKED': '업적 달성',

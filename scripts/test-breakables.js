@@ -434,7 +434,7 @@ check(
   speedKept('house', false) > 0.5 && BREAK.KEEP.house.buggy > 0.3
 );
 
-// --- Crossroads Ferris wheel narrowphase hit ---
+// --- Midway Ferris wheel narrowphase hit ---
 {
   const ferris = {x: 1000, z: -500, base: 150, yaw: Math.PI / 3};
   const c = Math.cos(ferris.yaw);

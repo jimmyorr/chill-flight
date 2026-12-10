@@ -478,22 +478,22 @@ check(
   );
 }
 
-// Crossroads market towns (#195) and their civic plazas: named from east to
+// Market towns (#195) and their civic plazas: named from east to
 // west, kept out of alien lands and open lakes, with every active town's plaza
-// (Crossroads' Ferris wheel, Millbrook's folk-art wind-spinner, Oakridge's
-// clock tower and bandstand, Clearwater's fountain and conservatory, Westgate's
-// moored airship, and Redstone's mine headframe) level, facing the crossing,
+// (Midway's Ferris wheel, Spindle's folk-art wind-spinner, Cadence's
+// clock tower and bandstand, Terrace's fountain and conservatory, Haven's
+// moored airship, and Quarry's mine headframe) level, facing the crossing,
 // and clear of highways and slip roads
 {
   const {simplex} = await import('../noise.js');
   const constants = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
-  const crossroadsPin = LANDMARKS.find((l) => l.name === 'Crossroads');
+  const midwayPin = LANDMARKS.find((l) => l.name === 'Midway');
   check(
-    'Crossroads is on the map with the town pin color and symbol',
-    Boolean(crossroadsPin) &&
-      crossroadsPin.color === TOWN_COLOR &&
-      crossroadsPin.symbol === '⌂' &&
-      BUGGY_VIEW.Crossroads === 480
+    'Midway is on the map with the town pin color and symbol',
+    Boolean(midwayPin) &&
+      midwayPin.color === TOWN_COLOR &&
+      midwayPin.symbol === '⌂' &&
+      BUGGY_VIEW.Midway === 480
   );
 
   const townProblems = [];
@@ -506,8 +506,8 @@ check(
     const towns = ChillFlightLogic.townSites(simplex, constants);
     const plazas = ChillFlightLogic.townPlazaSites(simplex, constants);
     const first = ChillFlightLogic.townAt(0, simplex, constants);
-    if (!first || first.name !== 'Crossroads' || towns[0] !== first) {
-      townProblems.push(`${seed}: missing Crossroads at n=0`);
+    if (!first || first.name !== 'Midway' || towns[0] !== first) {
+      townProblems.push(`${seed}: missing Midway at n=0`);
       continue;
     }
     if (plazas.length !== towns.length) {
@@ -571,7 +571,7 @@ check(
     const distFromCenter = Math.hypot(ferris.x - first.x, ferris.z - first.z);
     if (distFromCenter < 200 || distFromCenter > first.radius) {
       ferrisProblems.push(
-        `${seed}: dist ${distFromCenter.toFixed(0)} outside Crossroads`
+        `${seed}: dist ${distFromCenter.toFixed(0)} outside Midway`
       );
     }
     const hCenter = ChillFlightLogic.getElevation(
@@ -592,26 +592,26 @@ check(
     ) {
       ferrisProblems.push(`${seed}: too close to highway or slip road`);
     }
-    // Front boarding steps (+z -> sin(yaw), cos(yaw)) face toward Crossroads
+    // Front boarding steps (+z -> sin(yaw), cos(yaw)) face toward Midway
     const toTownX = first.x - ferris.x;
     const toTownZ = first.z - ferris.z;
     const dot =
       (Math.sin(ferris.yaw) * toTownX + Math.cos(ferris.yaw) * toTownZ) /
       Math.hypot(toTownX, toTownZ);
     if (!near(dot, 1, 1e-6)) {
-      ferrisProblems.push(`${seed}: front steps not facing Crossroads`);
+      ferrisProblems.push(`${seed}: front steps not facing Midway`);
     }
   }
   ChillFlightLogic.WORLD_SEED = 20260101;
   simplex.seed(20260101);
   ChillFlightLogic.setRoadNoise(simplex);
   check(
-    'crossroads towns sit at dry, non-alien highway crossings across seeds',
+    'market towns sit at dry, non-alien highway crossings across seeds',
     townProblems.length === 0,
     townProblems.join('; ')
   );
   check(
-    'Crossroads Ferris wheel sits on a level town green clear of highways and slip roads',
+    'Midway Ferris wheel sits on a level town green clear of highways and slip roads',
     ferrisProblems.length === 0,
     ferrisProblems.join('; ')
   );

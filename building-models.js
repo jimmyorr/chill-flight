@@ -231,7 +231,7 @@ export function portalGroup(colorway = 'black-basalt') {
   return group;
 }
 
-// The Crossroads fairground Ferris wheel: Polyfork's Ferris Wheel scaled to
+// The Midway fairground Ferris wheel: Polyfork's Ferris Wheel scaled to
 // ~95 units tall so its spoked rings and pastel gondolas crown the easternmost
 // market town's skyline, with counter-rotating level gondolas and warm/cool
 // carnival rim bulbs that come on with the streetlights at dusk.

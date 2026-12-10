@@ -383,6 +383,9 @@ export function validProgress(saved, people = PEOPLE, sights = null) {
   }
   let job = saved.job || null;
   if (job) {
+    if (job.to === 'Pinewood Field') {
+      job = {...job, to: 'Spruce Field'};
+    }
     const spec = jobOf(personNamed(job.person, people), job.id);
     const retrieval = spec?.kind === 'retrieval';
     const ok =

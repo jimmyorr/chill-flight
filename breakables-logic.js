@@ -273,7 +273,7 @@ export function sweptWallHit(a, b, r, m, halfWidth = 1.0, height = 2.95) {
 }
 
 // Squared distance in local Ferris wheel space (lx, ly, lz) to the solid parts
-// of the Crossroads Ferris wheel (wheel disc + gondolas, tapered steel A-frame
+// of the Midway Ferris wheel (wheel disc + gondolas, tapered steel A-frame
 // legs, and wooden boarding platform + steps, excluding the ground-level pad)
 export function ferrisPointDistSq(lx, ly, lz) {
   // 1. Spoked wheel disc and 12 hanging gondolas in the local XY plane

@@ -1220,12 +1220,12 @@ export const EVOLUTION_SHOTS = [
     ],
   },
   {
-    // Christmas village beside Pinewood Field: X = -4750, Z = -17950 (3.59 North, 0.95 West)
+    // Christmas village beside Spruce Field: X = -4750, Z = -17950 (3.59 North, 0.95 West)
     id: '34-v1210-xmas-village',
     act: 4,
     source: {type: 'current'},
     badgeTop: 'V1.2.10 · NOV 14, 2026',
-    badgeSub: 'Christmas village beside Pinewood Field & 31 Purrple Cat albums',
+    badgeSub: 'Christmas village beside Spruce Field & 31 Purrple Cat albums',
     seconds: 5.4,
     showUi: true,
     hasFarReady: true,

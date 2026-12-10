@@ -276,7 +276,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     'Du hast den Morgen gerettet! Ich benenne diese Röstung nach deiner Landung.',
   'Roasted coffee': 'Gerösteter Kaffee',
-  'Pinewood Field': 'Kiefernfeld',
+  'Spruce Field': 'Fichtenfeld',
   'Frost Field': 'Frostfeld',
   'Coral Field': 'Korallenfeld',
   'Basalt Field': 'Basaltfeld',
@@ -383,8 +383,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     'Noch eine glückliche Seele. Danke fürs Mitnehmen!',
   Esther: 'Esther',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    'Hi, ich bin Esther! Willkommen im Kiefernfeld. Ich erforsche Proteine und backe Kekse, wenn die Experimente länger dauern.',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    'Hi, ich bin Esther! Willkommen im Fichtenfeld. Ich erforsche Proteine und backe Kekse, wenn die Experimente länger dauern.',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     'Hey, du! Nimm dir einen Keks, begutachtet für maximale Weichheit!',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -663,12 +663,12 @@ export default {
   'Christmas village': 'Weihnachtsdorf',
   'East portal': 'Ostportal',
   'West portal': 'Westportal',
-  Crossroads: 'Kreuzung',
-  Millbrook: 'Mühlbach',
-  Oakridge: 'Eichenkamm',
-  Clearwater: 'Klarwasser',
-  Westgate: 'Westtor',
-  Redstone: 'Rotstein',
+  Midway: 'Mittelweg',
+  Spindle: 'Spindel',
+  Cadence: 'Kadenz',
+  Terrace: 'Terrasse',
+  Haven: 'Hafen',
+  Quarry: 'Steinbruch',
   'If something comes up, just clear the waypoint on the map.':
     'Wenn etwas dazwischenkommt, lösch einfach den Wegpunkt auf der Karte.',
   'ACHIEVEMENT UNLOCKED': 'ERFOLG FREIGESCHALTET',

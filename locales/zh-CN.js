@@ -262,7 +262,7 @@ export default {
   "You saved the morning! I'm naming this roast after your landing.":
     '你拯救了这个早晨！这批豆子我就用你的降落来命名。',
   'Roasted coffee': '烘焙咖啡',
-  'Pinewood Field': '松林机场',
+  'Spruce Field': '云杉机场',
   'Frost Field': '寒霜机场',
   'Coral Field': '珊瑚机场',
   'Basalt Field': '玄武岩机场',
@@ -363,8 +363,8 @@ export default {
   'Another happy soul. Thanks for the lift, friend!':
     '又一个快乐的灵魂。谢谢你帮忙，朋友！',
   Esther: '埃丝特',
-  "Hi, I'm Esther! Welcome to Pinewood Field. I study proteins, and I bake cookies when the experiments run long.":
-    '嗨，我是埃丝特！欢迎来到松林机场。我研究蛋白质，实验拖得久的时候就烤饼干。',
+  "Hi, I'm Esther! Welcome to Spruce Field. I study proteins, and I bake cookies when the experiments run long.":
+    '嗨，我是埃丝特！欢迎来到云杉机场。我研究蛋白质，实验拖得久的时候就烤饼干。',
   'Hey, you! Grab a cookie - peer-reviewed for maximum chewiness!':
     '嘿，你！拿块饼干吧，经同行评审，嚼劲最佳！',
   'Oh hi! I was just harmonizing with the hum of the centrifuge.':
@@ -620,12 +620,12 @@ export default {
   'Christmas village': '圣诞村',
   'East portal': '东传送门',
   'West portal': '西传送门',
-  Crossroads: '十字镇',
-  Millbrook: '磨溪镇',
-  Oakridge: '橡岭镇',
-  Clearwater: '清水镇',
-  Westgate: '西门镇',
-  Redstone: '红石镇',
+  Midway: '中途镇',
+  Spindle: '纺锤镇',
+  Cadence: '节拍镇',
+  Terrace: '露台镇',
+  Haven: '港湾镇',
+  Quarry: '采石镇',
   'If something comes up, just clear the waypoint on the map.':
     '如果有事，在地图上清除航点就行。',
   'Nice!': '漂亮！',

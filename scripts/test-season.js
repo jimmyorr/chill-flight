@@ -174,7 +174,7 @@ check(
   [...fullTypes].join(',')
 );
 
-// 7. Site finder and chunk generation beside Pinewood Field
+// 7. Site finder and chunk generation beside Spruce Field
 const elevParams = {
   WATER_LEVEL: 40,
   MOUNTAIN_LEVEL: 180,
@@ -188,7 +188,7 @@ for (const seed of [20261113, 20261215, 20261224]) {
   ChillFlightLogic.XMAS_DAY = 20;
   const site = ChillFlightLogic.xmasVillageSite(simplex, elevParams);
   check(
-    `seed ${seed} finds a dry village site near Pinewood Field`,
+    `seed ${seed} finds a dry village site near Spruce Field`,
     site !== null &&
       Math.hypot(site.x - -4000, site.z - -17200) < 1600 &&
       site.base > elevParams.WATER_LEVEL + 5,
