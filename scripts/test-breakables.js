@@ -18,6 +18,7 @@ import {
   speedKept,
   stepBouncingDebris,
   stepEmitters,
+  stepFlareArc,
   stepFlying,
   stepFold,
   stepRunawayWheel,
@@ -750,6 +751,30 @@ check(
       wheel.rollAngle > 1.5 &&
       Math.abs(Math.abs(wheel.tilt) - Math.PI / 2) < 0.01 &&
       Math.abs(wheel.y - (endGround + 5.5)) < 0.05
+  );
+
+  // Wave 2: Fire lookout stray red signal flare arc
+  const flare = {
+    x: 0,
+    y: 38,
+    z: 0,
+    vx: 10,
+    vy: 54,
+    vz: 0,
+    age: 0,
+    duration: 2.8,
+    drag: 0.52,
+    gravity: -14,
+    done: false,
+  };
+  let maxY = flare.y;
+  for (let i = 0; i < 300 && !flare.done; i++) {
+    stepFlareArc(flare, 1 / 60);
+    if (flare.y > maxY) maxY = flare.y;
+  }
+  check(
+    'stepFlareArc shoots skyward under gentle drag and burns out cleanly at duration',
+    flare.done && maxY > 75 && flare.x > 10 && flare.age >= 2.8
   );
 }
 

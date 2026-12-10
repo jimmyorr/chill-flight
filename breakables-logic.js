@@ -701,3 +701,21 @@ export function stepRunawayWheel(s, dt, groundAt) {
   }
   return s;
 }
+
+// One step of a stray signal flare popping skyward out of a toppled fire
+// lookout: launches fast, slows under gentle drag and gravity, and burns out
+// cleanly after `duration` seconds.
+export function stepFlareArc(s, dt) {
+  if (s.done) return s;
+  s.age = (s.age || 0) + dt;
+  const drag = s.drag ?? 0.55;
+  const damp = Math.max(0, 1 - drag * dt);
+  s.vx *= damp;
+  s.vy = s.vy * damp + (s.gravity ?? -14) * dt;
+  s.vz *= damp;
+  s.x += s.vx * dt;
+  s.y += s.vy * dt;
+  s.z += s.vz * dt;
+  if (s.age >= (s.duration ?? 2.8)) s.done = true;
+  return s;
+}

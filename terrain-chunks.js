@@ -3441,6 +3441,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     const h = LIGHTHOUSE_TOWER_PARTS + 1;
     meshProps.push({
       kind: BREAKABLE.TREE,
+      tag: 'lighthouse',
       parts: objs.slice(0, LIGHTHOUSE_TOWER_PARTS).map((o) => objPart(o)),
       onBreak: (g) => {
         const {lighthouseBeam: beam, lighthouseLight: light} = g.userData;

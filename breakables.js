@@ -56,10 +56,15 @@ import {
 } from './farm-models.js';
 import {buildingMat} from './building-models.js';
 import {
+  playBarnChaffBurst,
+  playElectricZap,
   playFerrisWheelCrash,
+  playLighthouseShatter,
+  playLookoutFlare,
   playShatter,
   playSmash,
   playStoneWallSmash,
+  playTinCanClatter,
   playWaterDeluge,
   playWaterTowerBurst,
   playWindmillWhirl,
@@ -92,6 +97,7 @@ import {
   speedKept,
   stepBouncingDebris,
   stepEmitters,
+  stepFlareArc,
   stepFlying,
   stepFold,
   stepRunawayWheel,
@@ -247,6 +253,14 @@ const STRAW = new THREE.Color(0xead283);
 const FLOUR = new THREE.Color(0.97, 0.95, 0.9);
 const STEEL_SPARK_A = new THREE.Color(1, 0.92, 0.65);
 const STEEL_SPARK_B = new THREE.Color(1, 0.52, 0.15);
+const ELECTRIC_A = new THREE.Color(0.75, 0.96, 1.0);
+const ELECTRIC_B = new THREE.Color(0.24, 0.64, 1.0);
+const FLARE_RED = new THREE.Color(1.0, 0.22, 0.14);
+const FLARE_CORE = new THREE.Color(1.0, 0.94, 0.72);
+const FLARE_SMOKE = new THREE.Color(0.98, 0.44, 0.4);
+const LANTERN_GOLD = new THREE.Color(1.0, 0.92, 0.52);
+const LANTERN_GLASS = new THREE.Color(0.78, 0.95, 1.0);
+const EXHAUST_DARK = new THREE.Color(0.32, 0.3, 0.28);
 const DUST = new THREE.Color(0.8, 0.75, 0.66);
 const _dust = new THREE.Color();
 const _m = new THREE.Matrix4();
@@ -1903,6 +1917,642 @@ const REACTIONS = [
     sfx: (_ctx, loud) => playFerrisWheelCrash(loud),
   },
 
+  // Wave 2: Barns & hay barns - walls fold and roof flings while a massive
+  // billowing golden straw/chaff cloud and tumbling hay/timber chunks erupt.
+  {
+    id: 'barn',
+    match: ({firstType}) =>
+      /^(barnBody|timberBarnBody|hayBarnBody)$/.test(firstType),
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        cx,
+        base,
+        cz,
+        top,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        dust,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      spawnRubbleBurst(
+        group,
+        cx,
+        base,
+        cz,
+        height * 0.75,
+        radius,
+        dx,
+        dz,
+        kts,
+        14,
+        [
+          [0.92, 0.82, 0.42],
+          [0.82, 0.66, 0.28],
+          [0.64, 0.24, 0.18],
+        ]
+      );
+      // Massive golden straw/chaff plume that billows brightly and clears by 3 s
+      cloudBurst(
+        cx,
+        base + 4,
+        cz,
+        Math.max(11, radius * 1.05),
+        Math.max(11, height * 0.72),
+        STRAW,
+        56,
+        7,
+        18,
+        11,
+        0.82,
+        2.3
+      );
+      cloudBurst(
+        cx,
+        base + 1,
+        cz,
+        radius * 0.75,
+        5,
+        dust,
+        16,
+        4.5,
+        12,
+        5,
+        0.56,
+        2.0
+      );
+    },
+    sfx: (_ctx, loud) => playBarnChaffBurst(loud),
+  },
+
+  // Wave 2: Grain silos - dome roof pops high and bounces off while the tall
+  // silo drum buckles and bursts open in a golden grain/chaff cloud.
+  {
+    id: 'barnSilo',
+    match: ({firstType}) => firstType === 'barnSiloBody',
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {group, parts, cx, base, cz, height, radius, dx, dz, kts, dust} =
+        ctx;
+      const axis = new THREE.Vector3(dz, 0, -dx).normalize();
+      const fwd = Math.min(26, Math.max(12, kts * 0.15));
+      parts.forEach((part, k) => {
+        const m = copyMatrix(part);
+        const source = {object: part.object, k};
+        if (part.type === 'barnSiloRoof') {
+          const box = partBox(part.type, m, 0);
+          const rcx = (box.min.x + box.max.x) * 0.5;
+          const rcy = (box.min.y + box.max.y) * 0.5;
+          const rcz = (box.min.z + box.max.z) * 0.5;
+          const piece = addPiece(part.type, m, copyColor(part), group, source);
+          bouncePiece(piece, rcx, rcy, rcz, {
+            vx: dx * fwd + rand(-4, 4),
+            vy: rand(16, 22),
+            vz: dz * fwd + rand(-4, 4),
+            axis: new THREE.Vector3(dz, rand(-0.3, 0.3), -dx).normalize(),
+            spin: rand(3.5, 5.5),
+            maxBounces: 2,
+            restitution: 0.42,
+            friction: 0.62,
+            restOffset: 2.2,
+            onLand(p) {
+              const a = p.anim;
+              cloudBurst(a.x, a.y, a.z, 5, 3, STRAW, 14, 4, 12, 5, 0.72, 2.2);
+            },
+          });
+        } else {
+          spawnFoldPiece(
+            group,
+            part.type,
+            m,
+            copyColor(part),
+            source,
+            cx,
+            base,
+            cz,
+            axis
+          );
+        }
+      });
+      spawnRubbleBurst(
+        group,
+        cx,
+        base,
+        cz,
+        height * 0.8,
+        radius,
+        dx,
+        dz,
+        kts,
+        12,
+        [
+          [0.94, 0.84, 0.44],
+          [0.82, 0.68, 0.3],
+        ]
+      );
+      cloudBurst(
+        cx,
+        base + height * 0.45,
+        cz,
+        Math.max(8, radius * 1.4),
+        Math.max(10, height * 0.55),
+        STRAW,
+        52,
+        6.5,
+        21,
+        15,
+        0.85,
+        3.8
+      );
+      cloudBurst(cx, base + 1, cz, radius, 4, dust, 14, 4, 12, 5, 0.58, 2.2);
+    },
+    sfx: (_ctx, loud) => playBarnChaffBurst(loud),
+  },
+
+  // Wave 2: Fire lookout tower - timber trestle snaps and folds, upper cab
+  // tumbles with radio sparks, and a stray red signal flare pops skyward!
+  {
+    id: 'fireLookout',
+    match: ({firstType}) => firstType === 'fireLookout',
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      const m0 = copyMatrix(parts[0]);
+      const axis = new THREE.Vector3(dz, 0, -dx).normalize();
+      // 1. Braced timber legs buckle and fold down
+      spawnFoldPiece(
+        group,
+        'fireLookoutLegs',
+        m0.slice(),
+        null,
+        null,
+        x,
+        base,
+        z,
+        axis
+      );
+      // 2. Upper observation cab shears off, tumbles, and bounces on the turf
+      const cabM = m0.slice();
+      const cabBox = partBox('fireLookoutCab', cabM, 0);
+      const ccx = (cabBox.min.x + cabBox.max.x) * 0.5;
+      const ccy = (cabBox.min.y + cabBox.max.y) * 0.5;
+      const ccz = (cabBox.min.z + cabBox.max.z) * 0.5;
+      const fwd = Math.min(24, Math.max(13, kts * 0.15));
+      const cabPiece = addPiece('fireLookoutCab', cabM, null, group);
+      bouncePiece(cabPiece, ccx, ccy, ccz, {
+        vx: dx * fwd + rand(-2.5, 2.5),
+        vy: rand(7, 11),
+        vz: dz * fwd + rand(-2.5, 2.5),
+        axis: new THREE.Vector3(dz, rand(-0.25, 0.25), -dx).normalize(),
+        spin: rand(2.2, 3.4),
+        maxBounces: 2,
+        restitution: 0.34,
+        friction: 0.56,
+        restOffset: 4.5,
+        onLand(p) {
+          const a = p.anim;
+          cloudBurst(a.x, a.y, a.z, 9, 4, dust, 22, 5, 14, 6, 0.72, 2.4);
+          sparkBurst(
+            a.x,
+            a.y + 2,
+            a.z,
+            14,
+            ELECTRIC_A,
+            STEEL_SPARK_B,
+            20,
+            -40,
+            2.0
+          );
+        },
+      });
+      // Snapping timber chunks + bright radio antenna sparks at the deck collar
+      spawnRubbleBurst(group, x, base, z, 30, 8, dx, dz, kts, 10, [
+        [0.64, 0.5, 0.36],
+        [0.78, 0.7, 0.56],
+      ]);
+      sparkBurst(ccx, ccy + 3, ccz, 30, ELECTRIC_A, ELECTRIC_B, 34, -36, 3.2);
+      sparkBurst(ccx, ccy + 1, ccz, 22, STEEL_SPARK_A, FLARE_RED, 28, -36, 2.8);
+      cloudBurst(x, base + 2, z, 9, 6, dust, 18, 5, 14, 6, 0.65, 2.4);
+      // 3. Stray red signal flare popping high into the sky with blazing
+      //    crimson head and drifting pink-red smoke ribbon
+      const flare = {
+        x: ccx,
+        y: ccy + 4,
+        z: ccz,
+        vx: dx * 10 + rand(-4, 4),
+        vy: 54,
+        vz: dz * 10 + rand(-4, 4),
+        age: 0,
+        duration: 2.9,
+        drag: 0.52,
+        gravity: -14,
+        done: false,
+      };
+      addEmitter(group, ccx, ccy + 4, ccz, flare.duration, (e, dt) => {
+        stepFlareArc(flare, dt);
+        e.accum += dt;
+        if (e.accum < 0.04) return;
+        e.accum = 0;
+        if (flare.done) return;
+        sparkBurst(
+          flare.x,
+          flare.y,
+          flare.z,
+          6,
+          FLARE_CORE,
+          FLARE_RED,
+          12,
+          -14,
+          3.2
+        );
+        cloudBurst(
+          flare.x,
+          flare.y,
+          flare.z,
+          1.4,
+          1.2,
+          FLARE_SMOKE,
+          3,
+          3.2,
+          10.5,
+          2.5,
+          0.74,
+          2.6
+        );
+      });
+    },
+    sfx: (_ctx, loud) => playLookoutFlare(loud),
+  },
+
+  // Wave 2: Streetlights & breakwater beacons - snappy wingtip/buggy clips
+  // trigger an electric spark shower, glass bulb pop, and sputtering wire arcs,
+  // while clamping the fallen pole flat onto the road surface.
+  {
+    id: 'streetlight',
+    match: ({firstType}) =>
+      firstType === 'streetlightPole' || firstType === 'breakwaterBeacon',
+    weight: 'light',
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        firstType,
+        x,
+        base,
+        z,
+        top,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        dust,
+      } = ctx;
+      const thickness = Math.max(0.9, (radius / BREAK.TREE_REACH) * 0.45);
+      // Topple the vertical pole flat onto the asphalt while snapping the
+      // cantilevered arm & dead lamp head off to skitter visibly on top of the
+      // road (so the L-arm never stabs underground!)
+      const poleParts = firstType === 'streetlightPole' ? [parts[0]] : parts;
+      const anim = topple(
+        group,
+        poleParts,
+        x,
+        base,
+        z,
+        height,
+        thickness,
+        dx,
+        dz,
+        kts,
+        false
+      );
+      anim.rest = Math.min(anim.rest, Math.PI * 0.49);
+      // Locate lamp bulb head (arm tip for streetlight, top for beacon)
+      let lx = x;
+      let ly = top - 1;
+      let lz = z;
+      const bulbPart = parts.find((p) => p.type === 'streetlightBulb');
+      if (bulbPart) {
+        const b = partBox(bulbPart.type, copyMatrix(bulbPart), 0);
+        lx = (b.min.x + b.max.x) * 0.5;
+        ly = (b.min.y + b.max.y) * 0.5;
+        lz = (b.min.z + b.max.z) * 0.5;
+      }
+      if (firstType === 'streetlightPole') {
+        const fwd = Math.min(22, Math.max(10, kts * 0.12));
+        parts.forEach((part, k) => {
+          if (k === 0 || GOES_OUT.test(part.type)) return;
+          const m = copyMatrix(part);
+          const b = partBox(part.type, m, 0);
+          const pcx = (b.min.x + b.max.x) * 0.5;
+          const pcy = (b.min.y + b.max.y) * 0.5;
+          const pcz = (b.min.z + b.max.z) * 0.5;
+          const piece = addPiece(part.type, m, copyColor(part), group, {
+            object: part.object,
+            k,
+          });
+          bouncePiece(piece, pcx, pcy, pcz, {
+            vx: dx * fwd + rand(-3, 3),
+            vy: rand(4, 8),
+            vz: dz * fwd + rand(-3, 3),
+            axis: new THREE.Vector3(0, 1, 0),
+            spin: rand(3.5, 6.5) * (k % 2 ? 1 : -1),
+            maxBounces: 2,
+            restitution: 0.36,
+            friction: 0.62,
+            restOffset: 0.8,
+            onLand(p) {
+              const a = p.anim;
+              sparkBurst(
+                a.x,
+                a.y + 0.4,
+                a.z,
+                14,
+                ELECTRIC_A,
+                ELECTRIC_B,
+                22,
+                -36,
+                2.2
+              );
+            },
+          });
+        });
+      }
+      anim.onLand = () => {
+        const ix = x + dx * height * 0.88;
+        const iz = z + dz * height * 0.88;
+        const iy = Math.max(base, groundFloor(ix, iz));
+        sparkBurst(ix, iy + 1.2, iz, 24, ELECTRIC_A, ELECTRIC_B, 28, -36, 2.5);
+        sparkBurst(
+          ix,
+          iy + 1.2,
+          iz,
+          12,
+          LANTERN_GOLD,
+          LANTERN_GLASS,
+          20,
+          -34,
+          2.0
+        );
+        cloudBurst(ix, iy + 0.8, iz, 3.5, 2, dust, 10, 2.5, 8, 3.5, 0.58, 1.6);
+      };
+      // Bright electric spark shower + crisp glass bulb pop
+      sparkBurst(lx, ly, lz, 36, ELECTRIC_A, ELECTRIC_B, 34, -34, 2.8);
+      sparkBurst(lx, ly, lz, 16, LANTERN_GOLD, LANTERN_GLASS, 24, -32, 2.2);
+      cloudBurst(lx, ly, lz, 2.5, 2, ELECTRIC_A, 10, 2.4, 7.5, 3, 0.55, 0.7);
+      if (firstType === 'breakwaterBeacon') {
+        waterJet(
+          x,
+          WATER_LEVEL + 0.5,
+          z,
+          dx * 6,
+          26,
+          dz * 6,
+          3,
+          12,
+          2.4,
+          7.5,
+          1.1,
+          -28
+        );
+      } else {
+        cloudBurst(x, base + 1, z, 3, 2, dust, 8, 2.5, 7, 3, 0.52, 1.4);
+      }
+      // Residual sputtering live-wire sparks at the snapped base stump (2.2 s)
+      addEmitter(group, x, base + 1.2, z, 2.2, (e, dt) => {
+        e.accum += dt;
+        if (e.accum < 0.11) return;
+        e.accum = 0;
+        const fade = Math.max(0.25, 1 - e.age / e.duration);
+        sparkBurst(
+          e.x,
+          e.y,
+          e.z,
+          Math.max(4, Math.round(9 * fade)),
+          ELECTRIC_A,
+          ELECTRIC_B,
+          18 + 8 * fade,
+          -36,
+          2.2
+        );
+      });
+    },
+    sfx: (_ctx, loud) => playElectricZap(loud),
+  },
+
+  // Wave 2: Camper trailers (trailer0-3) - launch and bounce end-over-end like
+  // a lively tin can with bright metallic sparks, warm dust puffs, and clangs.
+  {
+    id: 'trailer',
+    match: ({firstType}) => /^trailer[0-3]$/.test(firstType),
+    weight: 'tree',
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, mine} = ctx;
+      const m = copyMatrix(parts[0]);
+      const box = partBox(parts[0].type, m, 0);
+      const tcx = (box.min.x + box.max.x) * 0.5;
+      const tcy = (box.min.y + box.max.y) * 0.5;
+      const tcz = (box.min.z + box.max.z) * 0.5;
+      const fwd = Math.min(40, Math.max(24, kts * 0.28));
+      const piece = addPiece(parts[0].type, m, copyColor(parts[0]), group);
+      bouncePiece(piece, tcx, tcy, tcz, {
+        vx: dx * fwd + rand(-3, 3),
+        vy: rand(22, 27),
+        vz: dz * fwd + rand(-3, 3),
+        axis: new THREE.Vector3(dz, rand(-0.35, 0.35), -dx).normalize(),
+        spin: rand(6.4, 8.8),
+        gravity: GRAVITY * 0.72,
+        maxBounces: 3,
+        restitution: 0.56,
+        friction: 0.78,
+        spinDrag: 0.76,
+        restOffset: Math.max(2.6, (box.max.y - box.min.y) * 0.36),
+        onLand(p, impactSpeed) {
+          const a = p.anim;
+          cloudBurst(
+            a.x,
+            a.y - 1,
+            a.z,
+            7.5,
+            3.5,
+            STRAW,
+            22,
+            4.5,
+            14,
+            7,
+            0.8,
+            2.2
+          );
+          sparkBurst(
+            a.x,
+            a.y + 0.5,
+            a.z,
+            24,
+            STEEL_SPARK_A,
+            STEEL_SPARK_B,
+            32,
+            -36,
+            3.2
+          );
+          if (impactSpeed > 10) {
+            const loud = hearLoud(a.x, a.y, a.z, mine) * 0.55;
+            if (loud > 0.03) playTinCanClatter(loud);
+          }
+        },
+      });
+      sparkBurst(tcx, tcy, tcz, 28, STEEL_SPARK_A, STEEL_SPARK_B, 34, -36, 3.2);
+      cloudBurst(x, base + 1, z, 7, 4, STRAW, 22, 4.5, 14, 7, 0.78, 2.2);
+    },
+    sfx: (_ctx, loud) => playTinCanClatter(loud),
+  },
+
+  // Wave 2: Farm tractors - metallic tin-can flip with diesel exhaust puff
+  // and sparks instead of generic small-prop collapse.
+  {
+    id: 'tractor',
+    match: ({firstType}) => /^tractor/.test(firstType),
+    weight: 'tree',
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      const fwd = Math.min(28, Math.max(14, kts * 0.18));
+      parts.forEach((part, k) => {
+        if (GOES_OUT.test(part.type)) return;
+        const m = copyMatrix(part);
+        const box = partBox(part.type, m, 0);
+        const pcx = (box.min.x + box.max.x) * 0.5;
+        const pcy = (box.min.y + box.max.y) * 0.5;
+        const pcz = (box.min.z + box.max.z) * 0.5;
+        const piece = addPiece(part.type, m, copyColor(part), group, {
+          object: part.object,
+          k,
+        });
+        bouncePiece(piece, pcx, pcy, pcz, {
+          vx: dx * fwd * (k === 0 ? 1 : 1.15) + rand(-3, 3),
+          vy: rand(10, 15) + (k > 0 ? 3 : 0),
+          vz: dz * fwd * (k === 0 ? 1 : 1.15) + rand(-3, 3),
+          axis: new THREE.Vector3(dz, rand(-0.4, 0.4), -dx).normalize(),
+          spin: rand(4.0, 6.8),
+          maxBounces: 2,
+          restitution: 0.4,
+          friction: 0.65,
+          restOffset: 1.8,
+          onLand(p) {
+            const a = p.anim;
+            sparkBurst(
+              a.x,
+              a.y,
+              a.z,
+              12,
+              STEEL_SPARK_A,
+              STEEL_SPARK_B,
+              22,
+              -38,
+              2.2
+            );
+            cloudBurst(a.x, a.y, a.z, 4, 2.5, dust, 10, 3.5, 9.5, 4, 0.65, 1.8);
+          },
+        });
+      });
+      sparkBurst(
+        x,
+        base + 3,
+        z,
+        18,
+        STEEL_SPARK_A,
+        STEEL_SPARK_B,
+        24,
+        -38,
+        2.2
+      );
+      cloudBurst(
+        x,
+        base + 4,
+        z,
+        4.5,
+        3,
+        EXHAUST_DARK,
+        18,
+        3.5,
+        12,
+        9,
+        0.72,
+        2.6
+      );
+      cloudBurst(x, base + 1, z, 5, 2.5, dust, 12, 3.5, 10, 4, 0.6, 1.8);
+    },
+    sfx: (_ctx, loud) => playTinCanClatter(loud),
+  },
+
+  // Wave 2: Lighthouse tower - Fresnel glass lantern shatters dark in a crisp
+  // blinding white-gold flash & fast-falling glass shards as the beam cuts out,
+  // then the heavy masonry tower topples into a huge coastal dust/rubble slam.
+  {
+    id: 'lighthouse',
+    match: ({spec}) => spec?.tag === 'lighthouse',
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {group, parts, x, base, z, top, height, radius, dx, dz, kts, dust} =
+        ctx;
+      const thickness = Math.max(4, (radius / BREAK.TREE_REACH) * 0.45);
+      // Only topple the masonry tower shaft (parts[0]); the glowing lantern
+      // glass (parts[1]) and lit slit windows (parts[2]) shatter & go dark!
+      const towerParts = parts.length > 1 ? [parts[0]] : parts;
+      const anim = topple(
+        group,
+        towerParts,
+        x,
+        base,
+        z,
+        height,
+        thickness,
+        dx,
+        dz,
+        kts,
+        false
+      );
+      anim.rest = Math.min(anim.rest, Math.PI * 0.48);
+      anim.onLand = () => {
+        for (const frac of [0.32, 0.58, 0.82]) {
+          const sx = x + dx * height * frac;
+          const sz = z + dz * height * frac;
+          const sy = Math.max(base - 4, groundFloor(sx, sz));
+          cloudBurst(sx, sy + 2, sz, 18, 9, dust, 32, 8, 24, 12, 0.82, 3.0);
+          if (sy <= WATER_LEVEL + 2) {
+            waterDeluge(sx, WATER_LEVEL + 1, sz, 18, 42);
+          }
+        }
+        const mx = x + dx * height * 0.55;
+        const mz = z + dz * height * 0.55;
+        spawnRubbleBurst(group, mx, base, mz, 14, 20, dx, dz, kts, 16, [
+          [0.78, 0.76, 0.72],
+          [0.64, 0.22, 0.2],
+        ]);
+      };
+      // Brief intense white-gold lantern flash (0.28 s) + fast-falling bright
+      // Fresnel glass shards so no lingering smudge hovers in empty sky
+      const ly = top - 16;
+      sparkBurst(x, ly, z, 46, LANTERN_GOLD, LANTERN_GLASS, 46, -68, 4.2);
+      sparkBurst(x, ly, z, 28, ELECTRIC_A, LANTERN_GOLD, 34, -58, 3.6);
+      cloudBurst(x, ly, z, 9, 7, LANTERN_GLASS, 24, 8, 22, 4, 0.86, 0.28);
+      spawnRubbleBurst(group, x, ly - 4, z, 10, 8, dx, dz, kts, 12, [
+        [0.9, 0.98, 1.0],
+        [1.0, 0.95, 0.7],
+      ]);
+      cloudBurst(x, base + 2, z, 14, 6, dust, 24, 6, 17, 7, 0.68, 2.4);
+    },
+    sfx: (_ctx, loud) => playLighthouseShatter(loud),
+  },
+
   // Crystal clusters
   {
     id: 'crystal',
@@ -3425,7 +4075,14 @@ export function breakPropNear(
   x,
   z,
   typePattern = null,
-  {maxDist = 1800, dx = 0.8, dz = -0.6, kts = 110, buggy = false} = {}
+  {
+    maxDist = 1800,
+    dx = 0.8,
+    dz = -0.6,
+    kts = 110,
+    buggy = false,
+    dryRun = false,
+  } = {}
 ) {
   const re =
     typeof typePattern === 'string'
@@ -3447,9 +4104,10 @@ export function breakPropNear(
       const parts = propParts(group, i);
       if (!parts.length) continue;
       const ft = parts[0].type;
-      const tag = parts.some((p) => p.discYaw !== undefined)
-        ? 'ferris_wheel'
-        : ft;
+      const spec = propSpec(group.userData, i);
+      const tag =
+        spec?.tag ||
+        (parts.some((p) => p.discYaw !== undefined) ? 'ferris_wheel' : ft);
       if (re && !re.test(ft) && !re.test(tag)) continue;
       bestDistSq = dSq;
       best = {
@@ -3465,17 +4123,19 @@ export function breakPropNear(
     }
   }
   if (!best) return null;
-  const len = Math.hypot(dx, dz) || 1;
-  breakProp(
-    best.group,
-    best.index,
-    best.i,
-    dx / len,
-    dz / len,
-    kts,
-    true,
-    buggy
-  );
+  if (!dryRun) {
+    const len = Math.hypot(dx, dz) || 1;
+    breakProp(
+      best.group,
+      best.index,
+      best.i,
+      dx / len,
+      dz / len,
+      kts,
+      true,
+      buggy
+    );
+  }
   return {
     type: best.type,
     x: best.x,

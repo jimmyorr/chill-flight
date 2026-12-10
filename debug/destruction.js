@@ -9,6 +9,7 @@ import {
   BREAK,
   restAngle,
   stepBouncingDebris,
+  stepFlareArc,
   stepFlying,
   stepFold,
   stepRunawayWheel,
@@ -64,10 +65,13 @@ export const destructibleTypes = new Set([
   'two_story_house',
   'straw_hut',
   'barn',
+  'north_barns',
   'monastery',
   'castle',
   'windmill',
   'landmark_towers',
+  'camp_trailers',
+  'tractors',
   'rock_arch',
   'rock_arch_grass',
   'control_tower',
@@ -128,7 +132,11 @@ export function startDestruction(type, previewGroup, mats = {}) {
     rest = localGroundY,
     spinAxis = null
   ) {
-    const from = mesh.position.clone();
+    previewGroup.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(mesh);
+    const from = box.isEmpty()
+      ? mesh.position.clone()
+      : previewGroup.worldToLocal(box.getCenter(new THREE.Vector3()));
     const anim = {
       kind: 'fly',
       from,
@@ -234,7 +242,7 @@ export function startDestruction(type, previewGroup, mats = {}) {
   }
 
   function addBounce(mesh, opts) {
-    mesh.updateMatrix();
+    previewGroup.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(mesh);
     const localCenter = box.isEmpty()
       ? mesh.position.clone()
@@ -338,7 +346,50 @@ export function startDestruction(type, previewGroup, mats = {}) {
     nearMeshes.forEach((mesh, idx) => {
       const px = mesh.position.x;
       const pz = mesh.position.z;
-      if (idx === 1 && debrisGeos.waterTowerTank) {
+      if (idx === 0 && debrisGeos.fireLookoutCab) {
+        // Fire lookout: folding timber legs + bouncing cab + skyward red flare
+        mesh.visible = false;
+        const legs = new THREE.Mesh(debrisGeos.fireLookoutLegs, bMat);
+        legs.position.set(px, 0, pz);
+        previewGroup.add(legs);
+        addFold(legs, new THREE.Vector3(px, localGroundY, pz));
+        const cab = new THREE.Mesh(debrisGeos.fireLookoutCab, bMat);
+        cab.position.set(px, 0, pz);
+        previewGroup.add(cab);
+        addBounce(cab, {
+          vx: dx * 18,
+          vy: 9,
+          vz: dz * 18,
+          axis: axis.clone(),
+          spin: 2.8,
+          gravity: BREAK.GRAVITY,
+          maxBounces: 2,
+          restitution: 0.34,
+          restOffset: 4.5,
+          minBounceVy: 3.5,
+        });
+        const flareMesh = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.1, 0),
+          createMaterial({color: 0xff3828, emissive: 0xff2211})
+        );
+        flareMesh.position.set(px, 36, pz);
+        previewGroup.add(flareMesh);
+        addPiece(flareMesh, {
+          kind: 'flare',
+          from: new THREE.Vector3(px, 36, pz),
+          x: px,
+          y: 36,
+          z: pz,
+          vx: dx * 10,
+          vy: 52,
+          vz: dz * 10,
+          age: 0,
+          duration: 2.9,
+          drag: 0.52,
+          gravity: -14,
+          done: false,
+        });
+      } else if (idx === 1 && debrisGeos.waterTowerTank) {
         // Water tower: planted pad + buckling trestle legs + belly-settling tank
         mesh.visible = false;
         const pad = new THREE.Mesh(debrisGeos.waterTowerPad, bMat);
@@ -398,6 +449,30 @@ export function startDestruction(type, previewGroup, mats = {}) {
       } else {
         addTopple([mesh], new THREE.Vector3(px, localGroundY, pz));
       }
+    });
+  }
+
+  // 4c. Camper trailers & tractors: tin-can end-over-end tumble
+  else if (type === 'camp_trailers' || type === 'tractors') {
+    const meshes = previewGroup.children.filter(
+      (c) => c.isMesh && c.userData.lodBand !== 'far'
+    );
+    meshes.forEach((m, i) => {
+      const spread = (i - (meshes.length - 1) / 2) * 0.14;
+      addBounce(m, {
+        vx: (dx * 22 + spread * 8) / s,
+        vy: (14 + (i % 2) * 3) / s,
+        vz: (dz * 22 - spread * 8) / s,
+        axis: new THREE.Vector3(dz, spread, -dx).normalize(),
+        spin: 5.8 + (i % 3) * 0.7,
+        gravity,
+        maxBounces: 3,
+        restitution: 0.48,
+        friction: 0.7,
+        spinDrag: 0.72,
+        restOffset: type === 'camp_trailers' ? 3.0 / s : 1.8 / s,
+        minBounceVy: 3.0 / s,
+      });
     });
   }
 
@@ -476,6 +551,7 @@ export function startDestruction(type, previewGroup, mats = {}) {
       'two_story_house',
       'straw_hut',
       'barn',
+      'north_barns',
       'monastery',
       'castle',
       'windmill',
@@ -623,7 +699,7 @@ export function startDestruction(type, previewGroup, mats = {}) {
       });
     } else if (type === 'castle') {
       if (allMeshes[0]) addFold(allMeshes[0]);
-    } else if (type === 'barn') {
+    } else if (type === 'barn' || type === 'north_barns') {
       const body =
         allMeshes.find((m) => m.geometry === barnBodyGeo) || allMeshes[0];
       const roof =
@@ -631,14 +707,18 @@ export function startDestruction(type, previewGroup, mats = {}) {
       const silo = allMeshes.filter((m) => m.position.x > 10);
       if (body) addFold(body);
       if (roof) {
-        addFling(
-          roof,
-          (dx * 14) / s,
-          6 / s,
-          (dz * 14) / s,
-          2,
-          localGroundY + 1.5
-        );
+        addBounce(roof, {
+          vx: (-dx * 10) / s,
+          vy: 7 / s,
+          vz: (dz * 8) / s,
+          axis: new THREE.Vector3(0, 0, 1),
+          spin: 1.8,
+          settleAngle: 0.32,
+          gravity,
+          maxBounces: 1,
+          restitution: 0.25,
+          restOffset: 2.0 / s,
+        });
       }
       allMeshes.forEach((m) => {
         if (m !== body && m !== roof && !silo.includes(m)) {
@@ -646,8 +726,25 @@ export function startDestruction(type, previewGroup, mats = {}) {
         }
       });
       if (silo.length) {
-        addTopple(silo, new THREE.Vector3(12, localGroundY, 0));
+        const siloBody = silo[0];
+        const siloRoof = silo[1];
+        if (siloBody) addFold(siloBody, new THREE.Vector3(12, localGroundY, 0));
+        if (siloRoof) {
+          addBounce(siloRoof, {
+            vx: (dx * 7) / s,
+            vy: 12 / s,
+            vz: (dz * 7) / s,
+            axis: axis.clone(),
+            spin: 4.2,
+            gravity,
+            maxBounces: 2,
+            restitution: 0.4,
+            restOffset: 1.5 / s,
+          });
+        }
       }
+      const strawMat = createMaterial({color: 0xead283, flatShading: true});
+      addRubble(10, 12, strawMat, null, 1.3, 2.5);
     } else {
       // house, two_story_house, straw_hut, monastery
       const isHouse = type === 'house' || type === 'two_story_house';
@@ -797,6 +894,16 @@ export function startDestruction(type, previewGroup, mats = {}) {
           _m.multiply(_m0.fromArray(piece.m0));
           _m.toArray(piece.m);
           piece.mesh.matrix.fromArray(piece.m);
+        } else if (anim.kind === 'flare') {
+          stepFlareArc(anim, dt);
+          _m.makeTranslation(anim.x, anim.y, anim.z);
+          _m.multiply(
+            _t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z)
+          );
+          _m.multiply(_m0.fromArray(piece.m0));
+          _m.toArray(piece.m);
+          piece.mesh.matrix.fromArray(piece.m);
+          if (anim.done) piece.mesh.visible = false;
         } else if (anim.kind === 'runawayWheel') {
           stepRunawayWheel(anim, dt, () => localGroundY);
           _m.makeTranslation(anim.x, anim.y, anim.z);

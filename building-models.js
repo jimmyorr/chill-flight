@@ -885,6 +885,27 @@ export function buildLandmarkDebrisGeos() {
     wpPad.computeBoundingSphere();
     geos.windpumpPad = wpPad;
   }
+  {
+    // Fire lookout: split at deck underside (local y = 8.42) into timber
+    // trestle legs + ladder (fireLookoutLegs) and upper cab + roof + bell
+    // (fireLookoutCab)
+    const [mod, opts, scale] = LANDMARKS.fireLookout;
+    const asset = mod.createAsset(opts);
+    geos.fireLookoutLegs = mergeAsset(
+      asset,
+      0,
+      scale,
+      0,
+      (low, _hex, _rad, high) => (low + high) * 0.5 < 8.42
+    );
+    geos.fireLookoutCab = mergeAsset(
+      asset,
+      0,
+      scale,
+      0,
+      (low, _hex, _rad, high) => (low + high) * 0.5 >= 8.42
+    );
+  }
   _landmarkDebrisGeos = geos;
   return geos;
 }

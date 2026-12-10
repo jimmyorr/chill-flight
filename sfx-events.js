@@ -881,6 +881,227 @@ export function playFerrisWheelCrash(loud = 1, force = false) {
   });
 }
 
+// Barns, hay barns, and grain silos: timber crunch + airy golden straw/chaff
+// whoosh billowing outward.
+export function playBarnChaffBurst(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'triangle',
+    freq: 145,
+    freqEnd: 46,
+    gain: 0.55 * g,
+    attack: 0.006,
+    decay: 0.32,
+    lowpass: 380,
+  });
+  noiseBurst(t, {
+    type: 'lowpass',
+    freq: 920,
+    freqEnd: 210,
+    q: 0.7,
+    gain: 0.85 * g,
+    attack: 0.006,
+    decay: 0.48,
+  });
+  // Airy rustling straw/chaff plume
+  noiseBurst(t + 0.04, {
+    type: 'bandpass',
+    freq: 2400,
+    freqEnd: 950,
+    q: 0.9,
+    gain: 0.62 * g,
+    attack: 0.04,
+    decay: 0.92,
+  });
+}
+
+// Fire lookout tower: snapping timber + brief radio static zap + ascending red
+// signal flare pop and whistle.
+export function playLookoutFlare(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Snapping timber legs
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 1200,
+    freqEnd: 260,
+    q: 0.8,
+    gain: 0.8 * g,
+    attack: 0.004,
+    decay: 0.36,
+  });
+  // Brief crackling radio spark
+  tone(t + 0.04, {
+    type: 'sawtooth',
+    freq: 1650,
+    freqEnd: 620,
+    gain: 0.16 * g,
+    attack: 0.002,
+    decay: 0.08,
+    lowpass: 3200,
+  });
+  // Stray red signal flare pop + skyward whistle
+  tone(t + 0.09, {
+    type: 'triangle',
+    freq: 280,
+    freqEnd: 85,
+    gain: 0.42 * g,
+    attack: 0.003,
+    decay: 0.08,
+  });
+  tone(t + 0.11, {
+    type: 'sine',
+    freq: 760,
+    freqEnd: 1780,
+    gain: 0.22 * g,
+    attack: 0.03,
+    decay: 0.68,
+  });
+  noiseBurst(t + 0.11, {
+    type: 'highpass',
+    freq: 2200,
+    q: 0.9,
+    gain: 0.32 * g,
+    attack: 0.04,
+    decay: 0.72,
+  });
+}
+
+// Streetlights, breakwater beacons, and lit poles: crisp electric arc zap +
+// delicate glass bulb pop.
+export function playElectricZap(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Electric arc snap-crackle
+  for (let i = 0; i < 3; i++) {
+    const zt = t + i * 0.045;
+    tone(zt, {
+      type: 'sawtooth',
+      freq: 2100 - i * 380,
+      freqEnd: 340,
+      gain: (0.24 - i * 0.05) * g,
+      attack: 0.002,
+      decay: 0.055,
+      lowpass: 4200,
+    });
+    noiseBurst(zt, {
+      type: 'bandpass',
+      freq: 3600 + i * 450,
+      freqEnd: 1400,
+      q: 1.8,
+      gain: (0.48 - i * 0.1) * g,
+      attack: 0.002,
+      decay: 0.05,
+    });
+  }
+  // Soft glass bulb pop
+  tone(t + 0.02, {
+    type: 'sine',
+    freq: 920,
+    freqEnd: 410,
+    gain: 0.22 * g,
+    attack: 0.002,
+    decay: 0.045,
+  });
+}
+
+// Camper trailers and tractors: bouncy hollow tin-can clang cadence.
+export function playTinCanClatter(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  const hits = [
+    [0.0, 440, 1.0, 0.22],
+    [0.13, 595, 0.72, 0.18],
+    [0.29, 370, 0.55, 0.16],
+    [0.44, 520, 0.36, 0.14],
+  ];
+  for (const [dt, freq, scale, decay] of hits) {
+    tone(t + dt, {
+      type: 'square',
+      freq,
+      freqEnd: freq * 0.86,
+      gain: 0.16 * scale * g,
+      attack: 0.002,
+      decay,
+      lowpass: 2400,
+    });
+    tone(t + dt, {
+      type: 'triangle',
+      freq: freq * 1.47,
+      freqEnd: freq * 1.32,
+      gain: 0.14 * scale * g,
+      attack: 0.002,
+      decay: decay * 0.85,
+    });
+    noiseBurst(t + dt, {
+      type: 'bandpass',
+      freq: 2200,
+      freqEnd: 900,
+      q: 1.5,
+      gain: 0.32 * scale * g,
+      attack: 0.002,
+      decay: 0.06,
+    });
+  }
+}
+
+// Lighthouse tower: Fresnel glass lantern shatter + bright lamp arc cut-out +
+// heavy masonry topple groan.
+export function playLighthouseShatter(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Bright lamp power-down pop + arc
+  tone(t, {
+    type: 'sawtooth',
+    freq: 1480,
+    freqEnd: 160,
+    gain: 0.26 * g,
+    attack: 0.003,
+    decay: 0.26,
+    lowpass: 3400,
+  });
+  // Cascading Fresnel glass shards
+  const shards = [2450, 3120, 2790, 3680, 2180, 3340];
+  shards.forEach((freq, i) => {
+    tone(t + 0.01 + i * 0.035, {
+      type: 'sine',
+      freq,
+      gain: (0.14 - i * 0.015) * g,
+      attack: 0.002,
+      decay: 0.22,
+    });
+  });
+  noiseBurst(t, {
+    type: 'highpass',
+    freq: 2600,
+    q: 0.9,
+    gain: 0.65 * g,
+    attack: 0.003,
+    decay: 0.34,
+  });
+  // Heavy tower base rumble
+  tone(t + 0.03, {
+    type: 'triangle',
+    freq: 98,
+    freqEnd: 38,
+    gain: 0.52 * g,
+    attack: 0.015,
+    decay: 0.78,
+    lowpass: 240,
+  });
+}
+
 // Crossing through an alien portal wormhole (game-loop.js): a deep sub-bass
 // dimensional rush and a warm, shimmering Lydian chord swell that blooms and
 // trails off across the jump.
@@ -1393,6 +1614,31 @@ export const SFX_PROP_AUDITIONS = [
     id: 'ferris-wheel-crash',
     label: 'Ferris wheel runaway crash',
     play: () => playFerrisWheelCrash(1, true),
+  },
+  {
+    id: 'barn-chaff-burst',
+    label: 'Barn & silo golden chaff burst',
+    play: () => playBarnChaffBurst(1, true),
+  },
+  {
+    id: 'lookout-flare',
+    label: 'Fire lookout snap & signal flare',
+    play: () => playLookoutFlare(1, true),
+  },
+  {
+    id: 'electric-zap',
+    label: 'Streetlight electric zap & pop',
+    play: () => playElectricZap(1, true),
+  },
+  {
+    id: 'tin-can-clatter',
+    label: 'Camper trailer tin-can clatter',
+    play: () => playTinCanClatter(1, true),
+  },
+  {
+    id: 'lighthouse-shatter',
+    label: 'Lighthouse lantern shatter & boom',
+    play: () => playLighthouseShatter(1, true),
   },
 ];
 
