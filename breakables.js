@@ -34,6 +34,7 @@ import {
   icebergMat,
   penguinStillMats,
   penguinWaddlePose,
+  SAIL_FURL,
   watercraftChunks,
   windmillBladesStillMat,
 } from './terrain-geometry.js';
@@ -4971,9 +4972,13 @@ function sinkBoat(group, index, dx, dz, mine, buggy) {
   };
   for (const [, mesh, slot] of models) hide(mesh, slot);
   hide(pos.moored ? ud.boatMooredReflections : ud.boatReflections, index);
+  const sailM0 = pos.moored
+    ? _m.fromArray(m0).multiply(SAIL_FURL).toArray(new Float32Array(16))
+    : m0;
   for (const [type] of models) {
-    const piece = addPiece(type, m0.slice(), null, group);
-    piece.m0 = m0;
+    const partM0 = type === 'boatSail' ? sailM0 : m0;
+    const piece = addPiece(type, partM0.slice(), null, group);
+    piece.m0 = partM0;
     piece.anim = anim;
     anim.pieces.push(piece);
     moving.add(piece);
