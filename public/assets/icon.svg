@@ -1,40 +1,105 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
   <defs>
-    <!-- Luminous golden peach sunset gradient with warm open sky -->
+    <!-- Twilight indigo to golden-peach sunset sky matching the A1a app icon -->
     <linearGradient id="sunset-fav" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#324080" />
-      <stop offset="10%" stop-color="#5a4580" />
-      <stop offset="22%" stop-color="#965278" />
-      <stop offset="34%" stop-color="#d46759" />
-      <stop offset="48%" stop-color="#f58055" />
-      <stop offset="64%" stop-color="#fca266" />
-      <stop offset="80%" stop-color="#fdbf7a" />
-      <stop offset="100%" stop-color="#ffe0a4" />
+      <stop offset="0%" stop-color="#2a387c" />
+      <stop offset="16%" stop-color="#58437f" />
+      <stop offset="34%" stop-color="#9c5077" />
+      <stop offset="52%" stop-color="#e56f5c" />
+      <stop offset="72%" stop-color="#fc9d64" />
+      <stop offset="88%" stop-color="#fec57c" />
+      <stop offset="100%" stop-color="#ffe2a3" />
     </linearGradient>
+
+    <radialGradient id="sun-glow" cx="44%" cy="72%" r="28%">
+      <stop offset="0%" stop-color="#fff4cc" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#ffd990" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#ffaa66" stop-opacity="0" />
+    </radialGradient>
 
     <!-- Circular badge boundary for sharp tab display across dark and light browser themes -->
     <clipPath id="fav-circle-clip">
-      <circle cx="256" cy="256" r="230" />
+      <circle cx="256" cy="256" r="240" />
     </clipPath>
   </defs>
 
   <g clip-path="url(#fav-circle-clip)">
-    <!-- Sky background -->
-    <circle cx="256" cy="256" r="230" fill="url(#sunset-fav)" />
+    <!-- Sunset sky & warm sun glow -->
+    <circle cx="256" cy="256" r="240" fill="url(#sunset-fav)" />
+    <circle cx="256" cy="256" r="240" fill="url(#sun-glow)" />
 
-    <!-- Low-poly faceted mountain peaks with open sky clearance -->
-    <!-- Distant background peaks -->
-    <polygon points="10,512 110,310 220,512" fill="#548979" />
-    <polygon points="250,512 410,280 500,512" fill="#14413f" />
+    <!-- Soft apricot cloud -->
+    <path
+      d="M52 150 C68 136 92 132 108 142 C122 134 142 138 152 148 C162 146 176 150 184 156 L52 156 Z"
+      fill="#f8a982"
+      fill-opacity="0.72"
+    />
 
-    <!-- Center majestic mountain -->
-    <!-- Sunlit facet -->
-    <polygon points="70,512 250,250 285,512" fill="#88a886" />
-    <!-- Shadow facet -->
-    <polygon points="250,250 440,512 285,512" fill="#296e63" />
+    <!-- Glowing sun disc peeking over the mountain saddle -->
+    <circle cx="232" cy="390" r="36" fill="#fff5d1" />
 
-    <!-- Foreground foothill facet -->
-    <polygon points="150,512 295,370 380,512" fill="#1d5750" />
-    <polygon points="150,512 295,370 240,512" fill="#6d9988" />
+    <!-- Low-poly faceted mountain peaks -->
+    <!-- Distant central saddle -->
+    <polygon points="90,512 184,380 286,412 362,364 440,512" fill="#5e877a" />
+    <!-- Left peak -->
+    <polygon points="-20,512 92,332 198,512" fill="#89a88e" />
+    <polygon points="92,332 152,442 198,512" fill="#4f7c6f" />
+    <!-- Mid-left shadow peak -->
+    <polygon points="104,512 186,392 276,512" fill="#3a6359" />
+    <!-- Mid-right sunlit peak -->
+    <polygon points="204,512 310,358 416,512" fill="#7aa18d" />
+    <!-- Right tall peak -->
+    <polygon points="296,512 406,338 524,512" fill="#235452" />
+    <polygon points="296,512 406,338 378,512" fill="#4e7f75" />
+
+    <!-- Foreground faceted slope & dark pine ridge -->
+    <polygon points="82,512 204,412 316,512" fill="#6b9684" />
+    <path
+      d="M0 448 L96 438 L196 466 L314 452 L424 438 L512 444 L512 512 L0 512 Z"
+      fill="#16353a"
+    />
+
+    <!-- Delicate tapered wingtip vapor trail -->
+    <path
+      d="M150 202 Q104 224 30 238 Q106 234 150 202 Z"
+      fill="#ffe8d6"
+      fill-opacity="0.65"
+    />
+
+    <!-- Climbing high-wing propeller plane silhouette -->
+    <g fill="#152642">
+      <!-- Vertical tail fin & horizontal stabilizer seamlessly joined to fuselage -->
+      <path d="M138 286 L120 238 L142 232 L178 274 L148 290 Z" />
+      <path d="M114 290 L156 276 L176 286 L132 296 Z" />
+      <!-- Fuselage & nose -->
+      <path
+        d="M138 292 C192 284 268 264 334 242 C360 233 374 222 372 214 C368 205 344 206 314 214 L256 226 C224 236 184 264 138 292 Z"
+      />
+      <!-- High wing -->
+      <path d="M148 202 L176 190 L314 214 L268 232 Z" />
+      <!-- Wing strut -->
+      <path d="M244 218 L252 216 L296 252 L288 255 Z" />
+      <!-- Spinner -->
+      <path d="M368 212 L386 213 L370 222 Z" />
+    </g>
+
+    <!-- Cabin windows letting sunset sky through -->
+    <path d="M242 246 C248 236 260 231 270 232 L274 244 L244 252 Z" fill="#e98468" />
+    <path d="M276 232 L296 227 L304 237 L279 243 Z" fill="#e47c64" />
+    <path d="M303 224 L322 220 C328 224 330 229 326 232 L309 236 Z" fill="#dd7560" />
+
+    <!-- Translucent spinning propeller blur -->
+    <ellipse
+      cx="368"
+      cy="218"
+      rx="12"
+      ry="38"
+      transform="rotate(-12 368 218)"
+      fill="#ffe2b8"
+      fill-opacity="0.28"
+      stroke="#ffe7c2"
+      stroke-width="2"
+      stroke-opacity="0.55"
+    />
   </g>
 </svg>
