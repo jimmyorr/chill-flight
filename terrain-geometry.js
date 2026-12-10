@@ -2349,6 +2349,75 @@ export var snowmanMat = createMaterial({
   flatShading: true,
 });
 
+// Zero-idle-cost 3-ball snowman split (registered only in debrisTypes when
+// knocked over): bottom ball, torso with full twig arms & scarf, and head with
+// carrot nose/hat. Each tier merges a snug solid snow core so tumbling balls
+// never show hollow cut holes.
+let _snowmanDebrisGeos = null;
+function capSnowball(shellGeo, cy, rx, ry) {
+  const core = new THREE.IcosahedronGeometry(1, 2).toNonIndexed();
+  core.scale(rx * 0.992, ry * 0.992, rx * 0.992);
+  core.translate(0, cy, 0);
+  const sPos = shellGeo.attributes.position.array;
+  const sCol = shellGeo.attributes.color.array;
+  const cPos = core.attributes.position.array;
+  const pos = new Float32Array(sPos.length + cPos.length);
+  pos.set(sPos, 0);
+  pos.set(cPos, sPos.length);
+  const col = new Float32Array(sCol.length + cPos.length);
+  col.set(sCol, 0);
+  // Match polyforkSnowman's packed-snow linear RGB (#e9edf0 -> 0.815, 0.847, 0.871)
+  for (let i = 0; i < cPos.length; i += 3) {
+    col[sCol.length + i] = 0.815;
+    col[sCol.length + i + 1] = 0.847;
+    col[sCol.length + i + 2] = 0.871;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeVertexNormals();
+  out.computeBoundingSphere();
+  return out;
+}
+export function buildSnowmanDebrisGeos() {
+  if (_snowmanDebrisGeos) return _snowmanDebrisGeos;
+  const asset = polyforkSnowman.createAsset({colorway: 'classic-red'});
+  const isBot = (low, hex, _rad, high) =>
+    hex !== 'c2362f' && (low + high) * 0.5 < 0.54;
+  // Head keeps 100% of carrot nose ('f0a03c'), coal face, and crown; torso
+  // keeps 100% of stick arms ('644024'), arm snow ridges (rad >= 0.30), and
+  // the entire knitted red scarf collar + tail ('c2362f').
+  const isHead = (low, hex, rad, high) =>
+    hex === 'f0a03c' ||
+    (hex !== '644024' &&
+      hex !== 'c2362f' &&
+      (low + high) * 0.5 >= 1.01 &&
+      rad < 0.3);
+  const isMid = (low, hex, rad, high) =>
+    !isBot(low, hex, rad, high) && !isHead(low, hex, rad, high);
+  _snowmanDebrisGeos = {
+    snowmanBottom: capSnowball(
+      mergeAsset(asset, 0, SNOWMAN_SCALE, 0, isBot),
+      0.27 * SNOWMAN_SCALE,
+      0.35 * SNOWMAN_SCALE,
+      0.3 * SNOWMAN_SCALE
+    ),
+    snowmanMid: capSnowball(
+      mergeAsset(asset, 0, SNOWMAN_SCALE, 0, isMid),
+      0.76 * SNOWMAN_SCALE,
+      0.28 * SNOWMAN_SCALE,
+      0.25 * SNOWMAN_SCALE
+    ),
+    snowmanHead: capSnowball(
+      mergeAsset(asset, 0, SNOWMAN_SCALE, 0, isHead),
+      1.18 * SNOWMAN_SCALE,
+      0.21 * SNOWMAN_SCALE,
+      0.22 * SNOWMAN_SCALE
+    ),
+  };
+  return _snowmanDebrisGeos;
+}
+
 // Reusable house & two-story house geometries (building-models.js)
 var _houseGeos = buildHouseGeos();
 export var houseBodyGeo = _houseGeos.houseBody;

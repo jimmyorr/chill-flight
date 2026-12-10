@@ -12,6 +12,7 @@ import {
   stepFlareArc,
   stepFlying,
   stepFold,
+  stepParachuteFlutter,
   stepRunawayWheel,
   stepScatter,
   stepSink,
@@ -23,11 +24,13 @@ import {createMaterial} from '../constants.js';
 import {
   barnBodyGeo,
   barnRoofGeo,
+  buildSnowmanDebrisGeos,
   houseAdobeBodyGeo,
   houseBodyGeo,
   houseChimneyGeo,
   houseRoofGeo,
   icebergMat,
+  snowmanMat,
   twoStoryAdobeBodyGeo,
   twoStoryBodyGeo,
   twoStoryChimneyGeo,
@@ -60,6 +63,7 @@ export const destructibleTypes = new Set([
   'rock',
   'granite',
   'snowman',
+  'dinosaur_skull',
   // Structures
   'house',
   'two_story_house',
@@ -314,26 +318,186 @@ export function startDestruction(type, previewGroup, mats = {}) {
 
   // 4. Campfire
   else if (type === 'campfire') {
-    previewGroup.children.forEach((c) => {
+    previewGroup.children.forEach((c, idx) => {
       if (c.material !== mats.woodMat) {
         c.visible = false;
       } else {
-        const ang = Math.random() * Math.PI * 2;
-        addFling(
-          c,
-          (Math.cos(ang) * 7 + dx * 4) / s,
-          (4 + Math.random() * 4) / s,
-          (Math.sin(ang) * 7 + dz * 4) / s,
-          3,
-          localGroundY + 0.3
-        );
+        const ang = (idx / 4) * Math.PI * 2 + 0.3;
+        addBounce(c, {
+          vx: (Math.cos(ang) * 9 + dx * 5) / s,
+          vy: (12 + (idx % 2) * 3) / s,
+          vz: (Math.sin(ang) * 9 + dz * 5) / s,
+          spin: 6,
+          gravity,
+          maxBounces: 2,
+          restitution: 0.42,
+          restOffset: 0.4 / s,
+        });
       }
     });
     const emberMat = createMaterial({
       color: 0xff6622,
       emissive: 0xff4400,
     });
-    addRubble(8, 2, emberMat, new THREE.BoxGeometry(0.3, 0.3, 0.3), 0.8, 0.8);
+    addRubble(
+      12,
+      3,
+      emberMat,
+      new THREE.BoxGeometry(0.35, 0.35, 0.35),
+      1.0,
+      1.2
+    );
+  }
+
+  // 4a. Snowman: playful 3-ball pop-apart + flying snowballs
+  else if (type === 'snowman') {
+    previewGroup.children.forEach((c) => {
+      c.visible = false;
+    });
+    const parts = buildSnowmanDebrisGeos();
+    const specs = [
+      ['snowmanBottom', dx * 6, 8, dz * 6, 3.5, 1, 0.32, 2.05],
+      ['snowmanMid', dx * 12 - dz * 6, 16, dz * 12 + dx * 6, 6.5, 2, 0.44, 1.9],
+      [
+        'snowmanHead',
+        dx * 10 + dz * 5,
+        22,
+        dz * 10 - dx * 5,
+        8.5,
+        2,
+        0.48,
+        1.65,
+      ],
+    ];
+    for (const [k, vx, vy, vz, spin, maxB, rest, off] of specs) {
+      const m = new THREE.Mesh(parts[k], snowmanMat);
+      previewGroup.add(m);
+      addBounce(m, {
+        vx: vx / s,
+        vy: vy / s,
+        vz: vz / s,
+        spin,
+        gravity: gravity * 0.82,
+        maxBounces: maxB,
+        restitution: rest,
+        restOffset: off / s,
+      });
+    }
+    const snowMat = createMaterial({color: 0xf4f7ff, flatShading: true});
+    const ballGeo = new THREE.IcosahedronGeometry(0.85, 0);
+    for (let k = 0; k < 7; k++) {
+      const ang = (k / 7) * Math.PI * 2 + 0.35;
+      const m = new THREE.Mesh(ballGeo, snowMat);
+      m.position.set(
+        Math.cos(ang) * 4.2,
+        localGroundY + 4.0 + (k % 3) * 1.4,
+        Math.sin(ang) * 4.2
+      );
+      previewGroup.add(m);
+      addBounce(m, {
+        vx: (Math.cos(ang) * 12 + dx * 8) / s,
+        vy: (12 + (k % 3) * 2.5) / s,
+        vz: (Math.sin(ang) * 12 + dz * 8) / s,
+        spin: 7,
+        gravity: gravity * 0.85,
+        maxBounces: 2,
+        restitution: 0.4,
+        restOffset: 0.85 / s,
+      });
+    }
+  }
+
+  // 4a2. Cactus: juicy green succulent chunks bouncing apart
+  else if (type === 'cactus') {
+    previewGroup.children.forEach((c) => {
+      c.visible = false;
+    });
+    const chunkMat = createMaterial({color: 0x5aa648, flatShading: true});
+    const chunkGeo = new THREE.CylinderGeometry(0.82, 0.95, 1.5, 6);
+    for (let k = 0; k < 7; k++) {
+      const m = new THREE.Mesh(chunkGeo, chunkMat);
+      const ang = (k / 7) * Math.PI * 2;
+      m.position.set(
+        Math.cos(ang) * 1.2,
+        localGroundY + 1.5 + k * 1.4,
+        Math.sin(ang) * 1.2
+      );
+      previewGroup.add(m);
+      addBounce(m, {
+        vx: (Math.cos(ang) * 10 + dx * 12) / s,
+        vy: (12 + (k % 3) * 3) / s,
+        vz: (Math.sin(ang) * 10 + dz * 12) / s,
+        spin: 6.5,
+        gravity: gravity * 0.82,
+        maxBounces: 2,
+        restitution: 0.45,
+        restOffset: 0.9 / s,
+      });
+    }
+  }
+
+  // 4a3. Dinosaur skulls: bouncing fossil skulls + tapered bone tooth shards
+  else if (type === 'dinosaur_skull') {
+    const meshes = previewGroup.children.filter((c) => c.isMesh);
+    meshes.forEach((m, i) => {
+      addBounce(m, {
+        vx: (dx * 16 + (i - 1) * 5) / s,
+        vy: (15 + (i % 2) * 3) / s,
+        vz: (dz * 16) / s,
+        axis: axis.clone(),
+        spin: 4.2,
+        settleAngle: Math.PI * 0.45,
+        gravity: gravity * 1.1,
+        maxBounces: 2,
+        restitution: 0.34,
+        restOffset: 4.4 / s,
+      });
+    });
+    const boneMat = createMaterial({color: 0xebe3cf, flatShading: true});
+    addRubble(10, 12, boneMat, new THREE.ConeGeometry(0.62, 2.2, 5), 1.3, 2.0);
+  }
+
+  // 4a4. Tent: upward pop + billowing parachute flutter descent + popping stakes
+  else if (type === 'tent') {
+    previewGroup.updateMatrixWorld(true);
+    const meshes = previewGroup.children.filter((c) => c.isMesh);
+    meshes.forEach((m, i) => {
+      const box = new THREE.Box3().setFromObject(m);
+      const center = previewGroup.worldToLocal(
+        box.getCenter(new THREE.Vector3())
+      );
+      const localH = (box.max.y - box.min.y) / s;
+      addPiece(m, {
+        kind: 'parachute',
+        from: center,
+        x: center.x,
+        y: center.y,
+        z: center.z,
+        vx: (dx * 14 + (i - 1) * 4) / s,
+        vy: 23 / s,
+        vz: (dz * 14) / s,
+        perpX: -dz,
+        perpZ: dx,
+        age: 0,
+        swayPhase: i * 1.4,
+        swayRate: 5.8,
+        swayAmp: 0.46,
+        swayDrift: 8.5 / s,
+        yaw: 0,
+        yawSpin: 1.4 * (i % 2 ? 1 : -1),
+        tiltX: 0,
+        tiltZ: 0,
+        scaleY: 1.2,
+        scaleXZ: 1.15,
+        drag: 2.2,
+        gravity: -16 / s,
+        terminalVy: -8.5 / s,
+        restOffset: Math.max(0.8 / s, localH * 0.28),
+        done: false,
+      });
+    });
+    const stakeMat = createMaterial({color: 0x85603d, flatShading: true});
+    addRubble(6, 6, stakeMat, new THREE.BoxGeometry(0.28, 1.1, 0.28), 1.0, 0.6);
   }
 
   // 4b. Landmark towers (fireLookout, waterTower, windpump side by side)
@@ -888,6 +1052,20 @@ export function startDestruction(type, previewGroup, mats = {}) {
             _m.multiply(_r2.makeRotationAxis(anim.flipAxis, anim.flipAngle));
           }
           _m.multiply(_r.makeRotationAxis(anim.axis, anim.angle));
+          _m.multiply(
+            _t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z)
+          );
+          _m.multiply(_m0.fromArray(piece.m0));
+          _m.toArray(piece.m);
+          piece.mesh.matrix.fromArray(piece.m);
+        } else if (anim.kind === 'parachute') {
+          stepParachuteFlutter(anim, dt, () => localGroundY);
+          const sxz = anim.scaleXZ ?? 1;
+          _m.makeTranslation(anim.x, anim.y, anim.z);
+          _m.multiply(_r.makeRotationY(anim.yaw));
+          _m.multiply(_r2.makeRotationX(anim.tiltX));
+          _m.multiply(_t.makeRotationZ(anim.tiltZ));
+          _m.multiply(_t.makeScale(sxz, anim.scaleY, sxz));
           _m.multiply(
             _t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z)
           );

@@ -21,6 +21,7 @@ import {
   stepFlareArc,
   stepFlying,
   stepFold,
+  stepParachuteFlutter,
   stepRunawayWheel,
   stepScatter,
   stepSheepPunt,
@@ -775,6 +776,48 @@ check(
   check(
     'stepFlareArc shoots skyward under gentle drag and burns out cleanly at duration',
     flare.done && maxY > 75 && flare.x > 10 && flare.age >= 2.8
+  );
+
+  // Wave 3: Tent parachute billow & flutter descent
+  const tent = {
+    x: 0,
+    y: 2,
+    z: 0,
+    vx: 16,
+    vy: 24,
+    vz: 0,
+    perpX: 0,
+    perpZ: 1,
+    age: 0,
+    swayPhase: 0,
+    swayRate: 5.6,
+    swayAmp: 0.36,
+    swayDrift: 7.5,
+    yaw: 0,
+    yawSpin: 1.1,
+    tiltX: 0,
+    tiltZ: 0,
+    scaleY: 1,
+    drag: 2.2,
+    gravity: -16,
+    terminalVy: -8.5,
+    restOffset: 0.8,
+    done: false,
+  };
+  let peakY = tent.y;
+  let maxTilt = 0;
+  for (let i = 0; i < 600 && !tent.done; i++) {
+    stepParachuteFlutter(tent, 1 / 60, () => 0);
+    if (tent.y > peakY) peakY = tent.y;
+    if (Math.abs(tent.tiltX) > maxTilt) maxTilt = Math.abs(tent.tiltX);
+  }
+  check(
+    'stepParachuteFlutter pops upward, flutters side-to-side, and settles crumpled on ground',
+    tent.done &&
+      peakY > 12 &&
+      maxTilt > 0.25 &&
+      tent.scaleY < 0.6 &&
+      Math.abs(tent.y - 0.8) < 0.01
   );
 }
 

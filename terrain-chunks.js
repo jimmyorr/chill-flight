@@ -195,6 +195,7 @@ import {
   smokeMat,
   snowRockMat,
   snowSpruceGeos,
+  buildSnowmanDebrisGeos,
   snowmanGeo,
   snowmanMat,
   strawHutBodyGeo,
@@ -1258,9 +1259,13 @@ debrisType('boatDeck', boatDeckGeo, boatDeckMat);
 debrisType('boatMast', boatMastGeo, woodMat);
 debrisType('boatBoom', boatBoomGeo, woodMat);
 debrisType('boatSail', boatSailGeo, boatSailMat);
-// Split debris for hero towers (waterTower, windpump): created only when hit
+// Split debris for hero towers (waterTower, windpump, fireLookout) and snowmen:
+// created only when hit so idle draw calls stay zero
 for (const [type, geo] of Object.entries(buildLandmarkDebrisGeos())) {
   debrisType(type, geo, buildingMat);
+}
+for (const [type, geo] of Object.entries(buildSnowmanDebrisGeos())) {
+  debrisType(type, geo, snowmanMat);
 }
 
 // A rock arch as a breakable prop: it comes down in its blocks, but only

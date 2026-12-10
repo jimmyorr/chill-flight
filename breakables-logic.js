@@ -719,3 +719,52 @@ export function stepFlareArc(s, dt) {
   if (s.age >= (s.duration ?? 2.8)) s.done = true;
   return s;
 }
+
+// One step of a tent popping upward on impact, billowing open, and fluttering
+// side-to-side like a loose parachute under heavy air drag before settling
+// crumpled onto the terrain.
+export function stepParachuteFlutter(s, dt, groundAt) {
+  s.justLanded = false;
+  if (s.done) return s;
+  s.age = (s.age || 0) + dt;
+  const drag = s.drag ?? 2.3;
+  const damp = Math.max(0, 1 - drag * dt);
+  s.vx *= damp;
+  s.vz *= damp;
+  const grav = s.gravity ?? -16;
+  // Lighter drag during initial upward pop, stronger canopy drag on descent
+  const vDrag = s.vy > 0 ? 0.65 : 1.25;
+  s.vy = Math.max(
+    s.terminalVy ?? -8.5,
+    s.vy * Math.max(0, 1 - vDrag * dt) + grav * dt
+  );
+  const phase = (s.swayPhase || 0) + dt * (s.swayRate ?? 5.6);
+  s.swayPhase = phase;
+  const swayAmp = s.swayAmp ?? 0.34;
+  // Lateral parachute drift oscillates as the canopy rocks
+  const drift = Math.cos(phase) * (s.swayDrift ?? 5.5);
+  s.x += (s.vx + drift * (s.perpX ?? 0)) * dt;
+  s.z += (s.vz + drift * (s.perpZ ?? 1)) * dt;
+  s.y += s.vy * dt;
+  s.yaw = (s.yaw || 0) + (s.yawSpin ?? 1.1) * dt;
+  s.tiltX = Math.sin(phase) * swayAmp;
+  s.tiltZ = Math.cos(phase * 0.78) * swayAmp * 0.75;
+  // Brief upward billow puff + breathing canopy flare while fluttering
+  const puff = Math.exp(-s.age * 3.0);
+  s.scaleY = 1 + 0.22 * puff - Math.abs(Math.sin(phase)) * 0.08;
+  s.scaleXZ = 1 + 0.16 * puff + Math.abs(Math.sin(phase)) * 0.1;
+  const floor = groundAt(s.x, s.z) + (s.restOffset ?? 0.6);
+  if (s.y <= floor && s.vy < 0) {
+    s.y = floor;
+    s.vx = 0;
+    s.vy = 0;
+    s.vz = 0;
+    s.tiltX *= 0.22;
+    s.tiltZ *= 0.22;
+    s.scaleY = 0.52;
+    s.scaleXZ = 1.12;
+    s.justLanded = true;
+    s.done = true;
+  }
+  return s;
+}

@@ -57,13 +57,19 @@ import {
 import {buildingMat} from './building-models.js';
 import {
   playBarnChaffBurst,
+  playBoneClatter,
+  playCactusSquish,
+  playCampfireBurst,
   playElectricZap,
   playFerrisWheelCrash,
   playLighthouseShatter,
   playLookoutFlare,
+  playOrnamentChime,
   playShatter,
   playSmash,
+  playSnowmanPop,
   playStoneWallSmash,
+  playTentPop,
   playTinCanClatter,
   playWaterDeluge,
   playWaterTowerBurst,
@@ -100,6 +106,7 @@ import {
   stepFlareArc,
   stepFlying,
   stepFold,
+  stepParachuteFlutter,
   stepRunawayWheel,
   stepSheepPunt,
   stepSink,
@@ -261,6 +268,12 @@ const FLARE_SMOKE = new THREE.Color(0.98, 0.44, 0.4);
 const LANTERN_GOLD = new THREE.Color(1.0, 0.92, 0.52);
 const LANTERN_GLASS = new THREE.Color(0.78, 0.95, 1.0);
 const EXHAUST_DARK = new THREE.Color(0.32, 0.3, 0.28);
+const CACTUS_MIST = new THREE.Color(0.46, 0.84, 0.38);
+const CACTUS_JUICE = new THREE.Color(0.72, 0.96, 0.45);
+const BONE_DUST = new THREE.Color(0.92, 0.87, 0.76);
+const XMAS_RED = new THREE.Color(1.0, 0.22, 0.25);
+const XMAS_GOLD = new THREE.Color(1.0, 0.86, 0.26);
+const XMAS_GREEN = new THREE.Color(0.24, 0.94, 0.44);
 const DUST = new THREE.Color(0.8, 0.75, 0.66);
 const _dust = new THREE.Color();
 const _m = new THREE.Matrix4();
@@ -278,6 +291,10 @@ const _p = new THREE.Vector3();
 const rubbleGeo = new THREE.BoxGeometry(1, 1, 1);
 // Chunks of ice, glassy like the berg they came off
 const iceChunkGeo = new THREE.IcosahedronGeometry(0.65, 0);
+// Zero-idle-cost shared debris primitives (all reuse houseTintMat):
+const snowballGeo = new THREE.IcosahedronGeometry(0.95, 0);
+const cactusChunkGeo = new THREE.CylinderGeometry(0.82, 0.95, 1.5, 6);
+const boneShardGeo = new THREE.ConeGeometry(0.62, 2.2, 5);
 
 // Wrecks this session, by chunk key then prop index: {x, z, pieces:
 // [{type, m, color}]}, m being the piece's matrix where it lies
@@ -308,6 +325,15 @@ const chunkKey = (cx, cz) => `${ChillFlightLogic.WORLD_SEED}:${cx},${cz}`;
 function typeInfo(type) {
   if (type === 'rubble') {
     return {geo: rubbleGeo, mat: houseTintMat, useColor: true};
+  }
+  if (type === 'snowball') {
+    return {geo: snowballGeo, mat: houseTintMat, useColor: true};
+  }
+  if (type === 'cactusChunk') {
+    return {geo: cactusChunkGeo, mat: houseTintMat, useColor: true};
+  }
+  if (type === 'boneShard') {
+    return {geo: boneShardGeo, mat: houseTintMat, useColor: true};
   }
   if (type === 'iceChunk') return {geo: iceChunkGeo, mat: icebergMat};
   return globalInstancer.types.get(type) || debrisTypes.get(type);
@@ -2199,7 +2225,9 @@ const REACTIONS = [
   {
     id: 'streetlight',
     match: ({firstType}) =>
-      firstType === 'streetlightPole' || firstType === 'breakwaterBeacon',
+      firstType === 'streetlightPole' ||
+      firstType === 'breakwaterBeacon' ||
+      firstType === 'xmasLampPost',
     weight: 'light',
     onHit(ctx) {
       const {
@@ -2790,7 +2818,759 @@ const REACTIONS = [
     sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
   },
 
-  // Small props (campfires and other BREAKABLE.SMALL items)
+  // Wave 3: Campfire - charred logs scatter & bounce radially while a rising
+  // ember & spark fountain erupts skyward for 2.3 s.
+  {
+    id: 'campfire',
+    match: ({firstType}) => firstType === 'fireLog',
+    weight: 'light',
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      const fwd = Math.min(20, Math.max(8, kts * 0.1));
+      parts.forEach((part, k) => {
+        if (
+          GOES_OUT.test(part.type) ||
+          part.type === 'fireCore' ||
+          part.type === 'fireSmoke'
+        ) {
+          return;
+        }
+        const m = copyMatrix(part);
+        const box = partBox(part.type, m, 0);
+        const lcx = (box.min.x + box.max.x) * 0.5;
+        const lcy = (box.min.y + box.max.y) * 0.5;
+        const lcz = (box.min.z + box.max.z) * 0.5;
+        const ang =
+          (k / Math.max(1, parts.length)) * Math.PI * 2 + rand(-0.4, 0.4);
+        const out = rand(8, 15);
+        const piece = addPiece(part.type, m, copyColor(part), group, {
+          object: part.object,
+          k,
+        });
+        bouncePiece(piece, lcx, lcy, lcz, {
+          vx: Math.cos(ang) * out + dx * fwd * 0.45,
+          vy: rand(11, 17),
+          vz: Math.sin(ang) * out + dz * fwd * 0.45,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-0.5, 0.5),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(5, 9),
+          maxBounces: 2,
+          restitution: 0.42,
+          friction: 0.65,
+          restOffset: 0.45,
+        });
+      });
+      // Immediate fiery ember eruption + warm smoke puff
+      sparkBurst(x, base + 1.5, z, 36, FLARE_CORE, EMBERS, 28, -16, 2.6);
+      sparkBurst(x, base + 1.5, z, 22, FLARE_RED, STEEL_SPARK_B, 22, -12, 2.4);
+      cloudBurst(x, base + 2, z, 4.5, 3, EMBERS, 16, 3.2, 10, 12, 0.72, 1.8);
+      cloudBurst(x, base + 1, z, 3.5, 2, dust, 10, 2.8, 8, 4, 0.55, 1.8);
+      // Continuous rising ember & spark fountain (2.3 s)
+      addEmitter(group, x, base + 1.0, z, 2.3, (e, dt) => {
+        e.accum += dt;
+        if (e.accum < 0.055) return;
+        e.accum = 0;
+        const fade = Math.max(0.2, 1 - e.age / e.duration);
+        sparkBurst(
+          e.x + rand(-1.5, 1.5),
+          e.y,
+          e.z + rand(-1.5, 1.5),
+          Math.max(4, Math.round(9 * fade)),
+          FLARE_CORE,
+          FLARE_RED,
+          14 + 14 * fade,
+          6,
+          2.2 * fade + 0.7
+        );
+        if (Math.random() < 0.5) {
+          cloudBurst(
+            e.x,
+            e.y + 1,
+            e.z,
+            2.2,
+            1.5,
+            EMBERS,
+            2,
+            2.4,
+            7.5,
+            10 * fade + 4,
+            0.48 * fade,
+            1.5
+          );
+        }
+      });
+    },
+    sfx: (_ctx, loud) => playCampfireBurst(loud),
+  },
+
+  // Wave 3: Tents (tent0-2) - pop upward briefly on impact, billow open with
+  // popping stakes, and flutter side-to-side like a loose canvas parachute.
+  {
+    id: 'tent',
+    match: ({firstType}) => /^tent[0-2]$/.test(firstType),
+    weight: 'light',
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      const m = copyMatrix(parts[0]);
+      const box = partBox(parts[0].type, m, 0);
+      const tcx = (box.min.x + box.max.x) * 0.5;
+      const tcy = (box.min.y + box.max.y) * 0.5;
+      const tcz = (box.min.z + box.max.z) * 0.5;
+      const tentH = Math.max(4, box.max.y - box.min.y);
+      const fwd = Math.min(24, Math.max(12, kts * 0.15));
+      const piece = addPiece(parts[0].type, m, copyColor(parts[0]), group);
+      piece.m0 = m.slice();
+      piece.anim = {
+        kind: 'parachute',
+        from: new THREE.Vector3(tcx, tcy, tcz),
+        x: tcx,
+        y: tcy,
+        z: tcz,
+        vx: dx * fwd + rand(-3, 3),
+        vy: rand(22, 27),
+        vz: dz * fwd + rand(-3, 3),
+        perpX: -dz,
+        perpZ: dx,
+        age: 0,
+        swayPhase: rand(0, Math.PI * 2),
+        swayRate: rand(5.6, 6.8),
+        swayAmp: 0.46,
+        swayDrift: 10,
+        yaw: 0,
+        yawSpin: rand(-1.8, 1.8),
+        tiltX: 0,
+        tiltZ: 0,
+        scaleY: 1.2,
+        scaleXZ: 1.15,
+        drag: 2.2,
+        gravity: -16,
+        terminalVy: -8.5,
+        restOffset: tentH * 0.28,
+        justLanded: false,
+        onLand(p) {
+          const a = p.anim;
+          cloudBurst(a.x, a.y, a.z, 4.5, 2, dust, 14, 3, 9, 4, 0.65, 1.6);
+        },
+        done: false,
+      };
+      moving.add(piece);
+      // 4 tiny wooden tent stakes ripping loose on gust liftoff
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + 0.4;
+        const px = x + Math.cos(ang) * 2.5;
+        const py = base + 0.8;
+        const pz = z + Math.sin(ang) * 2.5;
+        _m.compose(
+          _p.set(px, py, pz),
+          _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), 0)),
+          _s.set(0.35, 1.4, 0.35)
+        );
+        const stake = addPiece(
+          'rubble',
+          _m.toArray(new Float32Array(16)),
+          [0.52, 0.38, 0.24],
+          group
+        );
+        bouncePiece(stake, px, py, pz, {
+          vx: Math.cos(ang) * rand(8, 13) + dx * 6,
+          vy: rand(9, 15),
+          vz: Math.sin(ang) * rand(8, 13) + dz * 6,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-1, 1),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(8, 14),
+          maxBounces: 1,
+          restitution: 0.35,
+          restOffset: 0.3,
+        });
+      }
+      cloudBurst(x, base + 1, z, 5, 2.5, dust, 18, 3.8, 11, 6, 0.72, 1.6);
+    },
+    sfx: (_ctx, loud) => playTentPop(loud),
+  },
+
+  // Wave 3: Snowmen - pop playfully apart into 3 solid snowballs (bottom,
+  // torso with whole twig arms/scarf, and high-popping head) + snowball flurry!
+  {
+    id: 'snowman',
+    match: ({kind}) => kind === BREAKABLE.SNOWMAN,
+    weight: 'light',
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts} = ctx;
+      const m0 = copyMatrix(parts[0]);
+      const fwd = Math.min(22, Math.max(11, kts * 0.14));
+      const segments = [
+        {
+          type: 'snowmanBottom',
+          vx: dx * fwd * 0.35 + rand(-3, 3),
+          vy: rand(6, 9),
+          vz: dz * fwd * 0.35 + rand(-3, 3),
+          spin: rand(2.5, 4.5),
+          maxBounces: 1,
+          restitution: 0.32,
+          restOffset: 2.05,
+        },
+        {
+          type: 'snowmanMid',
+          vx: dx * fwd * 0.85 - dz * rand(5, 9),
+          vy: rand(14, 18),
+          vz: dz * fwd * 0.85 + dx * rand(5, 9),
+          spin: rand(5.5, 8.5),
+          maxBounces: 2,
+          restitution: 0.44,
+          restOffset: 1.9,
+        },
+        {
+          type: 'snowmanHead',
+          vx: dx * fwd * 0.7 + dz * rand(4, 8),
+          vy: rand(22, 27),
+          vz: dz * fwd * 0.7 - dx * rand(4, 8),
+          spin: rand(7.5, 11.0),
+          maxBounces: 2,
+          restitution: 0.48,
+          restOffset: 1.65,
+        },
+      ];
+      for (const seg of segments) {
+        const segM = m0.slice();
+        const box = partBox(seg.type, segM, 0);
+        const scx = (box.min.x + box.max.x) * 0.5;
+        const scy = (box.min.y + box.max.y) * 0.5;
+        const scz = (box.min.z + box.max.z) * 0.5;
+        const piece = addPiece(seg.type, segM, null, group);
+        bouncePiece(piece, scx, scy, scz, {
+          vx: seg.vx,
+          vy: seg.vy,
+          vz: seg.vz,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-0.4, 0.4),
+            rand(-1, 1)
+          ).normalize(),
+          spin: seg.spin,
+          gravity: GRAVITY * 0.82,
+          maxBounces: seg.maxBounces,
+          restitution: seg.restitution,
+          friction: 0.68,
+          restOffset: seg.restOffset,
+          onLand(p) {
+            const a = p.anim;
+            cloudBurst(
+              a.x,
+              a.y,
+              a.z,
+              3,
+              2,
+              LANTERN_GLASS,
+              8,
+              2.4,
+              7,
+              3.5,
+              0.62,
+              1.3
+            );
+          },
+        });
+      }
+      // Flurry of flying snowballs spreading cleanly outward
+      for (let k = 0; k < 7; k++) {
+        const ang = (k / 7) * Math.PI * 2 + rand(-0.2, 0.2);
+        const sz = rand(0.65, 1.15);
+        const px = x + Math.cos(ang) * rand(3.4, 4.8);
+        const py = base + rand(3.5, 9.0);
+        const pz = z + Math.sin(ang) * rand(3.4, 4.8);
+        _m.compose(
+          _p.set(px, py, pz),
+          _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), 0)),
+          _s.set(sz, sz, sz)
+        );
+        const ball = addPiece(
+          'snowball',
+          _m.toArray(new Float32Array(16)),
+          [0.94, 0.97, 1.0],
+          group
+        );
+        const out = rand(10, 18);
+        bouncePiece(ball, px, py, pz, {
+          vx: Math.cos(ang) * out + dx * fwd * 0.55,
+          vy: rand(12, 20),
+          vz: Math.sin(ang) * out + dz * fwd * 0.55,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-1, 1),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(5, 10),
+          gravity: GRAVITY * 0.85,
+          maxBounces: 2,
+          restitution: 0.4,
+          restOffset: sz * 0.9,
+        });
+      }
+      // Crisp frosty cyan-white snow crystal sparkle + quick clearing powder puff
+      sparkBurst(x, base + 5, z, 28, ELECTRIC_A, SNOW, 24, -26, 2.2);
+      cloudBurst(
+        x,
+        base + 4,
+        z,
+        6,
+        6.5,
+        LANTERN_GLASS,
+        28,
+        4,
+        12,
+        8,
+        0.72,
+        1.5
+      );
+    },
+    sfx: (_ctx, loud) => playSnowmanPop(loud),
+  },
+
+  // Wave 3: Cactus - pops into bouncing juicy succulent chunks + vibrant green
+  // mist instead of tipping stiffly like a timber tree.
+  {
+    id: 'cactus',
+    match: ({firstType}) => firstType === 'cactus',
+    weight: 'light',
+    onHit(ctx) {
+      const {group, x, base, z, height, dx, dz, kts} = ctx;
+      const fwd = Math.min(24, Math.max(12, kts * 0.16));
+      const chunks = Math.min(9, Math.max(6, Math.round(height / 3)));
+      const greens = [
+        [0.32, 0.62, 0.28],
+        [0.44, 0.74, 0.34],
+        [0.64, 0.86, 0.44],
+      ];
+      for (let k = 0; k < chunks; k++) {
+        const ang = (k / chunks) * Math.PI * 2 + rand(-0.3, 0.3);
+        const sz = rand(0.95, 1.55);
+        const px = x + Math.cos(ang) * rand(0.5, 2.2);
+        const py = base + ((k + 0.5) / chunks) * height * 0.88 + 1.2;
+        const pz = z + Math.sin(ang) * rand(0.5, 2.2);
+        _m.compose(
+          _p.set(px, py, pz),
+          _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), rand(0, 3))),
+          _s.set(sz, sz * rand(0.85, 1.35), sz)
+        );
+        const piece = addPiece(
+          'cactusChunk',
+          _m.toArray(new Float32Array(16)),
+          greens[k % greens.length],
+          group
+        );
+        const out = rand(7, 15);
+        bouncePiece(piece, px, py, pz, {
+          vx: Math.cos(ang) * out + dx * fwd * 0.65,
+          vy: rand(11, 20),
+          vz: Math.sin(ang) * out + dz * fwd * 0.65,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-1, 1),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(4.5, 9),
+          gravity: GRAVITY * 0.82,
+          maxBounces: 2,
+          restitution: 0.45,
+          friction: 0.65,
+          restOffset: sz * 0.75,
+          onLand(p) {
+            const a = p.anim;
+            cloudBurst(
+              a.x,
+              a.y,
+              a.z,
+              2.5,
+              1.5,
+              CACTUS_MIST,
+              6,
+              2,
+              6,
+              3,
+              0.68,
+              1.4
+            );
+          },
+        });
+      }
+      // Juicy green mist + sparkling succulent droplet spray
+      cloudBurst(
+        x,
+        base + height * 0.4,
+        z,
+        5.5,
+        height * 0.5,
+        CACTUS_MIST,
+        32,
+        4.0,
+        11.5,
+        5.5,
+        0.78,
+        1.7
+      );
+      sparkBurst(
+        x,
+        base + height * 0.5,
+        z,
+        24,
+        CACTUS_JUICE,
+        CACTUS_MIST,
+        24,
+        -34,
+        2.4
+      );
+    },
+    sfx: (_ctx, loud) => playCactusSquish(loud),
+  },
+
+  // Wave 3: Dinosaur skulls (dinoSkull0-2) - heavy fossilized skull tumbles
+  // and settles cleanly onto the desert sand with xylophone bone clatter,
+  // tapered fossil tooth/horn shards, and a crisp chalky dust plume.
+  {
+    id: 'dinoSkull',
+    match: ({firstType}) => /^dinoSkull[0-2]$/.test(firstType),
+    weight: 'tree',
+    onHit(ctx) {
+      const {group, parts, x, base, z, height, dx, dz, kts} = ctx;
+      const m = copyMatrix(parts[0]);
+      const box = partBox(parts[0].type, m, 0);
+      const scx = (box.min.x + box.max.x) * 0.5;
+      const scy = (box.min.y + box.max.y) * 0.5;
+      const scz = (box.min.z + box.max.z) * 0.5;
+      const fwd = Math.min(26, Math.max(15, kts * 0.18));
+      const skull = addPiece(parts[0].type, m, copyColor(parts[0]), group);
+      bouncePiece(skull, scx, scy, scz, {
+        vx: dx * fwd + rand(-2.5, 2.5),
+        vy: rand(14, 18),
+        vz: dz * fwd + rand(-2.5, 2.5),
+        axis: new THREE.Vector3(dz, rand(-0.25, 0.25), -dx).normalize(),
+        spin: rand(3.6, 5.4),
+        settleAngle: Math.PI * 0.45,
+        gravity: GRAVITY * 1.12,
+        maxBounces: 2,
+        restitution: 0.34,
+        friction: 0.54,
+        spinDrag: 0.62,
+        restOffset: Math.max(4.5, (box.max.y - box.min.y) * 0.44),
+        onLand(p) {
+          const a = p.anim;
+          cloudBurst(
+            a.x,
+            a.y - 1,
+            a.z,
+            7.5,
+            3.5,
+            BONE_DUST,
+            18,
+            4.5,
+            13,
+            6,
+            0.72,
+            1.4
+          );
+        },
+      });
+      // Dry bouncing bleached bone teeth & horn shards clattering outward
+      const boneColors = [
+        [0.95, 0.91, 0.82],
+        [0.88, 0.83, 0.73],
+        [0.98, 0.96, 0.9],
+      ];
+      for (let k = 0; k < 10; k++) {
+        const ang = (k / 10) * Math.PI * 2 + rand(-0.25, 0.25);
+        const sz = rand(1.0, 1.65);
+        const px = x + Math.cos(ang) * rand(2, 5.5);
+        const py = base + rand(2, Math.max(5, height * 0.7));
+        const pz = z + Math.sin(ang) * rand(2, 5.5);
+        _m.compose(
+          _p.set(px, py, pz),
+          _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), rand(0, 3))),
+          _s.set(sz, sz, sz)
+        );
+        const shard = addPiece(
+          'boneShard',
+          _m.toArray(new Float32Array(16)),
+          boneColors[k % boneColors.length],
+          group
+        );
+        const out = rand(10, 19);
+        bouncePiece(shard, px, py, pz, {
+          vx: Math.cos(ang) * out + dx * fwd * 0.55,
+          vy: rand(12, 20),
+          vz: Math.sin(ang) * out + dz * fwd * 0.55,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-1, 1),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(6, 11),
+          gravity: GRAVITY * 0.95,
+          maxBounces: 2,
+          restitution: 0.44,
+          restOffset: 0.7,
+        });
+      }
+      cloudBurst(
+        x,
+        base + 3,
+        z,
+        9.5,
+        Math.max(8, height * 0.65),
+        BONE_DUST,
+        38,
+        5.5,
+        16,
+        8,
+        0.78,
+        1.9
+      );
+    },
+    sfx: (_ctx, loud) => playBoneClatter(loud),
+  },
+
+  // Wave 3: Christmas ornaments, presents, candy canes & festive props -
+  // crisp glass/tinsel shatter matched to the bauble's palette + bright glitter!
+  {
+    id: 'xmasFestive',
+    match: ({firstType}) => /^xmas/.test(firstType),
+    weight: ({firstType}) =>
+      /^xmas(Gingerbread|CocoaStand|SnowFort|Fir$)/.test(firstType)
+        ? 'tree'
+        : 'light',
+    onHit(ctx) {
+      const {group, parts, firstType, x, base, z, height, radius, dx, dz, kts} =
+        ctx;
+      const isOrnament = /^xmasOrnament/.test(firstType);
+      const isTree = /^xmas(Fir|YardFir|CutFir)/.test(firstType);
+      const fwd = Math.min(24, Math.max(12, kts * 0.16));
+      if (isOrnament) {
+        // Match faceted shards to the bauble's own red/gold or gold/champagne
+        // colorway + pop off its recognizable gold hanging cap!
+        const isRed = firstType.includes('Red');
+        const shardColors = isRed
+          ? [
+              [0.92, 0.14, 0.18],
+              [0.98, 0.28, 0.3],
+              [0.98, 0.84, 0.26],
+            ]
+          : [
+              [0.98, 0.82, 0.22],
+              [1.0, 0.92, 0.56],
+              [0.86, 0.66, 0.16],
+            ];
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2 + rand(-0.25, 0.25);
+          const sz = k === 0 ? 0.9 : rand(0.45, 0.82);
+          const px = x + Math.cos(ang) * rand(0.4, 1.5);
+          const py =
+            base +
+            (k === 0
+              ? Math.max(3.5, height * 0.9)
+              : rand(1.2, Math.max(3.5, height * 0.8)));
+          const pz = z + Math.sin(ang) * rand(0.4, 1.5);
+          _m.compose(
+            _p.set(px, py, pz),
+            _q.setFromEuler(
+              new THREE.Euler(rand(0, 3), rand(0, 3), rand(0, 3))
+            ),
+            k === 0
+              ? _s.set(0.95, 0.65, 0.95)
+              : _s.set(sz, sz * 0.45, sz * 1.15)
+          );
+          const shard = addPiece(
+            k === 0 ? 'cactusChunk' : 'snowball',
+            _m.toArray(new Float32Array(16)),
+            k === 0 ? [0.98, 0.82, 0.22] : shardColors[k % shardColors.length],
+            group
+          );
+          const out = k === 0 ? 4 : rand(7, 15);
+          bouncePiece(shard, px, py, pz, {
+            vx: Math.cos(ang) * out + dx * fwd * 0.45,
+            vy: k === 0 ? 20 : rand(10, 18),
+            vz: Math.sin(ang) * out + dz * fwd * 0.45,
+            axis: new THREE.Vector3(
+              rand(-1, 1),
+              rand(-1, 1),
+              rand(-1, 1)
+            ).normalize(),
+            spin: rand(7, 13),
+            maxBounces: 2,
+            restitution: 0.45,
+            restOffset: sz * 0.45,
+          });
+        }
+        // Crisp tiny star-flash + high-count metallic glitter sparks (NO big smoke cloud!)
+        const cy = base + Math.max(2.2, height * 0.55);
+        sparkBurst(
+          x,
+          cy,
+          z,
+          44,
+          isRed ? XMAS_RED : XMAS_GOLD,
+          XMAS_GOLD,
+          28,
+          -22,
+          2.5
+        );
+        sparkBurst(x, cy, z, 32, FLARE_CORE, XMAS_GOLD, 22, -18, 2.0);
+        cloudBurst(x, cy, z, 2.2, 2.0, XMAS_GOLD, 8, 2.0, 5.2, 3, 0.52, 0.32);
+      } else if (isTree) {
+        const thickness = Math.max(1.2, (radius / BREAK.TREE_REACH) * 0.5);
+        topple(group, parts, x, base, z, height, thickness, dx, dz, kts, false);
+        LEAF_PUFF.setRGB(0.16, 0.44, 0.24);
+        leafBurst(
+          x,
+          base + height * 0.45,
+          z,
+          Math.max(4, radius * 0.85),
+          height * 0.55,
+          base,
+          LEAF_PUFF,
+          28,
+          NEEDLE,
+          leafSize(height),
+          7,
+          dx,
+          dz,
+          Math.min(34, kts * 0.14)
+        );
+        const cy = base + Math.max(4, height * 0.55);
+        sparkBurst(x, cy, z, 34, XMAS_RED, XMAS_GOLD, 32, -24, 3.0);
+        sparkBurst(x, cy, z, 28, XMAS_GREEN, ELECTRIC_A, 30, -24, 2.8);
+        cloudBurst(
+          x,
+          base + height * 0.3,
+          z,
+          Math.max(5, radius),
+          height * 0.45,
+          SNOW,
+          22,
+          4,
+          12,
+          7,
+          0.72,
+          1.8
+        );
+      } else {
+        // Presents, reindeer, sleigh, snow fort, candy canes bounce playfully!
+        parts.forEach((part, k) => {
+          if (GOES_OUT.test(part.type)) return;
+          const m = copyMatrix(part);
+          const b = partBox(part.type, m, 0);
+          const pcx = (b.min.x + b.max.x) * 0.5;
+          const pcy = (b.min.y + b.max.y) * 0.5;
+          const pcz = (b.min.z + b.max.z) * 0.5;
+          const piece = addPiece(part.type, m, copyColor(part), group, {
+            object: part.object,
+            k,
+          });
+          bouncePiece(piece, pcx, pcy, pcz, {
+            vx: dx * fwd + rand(-5, 5),
+            vy: rand(13, 20),
+            vz: dz * fwd + rand(-5, 5),
+            axis: new THREE.Vector3(dz, rand(-0.4, 0.4), -dx).normalize(),
+            spin: rand(4.5, 8.5),
+            maxBounces: 2,
+            restitution: 0.44,
+            restOffset: Math.max(1.2, (b.max.y - b.min.y) * 0.35),
+          });
+        });
+        const cy = base + Math.max(3, height * 0.5);
+        sparkBurst(x, cy, z, 28, XMAS_RED, XMAS_GOLD, 30, -24, 2.8);
+        sparkBurst(x, cy, z, 24, XMAS_GREEN, ELECTRIC_A, 28, -24, 2.6);
+        cloudBurst(
+          x,
+          base + 2,
+          z,
+          Math.max(4, radius),
+          Math.max(4, height * 0.4),
+          SNOW,
+          18,
+          3.5,
+          10,
+          6,
+          0.68,
+          1.6
+        );
+      }
+    },
+    sfx: (_ctx, loud) => playOrnamentChime(loud),
+  },
+
+  // Wave 3: Palm trees - topple with tropical fronds AND drop bouncing brown
+  // coconuts onto the beach!
+  {
+    id: 'palm',
+    match: ({firstType}) => firstType === 'palmTrunk',
+    weight: 'tree',
+    onHit(ctx) {
+      const {group, parts, x, base, z, height, radius, dx, dz, kts, dust} = ctx;
+      const thickness = (radius / BREAK.TREE_REACH) * 0.5;
+      topple(group, parts, x, base, z, height, thickness, dx, dz, kts, false);
+      const canopyType = canopyOf(parts);
+      if (canopyType) {
+        leafBurst(
+          x,
+          base + height * 0.65,
+          z,
+          radius,
+          height * 0.35,
+          base,
+          LEAF_PUFF,
+          22,
+          LEAF,
+          leafSize(height),
+          7,
+          dx,
+          dz,
+          Math.min(36, kts * 0.14)
+        );
+      }
+      // 4 bouncing brown coconuts shaking loose from the crown
+      const fwd = Math.min(20, Math.max(8, kts * 0.1));
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + rand(-0.4, 0.4);
+        const px = x + Math.cos(ang) * 2.2;
+        const py = base + height * 0.85;
+        const pz = z + Math.sin(ang) * 2.2;
+        _m.compose(
+          _p.set(px, py, pz),
+          _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), 0)),
+          _s.set(0.95, 1.15, 0.95)
+        );
+        const nut = addPiece(
+          'snowball',
+          _m.toArray(new Float32Array(16)),
+          [0.42, 0.26, 0.14],
+          group
+        );
+        bouncePiece(nut, px, py, pz, {
+          vx: Math.cos(ang) * rand(5, 10) + dx * fwd,
+          vy: rand(4, 10),
+          vz: Math.sin(ang) * rand(5, 10) + dz * fwd,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-1, 1),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(5, 9),
+          maxBounces: 2,
+          restitution: 0.48,
+          restOffset: 0.85,
+        });
+      }
+      propPuffs(x, base, z, 3, 2, dust, 8, 4, 2);
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+
+  // Small props (remaining BREAKABLE.SMALL items)
   {
     id: 'small',
     match: ({kind}) => kind === BREAKABLE.SMALL,
@@ -2799,7 +3579,6 @@ const REACTIONS = [
       const {
         group,
         parts,
-        firstType,
         cx,
         base,
         cz,
@@ -2814,24 +3593,7 @@ const REACTIONS = [
         dust,
       } = ctx;
       collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
-      if (firstType === 'fireLog') {
-        propPuffs(x, base, z, 3, 3, EMBERS, 12, 2, 6);
-      }
       propPuffs(x, base, z, 3, 2, dust, 8, 4, 2);
-    },
-    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
-  },
-
-  // Snowmen
-  {
-    id: 'snowman',
-    match: ({kind}) => kind === BREAKABLE.SNOWMAN,
-    weight: 'light',
-    onHit(ctx) {
-      const {group, parts, x, base, z, height, radius, dx, dz, kts} = ctx;
-      const thickness = (radius / BREAK.TREE_REACH) * 0.5;
-      topple(group, parts, x, base, z, height, thickness, dx, dz, kts, true);
-      propPuffs(x, base, z, 2, height, SNOW, 14, 3, 3);
     },
     sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
   },
@@ -3945,6 +4707,21 @@ function animate(delta) {
       anim.onStep?.(piece, delta);
       if (anim.justTouchdown) anim.onTouchdown?.(piece);
       if (anim.justTipped) anim.onLand?.(piece);
+      if (anim.done) moving.delete(piece);
+      continue;
+    } else if (anim.kind === 'parachute') {
+      stepParachuteFlutter(anim, delta, groundFloor);
+      const sxz = anim.scaleXZ ?? 1;
+      _m.makeTranslation(anim.x, anim.y, anim.z);
+      _m.multiply(_r.makeRotationY(anim.yaw));
+      _m.multiply(_r2.makeRotationX(anim.tiltX));
+      _m.multiply(_t.makeRotationZ(anim.tiltZ));
+      _m.multiply(_t.makeScale(sxz, anim.scaleY, sxz));
+      _m.multiply(_t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z));
+      _m.multiply(_m0.fromArray(piece.m0));
+      _m.toArray(piece.m);
+      piece.object?.matrix.fromArray(piece.m);
+      if (anim.justLanded) anim.onLand?.(piece);
       if (anim.done) moving.delete(piece);
       continue;
     } else {

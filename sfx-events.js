@@ -1102,6 +1102,216 @@ export function playLighthouseShatter(loud = 1, force = false) {
   });
 }
 
+// Snowman popping playfully apart: cartoon pop-boing + fluffy snow poof.
+export function playSnowmanPop(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Cartoon upward pop-boing as the head and hat launch skyward
+  tone(t, {
+    type: 'sine',
+    freq: 195,
+    freqEnd: 590,
+    gain: 0.42 * g,
+    attack: 0.004,
+    decay: 0.14,
+  });
+  tone(t + 0.09, {
+    type: 'triangle',
+    freq: 460,
+    freqEnd: 320,
+    gain: 0.24 * g,
+    attack: 0.005,
+    decay: 0.18,
+  });
+  // Soft powdery snow poof
+  noiseBurst(t + 0.01, {
+    type: 'bandpass',
+    freq: 1850,
+    freqEnd: 720,
+    q: 0.85,
+    gain: 0.55 * g,
+    attack: 0.015,
+    decay: 0.42,
+  });
+}
+
+// Christmas ornaments & festive props: crisp glass pop + bright glockenspiel
+// glitter chime cascade.
+export function playOrnamentChime(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Crisp glass bauble snap
+  noiseBurst(t, {
+    type: 'highpass',
+    freq: 3200,
+    q: 1.1,
+    gain: 0.45 * g,
+    attack: 0.002,
+    decay: 0.12,
+  });
+  // Sparkling festive bell chime arpeggio
+  const notes = [1046.5, 1318.5, 1568.0, 1975.5, 2093.0];
+  notes.forEach((freq, i) => {
+    tone(t + 0.01 + i * 0.045, {
+      type: 'sine',
+      freq,
+      gain: (0.16 - i * 0.018) * g,
+      attack: 0.002,
+      decay: 0.36,
+    });
+  });
+}
+
+// Cactus: juicy wet succulent pop + soft bouncy squish.
+export function playCactusSquish(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'sine',
+    freq: 380,
+    freqEnd: 115,
+    gain: 0.42 * g,
+    attack: 0.004,
+    decay: 0.13,
+  });
+  tone(t + 0.08, {
+    type: 'triangle',
+    freq: 240,
+    freqEnd: 460,
+    gain: 0.22 * g,
+    attack: 0.005,
+    decay: 0.11,
+  });
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 1450,
+    freqEnd: 520,
+    q: 2.2,
+    gain: 0.56 * g,
+    attack: 0.006,
+    decay: 0.24,
+  });
+}
+
+// Dinosaur skulls: dry xylophone-like hollow bone clatter + chalky dust puff.
+export function playBoneClatter(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  const knocks = [
+    [0.0, 880, 1.0, 0.09],
+    [0.065, 698, 0.85, 0.08],
+    [0.14, 1046, 0.72, 0.075],
+    [0.23, 587, 0.65, 0.09],
+    [0.33, 784, 0.48, 0.08],
+    [0.44, 523, 0.34, 0.09],
+  ];
+  for (const [dt, freq, scale, decay] of knocks) {
+    tone(t + dt, {
+      type: 'triangle',
+      freq,
+      freqEnd: freq * 0.96,
+      gain: 0.26 * scale * g,
+      attack: 0.002,
+      decay,
+      lowpass: 3400,
+    });
+    noiseBurst(t + dt, {
+      type: 'bandpass',
+      freq: freq * 2.2,
+      q: 3.5,
+      gain: 0.22 * scale * g,
+      attack: 0.001,
+      decay: 0.028,
+    });
+  }
+  // Chalky desert dust exhale
+  noiseBurst(t + 0.02, {
+    type: 'lowpass',
+    freq: 780,
+    freqEnd: 240,
+    q: 0.7,
+    gain: 0.42 * g,
+    attack: 0.03,
+    decay: 0.55,
+  });
+}
+
+// Tents & windsocks: taut canvas snap-poof + fluttery parachute billow.
+export function playTentPop(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Canvas snap
+  tone(t, {
+    type: 'triangle',
+    freq: 175,
+    freqEnd: 72,
+    gain: 0.36 * g,
+    attack: 0.004,
+    decay: 0.14,
+    lowpass: 420,
+  });
+  // Fluttering fabric flaps as it billows upward
+  for (let i = 0; i < 3; i++) {
+    noiseBurst(t + 0.02 + i * 0.12, {
+      type: 'bandpass',
+      freq: 920 - i * 160,
+      freqEnd: 380,
+      q: 1.2,
+      gain: (0.48 - i * 0.11) * g,
+      attack: 0.015,
+      decay: 0.16,
+    });
+  }
+}
+
+// Campfires: scattering log knocks + crackling ember fountain whoosh.
+export function playCampfireBurst(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Wood logs knocking apart
+  tone(t, {
+    type: 'triangle',
+    freq: 260,
+    freqEnd: 95,
+    gain: 0.34 * g,
+    attack: 0.003,
+    decay: 0.12,
+  });
+  // Rising ember flame whoosh
+  noiseBurst(t + 0.01, {
+    type: 'bandpass',
+    freq: 640,
+    freqEnd: 1650,
+    q: 0.85,
+    gain: 0.58 * g,
+    attack: 0.02,
+    decay: 0.52,
+  });
+  // Spark crackle pops
+  for (let i = 0; i < 6; i++) {
+    noiseBurst(t + 0.04 + i * 0.075, {
+      type: 'highpass',
+      freq: 2900 + i * 320,
+      q: 1.4,
+      gain: (0.24 - i * 0.025) * g,
+      attack: 0.002,
+      decay: 0.032,
+    });
+  }
+}
+
 // Crossing through an alien portal wormhole (game-loop.js): a deep sub-bass
 // dimensional rush and a warm, shimmering Lydian chord swell that blooms and
 // trails off across the jump.
@@ -1639,6 +1849,36 @@ export const SFX_PROP_AUDITIONS = [
     id: 'lighthouse-shatter',
     label: 'Lighthouse lantern shatter & boom',
     play: () => playLighthouseShatter(1, true),
+  },
+  {
+    id: 'snowman-pop',
+    label: 'Snowman pop-boing & snow puff',
+    play: () => playSnowmanPop(1, true),
+  },
+  {
+    id: 'ornament-chime',
+    label: 'Ornament shatter & glitter chime',
+    play: () => playOrnamentChime(1, true),
+  },
+  {
+    id: 'cactus-squish',
+    label: 'Cactus juicy pop & squish',
+    play: () => playCactusSquish(1, true),
+  },
+  {
+    id: 'bone-clatter',
+    label: 'Dino skull xylophone bone clatter',
+    play: () => playBoneClatter(1, true),
+  },
+  {
+    id: 'tent-pop',
+    label: 'Tent parachute pop & flutter',
+    play: () => playTentPop(1, true),
+  },
+  {
+    id: 'campfire-burst',
+    label: 'Campfire log scatter & ember burst',
+    play: () => playCampfireBurst(1, true),
   },
 ];
 
