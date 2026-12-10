@@ -4,16 +4,35 @@
 // charted), a card for each of today's
 // finds (found, or "???" still out there; a found one shows ×n once you've
 // found that kind more than once, over all days), and your photos (tap one
-// to see it big, or delete it). discoveries.js keeps the logbook, charting.js the
-// chart, photo-album.js the photos.
+// to see it big, frame it as a postcard, share it, or delete it).
+// discoveries.js keeps the logbook, charting.js the chart, photo-album.js
+// the photos, photo-postcard.js the postcard frames and sharing.
 import {EXPLORE, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
+import {
+  POSTCARD_STYLES,
+  dataUrlToBlob,
+  photoFilename,
+  renderPostcardBlob,
+  sharePhotoBlob,
+} from './photo-postcard.js';
 import {chartedPercent} from './charting.js';
 import {FOG, isFound, kindOf} from './finds-logic.js';
 import {LANG, t} from './i18n.js';
+import {trackShare} from './analytics.js';
+import {uiImpactHaptic} from './haptics.js';
+import {log} from './logger.js';
 
 const overlay = document.getElementById('achievements-overlay');
 const panel = document.querySelector('.journal-panel[data-panel="logbook"]');
+
+const STYLE_LABELS = {
+  none: () => t('None'),
+  airmail: () => t('Airmail'),
+  poster: () => t('Poster'),
+  coastal: () => t('Coastal'),
+  alpine: () => t('Alpine'),
+};
 
 function chartedText() {
   return t('{n}% charted', {n: chartedPercent()});
@@ -121,11 +140,18 @@ export function renderLogbook() {
   );
 }
 
-// One photo, big, over the Logbook: when you took it, and the one before
-// or after it (the arrows beside Delete and Close, arrow keys or a swipe;
-// newest first, like the grid)
+// One photo, big, over the Logbook: when you took it, optional retro
+// postcard frames, share/save, and the one before or after it (the arrows
+// beside Share, Delete and Close, arrow keys or a swipe; newest first)
 let viewer = null;
 let shown = -1; // its place in the album
+let frameStyle = 'none';
+let previewUrl = null;
+let cachedBlob = null; // {at, style, blob} ready synchronously for Share
+let pendingRender = null;
+let renderToken = 0;
+let sharing = false;
+let statusTimer = 0;
 
 // e.g. "Nov 29, 2026, 10:38 PM", in the game's language (plain English
 // follows the device's own date order)
@@ -138,20 +164,157 @@ function takenAt(ms) {
   }
 }
 
+function revokePreview() {
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+}
+
+function clearStatus() {
+  clearTimeout(statusTimer);
+  statusTimer = 0;
+  if (viewer) {
+    const el = viewer.querySelector('.photo-viewer-status');
+    el.textContent = '';
+    el.hidden = true;
+  }
+}
+
+function showStatus(text) {
+  if (!viewer) return;
+  const el = viewer.querySelector('.photo-viewer-status');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(clearStatus, 2600);
+}
+
+function closeViewer() {
+  renderToken++;
+  revokePreview();
+  cachedBlob = null;
+  pendingRender = null;
+  clearStatus();
+  if (viewer) viewer.hidden = true;
+}
+
+function syncFrameButtons() {
+  if (!viewer) return;
+  for (const btn of viewer.querySelectorAll('.photo-viewer-style')) {
+    btn.setAttribute(
+      'aria-pressed',
+      btn.dataset.style === frameStyle ? 'true' : 'false'
+    );
+  }
+  viewer
+    .querySelector('.photo-viewer-frame')
+    .classList.toggle('is-postcard', frameStyle !== 'none');
+}
+
+function updatePreview() {
+  const p = album[shown];
+  if (!viewer || !p) return;
+  const token = ++renderToken;
+  const style = frameStyle;
+  const img = viewer.querySelector('.photo-viewer-frame img');
+  syncFrameButtons();
+
+  if (style === 'none') {
+    revokePreview();
+    cachedBlob = null;
+    pendingRender = null;
+    img.src = p.url;
+    return;
+  }
+
+  if (cachedBlob && cachedBlob.at === p.at && cachedBlob.style === style) {
+    return;
+  }
+
+  // Show the raw photo right away if the first overlay is still decoding
+  if (!previewUrl) img.src = p.url;
+  const job = renderPostcardBlob(p.url, style);
+  pendingRender = job;
+  job
+    .then((blob) => {
+      if (token !== renderToken || !viewer || viewer.hidden) return;
+      const nextUrl = URL.createObjectURL(blob);
+      img.src = nextUrl;
+      revokePreview();
+      previewUrl = nextUrl;
+      cachedBlob = {at: p.at, style, blob};
+      if (pendingRender === job) pendingRender = null;
+    })
+    .catch((err) => {
+      if (token !== renderToken) return;
+      log.warn('[Logbook] Failed to render postcard overlay:', err);
+      if (pendingRender === job) pendingRender = null;
+      frameStyle = 'none';
+      revokePreview();
+      cachedBlob = null;
+      syncFrameButtons();
+      img.src = p.url;
+    });
+}
+
+async function shareCurrent() {
+  const p = album[shown];
+  if (!p || sharing) return;
+  sharing = true;
+  const shareBtn = viewer.querySelector('.photo-viewer-share');
+  shareBtn.disabled = true;
+  const style = frameStyle;
+  try {
+    let blob;
+    if (style === 'none') {
+      blob = dataUrlToBlob(p.url);
+    } else if (
+      cachedBlob &&
+      cachedBlob.at === p.at &&
+      cachedBlob.style === style
+    ) {
+      blob = cachedBlob.blob;
+    } else {
+      blob = await (pendingRender || renderPostcardBlob(p.url, style));
+    }
+    const {outcome} = await sharePhotoBlob(blob, {
+      filename: photoFilename(p.at, style),
+      title: 'Chill Flight',
+    });
+    const contentType =
+      style === 'none' ? 'logbook_photo' : `logbook_postcard_${style}`;
+    if (outcome === 'shared') {
+      uiImpactHaptic('LIGHT');
+      trackShare('system_sheet', contentType);
+    } else if (outcome === 'downloaded') {
+      uiImpactHaptic('LIGHT');
+      trackShare('download', contentType);
+      showStatus(style === 'none' ? t('Photo saved') : t('Postcard saved'));
+    }
+  } catch (err) {
+    log.warn('[Logbook] Failed to share photo:', err);
+  } finally {
+    sharing = false;
+    shareBtn.disabled = false;
+  }
+}
+
 function show(i) {
   if (!album.length) {
-    viewer.hidden = true;
+    closeViewer();
     return;
   }
   shown = Math.max(0, Math.min(album.length - 1, i));
   const p = album[shown];
-  viewer.querySelector('img').src = p.url;
+  clearStatus();
   viewer.querySelector('.photo-viewer-when').textContent = takenAt(p.at);
   viewer.querySelector('.photo-viewer-count').textContent =
     album.length > 1 ? `${shown + 1} / ${album.length}` : '';
   viewer.querySelector('.photo-viewer-prev').hidden = shown === 0;
   viewer.querySelector('.photo-viewer-next').hidden =
     shown === album.length - 1;
+  updatePreview();
 }
 
 function step(d) {
@@ -163,13 +326,23 @@ function build() {
   viewer = document.createElement('div');
   viewer.className = 'photo-viewer';
   viewer.hidden = true;
+  const styleButtons = ['none', ...POSTCARD_STYLES.map((s) => s.id)]
+    .map(
+      (id) =>
+        `<button type="button" class="photo-viewer-style" ` +
+        `data-style="${id}" aria-pressed="false"></button>`
+    )
+    .join('');
   viewer.innerHTML =
     '<div class="photo-viewer-frame"><img alt=""></div>' +
     '<div class="photo-viewer-caption"><span class="photo-viewer-when">' +
-    '</span><span class="photo-viewer-count"></span></div>' +
+    '</span><span class="photo-viewer-count"></span>' +
+    '<span class="photo-viewer-status" aria-live="polite" hidden></span></div>' +
+    `<div class="photo-viewer-frames" role="group">${styleButtons}</div>` +
     '<div class="photo-viewer-bar">' +
     '<button type="button" class="photo-viewer-step photo-viewer-prev">' +
     '\u2039</button>' +
+    '<button type="button" class="photo-viewer-share"></button>' +
     '<button type="button" class="photo-viewer-delete"></button>' +
     '<button type="button" class="photo-viewer-close"></button>' +
     '<button type="button" class="photo-viewer-step photo-viewer-next">' +
@@ -177,11 +350,10 @@ function build() {
   const on = (sel, fn) =>
     viewer.querySelector(sel).addEventListener('click', fn);
   viewer.addEventListener('click', (e) => {
-    if (e.target === viewer) viewer.hidden = true;
+    if (e.target === viewer) closeViewer();
   });
-  on('.photo-viewer-close', () => {
-    viewer.hidden = true;
-  });
+  on('.photo-viewer-close', closeViewer);
+  on('.photo-viewer-share', shareCurrent);
   // Then the next older one (or the one before, if it was the last)
   on('.photo-viewer-delete', () => {
     const i = shown;
@@ -190,6 +362,15 @@ function build() {
   });
   on('.photo-viewer-prev', () => step(-1));
   on('.photo-viewer-next', () => step(1));
+  for (const btn of viewer.querySelectorAll('.photo-viewer-style')) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.style;
+      if (next === frameStyle) return;
+      frameStyle = next;
+      uiImpactHaptic('LIGHT');
+      updatePreview();
+    });
+  }
   document.addEventListener(
     'keydown',
     (e) => {
@@ -199,7 +380,7 @@ function build() {
       e.stopPropagation();
       e.preventDefault();
       if (d) step(d);
-      else viewer.hidden = true;
+      else closeViewer();
     },
     true
   );
@@ -229,8 +410,16 @@ function build() {
 
 function view(p) {
   if (!viewer) build();
+  viewer.querySelector('.photo-viewer-share').textContent = t('Share');
   viewer.querySelector('.photo-viewer-delete').textContent = t('Delete');
   viewer.querySelector('.photo-viewer-close').textContent = t('Close');
+  viewer
+    .querySelector('.photo-viewer-frames')
+    .setAttribute('aria-label', t('Postcard frame'));
+  for (const btn of viewer.querySelectorAll('.photo-viewer-style')) {
+    const label = STYLE_LABELS[btn.dataset.style];
+    if (label) btn.textContent = label();
+  }
   viewer
     .querySelector('.photo-viewer-prev')
     .setAttribute('aria-label', t('Previous photo'));

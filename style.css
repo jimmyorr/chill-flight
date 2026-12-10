@@ -6406,7 +6406,7 @@ body.photo-mode
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   padding: max(16px, env(safe-area-inset-top)) 16px
     max(16px, env(safe-area-inset-bottom));
   background: rgba(0, 0, 0, 0.88);
@@ -6422,15 +6422,124 @@ body.photo-mode
   display: block;
   max-width: 100%;
   max-height: calc(
-    100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    100dvh - 204px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
   border-radius: 8px;
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
 }
-/* Previous / next, either side of Delete and Close (kept in place, just
-   unseen, at the ends so the buttons don't shift) */
+.photo-viewer-frame.is-postcard img {
+  border-radius: 3px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+.photo-viewer-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.photo-viewer-count {
+  color: rgba(255, 255, 255, 0.5);
+}
+.photo-viewer-status {
+  color: #f6d57a;
+  font-weight: 600;
+}
+.photo-viewer-frames {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.photo-viewer-style {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.photo-viewer-style:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.photo-viewer-style[aria-pressed='true'] {
+  background: #f5eedc;
+  border-color: #f5eedc;
+  color: #1c2a38;
+}
+.photo-viewer-style[data-style='none'][aria-pressed='true'] {
+  background: #fff;
+  border-color: #fff;
+  color: #111;
+}
+.photo-viewer-style:not([data-style='none'])::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.photo-viewer-style[data-style='airmail']::before {
+  background: linear-gradient(135deg, #c74638 50%, #2d6085 50%);
+}
+.photo-viewer-style[data-style='poster']::before {
+  background: linear-gradient(135deg, #1e4d5c 50%, #e8b34b 50%);
+}
+.photo-viewer-style[data-style='coastal']::before {
+  background: linear-gradient(135deg, #4b82a4 50%, #d96b4e 50%);
+}
+.photo-viewer-style[data-style='alpine']::before {
+  background: linear-gradient(135deg, #e07b39 50%, #4d3556 50%);
+}
+.photo-viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.photo-viewer-bar button {
+  min-width: 96px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.photo-viewer-bar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+.photo-viewer-bar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.photo-viewer-bar .photo-viewer-share {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.photo-viewer-bar .photo-viewer-share:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.34);
+}
+/* Previous / next, either side of Share, Delete and Close (kept in place,
+   just unseen, at the ends so the buttons don't shift) */
 .photo-viewer-bar .photo-viewer-step {
   min-width: 0;
   width: 44px;
@@ -6442,38 +6551,42 @@ body.photo-mode
   display: block !important;
   visibility: hidden;
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
+  .photo-viewer {
+    gap: 10px;
+  }
+  .photo-viewer-frames {
+    gap: 5px;
+  }
+  .photo-viewer-style {
+    gap: 5px;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
   .photo-viewer-bar {
-    gap: 8px;
+    gap: 7px;
   }
   .photo-viewer-bar button:not(.photo-viewer-step) {
-    min-width: 92px;
+    min-width: 0;
+    padding: 9px 14px;
+    font-size: 14px;
+  }
+  .photo-viewer-bar .photo-viewer-step {
+    width: 38px;
   }
 }
-.photo-viewer-caption {
-  display: flex;
-  gap: 14px;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.photo-viewer-count {
-  color: rgba(255, 255, 255, 0.5);
-}
-.photo-viewer-bar {
-  display: flex;
-  gap: 12px;
-}
-.photo-viewer-bar button {
-  min-width: 110px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+@media (max-height: 460px) {
+  .photo-viewer {
+    gap: 6px;
+  }
+  .photo-viewer img {
+    max-height: calc(
+      100dvh - 168px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+  }
+  .photo-viewer-bar button:not(.photo-viewer-step) {
+    padding: 7px 14px;
+  }
 }
 
 /* --- FIGHT FLIGHT COMBAT HUD (fight.js) --- */

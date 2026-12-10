@@ -7,6 +7,9 @@
  * (project), and when a photo logs a find: in frame, near and big enough
  * (zooming in helps), and not behind a hill.
  */
+import fs from 'fs';
+import path from 'path';
+import {fileURLToPath} from 'url';
 import * as THREE from 'three';
 import {
   FOV,
@@ -18,6 +21,14 @@ import {
   project,
   stepCamera,
 } from '../photo-logic.js';
+import {
+  POSTCARD_STYLES,
+  computeCoverCrop,
+  dataUrlToBlob,
+  getPostcardStyle,
+  photoFilename,
+  pickPostcardVariant,
+} from '../photo-postcard.js';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -156,6 +167,65 @@ check('the best shot is the one in the middle', shot.best?.site === 1);
 check(
   'a miss says why',
   bestShot([{site: 1, ...find, z: -550, radius: 24}], cam, flat).why === 'small'
+);
+
+// --- Postcard overlays & sharing ---
+const rootDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..'
+);
+check(
+  'postcard styles include four retro frames',
+  POSTCARD_STYLES.length === 4
+);
+for (const s of POSTCARD_STYLES) {
+  for (const orient of ['landscape', 'portrait']) {
+    const v = s[orient];
+    const rel = v.src.replace(/^\.\//, '');
+    const assetPath = path.join(rootDir, 'public', rel);
+    check(
+      `postcard overlay ${s.id} (${orient}) asset exists and has valid window`,
+      fs.existsSync(assetPath) &&
+        v.window.x >= 0 &&
+        v.window.y >= 0 &&
+        v.window.x + v.window.w <= 1 &&
+        v.window.y + v.window.h <= 1
+    );
+  }
+}
+check('unknown postcard style returns null', getPostcardStyle('none') === null);
+const airmail = getPostcardStyle('airmail');
+check(
+  'landscape photo picks landscape overlay variant',
+  pickPostcardVariant(airmail, 640, 360) === airmail.landscape
+);
+check(
+  'portrait photo picks portrait overlay variant',
+  pickPostcardVariant(airmail, 360, 640) === airmail.portrait
+);
+const wideCrop = computeCoverCrop(1600, 900, 1000, 1000);
+check(
+  'wide photo center-crops horizontally for a square window',
+  close(wideCrop.sw, 900) && close(wideCrop.sx, 350) && close(wideCrop.sy, 0)
+);
+const tallCrop = computeCoverCrop(900, 1600, 1200, 800);
+check(
+  'tall photo center-crops vertically for a landscape window',
+  close(tallCrop.sw, 900) && close(tallCrop.sh, 600) && close(tallCrop.sy, 500)
+);
+const ts = new Date(2026, 11, 9, 8, 5, 3).getTime();
+check(
+  'plain photo filename uses photo prefix',
+  photoFilename(ts, 'none') === 'chill-flight-photo-2026-12-09-080503.jpg'
+);
+check(
+  'framed postcard filename uses postcard prefix',
+  photoFilename(ts, 'airmail') === 'chill-flight-postcard-2026-12-09-080503.jpg'
+);
+const decoded = dataUrlToBlob('data:image/jpeg;base64,/9j/2w==');
+check(
+  'dataUrlToBlob decodes JPEG mime and bytes',
+  decoded.type === 'image/jpeg' && decoded.size === 4
 );
 
 if (failures) {

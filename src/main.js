@@ -135,6 +135,7 @@ import '../photo-album.js';
 import '../charting.js';
 import '../jobs.js';
 import '../people-screen.js';
+import '../photo-postcard.js';
 import '../logbook-screen.js';
 import '../journal-screen.js';
 import '../photo-logic.js';
