@@ -1,6 +1,8 @@
 // native-adapter.js
 // "The Sidecar Rule": Enhances the core game for Native without touching core files.
 import {App} from '@capacitor/app';
+import {Directory, Filesystem} from '@capacitor/filesystem';
+import {Share} from '@capacitor/share';
 import {StatusBar, Style} from '@capacitor/status-bar';
 import {FirebaseAnalytics} from '@capacitor-firebase/analytics';
 import {log} from './logger.js';
@@ -13,6 +15,54 @@ import {setSfxBackgrounded} from './sfx.js';
 
 function isNative() {
   return typeof Capacitor !== 'undefined' && Capacitor.isNativePlatform();
+}
+export {isNative as isNativePlatform};
+
+let lastSharedCachePath = null;
+
+// Shares a base64-encoded image through the native iOS/Android share sheet via
+// @capacitor/filesystem (Cache) + @capacitor/share. Returns null outside
+// Capacitor native apps (or if the plugin is unavailable) so callers fall back
+// to Web Share / file download.
+export async function shareNativePhoto(
+  base64,
+  {filename = 'chill-flight-photo.jpg', title = 'Chill Flight'} = {}
+) {
+  if (!isNative()) return null;
+  const fsPlugin = Capacitor.Plugins?.Filesystem ?? Filesystem;
+  const sharePlugin = Capacitor.Plugins?.Share ?? Share;
+  if (!fsPlugin?.writeFile || !sharePlugin?.share) return null;
+
+  try {
+    if (lastSharedCachePath && lastSharedCachePath !== filename) {
+      await fsPlugin
+        .deleteFile({path: lastSharedCachePath, directory: Directory.Cache})
+        .catch(() => {});
+    }
+    const {uri} = await fsPlugin.writeFile({
+      path: filename,
+      data: base64,
+      directory: Directory.Cache,
+    });
+    lastSharedCachePath = filename;
+    await sharePlugin.share({
+      title,
+      files: [uri],
+      dialogTitle: title,
+    });
+    return {outcome: 'shared'};
+  } catch (err) {
+    const msg = String(err?.message || err || '').toLowerCase();
+    if (
+      err?.name === 'AbortError' ||
+      msg.includes('cancel') ||
+      msg.includes('dismiss')
+    ) {
+      return {outcome: 'cancelled'};
+    }
+    log.warn('[Native Share] Failed to share photo via Capacitor Share:', err);
+    return null;
+  }
 }
 
 // Graphics auto-detection: defaults to 'low' or 'mid', allowing the user

@@ -23,6 +23,7 @@ import {
 } from '../photo-logic.js';
 import {
   POSTCARD_STYLES,
+  blobToBase64,
   computeCoverCrop,
   dataUrlToBlob,
   getPostcardStyle,
@@ -227,6 +228,8 @@ check(
   'dataUrlToBlob decodes JPEG mime and bytes',
   decoded.type === 'image/jpeg' && decoded.size === 4
 );
+const reencoded = await blobToBase64(decoded);
+check('blobToBase64 round-trips base64 bytes', reencoded === '/9j/2w==');
 
 if (failures) {
   console.log(`\n${failures} photo check(s) failed.`);

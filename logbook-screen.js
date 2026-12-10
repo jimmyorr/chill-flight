@@ -11,6 +11,7 @@ import {EXPLORE, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
 import {
   POSTCARD_STYLES,
+  blobToBase64,
   dataUrlToBlob,
   photoFilename,
   renderPostcardBlob,
@@ -21,6 +22,7 @@ import {FOG, isFound, kindOf} from './finds-logic.js';
 import {LANG, t} from './i18n.js';
 import {trackShare} from './analytics.js';
 import {uiImpactHaptic} from './haptics.js';
+import {isNativePlatform, shareNativePhoto} from './native-adapter.js';
 import {log} from './logger.js';
 
 const overlay = document.getElementById('achievements-overlay');
@@ -32,6 +34,28 @@ const STYLE_LABELS = {
   poster: () => t('Poster'),
   coastal: () => t('Coastal'),
   alpine: () => t('Alpine'),
+};
+
+// Crisp minimal inline SVG icons for the photo viewer controls
+const ICONS = {
+  close:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  share:
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M12 3v12M8 7l4-4 4 4"/>' +
+    '<path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
+  trash:
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M4 7h16M10 11v6M14 11v6"/>' +
+    '<path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>' +
+    '<path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>',
+  plain:
+    '<svg viewBox="0 0 36 24" aria-hidden="true">' +
+    '<rect x="3" y="3" width="30" height="18" rx="2.5"/>' +
+    '<circle cx="12" cy="9.5" r="2"/>' +
+    '<path d="M6 19l7-6.5 5 4.5 4.5-4L30 19"/></svg>',
 };
 
 function chartedText() {
@@ -278,16 +302,24 @@ async function shareCurrent() {
     } else {
       blob = await (pendingRender || renderPostcardBlob(p.url, style));
     }
-    const {outcome} = await sharePhotoBlob(blob, {
-      filename: photoFilename(p.at, style),
-      title: 'Chill Flight',
-    });
+    const filename = photoFilename(p.at, style);
+    let result = null;
+    if (isNativePlatform()) {
+      const base64 = await blobToBase64(blob);
+      result = await shareNativePhoto(base64, {
+        filename,
+        title: 'Chill Flight',
+      });
+    }
+    if (!result) {
+      result = await sharePhotoBlob(blob, {filename, title: 'Chill Flight'});
+    }
     const contentType =
       style === 'none' ? 'logbook_photo' : `logbook_postcard_${style}`;
-    if (outcome === 'shared') {
+    if (result.outcome === 'shared') {
       uiImpactHaptic('LIGHT');
       trackShare('system_sheet', contentType);
-    } else if (outcome === 'downloaded') {
+    } else if (result.outcome === 'downloaded') {
       uiImpactHaptic('LIGHT');
       trackShare('download', contentType);
       showStatus(style === 'none' ? t('Photo saved') : t('Postcard saved'));
@@ -326,27 +358,28 @@ function build() {
   viewer = document.createElement('div');
   viewer.className = 'photo-viewer';
   viewer.hidden = true;
-  const styleButtons = ['none', ...POSTCARD_STYLES.map((s) => s.id)]
-    .map(
-      (id) =>
+  const styleButtons = [
+    `<button type="button" class="photo-viewer-style" ` +
+      `data-style="none" aria-pressed="false">${ICONS.plain}</button>`,
+    ...POSTCARD_STYLES.map(
+      (s) =>
         `<button type="button" class="photo-viewer-style" ` +
-        `data-style="${id}" aria-pressed="false"></button>`
-    )
-    .join('');
+        `data-style="${s.id}" aria-pressed="false">` +
+        `<img src="${s.landscape.src}" alt="" loading="lazy"></button>`
+    ),
+  ].join('');
   viewer.innerHTML =
+    `<button type="button" class="photo-viewer-close">${ICONS.close}</button>` +
     '<div class="photo-viewer-frame"><img alt=""></div>' +
     '<div class="photo-viewer-caption"><span class="photo-viewer-when">' +
     '</span><span class="photo-viewer-count"></span>' +
     '<span class="photo-viewer-status" aria-live="polite" hidden></span></div>' +
     `<div class="photo-viewer-frames" role="group">${styleButtons}</div>` +
     '<div class="photo-viewer-bar">' +
-    '<button type="button" class="photo-viewer-step photo-viewer-prev">' +
-    '\u2039</button>' +
-    '<button type="button" class="photo-viewer-share"></button>' +
-    '<button type="button" class="photo-viewer-delete"></button>' +
-    '<button type="button" class="photo-viewer-close"></button>' +
-    '<button type="button" class="photo-viewer-step photo-viewer-next">' +
-    '\u203A</button></div>';
+    `<button type="button" class="photo-viewer-step photo-viewer-prev">${ICONS.prev}</button>` +
+    `<button type="button" class="photo-viewer-share">${ICONS.share}</button>` +
+    `<button type="button" class="photo-viewer-delete">${ICONS.trash}</button>` +
+    `<button type="button" class="photo-viewer-step photo-viewer-next">${ICONS.next}</button></div>`;
   const on = (sel, fn) =>
     viewer.querySelector(sel).addEventListener('click', fn);
   viewer.addEventListener('click', (e) => {
@@ -408,24 +441,30 @@ function build() {
   overlay.append(viewer);
 }
 
+function labelIcon(sel, text) {
+  const el = viewer.querySelector(sel);
+  el.setAttribute('aria-label', text);
+  el.title = text;
+}
+
 function view(p) {
   if (!viewer) build();
-  viewer.querySelector('.photo-viewer-share').textContent = t('Share');
-  viewer.querySelector('.photo-viewer-delete').textContent = t('Delete');
-  viewer.querySelector('.photo-viewer-close').textContent = t('Close');
+  labelIcon('.photo-viewer-share', t('Share'));
+  labelIcon('.photo-viewer-delete', t('Delete'));
+  labelIcon('.photo-viewer-close', t('Close'));
+  labelIcon('.photo-viewer-prev', t('Previous photo'));
+  labelIcon('.photo-viewer-next', t('Next photo'));
   viewer
     .querySelector('.photo-viewer-frames')
     .setAttribute('aria-label', t('Postcard frame'));
   for (const btn of viewer.querySelectorAll('.photo-viewer-style')) {
     const label = STYLE_LABELS[btn.dataset.style];
-    if (label) btn.textContent = label();
+    if (label) {
+      const text = label();
+      btn.setAttribute('aria-label', text);
+      btn.title = text;
+    }
   }
-  viewer
-    .querySelector('.photo-viewer-prev')
-    .setAttribute('aria-label', t('Previous photo'));
-  viewer
-    .querySelector('.photo-viewer-next')
-    .setAttribute('aria-label', t('Next photo'));
   viewer.hidden = false;
   show(album.indexOf(p));
 }

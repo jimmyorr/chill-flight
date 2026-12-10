@@ -111,6 +111,18 @@ export function dataUrlToBlob(dataUrl) {
   return new Blob([bytes], {type: mime});
 }
 
+// Converts a Blob into raw base64 (without the data: prefix) for native
+// Capacitor Filesystem writes
+export async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
 function loadImage(url, timeoutMs = OVERLAY_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     const img = new Image();
