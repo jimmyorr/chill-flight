@@ -819,6 +819,37 @@ check(
       tent.scaleY < 0.6 &&
       Math.abs(tent.y - 0.8) < 0.01
   );
+
+  // Wave 4: Comical bobbing capsize & expressive penguin waddle/belly-flop
+  const bobBoat = {t: 0, done: false};
+  let maxBob = -Infinity;
+  let minBob = Infinity;
+  for (let i = 0; i < 600 && !bobBoat.done; i++) {
+    stepSink(bobBoat, 1 / 60);
+    if (bobBoat.bob > maxBob) maxBob = bobBoat.bob;
+    if (bobBoat.bob < minBob) minBob = bobBoat.bob;
+  }
+  check(
+    'stepSink bobs playfully while rolling over before slipping under',
+    bobBoat.done &&
+      maxBob > 0.2 &&
+      minBob < -0.15 &&
+      Math.abs(bobBoat.roll - BREAK.SINK_ROLL) < 0.01
+  );
+
+  const bellyPeng = {t: 0, done: false};
+  let maxWaddle = 0;
+  let maxDivePitch = 0;
+  for (let i = 0; i < 300 && !bellyPeng.done; i++) {
+    stepScatter(bellyPeng, 1 / 60);
+    if (Math.abs(bellyPeng.roll) > maxWaddle)
+      maxWaddle = Math.abs(bellyPeng.roll);
+    if (bellyPeng.pitch > maxDivePitch) maxDivePitch = bellyPeng.pitch;
+  }
+  check(
+    'stepScatter produces lively waddle roll and steep belly-flop dive',
+    bellyPeng.done && maxWaddle > 0.3 && maxDivePitch > 1.55
+  );
 }
 
 if (failed) {

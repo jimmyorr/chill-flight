@@ -57,15 +57,21 @@ import {
 import {buildingMat} from './building-models.js';
 import {
   playBarnChaffBurst,
+  playBoatGlug,
   playBoneClatter,
   playCactusSquish,
   playCampfireBurst,
+  playCorkPop,
   playElectricZap,
   playFerrisWheelCrash,
   playLighthouseShatter,
   playLookoutFlare,
+  playMushroomBoing,
   playOrnamentChime,
+  playPenguinSplash,
+  playPlankDomino,
   playShatter,
+  playSheepBaa,
   playSmash,
   playSnowmanPop,
   playStoneWallSmash,
@@ -83,6 +89,7 @@ import {
   LEAF,
   NEEDLE,
   PETAL,
+  bubbleRing,
   cloudBurst,
   leafBurst,
   propPuffs,
@@ -274,6 +281,8 @@ const BONE_DUST = new THREE.Color(0.92, 0.87, 0.76);
 const XMAS_RED = new THREE.Color(1.0, 0.22, 0.25);
 const XMAS_GOLD = new THREE.Color(1.0, 0.86, 0.26);
 const XMAS_GREEN = new THREE.Color(0.24, 0.94, 0.44);
+const PETAL_MIST = new THREE.Color(1.0, 0.84, 0.91);
+const WOOL_CREAM = new THREE.Color(0.97, 0.95, 0.9);
 const DUST = new THREE.Color(0.8, 0.75, 0.66);
 const _dust = new THREE.Color();
 const _m = new THREE.Matrix4();
@@ -319,6 +328,7 @@ let frame = 0;
 let settle = 0;
 let sweepTimer = 0;
 let lastSoundAt = -Infinity;
+let lastCritterSoundAt = -Infinity;
 
 const chunkKey = (cx, cz) => `${ChillFlightLogic.WORLD_SEED}:${cx},${cz}`;
 
@@ -895,6 +905,89 @@ function collapse(group, parts, x, base, z, top, radius, dx, dz, kts, spec) {
           rand(0.88, 0.96),
           base + 6
         );
+      } else if (type.endsWith('Chimney')) {
+        // Wave 4: Chimneys pop nearly straight up like champagne corks, offset
+        // cleanly away from the falling roof so their landing stays visible
+        // beside the ruins with a comedic soot + dust landing puff
+        bouncePiece(piece, cx, cy, cz, {
+          vx: -dx * 4.5 + dz * 9.5 + rand(-1.5, 1.5),
+          vy: rand(26, 31),
+          vz: -dz * 4.5 - dx * 9.5 + rand(-1.5, 1.5),
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-0.25, 0.25),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(7.5, 10.5),
+          settleAngle: Math.PI * 0.48,
+          gravity: GRAVITY * 0.94,
+          maxBounces: 2,
+          restitution: 0.38,
+          friction: 0.56,
+          restOffset: Math.max(2.2, (box.max.y - box.min.y) * 0.42),
+          onLand(p) {
+            const a = p.anim;
+            if (a.landedOnce) return;
+            a.landedOnce = true;
+            cloudBurst(
+              a.x,
+              a.y,
+              a.z,
+              3.2,
+              2.2,
+              EXHAUST_DARK,
+              10,
+              2.2,
+              6.8,
+              5,
+              0.72,
+              1.4
+            );
+            cloudBurst(
+              a.x,
+              a.y,
+              a.z,
+              3.6,
+              1.8,
+              DUST,
+              10,
+              2.5,
+              7.2,
+              4,
+              0.65,
+              1.4
+            );
+          },
+        });
+        cloudBurst(
+          cx,
+          cy - 1,
+          cz,
+          2.8,
+          2.4,
+          EXHAUST_DARK,
+          14,
+          2.2,
+          7.5,
+          9,
+          0.72,
+          1.5
+        );
+      } else if (type.endsWith('Roof')) {
+        // Settle roofs at a gentle right-side-up tilt above the slope so they
+        // read as sturdy toy-block ruins instead of tipping onto their hollow edge
+        bouncePiece(piece, cx, cy, cz, {
+          vx: dx * fwd * rand(0.42, 0.68) + rand(-1.5, 1.5),
+          vy: rand(5, 8),
+          vz: dz * fwd * rand(0.42, 0.68) + rand(-1.5, 1.5),
+          axis,
+          spin: rand(0.45, 0.75),
+          settleAngle: 0.12,
+          maxBounces: 1,
+          restitution: 0.22,
+          friction: 0.55,
+          restOffset: Math.max(3.6, (box.max.y - box.min.y) * 0.44),
+        });
       } else {
         const tumble = roof || type === 'windmillBlades' || ROLLS.test(type);
         fling(
@@ -959,6 +1052,7 @@ function collapse(group, parts, x, base, z, top, radius, dx, dz, kts, spec) {
   const count = spec?.rubble ?? (RUBBLE[parts[0].type] || 0);
   const planks = parts[0].type.startsWith('pierDeck');
   const isStoneWall = /^stoneWall/.test(parts[0].type);
+  const isRock = ROCKS.test(parts[0].type);
   const wallMat = isStoneWall ? copyMatrix(parts[0]) : null;
   const ice = ICE.test(parts[0].type);
   const floe = parts[0].type === 'iceFloe';
@@ -1003,22 +1097,65 @@ function collapse(group, parts, x, base, z, top, radius, dx, dz, kts, spec) {
     const ox = px - x;
     const oz = pz - z;
     const len = Math.hypot(ox, oz) || 1;
-    fling(
-      piece,
-      px,
-      py,
-      pz,
-      dx * fwd * rand(0.6, 1.1) + (ox / len) * out,
-      // Slabs of a floe skid out flat, turning
-      floe ? rand(1, 3) : rand(4, 12),
-      dz * fwd * rand(0.6, 1.1) + (oz / len) * out,
-      floe
-        ? new THREE.Vector3(0, 1, 0)
-        : new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(),
-      rand(2, 6),
-      // Planks and ice float
-      Math.max(getElevation(px, pz), WATER_LEVEL - 0.3) + size * 0.3
-    );
+    if (isStoneWall || isRock) {
+      // Wave 4: Bouncier cobble/rock scatter with 2 crisp hops & dust puffs
+      const bounceDust = i < 4;
+      bouncePiece(piece, px, py, pz, {
+        vx: dx * fwd * rand(0.65, 1.15) + (ox / len) * out * 1.15,
+        vy: rand(8, 15),
+        vz: dz * fwd * rand(0.65, 1.15) + (oz / len) * out * 1.15,
+        axis: new THREE.Vector3(
+          rand(-1, 1),
+          rand(-1, 1),
+          rand(-1, 1)
+        ).normalize(),
+        spin: rand(4, 8.5),
+        maxBounces: 2,
+        restitution: 0.44,
+        friction: 0.64,
+        restOffset: size * 0.35,
+        onLand: bounceDust
+          ? (p) => {
+              const a = p.anim;
+              cloudBurst(
+                a.x,
+                a.y,
+                a.z,
+                2.2,
+                1.4,
+                DUST,
+                5,
+                1.8,
+                5,
+                2.5,
+                0.55,
+                1.1
+              );
+            }
+          : null,
+      });
+    } else {
+      fling(
+        piece,
+        px,
+        py,
+        pz,
+        dx * fwd * rand(0.6, 1.1) + (ox / len) * out,
+        // Slabs of a floe skid out flat, turning
+        floe ? rand(1, 3) : rand(4, 12),
+        dz * fwd * rand(0.6, 1.1) + (oz / len) * out,
+        floe
+          ? new THREE.Vector3(0, 1, 0)
+          : new THREE.Vector3(
+              rand(-1, 1),
+              rand(-1, 1),
+              rand(-1, 1)
+            ).normalize(),
+        rand(2, 6),
+        // Planks and ice float
+        Math.max(getElevation(px, pz), WATER_LEVEL - 0.3) + size * 0.3
+      );
+    }
   }
 }
 
@@ -1208,6 +1345,7 @@ function bouncePiece(piece, cx, cy, cz, opts) {
     flipTime: opts.flipTime ?? 0.35,
     flipAngle: 0,
     settleAngle: opts.settleAngle,
+    delay: opts.delay ?? 0,
     age: 0,
     x: cx,
     y: cy,
@@ -2588,26 +2726,265 @@ const REACTIONS = [
     weight: 'tree',
     isCrystal: true,
     onHit(ctx) {
-      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      const {group, parts, x, base, z, height, dx, dz, kts, dust} = ctx;
       shatterCrystal(group, parts[0], base, dx, dz, kts);
+      const col = crystalColor(parts[0]);
+      _shardColor.fromArray(col);
+      sparkBurst(
+        x,
+        base + Math.max(3, height * 0.45),
+        z,
+        36,
+        _shardColor,
+        SHARD_WHITE,
+        30,
+        -24,
+        2.6
+      );
       propPuffs(x, base, z, 3, 2, dust, 6, 4, 2);
     },
     sfx: (_ctx, loud) => playShatter(loud),
   },
 
-  // Piers
+  // Wave 4: Piers - chunky full-width warm-tan planks & dark-brown pilings
+  // spawned in the pier's exact local coordinate frame (including both arms of
+  // pierDeckL), rippling sequentially like dominoes with strict water-only
+  // splash gating and floating planks.
   {
     id: 'pier',
     match: ({firstType}) => firstType.startsWith('pierDeck'),
     weight: 'house',
     heavyHaptic: true,
     onHit(ctx) {
-      const {group, parts, cx, base, cz, top, radius, dx, dz, kts, spec, x, z} =
-        ctx;
-      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
-      propPuffs(x, WATER_LEVEL, z, radius, 4, SPRAY, 30, 6, 6);
+      const {group, parts, firstType, dx, dz, kts, dust} = ctx;
+      const m = copyMatrix(parts[0]);
+      const isEll = firstType === 'pierDeckL';
+      _m0.fromArray(m);
+      const basePos = new THREE.Vector3();
+      const baseQuat = new THREE.Quaternion();
+      const baseScale = new THREE.Vector3();
+      _m0.decompose(basePos, baseQuat, baseScale);
+      const sxScale = baseScale.x || 1;
+      const syScale = baseScale.y || 1;
+      const szScale = baseScale.z || 1;
+      // Local +z runs from shore out into open water; local +x is across main deck
+      const seaDir = new THREE.Vector3(0, 0, 1)
+        .applyQuaternion(baseQuat)
+        .setY(0)
+        .normalize();
+      const acrossDir = new THREE.Vector3(1, 0, 0)
+        .applyQuaternion(baseQuat)
+        .setY(0)
+        .normalize();
+      const fwd = Math.min(18, Math.max(8, kts * 0.1));
+      const plankColors = [
+        [0.77, 0.58, 0.34],
+        [0.71, 0.52, 0.29],
+        [0.82, 0.64, 0.4],
+      ];
+      const pilingColor = [0.36, 0.23, 0.12];
+      const S = 3.5;
+      const deckY = 1.2 * S;
+      const spawnPlank = (
+        lx,
+        lz,
+        wX,
+        wZ,
+        delay,
+        flipAxis,
+        colorIdx,
+        makeSplash
+      ) => {
+        const wp = new THREE.Vector3(lx, deckY, lz).applyMatrix4(_m0);
+        _m.compose(
+          wp,
+          baseQuat,
+          _s.set(wX * sxScale, 0.78 * syScale, wZ * szScale)
+        );
+        const plank = addPiece(
+          'rubble',
+          _m.toArray(new Float32Array(16)),
+          plankColors[colorIdx % plankColors.length],
+          group
+        );
+        const side = (colorIdx % 2 === 0 ? 1 : -1) * rand(2.0, 5.5);
+        bouncePiece(plank, wp.x, wp.y, wp.z, {
+          delay,
+          vx: seaDir.x * rand(6, 11) + acrossDir.x * side + dx * fwd * 0.25,
+          vy: 11 + (colorIdx % 4) * 2.4 + delay * 9,
+          vz: seaDir.z * rand(6, 11) + acrossDir.z * side + dz * fwd * 0.25,
+          axis: flipAxis.clone(),
+          spin: rand(5.5, 9.0) * (colorIdx % 2 === 0 ? 1 : -1),
+          settleAngle: 0,
+          gravity: GRAVITY * 0.88,
+          maxBounces: 1,
+          restitution: 0.22,
+          friction: 0.46,
+          restOffset: 0.42,
+          onLand: makeSplash
+            ? (p) => {
+                const a = p.anim;
+                if (a.landedOnce) return;
+                a.landedOnce = true;
+                if (getElevation(a.x, a.z) < WATER_LEVEL - 1.5) {
+                  waterJet(
+                    a.x,
+                    WATER_LEVEL + 0.4,
+                    a.z,
+                    0,
+                    28,
+                    0,
+                    2.4,
+                    8,
+                    2.2,
+                    6.5,
+                    1.15,
+                    -30
+                  );
+                  bubbleRing(a.x, WATER_LEVEL + 0.2, a.z, 3.8, 12);
+                } else {
+                  cloudBurst(
+                    a.x,
+                    a.y,
+                    a.z,
+                    2.5,
+                    1.5,
+                    dust,
+                    6,
+                    2,
+                    5.5,
+                    3,
+                    0.55,
+                    1.2
+                  );
+                }
+              }
+            : null,
+        });
+      };
+      const spawnPiling = (lx, lz, sideSign, delay) => {
+        const wp = new THREE.Vector3(lx, deckY * 0.55, lz).applyMatrix4(_m0);
+        _m.compose(
+          wp,
+          baseQuat,
+          _s.set(1.35 * sxScale, 5.0 * syScale, 1.35 * szScale)
+        );
+        const post = addPiece(
+          'rubble',
+          _m.toArray(new Float32Array(16)),
+          pilingColor,
+          group
+        );
+        bouncePiece(post, wp.x, wp.y, wp.z, {
+          delay,
+          vx: seaDir.x * rand(3, 7) + acrossDir.x * sideSign * 5.5,
+          vy: rand(6, 10),
+          vz: seaDir.z * rand(3, 7) + acrossDir.z * sideSign * 5.5,
+          axis: seaDir.clone(),
+          spin: rand(3.5, 6.0) * sideSign,
+          settleAngle: Math.PI / 2,
+          gravity: GRAVITY * 0.9,
+          maxBounces: 1,
+          restitution: 0.2,
+          restOffset: 0.65,
+        });
+      };
+      // 1. Main pier run along local +z (0 .. 9*S, or 0 .. 12*S with L-corner)
+      const mainEnd = (isEll ? 12 : 9) * S;
+      const mainCount = isEll ? 13 : 11;
+      const mainStep = (mainEnd / mainCount) * 0.88;
+      for (let i = 0; i < mainCount; i++) {
+        const u = (i + 0.5) / mainCount;
+        spawnPlank(
+          0,
+          u * mainEnd,
+          3.8 * S,
+          mainStep,
+          u * 0.36,
+          acrossDir,
+          i,
+          i % 2 === 0
+        );
+      }
+      const mainPostZs = isEll ? [1.5, 4.5, 7.5, 10.5] : [1.5, 4.5, 7.5];
+      mainPostZs.forEach((pz, idx) => {
+        spawnPiling(-1.85 * S, pz * S, -1, (idx / mainPostZs.length) * 0.32);
+        spawnPiling(1.85 * S, pz * S, 1, (idx / mainPostZs.length) * 0.32);
+      });
+      // 2. Perpendicular L-arm along local -x (-2*S .. -10*S at z = 10.5*S)
+      if (isEll) {
+        const armCount = 8;
+        const armStep = ((8 * S) / armCount) * 0.88;
+        for (let i = 0; i < armCount; i++) {
+          const u = (i + 0.5) / armCount;
+          const lx = -2 * S - u * 8 * S;
+          spawnPlank(
+            lx,
+            10.5 * S,
+            armStep,
+            2.9 * S,
+            0.34 + u * 0.24,
+            seaDir,
+            i + 3,
+            i % 2 === 0
+          );
+        }
+        for (const [idx, px] of [-4.5, -8.5].entries()) {
+          spawnPiling(px * S, 9.15 * S, -1, 0.36 + idx * 0.12);
+          spawnPiling(px * S, 11.85 * S, 1, 0.36 + idx * 0.12);
+        }
+      }
+      // 3. Strictly water-gated initial splashes (ONLY over deep open water;
+      //    dry shoreline gets warm earthy dust, never cyan water puffs on grass!)
+      const splashSamples = [
+        [0, 3 * S],
+        [0, 6.5 * S],
+        [0, 10 * S],
+        ...(isEll
+          ? [
+              [-5 * S, 10.5 * S],
+              [-8.5 * S, 10.5 * S],
+            ]
+          : []),
+      ];
+      for (const [lx, lz] of splashSamples) {
+        const wp = new THREE.Vector3(lx, WATER_LEVEL, lz).applyMatrix4(_m0);
+        const elev = getElevation(wp.x, wp.z);
+        if (elev < WATER_LEVEL - 1.5) {
+          waterJet(
+            wp.x,
+            WATER_LEVEL + 0.6,
+            wp.z,
+            seaDir.x * 5,
+            40,
+            seaDir.z * 5,
+            3.4,
+            14,
+            2.6,
+            8.6,
+            1.3,
+            -28
+          );
+          bubbleRing(wp.x, WATER_LEVEL + 0.2, wp.z, 5.2, 14);
+        } else {
+          cloudBurst(
+            wp.x,
+            elev + 1.2,
+            wp.z,
+            4.2,
+            2.2,
+            dust,
+            12,
+            2.8,
+            8.5,
+            4.5,
+            0.65,
+            1.5
+          );
+        }
+      }
     },
-    sfx: (_ctx, loud) => playSmashSound(true, loud, 0),
+    sfx: (_ctx, loud) => playPlankDomino(loud),
   },
 
   // Icebergs & ice floes
@@ -2685,9 +3062,9 @@ const REACTIONS = [
         dust,
       } = ctx;
       collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
-      propPuffs(x, base + 1.1, z, 4.5, 2.2, dust, 14, 5, 3);
+      propPuffs(x, base + 1.1, z, 4.5, 2.2, dust, 16, 5, 3);
       if (firstType.includes('Snow')) {
-        propPuffs(x, base + 1.6, z, 4.0, 2.4, SNOW, 12, 4, 3);
+        propPuffs(x, base + 1.6, z, 4.0, 2.4, SNOW, 14, 4, 3);
       }
     },
     sfx: (_ctx, loud) => playStoneWallSound(loud),
@@ -2726,7 +3103,10 @@ const REACTIONS = [
       const count = Math.min(90, Math.round(40 * (spread / 8)));
       propPuffs(x, base, z, spread, height * 0.6, dust, count, 9, 5);
     },
-    sfx: (_ctx, loud) => playSmashSound(true, loud, 0),
+    sfx(ctx, loud) {
+      playSmashSound(true, loud * (hasChimney(ctx.parts) ? 0.85 : 1), 0);
+      if (hasChimney(ctx.parts)) playCorkPop(loud * 0.92);
+    },
   },
 
   // Bushes
@@ -2775,18 +3155,71 @@ const REACTIONS = [
     sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
   },
 
-  // Hay bales
+  // Wave 4: Hay bales - lively bouncing roll with a golden straw cloud + wisps
   {
     id: 'hayBale',
     match: ({firstType}) => firstType === 'hayBale',
     weight: 'light',
     onHit(ctx) {
-      const {group, parts, cx, base, cz, top, radius, dx, dz, kts, spec, x, z} =
-        ctx;
-      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
-      propPuffs(x, base + 2, z, 3, 2.5, STRAW, 16, 3, 3);
+      const {group, parts, x, base, z, dx, dz, kts} = ctx;
+      const m = copyMatrix(parts[0]);
+      const box = partBox(parts[0].type, m, 0);
+      const hcx = (box.min.x + box.max.x) * 0.5;
+      const hcy = (box.min.y + box.max.y) * 0.5;
+      const hcz = (box.min.z + box.max.z) * 0.5;
+      const fwd = Math.min(26, Math.max(13, kts * 0.17));
+      const piece = addPiece(parts[0].type, m, copyColor(parts[0]), group);
+      bouncePiece(piece, hcx, hcy, hcz, {
+        vx: dx * fwd + rand(-3, 3),
+        vy: rand(12, 17),
+        vz: dz * fwd + rand(-3, 3),
+        axis: new THREE.Vector3(dz, rand(-0.2, 0.2), -dx).normalize(),
+        spin: rand(5.5, 9.0),
+        gravity: GRAVITY * 0.88,
+        maxBounces: 2,
+        restitution: 0.48,
+        friction: 0.68,
+        restOffset: Math.max(1.2, (box.max.y - box.min.y) * 0.42),
+        onLand(p) {
+          const a = p.anim;
+          cloudBurst(a.x, a.y, a.z, 3.2, 2, STRAW, 10, 2.5, 7.5, 4, 0.68, 1.3);
+        },
+      });
+      // Golden straw tufts flying outward
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2 + rand(-0.3, 0.3);
+        const px = x + Math.cos(ang) * rand(1.2, 2.5);
+        const py = base + rand(1.2, 3.0);
+        const pz = z + Math.sin(ang) * rand(1.2, 2.5);
+        _m.compose(
+          _p.set(px, py, pz),
+          _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), rand(0, 3))),
+          _s.set(rand(0.7, 1.2), 0.35, rand(0.5, 0.9))
+        );
+        const tuft = addPiece(
+          'rubble',
+          _m.toArray(new Float32Array(16)),
+          [0.92, 0.82, 0.48],
+          group
+        );
+        bouncePiece(tuft, px, py, pz, {
+          vx: Math.cos(ang) * rand(7, 13) + dx * fwd * 0.45,
+          vy: rand(8, 15),
+          vz: Math.sin(ang) * rand(7, 13) + dz * fwd * 0.45,
+          axis: new THREE.Vector3(
+            rand(-1, 1),
+            rand(-1, 1),
+            rand(-1, 1)
+          ).normalize(),
+          spin: rand(7, 12),
+          maxBounces: 1,
+          restitution: 0.35,
+          restOffset: 0.3,
+        });
+      }
+      cloudBurst(x, base + 2, z, 4.8, 3.5, STRAW, 24, 3.5, 10.5, 7, 0.78, 1.8);
     },
-    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+    sfx: (_ctx, loud) => playBarnChaffBurst(loud * 0.65),
   },
 
   // Fallen logs & stumps
@@ -3570,6 +4003,102 @@ const REACTIONS = [
     sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
   },
 
+  // Wave 4: Small boats (fishing boats, caiques, island boats, rowboats) -
+  // floating boats capsize and bob beneath expanding bubble rings; beached
+  // rowboats flip playfully onto the sand!
+  {
+    id: 'smallBoat',
+    match: ({firstType}) =>
+      /^(fishingBoat|caique|islandBoat|rowboat|woodenRowboat)/.test(firstType),
+    weight: 'light',
+    onHit(ctx) {
+      const {group, parts, x, base, z, radius, dx, dz, kts, dust} = ctx;
+      const m0 = copyMatrix(parts[0]);
+      const inWater =
+        base <= WATER_LEVEL + 1.5 && getElevation(x, z) < WATER_LEVEL;
+      if (inWater) {
+        const fx = m0[8];
+        const fz = m0[10];
+        const len = Math.hypot(fx, fz) || 1;
+        const side = dx * -fz + dz * fx > 0 ? 1 : -1;
+        const anim = {
+          kind: 'sink',
+          pivot: new THREE.Vector3(x, WATER_LEVEL, z),
+          axis: new THREE.Vector3((fx / len) * side, 0, (fz / len) * side),
+          t: 0,
+          roll: 0,
+          bob: 0,
+          drop: 0,
+          done: false,
+          pieces: [],
+        };
+        const piece = addPiece(
+          parts[0].type,
+          m0.slice(),
+          copyColor(parts[0]),
+          group
+        );
+        piece.m0 = m0;
+        piece.anim = anim;
+        anim.pieces.push(piece);
+        moving.add(piece);
+        waterJet(
+          x,
+          WATER_LEVEL + 0.5,
+          z,
+          dx * 6,
+          32,
+          dz * 6,
+          3.2,
+          16,
+          2.4,
+          8.2,
+          1.15,
+          -30
+        );
+        bubbleRing(x, WATER_LEVEL + 0.2, z, Math.max(4.5, radius * 0.85), 16);
+        addEmitter(group, x, WATER_LEVEL + 0.2, z, 2.4, (e, dt) => {
+          e.accum += dt;
+          if (e.accum < 0.32) return;
+          e.accum = 0;
+          bubbleRing(
+            e.x + rand(-2, 2),
+            WATER_LEVEL + 0.2,
+            e.z + rand(-2, 2),
+            Math.max(3, radius * 0.65),
+            10
+          );
+        });
+      } else {
+        const box = partBox(parts[0].type, m0, 0);
+        const bcx = (box.min.x + box.max.x) * 0.5;
+        const bcy = (box.min.y + box.max.y) * 0.5;
+        const bcz = (box.min.z + box.max.z) * 0.5;
+        const fwd = Math.min(22, Math.max(10, kts * 0.14));
+        const piece = addPiece(parts[0].type, m0, copyColor(parts[0]), group);
+        bouncePiece(piece, bcx, bcy, bcz, {
+          vx: dx * fwd + rand(-3, 3),
+          vy: rand(10, 15),
+          vz: dz * fwd + rand(-3, 3),
+          axis: new THREE.Vector3(dz, rand(-0.25, 0.25), -dx).normalize(),
+          spin: rand(4.5, 7.5),
+          settleAngle: Math.PI,
+          maxBounces: 2,
+          restitution: 0.36,
+          restOffset: Math.max(1.0, (box.max.y - box.min.y) * 0.35),
+        });
+        cloudBurst(x, base + 1, z, 4.5, 2.5, dust, 16, 3, 9, 4, 0.65, 1.6);
+      }
+    },
+    sfx(ctx, loud) {
+      const inWater =
+        ctx.base <= WATER_LEVEL + 1.5 &&
+        getElevation(ctx.x, ctx.z) < WATER_LEVEL;
+      if (inWater) playBoatGlug(loud);
+      else playSmashSound(false, loud, 0.35);
+    },
+  },
+
   // Small props (remaining BREAKABLE.SMALL items)
   {
     id: 'small',
@@ -3630,9 +4159,9 @@ const REACTIONS = [
             radius,
             height * 0.4,
             LEAF_PUFF,
-            10,
-            3,
-            2
+            14,
+            3.5,
+            2.5
           );
           sporeBurst(
             x,
@@ -3641,12 +4170,73 @@ const REACTIONS = [
             radius,
             height * 0.45,
             LEAF_PUFF,
-            Math.min(120, Math.round(40 + height * 0.4)),
-            Math.max(3, height * 0.07)
+            Math.min(135, Math.round(52 + height * 0.45)),
+            Math.max(3.2, height * 0.075)
+          );
+          sparkBurst(
+            x,
+            base + height * 0.65,
+            z,
+            24,
+            LEAF_PUFF,
+            SHARD_WHITE,
+            24,
+            -12,
+            2.2
           );
           if (mine && !state.isOnWater) {
             startTrip((height - 10) / 180, LEAF_PUFF);
           }
+        } else if (PETAL_TREES.test(canopyType)) {
+          // Wave 4: Exaggerated cherry-blossom & magnolia petal confetti swirl!
+          const canopy = radius / BREAK.TREE_REACH;
+          const pSize = Math.min(3.0, leafSize(height) * 1.25);
+          leafBurst(
+            x,
+            base + height * 0.55,
+            z,
+            canopy * 0.85,
+            height * 0.45,
+            base,
+            LEAF_PUFF,
+            42,
+            PETAL,
+            pSize,
+            9 + canopy * 0.4,
+            dx,
+            dz,
+            Math.min(44, kts * 0.14)
+          );
+          leafBurst(
+            x,
+            base + height * 0.72,
+            z,
+            canopy * 0.65,
+            height * 0.35,
+            base,
+            PETAL_MIST,
+            24,
+            PETAL,
+            pSize * 1.15,
+            12 + canopy * 0.45,
+            -dz,
+            dx,
+            12
+          );
+          cloudBurst(
+            x,
+            base + height * 0.52,
+            z,
+            Math.max(6, canopy * 0.65),
+            height * 0.38,
+            PETAL_MIST,
+            18,
+            4.2,
+            12.5,
+            7,
+            0.56,
+            1.9
+          );
         } else {
           const canopy = radius / BREAK.TREE_REACH;
           leafBurst(
@@ -3665,11 +4255,44 @@ const REACTIONS = [
             dz,
             Math.min(40, kts * 0.12)
           );
+          if (canopyType === 'snowSpruceLeaves') {
+            cloudBurst(
+              x,
+              base + height * 0.45,
+              z,
+              Math.max(5, canopy * 0.65),
+              height * 0.45,
+              SNOW,
+              18,
+              3.5,
+              11,
+              6,
+              0.7,
+              1.6
+            );
+            sparkBurst(
+              x,
+              base + height * 0.55,
+              z,
+              16,
+              ELECTRIC_A,
+              SNOW,
+              22,
+              -22,
+              1.8
+            );
+          }
         }
       }
       propPuffs(x, base, z, 2, 2, dust, 6, 4, 2);
     },
-    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+    sfx(ctx, loud) {
+      if (ctx.parts.some((p) => p.type === 'mushroomCap')) {
+        playMushroomBoing(loud);
+      } else {
+        playSmashSound(false, loud, ctx.fallTime);
+      }
+    },
   },
 ];
 
@@ -3853,6 +4476,34 @@ function hopSheep(anim, vx, vz, hx, hz) {
   anim.t = -rand(0, 0.12);
   anim.done = false;
   for (const piece of anim.pieces) moving.add(piece);
+  // Wave 4: Cute little cream-white wool-tuft poof on takeoff + gentle bleat
+  if (anim.woolColor) {
+    LEAF_PUFF.setRGB(anim.woolColor[0], anim.woolColor[1], anim.woolColor[2]);
+  } else {
+    LEAF_PUFF.copy(WOOL_CREAM);
+  }
+  cloudBurst(
+    anim.x,
+    anim.y + 1.5,
+    anim.z,
+    2.2,
+    1.8,
+    LEAF_PUFF,
+    6,
+    1.5,
+    4.2,
+    4,
+    0.62,
+    1.1
+  );
+  const now = performance.now();
+  if (now - lastCritterSoundAt > 280) {
+    const loud = hearLoud(anim.x, anim.y, anim.z, false);
+    if (loud > 0.15) {
+      lastCritterSoundAt = now;
+      playSheepBaa(loud * 0.75);
+    }
+  }
 }
 
 // A sheep that ends up in the water splashes and sinks out of sight; it's
@@ -3914,9 +4565,24 @@ function puntSheep(anim, hx, hz, kts, mine, buggy) {
   if (anim.woolColor) {
     LEAF_PUFF.setRGB(anim.woolColor[0], anim.woolColor[1], anim.woolColor[2]);
   } else {
-    LEAF_PUFF.setRGB(0.95, 0.93, 0.88);
+    LEAF_PUFF.copy(WOOL_CREAM);
   }
-  propPuffs(anim.x, anim.y + 2, anim.z, 2.5, 2.5, LEAF_PUFF, 14, 4, 3);
+  // Wave 4: Expressive fluffy wool-tuft burst + comical bleat on sheep punt!
+  cloudBurst(
+    anim.x,
+    anim.y + 2.2,
+    anim.z,
+    3.8,
+    3.2,
+    LEAF_PUFF,
+    22,
+    2.2,
+    6.8,
+    7,
+    0.78,
+    1.5
+  );
+  propPuffs(anim.x, anim.y + 2, anim.z, 2.8, 2.8, LEAF_PUFF, 16, 4.2, 3);
   propPuffs(anim.x, anim.y, anim.z, 2, 1.5, dust, 8, 3, 2);
 
   if (mine) {
@@ -3925,12 +4591,17 @@ function puntSheep(anim, hx, hz, kts, mine, buggy) {
     else state.flightSpeedMultiplier *= keep;
     state.impactShake = Math.max(state.impactShake || 0, SHAKE.snowman);
     smashHaptic(false);
-    playSmashSound(false, 0.8, 0.4);
+    playSmashSound(false, 0.65, 0.4);
+    playSheepBaa(0.95);
   } else {
     const d = getCameraWorldPosition().distanceTo(
       _v.set(anim.x, anim.y, anim.z)
     );
-    if (d < HEAR_RANGE) playSmashSound(false, (1 - d / HEAR_RANGE) * 0.8, 0.4);
+    if (d < HEAR_RANGE) {
+      const loud = (1 - d / HEAR_RANGE) * 0.8;
+      playSmashSound(false, loud * 0.7, 0.4);
+      playSheepBaa(loud);
+    }
   }
 }
 
@@ -3967,24 +4638,43 @@ function scatter(group, index, i, vx, vz, hx, hz) {
   const c = Math.cos(turn);
   const s = Math.sin(turn);
   [ux, uz] = [(ux / len) * c - (uz / len) * s, (ux / len) * s + (uz / len) * c];
-  // How far it is to the water: out to the edge of the floe it stands on
+  // Find the floe this penguin stands on so it hops cleanly outward toward its
+  // nearest open-water edge (never cutting across the middle through buddies!)
   let out = 2;
+  let floeCx = null;
+  let floeCz = null;
+  let floeR = FLOE_RADIUS;
+  let bestFloeSq = FLOE_NEAR * FLOE_NEAR;
   const floes = group.userData.instanceData.iceFloe;
   for (let k = 0; floes && k < floes.count; k++) {
     const e = floes.matrices;
-    const fx = e[k * 16 + 12] - x;
-    const fz = e[k * 16 + 14] - z;
+    const fx = e[k * 16 + 12];
+    const fz = e[k * 16 + 14];
     const scale = Math.hypot(e[k * 16], e[k * 16 + 2]);
-    if (fx * fx + fz * fz > FLOE_NEAR * FLOE_NEAR || scale < 0.9) continue;
-    // Along (ux, uz) from the penguin to the circle around the floe
-    const r = FLOE_RADIUS * scale;
-    const b = -(fx * ux + fz * uz);
-    const disc = b * b - (fx * fx + fz * fz - r * r);
-    if (disc > 0) out = Math.max(out, -b + Math.sqrt(disc));
+    const dSq = (fx - x) * (fx - x) + (fz - z) * (fz - z);
+    if (dSq < bestFloeSq && scale >= 0.9) {
+      bestFloeSq = dSq;
+      floeCx = fx;
+      floeCz = fz;
+      floeR = FLOE_RADIUS * scale;
+    }
   }
-  const hops = Math.max(1, Math.round(out / 3.5));
+  if (floeCx !== null) {
+    const ox = x - floeCx;
+    const oz = z - floeCz;
+    const oLen = Math.hypot(ox, oz);
+    if (oLen > 1.2) {
+      ux = ox / oLen;
+      uz = oz / oLen;
+      out = Math.max(2.5, floeR - oLen + 1.2);
+    } else {
+      out = Math.max(3, floeR * 0.75);
+    }
+  }
+  const hops = Math.min(2, Math.max(1, Math.round(out / 5.5)));
   const anim = {
     kind: 'scatter',
+    group,
     p0: new THREE.Vector3(x, m0[13], z),
     ux,
     uz,
@@ -3993,10 +4683,26 @@ function scatter(group, index, i, vx, vz, hx, hz) {
     sway,
     hops,
     hopLen: (out + 0.5) / hops,
-    t: -rand(0, 0.3),
+    t: -rand(0, 0.03),
     splashed: false,
     pieces: [],
   };
+  // Crisp ice-cyan snow-kick puff & sparkles that read clearly against white ice
+  sparkBurst(x, m0[13] + 1.2, z, 16, ELECTRIC_A, LANTERN_GLASS, 16, -24, 1.8);
+  cloudBurst(
+    x,
+    m0[13] + 0.8,
+    z,
+    2.8,
+    1.8,
+    LANTERN_GLASS,
+    12,
+    2.0,
+    5.4,
+    6,
+    0.78,
+    1.1
+  );
   parts.forEach((part) => {
     const m = _m.fromArray(copyMatrix(part)).multiply(_pose).toArray([]);
     const piece = addPiece(part.type, m.slice(), copyColor(part), group);
@@ -4012,27 +4718,30 @@ function scatter(group, index, i, vx, vz, hx, hz) {
 // and _p (how far its feet have moved). Returns whether it's gone.
 function scatterPose(anim) {
   const t = Math.max(0, anim.t);
-  const hopEnd = anim.hops * HOP_TIME;
+  const hopTime = HOP_TIME * 0.82;
+  const hopEnd = anim.hops * hopTime;
   let along;
   let up;
-  let pitch = 0;
-  let roll = 0;
+  let pitch;
+  let roll;
   // It turns and stops swaying over its first hop, easing in and out
-  const e = smoothstep(Math.min(1, t / HOP_TIME));
+  const e = smoothstep(Math.min(1, t / hopTime));
   const turn = anim.turn * e;
   anim.swayNow = anim.sway * (1 - e);
   if (t < hopEnd) {
-    const h = t / HOP_TIME;
+    const h = t / hopTime;
     const f = h - Math.floor(h);
     along = Math.floor(h) * anim.hopLen + f * anim.hopLen;
-    up = Math.sin(f * Math.PI) * HOP_HEIGHT;
-    roll = Math.sin(h * Math.PI) * 0.2;
+    up = Math.sin(f * Math.PI) * HOP_HEIGHT * 1.25;
+    roll = Math.sin(h * Math.PI) * 0.36;
+    pitch = Math.sin(f * Math.PI) * 0.22;
   } else {
-    // Belly first into the water
+    // Expressive horizontal belly-flop leap into the water
     const d = Math.min(1, (t - hopEnd) / DIVE_TIME);
     along = anim.hops * anim.hopLen + d * DIVE_OUT;
-    up = Math.sin(d * Math.PI) * HOP_HEIGHT - d * d * DIVE_DEPTH;
-    pitch = Math.min(1.5, d * 2.5);
+    up = Math.sin(d * Math.PI) * HOP_HEIGHT * 1.45 - d * d * DIVE_DEPTH;
+    pitch = Math.min(1.65, 0.65 + d * 2.4);
+    roll = Math.sin(d * Math.PI * 2) * 0.14;
   }
   _r.makeRotationY(turn);
   _r.premultiply(_r2.makeRotationAxis(_axis.set(anim.uz, 0, -anim.ux), pitch));
@@ -4247,6 +4956,9 @@ function sinkBoat(group, index, dx, dz, mine, buggy) {
     pivot: new THREE.Vector3(x, WATER_LEVEL, z),
     axis: new THREE.Vector3((fx / len) * side, 0, (fz / len) * side),
     t: 0,
+    roll: 0,
+    bob: 0,
+    drop: 0,
     done: false,
     pieces: [],
   };
@@ -4267,17 +4979,65 @@ function sinkBoat(group, index, dx, dz, mine, buggy) {
     moving.add(piece);
   }
   const shape = sailboatShape();
+  waterJet(
+    x,
+    WATER_LEVEL + 0.6,
+    z,
+    dx * 6,
+    38,
+    dz * 6,
+    4.5,
+    22,
+    2.8,
+    9.5,
+    1.25,
+    -28
+  );
+  bubbleRing(x, WATER_LEVEL + 0.2, z, Math.max(6, shape.radius * 0.9), 20);
   propPuffs(x, WATER_LEVEL, z, shape.radius, 4, SPRAY, 40, 7, 6);
+  // Wave 4: Comical bubbling foam rings rising as the capsized sailboat sinks
+  addEmitter(group, x, WATER_LEVEL + 0.2, z, 3.2, (e, dt) => {
+    e.accum += dt;
+    if (e.accum < 0.36) return;
+    e.accum = 0;
+    const shrink = Math.max(0.35, 1 - (e.age / e.duration) * 0.55);
+    bubbleRing(
+      e.x + rand(-2.5, 2.5),
+      WATER_LEVEL + 0.2,
+      e.z + rand(-2.5, 2.5),
+      Math.max(4, shape.radius * 0.85 * shrink),
+      14
+    );
+    waterJet(
+      e.x + rand(-2, 2),
+      WATER_LEVEL + 0.3,
+      e.z + rand(-2, 2),
+      0,
+      14 + 12 * shrink,
+      0,
+      2.2,
+      4,
+      1.8,
+      5.2,
+      0.85,
+      -26
+    );
+  });
   if (mine) {
     const keep = speedKept('house', buggy);
     if (buggy) slowBuggy(keep);
     else state.flightSpeedMultiplier *= keep;
     state.impactShake = Math.max(state.impactShake || 0, SHAKE.house);
     smashHaptic(true);
-    playSmashSound(true, 1, 0);
+    playSmashSound(true, 0.72, 0);
+    playBoatGlug(1);
   } else {
     const d = getCameraWorldPosition().distanceTo(_v.set(x, WATER_LEVEL, z));
-    if (d < HEAR_RANGE) playSmashSound(true, 1 - d / HEAR_RANGE, 0);
+    if (d < HEAR_RANGE) {
+      const loud = 1 - d / HEAR_RANGE;
+      playSmashSound(true, loud * 0.72, 0);
+      playBoatGlug(loud);
+    }
   }
 }
 
@@ -4586,7 +5346,7 @@ function animate(delta) {
         stepSink(anim, delta);
       }
       const pv = anim.pivot;
-      _m.makeTranslation(pv.x, pv.y - anim.drop, pv.z);
+      _m.makeTranslation(pv.x, pv.y - anim.drop + (anim.bob || 0), pv.z);
       _m.multiply(_r.makeRotationAxis(anim.axis, anim.roll));
       _m.multiply(_t.makeTranslation(-pv.x, -pv.y, -pv.z));
       _m.multiply(_m0.fromArray(piece.m0));
@@ -4615,11 +5375,35 @@ function animate(delta) {
           ) {
             anim.splashed = true;
             propPuffs(anim.x, WATER_LEVEL, anim.z, 2, 2.5, SPRAY, 12, 4, 3);
+            bubbleRing(anim.x, WATER_LEVEL + 0.15, anim.z, 3.2, 12);
           } else if (anim.bounces > prevBounces || anim.done) {
             const dust = sampleGroundColor(anim.x, anim.z, _dust)
               ? _dust.lerp(DUST, 0.5)
               : DUST;
             propPuffs(anim.x, anim.y, anim.z, 2, 1.5, dust, 6, 2.5, 1.5);
+            if (anim.woolColor) {
+              LEAF_PUFF.setRGB(
+                anim.woolColor[0],
+                anim.woolColor[1],
+                anim.woolColor[2]
+              );
+            } else {
+              LEAF_PUFF.copy(WOOL_CREAM);
+            }
+            cloudBurst(
+              anim.x,
+              anim.y + 1.2,
+              anim.z,
+              2.2,
+              1.6,
+              LEAF_PUFF,
+              8,
+              1.6,
+              4.6,
+              4,
+              0.68,
+              1.2
+            );
           }
         }
         // Landed (or hopped) in a lake or the sea: under it goes
@@ -4653,20 +5437,59 @@ function animate(delta) {
       }
       const gone = scatterPose(anim);
       const pv = anim.p0;
-      // Into the water with a splash
-      if (!anim.splashed && pv.y + _p.y < WATER_LEVEL) {
+      // Wave 4: Expressive belly-flop water entry with tall frothy splash
+      // crown, bright concentric bubble rings, lingering ripples, and plop SFX
+      if (!anim.splashed && pv.y + _p.y < WATER_LEVEL + 0.8) {
         anim.splashed = true;
-        propPuffs(
-          pv.x + _p.x,
-          WATER_LEVEL,
-          pv.z + _p.z,
-          1.5,
-          2,
-          SPRAY,
-          10,
-          3,
-          3
+        const sx = pv.x + _p.x;
+        const sz = pv.z + _p.z;
+        waterJet(
+          sx,
+          WATER_LEVEL + 0.5,
+          sz,
+          anim.ux * 3,
+          58,
+          anim.uz * 3,
+          3.0,
+          28,
+          3.2,
+          10.5,
+          1.85,
+          -24
         );
+        cloudBurst(
+          sx,
+          WATER_LEVEL + 1.2,
+          sz,
+          3.6,
+          3.8,
+          SNOW,
+          20,
+          3.0,
+          9.5,
+          14,
+          0.94,
+          1.4
+        );
+        bubbleRing(sx, WATER_LEVEL + 0.2, sz, 5.5, 24);
+        bubbleRing(sx, WATER_LEVEL + 0.2, sz, 2.8, 16);
+        propPuffs(sx, WATER_LEVEL + 0.5, sz, 3.2, 3.6, SPRAY, 22, 4.8, 4.8);
+        if (anim.group) {
+          addEmitter(anim.group, sx, WATER_LEVEL + 0.2, sz, 2.2, (e, dt) => {
+            e.accum += dt;
+            if (e.accum < 0.38) return;
+            e.accum = 0;
+            bubbleRing(e.x, WATER_LEVEL + 0.2, e.z, 3.8 + e.age * 1.6, 20);
+          });
+        }
+        const now = performance.now();
+        if (now - lastCritterSoundAt > 240) {
+          const loud = hearLoud(sx, WATER_LEVEL, sz, false);
+          if (loud > 0.12) {
+            lastCritterSoundAt = now;
+            playPenguinSplash(loud);
+          }
+        }
       }
       _m.makeTranslation(pv.x + _p.x, pv.y + _p.y, pv.z + _p.z);
       _m.multiply(_r);
@@ -4865,6 +5688,39 @@ export function breakPropNear(
     typeof typePattern === 'string'
       ? new RegExp(`^${typePattern}$`)
       : typePattern;
+  if (re && re.test('sailboat')) {
+    let bestBoat = null;
+    let bestSq = maxDist * maxDist;
+    const shape = sailboatShape();
+    for (const group of watercraftChunks) {
+      const ud = group.userData;
+      const list = ud.sailboatPositions;
+      if (!list) continue;
+      const wp = ud.worldPosition || group.position;
+      list.forEach((pos, idx) => {
+        if (pos.sunk) return;
+        const bx = pos.worldX ?? wp.x + pos.x;
+        const bz = pos.worldZ ?? wp.z + pos.z;
+        const dSq = (bx - x) * (bx - x) + (bz - z) * (bz - z);
+        if (dSq < bestSq) {
+          bestSq = dSq;
+          bestBoat = {group, idx, x: bx, z: bz};
+        }
+      });
+    }
+    if (!bestBoat) return null;
+    if (!dryRun) {
+      const len = Math.hypot(dx, dz) || 1;
+      sinkBoat(bestBoat.group, bestBoat.idx, dx / len, dz / len, true, buggy);
+    }
+    return {
+      type: 'sailboat',
+      x: bestBoat.x,
+      z: bestBoat.z,
+      base: WATER_LEVEL,
+      top: WATER_LEVEL + shape.top,
+    };
+  }
   const groups = [...chunks.values(), ...standaloneProps];
   let best = null;
   let bestDistSq = maxDist * maxDist;
@@ -4892,6 +5748,8 @@ export function breakPropNear(
         index,
         i,
         type: tag,
+        firstType: ft,
+        kind: propKind(group.userData, i),
         x: px,
         z: pz,
         base: index.base[i],
@@ -4902,16 +5760,26 @@ export function breakPropNear(
   if (!best) return null;
   if (!dryRun) {
     const len = Math.hypot(dx, dz) || 1;
-    breakProp(
-      best.group,
-      best.index,
-      best.i,
-      dx / len,
-      dz / len,
-      kts,
-      true,
-      buggy
-    );
+    const ux = dx / len;
+    const uz = dz / len;
+    if (best.kind === BREAKABLE.CRITTER) {
+      if (LAND_CRITTER.test(best.firstType)) {
+        const anim = createSheepAnim(best.group, best.index, best.i);
+        puntSheep(anim, ux, uz, kts, true, true);
+      } else {
+        scatter(
+          best.group,
+          best.index,
+          best.i,
+          best.x - ux * 15,
+          best.z - uz * 15,
+          ux,
+          uz
+        );
+      }
+    } else {
+      breakProp(best.group, best.index, best.i, ux, uz, kts, true, buggy);
+    }
   }
   return {
     type: best.type,

@@ -418,13 +418,15 @@ export function stepFold(s, dt) {
   return s;
 }
 
-// One step of a sinking boat, s = {t, roll, drop, done}: it rolls over
-// SINK_ROLL_TIME (s), and drops after SINK_DELAY (s)
+// One step of a sinking boat, s = {t, roll, bob, drop, done}: it rolls over
+// SINK_ROLL_TIME (s) with a comical bobbing wobble, and drops after SINK_DELAY (s)
 export function stepSink(s, dt) {
   if (s.done) return s;
   s.t = (s.t || 0) + dt;
   const roll = Math.min(1, s.t / BREAK.SINK_ROLL_TIME);
-  s.roll = BREAK.SINK_ROLL * (1 - (1 - roll) ** 2);
+  const wobble = Math.sin(s.t * 5.2) * 0.16 * Math.exp(-s.t * 0.85);
+  s.roll = BREAK.SINK_ROLL * (1 - (1 - roll) ** 2) + wobble;
+  s.bob = Math.sin(s.t * 4.4) * 0.55 * Math.exp(-s.t * 0.65);
   s.drop = Math.max(0, s.t - BREAK.SINK_DELAY) ** 1.5 * BREAK.SINK_RATE;
   if (s.t > BREAK.SINK_GONE) s.done = true;
   return s;
@@ -438,26 +440,32 @@ export function stepScatter(s, dt) {
   const t = Math.max(0, s.t);
   const hops = s.hops ?? 3;
   const hopLen = s.hopLen ?? 3;
-  const hopEnd = hops * BREAK.HOP_TIME;
+  const hopTime = BREAK.HOP_TIME * 0.82;
+  const hopEnd = hops * hopTime;
   let along;
   let up;
-  let pitch = 0;
-  let roll = 0;
-  const u = Math.min(1, t / BREAK.HOP_TIME);
+  let pitch;
+  let roll;
+  const u = Math.min(1, t / hopTime);
   const e = u * u * (3 - 2 * u);
   const turn = (s.turn ?? Math.PI * 0.45) * e;
   s.swayNow = (s.sway ?? 0) * (1 - e);
   if (t < hopEnd) {
-    const h = t / BREAK.HOP_TIME;
+    const h = t / hopTime;
     const f = h - Math.floor(h);
     along = Math.floor(h) * hopLen + f * hopLen;
-    up = Math.sin(f * Math.PI) * BREAK.HOP_HEIGHT;
-    roll = Math.sin(h * Math.PI) * 0.2;
+    up = Math.sin(f * Math.PI) * BREAK.HOP_HEIGHT * 1.25;
+    roll = Math.sin(h * Math.PI) * 0.36;
+    pitch = Math.sin(f * Math.PI) * 0.22;
   } else {
+    // Expressive horizontal belly-flop leap into the water
     const d = Math.min(1, (t - hopEnd) / BREAK.DIVE_TIME);
     along = hops * hopLen + d * BREAK.DIVE_OUT;
-    up = Math.sin(d * Math.PI) * BREAK.HOP_HEIGHT - d * d * BREAK.DIVE_DEPTH;
-    pitch = Math.min(1.5, d * 2.5);
+    up =
+      Math.sin(d * Math.PI) * BREAK.HOP_HEIGHT * 1.45 -
+      d * d * BREAK.DIVE_DEPTH;
+    pitch = Math.min(1.65, 0.65 + d * 2.4);
+    roll = Math.sin(d * Math.PI * 2) * 0.14;
   }
   s.along = along;
   s.up = up;
@@ -555,14 +563,18 @@ export function stepEmitters(list, dt) {
 }
 
 // One step of a bouncing/gliding debris piece over sloped terrain `groundAt(x, z)`.
-// Supports horizontal drag (for Frisbee-like glides), smooth pitch-to-flat
-// orientation (`flipTarget` over `flipTime`), optional `settleAngle` on final
-// rest, multiple damped bounces, and signals `justLanded` / `impactSpeed` on
-// every ground strike.
+// Supports optional launch `delay` (for domino waves), horizontal drag (for
+// Frisbee-like glides), smooth pitch-to-flat orientation (`flipTarget` over
+// `flipTime`), optional `settleAngle` on final rest, multiple damped bounces,
+// and signals `justLanded` / `impactSpeed` on every ground strike.
 export function stepBouncingDebris(p, dt, gravity, groundAt) {
   p.justLanded = false;
   p.impactSpeed = 0;
   if (p.done) return p;
+  if (p.delay > 0) {
+    p.delay = Math.max(0, p.delay - dt);
+    return p;
+  }
   p.age = (p.age || 0) + dt;
   if (p.flipTarget) {
     const flipTime = Math.max(0.05, p.flipTime ?? 0.3);

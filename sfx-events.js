@@ -1312,6 +1312,221 @@ export function playCampfireBurst(loud = 1, force = false) {
   }
 }
 
+// House chimney popping skyward like a champagne cork + flue soot puff.
+export function playCorkPop(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'sine',
+    freq: 155,
+    freqEnd: 720,
+    gain: 0.44 * g,
+    attack: 0.003,
+    decay: 0.095,
+  });
+  noiseBurst(t + 0.025, {
+    type: 'bandpass',
+    freq: 1450,
+    freqEnd: 460,
+    q: 1.3,
+    gain: 0.34 * g,
+    attack: 0.003,
+    decay: 0.14,
+  });
+}
+
+// Playful sheep/goat bleat & wooly bounce accent on bounds and punts.
+export function playSheepBaa(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  const base = 340 + Math.random() * 55;
+  // Two quick nasal formant pulses for a cheerful low-poly "baa!"
+  for (let i = 0; i < 3; i++) {
+    tone(t + i * 0.075, {
+      type: 'sawtooth',
+      freq: base * (1 - i * 0.05),
+      freqEnd: base * (0.92 - i * 0.05),
+      gain: (0.14 - i * 0.025) * g,
+      attack: 0.01,
+      decay: 0.07,
+      lowpass: 1350,
+    });
+  }
+  tone(t, {
+    type: 'triangle',
+    freq: base * 0.5,
+    freqEnd: base * 0.44,
+    gain: 0.18 * g,
+    attack: 0.012,
+    decay: 0.24,
+  });
+}
+
+// Penguin belly-flop into Arctic water: cute chirp + comical plop splash.
+export function playPenguinSplash(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Cute chirpy squeak
+  tone(t, {
+    type: 'sine',
+    freq: 760,
+    freqEnd: 1220,
+    gain: 0.18 * g,
+    attack: 0.006,
+    decay: 0.075,
+  });
+  // Comical watery belly-flop plop + splash
+  tone(t + 0.04, {
+    type: 'sine',
+    freq: 220,
+    freqEnd: 560,
+    gain: 0.34 * g,
+    attack: 0.004,
+    decay: 0.11,
+  });
+  noiseBurst(t + 0.035, {
+    type: 'bandpass',
+    freq: 1750,
+    freqEnd: 620,
+    q: 0.75,
+    gain: 0.52 * g,
+    attack: 0.01,
+    decay: 0.38,
+  });
+}
+
+// Sailboats & small boats capsizing: wooden hull creak + comical glug-glug bubbles.
+export function playBoatGlug(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Wooden hull roll groan + initial splash
+  tone(t, {
+    type: 'triangle',
+    freq: 130,
+    freqEnd: 58,
+    gain: 0.42 * g,
+    attack: 0.012,
+    decay: 0.38,
+    lowpass: 420,
+  });
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 1300,
+    freqEnd: 420,
+    q: 0.65,
+    gain: 0.62 * g,
+    attack: 0.02,
+    decay: 0.75,
+  });
+  // Comical rising bubble glug-glug-glug pops
+  const glugs = [
+    [0.14, 195, 430],
+    [0.31, 235, 510],
+    [0.49, 275, 590],
+    [0.68, 320, 680],
+  ];
+  for (const [dt, f0, f1] of glugs) {
+    tone(t + dt, {
+      type: 'sine',
+      freq: f0,
+      freqEnd: f1,
+      gain: 0.24 * g,
+      attack: 0.008,
+      decay: 0.09,
+    });
+  }
+}
+
+// Pier planks flipping like wooden dominoes into water splash plumes.
+export function playPlankDomino(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  const knocks = [
+    [0.0, 310, 1.0],
+    [0.06, 390, 0.9],
+    [0.13, 275, 0.85],
+    [0.2, 460, 0.75],
+    [0.28, 340, 0.65],
+    [0.37, 420, 0.5],
+  ];
+  for (const [dt, freq, scale] of knocks) {
+    tone(t + dt, {
+      type: 'triangle',
+      freq,
+      freqEnd: freq * 0.78,
+      gain: 0.28 * scale * g,
+      attack: 0.002,
+      decay: 0.095,
+      lowpass: 1600,
+    });
+  }
+  // Cascading water splashes as planks slap the surface
+  noiseBurst(t + 0.05, {
+    type: 'bandpass',
+    freq: 1600,
+    freqEnd: 520,
+    q: 0.7,
+    gain: 0.68 * g,
+    attack: 0.03,
+    decay: 0.85,
+  });
+}
+
+// Giant mushrooms: spongy cartoon boing + shimmering magical spore twinkle.
+export function playMushroomBoing(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Spongy elastic boing
+  tone(t, {
+    type: 'sine',
+    freq: 165,
+    freqEnd: 460,
+    gain: 0.42 * g,
+    attack: 0.004,
+    decay: 0.14,
+  });
+  tone(t + 0.1, {
+    type: 'triangle',
+    freq: 410,
+    freqEnd: 245,
+    gain: 0.26 * g,
+    attack: 0.006,
+    decay: 0.22,
+  });
+  // Magical spore puff & shimmer
+  noiseBurst(t + 0.02, {
+    type: 'bandpass',
+    freq: 1900,
+    freqEnd: 900,
+    q: 1.0,
+    gain: 0.34 * g,
+    attack: 0.02,
+    decay: 0.38,
+  });
+  const twinkles = [880, 1174.66, 1479.98, 1760];
+  twinkles.forEach((freq, i) => {
+    tone(t + 0.04 + i * 0.05, {
+      type: 'sine',
+      freq,
+      gain: (0.11 - i * 0.015) * g,
+      attack: 0.004,
+      decay: 0.32,
+    });
+  });
+}
+
 // Crossing through an alien portal wormhole (game-loop.js): a deep sub-bass
 // dimensional rush and a warm, shimmering Lydian chord swell that blooms and
 // trails off across the jump.
@@ -1879,6 +2094,36 @@ export const SFX_PROP_AUDITIONS = [
     id: 'campfire-burst',
     label: 'Campfire log scatter & ember burst',
     play: () => playCampfireBurst(1, true),
+  },
+  {
+    id: 'cork-pop',
+    label: 'House chimney cork pop',
+    play: () => playCorkPop(1, true),
+  },
+  {
+    id: 'sheep-baa',
+    label: 'Sheep playful bleat & bounce',
+    play: () => playSheepBaa(1, true),
+  },
+  {
+    id: 'penguin-splash',
+    label: 'Penguin chirp & belly-flop splash',
+    play: () => playPenguinSplash(1, true),
+  },
+  {
+    id: 'boat-glug',
+    label: 'Boat capsize & bubble glugs',
+    play: () => playBoatGlug(1, true),
+  },
+  {
+    id: 'plank-domino',
+    label: 'Pier domino plank cascade & splash',
+    play: () => playPlankDomino(1, true),
+  },
+  {
+    id: 'mushroom-boing',
+    label: 'Giant mushroom boing & spore shimmer',
+    play: () => playMushroomBoing(1, true),
   },
 ];
 

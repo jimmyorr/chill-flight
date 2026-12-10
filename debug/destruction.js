@@ -260,6 +260,7 @@ export function startDestruction(type, previewGroup, mats = {}) {
       flipTime: opts.flipTime ?? 0.35,
       flipAngle: 0,
       settleAngle: opts.settleAngle,
+      delay: opts.delay ?? 0,
       age: 0,
       x: localCenter.x,
       y: localCenter.y,
@@ -652,6 +653,10 @@ export function startDestruction(type, previewGroup, mats = {}) {
       'rock_arch_grass',
     ].includes(type)
   ) {
+    previewGroup.updateMatrixWorld(true);
+    const intactBox = new THREE.Box3().setFromObject(previewGroup);
+    const intactMin = previewGroup.worldToLocal(intactBox.min.clone());
+    const intactMax = previewGroup.worldToLocal(intactBox.max.clone());
     previewGroup.children.forEach((c) => {
       c.visible = false;
     });
@@ -675,14 +680,76 @@ export function startDestruction(type, previewGroup, mats = {}) {
         );
       });
     } else if (type === 'pier') {
-      addRubble(
-        BREAK.RUBBLE.pier,
-        12,
-        mats.woodMat || createMaterial({color: 0x8b5a2b}),
-        new THREE.BoxGeometry(3.5, 0.25, 0.8),
-        0.9,
-        0.5
-      );
+      const spanX = Math.max(4, intactMax.x - intactMin.x);
+      const spanZ = Math.max(4, intactMax.z - intactMin.z);
+      const alongX = spanX >= spanZ;
+      const mainSpan = alongX ? spanX : spanZ;
+      const crossSpan = alongX ? spanZ : spanX;
+      const midX = (intactMin.x + intactMax.x) * 0.5;
+      const midZ = (intactMin.z + intactMax.z) * 0.5;
+      const deckY = Math.max(localGroundY + 1.4, intactMax.y - 0.4);
+      const plankMat = createMaterial({color: 0xc49456, flatShading: true});
+      const pilingMat = createMaterial({color: 0x5c3a1d, flatShading: true});
+      const count = 14;
+      const plankStep = (mainSpan / count) * 0.88;
+      const plankLen = crossSpan * 0.86;
+      const plankGeo = alongX
+        ? new THREE.BoxGeometry(plankStep, 0.55, plankLen)
+        : new THREE.BoxGeometry(plankLen, 0.55, plankStep);
+      for (let i = 0; i < count; i++) {
+        const u = (i + 0.5) / count;
+        const m = new THREE.Mesh(plankGeo, plankMat);
+        const px = alongX
+          ? THREE.MathUtils.lerp(intactMin.x, intactMax.x, u)
+          : midX;
+        const pz = alongX
+          ? midZ
+          : THREE.MathUtils.lerp(intactMin.z, intactMax.z, u);
+        m.position.set(px, deckY, pz);
+        previewGroup.add(m);
+        const side = (i % 2 === 0 ? 1 : -1) * (3 + (i % 3) * 1.8);
+        addBounce(m, {
+          delay: u * 0.42,
+          vx: (dx * (7 + u * 6) - dz * side) / s,
+          vy: (11 + (i % 4) * 2.4 + u * 4) / s,
+          vz: (dz * (7 + u * 6) + dx * side) / s,
+          axis: new THREE.Vector3(alongX ? 0 : 1, 0, alongX ? 1 : 0),
+          spin: (6 + (i % 4)) * (i % 2 === 0 ? 1 : -1),
+          settleAngle: 0,
+          gravity: gravity * 0.88,
+          maxBounces: 1,
+          restitution: 0.24,
+          restOffset: 0.35 / s,
+        });
+      }
+      const postH = Math.max(2.2, deckY - localGroundY + 0.6);
+      const postGeo = new THREE.BoxGeometry(1.0, postH, 1.0);
+      for (let k = 0; k < 6; k++) {
+        const u = (k + 0.5) / 6;
+        const sideSign = k % 2 === 0 ? -1 : 1;
+        const m = new THREE.Mesh(postGeo, pilingMat);
+        const px = alongX
+          ? THREE.MathUtils.lerp(intactMin.x + 1, intactMax.x - 1, u)
+          : midX + sideSign * crossSpan * 0.42;
+        const pz = alongX
+          ? midZ + sideSign * crossSpan * 0.42
+          : THREE.MathUtils.lerp(intactMin.z + 1, intactMax.z - 1, u);
+        m.position.set(px, localGroundY + postH * 0.5, pz);
+        previewGroup.add(m);
+        addBounce(m, {
+          delay: u * 0.35,
+          vx: ((alongX ? 0 : sideSign * 6) + dx * 4) / s,
+          vy: (7 + (k % 3) * 2) / s,
+          vz: ((alongX ? sideSign * 6 : 0) + dz * 4) / s,
+          axis: new THREE.Vector3(alongX ? 1 : 0, 0, alongX ? 0 : 1),
+          spin: 4.5 * sideSign,
+          settleAngle: Math.PI / 2,
+          gravity: gravity * 0.9,
+          maxBounces: 1,
+          restitution: 0.22,
+          restOffset: 0.5 / s,
+        });
+      }
     } else if (type === 'iceberg' || type === 'iceFloe') {
       const isFloe = type === 'iceFloe';
       addRubble(
@@ -697,14 +764,30 @@ export function startDestruction(type, previewGroup, mats = {}) {
       );
     } else {
       const firstMesh = previewGroup.children.find((c) => c.isMesh);
-      addRubble(
-        BREAK.RUBBLE.rock,
-        5,
-        firstMesh?.material || rockMat,
-        null,
-        1.2,
-        1.0
-      );
+      const mat = firstMesh?.material || rockMat;
+      const rGeo = new THREE.BoxGeometry(1, 1, 1);
+      for (let i = 0; i < BREAK.RUBBLE.rock; i++) {
+        const ang = (i / BREAK.RUBBLE.rock) * Math.PI * 2;
+        const m = new THREE.Mesh(rGeo, mat);
+        const sz = 0.9 + (i % 3) * 0.35;
+        m.scale.set(sz, sz * 0.75, sz);
+        m.position.set(
+          Math.cos(ang) * 2.2,
+          localGroundY + 1.2 + (i % 3) * 0.6,
+          Math.sin(ang) * 2.2
+        );
+        previewGroup.add(m);
+        addBounce(m, {
+          vx: (Math.cos(ang) * 9 + dx * 10) / s,
+          vy: (10 + (i % 3) * 2.5) / s,
+          vz: (Math.sin(ang) * 9 + dz * 10) / s,
+          spin: 6.5,
+          gravity,
+          maxBounces: 2,
+          restitution: 0.44,
+          restOffset: (sz * 0.4) / s,
+        });
+      }
     }
   }
 
@@ -934,24 +1017,33 @@ export function startDestruction(type, previewGroup, mats = {}) {
 
       if (body) addFold(body);
       if (roof) {
-        addFling(
-          roof,
-          (dx * 14) / s,
-          6 / s,
-          (dz * 14) / s,
-          2,
-          localGroundY + 1.2
-        );
+        addBounce(roof, {
+          vx: (dx * 12) / s,
+          vy: 7 / s,
+          vz: (dz * 12) / s,
+          axis: axis.clone(),
+          spin: 1.2,
+          settleAngle: 0.16,
+          gravity,
+          maxBounces: 1,
+          restitution: 0.24,
+          restOffset: 2.6 / s,
+        });
       }
       if (chimney) {
-        addFling(
-          chimney,
-          (dx * 15) / s,
-          7 / s,
-          (dz * 15) / s,
-          3,
-          localGroundY + 0.8
-        );
+        // Wave 4: Champagne-cork chimney pop offset cleanly left/back from the
+        // falling roof so it lands 100% visible beside the ruins at t=3.00s
+        addBounce(chimney, {
+          vx: (-dx * 5.5 + dz * 4.5) / s,
+          vy: 26 / s,
+          vz: (-dz * 5.5 - dx * 4.5) / s,
+          spin: 9.0,
+          settleAngle: Math.PI * 0.48,
+          gravity: gravity * 0.94,
+          maxBounces: 2,
+          restitution: 0.38,
+          restOffset: 1.8 / s,
+        });
       }
       allMeshes.forEach((m) => {
         if (m !== body && m !== roof && m !== chimney) {
@@ -1106,7 +1198,11 @@ export function startDestruction(type, previewGroup, mats = {}) {
         } else if (anim.kind === 'sink') {
           stepSink(anim, dt);
           const pv = anim.pivot;
-          _m.makeTranslation(pv.x, pv.y - anim.drop * s, pv.z);
+          _m.makeTranslation(
+            pv.x,
+            pv.y - (anim.drop - (anim.bob || 0)) * s,
+            pv.z
+          );
           _m.multiply(_r.makeRotationAxis(anim.axis, anim.roll));
           _m.multiply(_t.makeTranslation(-pv.x, -pv.y, -pv.z));
           _m.multiply(_m0.fromArray(piece.m0));
