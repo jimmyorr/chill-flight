@@ -55,15 +55,21 @@ export function mergeAsset(
     for (let t = 0; t < p.count; t += 3) {
       if (keep) {
         let low = Infinity;
-        for (let i = t; i < t + 3; i++)
-          low = Math.min(
-            low,
-            v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).y
-          );
+        let high = -Infinity;
+        let cx = 0;
+        let cz = 0;
+        for (let i = t; i < t + 3; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+          low = Math.min(low, v.y);
+          high = Math.max(high, v.y);
+          cx += v.x;
+          cz += v.z;
+        }
+        const rad = Math.hypot(cx / 3, cz / 3);
         const hex = c
           ? _keepColor.fromBufferAttribute(c, t).getHexString()
           : '';
-        if (!keep(low, hex)) continue;
+        if (!keep(low, hex, rad, high)) continue;
       }
       for (let i = t; i < t + 3; i++) {
         v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);

@@ -713,6 +713,20 @@
         <div id="event-rows"></div>
       </div>
 
+      <!-- Prop destruction sounds (sfx-events.js SFX_PROP_AUDITIONS) -->
+      <div class="card" id="card-prop-sfx">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Prop destruction sounds</h2>
+            <div class="card-subtitle">
+              One-click audition for every custom breakable prop SFX (gated by
+              "Knocking trees and houses over" in game)
+            </div>
+          </div>
+        </div>
+        <div id="prop-sfx-rows" class="button-group"></div>
+      </div>
+
       <!-- Sound Lab Sandbox Card -->
       <div class="card" id="card-lab">
         <div class="card-header">
@@ -839,6 +853,7 @@
         SFX_EVENTS,
         SFX_EVENT_PLAYERS,
         SFX_LOOP_KEYS,
+        SFX_PROP_AUDITIONS,
         isSfxEventEnabled,
         setSfxEventEnabled,
         setSfxLoopPreview,
@@ -1538,6 +1553,21 @@
         onLabel.append(toggle, 'In game');
         row.appendChild(onLabel);
         eventRows.appendChild(row);
+      }
+
+      // --- PROP DESTRUCTION SOUNDS ---
+      const propSfxRows = document.getElementById('prop-sfx-rows');
+      for (const {id, label, play} of SFX_PROP_AUDITIONS) {
+        const btn = document.createElement('button');
+        btn.className = 'action-btn secondary';
+        btn.dataset.propSfx = id;
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          ensureAudio();
+          play();
+          showToast(`Playing: ${label}`);
+        });
+        propSfxRows.appendChild(btn);
       }
 
       // Frame loop for engine telemetry and audio visualizer

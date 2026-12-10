@@ -12,11 +12,15 @@ import {simplex} from '../noise.js';
 import {BREAKABLE, generateChunkData} from '../terrain-gen.js';
 import {
   BREAK,
+  registerEmitter,
   restAngle,
   shouldScareSheep,
   speedKept,
+  stepBouncingDebris,
+  stepEmitters,
   stepFlying,
   stepFold,
+  stepRunawayWheel,
   stepScatter,
   stepSheepPunt,
   stepSink,
@@ -606,6 +610,146 @@ check(
       !isTripTrailActive(t) &&
       t.sky.val === 0 &&
       t.moon.val === 0
+  );
+}
+
+// --- Wave 1: light prop momentum, emitter cap, bouncing debris, runaway wheel ---
+{
+  check(
+    'light props keep buggy momentum high without stalling',
+    speedKept('light', true) >= 0.95 &&
+      speedKept('light', false) >= 0.99 &&
+      speedKept('light', true) > speedKept('tree', true)
+  );
+
+  // Continuous emitter cap (FIFO eviction at BREAK.MAX_EMITTERS = 4) and expiry
+  const emitters = [];
+  for (let k = 0; k < 6; k++) {
+    registerEmitter(emitters, {id: k, age: 0, duration: 2 + k});
+  }
+  check(
+    'registerEmitter caps active emitters at BREAK.MAX_EMITTERS using FIFO eviction',
+    emitters.length === BREAK.MAX_EMITTERS &&
+      emitters[0].id === 2 &&
+      emitters[emitters.length - 1].id === 5
+  );
+  stepEmitters(emitters, 4.5);
+  check(
+    'stepEmitters expires finished emitters and retains active ones',
+    emitters.length === 3 && emitters.every((e) => e.age < e.duration)
+  );
+  stepEmitters(emitters, 5);
+  check(
+    'stepEmitters clears all emitters once duration elapses',
+    emitters.length === 0
+  );
+
+  // Bouncing debris over sloped terrain (water tower tank & Frisbee rotor)
+  const deb = {
+    x: 0,
+    y: 40,
+    z: 0,
+    vx: 24,
+    vy: 12,
+    vz: 0,
+    angle: 0,
+    spin: 14,
+    bounces: 0,
+    maxBounces: 2,
+    restitution: 0.45,
+    friction: 0.65,
+    spinDrag: 0.75,
+    drag: 0.2,
+    restOffset: 2,
+    done: false,
+  };
+  let landings = 0;
+  for (let i = 0; i < 600 && !deb.done; i++) {
+    stepBouncingDebris(deb, 1 / 60, BREAK.GRAVITY * 0.5, (x) => x * 0.04);
+    if (deb.justLanded) landings++;
+  }
+  check(
+    'stepBouncingDebris bounces over sloped ground, signals landings, and settles cleanly',
+    deb.done &&
+      landings >= 2 &&
+      deb.x > 25 &&
+      Math.abs(deb.y - (deb.x * 0.04 + 2)) < 0.01
+  );
+
+  // Horizontal Frisbee flip and belly-settling angle in stepBouncingDebris
+  const frisbee = {
+    x: 0,
+    y: 35,
+    z: 0,
+    vx: 18,
+    vy: 10,
+    vz: 0,
+    angle: 0,
+    spin: 16,
+    flipTarget: Math.PI / 2,
+    flipTime: 0.25,
+    flipAngle: 0,
+    settleAngle: Math.PI / 2,
+    age: 0,
+    bounces: 0,
+    maxBounces: 1,
+    restitution: 0.3,
+    restOffset: 1,
+    done: false,
+  };
+  for (let i = 0; i < 600 && !frisbee.done; i++) {
+    stepBouncingDebris(frisbee, 1 / 60, BREAK.GRAVITY * 0.6, () => 0);
+  }
+  check(
+    'stepBouncingDebris eases flipAngle to flipTarget and snaps to settleAngle on rest',
+    frisbee.done &&
+      Math.abs(frisbee.flipAngle - Math.PI / 2) < 1e-6 &&
+      Math.abs(frisbee.angle - Math.PI / 2) < 1e-6
+  );
+
+  // Runaway Ferris wheel rolling across terrain before wobbling and tipping flat
+  const wheel = {
+    x: 0,
+    y: 53,
+    z: 0,
+    ux: 1,
+    uz: 0,
+    speed: 54,
+    vy: 2,
+    radius: 42,
+    thickness: 5.5,
+    rollAngle: 0,
+    tilt: 0,
+    tiltVel: 0,
+    wobblePhase: 0,
+    tipDir: 1,
+    phase: 'roll',
+    rollTime: 0,
+    maxRollTime: 3.0,
+    drag: 7.5,
+    gravity: BREAK.GRAVITY,
+    done: false,
+  };
+  let sawRoll = false;
+  let sawTip = false;
+  let tippedEvent = false;
+  for (let i = 0; i < 600 && !wheel.done; i++) {
+    stepRunawayWheel(wheel, 1 / 60, (x) => 10 + Math.sin(x * 0.03) * 3);
+    if (wheel.phase === 'roll' && wheel.x > 20) sawRoll = true;
+    if (wheel.phase === 'tip') sawTip = true;
+    if (wheel.justTipped) tippedEvent = true;
+  }
+  const endGround = 10 + Math.sin(wheel.x * 0.03) * 3;
+  check(
+    'stepRunawayWheel rolls upright across hills, wobbles into tip phase, and lands flat',
+    wheel.done &&
+      sawRoll &&
+      sawTip &&
+      tippedEvent &&
+      wheel.x > 60 &&
+      wheel.rollAngle > 1.5 &&
+      Math.abs(Math.abs(wheel.tilt) - Math.PI / 2) < 0.01 &&
+      Math.abs(wheel.y - (endGround + 5.5)) < 0.05
   );
 }
 

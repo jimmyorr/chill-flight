@@ -251,6 +251,7 @@ import {buildStoneWallGeos, buildTractorGeos} from './farm-models.js';
 import {buildSwampGeos, createSwampFarCanopy} from './swamp-models.js';
 import {XMAS_FAR_TYPES, buildXmasGeos, xmasGlowMat} from './xmas-models.js';
 import {
+  buildLandmarkDebrisGeos,
   buildLandmarkGeos,
   buildingMat,
   LANDMARK_HOUSES,
@@ -1257,6 +1258,10 @@ debrisType('boatDeck', boatDeckGeo, boatDeckMat);
 debrisType('boatMast', boatMastGeo, woodMat);
 debrisType('boatBoom', boatBoomGeo, woodMat);
 debrisType('boatSail', boatSailGeo, boatSailMat);
+// Split debris for hero towers (waterTower, windpump): created only when hit
+for (const [type, geo] of Object.entries(buildLandmarkDebrisGeos())) {
+  debrisType(type, geo, buildingMat);
+}
 
 // A rock arch as a breakable prop: it comes down in its blocks, but only
 // when you hit one of them, not when you fly through the gap. pos: the

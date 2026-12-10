@@ -664,6 +664,223 @@ export function playShatter(loud = 1, force = false) {
   }
 }
 
+// Water tower buckling and shearing off: deep metallic tank groan, snapping
+// rivets, and pressurized standpipe water rush / geyser hiss.
+export function playWaterTowerBurst(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Metallic tank groan bending downward
+  tone(t, {
+    type: 'sawtooth',
+    freq: 148,
+    freqEnd: 58,
+    gain: 0.34 * g,
+    attack: 0.015,
+    decay: 0.65,
+    lowpass: 620,
+  });
+  tone(t + 0.04, {
+    type: 'triangle',
+    freq: 292,
+    freqEnd: 118,
+    gain: 0.24 * g,
+    attack: 0.01,
+    decay: 0.45,
+  });
+  // Shearing trestle bolt snaps
+  for (let i = 0; i < 3; i++) {
+    noiseBurst(t + i * 0.055, {
+      type: 'bandpass',
+      freq: 2200 + i * 420,
+      freqEnd: 950,
+      q: 2.2,
+      gain: (0.42 - i * 0.08) * g,
+      attack: 0.002,
+      decay: 0.09,
+    });
+  }
+  // Pressurized standpipe geyser hiss & rushing spray
+  noiseBurst(t + 0.08, {
+    type: 'bandpass',
+    freq: 1850,
+    freqEnd: 920,
+    q: 0.7,
+    gain: 0.62 * g,
+    attack: 0.08,
+    decay: 1.9,
+  });
+  noiseBurst(t + 0.14, {
+    type: 'highpass',
+    freq: 3200,
+    q: 0.6,
+    gain: 0.28 * g,
+    attack: 0.12,
+    decay: 2.1,
+  });
+}
+
+// Water tower tank slamming into the ground: heavy hollow boom + massive deluge
+// splash wash.
+export function playWaterDeluge(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    freq: 82,
+    freqEnd: 34,
+    gain: 0.85 * g,
+    attack: 0.006,
+    decay: 0.55,
+  });
+  tone(t, {
+    type: 'triangle',
+    freq: 195,
+    freqEnd: 74,
+    gain: 0.32 * g,
+    attack: 0.004,
+    decay: 0.32,
+    lowpass: 700,
+  });
+  noiseBurst(t + 0.02, {
+    type: 'bandpass',
+    freq: 1500,
+    freqEnd: 380,
+    q: 0.55,
+    gain: 1.05 * g,
+    attack: 0.025,
+    decay: 1.5,
+  });
+  noiseBurst(t + 0.12, {
+    type: 'highpass',
+    freq: 2400,
+    q: 0.5,
+    gain: 0.42 * g,
+    attack: 0.04,
+    decay: 1.15,
+  });
+}
+
+// Windpump lattice buckling and rotor wheel flinging off like a Frisbee, with a
+// bright bore-pipe water spurt.
+export function playWindpumpTwang(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  // Metallic twang/boing as the lattice snaps
+  tone(t, {
+    type: 'triangle',
+    freq: 380,
+    freqEnd: 145,
+    gain: 0.36 * g,
+    attack: 0.003,
+    decay: 0.32,
+  });
+  tone(t + 0.02, {
+    type: 'sawtooth',
+    freq: 640,
+    freqEnd: 260,
+    gain: 0.14 * g,
+    attack: 0.004,
+    decay: 0.24,
+    lowpass: 1800,
+  });
+  // Spinning Frisbee rotor whirr pulses
+  for (let i = 0; i < 4; i++) {
+    noiseBurst(t + 0.05 + i * 0.11, {
+      type: 'bandpass',
+      freq: 1400 - i * 160,
+      freqEnd: 750,
+      q: 1.8,
+      gain: (0.28 - i * 0.045) * g,
+      attack: 0.015,
+      decay: 0.09,
+    });
+  }
+  // Bore-pipe water spurt
+  noiseBurst(t + 0.1, {
+    type: 'bandpass',
+    freq: 2200,
+    freqEnd: 1100,
+    q: 0.85,
+    gain: 0.34 * g,
+    attack: 0.04,
+    decay: 0.85,
+  });
+}
+
+// Windmill base crumbling while sails spin off like a giant pinwheel in a flour
+// puff.
+export function playWindmillWhirl(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  tone(t, {freq: 72, freqEnd: 36, gain: 0.65 * g, attack: 0.008, decay: 0.5});
+  noiseBurst(t, {
+    type: 'lowpass',
+    freq: 1200,
+    freqEnd: 240,
+    q: 0.7,
+    gain: 0.78 * g,
+    attack: 0.01,
+    decay: 0.75,
+  });
+  // Rapid pinwheel sail whooshes
+  for (let i = 0; i < 5; i++) {
+    noiseBurst(t + 0.06 + i * 0.095, {
+      type: 'bandpass',
+      freq: 620 + (i % 2) * 180,
+      freqEnd: 320,
+      q: 1.4,
+      gain: (0.36 - i * 0.045) * g,
+      attack: 0.018,
+      decay: 0.085,
+    });
+  }
+}
+
+// Ferris wheel detaching into a runaway rolling wheel: steel groan, rolling
+// clatter, and carnival bell accents.
+export function playFerrisWheelCrash(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('smash')) || !ready(force)) return;
+  const g = THREE.MathUtils.clamp(loud, 0, 1);
+  if (g < 0.02) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'sawtooth',
+    freq: 115,
+    freqEnd: 42,
+    gain: 0.42 * g,
+    attack: 0.012,
+    decay: 0.85,
+    lowpass: 460,
+  });
+  noiseBurst(t, {
+    type: 'lowpass',
+    freq: 1100,
+    freqEnd: 220,
+    q: 0.65,
+    gain: 0.85 * g,
+    attack: 0.01,
+    decay: 1.1,
+  });
+  // Playful metallic carnival bell/spoke clangs as gondolas pop loose
+  const bells = [784, 987.77, 1174.66, 659.25];
+  bells.forEach((freq, i) => {
+    tone(t + 0.06 + i * 0.09, {
+      type: 'triangle',
+      freq,
+      gain: (0.14 - i * 0.02) * g,
+      attack: 0.003,
+      decay: 0.38,
+    });
+  });
+}
+
 // Crossing through an alien portal wormhole (game-loop.js): a deep sub-bass
 // dimensional rush and a warm, shimmering Lydian chord swell that blooms and
 // trails off across the jump.
@@ -1148,6 +1365,36 @@ export const SFX_EVENT_PLAYERS = {
     setTimeout(() => playCombatExplosion(120, true), 1150);
   },
 };
+
+// One-click prop destruction sound auditions for debug/debug-sound.html
+// (all gated in-game by the 'smash' SFX toggle).
+export const SFX_PROP_AUDITIONS = [
+  {
+    id: 'water-tower-burst',
+    label: 'Water tower shear & geyser',
+    play: () => playWaterTowerBurst(1, true),
+  },
+  {
+    id: 'water-deluge',
+    label: 'Water tower tank deluge',
+    play: () => playWaterDeluge(1, true),
+  },
+  {
+    id: 'windpump-twang',
+    label: 'Windpump Frisbee & bore spurt',
+    play: () => playWindpumpTwang(1, true),
+  },
+  {
+    id: 'windmill-whirl',
+    label: 'Windmill pinwheel & flour poof',
+    play: () => playWindmillWhirl(1, true),
+  },
+  {
+    id: 'ferris-wheel-crash',
+    label: 'Ferris wheel runaway crash',
+    play: () => playFerrisWheelCrash(1, true),
+  },
+];
 
 // Loops forced on for auditioning in the sound lab, whatever the plane is
 // doing (and even when switched off)

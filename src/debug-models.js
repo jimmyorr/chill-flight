@@ -1886,9 +1886,11 @@ function viewModel(type, e, colorSeed = 0) {
 }
 
 let lastAnimTime = performance.now();
+let manualStepping = false;
 function animate() {
   if (!renderer) return;
   requestAnimationFrame(animate);
+  if (manualStepping) return;
   const now = performance.now();
   const delta = Math.min(0.1, (now - lastAnimTime) * 0.001);
   lastAnimTime = now;
@@ -1944,6 +1946,24 @@ window.cycleLod = cycleLod;
 window.cycleColors = cycleColors;
 window.toggleGear = toggleGear;
 window.toggleDestruction = toggleDestruction;
+window.setDebugCamera = (px, py, pz, tx, ty, tz) => {
+  camera.position.set(px, py, pz);
+  if (controls) {
+    controls.target.set(tx, ty, tz);
+    controls.update();
+  }
+  renderer?.render(viewScene, camera);
+};
+window.stepDebugDestruction = (dt) => {
+  manualStepping = true;
+  if (activeDestruction && dt > 0) {
+    const steps = Math.max(1, Math.ceil(dt / (1 / 60)));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) activeDestruction.update(h);
+  }
+  controls?.update();
+  renderer?.render(viewScene, camera);
+};
 
 // Start
 animate();

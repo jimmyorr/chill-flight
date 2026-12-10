@@ -20,7 +20,10 @@ export const BREAK = {
     tree: {plane: 0.97, buggy: 0.9},
     house: {plane: 0.85, buggy: 0.75},
     snowman: {plane: 0.99, buggy: 0.95},
+    light: {plane: 0.995, buggy: 0.97},
   },
+  // Maximum concurrent continuous breakable emitters (geysers, cascades, flares)
+  MAX_EMITTERS: 4,
   // A toppling tree: spin from the hit (rad/s, plus more for a faster hit,
   // up to TOPPLE_SPIN_MAX), gravity's pull as it leans (rad/s² at 90°), and
   // how much spin is left after bouncing off the ground
@@ -521,6 +524,180 @@ export function stepSheepPunt(s, dt, groundAt) {
       s.spin = 0;
       s.done = true;
     }
+  }
+  return s;
+}
+
+// Registers a continuous particle emitter into `list`, evicting the oldest
+// emitter (FIFO) if `maxActive` is already reached. Returns the evicted
+// emitter, or null.
+export function registerEmitter(list, emitter, maxActive = BREAK.MAX_EMITTERS) {
+  let evicted = null;
+  if (list.length >= maxActive && maxActive > 0) {
+    evicted = list.shift();
+  }
+  if (maxActive > 0) list.push(emitter);
+  return evicted;
+}
+
+// Advances all continuous emitters by `dt`, removing any whose `age >= duration`
+// or that are flagged `done`. Returns the number of active emitters remaining.
+export function stepEmitters(list, dt) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    e.age = (e.age || 0) + dt;
+    if (e.done || e.age >= e.duration) {
+      e.done = true;
+      list.splice(i, 1);
+    }
+  }
+  return list.length;
+}
+
+// One step of a bouncing/gliding debris piece over sloped terrain `groundAt(x, z)`.
+// Supports horizontal drag (for Frisbee-like glides), smooth pitch-to-flat
+// orientation (`flipTarget` over `flipTime`), optional `settleAngle` on final
+// rest, multiple damped bounces, and signals `justLanded` / `impactSpeed` on
+// every ground strike.
+export function stepBouncingDebris(p, dt, gravity, groundAt) {
+  p.justLanded = false;
+  p.impactSpeed = 0;
+  if (p.done) return p;
+  p.age = (p.age || 0) + dt;
+  if (p.flipTarget) {
+    const flipTime = Math.max(0.05, p.flipTime ?? 0.3);
+    const u = Math.min(1, p.age / flipTime);
+    const ease = 1 - (1 - u) * (1 - u);
+    p.flipAngle = p.flipTarget * ease;
+  }
+  const drag = p.drag || 0;
+  if (drag > 0) {
+    const k = Math.max(0, 1 - drag * dt);
+    p.vx *= k;
+    p.vz *= k;
+  }
+  p.vy += gravity * dt;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.z += p.vz * dt;
+  p.angle += p.spin * dt;
+  const floor = groundAt(p.x, p.z) + (p.restOffset ?? 0);
+  if (p.y <= floor && p.vy < 0) {
+    p.y = floor;
+    p.justLanded = true;
+    p.impactSpeed = -p.vy;
+    const maxBounces = p.maxBounces ?? 1;
+    const restitution = p.restitution ?? 0.32;
+    const bounceVy = -p.vy * restitution;
+    if ((p.bounces || 0) < maxBounces && bounceVy > (p.minBounceVy ?? 3.5)) {
+      p.bounces = (p.bounces || 0) + 1;
+      p.vy = bounceVy;
+      const fric = p.friction ?? 0.58;
+      p.vx *= fric;
+      p.vz *= fric;
+      p.spin *= p.spinDrag ?? 0.65;
+      if (p.settleAngle !== undefined && p.bounces === maxBounces) {
+        const tBounce = Math.max(0.15, (2 * p.vy) / Math.max(1, -gravity));
+        const turns = Math.round((p.angle - p.settleAngle) / (Math.PI * 2));
+        const target = p.settleAngle + turns * Math.PI * 2;
+        p.spin = (target - p.angle) / tBounce;
+      }
+    } else {
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+      p.spin = 0;
+      if (p.settleAngle !== undefined) p.angle = p.settleAngle;
+      if (p.flipTarget) p.flipAngle = p.flipTarget;
+      p.done = true;
+    }
+  }
+  return p;
+}
+
+// One step of a detached Ferris wheel rim rolling upright across terrain before
+// wobbling and tipping flat onto the ground. State `s` tracks:
+//   x, y, z, ux, uz (unit roll direction), speed, vy, radius, thickness,
+//   rollAngle, tilt, tiltVel, wobblePhase, phase ('roll'|'tip'),
+//   rollTime, maxRollTime, drag, gravity, justTouchdown, justTipped, done.
+export function stepRunawayWheel(s, dt, groundAt) {
+  s.justTouchdown = false;
+  s.justTipped = false;
+  if (s.done) return s;
+  const r = Math.max(1, s.radius ?? 42);
+  const thick = s.thickness ?? 5;
+  const gravity = s.gravity ?? BREAK.GRAVITY;
+
+  if (s.phase !== 'tip') {
+    s.rollTime = (s.rollTime || 0) + dt;
+    s.x += s.ux * s.speed * dt;
+    s.z += s.uz * s.speed * dt;
+    const g = groundAt(s.x, s.z);
+    const targetY = g + r;
+    const ahead = groundAt(s.x + s.ux * 4, s.z + s.uz * 4);
+    const slope = (ahead - g) / 4;
+    if (s.y > targetY + 0.25 || s.vy > 0) {
+      s.vy += gravity * dt;
+      s.y += s.vy * dt;
+      if (s.y <= targetY) {
+        s.y = targetY;
+        if (s.vy < -10) {
+          s.justTouchdown = true;
+          s.vy = -s.vy * 0.22;
+        } else {
+          s.vy = 0;
+        }
+      }
+    } else {
+      s.y = targetY;
+      s.vy = 0;
+      const drag = s.drag ?? 7.5;
+      const effDrag = Math.max(drag * 0.45, drag + slope * 18);
+      s.speed = Math.max(0, s.speed - effDrag * dt);
+    }
+    s.rollAngle = (s.rollAngle || 0) + (s.speed / r) * dt;
+    const maxRoll = s.maxRollTime ?? 2.2;
+    const wobbleFrac = Math.max(
+      0,
+      Math.min(
+        1,
+        Math.max(
+          (22 - s.speed) / 16,
+          (s.rollTime - maxRoll * 0.55) / (maxRoll * 0.45)
+        )
+      )
+    );
+    s.wobblePhase = (s.wobblePhase || 0) + dt * (5.5 + wobbleFrac * 4.5);
+    s.tilt = Math.sin(s.wobblePhase) * 0.18 * wobbleFrac;
+    if (s.speed < 7.5 || s.rollTime >= maxRoll) {
+      s.phase = 'tip';
+      s.tipDir = s.tipDir || (s.tilt >= 0 ? 1 : -1);
+      s.tiltVel = Math.max(0.85, Math.abs(s.tiltVel || 0));
+    }
+    return s;
+  }
+
+  // Tipping phase: decelerates roll while falling sideways to flat rest
+  s.speed = Math.max(0, s.speed - 18 * dt);
+  s.x += s.ux * s.speed * dt;
+  s.z += s.uz * s.speed * dt;
+  s.rollAngle = (s.rollAngle || 0) + (s.speed / r) * dt;
+  const tipDir = s.tipDir || 1;
+  const absTilt = Math.abs(s.tilt || 0);
+  s.tiltVel =
+    (s.tiltVel || 0.85) + 4.8 * Math.sin(Math.max(0.22, absTilt)) * dt;
+  const nextTilt = absTilt + s.tiltVel * dt;
+  const g = groundAt(s.x, s.z);
+  if (nextTilt >= Math.PI / 2) {
+    s.tilt = tipDir * (Math.PI / 2);
+    s.y = g + thick;
+    s.speed = 0;
+    s.tiltVel = 0;
+    s.justTipped = true;
+    s.done = true;
+  } else {
+    s.tilt = tipDir * nextTilt;
+    s.y = g + thick + (r - thick) * Math.cos(nextTilt);
   }
   return s;
 }

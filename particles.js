@@ -291,13 +291,15 @@ function spawnWet(...args) {
   wet = false;
 }
 
-// Uploads only the slots written this frame
+// Uploads only the slots written this frame. Three.js merges and clears
+// updateRanges once it uploads them during render(), so we avoid clearing
+// pending ranges unless wrapping covers the full buffer.
 function uploadSpawned() {
   if (spawnedCount === 0) return;
   const wraps = spawnedFrom + spawnedCount > POOL_SIZE;
   for (const attr of attributes) {
-    attr.clearUpdateRanges();
     if (wraps) {
+      attr.clearUpdateRanges();
       attr.addUpdateRange(0, POOL_SIZE * attr.itemSize);
     } else {
       attr.addUpdateRange(
@@ -1499,6 +1501,194 @@ export function flareSparks(x, y, z, sparks) {
       _flareColor,
       1,
       false,
+      true
+    );
+  }
+}
+
+const WATER_JET_COLOR = new THREE.Color(0.42, 0.8, 1.0);
+const WATER_DROP_COLOR = new THREE.Color(0.2, 0.65, 0.96);
+const _jetVel = {x: 0, y: 0, z: 0};
+
+// Pressurized water jet, standpipe geyser, or tumbling tank cascade
+// (breakables.js): spawns `count` wet droplets around (x, y, z) launched near
+// (vx, vy, vz) with lateral spread. Reuses the shared instanced particle pool.
+export function waterJet(
+  x,
+  y,
+  z,
+  vx,
+  vy,
+  vz,
+  spread = 2.5,
+  count = 6,
+  size0 = 1.6,
+  size1 = 5.5,
+  life = 1.1,
+  gravity = -38
+) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * spread;
+    _p.set(x + Math.cos(a) * r, y + rand(-0.4, 0.8), z + Math.sin(a) * r);
+    const s = rand(0.78, 1.22);
+    const isDrop = i % 3 === 1;
+    const fan = isDrop ? spread * 4.5 : spread * 1.4;
+    _jetVel.x = vx * s + Math.cos(a) * rand(0.4, 1.1) * fan;
+    _jetVel.y = vy * s + (isDrop ? rand(-6, 2) : rand(-2, 4));
+    _jetVel.z = vz * s + Math.sin(a) * rand(0.4, 1.1) * fan;
+    spawnWet(
+      _p,
+      _jetVel,
+      isDrop ? gravity * 1.35 : gravity,
+      life * rand(0.75, 1.2),
+      size0 * (isDrop ? rand(0.55, 0.85) : rand(0.7, 1.2)),
+      size1 * (isDrop ? rand(0.5, 0.8) : rand(0.8, 1.3)),
+      i % 3 === 0 ? WHITE : isDrop ? WATER_DROP_COLOR : WATER_JET_COLOR,
+      isDrop ? rand(0.75, 0.95) : rand(0.62, 0.88)
+    );
+  }
+}
+
+// Massive ground-slam water deluge (waterTower tank landing): tall radial
+// curtains of arcing cyan-white water tuned for DRAG = 1.6 plus lingering mist.
+export function waterDeluge(x, y, z, radius = 16, count = 64) {
+  const half = Math.max(12, Math.round(count * 0.65));
+  for (let i = 0; i < half; i++) {
+    const a = (i / half) * Math.PI * 2 + rand(-0.18, 0.18);
+    const r = rand(1, radius * 0.65);
+    _p.set(x + Math.cos(a) * r, y + rand(0.5, 3.5), z + Math.sin(a) * r);
+    const out = rand(22, 46) * (radius / 16);
+    _jetVel.x = Math.cos(a) * out;
+    _jetVel.y = rand(48, 82);
+    _jetVel.z = Math.sin(a) * out;
+    spawnWet(
+      _p,
+      _jetVel,
+      -26,
+      rand(1.8, 2.8),
+      rand(3.8, 6.2),
+      rand(13, 22),
+      i % 3 === 0 ? WHITE : i % 3 === 1 ? WATER_DROP_COLOR : WATER_JET_COLOR,
+      rand(0.76, 0.96)
+    );
+  }
+  const mist = Math.max(10, count - half);
+  for (let i = 0; i < mist; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = rand(0, radius * 1.1);
+    _p.set(x + Math.cos(a) * r, y + rand(1.5, 6), z + Math.sin(a) * r);
+    _jetVel.x = Math.cos(a) * rand(8, 22);
+    _jetVel.y = rand(6, 16);
+    _jetVel.z = Math.sin(a) * rand(8, 22);
+    spawnWet(
+      _p,
+      _jetVel,
+      -1.5,
+      rand(3.0, 4.6),
+      rand(7, 11),
+      rand(20, 32),
+      i % 2 === 0 ? WATER_JET_COLOR : WHITE,
+      rand(0.62, 0.84)
+    );
+  }
+}
+
+// Dense billowing cloud burst (flour bombs, golden straw/chaff clouds, heavy
+// impact dust, snow flurries) on the shared instanced particle pool.
+export function cloudBurst(
+  x,
+  y,
+  z,
+  spread,
+  height,
+  color,
+  count = 40,
+  size0 = 6,
+  size1 = 20,
+  rise = 10,
+  alpha = 0.78,
+  life = 3.2
+) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * spread;
+    _p.set(x + Math.cos(a) * r, y + rand(0, height), z + Math.sin(a) * r);
+    const out = rand(6, 18);
+    _jetVel.x = Math.cos(a) * out;
+    _jetVel.y = rand(rise * 0.4, rise * 1.25);
+    _jetVel.z = Math.sin(a) * out;
+    spawn(
+      _p,
+      _jetVel,
+      1.2,
+      life * rand(0.78, 1.22),
+      size0 * rand(0.75, 1.25),
+      size1 * rand(0.8, 1.25),
+      color,
+      alpha * rand(0.82, 1.0)
+    );
+  }
+}
+
+// Glowing sparks, glitter, or electrical arc shower (breakables.js): bursts
+// `count` emissive motes blending between `colorA` and `colorB`.
+const _burstColor = new THREE.Color();
+export function sparkBurst(
+  x,
+  y,
+  z,
+  count = 16,
+  colorA = SPARK_HOT,
+  colorB = SPARK_COOL,
+  speed = 22,
+  gravity = -45,
+  size0 = 1.1
+) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const elev = rand(-0.2, 1.0);
+    const spd = speed * rand(0.35, 1.15);
+    _p.set(x + rand(-0.8, 0.8), y + rand(-0.5, 0.8), z + rand(-0.8, 0.8));
+    _jetVel.x = Math.cos(a) * spd;
+    _jetVel.y = Math.max(2, elev * spd + rand(2, 8));
+    _jetVel.z = Math.sin(a) * spd;
+    _burstColor.lerpColors(colorA, colorB, Math.random());
+    spawn(
+      _p,
+      _jetVel,
+      gravity,
+      rand(0.35, 0.85),
+      size0 * rand(0.7, 1.3),
+      0.18,
+      _burstColor,
+      1,
+      false,
+      true
+    );
+  }
+}
+
+// Expanding flat foam/bubble ring on the water surface for capsizing boats and
+// belly-flopping penguins (breakables.js).
+export function bubbleRing(x, y, z, radius = 6, count = 16) {
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + rand(-0.12, 0.12);
+    const r = radius * rand(0.45, 0.85);
+    _p.set(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
+    const out = rand(4, 9);
+    _jetVel.x = Math.cos(a) * out;
+    _jetVel.y = 0;
+    _jetVel.z = Math.sin(a) * out;
+    spawnWet(
+      _p,
+      _jetVel,
+      0,
+      rand(1.8, 3.0),
+      rand(1.6, 2.8),
+      rand(5, 9),
+      FOAM,
+      rand(0.55, 0.8),
       true
     );
   }

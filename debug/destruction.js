@@ -8,13 +8,16 @@ import * as THREE from 'three';
 import {
   BREAK,
   restAngle,
+  stepBouncingDebris,
   stepFlying,
   stepFold,
+  stepRunawayWheel,
   stepScatter,
   stepSink,
   stepTopple,
   toppleSpin,
 } from '../breakables-logic.js';
+import {buildLandmarkDebrisGeos} from '../building-models.js';
 import {createMaterial} from '../constants.js';
 import {
   barnBodyGeo,
@@ -64,6 +67,7 @@ export const destructibleTypes = new Set([
   'monastery',
   'castle',
   'windmill',
+  'landmark_towers',
   'rock_arch',
   'rock_arch_grass',
   'control_tower',
@@ -229,6 +233,44 @@ export function startDestruction(type, previewGroup, mats = {}) {
     }
   }
 
+  function addBounce(mesh, opts) {
+    mesh.updateMatrix();
+    const box = new THREE.Box3().setFromObject(mesh);
+    const localCenter = box.isEmpty()
+      ? mesh.position.clone()
+      : previewGroup.worldToLocal(box.getCenter(new THREE.Vector3()));
+    const anim = {
+      kind: 'bounce',
+      from: localCenter,
+      axis: opts.axis || new THREE.Vector3(1, 0, 0),
+      flipAxis: opts.flipAxis || null,
+      flipTarget: opts.flipTarget ?? 0,
+      flipTime: opts.flipTime ?? 0.35,
+      flipAngle: 0,
+      settleAngle: opts.settleAngle,
+      age: 0,
+      x: localCenter.x,
+      y: localCenter.y,
+      z: localCenter.z,
+      vx: opts.vx ?? 0,
+      vy: opts.vy ?? 0,
+      vz: opts.vz ?? 0,
+      angle: 0,
+      spin: opts.spin ?? 2,
+      bounces: 0,
+      maxBounces: opts.maxBounces ?? 1,
+      restitution: opts.restitution ?? 0.34,
+      friction: opts.friction ?? 0.6,
+      spinDrag: opts.spinDrag ?? 0.72,
+      drag: opts.drag ?? 0,
+      gravity: opts.gravity ?? gravity,
+      restOffset: opts.restOffset ?? 1,
+      minBounceVy: opts.minBounceVy ?? 3.5,
+      done: false,
+    };
+    return addPiece(mesh, anim);
+  }
+
   // 1. Boats
   if (type === 'sailboat') {
     const anim = {
@@ -284,6 +326,79 @@ export function startDestruction(type, previewGroup, mats = {}) {
       emissive: 0xff4400,
     });
     addRubble(8, 2, emberMat, new THREE.BoxGeometry(0.3, 0.3, 0.3), 0.8, 0.8);
+  }
+
+  // 4b. Landmark towers (fireLookout, waterTower, windpump side by side)
+  else if (type === 'landmark_towers') {
+    const debrisGeos = buildLandmarkDebrisGeos();
+    const bMat = mats.buildingMat || createMaterial({vertexColors: true});
+    const nearMeshes = previewGroup.children.filter(
+      (c) => c.isMesh && c.userData.lodBand !== 'far'
+    );
+    nearMeshes.forEach((mesh, idx) => {
+      const px = mesh.position.x;
+      const pz = mesh.position.z;
+      if (idx === 1 && debrisGeos.waterTowerTank) {
+        // Water tower: planted pad + buckling trestle legs + belly-settling tank
+        mesh.visible = false;
+        const pad = new THREE.Mesh(debrisGeos.waterTowerPad, bMat);
+        pad.position.set(px, 0, pz);
+        previewGroup.add(pad);
+        const legs = new THREE.Mesh(debrisGeos.waterTowerLegs, bMat);
+        legs.position.set(px, 0, pz);
+        previewGroup.add(legs);
+        addFold(legs, new THREE.Vector3(px, localGroundY, pz));
+        const tank = new THREE.Mesh(debrisGeos.waterTowerTank, bMat);
+        tank.position.set(px, 0, pz);
+        previewGroup.add(tank);
+        addBounce(tank, {
+          vx: dx * 20,
+          vy: 9,
+          vz: dz * 20,
+          axis: axis.clone(),
+          spin: 2.2,
+          settleAngle: Math.PI / 2,
+          gravity: BREAK.GRAVITY,
+          maxBounces: 1,
+          restitution: 0.22,
+          restOffset: 9.8,
+          minBounceVy: 3.5,
+        });
+      } else if (idx === 2 && debrisGeos.windpumpWheel) {
+        // Windpump: planted wellhead pad + buckling tower + horizontal Frisbee rotor
+        mesh.visible = false;
+        if (debrisGeos.windpumpPad) {
+          const pad = new THREE.Mesh(debrisGeos.windpumpPad, bMat);
+          pad.position.set(px, 0, pz);
+          previewGroup.add(pad);
+        }
+        const tower = new THREE.Mesh(debrisGeos.windpumpTower, bMat);
+        tower.position.set(px, 0, pz);
+        previewGroup.add(tower);
+        addTopple([tower], new THREE.Vector3(px, localGroundY, pz));
+        const wheel = new THREE.Mesh(debrisGeos.windpumpWheel, bMat);
+        wheel.position.set(px, 0, pz);
+        previewGroup.add(wheel);
+        addBounce(wheel, {
+          vx: dx * 18,
+          vy: 10,
+          vz: dz * 18,
+          axis: new THREE.Vector3(-0.4226, 0, 0.9063).normalize(),
+          flipAxis: new THREE.Vector3(0.9063, 0, 0.4226).normalize(),
+          flipTarget: Math.PI * 0.34,
+          flipTime: 0.28,
+          spin: 17,
+          gravity: BREAK.GRAVITY * 0.62,
+          drag: 0.34,
+          maxBounces: 2,
+          restitution: 0.44,
+          restOffset: 1.5,
+          minBounceVy: 3.5,
+        });
+      } else {
+        addTopple([mesh], new THREE.Vector3(px, localGroundY, pz));
+      }
+    });
   }
 
   // 5. Rocks, pier, ice, rock arch
@@ -392,27 +507,57 @@ export function startDestruction(type, previewGroup, mats = {}) {
         previewGroup.attach(frameStructure);
         addFold(frameStructure, new THREE.Vector3(0, localGroundY, 0));
         previewGroup.attach(wheelRim);
-        addFling(
-          wheelRim,
-          (dx * 10) / s,
-          5 / s,
-          (dz * 10 - 6) / s,
-          0.92 / Math.sqrt(s),
-          localGroundY + 6 / s,
-          new THREE.Vector3(-1, 0, 0.16).normalize()
+        const wBox = new THREE.Box3().setFromObject(wheelRim);
+        const wCenter = previewGroup.worldToLocal(
+          wBox.getCenter(new THREE.Vector3())
         );
+        const wheelR = (wBox.max.y - wBox.min.y) / (2 * s);
+        addPiece(wheelRim, {
+          kind: 'runawayWheel',
+          from: wCenter,
+          x: wCenter.x,
+          y: wCenter.y,
+          z: wCenter.z,
+          ux: 1,
+          uz: 0,
+          axle: new THREE.Vector3(0, 0, -1),
+          rollAxis: new THREE.Vector3(1, 0, 0),
+          speed: 52,
+          vy: 3,
+          radius: wheelR,
+          thickness: 5.5,
+          rollAngle: 0,
+          tilt: 0,
+          tiltVel: 0,
+          wobblePhase: 0,
+          tipDir: 1,
+          phase: 'roll',
+          rollTime: 0,
+          maxRollTime: 2.0,
+          drag: 8.5,
+          gravity: BREAK.GRAVITY,
+          done: false,
+        });
         gondolas.forEach((g, idx) => {
           previewGroup.attach(g);
           const ang = (idx / Math.max(1, gondolas.length)) * Math.PI * 2;
-          const out = (10 + Math.random() * 7) / s;
-          addFling(
-            g,
-            Math.cos(ang) * out + (dx * 8) / s,
-            (5 + Math.random() * 6) / s,
-            Math.sin(ang) * out + (dz * 8) / s,
-            2.5 + Math.random() * 2,
-            localGroundY + 2.5 / s
-          );
+          const out = 12 + Math.random() * 8;
+          addBounce(g, {
+            vx: Math.cos(ang) * out + dx * 10,
+            vy: 8 + Math.random() * 7,
+            vz: Math.sin(ang) * out + dz * 10,
+            axis: new THREE.Vector3(
+              Math.random() - 0.5,
+              Math.random() - 0.5,
+              Math.random() - 0.5
+            ).normalize(),
+            spin: 2.5 + Math.random() * 2,
+            gravity: BREAK.GRAVITY,
+            maxBounces: 1,
+            restitution: 0.34,
+            restOffset: 2.5,
+            minBounceVy: 3.5,
+          });
         });
       }
     } else if (type === 'lighthouse') {
@@ -446,15 +591,23 @@ export function startDestruction(type, previewGroup, mats = {}) {
         allMeshes.find((m) => m.geometry === windmillBaseGeo) || allMeshes[0];
       const blades = allMeshes.filter((m) => m !== base);
       if (base) addFold(base);
-      blades.forEach((b, i) => {
-        addFling(
-          b,
-          (Math.cos((i * Math.PI) / 2) * 12 + dx * 8) / s,
-          6 / s,
-          (Math.sin((i * Math.PI) / 2) * 12 + dz * 8) / s,
-          3,
-          localGroundY + 1
-        );
+      blades.forEach((b) => {
+        addBounce(b, {
+          vx: dx * 18,
+          vy: 13,
+          vz: dz * 18,
+          axis: new THREE.Vector3(0, 0, 1),
+          flipAxis: new THREE.Vector3(1, 0, 0),
+          flipTarget: Math.PI / 2,
+          flipTime: 0.95,
+          spin: -13,
+          gravity: BREAK.GRAVITY * 0.68,
+          drag: 0.15,
+          maxBounces: 2,
+          restitution: 0.34,
+          restOffset: 1.4,
+          minBounceVy: 3.5,
+        });
       });
     } else if (type === 'hangar') {
       if (allMeshes[0]) addFold(allMeshes[0]);
@@ -628,6 +781,30 @@ export function startDestruction(type, previewGroup, mats = {}) {
           _m.makeTranslation(pv.x, pv.y, pv.z);
           _m.multiply(_r);
           _m.multiply(_t.makeTranslation(-pv.x, -pv.y, -pv.z));
+          _m.multiply(_m0.fromArray(piece.m0));
+          _m.toArray(piece.m);
+          piece.mesh.matrix.fromArray(piece.m);
+        } else if (anim.kind === 'bounce') {
+          stepBouncingDebris(anim, dt, anim.gravity, () => localGroundY);
+          _m.makeTranslation(anim.x, anim.y, anim.z);
+          if (anim.flipAxis && anim.flipAngle) {
+            _m.multiply(_r2.makeRotationAxis(anim.flipAxis, anim.flipAngle));
+          }
+          _m.multiply(_r.makeRotationAxis(anim.axis, anim.angle));
+          _m.multiply(
+            _t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z)
+          );
+          _m.multiply(_m0.fromArray(piece.m0));
+          _m.toArray(piece.m);
+          piece.mesh.matrix.fromArray(piece.m);
+        } else if (anim.kind === 'runawayWheel') {
+          stepRunawayWheel(anim, dt, () => localGroundY);
+          _m.makeTranslation(anim.x, anim.y, anim.z);
+          _m.multiply(_r.makeRotationAxis(anim.rollAxis, anim.tilt));
+          _m.multiply(_r2.makeRotationAxis(anim.axle, anim.rollAngle));
+          _m.multiply(
+            _t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z)
+          );
           _m.multiply(_m0.fromArray(piece.m0));
           _m.toArray(piece.m);
           piece.mesh.matrix.fromArray(piece.m);

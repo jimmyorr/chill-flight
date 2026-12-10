@@ -55,7 +55,16 @@ import {
   STONE_WALL_RUINED_HEIGHT,
 } from './farm-models.js';
 import {buildingMat} from './building-models.js';
-import {playShatter, playSmash, playStoneWallSmash} from './sfx-events.js';
+import {
+  playFerrisWheelCrash,
+  playShatter,
+  playSmash,
+  playStoneWallSmash,
+  playWaterDeluge,
+  playWaterTowerBurst,
+  playWindmillWhirl,
+  playWindpumpTwang,
+} from './sfx-events.js';
 import {smashHaptic} from './haptics.js';
 import {recordPropCrashStrain} from './crash.js';
 import {slowBuggy} from './buggy.js';
@@ -63,9 +72,13 @@ import {
   LEAF,
   NEEDLE,
   PETAL,
+  cloudBurst,
   leafBurst,
   propPuffs,
+  sparkBurst,
   sporeBurst,
+  waterDeluge,
+  waterJet,
 } from './particles.js';
 import {startTrip} from './mushroom-trip.js';
 import {startRush} from './crystal-rush.js';
@@ -73,11 +86,15 @@ import {forEachPeerVehicle} from './multiplayer.js';
 import {
   BREAK,
   closestOnSegment,
+  registerEmitter,
   restAngle,
   shouldScareSheep,
   speedKept,
+  stepBouncingDebris,
+  stepEmitters,
   stepFlying,
   stepFold,
+  stepRunawayWheel,
   stepSheepPunt,
   stepSink,
   stepTopple,
@@ -166,7 +183,7 @@ const GOES_OUT = /^streetlightDecal$|^fireGlow$|^xmas\w*Glow$/;
 const SAIL_SPIN = 1.5;
 // Camera jolt for a hit (flight-camera.js), and how far off a friend's hit is
 // still heard (units)
-const SHAKE = {tree: 1.2, house: 3, snowman: 0.6};
+const SHAKE = {tree: 1.2, house: 3, snowman: 0.6, light: 0.45};
 const HEAR_RANGE = 900;
 // How far past its chunk's edge a prop may stand (units)
 const CHUNK_SPILL = 150;
@@ -227,6 +244,9 @@ const SNOW = new THREE.Color(0.96, 0.97, 1);
 const SPRAY = new THREE.Color(0.9, 0.95, 1);
 const EMBERS = new THREE.Color(1, 0.55, 0.2);
 const STRAW = new THREE.Color(0xead283);
+const FLOUR = new THREE.Color(0.97, 0.95, 0.9);
+const STEEL_SPARK_A = new THREE.Color(1, 0.92, 0.65);
+const STEEL_SPARK_B = new THREE.Color(1, 0.52, 0.15);
 const DUST = new THREE.Color(0.8, 0.75, 0.66);
 const _dust = new THREE.Color();
 const _m = new THREE.Matrix4();
@@ -252,6 +272,9 @@ const wrecks = new Map();
 const pools = new Map();
 // Pieces falling this frame
 const moving = new Set();
+// Capped continuous particle emitters (geysers, cascades, bore spurts, flares),
+// bounded by BREAK.MAX_EMITTERS and cleaned up immediately on chunk unload
+const activeEmitters = [];
 // Live sheep detached from their chunk's static instances (so they can bound
 // away again or get punted into the air by the buggy)
 const sheepAnims = new Set();
@@ -1109,230 +1132,1221 @@ function playStoneWallSound(loud) {
   playStoneWallSmash(loud);
 }
 
-function breakProp(group, index, i, dx, dz, kts, mine, buggy) {
-  index.broken.add(i);
-  group.userData.breakBroken = index.broken;
-  const kind = propKind(group.userData, i);
-  const parts = propParts(group, i);
-  const x = index.x[i];
-  const z = index.z[i];
-  const base = index.base[i];
-  const top = index.top[i];
-  const house = kind === BREAKABLE.HOUSE;
-  const small = kind === BREAKABLE.SMALL;
-  const snowman = kind === BREAKABLE.SNOWMAN;
-  const pier = parts[0].type.startsWith('pierDeck');
-  const ice = ICE.test(parts[0].type);
-  const crystal = parts[0].type === 'crystal';
-
-  fresh = [];
-  if (crystal) {
-    shatterCrystal(group, parts[0], base, dx, dz, kts);
-  } else if (house || small) {
-    collapse(
-      group,
-      parts,
-      index.cx[i],
-      base,
-      index.cz[i],
-      top,
-      index.radius[i],
-      dx,
-      dz,
-      kts,
-      propSpec(group.userData, i)
-    );
-  } else {
-    const thickness = (index.radius[i] / BREAK.TREE_REACH) * 0.5;
-    topple(
-      group,
-      parts,
-      x,
-      base,
-      z,
-      top - base,
-      thickness,
-      dx,
-      dz,
-      kts,
-      snowman
-    );
-  }
-  for (const part of parts) hidePart(part);
-  if (hasChimney(parts)) hideChimneySmoke(group, x, z);
-  propSpec(group.userData, i)?.onBreak?.(group);
-  const wreck = {x, z, pieces: fresh};
-  // (A crystal's spires swap themselves for shards in it as they burst)
-  if (crystal) for (const piece of fresh) piece.wreck = wreck;
-  fresh = null;
-  const key = chunkKey(group.userData.chunkX, group.userData.chunkZ);
-  if (!wrecks.has(key)) wrecks.set(key, new Map());
-  wrecks.get(key).set(i, wreck);
-
-  // Dust, leaves or snow
-  const height = top - base;
-  const dust = sampleGroundColor(x, z, _dust) ? _dust.lerp(DUST, 0.5) : DUST;
-  if (pier) {
-    propPuffs(x, WATER_LEVEL, z, index.radius[i], 4, SPRAY, 30, 6, 6);
-  } else if (ice) {
-    const r = index.radius[i];
-    propPuffs(x, WATER_LEVEL, z, r, 4, SPRAY, Math.round(20 + r * 2), 7, 6);
-    propPuffs(
-      x,
-      WATER_LEVEL + height * 0.4,
-      z,
-      r * 0.7,
-      height * 0.5,
-      SNOW,
-      Math.round(10 + r * 2),
-      5,
-      4
-    );
-  } else if (/^stoneWall/.test(parts[0].type)) {
-    propPuffs(x, base + 1.1, z, 4.5, 2.2, dust, 14, 5, 3);
-    if (parts[0].type.includes('Snow')) {
-      propPuffs(x, base + 1.6, z, 4.0, 2.4, SNOW, 12, 4, 3);
-    }
-  } else if (house) {
-    // A bridge support standing in the water throws up spray too
-    if (parts[0].type === 'bridgePierShaft' && base < WATER_LEVEL + 2) {
-      propPuffs(x, WATER_LEVEL, z, index.radius[i], 4, SPRAY, 30, 6, 6);
-    }
-    const spread = Math.max(8, index.radius[i] * 0.7);
-    const count = Math.min(90, Math.round(40 * (spread / 8)));
-    propPuffs(x, base, z, spread, height * 0.6, dust, count, 9, 5);
-  } else if (parts[0].type === 'bush') {
-    const c = parts[0].data.colors;
-    const o = parts[0].index * 3;
-    LEAF_PUFF.setRGB(c[o], c[o + 1], c[o + 2]);
-    const r = index.radius[i];
-    leafBurst(
-      x,
-      base + height * 0.4,
-      z,
-      r,
-      height * 0.6,
-      base,
-      LEAF_PUFF,
-      16,
-      LEAF,
-      0.8,
-      6,
-      dx,
-      dz,
-      Math.min(30, kts * 0.1)
-    );
-  } else if (parts[0].type === 'hayBale') {
-    propPuffs(x, base + 2, z, 3, 2.5, STRAW, 16, 3, 3);
-  } else if (/^(fallenLog|stump|swampLog|swampStump)$/.test(parts[0].type)) {
-    propPuffs(x, base, z, 3, 2, dust, 10, 4, 2);
-  } else if (small) {
-    propPuffs(x, base, z, 3, 3, EMBERS, 12, 2, 6);
-    propPuffs(x, base, z, 3, 2, dust, 8, 4, 2);
-  } else if (snowman) {
-    propPuffs(x, base, z, 2, height, SNOW, 14, 3, 3);
-  } else if (crystal) {
-    propPuffs(x, base, z, 3, 2, dust, 6, 4, 2);
-  } else {
-    const canopyType = canopyOf(parts);
-    if (canopyType) {
-      if (canopyType === 'mushroomCap') {
-        propPuffs(
-          x,
-          base + height * 0.6,
-          z,
-          index.radius[i],
-          height * 0.4,
-          LEAF_PUFF,
-          10,
-          3,
-          2
-        );
-      } else {
-        // Crisp leaves (or petals, or needles) burst out of the canopy and
-        // flutter down, more off a bigger tree
-        const canopy = index.radius[i] / BREAK.TREE_REACH;
-        leafBurst(
-          x,
-          base + height * 0.55,
-          z,
-          canopy * 0.7,
-          height * 0.45,
-          base,
-          LEAF_PUFF,
-          Math.round(Math.min(35, 20 + height * 0.5)),
-          leafShape(canopyType),
-          leafSize(height),
-          6 + canopy * 0.3,
-          dx,
-          dz,
-          Math.min(40, kts * 0.12)
-        );
-      }
-      // An alien mushroom lets go of its spores, glowing in its cap's
-      // colour, and the player who knocked it over goes a bit trippy
-      // (mushroom-trip.js), more so for the giants
-      if (canopyType === 'mushroomCap') {
-        sporeBurst(
-          x,
-          base + height * 0.55,
-          z,
-          index.radius[i],
-          height * 0.45,
-          LEAF_PUFF,
-          Math.min(120, Math.round(40 + height * 0.4)),
-          Math.max(3, height * 0.07)
-        );
-        if (mine && !state.isOnWater) {
-          startTrip((height - 10) / 180, LEAF_PUFF);
-        }
-      }
-    }
-    propPuffs(x, base, z, 2, 2, dust, 6, 4, 2);
-  }
-
-  // A boulder or a floe is knocked aside about as easily as a tree
-  const boulder = ROCKS.test(parts[0].type) || parts[0].type === 'iceFloe';
-  const what =
-    house && !boulder ? 'house' : snowman || small ? 'snowman' : 'tree';
-  const fallTime = house ? 0 : 1.1 - Math.min(0.6, kts / 400);
-  if (mine && crystal && !buggy && !state.isOnGround && !state.isOnWater) {
-    // A crystal gives the plane a rush instead of slowing it, and glass
-    // doesn't strain it toward a crash (crystal-rush.js)
-    startRush(height / 150, crystalColor(parts[0]));
-  } else if (mine) {
-    const keep = speedKept(what, buggy);
-    if (buggy) slowBuggy(keep);
-    else state.flightSpeedMultiplier *= keep;
-    recordPropCrashStrain(what, kts, buggy);
-  }
-  const stoneWall = /^stoneWall/.test(parts[0].type);
-  if (mine) {
-    state.impactShake = Math.max(state.impactShake || 0, SHAKE[what]);
-    smashHaptic(house && !stoneWall);
-    if (crystal) playShatter(1);
-    else if (stoneWall) playStoneWallSound(1);
-    else playSmashSound(house, 1, fallTime);
-    if (kind === BREAKABLE.TREE && parts.some((p) => TREE_PART.test(p.type))) {
-      Achievements.addProgress('timber');
-    }
-  } else {
-    const d = getCameraWorldPosition().distanceTo(_v.set(x, base, z));
-    if (d < HEAR_RANGE) {
-      const gain = 1 - d / HEAR_RANGE;
-      if (crystal) playShatter(gain);
-      else if (stoneWall) playStoneWallSound(gain);
-      else playSmashSound(house, gain, fallTime);
-    }
-  }
-}
-
 function playSmashSound(house, loud, fallTime) {
   const now = performance.now();
   // Plowing through a forest: one crack every so often, not one per tree
   if (!house && now - lastSoundAt < 70) return;
   lastSoundAt = now;
   playSmash(house, loud, fallTime);
+}
+
+function hearLoud(x, y, z, mine) {
+  if (mine) return 1;
+  const d = getCameraWorldPosition().distanceTo(_v.set(x, y, z));
+  return d < HEAR_RANGE ? 1 - d / HEAR_RANGE : 0;
+}
+
+// Registers a continuous particle emitter (capped at BREAK.MAX_EMITTERS FIFO)
+function addEmitter(group, x, y, z, duration, onStep) {
+  registerEmitter(
+    activeEmitters,
+    {group, x, y, z, age: 0, duration, accum: 0, done: false, onStep},
+    BREAK.MAX_EMITTERS
+  );
+}
+
+// Launches a debris piece under stepBouncingDebris with optional per-frame
+// `onStep` and ground-touchdown `onLand` callbacks.
+function bouncePiece(piece, cx, cy, cz, opts) {
+  piece.m0 = piece.m.slice();
+  piece.anim = {
+    kind: 'bounce',
+    from: new THREE.Vector3(cx, cy, cz),
+    axis: opts.axis || new THREE.Vector3(1, 0, 0),
+    flipAxis: opts.flipAxis || null,
+    flipTarget: opts.flipTarget ?? 0,
+    flipTime: opts.flipTime ?? 0.35,
+    flipAngle: 0,
+    settleAngle: opts.settleAngle,
+    age: 0,
+    x: cx,
+    y: cy,
+    z: cz,
+    vx: opts.vx ?? 0,
+    vy: opts.vy ?? 0,
+    vz: opts.vz ?? 0,
+    angle: 0,
+    spin: opts.spin ?? 2,
+    bounces: 0,
+    maxBounces: opts.maxBounces ?? 1,
+    restitution: opts.restitution ?? 0.32,
+    friction: opts.friction ?? 0.58,
+    spinDrag: opts.spinDrag ?? 0.65,
+    drag: opts.drag ?? 0,
+    gravity: opts.gravity ?? GRAVITY,
+    restOffset: opts.restOffset ?? 1,
+    minBounceVy: opts.minBounceVy ?? 3.5,
+    accum: 0,
+    landedOnce: false,
+    onStep: opts.onStep || null,
+    onLand: opts.onLand || null,
+    done: false,
+  };
+  moving.add(piece);
+  return piece;
+}
+
+function groundFloor(x, z) {
+  return Math.max(getElevation(x, z), WATER_LEVEL - 0.3);
+}
+
+function spawnFoldPiece(group, type, m0, color, source, x, base, z, axis) {
+  const piece = addPiece(type, m0.slice(), color, group, source);
+  piece.m0 = m0;
+  piece.anim = {
+    kind: 'fold',
+    pivot: new THREE.Vector3(x, base, z),
+    axis,
+    t: 0,
+    done: false,
+  };
+  moving.add(piece);
+  return piece;
+}
+
+function spawnRubbleBurst(
+  group,
+  x,
+  base,
+  z,
+  height,
+  radius,
+  dx,
+  dz,
+  kts,
+  count,
+  colors
+) {
+  const fwd = Math.min(FLING_MAX, kts * 0.12);
+  const spread = Math.max(4, radius * 0.5);
+  const scale = Math.min(2.2, Math.max(1, radius / 8));
+  for (let k = 0; k < count; k++) {
+    const size = rand(0.8, 1.8) * scale;
+    const color = colors[k % colors.length];
+    const px = x + rand(-spread, spread);
+    const py = base + rand(0.3, 0.8) * height;
+    const pz = z + rand(-spread, spread);
+    _m.compose(
+      _p.set(px, py, pz),
+      _q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), 0)),
+      _s.set(size, size * rand(0.5, 1), size)
+    );
+    const piece = addPiece(
+      'rubble',
+      _m.toArray(new Float32Array(16)),
+      color,
+      group
+    );
+    const out = rand(4, 12);
+    const ox = px - x;
+    const oz = pz - z;
+    const len = Math.hypot(ox, oz) || 1;
+    fling(
+      piece,
+      px,
+      py,
+      pz,
+      dx * fwd * rand(0.6, 1.1) + (ox / len) * out,
+      rand(4, 12),
+      dz * fwd * rand(0.6, 1.1) + (oz / len) * out,
+      new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(),
+      rand(2, 6),
+      groundFloor(px, pz) + size * 0.3
+    );
+  }
+}
+
+// --- DATA-DRIVEN REACTION REGISTRY ---
+// First matching entry owns a hit's debris physics, particles, continuous
+// emitters, weight (speed kept / shake / strain), and custom SFX.
+const REACTIONS = [
+  // Wave 1 Hero: waterTower - tank shears off buckling trestle legs with a
+  // continuous water cascade, slams into the ground in a massive deluge, and
+  // leaves a 9.5-second pressurized vertical standpipe geyser on the pad.
+  {
+    id: 'waterTower',
+    match: ({firstType}) => firstType === 'waterTower',
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, mine, dust} = ctx;
+      const m0 = copyMatrix(parts[0]);
+      const axis = new THREE.Vector3(dz, 0, -dx).normalize();
+      // 1. Planted concrete pad + snapped standpipe stub stays on the ground
+      addPiece('waterTowerPad', m0.slice(), null, group);
+      // 2. Cross-braced steel trestle legs buckle and fold down
+      spawnFoldPiece(
+        group,
+        'waterTowerLegs',
+        m0.slice(),
+        null,
+        null,
+        x,
+        base,
+        z,
+        axis
+      );
+      // 3. Turquoise tank drum shears off, tumbles with continuous water cascade,
+      //    settles onto its belly (PI/2), and triggers a giant ground-slam deluge
+      const tankM = m0.slice();
+      const tankBox = partBox('waterTowerTank', tankM, 0);
+      const tcx = (tankBox.min.x + tankBox.max.x) * 0.5;
+      const tcy = (tankBox.min.y + tankBox.max.y) * 0.5;
+      const tcz = (tankBox.min.z + tankBox.max.z) * 0.5;
+      const fwd = Math.min(30, Math.max(15, kts * 0.17));
+      const tankPiece = addPiece('waterTowerTank', tankM, null, group);
+      bouncePiece(tankPiece, tcx, tcy, tcz, {
+        vx: dx * fwd + rand(-2.5, 2.5),
+        vy: rand(7, 11),
+        vz: dz * fwd + rand(-2.5, 2.5),
+        axis: new THREE.Vector3(dz, rand(-0.12, 0.12), -dx).normalize(),
+        spin: rand(1.9, 2.5),
+        settleAngle: Math.PI / 2,
+        maxBounces: 1,
+        restitution: 0.22,
+        friction: 0.48,
+        restOffset: 9.8,
+        onStep(piece, dt) {
+          const a = piece.anim;
+          if (a.landedOnce) return;
+          a.accum += dt;
+          if (a.accum >= 0.04) {
+            a.accum = 0;
+            waterJet(
+              a.x + rand(-4, 4),
+              a.y - 3,
+              a.z + rand(-4, 4),
+              a.vx * 0.5,
+              -8,
+              a.vz * 0.5,
+              4.8,
+              6,
+              3.4,
+              10.5,
+              1.3,
+              -26
+            );
+          }
+        },
+        onLand(piece) {
+          const a = piece.anim;
+          if (a.landedOnce) return;
+          a.landedOnce = true;
+          const gy = groundFloor(a.x, a.z);
+          waterDeluge(a.x, gy + 1, a.z, 22, 68);
+          cloudBurst(a.x, gy + 1, a.z, 14, 5, dust, 22, 6, 17, 7, 0.65, 2.6);
+          const loud = hearLoud(a.x, gy, a.z, mine);
+          if (loud > 0.02) playWaterDeluge(loud);
+        },
+      });
+      // Initial shearing burst of water + rivets/sparks at the tank collar
+      waterJet(
+        x,
+        base + 39,
+        z,
+        dx * 14,
+        24,
+        dz * 14,
+        6.5,
+        28,
+        3.8,
+        12.5,
+        1.5,
+        -26
+      );
+      sparkBurst(
+        x,
+        base + 39,
+        z,
+        18,
+        STEEL_SPARK_A,
+        STEEL_SPARK_B,
+        28,
+        -40,
+        1.8
+      );
+      cloudBurst(x, base + 1, z, 10, 5, dust, 14, 5, 14, 6, 0.58, 2.2);
+      // 4. Pressurized vertical standpipe geyser (9.5 s) tuned against DRAG = 1.6
+      //    so a tall frothy column shoots straight out of the snapped stub
+      addEmitter(group, x, base + 6.0, z, 9.5, (e, dt) => {
+        e.accum += dt;
+        if (e.accum < 0.045) return;
+        e.accum = 0;
+        const left = Math.max(0, 1 - e.age / e.duration);
+        const pressure = Math.min(1, left * 3.5);
+        const vy = 48 + 72 * pressure;
+        waterJet(
+          e.x,
+          e.y,
+          e.z,
+          0,
+          vy,
+          0,
+          1.3 + (1 - pressure) * 1.2,
+          Math.max(3, Math.round(7 * pressure + 1)),
+          3.2 + pressure * 1.6,
+          9.5 + pressure * 5.5,
+          1.25 + pressure * 0.55,
+          -22
+        );
+      });
+    },
+    sfx: (_ctx, loud) => playWaterTowerBurst(loud),
+  },
+
+  // Wave 1 Hero: windpump - spinning rotor flips horizontal and flings off like
+  // a Frisbee while the lattice tower buckles off a planted bore-pipe wellhead,
+  // with a lively pressurized water spurt shooting out of the wellhead.
+  {
+    id: 'windpump',
+    match: ({firstType}) => firstType === 'windpump',
+    weight: 'tree',
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      const m0 = copyMatrix(parts[0]);
+      // 1. Planted wellhead concrete collar + broken bore-pipe stub
+      addPiece('windpumpPad', m0.slice(), null, group);
+      // 2. Buckling lattice tower topples away along the hit, kicking up a
+      //    turf-impact dust cloud when the derrick slams down
+      const groundAt = (d) => getElevation(x + dx * d, z + dz * d) - base;
+      const toppleAnim = {
+        kind: 'topple',
+        pivot: new THREE.Vector3(x, base, z),
+        axis: new THREE.Vector3(dz, 0, -dx),
+        angle: 0,
+        spin: Math.min(
+          BREAK.TOPPLE_SPIN_MAX,
+          BREAK.TOPPLE_SPIN + kts * BREAK.TOPPLE_SPIN_PER_KT
+        ),
+        rest: restAngle(Math.max(20, ctx.height * 0.9), 2.5, groundAt),
+        landed: false,
+        onLand() {
+          const sx = x + dx * 22;
+          const sz = z + dz * 22;
+          const sy = groundFloor(sx, sz);
+          cloudBurst(sx, sy + 1, sz, 11, 4, dust, 22, 4.5, 13, 6, 0.72, 2.4);
+        },
+        done: false,
+        pieces: [],
+      };
+      const towerPiece = addPiece('windpumpTower', m0.slice(), null, group);
+      towerPiece.m0 = m0.slice();
+      towerPiece.anim = toppleAnim;
+      toppleAnim.pieces.push(towerPiece);
+      moving.add(towerPiece);
+      // 3. Rotor wheel banks into an angled Frisbee (~62 deg tilt so its spoked
+      //    circular face catches the light in flight) with bright glint trail
+      const wheelM = m0.slice();
+      const wBox = partBox('windpumpWheel', wheelM, 0);
+      const wcx = (wBox.min.x + wBox.max.x) * 0.5;
+      const wcy = (wBox.min.y + wBox.max.y) * 0.5;
+      const wcz = (wBox.min.z + wBox.max.z) * 0.5;
+      // Local wheel axle is (-0.4226, 0, 0.9063) and horizontal flip axis is
+      // (0.9063, 0, 0.4226); transform both by the instance rotation
+      const hubAxis = new THREE.Vector3(
+        -0.4226 * m0[0] + 0.9063 * m0[8],
+        -0.4226 * m0[1] + 0.9063 * m0[9],
+        -0.4226 * m0[2] + 0.9063 * m0[10]
+      ).normalize();
+      const flipAxis = new THREE.Vector3(
+        0.9063 * m0[0] + 0.4226 * m0[8],
+        0.9063 * m0[1] + 0.4226 * m0[9],
+        0.9063 * m0[2] + 0.4226 * m0[10]
+      ).normalize();
+      const fwd = Math.min(23, Math.max(15, kts * 0.16));
+      const wheelPiece = addPiece('windpumpWheel', wheelM, null, group);
+      bouncePiece(wheelPiece, wcx, wcy, wcz, {
+        vx: dx * fwd + rand(-2.5, 2.5),
+        vy: rand(8, 12),
+        vz: dz * fwd + rand(-2.5, 2.5),
+        axis: hubAxis,
+        flipAxis,
+        flipTarget: Math.PI * 0.34,
+        flipTime: 0.28,
+        spin: rand(15, 20),
+        gravity: GRAVITY * 0.62,
+        drag: 0.34,
+        maxBounces: 2,
+        restitution: 0.44,
+        friction: 0.62,
+        spinDrag: 0.72,
+        restOffset: 1.5,
+        onStep(piece, dt) {
+          const a = piece.anim;
+          if (a.done) return;
+          a.accum += dt;
+          if (a.accum >= 0.055) {
+            a.accum = 0;
+            sparkBurst(
+              a.x,
+              a.y,
+              a.z,
+              3,
+              STEEL_SPARK_A,
+              STEEL_SPARK_B,
+              10,
+              -18,
+              1.4
+            );
+          }
+        },
+        onLand(piece) {
+          const a = piece.anim;
+          a.flipTarget = Math.PI * 0.46;
+          cloudBurst(a.x, a.y, a.z, 4.5, 2.5, dust, 14, 3.5, 10, 5, 0.72, 2.0);
+        },
+      });
+      sparkBurst(wcx, wcy, wcz, 20, STEEL_SPARK_A, STEEL_SPARK_B, 28, -40, 2.1);
+      cloudBurst(x, base + 1, z, 5.5, 3, dust, 14, 4, 11, 5, 0.64, 2.0);
+      // 4. Bore-pipe water spurt + wet collar splash for 3.8 s
+      waterJet(x, base + 3.4, z, dx * 4, 52, dz * 4, 2.4, 18, 2.8, 9, 1.3, -24);
+      addEmitter(group, x, base + 3.2, z, 3.8, (e, dt) => {
+        e.accum += dt;
+        if (e.accum < 0.045) return;
+        e.accum = 0;
+        const pressure = Math.max(0.2, 1 - e.age / e.duration);
+        waterJet(
+          e.x,
+          e.y,
+          e.z,
+          dx * 4.5,
+          38 + 48 * pressure,
+          dz * 4.5,
+          1.4,
+          6,
+          2.4 + pressure * 0.9,
+          7.2 + pressure * 2.8,
+          1.2,
+          -24
+        );
+      });
+    },
+    sfx: (_ctx, loud) => playWindpumpTwang(loud),
+  },
+
+  // Wave 1 Hero: windmill - sails spin off rapidly like a giant runaway
+  // pinwheel and settle flat while a billowing white flour cloud erupts.
+  {
+    id: 'windmill',
+    match: ({firstType}) => firstType === 'windmillBase',
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {group, parts, cx, base, cz, height, radius, dx, dz, kts, dust} =
+        ctx;
+      const axis = new THREE.Vector3(dz, 0, -dx).normalize();
+      const fwd = Math.min(28, Math.max(15, kts * 0.16));
+      parts.forEach((part, k) => {
+        const m = copyMatrix(part);
+        const source = {object: part.object, k};
+        if (part.type === 'windmillBase') {
+          spawnFoldPiece(group, part.type, m, null, source, cx, base, cz, axis);
+        } else if (part.type === 'windmillBlades') {
+          // Match the sails' live shader angle before detaching
+          _m.fromArray(m).multiply(
+            _r.makeRotationZ(-SAIL_SPIN * animationUniforms.uTime.value)
+          );
+          _m.toArray(m);
+          const box = partBox(part.type, m, 0);
+          const bcx = (box.min.x + box.max.x) * 0.5;
+          const bcy = (box.min.y + box.max.y) * 0.5;
+          const bcz = (box.min.z + box.max.z) * 0.5;
+          // Spin rapidly around the sails' hub axle while smoothly pitching flat
+          // so the giant pinwheel settles cleanly on the ground
+          const hubAxis = new THREE.Vector3(m[8], m[9], m[10]).normalize();
+          const flipAxis = new THREE.Vector3(m[0], m[1], m[2]).normalize();
+          const piece = addPiece(part.type, m, null, group, source);
+          bouncePiece(piece, bcx, bcy, bcz, {
+            vx: dx * fwd * 1.1 + rand(-3, 3),
+            vy: rand(11, 16),
+            vz: dz * fwd * 1.1 + rand(-3, 3),
+            axis: hubAxis,
+            flipAxis,
+            flipTarget: Math.PI / 2,
+            flipTime: 0.95,
+            spin: -rand(11, 15),
+            gravity: GRAVITY * 0.68,
+            drag: 0.15,
+            maxBounces: 2,
+            restitution: 0.34,
+            friction: 0.58,
+            spinDrag: 0.68,
+            restOffset: 1.4,
+            onStep(p, dt) {
+              const a = p.anim;
+              a.accum += dt;
+              if (a.accum >= 0.065 && !a.done) {
+                a.accum = 0;
+                cloudBurst(
+                  a.x,
+                  a.y,
+                  a.z,
+                  4,
+                  3,
+                  FLOUR,
+                  4,
+                  4.5,
+                  13,
+                  3,
+                  0.72,
+                  2.2
+                );
+              }
+            },
+            onLand(p) {
+              const a = p.anim;
+              cloudBurst(
+                a.x,
+                a.y + 1,
+                a.z,
+                8,
+                4,
+                FLOUR,
+                22,
+                5.5,
+                16,
+                7,
+                0.78,
+                2.8
+              );
+            },
+          });
+        }
+      });
+      spawnRubbleBurst(group, cx, base, cz, height, radius, dx, dz, kts, 12, [
+        PLASTER,
+        [0.58, 0.44, 0.3],
+      ]);
+      // Billowing white flour bomb + base masonry dust
+      cloudBurst(
+        cx,
+        base + 4,
+        cz,
+        radius * 1.05,
+        height * 0.7,
+        FLOUR,
+        58,
+        8,
+        24,
+        12,
+        0.84,
+        4.0
+      );
+      cloudBurst(
+        cx,
+        base + 1,
+        cz,
+        radius * 0.8,
+        6,
+        dust,
+        18,
+        5,
+        15,
+        6,
+        0.6,
+        2.6
+      );
+    },
+    sfx: (_ctx, loud) => playWindmillWhirl(loud),
+  },
+
+  // Wave 1 Hero: ferris_wheel - wheel ring detaches from the buckling frame and
+  // rolls upright across the terrain like a runaway wheel before wobbling and
+  // tipping over flat.
+  {
+    id: 'ferris_wheel',
+    match: ({parts}) => parts.some((p) => p.discYaw !== undefined),
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        cx,
+        base,
+        cz,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        mine,
+        spec,
+        dust,
+      } = ctx;
+      const axis = new THREE.Vector3(dz, 0, -dx).normalize();
+      const fwd = Math.min(FLING_MAX, Math.max(14, kts * 0.14));
+      parts.forEach((part, k) => {
+        const source = {object: part.object, k};
+        const m = copyMatrix(part);
+        if (part.role === 'fold') {
+          spawnFoldPiece(group, part.type, m, null, source, cx, base, cz, axis);
+        } else if (part.discYaw !== undefined) {
+          // Detached wheel ring rolls upright along its world plane (local +X)
+          const box = _box.setFromObject(part.object);
+          const wcx = (box.min.x + box.max.x) * 0.5;
+          const wcy = (box.min.y + box.max.y) * 0.5;
+          const wcz = (box.min.z + box.max.z) * 0.5;
+          const cyaw = Math.cos(part.discYaw);
+          const syaw = Math.sin(part.discYaw);
+          // Local +X in world space for rotation.y = discYaw is (cos, 0, -sin)
+          const planeX = cyaw;
+          const planeZ = -syaw;
+          const sign = dx * planeX + dz * planeZ >= 0 ? 1 : -1;
+          const ux = planeX * sign;
+          const uz = planeZ * sign;
+          const wheelR = Math.max(20, (box.max.y - box.min.y) * 0.48);
+          const piece = addPiece(part.type, m, null, group, source);
+          piece.m0 = m.slice();
+          piece.anim = {
+            kind: 'runawayWheel',
+            from: new THREE.Vector3(wcx, wcy, wcz),
+            x: wcx,
+            y: wcy,
+            z: wcz,
+            ux,
+            uz,
+            axle: new THREE.Vector3(uz, 0, -ux).normalize(),
+            rollAxis: new THREE.Vector3(ux, 0, uz).normalize(),
+            speed: Math.min(64, Math.max(44, kts * 0.4)),
+            vy: 3,
+            radius: wheelR,
+            thickness: 5.5,
+            rollAngle: 0,
+            tilt: 0,
+            tiltVel: 0,
+            wobblePhase: 0,
+            tipDir: dx * uz - dz * ux >= 0 ? 1 : -1,
+            phase: 'roll',
+            rollTime: 0,
+            maxRollTime: 1.9,
+            drag: 8.5,
+            gravity: GRAVITY,
+            accum: 0,
+            justTouchdown: false,
+            justTipped: false,
+            done: false,
+            onStep(p, dt) {
+              const a = p.anim;
+              a.accum += dt;
+              if (a.accum >= 0.055 && a.speed > 5) {
+                a.accum = 0;
+                const gy = groundFloor(a.x, a.z);
+                const d = sampleGroundColor(a.x, a.z, _dust)
+                  ? _dust.lerp(DUST, 0.5)
+                  : DUST;
+                cloudBurst(
+                  a.x,
+                  gy + 1.5,
+                  a.z,
+                  9,
+                  4.5,
+                  d,
+                  10,
+                  6,
+                  17,
+                  6,
+                  0.7,
+                  2.4
+                );
+              }
+            },
+            onTouchdown(p) {
+              const a = p.anim;
+              const gy = groundFloor(a.x, a.z);
+              cloudBurst(
+                a.x,
+                gy + 1,
+                a.z,
+                12,
+                5,
+                dust,
+                22,
+                6,
+                18,
+                8,
+                0.76,
+                2.6
+              );
+              sparkBurst(
+                a.x,
+                gy + 2,
+                a.z,
+                20,
+                STEEL_SPARK_A,
+                STEEL_SPARK_B,
+                32,
+                -38,
+                3.0
+              );
+            },
+            onLand(p) {
+              const a = p.anim;
+              const gy = groundFloor(a.x, a.z);
+              cloudBurst(
+                a.x,
+                gy + 2,
+                a.z,
+                28,
+                10,
+                dust,
+                54,
+                9,
+                28,
+                13,
+                0.84,
+                3.8
+              );
+              sparkBurst(
+                a.x,
+                gy + 4,
+                a.z,
+                28,
+                STEEL_SPARK_A,
+                STEEL_SPARK_B,
+                36,
+                -38,
+                3.2
+              );
+              const loud = hearLoud(a.x, gy, a.z, mine);
+              if (loud > 0.02) playSmashSound(true, loud, 0);
+            },
+          };
+          moving.add(piece);
+        } else if (part.role === 'fling') {
+          const box = _box.setFromObject(part.object);
+          const gcx = (box.min.x + box.max.x) * 0.5;
+          const gcy = (box.min.y + box.max.y) * 0.5;
+          const gcz = (box.min.z + box.max.z) * 0.5;
+          let rx = gcx - cx;
+          let rz = gcz - cz;
+          const rl = Math.hypot(rx, rz);
+          if (rl > 0.5) {
+            rx /= rl;
+            rz /= rl;
+          } else {
+            const ang = rand(0, Math.PI * 2);
+            rx = Math.cos(ang);
+            rz = Math.sin(ang);
+          }
+          const outSpd = rand(10, 19);
+          const piece = addPiece(part.type, m, null, group, source);
+          bouncePiece(piece, gcx, gcy, gcz, {
+            vx: rx * outSpd + dx * fwd * rand(0.35, 0.75) + rand(-3, 3),
+            vy: rand(6, 13),
+            vz: rz * outSpd + dz * fwd * rand(0.35, 0.75) + rand(-3, 3),
+            axis: new THREE.Vector3(
+              rand(-1, 1),
+              rand(-0.4, 0.4),
+              rand(-1, 1)
+            ).normalize(),
+            spin: rand(2.5, 5.2),
+            maxBounces: 1,
+            restitution: 0.34,
+            restOffset: 2.5,
+            onLand(p) {
+              const a = p.anim;
+              sparkBurst(
+                a.x,
+                a.y,
+                a.z,
+                8,
+                STEEL_SPARK_A,
+                STEEL_SPARK_B,
+                18,
+                -38,
+                2.0
+              );
+            },
+          });
+        }
+      });
+      spawnRubbleBurst(
+        group,
+        cx,
+        base,
+        cz,
+        height * 0.6,
+        radius * 0.6,
+        dx,
+        dz,
+        kts,
+        spec?.rubble ?? BREAK.RUBBLE.ferris_wheel,
+        [
+          [0.38, 0.61, 0.68],
+          [0.92, 0.9, 0.86],
+        ]
+      );
+      sparkBurst(
+        cx,
+        base + 42,
+        cz,
+        30,
+        STEEL_SPARK_A,
+        STEEL_SPARK_B,
+        38,
+        -38,
+        3.2
+      );
+      cloudBurst(cx, base + 2, cz, 18, 12, dust, 38, 7, 22, 10, 0.76, 3.2);
+    },
+    sfx: (_ctx, loud) => playFerrisWheelCrash(loud),
+  },
+
+  // Crystal clusters
+  {
+    id: 'crystal',
+    match: ({firstType}) => firstType === 'crystal',
+    weight: 'tree',
+    isCrystal: true,
+    onHit(ctx) {
+      const {group, parts, x, base, z, dx, dz, kts, dust} = ctx;
+      shatterCrystal(group, parts[0], base, dx, dz, kts);
+      propPuffs(x, base, z, 3, 2, dust, 6, 4, 2);
+    },
+    sfx: (_ctx, loud) => playShatter(loud),
+  },
+
+  // Piers
+  {
+    id: 'pier',
+    match: ({firstType}) => firstType.startsWith('pierDeck'),
+    weight: 'house',
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {group, parts, cx, base, cz, top, radius, dx, dz, kts, spec, x, z} =
+        ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      propPuffs(x, WATER_LEVEL, z, radius, 4, SPRAY, 30, 6, 6);
+    },
+    sfx: (_ctx, loud) => playSmashSound(true, loud, 0),
+  },
+
+  // Icebergs & ice floes
+  {
+    id: 'ice',
+    match: ({firstType}) => ICE.test(firstType),
+    weight: ({firstType}) => (firstType === 'iceFloe' ? 'tree' : 'house'),
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        cx,
+        base,
+        cz,
+        top,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        x,
+        z,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      propPuffs(
+        x,
+        WATER_LEVEL,
+        z,
+        radius,
+        4,
+        SPRAY,
+        Math.round(20 + radius * 2),
+        7,
+        6
+      );
+      propPuffs(
+        x,
+        WATER_LEVEL + height * 0.4,
+        z,
+        radius * 0.7,
+        height * 0.5,
+        SNOW,
+        Math.round(10 + radius * 2),
+        5,
+        4
+      );
+    },
+    sfx: (_ctx, loud) => playSmashSound(true, loud, 0),
+  },
+
+  // Dry-stone walls
+  {
+    id: 'stoneWall',
+    match: ({firstType}) => /^stoneWall/.test(firstType),
+    weight: 'tree',
+    heavyHaptic: false,
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        firstType,
+        cx,
+        base,
+        cz,
+        top,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        x,
+        z,
+        dust,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      propPuffs(x, base + 1.1, z, 4.5, 2.2, dust, 14, 5, 3);
+      if (firstType.includes('Snow')) {
+        propPuffs(x, base + 1.6, z, 4.0, 2.4, SNOW, 12, 4, 3);
+      }
+    },
+    sfx: (_ctx, loud) => playStoneWallSound(loud),
+  },
+
+  // Generic houses, boulders, and large structures
+  {
+    id: 'house',
+    match: ({kind}) => kind === BREAKABLE.HOUSE,
+    weight: ({firstType}) => (ROCKS.test(firstType) ? 'tree' : 'house'),
+    heavyHaptic: true,
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        firstType,
+        cx,
+        base,
+        cz,
+        top,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        x,
+        z,
+        dust,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      if (firstType === 'bridgePierShaft' && base < WATER_LEVEL + 2) {
+        propPuffs(x, WATER_LEVEL, z, radius, 4, SPRAY, 30, 6, 6);
+      }
+      const spread = Math.max(8, radius * 0.7);
+      const count = Math.min(90, Math.round(40 * (spread / 8)));
+      propPuffs(x, base, z, spread, height * 0.6, dust, count, 9, 5);
+    },
+    sfx: (_ctx, loud) => playSmashSound(true, loud, 0),
+  },
+
+  // Bushes
+  {
+    id: 'bush',
+    match: ({firstType}) => firstType === 'bush',
+    weight: 'light',
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        cx,
+        base,
+        cz,
+        top,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        x,
+        z,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      const c = parts[0].data.colors;
+      const o = parts[0].index * 3;
+      LEAF_PUFF.setRGB(c[o], c[o + 1], c[o + 2]);
+      leafBurst(
+        x,
+        base + height * 0.4,
+        z,
+        radius,
+        height * 0.6,
+        base,
+        LEAF_PUFF,
+        16,
+        LEAF,
+        0.8,
+        6,
+        dx,
+        dz,
+        Math.min(30, kts * 0.1)
+      );
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+
+  // Hay bales
+  {
+    id: 'hayBale',
+    match: ({firstType}) => firstType === 'hayBale',
+    weight: 'light',
+    onHit(ctx) {
+      const {group, parts, cx, base, cz, top, radius, dx, dz, kts, spec, x, z} =
+        ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      propPuffs(x, base + 2, z, 3, 2.5, STRAW, 16, 3, 3);
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+
+  // Fallen logs & stumps
+  {
+    id: 'logOrStump',
+    match: ({firstType}) =>
+      /^(fallenLog|stump|swampLog|swampStump)$/.test(firstType),
+    weight: 'snowman',
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        cx,
+        base,
+        cz,
+        top,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        x,
+        z,
+        dust,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      propPuffs(x, base, z, 3, 2, dust, 10, 4, 2);
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+
+  // Small props (campfires and other BREAKABLE.SMALL items)
+  {
+    id: 'small',
+    match: ({kind}) => kind === BREAKABLE.SMALL,
+    weight: 'light',
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        firstType,
+        cx,
+        base,
+        cz,
+        top,
+        radius,
+        dx,
+        dz,
+        kts,
+        spec,
+        x,
+        z,
+        dust,
+      } = ctx;
+      collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
+      if (firstType === 'fireLog') {
+        propPuffs(x, base, z, 3, 3, EMBERS, 12, 2, 6);
+      }
+      propPuffs(x, base, z, 3, 2, dust, 8, 4, 2);
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+
+  // Snowmen
+  {
+    id: 'snowman',
+    match: ({kind}) => kind === BREAKABLE.SNOWMAN,
+    weight: 'light',
+    onHit(ctx) {
+      const {group, parts, x, base, z, height, radius, dx, dz, kts} = ctx;
+      const thickness = (radius / BREAK.TREE_REACH) * 0.5;
+      topple(group, parts, x, base, z, height, thickness, dx, dz, kts, true);
+      propPuffs(x, base, z, 2, height, SNOW, 14, 3, 3);
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+
+  // Default fallback: trees, mushrooms, poles, and toppling props
+  {
+    id: 'tree',
+    match: () => true,
+    weight: 'tree',
+    onHit(ctx) {
+      const {
+        group,
+        parts,
+        x,
+        base,
+        z,
+        height,
+        radius,
+        dx,
+        dz,
+        kts,
+        mine,
+        dust,
+      } = ctx;
+      const thickness = (radius / BREAK.TREE_REACH) * 0.5;
+      topple(group, parts, x, base, z, height, thickness, dx, dz, kts, false);
+      const canopyType = canopyOf(parts);
+      if (canopyType) {
+        if (canopyType === 'mushroomCap') {
+          propPuffs(
+            x,
+            base + height * 0.6,
+            z,
+            radius,
+            height * 0.4,
+            LEAF_PUFF,
+            10,
+            3,
+            2
+          );
+          sporeBurst(
+            x,
+            base + height * 0.55,
+            z,
+            radius,
+            height * 0.45,
+            LEAF_PUFF,
+            Math.min(120, Math.round(40 + height * 0.4)),
+            Math.max(3, height * 0.07)
+          );
+          if (mine && !state.isOnWater) {
+            startTrip((height - 10) / 180, LEAF_PUFF);
+          }
+        } else {
+          const canopy = radius / BREAK.TREE_REACH;
+          leafBurst(
+            x,
+            base + height * 0.55,
+            z,
+            canopy * 0.7,
+            height * 0.45,
+            base,
+            LEAF_PUFF,
+            Math.round(Math.min(35, 20 + height * 0.5)),
+            leafShape(canopyType),
+            leafSize(height),
+            6 + canopy * 0.3,
+            dx,
+            dz,
+            Math.min(40, kts * 0.12)
+          );
+        }
+      }
+      propPuffs(x, base, z, 2, 2, dust, 6, 4, 2);
+    },
+    sfx: (ctx, loud) => playSmashSound(false, loud, ctx.fallTime),
+  },
+];
+
+function breakProp(group, index, i, dx, dz, kts, mine, buggy) {
+  index.broken.add(i);
+  group.userData.breakBroken = index.broken;
+  const kind = propKind(group.userData, i);
+  const parts = propParts(group, i);
+  const firstType = parts[0].type;
+  const x = index.x[i];
+  const z = index.z[i];
+  const cx = index.cx[i];
+  const cz = index.cz[i];
+  const base = index.base[i];
+  const top = index.top[i];
+  const height = top - base;
+  const radius = index.radius[i];
+  const spec = propSpec(group.userData, i);
+  const house = kind === BREAKABLE.HOUSE;
+  const dust = sampleGroundColor(x, z, _dust) ? _dust.lerp(DUST, 0.5) : DUST;
+  const ctx = {
+    group,
+    index,
+    i,
+    kind,
+    parts,
+    firstType,
+    x,
+    z,
+    cx,
+    cz,
+    base,
+    top,
+    height,
+    radius,
+    dx,
+    dz,
+    kts,
+    mine,
+    buggy,
+    spec,
+    dust,
+    fallTime: house ? 0 : 1.1 - Math.min(0.6, kts / 400),
+  };
+
+  const reaction = REACTIONS.find((r) => r.match(ctx));
+  fresh = [];
+  reaction.onHit(ctx);
+  for (const part of parts) hidePart(part);
+  if (hasChimney(parts)) hideChimneySmoke(group, x, z);
+  spec?.onBreak?.(group);
+  const wreck = {x, z, pieces: fresh};
+  // (A crystal's spires swap themselves for shards in it as they burst)
+  if (reaction.isCrystal) for (const piece of fresh) piece.wreck = wreck;
+  fresh = null;
+  const key = chunkKey(group.userData.chunkX, group.userData.chunkZ);
+  if (!wrecks.has(key)) wrecks.set(key, new Map());
+  wrecks.get(key).set(i, wreck);
+
+  const weight =
+    typeof reaction.weight === 'function'
+      ? reaction.weight(ctx)
+      : reaction.weight || 'tree';
+  if (
+    mine &&
+    reaction.isCrystal &&
+    !buggy &&
+    !state.isOnGround &&
+    !state.isOnWater
+  ) {
+    startRush(height / 150, crystalColor(parts[0]));
+  } else if (mine) {
+    const keep = speedKept(weight, buggy);
+    if (buggy) slowBuggy(keep);
+    else state.flightSpeedMultiplier *= keep;
+    recordPropCrashStrain(weight === 'light' ? 'snowman' : weight, kts, buggy);
+  }
+  const loud = hearLoud(x, base, z, mine);
+  if (mine) {
+    state.impactShake = Math.max(
+      state.impactShake || 0,
+      SHAKE[weight] ?? SHAKE.tree
+    );
+    smashHaptic(Boolean(reaction.heavyHaptic));
+    if (kind === BREAKABLE.TREE && parts.some((p) => TREE_PART.test(p.type))) {
+      Achievements.addProgress('timber');
+    }
+  }
+  if (loud > 0.02) reaction.sfx?.(ctx, loud);
 }
 
 const _pose = new THREE.Matrix4();
@@ -2148,6 +3162,10 @@ function animate(delta) {
       if (anim.stepped !== frame) {
         anim.stepped = frame;
         stepTopple(anim, delta);
+        if (anim.onLand && !anim.landed && anim.angle >= anim.rest - 1e-4) {
+          anim.landed = true;
+          anim.onLand();
+        }
       }
       _r.makeRotationAxis(_axis.copy(anim.axis).normalize(), anim.angle);
     } else if (anim.kind === 'sink') {
@@ -2250,6 +3268,35 @@ function animate(delta) {
       stepFold(anim, delta);
       _r.makeRotationAxis(_axis.copy(anim.axis).normalize(), anim.lean);
       _r.multiply(_t.makeScale(1, anim.squash, 1));
+    } else if (anim.kind === 'bounce') {
+      stepBouncingDebris(anim, delta, anim.gravity, groundFloor);
+      _m.makeTranslation(anim.x, anim.y, anim.z);
+      if (anim.flipAxis && anim.flipAngle) {
+        _m.multiply(_r2.makeRotationAxis(anim.flipAxis, anim.flipAngle));
+      }
+      _m.multiply(_r.makeRotationAxis(anim.axis, anim.angle));
+      _m.multiply(_t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z));
+      _m.multiply(_m0.fromArray(piece.m0));
+      _m.toArray(piece.m);
+      piece.object?.matrix.fromArray(piece.m);
+      anim.onStep?.(piece, delta);
+      if (anim.justLanded) anim.onLand?.(piece, anim.impactSpeed);
+      if (anim.done) moving.delete(piece);
+      continue;
+    } else if (anim.kind === 'runawayWheel') {
+      stepRunawayWheel(anim, delta, groundFloor);
+      _m.makeTranslation(anim.x, anim.y, anim.z);
+      _m.multiply(_r.makeRotationAxis(anim.rollAxis, anim.tilt));
+      _m.multiply(_r2.makeRotationAxis(anim.axle, anim.rollAngle));
+      _m.multiply(_t.makeTranslation(-anim.from.x, -anim.from.y, -anim.from.z));
+      _m.multiply(_m0.fromArray(piece.m0));
+      _m.toArray(piece.m);
+      piece.object?.matrix.fromArray(piece.m);
+      anim.onStep?.(piece, delta);
+      if (anim.justTouchdown) anim.onTouchdown?.(piece);
+      if (anim.justTipped) anim.onLand?.(piece);
+      if (anim.done) moving.delete(piece);
+      continue;
     } else {
       stepFlying(anim, delta, GRAVITY);
       _m.makeTranslation(anim.x, anim.y, anim.z);
@@ -2276,11 +3323,29 @@ function animate(delta) {
     piece.object?.matrix.fromArray(piece.m);
     if (anim.done) moving.delete(piece);
   }
+  if (activeEmitters.length > 0) {
+    for (const emitter of activeEmitters) {
+      emitter.onStep?.(emitter, delta);
+    }
+    stepEmitters(activeEmitters, delta);
+  }
 }
 
 // Shows the wrecks of chunks loaded again, and drops the pieces of chunks
 // unloaded
 function syncChunks() {
+  const isGone = (entry) => {
+    const {chunkX, chunkZ, standalone} = entry.group.userData;
+    return !standalone && chunks.get(`${chunkX},${chunkZ}`) !== entry.group;
+  };
+  // Clean up continuous emitters immediately on chunk unload so nothing keeps
+  // spraying in empty air
+  for (let i = activeEmitters.length - 1; i >= 0; i--) {
+    if (isGone(activeEmitters[i])) {
+      activeEmitters[i].done = true;
+      activeEmitters.splice(i, 1);
+    }
+  }
   for (const group of chunks.values()) {
     const ud = group.userData;
     if (ud.breakSynced || !ud.breakables || !ud.instanceData) continue;
@@ -2326,17 +3391,13 @@ function syncChunks() {
   // Pieces of chunks no longer loaded
   if (--sweepTimer > 0) return;
   sweepTimer = 30;
-  const gone = (piece) => {
-    const {chunkX, chunkZ, standalone} = piece.group.userData;
-    return !standalone && chunks.get(`${chunkX},${chunkZ}`) !== piece.group;
-  };
   for (const p of pools.values()) {
     for (let i = p.pieces.length - 1; i >= 0; i--) {
-      if (gone(p.pieces[i])) removePiece(p.pieces[i]);
+      if (isGone(p.pieces[i])) removePiece(p.pieces[i]);
     }
   }
-  for (const piece of objectPieces) if (gone(piece)) removePiece(piece);
-  for (const anim of sheepAnims) if (gone(anim)) sheepAnims.delete(anim);
+  for (const piece of objectPieces) if (isGone(piece)) removePiece(piece);
+  for (const anim of sheepAnims) if (isGone(anim)) sheepAnims.delete(anim);
 }
 
 /** Per frame: knocks over what the player and friends ran into, and moves
@@ -2357,9 +3418,82 @@ export function updateBreakables(delta) {
   uploadPools();
 }
 
-/** For tests: how many props are down, and how many pieces are drawn. */
+/** For tests & visual verification: breaks the nearest unbroken prop matching
+ * `typePattern` (string or RegExp) within `maxDist` of (x, z), returning its
+ * location and first part type, or null if none found. */
+export function breakPropNear(
+  x,
+  z,
+  typePattern = null,
+  {maxDist = 1800, dx = 0.8, dz = -0.6, kts = 110, buggy = false} = {}
+) {
+  const re =
+    typeof typePattern === 'string'
+      ? new RegExp(`^${typePattern}$`)
+      : typePattern;
+  const groups = [...chunks.values(), ...standaloneProps];
+  let best = null;
+  let bestDistSq = maxDist * maxDist;
+  for (const group of groups) {
+    const index = chunkIndex(group);
+    if (!index) continue;
+    const n = propCount(group.userData);
+    for (let i = 0; i < n; i++) {
+      if (index.broken.has(i)) continue;
+      const px = index.cx[i];
+      const pz = index.cz[i];
+      const dSq = (px - x) * (px - x) + (pz - z) * (pz - z);
+      if (dSq >= bestDistSq) continue;
+      const parts = propParts(group, i);
+      if (!parts.length) continue;
+      const ft = parts[0].type;
+      const tag = parts.some((p) => p.discYaw !== undefined)
+        ? 'ferris_wheel'
+        : ft;
+      if (re && !re.test(ft) && !re.test(tag)) continue;
+      bestDistSq = dSq;
+      best = {
+        group,
+        index,
+        i,
+        type: tag,
+        x: px,
+        z: pz,
+        base: index.base[i],
+        top: index.top[i],
+      };
+    }
+  }
+  if (!best) return null;
+  const len = Math.hypot(dx, dz) || 1;
+  breakProp(
+    best.group,
+    best.index,
+    best.i,
+    dx / len,
+    dz / len,
+    kts,
+    true,
+    buggy
+  );
+  return {
+    type: best.type,
+    x: best.x,
+    z: best.z,
+    base: best.base,
+    top: best.top,
+  };
+}
+
+/** For tests: how many props are down, how many pieces are drawn, and how many
+ * continuous emitters are active. */
 export function breakablesStats() {
   let wrecked = 0;
   for (const list of wrecks.values()) wrecked += list.size;
-  return {wrecked, pieces: countPieces(), moving: moving.size};
+  return {
+    wrecked,
+    pieces: countPieces(),
+    moving: moving.size,
+    emitters: activeEmitters.length,
+  };
 }

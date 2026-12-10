@@ -785,6 +785,110 @@ export function buildLandmarkGeos(types = Object.keys(LANDMARKS)) {
   return geos;
 }
 
+// Debris-only split geometries for hero towers (registered only in debrisTypes
+// in terrain-chunks.js so intact idle worlds pay zero extra draw calls or tris):
+// - waterTower -> waterTowerPad (concrete footing piers + snapped central
+//   standpipe), waterTowerLegs (braced steel trestle), waterTowerTank (catwalk,
+//   turquoise banded drum, conical roof).
+// - windpump -> windpumpTower (lattice tower + head + tail) and windpumpWheel
+//   (spinning rotor wheel alone, in the parent's local frame).
+let _landmarkDebrisGeos = null;
+export function buildLandmarkDebrisGeos() {
+  if (_landmarkDebrisGeos) return _landmarkDebrisGeos;
+  const geos = {};
+  {
+    const [mod, opts, scale] = LANDMARKS.waterTower;
+    const asset = mod.createAsset(opts);
+    const isPad = (_low, _hex, rad, high) =>
+      high <= 0.42 || (rad < 0.78 && high <= 2.2);
+    const padBase = mergeAsset(asset, 0, scale, 0, isPad);
+    // Add a short snapped standpipe stub (6 units tall) centered on the pad so
+    // the pressurized vertical geyser shoots straight out of a visible broken pipe
+    const stub = new THREE.CylinderGeometry(0.34 * scale, 0.36 * scale, 6, 8);
+    stub.translate(0, 3, 0);
+    const stubNonIdx = stub.toNonIndexed();
+    const sPos = stubNonIdx.attributes.position.array;
+    const pPos = padBase.attributes.position.array;
+    const pCol = padBase.attributes.color.array;
+    const mergedPos = new Float32Array(pPos.length + sPos.length);
+    mergedPos.set(pPos, 0);
+    mergedPos.set(sPos, pPos.length);
+    const mergedCol = new Float32Array(pCol.length + sPos.length);
+    mergedCol.set(pCol, 0);
+    for (let i = 0; i < sPos.length; i += 3) {
+      mergedCol[pCol.length + i] = 0.84;
+      mergedCol[pCol.length + i + 1] = 0.82;
+      mergedCol[pCol.length + i + 2] = 0.8;
+    }
+    const padGeo = new THREE.BufferGeometry();
+    padGeo.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
+    padGeo.setAttribute('color', new THREE.BufferAttribute(mergedCol, 3));
+    padGeo.computeVertexNormals();
+    padGeo.computeBoundingSphere();
+    geos.waterTowerPad = padGeo;
+    geos.waterTowerLegs = mergeAsset(
+      asset,
+      0,
+      scale,
+      0,
+      (low, hex, rad, high) =>
+        (low + high) * 0.5 < 11.22 && !isPad(low, hex, rad, high)
+    );
+    geos.waterTowerTank = mergeAsset(
+      asset,
+      0,
+      scale,
+      0,
+      (low, _hex, _rad, high) => (low + high) * 0.5 >= 11.22
+    );
+  }
+  {
+    const [mod, opts, scale] = LANDMARKS.windpump;
+    const asset = mod.createAsset(opts);
+    asset.updateMatrixWorld(true);
+    const wheel = asset.getObjectByName('wheel');
+    if (wheel) {
+      const wheelClone = new THREE.Group();
+      wheel.updateMatrixWorld(true);
+      const copy = wheel.clone(true);
+      copy.applyMatrix4(wheel.parent.matrixWorld);
+      wheelClone.add(copy);
+      geos.windpumpWheel = mergeAsset(wheelClone, 0, scale);
+      wheel.parent.remove(wheel);
+    }
+    geos.windpumpTower = mergeAsset(asset, 0, scale);
+    // Planted bore-pipe wellhead stub (3.2 units tall) on a small concrete collar
+    const pipe = new THREE.CylinderGeometry(0.45, 0.55, 3.2, 8).toNonIndexed();
+    pipe.translate(0, 1.6, 0);
+    const collar = new THREE.CylinderGeometry(1.4, 1.6, 0.6, 8).toNonIndexed();
+    collar.translate(0, 0.3, 0);
+    const p1 = pipe.attributes.position.array;
+    const p2 = collar.attributes.position.array;
+    const pos = new Float32Array(p1.length + p2.length);
+    pos.set(p1, 0);
+    pos.set(p2, p1.length);
+    const col = new Float32Array(pos.length);
+    for (let i = 0; i < p1.length; i += 3) {
+      col[i] = 0.48;
+      col[i + 1] = 0.45;
+      col[i + 2] = 0.42;
+    }
+    for (let i = p1.length; i < pos.length; i += 3) {
+      col[i] = 0.68;
+      col[i + 1] = 0.64;
+      col[i + 2] = 0.58;
+    }
+    const wpPad = new THREE.BufferGeometry();
+    wpPad.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    wpPad.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    wpPad.computeVertexNormals();
+    wpPad.computeBoundingSphere();
+    geos.windpumpPad = wpPad;
+  }
+  _landmarkDebrisGeos = geos;
+  return geos;
+}
+
 // --- VILLAGE HOUSES & CASTLE RUINS ---
 
 function localRng(seed) {
