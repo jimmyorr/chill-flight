@@ -2,19 +2,20 @@
 
 Daily counts from `scripts/perf-track.js` on main, preset mid, 844x390, seed pinned. Counts, not frame rates: the runner has no GPU.
 
-## Latest: 2026-12-08, ae92727 Smooth the water mirror's edges with 4x MSAA
+## Latest: 2026-12-10, bbe45c0 Calm parked player water reflections and dissolve them into the wake at speed
 
-| View | calls | tris | shadowCalls | shadowTris | instances | lateCompiles | programs | heapMB |
-|---|---|---|---|---|---|---|---|---|
-| land | 586 | 1,247,833 | 102 | 299,927 | 64,311 | 0 | 84 (+1.2%) | 49.1 (-2.4%) |
-| forest | 514 | 1,137,909 | 62 | 208,367 (-0.0%) | 59,407 (-0.0%) | 0 | 84 (+1.2%) | 50.1 (+0.2%) |
-| swamp | 475 (-0.4%) | 1,107,065 (-0.2%) | 40 | 98,884 | 67,115 | 0 | 83 (+1.2%) | 51.9 (+0.4%) |
-| sunset | 328 | 441,014 | 92 | 110,994 | 10,608 | 0 | 83 (+1.2%) | 47.5 (+0.2%) |
+| View | calls | tris | shadowCalls | shadowTris | reflCalls | reflTris | instances | lateCompiles | programs | heapMB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| land | 586 | 1,247,833 | 81 (-20.6%) | 276,215 (-7.9%) | 89 | 124,633 | 64,311 | 0 | 84 | 49.9 (+1.6%) |
+| forest | 514 | 1,137,909 | 60 (-3.2%) | 187,907 (-9.8%) | 126 | 151,066 | 59,407 | 0 | 84 | 49.9 (-0.4%) |
+| swamp | 475 | 1,107,065 | 39 (-2.5%) | 94,564 (-4.4%) | 114 | 162,514 | 67,115 | 0 | 83 | 51.7 (-0.4%) |
+| sunset | 328 | 441,014 | 91 (-1.1%) | 99,258 (-10.6%) | 148 | 131,225 | 10,608 | 0 | 83 | 47.4 (-0.2%) |
 
 ## History (main pass triangles / draw calls / heap MB per view)
 
 | Date | Commit | land | forest | swamp | sunset |
 |---|---|---|---|---|---|
+| 2026-12-10 | bbe45c0 | 1,247,833 / 586 / 49.9 | 1,137,909 / 514 / 49.9 | 1,107,065 / 475 / 51.7 | 441,014 / 328 / 47.4 |
 | 2026-12-08 | ae92727 | 1,247,833 / 586 / 49.1 | 1,137,909 / 514 / 50.1 | 1,107,065 / 475 / 51.9 | 441,014 / 328 / 47.5 |
 | 2026-12-08 | bb2e126 | 1,247,833 / 586 / 50.3 | 1,137,909 / 514 / 50 | 1,109,513 / 477 / 51.7 | 441,014 / 328 / 47.4 |
 | 2026-12-06 | fb60234 | 1,247,833 / 586 / 50 | 1,137,909 / 514 / 50 | 1,107,065 / 475 / 51.9 | 441,014 / 328 / 47.3 |
