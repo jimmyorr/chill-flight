@@ -15,6 +15,7 @@ import {createBiplaneModel, stepPoliceStrobes} from '../biplane.js';
 import {createTwinModel} from '../twin.js';
 import {createJetModel} from '../jet.js';
 import {createBuggyModel} from '../buggy-model.js';
+import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {
   CALLSIGNS,
   CLOSE,
@@ -864,6 +865,22 @@ check(
   check(
     'Police cruiser and police aircraft models build with alternating red/blue strobes',
     modelsOk
+  );
+}
+
+{
+  // Liveries saved before the two-tone palette (chill_flight_color) map to
+  // the same livery slot, so a returning player keeps their pick
+  const legacy = [
+    0xd16d6a, 0x47949b, 0x7a9e7e, 0x8675a9, 0x5c8092, 0xe8c382, 0xa75a7a,
+    0x333333,
+  ];
+  const mapped = legacy.map((c) => ChillFlightLogic.savedLiveryColor(c));
+  check(
+    'Saved pre-two-tone livery colors keep their livery slot',
+    mapped.every((c, i) => c === ChillFlightLogic.PLANE_COLORS[i]) &&
+      ChillFlightLogic.savedLiveryColor(0x123456) === null,
+    mapped.map((c) => c?.toString(16)).join(',')
   );
 }
 

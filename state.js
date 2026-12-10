@@ -108,9 +108,10 @@ export const state = {
       return ChillFlightLogic.START_LIVERY;
     }
     const parsed = storedColor !== null ? parseInt(storedColor, 10) : NaN;
-    return ChillFlightLogic.PLANE_COLORS.includes(parsed)
-      ? parsed
-      : ChillFlightLogic.PLANE_COLORS[0];
+    return (
+      ChillFlightLogic.savedLiveryColor(parsed) ??
+      ChillFlightLogic.PLANE_COLORS[0]
+    );
   })(),
   // Landing gear (the seaplane's pontoons, the twin's and jet's wheels):
   // whether it should be down (set in flight-physics.js), and how far down it

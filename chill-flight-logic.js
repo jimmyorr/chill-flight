@@ -845,6 +845,21 @@ export const ChillFlightLogic = {};
   const PLANE_COLORS = PLANE_LIVERIES.map((l) => l.paint);
   const LIVERY_NAMES = PLANE_LIVERIES.map((l) => l.name);
 
+  // The single colors saved (localStorage chill_flight_color) before the
+  // two-tone liveries, in livery order, so a returning player keeps their pick
+  const LEGACY_PLANE_COLORS = [
+    0xd16d6a, 0x47949b, 0x7a9e7e, 0x8675a9, 0x5c8092, 0xe8c382, 0xa75a7a,
+    0x333333,
+  ];
+
+  // A saved color (current or pre-two-tone) as today's livery color, or null
+  function savedLiveryColor(value) {
+    if (!Number.isInteger(value)) return null;
+    if (PLANE_COLORS.includes(value)) return value;
+    const idx = LEGACY_PLANE_COLORS.indexOf(value);
+    return idx >= 0 ? PLANE_COLORS[idx] : null;
+  }
+
   function resolveLiveryIndex(value) {
     if (typeof value === 'number' && Number.isInteger(value)) {
       return value >= 0 && value < PLANE_LIVERIES.length ? value : -1;
@@ -5381,6 +5396,7 @@ export const ChillFlightLogic = {};
   exports.PLANE_COLORS = PLANE_COLORS;
   exports.LIVERY_NAMES = LIVERY_NAMES;
   exports.resolveLiveryIndex = resolveLiveryIndex;
+  exports.savedLiveryColor = savedLiveryColor;
   exports.getLiveryByColor = getLiveryByColor;
   exports.getPlaneAccentColor = getPlaneAccentColor;
   exports.getPlaneBodyColor = getPlaneBodyColor;
