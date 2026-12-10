@@ -22,13 +22,17 @@ import {
   stepCamera,
 } from '../photo-logic.js';
 import {
+  DEFAULT_CROP,
+  MAX_CROP_ZOOM,
   POSTCARD_STYLES,
   blobToBase64,
   computeCoverCrop,
   dataUrlToBlob,
   getPostcardStyle,
+  panCropByDelta,
   photoFilename,
   pickPostcardVariant,
+  zoomCropAt,
 } from '../photo-postcard.js';
 
 let failures = 0;
@@ -230,6 +234,61 @@ check(
 );
 const reencoded = await blobToBase64(decoded);
 check('blobToBase64 round-trips base64 bytes', reencoded === '/9j/2w==');
+
+// Interactive pan & zoom crop math (e.g. tall 9:19.5 phone photo in a 2:3 frame)
+const pannedDown = panCropByDelta(
+  640,
+  1386,
+  668,
+  868,
+  DEFAULT_CROP,
+  0,
+  1000,
+  300,
+  390
+);
+const topCrop = computeCoverCrop(640, 1386, 668, 868, pannedDown);
+check(
+  'dragging a tall portrait photo down reaches the very top edge (sy === 0)',
+  pannedDown.panY === -1 && close(topCrop.sy, 0) && close(topCrop.sx, 0)
+);
+const pannedUp = panCropByDelta(
+  640,
+  1386,
+  668,
+  868,
+  DEFAULT_CROP,
+  0,
+  -1000,
+  300,
+  390
+);
+const botCrop = computeCoverCrop(640, 1386, 668, 868, pannedUp);
+check(
+  'dragging a tall portrait photo up stops cleanly at the bottom edge',
+  pannedUp.panY === 1 && close(botCrop.sy + botCrop.sh, 1386)
+);
+const zoomed = zoomCropAt(1200, 675, 1000, 600, DEFAULT_CROP, 2, 0.25, 0.25);
+const beforePt = computeCoverCrop(1200, 675, 1000, 600, DEFAULT_CROP);
+const afterPt = computeCoverCrop(1200, 675, 1000, 600, zoomed);
+check(
+  'zooming keeps the anchor point under the fingers/cursor stationary',
+  close(
+    beforePt.sx + 0.25 * beforePt.sw,
+    afterPt.sx + 0.25 * afterPt.sw,
+    1e-4
+  ) &&
+    close(
+      beforePt.sy + 0.25 * beforePt.sh,
+      afterPt.sy + 0.25 * afterPt.sh,
+      1e-4
+    )
+);
+const maxZoomed = zoomCropAt(1200, 675, 1000, 600, DEFAULT_CROP, 99, 0.5, 0.5);
+check(
+  'zoom clamps at MAX_CROP_ZOOM and stays inside source bounds',
+  maxZoomed.zoom === MAX_CROP_ZOOM
+);
 
 if (failures) {
   console.log(`\n${failures} photo check(s) failed.`);

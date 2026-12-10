@@ -10,12 +10,18 @@
 import {EXPLORE, findLog, photoOf, sites} from './discoveries.js';
 import {album, deletePhoto} from './photo-album.js';
 import {
+  DEFAULT_CROP,
   POSTCARD_STYLES,
   blobToBase64,
+  canvasToJpegBlob,
   dataUrlToBlob,
+  drawPostcardCanvas,
+  loadPostcardAssets,
+  panCropByDelta,
   photoFilename,
   renderPostcardBlob,
   sharePhotoBlob,
+  zoomCropAt,
 } from './photo-postcard.js';
 import {chartedPercent} from './charting.js';
 import {FOG, isFound, kindOf} from './finds-logic.js';
@@ -165,17 +171,22 @@ export function renderLogbook() {
 }
 
 // One photo, big, over the Logbook: when you took it, optional retro
-// postcard frames, share/save, and the one before or after it (the arrows
-// beside Share, Delete and Close, arrow keys or a swipe; newest first)
+// postcard frames (drag to pan, pinch or scroll to zoom, double-tap to
+// reset), share/save, and the one before or after it (newest first)
 let viewer = null;
 let shown = -1; // its place in the album
 let frameStyle = 'none';
-let previewUrl = null;
-let cachedBlob = null; // {at, style, blob} ready synchronously for Share
-let pendingRender = null;
+let crop = {...DEFAULT_CROP};
+let activeAssets = null; // {at, style, photoImg, overlayImg, variant}
+let cachedBlob = null; // {at, style, cropKey, blob} ready synchronously for Share
+let blobEncodeTimer = 0;
 let renderToken = 0;
 let sharing = false;
 let statusTimer = 0;
+let hintedFrame = false;
+
+const cropKeyOf = (c) =>
+  `${c.zoom.toFixed(4)},${c.panX.toFixed(4)},${c.panY.toFixed(4)}`;
 
 // e.g. "Nov 29, 2026, 10:38 PM", in the game's language (plain English
 // follows the device's own date order)
@@ -185,13 +196,6 @@ function takenAt(ms) {
     return new Date(ms).toLocaleString(LANG === 'en' ? undefined : LANG, opts);
   } catch {
     return new Date(ms).toLocaleString(undefined, opts);
-  }
-}
-
-function revokePreview() {
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
   }
 }
 
@@ -216,9 +220,11 @@ function showStatus(text) {
 
 function closeViewer() {
   renderToken++;
-  revokePreview();
+  clearTimeout(blobEncodeTimer);
+  blobEncodeTimer = 0;
+  activeAssets = null;
   cachedBlob = null;
-  pendingRender = null;
+  crop = {...DEFAULT_CROP};
   clearStatus();
   if (viewer) viewer.hidden = true;
 }
@@ -236,48 +242,97 @@ function syncFrameButtons() {
     .classList.toggle('is-postcard', frameStyle !== 'none');
 }
 
+function scheduleBlobCache(delayMs = 0) {
+  clearTimeout(blobEncodeTimer);
+  cachedBlob = null;
+  if (!viewer || viewer.hidden || !activeAssets || frameStyle === 'none') {
+    return;
+  }
+  const token = renderToken;
+  const {at, style} = activeAssets;
+  const key = cropKeyOf(crop);
+  const canvas = viewer.querySelector('.photo-viewer-canvas');
+  const encode = () => {
+    blobEncodeTimer = 0;
+    if (token !== renderToken || !viewer || viewer.hidden) return;
+    canvasToJpegBlob(canvas)
+      .then((blob) => {
+        if (
+          token !== renderToken ||
+          !viewer ||
+          viewer.hidden ||
+          cropKeyOf(crop) !== key
+        ) {
+          return;
+        }
+        cachedBlob = {at, style, cropKey: key, blob};
+      })
+      .catch(() => {});
+  };
+  if (delayMs > 0) blobEncodeTimer = setTimeout(encode, delayMs);
+  else encode();
+}
+
+function redrawLivePostcard() {
+  if (!viewer || !activeAssets) return;
+  const canvas = viewer.querySelector('.photo-viewer-canvas');
+  drawPostcardCanvas(
+    canvas,
+    activeAssets.photoImg,
+    activeAssets.overlayImg,
+    activeAssets.variant,
+    crop
+  );
+}
+
 function updatePreview() {
   const p = album[shown];
   if (!viewer || !p) return;
   const token = ++renderToken;
+  clearTimeout(blobEncodeTimer);
+  blobEncodeTimer = 0;
   const style = frameStyle;
   const img = viewer.querySelector('.photo-viewer-frame img');
+  const canvas = viewer.querySelector('.photo-viewer-canvas');
   syncFrameButtons();
 
   if (style === 'none') {
-    revokePreview();
+    activeAssets = null;
     cachedBlob = null;
-    pendingRender = null;
+    canvas.hidden = true;
+    img.hidden = false;
     img.src = p.url;
     return;
   }
 
-  if (cachedBlob && cachedBlob.at === p.at && cachedBlob.style === style) {
-    return;
+  // Keep raw photo visible only while the first postcard overlay loads
+  if (!activeAssets || activeAssets.at !== p.at) {
+    canvas.hidden = true;
+    img.hidden = false;
+    img.src = p.url;
   }
-
-  // Show the raw photo right away if the first overlay is still decoding
-  if (!previewUrl) img.src = p.url;
-  const job = renderPostcardBlob(p.url, style);
-  pendingRender = job;
-  job
-    .then((blob) => {
-      if (token !== renderToken || !viewer || viewer.hidden) return;
-      const nextUrl = URL.createObjectURL(blob);
-      img.src = nextUrl;
-      revokePreview();
-      previewUrl = nextUrl;
-      cachedBlob = {at: p.at, style, blob};
-      if (pendingRender === job) pendingRender = null;
+  loadPostcardAssets(p.url, style)
+    .then((assets) => {
+      if (token !== renderToken || !viewer || viewer.hidden || !assets) return;
+      activeAssets = {at: p.at, style, ...assets};
+      redrawLivePostcard();
+      img.hidden = true;
+      canvas.hidden = false;
+      scheduleBlobCache(0);
+      if (!hintedFrame) {
+        hintedFrame = true;
+        showStatus(t('Drag or pinch to frame'));
+      }
     })
     .catch((err) => {
       if (token !== renderToken) return;
       log.warn('[Logbook] Failed to render postcard overlay:', err);
-      if (pendingRender === job) pendingRender = null;
       frameStyle = 'none';
-      revokePreview();
+      activeAssets = null;
       cachedBlob = null;
       syncFrameButtons();
+      canvas.hidden = true;
+      img.hidden = false;
       img.src = p.url;
     });
 }
@@ -289,6 +344,7 @@ async function shareCurrent() {
   const shareBtn = viewer.querySelector('.photo-viewer-share');
   shareBtn.disabled = true;
   const style = frameStyle;
+  const key = cropKeyOf(crop);
   try {
     let blob;
     if (style === 'none') {
@@ -296,11 +352,20 @@ async function shareCurrent() {
     } else if (
       cachedBlob &&
       cachedBlob.at === p.at &&
-      cachedBlob.style === style
+      cachedBlob.style === style &&
+      cachedBlob.cropKey === key
     ) {
       blob = cachedBlob.blob;
+    } else if (
+      activeAssets &&
+      activeAssets.at === p.at &&
+      activeAssets.style === style
+    ) {
+      blob = await canvasToJpegBlob(
+        viewer.querySelector('.photo-viewer-canvas')
+      );
     } else {
-      blob = await (pendingRender || renderPostcardBlob(p.url, style));
+      blob = await renderPostcardBlob(p.url, style, crop);
     }
     const filename = photoFilename(p.at, style);
     let result = null;
@@ -339,6 +404,7 @@ function show(i) {
   }
   shown = Math.max(0, Math.min(album.length - 1, i));
   const p = album[shown];
+  crop = {...DEFAULT_CROP};
   clearStatus();
   viewer.querySelector('.photo-viewer-when').textContent = takenAt(p.at);
   viewer.querySelector('.photo-viewer-count').textContent =
@@ -352,6 +418,179 @@ function show(i) {
 function step(d) {
   const i = shown + d;
   if (i >= 0 && i < album.length) show(i);
+}
+
+// Wires 1-finger drag, 2-finger pinch, scroll wheel, and double-tap reset
+// directly onto the live postcard canvas
+function bindCropGestures(canvas) {
+  const pointers = new Map(); // pointerId -> {x, y}
+  let dragStart = null;
+  let pinch = null;
+  let lastTapAt = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
+
+  const metrics = () => {
+    if (!activeAssets) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const {photoImg, variant} = activeAssets;
+    const w = variant.window;
+    return {
+      srcW: photoImg.naturalWidth || photoImg.width || 640,
+      srcH: photoImg.naturalHeight || photoImg.height || 360,
+      dstW: Math.round(w.w * canvas.width),
+      dstH: Math.round(w.h * canvas.height),
+      winX: rect.left + w.x * rect.width,
+      winY: rect.top + w.y * rect.height,
+      winW: w.w * rect.width,
+      winH: w.h * rect.height,
+    };
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!activeAssets) return;
+    e.preventDefault();
+    clearTimeout(blobEncodeTimer);
+    cachedBlob = null;
+    clearStatus();
+    canvas.setPointerCapture?.(e.pointerId);
+    pointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    canvas.classList.add('dragging');
+    if (pointers.size === 1) {
+      dragStart = {x: e.clientX, y: e.clientY, moved: false};
+      pinch = null;
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        midX: (a.x + b.x) / 2,
+        midY: (a.y + b.y) / 2,
+      };
+      if (dragStart) dragStart.moved = true;
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev || !activeAssets) return;
+    const now = {x: e.clientX, y: e.clientY};
+    pointers.set(e.pointerId, now);
+    const m = metrics();
+    if (!m) return;
+
+    if (pointers.size === 1) {
+      const dx = now.x - prev.x;
+      const dy = now.y - prev.y;
+      if (
+        dragStart &&
+        Math.hypot(now.x - dragStart.x, now.y - dragStart.y) > 5
+      ) {
+        dragStart.moved = true;
+      }
+      crop = panCropByDelta(
+        m.srcW,
+        m.srcH,
+        m.dstW,
+        m.dstH,
+        crop,
+        dx,
+        dy,
+        m.winW,
+        m.winH
+      );
+      redrawLivePostcard();
+    } else if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const midX = (a.x + b.x) / 2;
+      const midY = (a.y + b.y) / 2;
+      if (pinch && pinch.dist > 10 && dist > 10) {
+        crop = panCropByDelta(
+          m.srcW,
+          m.srcH,
+          m.dstW,
+          m.dstH,
+          crop,
+          midX - pinch.midX,
+          midY - pinch.midY,
+          m.winW,
+          m.winH
+        );
+        const u = (midX - m.winX) / Math.max(1, m.winW);
+        const v = (midY - m.winY) / Math.max(1, m.winH);
+        crop = zoomCropAt(
+          m.srcW,
+          m.srcH,
+          m.dstW,
+          m.dstH,
+          crop,
+          crop.zoom * (dist / pinch.dist),
+          u,
+          v
+        );
+        redrawLivePostcard();
+      }
+      pinch = {dist, midX, midY};
+      if (dragStart) dragStart.moved = true;
+    }
+  });
+
+  const endPointer = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size > 0) return;
+    canvas.classList.remove('dragging');
+    if (dragStart && !dragStart.moved) {
+      const now = performance.now();
+      if (
+        now - lastTapAt < 320 &&
+        Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 28
+      ) {
+        crop = {...DEFAULT_CROP};
+        redrawLivePostcard();
+        uiImpactHaptic('LIGHT');
+        lastTapAt = 0;
+      } else {
+        lastTapAt = now;
+        lastTapX = e.clientX;
+        lastTapY = e.clientY;
+      }
+    }
+    dragStart = null;
+    scheduleBlobCache(80);
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (!activeAssets) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const m = metrics();
+      if (!m) return;
+      clearStatus();
+      const u = (e.clientX - m.winX) / Math.max(1, m.winW);
+      const v = (e.clientY - m.winY) / Math.max(1, m.winH);
+      const factor = Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004);
+      crop = zoomCropAt(
+        m.srcW,
+        m.srcH,
+        m.dstW,
+        m.dstH,
+        crop,
+        crop.zoom * factor,
+        u,
+        v
+      );
+      redrawLivePostcard();
+      scheduleBlobCache(140);
+    },
+    {passive: false}
+  );
 }
 
 function build() {
@@ -370,7 +609,8 @@ function build() {
   ].join('');
   viewer.innerHTML =
     `<button type="button" class="photo-viewer-close">${ICONS.close}</button>` +
-    '<div class="photo-viewer-frame"><img alt=""></div>' +
+    '<div class="photo-viewer-frame"><img alt="">' +
+    '<canvas class="photo-viewer-canvas" hidden></canvas></div>' +
     '<div class="photo-viewer-caption"><span class="photo-viewer-when">' +
     '</span><span class="photo-viewer-count"></span>' +
     '<span class="photo-viewer-status" aria-live="polite" hidden></span></div>' +
@@ -404,6 +644,7 @@ function build() {
       updatePreview();
     });
   }
+  bindCropGestures(viewer.querySelector('.photo-viewer-canvas'));
   document.addEventListener(
     'keydown',
     (e) => {
@@ -417,20 +658,25 @@ function build() {
     },
     true
   );
-  // Swipe left for the next (older) photo, right for the one before
+  // Swipe left for the next (older) photo, right for the one before (plain
+  // photo only; postcard frames use touch gestures to pan and zoom the crop)
   const frame = viewer.querySelector('.photo-viewer-frame');
   let x0 = null;
   let y0 = 0;
   frame.addEventListener(
     'touchstart',
     (e) => {
+      if (frameStyle !== 'none') {
+        x0 = null;
+        return;
+      }
       x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
       y0 = e.touches[0].clientY;
     },
     {passive: true}
   );
   frame.addEventListener('touchend', (e) => {
-    if (x0 === null) return;
+    if (x0 === null || frameStyle !== 'none') return;
     const dx = e.changedTouches[0].clientX - x0;
     const dy = e.changedTouches[0].clientY - y0;
     x0 = null;

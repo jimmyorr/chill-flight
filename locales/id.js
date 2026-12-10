@@ -1026,6 +1026,7 @@ export default {
   'Postcard frame': 'Bingkai kartu pos',
   'Photo saved': 'Foto tersimpan',
   'Postcard saved': 'Kartu pos tersimpan',
+  'Drag or pinch to frame': 'Geser atau cubit untuk membingkai',
   'The camera stays near your vehicle': 'Kamera tetap dekat kendaraanmu',
   'Get closer or zoom in': 'Mendekat atau perbesar',
   'Too far away': 'Terlalu jauh',

@@ -1020,6 +1020,7 @@ export default {
   'Postcard frame': 'Cadre carte postale',
   'Photo saved': 'Photo enregistrée',
   'Postcard saved': 'Carte postale enregistrée',
+  'Drag or pinch to frame': 'Glisse ou pince pour cadrer',
   'The camera stays near your vehicle': 'La caméra reste près de ton véhicule',
   'Get closer or zoom in': 'Approche-toi ou zoome',
   'Too far away': 'Trop loin',

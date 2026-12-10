@@ -1025,6 +1025,7 @@ export default {
   'Postcard frame': 'Postkartenrahmen',
   'Photo saved': 'Foto gespeichert',
   'Postcard saved': 'Postkarte gespeichert',
+  'Drag or pinch to frame': 'Ziehen oder zoomen zum Zuschneiden',
   'The camera stays near your vehicle':
     'Die Kamera bleibt in der Nähe deines Fahrzeugs',
   'Get closer or zoom in': 'Geh näher ran oder zoom rein',

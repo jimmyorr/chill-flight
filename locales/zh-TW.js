@@ -961,6 +961,7 @@ export default {
   'Postcard frame': '明信片邊框',
   'Photo saved': '照片已儲存',
   'Postcard saved': '明信片已儲存',
+  'Drag or pinch to frame': '拖動或雙指縮放以調整構圖',
   'The camera stays near your vehicle': '相機只能在你的載具附近',
   'Get closer or zoom in': '再靠近點或放大',
   'Too far away': '太遠了',

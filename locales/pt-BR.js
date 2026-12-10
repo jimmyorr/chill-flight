@@ -1017,6 +1017,7 @@ export default {
   'Postcard frame': 'Moldura de cartão-postal',
   'Photo saved': 'Foto salva',
   'Postcard saved': 'Cartão-postal salvo',
+  'Drag or pinch to frame': 'Arraste ou pince para enquadrar',
   'The camera stays near your vehicle': 'A câmera fica perto do seu veículo',
   'Get closer or zoom in': 'Chegue mais perto ou dê zoom',
   'Too far away': 'Longe demais',

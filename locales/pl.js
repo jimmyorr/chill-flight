@@ -1015,6 +1015,7 @@ export default {
   'Postcard frame': 'Ramka pocztówki',
   'Photo saved': 'Zapisano zdjęcie',
   'Postcard saved': 'Zapisano pocztówkę',
+  'Drag or pinch to frame': 'Przeciągnij lub uszczypnij, aby wykadrować',
   'The camera stays near your vehicle': 'Aparat zostaje blisko twojego pojazdu',
   'Get closer or zoom in': 'Podejdź bliżej albo przybliż',
   'Too far away': 'Za daleko',

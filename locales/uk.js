@@ -1014,6 +1014,7 @@ export default {
   'Postcard frame': 'Рамка листівки',
   'Photo saved': 'Фото збережено',
   'Postcard saved': 'Листівку збережено',
+  'Drag or pinch to frame': 'Перетягни або зведи пальці для кадрування',
   'The camera stays near your vehicle':
     'Камера тримається біля твого транспорту',
   'Get closer or zoom in': 'Підійди ближче або наблизь',

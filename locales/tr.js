@@ -1021,6 +1021,7 @@ export default {
   'Postcard frame': 'Kartpostal çerçevesi',
   'Photo saved': 'Fotoğraf kaydedildi',
   'Postcard saved': 'Kartpostal kaydedildi',
+  'Drag or pinch to frame': 'Çerçevelemek için sürükle veya yakınlaştır',
   'The camera stays near your vehicle': 'Kamera aracının yakınında kalır',
   'Get closer or zoom in': 'Yaklaş ya da yakınlaştır',
   'Too far away': 'Çok uzak',

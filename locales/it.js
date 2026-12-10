@@ -1018,6 +1018,7 @@ export default {
   'Postcard frame': 'Cornice cartolina',
   'Photo saved': 'Foto salvata',
   'Postcard saved': 'Cartolina salvata',
+  'Drag or pinch to frame': 'Trascina o pizzica per inquadrare',
   'The camera stays near your vehicle':
     'La fotocamera resta vicino al tuo veicolo',
   'Get closer or zoom in': 'Avvicinati o fai zoom',

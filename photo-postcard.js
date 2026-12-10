@@ -1,10 +1,14 @@
 // --- PHOTO POSTCARD & SHARING ---
 // Composites a Logbook photo (photo-album.js) into an optional retro postcard
 // overlay frame (public/assets/postcards/*.webp, with landscape 3:2 and
-// portrait 2:3 variants) and shares or saves the JPEG.
+// portrait 2:3 variants), supports interactive pan/zoom framing, and shares
+// or saves the JPEG.
 
 const JPEG_QUALITY = 0.92;
 const OVERLAY_TIMEOUT_MS = 8000;
+
+export const MAX_CROP_ZOOM = 3;
+export const DEFAULT_CROP = Object.freeze({zoom: 1, panX: 0, panY: 0});
 
 // Illustrated retro postcard frames (transparent-window WebP: 1200x800
 // landscape and 800x1200 portrait). `window` is the normalized inner photo
@@ -60,6 +64,8 @@ export const POSTCARD_STYLES = [
 const STYLE_BY_ID = new Map(POSTCARD_STYLES.map((s) => [s.id, s]));
 const overlayCache = new Map();
 
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
 export function getPostcardStyle(id) {
   return STYLE_BY_ID.get(id) || null;
 }
@@ -70,21 +76,97 @@ export function pickPostcardVariant(style, srcW, srcH) {
   return srcH > srcW ? style.portrait : style.landscape;
 }
 
-// Centered object-fit: cover crop rectangle in source pixels so any photo
-// aspect ratio fills the postcard window cleanly without stretching
-export function computeCoverCrop(srcW, srcH, dstW, dstH) {
+export function clampCrop(crop = DEFAULT_CROP) {
+  const zoom = Number.isFinite(crop?.zoom)
+    ? clamp(crop.zoom, 1, MAX_CROP_ZOOM)
+    : 1;
+  const panX = Number.isFinite(crop?.panX) ? clamp(crop.panX, -1, 1) : 0;
+  const panY = Number.isFinite(crop?.panY) ? clamp(crop.panY, -1, 1) : 0;
+  return {zoom, panX, panY};
+}
+
+// Cover-fit crop rectangle in source pixels with optional zoom (1..3) and
+// normalized pan (-1..1). Always stays strictly inside the source photo so
+// no empty bars can ever appear inside the postcard window.
+export function computeCoverCrop(srcW, srcH, dstW, dstH, crop = DEFAULT_CROP) {
   const sw0 = Math.max(1, srcW);
   const sh0 = Math.max(1, srcH);
   const dw = Math.max(1, dstW);
   const dh = Math.max(1, dstH);
+  const {zoom, panX, panY} = clampCrop(crop);
   const srcAspect = sw0 / sh0;
   const dstAspect = dw / dh;
+  let baseW;
+  let baseH;
   if (srcAspect > dstAspect) {
-    const sw = sh0 * dstAspect;
-    return {sx: (sw0 - sw) / 2, sy: 0, sw, sh: sh0};
+    baseW = sh0 * dstAspect;
+    baseH = sh0;
+  } else {
+    baseW = sw0;
+    baseH = sw0 / dstAspect;
   }
-  const sh = sw0 / dstAspect;
-  return {sx: 0, sy: (sh0 - sh) / 2, sw: sw0, sh};
+  const sw = baseW / zoom;
+  const sh = baseH / zoom;
+  const slackX = Math.max(0, sw0 - sw);
+  const slackY = Math.max(0, sh0 - sh);
+  const sx = (slackX / 2) * (1 + panX);
+  const sy = (slackY / 2) * (1 + panY);
+  return {sx, sy, sw, sh, slackX, slackY};
+}
+
+// Applies a 1:1 screen-pixel drag (dx, dy) over a window of size (winW, winH)
+export function panCropByDelta(
+  srcW,
+  srcH,
+  dstW,
+  dstH,
+  crop,
+  dx,
+  dy,
+  winW,
+  winH
+) {
+  const c = clampCrop(crop);
+  const {sw, sh, slackX, slackY} = computeCoverCrop(srcW, srcH, dstW, dstH, c);
+  const srcDx = (-dx * sw) / Math.max(1, winW);
+  const srcDy = (-dy * sh) / Math.max(1, winH);
+  const panX = slackX > 1e-6 ? clamp(c.panX + (2 * srcDx) / slackX, -1, 1) : 0;
+  const panY = slackY > 1e-6 ? clamp(c.panY + (2 * srcDy) / slackY, -1, 1) : 0;
+  return {zoom: c.zoom, panX, panY};
+}
+
+// Zooms toward normalized window point (anchorU, anchorV) in [0, 1] while
+// keeping the point under the user's fingers/cursor stationary
+export function zoomCropAt(
+  srcW,
+  srcH,
+  dstW,
+  dstH,
+  crop,
+  nextZoom,
+  anchorU = 0.5,
+  anchorV = 0.5
+) {
+  const sw0 = Math.max(1, srcW);
+  const sh0 = Math.max(1, srcH);
+  const cur = computeCoverCrop(sw0, sh0, dstW, dstH, crop);
+  const u = clamp(anchorU, 0, 1);
+  const v = clamp(anchorV, 0, 1);
+  const focusX = cur.sx + u * cur.sw;
+  const focusY = cur.sy + v * cur.sh;
+  const z = clamp(nextZoom, 1, MAX_CROP_ZOOM);
+  const next = computeCoverCrop(sw0, sh0, dstW, dstH, {
+    zoom: z,
+    panX: 0,
+    panY: 0,
+  });
+  const sx1 = clamp(focusX - u * next.sw, 0, next.slackX);
+  const sy1 = clamp(focusY - v * next.sh, 0, next.slackY);
+  const panX =
+    next.slackX > 1e-6 ? clamp((2 * sx1) / next.slackX - 1, -1, 1) : 0;
+  const panY =
+    next.slackY > 1e-6 ? clamp((2 * sy1) / next.slackY - 1, -1, 1) : 0;
+  return {zoom: z, panX, panY};
 }
 
 // Filename for sharing or downloading a Logbook photo
@@ -155,13 +237,32 @@ function loadOverlay(src) {
   return pending;
 }
 
-// Composites a photo image inside the chosen postcard overlay canvas
-export function compositePostcardCanvas(photoImg, overlayImg, variant) {
+// Loads the photo and matching landscape/portrait overlay image for live drawing
+export async function loadPostcardAssets(photoUrl, styleId) {
+  const style = getPostcardStyle(styleId);
+  if (!style) return null;
+  const photoImg = await loadImage(photoUrl);
+  const variant = pickPostcardVariant(
+    style,
+    photoImg.naturalWidth || photoImg.width,
+    photoImg.naturalHeight || photoImg.height
+  );
+  const overlayImg = await loadOverlay(variant.src);
+  return {photoImg, overlayImg, variant};
+}
+
+// Draws the photo (with crop) and postcard overlay onto an existing <canvas>
+export function drawPostcardCanvas(
+  canvas,
+  photoImg,
+  overlayImg,
+  variant,
+  crop = DEFAULT_CROP
+) {
   const width = overlayImg.naturalWidth || overlayImg.width || 1200;
   const height = overlayImg.naturalHeight || overlayImg.height || 800;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -173,9 +274,9 @@ export function compositePostcardCanvas(photoImg, overlayImg, variant) {
   const wh = Math.round(h * height);
   const srcW = photoImg.naturalWidth || photoImg.width || 640;
   const srcH = photoImg.naturalHeight || photoImg.height || 360;
-  const {sx, sy, sw, sh} = computeCoverCrop(srcW, srcH, ww, wh);
+  const {sx, sy, sw, sh} = computeCoverCrop(srcW, srcH, ww, wh, crop);
 
-  // Neutral dark matte behind the window, then cover-cropped photo, then frame
+  // Neutral dark matte behind the window, then cropped photo, then frame
   ctx.fillStyle = '#181818';
   ctx.fillRect(wx, wy, ww, wh);
   ctx.drawImage(photoImg, sx, sy, sw, sh, wx, wy, ww, wh);
@@ -183,18 +284,23 @@ export function compositePostcardCanvas(photoImg, overlayImg, variant) {
   return canvas;
 }
 
-// Renders a photo data URL with the matching landscape/portrait postcard frame
-export async function renderPostcardBlob(photoUrl, styleId) {
-  const style = getPostcardStyle(styleId);
-  if (!style) return dataUrlToBlob(photoUrl);
-  const photoImg = await loadImage(photoUrl);
-  const variant = pickPostcardVariant(
-    style,
-    photoImg.naturalWidth || photoImg.width,
-    photoImg.naturalHeight || photoImg.height
+// Composites a photo image inside a fresh postcard <canvas>
+export function compositePostcardCanvas(
+  photoImg,
+  overlayImg,
+  variant,
+  crop = DEFAULT_CROP
+) {
+  return drawPostcardCanvas(
+    document.createElement('canvas'),
+    photoImg,
+    overlayImg,
+    variant,
+    crop
   );
-  const overlayImg = await loadOverlay(variant.src);
-  const canvas = compositePostcardCanvas(photoImg, overlayImg, variant);
+}
+
+export function canvasToJpegBlob(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -205,6 +311,23 @@ export async function renderPostcardBlob(photoUrl, styleId) {
       JPEG_QUALITY
     );
   });
+}
+
+// Renders a photo data URL with the matching landscape/portrait postcard frame
+export async function renderPostcardBlob(
+  photoUrl,
+  styleId,
+  crop = DEFAULT_CROP
+) {
+  const assets = await loadPostcardAssets(photoUrl, styleId);
+  if (!assets) return dataUrlToBlob(photoUrl);
+  const canvas = compositePostcardCanvas(
+    assets.photoImg,
+    assets.overlayImg,
+    assets.variant,
+    crop
+  );
+  return canvasToJpegBlob(canvas);
 }
 
 // Shares a photo Blob through the native/Web Share sheet when file sharing is

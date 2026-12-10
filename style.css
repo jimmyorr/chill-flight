@@ -6448,7 +6448,8 @@ body.photo-mode
   max-width: 100%;
   touch-action: pan-y;
 }
-.photo-viewer-frame img {
+.photo-viewer-frame img,
+.photo-viewer-canvas {
   display: block;
   max-width: 100%;
   max-height: calc(
@@ -6458,6 +6459,20 @@ body.photo-mode
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
+}
+.photo-viewer-frame [hidden] {
+  display: none;
+}
+.photo-viewer-canvas {
+  width: auto;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  cursor: grab;
+}
+.photo-viewer-canvas.dragging {
+  cursor: grabbing;
 }
 .photo-viewer-frame.is-postcard img {
   border-radius: 3px;
@@ -6602,7 +6617,8 @@ body.photo-mode
     gap: 6px;
     padding-top: max(12px, env(safe-area-inset-top));
   }
-  .photo-viewer-frame img {
+  .photo-viewer-frame img,
+  .photo-viewer-canvas {
     max-height: calc(
       100dvh - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
     );

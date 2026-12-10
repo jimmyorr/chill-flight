@@ -985,6 +985,7 @@ export default {
   'Postcard frame': '엽서 프레임',
   'Photo saved': '사진이 저장되었어요',
   'Postcard saved': '엽서가 저장되었어요',
+  'Drag or pinch to frame': '드래그하거나 핀치해서 구도 조절',
   'The camera stays near your vehicle': '카메라는 탈것 근처에만 있을 수 있어요',
   'Get closer or zoom in': '더 가까이 가거나 확대하세요',
   'Too far away': '너무 멀어요',

@@ -998,6 +998,7 @@ export default {
   'Postcard frame': 'ポストカード枠',
   'Photo saved': '写真を保存しました',
   'Postcard saved': 'ポストカードを保存しました',
+  'Drag or pinch to frame': 'ドラッグやピンチで位置を調整',
   'The camera stays near your vehicle':
     'カメラは乗り物の近くまでしか行けません',
   'Get closer or zoom in': 'もっと近づくかズームしよう',
