@@ -737,6 +737,87 @@ function buildPloverRig() {
   return finishBirdRig(body, wingR);
 }
 
+// --- 11. HOUSE SPARROW ---
+// Small chunky village/hedgerow songbird: round streaky-brown body, grey crown,
+// chestnut nape, black bib, stubby seed-cracker bill, short rounded wings
+// with a pale wingbar. Kept to a handful of boxes: flocks of 7-12 are common
+function buildSparrowRig() {
+  const brownHex = 0x8a5a34;
+  const streakHex = 0x4a3020;
+  const bellyHex = 0xc9c1b2;
+  const greyHex = 0x8b8f94;
+  const chestnutHex = 0xa0522d;
+  const bibHex = 0x1c1917;
+
+  // The body is wide enough (half-width 0.56) to hide the folded wings,
+  // which tuck in at x = 0.44-0.49: the flanks are painted as the wings
+  const body = [
+    // Plump rounded warm-brown body over a buff-grey belly and breast
+    cBox(1.12, 0.9, 1.7, 0, 0.02, 0.05, brownHex),
+    cBox(1.0, 0.36, 1.5, 0, -0.32, -0.08, bellyHex),
+    cBox(0.96, 0.56, 0.2, 0, -0.06, -0.82, bellyHex),
+    // Dark streaks down the back and a pale wingbar on each flank
+    cBox(0.22, 0.06, 1.2, -0.24, 0.48, 0.18, streakHex),
+    cBox(0.22, 0.06, 1.2, 0.24, 0.48, 0.18, streakHex),
+    cBox(1.16, 0.08, 0.46, 0, 0.16, -0.12, 0xe7e0d2),
+    // Round chestnut head, grey crown, pale cheeks, black bib
+    cBox(0.78, 0.72, 0.74, 0, 0.4, -1.12, chestnutHex),
+    cBox(0.6, 0.14, 0.58, 0, 0.78, -1.14, greyHex),
+    cBox(0.82, 0.28, 0.36, 0, 0.3, -1.22, bellyHex),
+    cBox(0.44, 0.4, 0.2, 0, 0.08, -1.44, bibHex),
+    // Short stout conical seed-eater bill
+    cCone(0.15, 0.3, 4, 0, 0.4, -1.62, 0x3f3a36),
+    // Short square-ended tail, cocked slightly up, and thin legs
+    cBox(0.58, 0.12, 1.0, 0, 0.28, 1.3, streakHex, -0.25, 0, 0),
+    cCyl(0.05, 0.04, 0.6, 4, -0.2, -0.62, 0.05, 0xa07a5a),
+    cCyl(0.05, 0.04, 0.6, 4, 0.2, -0.62, 0.05, 0xa07a5a),
+  ];
+
+  // Short broad rounded wings with a pale wingbar and dark flight feathers
+  const wingR = [
+    wingPanel({
+      x0: 0.42,
+      x1: 1.7,
+      zLead0: -0.62,
+      zTrail0: 0.7,
+      zLead1: -0.52,
+      zTrail1: 0.76,
+      y0: 0.12,
+      y1: 0.16,
+      t0: 0.12,
+      t1: 0.09,
+      hex: brownHex,
+    }),
+    wingPanel({
+      x0: 1.7,
+      x1: 2.15,
+      zLead0: -0.52,
+      zTrail0: 0.76,
+      zLead1: -0.44,
+      zTrail1: 0.78,
+      y0: 0.16,
+      y1: 0.15,
+      t0: 0.09,
+      t1: 0.08,
+      hex: 0xe7e0d2,
+    }),
+    wingPanel({
+      x0: 2.15,
+      x1: 3.0,
+      zLead0: -0.44,
+      zTrail0: 0.78,
+      zLead1: -0.12,
+      zTrail1: 0.7,
+      y0: 0.15,
+      y1: 0.06,
+      t0: 0.08,
+      t1: 0.04,
+      hex: streakHex,
+    }),
+  ];
+  return finishBirdRig(body, wingR);
+}
+
 const RIGS = {
   goose: buildGooseRig(false),
   hawk: buildHawkRig(),
@@ -750,6 +831,7 @@ const RIGS = {
   duck: buildDuckRig(false),
   duck_hen: buildDuckRig(true),
   plover: buildPloverRig(),
+  sparrow: buildSparrowRig(),
   goose_stand: buildGooseRig(true),
   seagull_stand: buildSeagullRig(true),
   heron_stand: buildHeronRig(false, true),
@@ -773,6 +855,7 @@ export const BIRD_RIG_KEYS = [
   'seagull_stand',
   'heron_stand',
   'egret_stand',
+  'sparrow',
 ];
 
 export const BIRD_RIG_LIST = BIRD_RIG_KEYS.map((k) => RIGS[k]);
@@ -794,6 +877,7 @@ const RIG_INDEX = {
   seagull_stand: 13,
   heron_stand: 14,
   egret_stand: 15,
+  sparrow: 16,
 };
 
 export function getBirdRigIndex(type, variant = 0, wingFold = 0) {

@@ -188,6 +188,8 @@ const WATER = 45.5;
       minElev: 55,
       maxElev: 85,
       farmFactor: 0.7,
+      housePositions: [{x: 40, z: -20}],
+      hedgePositions: [{x: -200, z: 150}],
       getElev: () => 68,
       rng,
     })) {
@@ -215,7 +217,7 @@ const WATER = 45.5;
 
   const allTen = Object.keys(BIRD_SPECIES).every((k) => (counts[k] || 0) > 0);
   check(
-    'All 10 bird species spawn in their respective habitats',
+    'All 11 bird species spawn in their respective habitats',
     allTen,
     JSON.stringify(counts)
   );
@@ -1442,6 +1444,7 @@ const WATER = 45.5;
     'duck',
     'duck_hen',
     'plover',
+    'sparrow',
   ];
   let allThreeMeshes = true;
   let allSymmetric = true;
@@ -2046,6 +2049,142 @@ const WATER = 45.5;
     'Seagull plunge dive pitches nose-down along steep descent trajectory',
     gull.minDivePitch < -0.85,
     `minDivePitch=${((gull.minDivePitch * 180) / Math.PI).toFixed(1)} deg`
+  );
+}
+
+// 13. Sparrows: hop about by village houses and hedges, burst up when a
+// plane passes low, loop round close by and land back home
+{
+  const ground = (x, z) =>
+    68 + Math.sin(x * 0.01) * 2 + Math.cos(z * 0.013) * 2;
+  let flock = [];
+  const sparrowRng = mulberry32(4242);
+  for (let i = 0; i < 40 && flock.length === 0; i++) {
+    flock = generateChunkBirds({
+      worldOffsetX: -1500,
+      worldOffsetZ: 1200,
+      chunkSize: 1200,
+      waterLevel: WATER,
+      waterShare: 0,
+      minElev: 60,
+      maxElev: 75,
+      farmFactor: 0.7,
+      housePositions: [{x: 40, z: -20}],
+      hedgePositions: [{x: -200, z: 150}],
+      getElev: ground,
+      rng: sparrowRng,
+    }).filter((b) => b.type === 'sparrow');
+  }
+  check(
+    'Sparrow flocks of 7-12 spawn roosting by village houses and hedges',
+    flock.length >= 7 && flock.every((b) => b.state === BIRD_STATES.ROOST),
+    `n=${flock.length}`
+  );
+
+  const aircraft = {
+    active: true,
+    x: 0,
+    y: 0,
+    z: 0,
+    fx: 1,
+    fy: 0,
+    fz: 0,
+    speed: 120,
+    isJet: false,
+  };
+  const env = {
+    elapsed: 0,
+    dayFactor: 1,
+    rain: 0,
+    windDirX: 0.8,
+    windDirZ: 0.6,
+    windStrength: 1,
+    waterLevel: WATER,
+    getElev: ground,
+    aircraft,
+    checkAircraft: true,
+    floorProbeInterval: 0.12,
+  };
+  const out = {};
+  const dt = 1 / 60;
+  const b0 = flock[0];
+  let maxHomeDrift = 0;
+  let flushed = 0;
+  let maxAgl = 0;
+  let minAgl = Infinity;
+  let maxStep = 0;
+  const landedAt = new Array(flock.length).fill(-1);
+  for (let f = 0; f < 60 * 45; f++) {
+    const t = f * dt;
+    env.elapsed = t;
+    // Idle 5 s, then a plane passes 40 m over the flock, then flies away
+    const tp = t - 5;
+    aircraft.x = b0.roostX - 400 + tp * 120;
+    aircraft.z = b0.roostZ;
+    aircraft.y = b0.roostY + 40;
+    aircraft.active = t > 5 && t < 12;
+    for (let i = 0; i < flock.length; i++) {
+      const b = flock[i];
+      const prevState = b.state;
+      const px = b.x;
+      const py = b.y;
+      const pz = b.z;
+      stepBirdState(b, b.x, b.y, b.z, env, dt, out);
+      b.x = out.x;
+      b.y = out.y;
+      b.z = out.z;
+      if (f > 0) {
+        maxStep = Math.max(maxStep, Math.hypot(b.x - px, b.y - py, b.z - pz));
+      }
+      if (t < 5) {
+        maxHomeDrift = Math.max(
+          maxHomeDrift,
+          Math.hypot(b.x - b.roostX, b.z - b.roostZ)
+        );
+      }
+      if (prevState === BIRD_STATES.ROOST && b.state === BIRD_STATES.FLUSH) {
+        flushed++;
+      }
+      if (b.state !== BIRD_STATES.ROOST) {
+        const agl = b.y - ground(b.x, b.z);
+        maxAgl = Math.max(maxAgl, agl);
+        if (b.state !== BIRD_STATES.SETTLE) minAgl = Math.min(minAgl, agl);
+      }
+      if (
+        t > 12 &&
+        landedAt[i] < 0 &&
+        prevState === BIRD_STATES.SETTLE &&
+        b.state === BIRD_STATES.ROOST
+      ) {
+        landedAt[i] = t;
+      }
+    }
+  }
+  check(
+    'Roosting sparrows hop about within a few metres of their spot',
+    maxHomeDrift < 4.5,
+    `maxDrift=${maxHomeDrift.toFixed(2)}`
+  );
+  check(
+    'A low plane pass flushes the whole sparrow flock',
+    flushed === flock.length,
+    `flushed=${flushed}/${flock.length}`
+  );
+  check(
+    'Flushed sparrows stay low (under 60 m) and clear of the ground',
+    maxAgl < 60 && minAgl > 0.3,
+    `agl ${minAgl.toFixed(1)}..${maxAgl.toFixed(1)}`
+  );
+  check(
+    'Flushed sparrows all land back home within 30 s of the pass',
+    landedAt.every((t) => t > 0 && t < 42),
+    landedAt.map((t) => t.toFixed(1)).join(', ')
+  );
+  check(
+    // (dodging the plane they fly up to ~95 m/s; a pop would be far more)
+    'Sparrows never jump more than 2 m in a frame (no pops on landing)',
+    maxStep < 2,
+    `maxStep=${maxStep.toFixed(2)}`
   );
 }
 

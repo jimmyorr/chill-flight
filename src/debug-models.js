@@ -1907,6 +1907,7 @@ function viewModel(type, e, colorSeed = 0) {
     'duck',
     'duck_hen',
     'plover',
+    'sparrow',
   ];
   const isFrontFacing = frontFacingTypes.includes(type);
   const maxDimension = Math.max(finalSize.x, finalSize.y, finalSize.z);

@@ -4447,6 +4447,8 @@ export function generateChunkData({
   ];
 
   const housePositions = [];
+  // Hedgerow spots (local coords) where sparrow flocks can forage
+  const hedgeBirdSpots = [];
   const twoStoryHousePositions = [];
   const strawHutPositions = [];
   const windmillPositions = [];
@@ -5629,6 +5631,7 @@ export function generateChunkData({
             z: hedge.z - worldOffsetZ,
           };
           if (spot.y > sandMaxHeight + 1) {
+            if (hedgeBirdSpots.length < 48) hedgeBirdSpots.push(spot);
             if (rng() < 0.75) {
               spot.rotY = rng() * Math.PI * 2;
               bushPositions.push(spot);
@@ -10125,6 +10128,10 @@ export function generateChunkData({
       rockArchPositions,
       pierPositions,
       reedPositions: swampReedPositions,
+      hedgePositions: hedgeBirdSpots,
+      housePositions: housePositions.length
+        ? housePositions
+        : twoStoryHousePositions,
       isClearGround: isClearBirdGround,
       windDirX: WIND_DIR_X,
       windDirZ: WIND_DIR_Z,

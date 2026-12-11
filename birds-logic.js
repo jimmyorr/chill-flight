@@ -206,6 +206,21 @@ export const BIRD_SPECIES = {
     evadeDuration: 3.0,
     evadeDist: 55,
   },
+  sparrow: {
+    scaleMin: 1.05,
+    scaleMax: 1.25,
+    halfSpan: 3.0,
+    drawDistSq: 1500 * 1500, // tiny: only worth drawing (and stepping) close up
+    minDayFactor: 0.12,
+    maxRain: 0.6, // songbirds tuck into the hedges in heavy rain
+    flapSpeed: 14.5,
+    flapAmp: 0.52,
+    dihedral: 0.02,
+    startleRadius: 70,
+    roostStartleRadius: 150,
+    evadeDuration: 2.2,
+    evadeDist: 40,
+  },
 };
 
 // Habitat latitude & chance constants (units: negative Z is North, positive Z South)
@@ -215,6 +230,7 @@ export const HABITAT_LIMITS = {
   HERON_MAX_NORTH: -15500,
   SWALLOW_MAX_NORTH: -16500,
   ALBATROSS_MAX_NORTH: -19500,
+  SPARROW_MAX_NORTH: -24000,
   RAVEN_MAX_NORTH: -28500,
   GOOSE_MAX_NORTH: -26000,
   DUCK_MAX_NORTH: -20500,
@@ -323,6 +339,8 @@ export function generateChunkBirds({
   rockArchPositions = null,
   pierPositions = null,
   reedPositions = null,
+  hedgePositions = null,
+  housePositions = null,
   isClearGround = null,
   windDirX = 0.8,
   windDirZ = 0.6,
@@ -1302,6 +1320,97 @@ export function generateChunkBirds({
     }
   }
 
+  // 7d. House sparrows: small chattering flocks hopping on the ground by
+  // village houses and along farm hedgerows; they burst up in a tight
+  // bounding flock when a plane or car comes by and drop back down soon
+  // after. Spawned last so every other bird keeps its rng() draws.
+  if (
+    worldOffsetZ >= HABITAT_LIMITS.SPARROW_MAX_NORTH &&
+    snowFactor < 0.55 &&
+    desertFactor < 0.45 &&
+    swampFactor < 0.4
+  ) {
+    const anchors = [];
+    if (housePositions && housePositions.length > 0 && rng() < 0.75) {
+      const h = housePositions[Math.floor(rng() * housePositions.length)];
+      anchors.push({x: worldOffsetX + h.x, z: worldOffsetZ + h.z, reach: 30});
+    }
+    if (hedgePositions && hedgePositions.length > 0 && rng() < 0.55) {
+      const h = hedgePositions[Math.floor(rng() * hedgePositions.length)];
+      anchors.push({x: worldOffsetX + h.x, z: worldOffsetZ + h.z, reach: 8});
+    }
+    for (let a = 0; a < anchors.length; a++) {
+      const anchor = anchors[a];
+      // Find an open, fairly flat patch just beside the house or hedge
+      let fx = 0;
+      let fz = 0;
+      let found = false;
+      for (let s = 0; s < 6; s++) {
+        const ang = rng() * TAU;
+        const d = anchor.reach + rand(2, 12);
+        const tx = anchor.x + Math.cos(ang) * d;
+        const tz = anchor.z + Math.sin(ang) * d;
+        const th = getElev(tx, tz);
+        if (th < waterLevel + 3) continue;
+        if (isClearGround && !isClearGround(tx, tz, false)) continue;
+        const hE = getElev(tx + 8, tz);
+        const hW = getElev(tx - 8, tz);
+        const hN = getElev(tx, tz - 8);
+        const hS = getElev(tx, tz + 8);
+        if (Math.max(hE, hW, hN, hS) - Math.min(hE, hW, hN, hS) > 3.5) {
+          continue;
+        }
+        fx = tx;
+        fz = tz;
+        found = true;
+        break;
+      }
+      if (!found) continue;
+
+      const flockSize = 7 + Math.floor(rng() * 6); // 7..12 sparrows
+      const dirSign = rng() < 0.5 ? 1 : -1;
+      const flockRadius = rand(26, 38);
+      const flockHeight = rand(22, 30);
+      const flockSpeed = rand(0.95, 1.2);
+      for (let i = 0; i < flockSize; i++) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const bx = fx + rand(-9, 9);
+          const bz = fz + rand(-9, 9);
+          const by = getElev(bx, bz);
+          if (by < waterLevel + 2) continue;
+          if (isClearGround && !isClearGround(bx, bz, false)) continue;
+          const sparrowScale = rand(1.05, 1.25);
+          const sparrowClear = 0.9 * sparrowScale;
+          if (
+            pushRoostBird({
+              type: 'sparrow',
+              scale: sparrowScale,
+              minSep: 2.4,
+              x: bx,
+              y: by + sparrowClear,
+              z: bz,
+              roostClear: sparrowClear,
+              roostWater: false,
+              // One shared loop for the flock, each bird a little off it,
+              // so they fly as a loose cloud rather than single file
+              orbitHeight: flockHeight + rand(-2.5, 2.5),
+              circleRadius: flockRadius + rand(-4, 4),
+              circleSpeed: flockSpeed * dirSign,
+              speed: rand(26, 32),
+              flapSpeed: rand(13.5, 15.5),
+              // Finch-style bounding flight: a burst of beats, then a dip
+              // with wings shut
+              flapDuration: rand(0.32, 0.42),
+              soarDuration: rand(0.22, 0.3),
+            })
+          ) {
+            break;
+          }
+        }
+      }
+    }
+  }
+
   return birds;
 }
 
@@ -1738,17 +1847,27 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       const fdz = _threat.dx * ss + _threat.dz * cs;
       const fromSettle = data.state === BIRD_STATES.SETTLE;
 
+      const isSparrow = data.type === 'sparrow';
       data.state = BIRD_STATES.FLUSH;
-      data.flushT = fromSettle ? 0 : -(data.flushDelay || 0);
-      data.flushDur = 3.1 + ((data.idleSeed || 0) % 0.75);
+      data.flushT = fromSettle
+        ? 0
+        : -(data.flushDelay || 0) * (isSparrow ? 0.5 : 1);
+      // Sparrows only burst up a short way, then loop round low nearby
+      data.flushDur = isSparrow
+        ? 1.3 + ((data.idleSeed || 0) % 0.4)
+        : 3.1 + ((data.idleSeed || 0) % 0.75);
       data.flushDx = fdx;
       data.flushDz = fdz;
       data.flushSpeed =
-        (data.type === 'heron' ? 23 : 38) * (0.9 + 0.25 * _threat.strength);
+        (data.type === 'heron' ? 23 : isSparrow ? 31 : 38) *
+        (0.9 + 0.25 * _threat.strength);
       data.flushClimb =
-        (data.type === 'heron' ? 11.5 : 16.5) * (0.9 + 0.25 * _threat.strength);
+        (data.type === 'heron' ? 11.5 : isSparrow ? 15 : 16.5) *
+        (0.9 + 0.25 * _threat.strength);
       data.flushedEmitted = false;
-      data.orbitTimeLeft = 24 + ((data.idleSeed || 0) % 10);
+      data.orbitTimeLeft = isSparrow
+        ? 9 + ((data.idleSeed || 0) % 5)
+        : 24 + ((data.idleSeed || 0) % 10);
       data.evadeT = 0;
       data.evadeOx = 0;
       data.evadeOy = 0;
@@ -2048,6 +2167,46 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         : 0;
       targetY = Math.max(waterLevel + 0.35, ry0 + dh) + hop;
       wantYaw = Math.atan2(-txDir * dirSign, -tzDir * dirSign);
+    } else if (data.type === 'sparrow') {
+      // Sparrow ground feeding: quick two-footed hops between nearby spots,
+      // a look round, then a peck or two at seeds. Spots are hashed from the
+      // hop count so the bird wanders a few metres round its roost and back
+      const cycLen = 1.3 + (seed % 0.9);
+      const tc = t + seed * 2.7;
+      const n = Math.floor(tc / cycLen);
+      const u = (tc - n * cycLen) / cycLen;
+      const spot = (k, salt) => {
+        const v = Math.sin(k * 12.9898 + seed * 78.233 + salt) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const ax = (spot(n - 1, 1.7) - 0.5) * 5.2;
+      const az = (spot(n - 1, 4.1) - 0.5) * 5.2;
+      const bx = (spot(n, 1.7) - 0.5) * 5.2;
+      const bz = (spot(n, 4.1) - 0.5) * 5.2;
+      const hopU = smoothstep(u, 0, 0.16);
+      // Just landed: ease out from the landing spot into the hop pattern
+      data.hopIn = Math.min(1, (data.hopIn ?? 1) + dt / 1.2);
+      const hopIn = smoothstep(data.hopIn, 0, 1);
+      targetX = rx0 + (ax + (bx - ax) * hopU) * hopIn;
+      targetZ = rz0 + (az + (bz - az) * hopU) * hopIn;
+      const hopY = u < 0.16 ? 0.55 * hopIn * Math.sin((u / 0.16) * Math.PI) : 0;
+      const dh = env.getElev
+        ? env.getElev(targetX, targetZ) - env.getElev(rx0, rz0)
+        : 0;
+      targetY = Math.max(waterLevel + 0.4, ry0 + dh) + hopY;
+      const hdx = bx - ax;
+      const hdz = bz - az;
+      const hopYaw =
+        hdx * hdx + hdz * hdz > 0.04 ? Math.atan2(-hdx, -hdz) : ryaw;
+      // Glance about while standing, then peck
+      wantYaw = hopYaw + (u > 0.25 ? Math.sin(t * 2.3 + seed) * 0.5 : 0);
+      if (u > 0.45 && u < 0.6) {
+        wantPitch = -0.5 * Math.sin(((u - 0.45) / 0.15) * Math.PI);
+      } else if (u > 0.72 && u < 0.84) {
+        wantPitch = -0.5 * Math.sin(((u - 0.72) / 0.12) * Math.PI);
+      } else if (u < 0.16) {
+        wantPitch = 0.1;
+      }
     } else if (data.type === 'seagull') {
       // Beach loafing with periodic little hops and sand-pecking dips
       const walkPh = t * 0.28 + seed;
@@ -2201,6 +2360,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     if (data.settlePhase >= 1) {
       data.state = BIRD_STATES.ROOST;
       data.wingFold = 1;
+      data.hopIn = 0;
       if (
         data.roostWater &&
         (!env.getElev || env.getElev(targetX, targetZ) <= waterLevel + 0.2)
@@ -2937,6 +3097,33 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         wantYaw = Math.atan2(-tangX, -tangZ);
         wantPitch = 0.03;
         wantBank = sign * 0.48;
+        break;
+      }
+
+      case 'sparrow': {
+        // Small low loop round the hedge or garden in bounding finch
+        // flight: rise on a burst of wingbeats, dip with wings shut
+        const w = data.circleSpeed || 1.05;
+        const R = data.circleRadius || 32;
+        data.angle += w * dt;
+        targetX = data.cx + Math.cos(data.angle) * R;
+        targetZ = data.cz + Math.sin(data.angle) * R;
+        const flapDur = data.flapDuration ?? 0.36;
+        const glideDur = data.soarDuration ?? 0.26;
+        const cyc = data.wingCycleT || 0;
+        const bound =
+          cyc < flapDur
+            ? -1 + (2 * cyc) / flapDur
+            : 1 - (2 * (cyc - flapDur)) / glideDur;
+        targetY = data.cy + bound * 1.3;
+        data.wingFold =
+          cyc > flapDur + 0.04 && cyc < flapDur + glideDur - 0.04 ? 0.8 : 0;
+        const sign = Math.sign(w) || 1;
+        const tangX = -Math.sin(data.angle) * sign;
+        const tangZ = Math.cos(data.angle) * sign;
+        wantYaw = Math.atan2(-tangX, -tangZ);
+        wantPitch = 0.02;
+        wantBank = sign * 0.4;
         break;
       }
 

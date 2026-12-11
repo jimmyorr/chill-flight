@@ -4588,6 +4588,7 @@ export const ModelAssembler = {
       case 'duck':
       case 'duck_hen':
       case 'plover':
+      case 'sparrow':
         return getBirdPropParts(
           id === 'duck' && (opts.bodyId || 0) % 2 === 1 ? 'duck_hen' : id,
           rotY
