@@ -61,6 +61,10 @@
       <string>UIInterfaceOrientationLandscapeLeft</string>
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <!-- The share sheet's "Save Image" for Logbook photos and postcards
+         (logbook-screen.js): iOS ends the app if this is missing -->
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Save your Chill Flight photos and postcards to your photo library.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>UIViewControllerBasedStatusBarAppearance</key>
