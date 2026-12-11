@@ -52,6 +52,7 @@ import {
 } from '../road-vehicles.js';
 import {basaltGate, canyonBridge, seaArch} from '../arches-logic.js';
 import {archGeometry} from '../arches.js';
+import {buildBalloonPreview} from '../balloons.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
 import {buildXmasGeos, xmasGlowMat} from '../xmas-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from '../farm-models.js';
@@ -1377,6 +1378,11 @@ function viewModel(type, e, colorSeed = 0) {
           previewGroup.add(asset);
         });
         break;
+      case 'balloons': {
+        // The balloon pop game's balloons (balloons.js)
+        previewGroup.add(buildBalloonPreview());
+        break;
+      }
       case 'dolphin': {
         // Drawn at the game's scale (dolphins.js)
         const {group} = createDolphinModel();
