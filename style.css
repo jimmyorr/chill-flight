@@ -4799,6 +4799,11 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
 }
 
 .game-board-note {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.game-board-row.it .game-board-note {
   color: #ff8787;
   font-size: 10px;
 }

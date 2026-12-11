@@ -2575,15 +2575,28 @@ function boardStandings() {
   }
   if (tag.it) {
     const pursuit = tag.mode === 'pursuit';
+    const follow = tag.mode === 'follow';
     const points = currentPoints();
     for (const [id, n] of Object.entries(points)) {
       const w = who(id);
       if (!w) continue;
-      const note = tag.it === id ? (pursuit ? t('wanted') : t('it')) : '';
-      rows.push({id, ...w, value: String(n), note, n});
+      const note =
+        tag.it !== id
+          ? ''
+          : follow
+            ? t('leading')
+            : pursuit
+              ? t('wanted')
+              : t('it');
+      rows.push({id, ...w, value: String(n), note, n, it: !follow});
     }
     rows.sort((a, b) => b.n - a.n);
-    return {title: pursuit ? t('Pursuit') : t('Tag'), rows};
+    const title = follow
+      ? t('Follow the leader')
+      : pursuit
+        ? t('Pursuit')
+        : t('Tag');
+    return {title, rows};
   }
   return null;
 }
@@ -2609,7 +2622,7 @@ function renderBoard(now) {
     const el = document.createElement('div');
     el.className = 'game-board-row';
     el.classList.toggle('mine', r.id === room.id);
-    el.classList.toggle('it', !!r.note);
+    el.classList.toggle('it', !!r.note && !!r.it);
     const place = document.createElement('span');
     place.className = 'game-board-place';
     place.textContent = String(i + 1);
