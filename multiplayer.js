@@ -2555,6 +2555,13 @@ function boardStandings() {
     }
     return {title: t('Race'), rows};
   }
+  if (balloonList) {
+    for (const r of balloonStandings(balloonPoints())) {
+      const w = who(r.id);
+      if (w) rows.push({id: r.id, ...w, value: String(r.points), note: ''});
+    }
+    return {title: t('Balloons'), rows};
+  }
   if (fight.active) {
     const ids = [room.id, ...peers.keys()];
     for (const id of ids) {
