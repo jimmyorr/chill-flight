@@ -1281,4 +1281,20 @@ export default {
   'Stop balloons': '風船割りを終了',
   Balloons: '風船割り',
   'Pop the most, gold ones count triple': 'たくさん割ろう、金の風船は3倍',
+  'Get ready to lead': '先導の準備',
+  "You're leading": 'あなたが先導中',
+  'Form up behind {name}': '{name}の後ろに並ぼう',
+  'Follow {name}': '{name}について行こう',
+  'Your turn to lead': 'あなたが先導する番',
+  '{name} is leading': '{name}が先導中',
+  'Follow the leader is over · {who} share the win':
+    'リーダーについて行こう終了 · {who}が同点優勝',
+  'Follow the leader is over · {who} won with {points}':
+    'リーダーについて行こう終了 · {who}が{points}で優勝',
+  'Follow the leader is over': 'リーダーについて行こう終了',
+  leading: '先導中',
+  'Stop follow the leader': 'リーダーについて行こうをやめる',
+  'Follow the leader': 'リーダーについて行こう',
+  'Take turns leading, fly through their smoke rings':
+    '交代で先導、煙の輪をくぐろう',
 };

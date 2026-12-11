@@ -1312,4 +1312,20 @@ export default {
   Balloons: 'Balon',
   'Pop the most, gold ones count triple':
     'Letuskan terbanyak, balon emas bernilai tiga kali',
+  'Get ready to lead': 'Bersiap memimpin',
+  "You're leading": 'Kamu memimpin',
+  'Form up behind {name}': 'Berbaris di belakang {name}',
+  'Follow {name}': 'Ikuti {name}',
+  'Your turn to lead': 'Giliranmu memimpin',
+  '{name} is leading': '{name} memimpin',
+  'Follow the leader is over · {who} share the win':
+    'Ikuti pemimpin selesai · {who} berbagi kemenangan',
+  'Follow the leader is over · {who} won with {points}':
+    'Ikuti pemimpin selesai · {who} menang dengan {points}',
+  'Follow the leader is over': 'Ikuti pemimpin selesai',
+  leading: 'memimpin',
+  'Stop follow the leader': 'Hentikan ikuti pemimpin',
+  'Follow the leader': 'Ikuti pemimpin',
+  'Take turns leading, fly through their smoke rings':
+    'Bergiliran memimpin, terbang melewati cincin asapnya',
 };

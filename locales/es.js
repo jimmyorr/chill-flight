@@ -1304,4 +1304,20 @@ export default {
   Balloons: 'Globos',
   'Pop the most, gold ones count triple':
     'Revienta más que nadie, los dorados valen triple',
+  'Get ready to lead': 'Prepárate para guiar',
+  "You're leading": 'Vas en cabeza',
+  'Form up behind {name}': 'Forma detrás de {name}',
+  'Follow {name}': 'Sigue a {name}',
+  'Your turn to lead': 'Te toca guiar',
+  '{name} is leading': '{name} va en cabeza',
+  'Follow the leader is over · {who} share the win':
+    'Fin de sigue al líder · {who} comparten la victoria',
+  'Follow the leader is over · {who} won with {points}':
+    'Fin de sigue al líder · gana {who} con {points}',
+  'Follow the leader is over': 'Fin de sigue al líder',
+  leading: 'en cabeza',
+  'Stop follow the leader': 'Parar sigue al líder',
+  'Follow the leader': 'Sigue al líder',
+  'Take turns leading, fly through their smoke rings':
+    'Guiad por turnos, pasa por sus anillos de humo',
 };

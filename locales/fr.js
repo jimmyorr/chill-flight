@@ -1304,4 +1304,20 @@ export default {
   Balloons: 'Ballons',
   'Pop the most, gold ones count triple':
     'Éclatez-en le plus, les dorés comptent triple',
+  'Get ready to lead': 'Prépare-toi à mener',
+  "You're leading": 'Tu mènes',
+  'Form up behind {name}': 'En formation derrière {name}',
+  'Follow {name}': 'Suis {name}',
+  'Your turn to lead': 'À toi de mener',
+  '{name} is leading': '{name} mène',
+  'Follow the leader is over · {who} share the win':
+    'Fin de suivez le chef · {who} partagent la victoire',
+  'Follow the leader is over · {who} won with {points}':
+    'Fin de suivez le chef · {who} gagne avec {points}',
+  'Follow the leader is over': 'Fin de suivez le chef',
+  leading: 'mène',
+  'Stop follow the leader': 'Arrêter suivez le chef',
+  'Follow the leader': 'Suivez le chef',
+  'Take turns leading, fly through their smoke rings':
+    'Menez chacun votre tour, passez dans ses anneaux de fumée',
 };

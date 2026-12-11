@@ -1304,4 +1304,20 @@ export default {
   Balloons: 'Balonlar',
   'Pop the most, gold ones count triple':
     'En çok patlatan kazanır, altınlar üç kat',
+  'Get ready to lead': 'Liderliğe hazırlan',
+  "You're leading": 'Önde sen varsın',
+  'Form up behind {name}': '{name} arkasında diziliş al',
+  'Follow {name}': '{name} takip et',
+  'Your turn to lead': 'Liderlik sırası sende',
+  '{name} is leading': '{name} önde',
+  'Follow the leader is over · {who} share the win':
+    'Lideri takip et bitti · {who} galibiyeti paylaşıyor',
+  'Follow the leader is over · {who} won with {points}':
+    'Lideri takip et bitti · {who} {points} ile kazandı',
+  'Follow the leader is over': 'Lideri takip et bitti',
+  leading: 'önde',
+  'Stop follow the leader': 'Lideri takip et oyununu bitir',
+  'Follow the leader': 'Lideri takip et',
+  'Take turns leading, fly through their smoke rings':
+    'Sırayla öne geçin, duman halkalarından geç',
 };

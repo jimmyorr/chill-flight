@@ -3233,6 +3233,11 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   transform: scale(0.98);
 }
 
+/* An odd one out at the end of the grid spans both columns */
+.fly-game:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 /* Alone in a room: the games wait for a friend or bots */
 .fly-game:disabled {
   opacity: 0.5;

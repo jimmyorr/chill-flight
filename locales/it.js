@@ -1304,4 +1304,20 @@ export default {
   Balloons: 'Palloncini',
   'Pop the most, gold ones count triple':
     "Scoppiane di più, quelli d'oro valgono il triplo",
+  'Get ready to lead': 'Preparati a guidare',
+  "You're leading": 'Stai guidando',
+  'Form up behind {name}': 'In formazione dietro {name}',
+  'Follow {name}': 'Segui {name}',
+  'Your turn to lead': 'Tocca a te guidare',
+  '{name} is leading': '{name} sta guidando',
+  'Follow the leader is over · {who} share the win':
+    'Segui il capo finito · {who} condividono la vittoria',
+  'Follow the leader is over · {who} won with {points}':
+    'Segui il capo finito · vittoria: {who} ({points})',
+  'Follow the leader is over': 'Segui il capo finito',
+  leading: 'guida',
+  'Stop follow the leader': 'Ferma segui il capo',
+  'Follow the leader': 'Segui il capo',
+  'Take turns leading, fly through their smoke rings':
+    'Guidate a turno, passa negli anelli di fumo',
 };

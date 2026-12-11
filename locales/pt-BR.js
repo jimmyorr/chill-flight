@@ -1303,4 +1303,20 @@ export default {
   Balloons: 'Balões',
   'Pop the most, gold ones count triple':
     'Estoure mais, os dourados valem o triplo',
+  'Get ready to lead': 'Prepare-se para liderar',
+  "You're leading": 'Você está liderando',
+  'Form up behind {name}': 'Entre em formação atrás de {name}',
+  'Follow {name}': 'Siga {name}',
+  'Your turn to lead': 'Sua vez de liderar',
+  '{name} is leading': '{name} está liderando',
+  'Follow the leader is over · {who} share the win':
+    'Fim do siga o líder · {who} dividem a vitória',
+  'Follow the leader is over · {who} won with {points}':
+    'Fim do siga o líder · {who} venceu com {points}',
+  'Follow the leader is over': 'Fim do siga o líder',
+  leading: 'liderando',
+  'Stop follow the leader': 'Parar siga o líder',
+  'Follow the leader': 'Siga o líder',
+  'Take turns leading, fly through their smoke rings':
+    'Revezem na liderança, passe pelos anéis de fumaça',
 };

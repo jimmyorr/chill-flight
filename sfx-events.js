@@ -32,7 +32,7 @@ export const SFX_EVENTS = [
   {key: 'chime', label: 'Job and waypoint chime'},
   {key: 'thunder', label: 'Thunder'},
   {key: 'smash', label: 'Knocking trees and houses over'},
-  {key: 'race', label: 'Race countdown'},
+  {key: 'race', label: 'Race countdown and rings'},
   {key: 'balloon', label: 'Balloon pops'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
@@ -416,6 +416,24 @@ export function playBalloonPop(chain = 0, gold = false, force = false) {
       });
     }
   }
+}
+
+// Follow the leader (multiplayer.js): a ring flown through. A small bell
+// that climbs a step with each ring in a row (up to an octave), softer for
+// a ring only clipped at its edge
+const FOLLOW_STEPS = [0, 2, 4, 7, 9, 12];
+export function playFollowChime(combo = 1, points = 3, force = false) {
+  if ((!force && !isSfxEventEnabled('race')) || !ready(force)) return;
+  const step = FOLLOW_STEPS[Math.min(FOLLOW_STEPS.length - 1, combo - 1)];
+  const freq = 783.99 * 2 ** (step / 12);
+  const gain = points >= 3 ? 0.11 : points === 2 ? 0.08 : 0.05;
+  tone(ctx.currentTime, {freq, gain, attack: 0.005, decay: 0.45});
+  tone(ctx.currentTime, {
+    freq: freq * 2,
+    gain: gain * 0.25,
+    attack: 0.005,
+    decay: 0.25,
+  });
 }
 
 // Short two-tone police interceptor "whoop-whoop" yelp (#186) on pursuit start,

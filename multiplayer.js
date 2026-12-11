@@ -69,7 +69,12 @@ import {PLANE_BUILDERS, buildPlaneModel} from './plane-models.js';
 import {Achievements} from './achievements.js';
 import {isSmokeOn, setSmokeTint, smokeColor, trailSmoke} from './particles.js';
 import {isPlaneWrecked, triggerPeerCrash} from './crash.js';
-import {playChime, playPoliceYelp, playRaceBeep} from './sfx-events.js';
+import {
+  playChime,
+  playFollowChime,
+  playPoliceYelp,
+  playRaceBeep,
+} from './sfx-events.js';
 import {notificationHaptic} from './haptics.js';
 import {forEachTrafficPlane} from './traffic.js';
 import {forwardOf} from './traffic-logic.js';
@@ -168,6 +173,22 @@ import {
   wantedBotSeats,
 } from './multiplayer-logic.js';
 import {
+  FOLLOW,
+  Ribbon,
+  botRing,
+  botWobble,
+  followPace,
+  followScale,
+  leadLine,
+  nextLeader,
+  reachedPoint,
+  ringGate,
+  ringPoints,
+  ringSpacing,
+  withLed,
+} from './follow-leader-logic.js';
+import {drawRings, hideRings} from './follow-leader.js';
+import {
   FIGHT,
   NO_FIGHT,
   fightPlane,
@@ -264,6 +285,7 @@ const gamePursuitBtn = document.getElementById('fly-game-pursuit');
 const gameRaceBtn = document.getElementById('fly-game-race');
 const gameFightBtn = document.getElementById('fly-game-fight');
 const gameBalloonsBtn = document.getElementById('fly-game-balloons');
+const gameFollowBtn = document.getElementById('fly-game-follow');
 const raceCount = document.getElementById('race-count');
 const tagChip = document.getElementById('tag-chip');
 const tagGlow = document.getElementById('tag-glow');
@@ -366,6 +388,16 @@ let raceOverSince = null;
 // In someone's slipstream until then (performance.now())
 let slipUntil = 0;
 let countShown = '';
+// Follow the leader (a mode of tag, follow-leader-logic.js): the leader's
+// trail of rings as this device sees it, where each player and bot was
+// last frame (to see them fly through a ring), and this player's run of
+// rings in a row (for the chime) and when they last scored (for the glow)
+const ribbon = new Ribbon();
+const followPrev = new Map();
+let followCombo = 0;
+let followComboAt = -Infinity;
+let followGlowRate = 0;
+let followGlowUntil = 0;
 // Fight Flight combat session ({active, mode, plane, n, by}, fight-logic.js)
 let fight = NO_FIGHT;
 let fightCenter = null;
@@ -695,6 +727,10 @@ function isPursuitMode() {
   return !!tag.it && tag.mode === 'pursuit';
 }
 
+function isFollowMode() {
+  return !!tag.it && tag.mode === 'follow';
+}
+
 function copCountNow() {
   if (!room || !tag.it) return 1;
   let count = tag.it !== room.id ? 1 : 0;
@@ -752,6 +788,7 @@ function speedBoost() {
         copCount: copCountNow(),
       });
     }
+    if (tag.mode === 'follow') return tag.it === room.id ? 1 : FOLLOW.SPEED;
     return tag.it === room.id ? TAG_SPEED_BOOST : 1;
   }
   if (!race.course || !race.grid.includes(room.id)) return 1;
@@ -795,7 +832,8 @@ function refreshTag() {
   appliedPlane = undefined;
   applyBoost();
   setPoliceMode(pursuit && !amIt);
-  state.mpForceSmoke = inTag && (pursuit ? amIt : !amIt);
+  const follow = inTag && tag.mode === 'follow';
+  state.mpForceSmoke = inTag && (pursuit || follow ? amIt : !amIt);
   hooks.syncSmokeUI?.();
 
   const locked = gamePlane();
@@ -855,15 +893,26 @@ function renderTagChip() {
     return;
   }
   const left = timeLeft();
-  const who = pursuit
-    ? amIt
-      ? myOffRoad
-        ? t('Off the highway')
-        : t('On the run')
-      : t('Chasing {name}', {name: nameOf(tag.it)})
-    : amIt
-      ? t("You're it")
-      : t('{name} is it', {name: nameOf(tag.it)});
+  const forming =
+    tag.mode === 'follow' && performance.now() - tagSince < FOLLOW.GATHER_MS;
+  const who =
+    tag.mode === 'follow'
+      ? amIt
+        ? forming
+          ? t('Get ready to lead')
+          : t("You're leading")
+        : forming
+          ? t('Form up behind {name}', {name: nameOf(tag.it)})
+          : t('Follow {name}', {name: nameOf(tag.it)})
+      : pursuit
+        ? amIt
+          ? myOffRoad
+            ? t('Off the highway')
+            : t('On the run')
+          : t('Chasing {name}', {name: nameOf(tag.it)})
+        : amIt
+          ? t("You're it")
+          : t('{name} is it', {name: nameOf(tag.it)});
   const text =
     left > 0
       ? `${who} · ${pointsText(Math.floor(myPoints))} · ${formatTagTime(left)}`
@@ -920,6 +969,7 @@ function adjustOwnedPoints(id, delta) {
 function setTag(next) {
   const was = tag.it;
   const wasPursuit = tag.mode === 'pursuit';
+  const wasFollow = tag.mode === 'follow';
   if (next.it !== was) tagBefore = was;
   const starting = !was && !!next.it;
   // Started by the dash to the crate this player was in: everyone's
@@ -927,6 +977,12 @@ function setTag(next) {
   const fromDash = starting && !!next.dash && !!race.course?.dash;
   tag = next;
   myOffRoad = false;
+  // A new leader (or none): their trail starts afresh
+  if (tag.it !== was || tag.mode !== 'follow') {
+    ribbon.reset(tag.mode === 'follow' ? tag.it : null);
+    followPrev.clear();
+    followCombo = 0;
+  }
   tagSince = performance.now();
   if (tag.it) tagEndsAt = tagSince + tag.left;
   if (starting) {
@@ -980,6 +1036,11 @@ function setTag(next) {
     const mineIt = [...myBots.values()].find((m) => m.peer.id === tag.it);
     gatherToId = tag.it !== room?.id && !mineIt ? tag.it : null;
     gatherBotsPending = myBots.size > 0;
+  } else if (tag.it && tag.mode === 'follow' && tag.it !== was) {
+    // Each turn, everyone lines up behind the new leader
+    const mineIt = [...myBots.values()].find((m) => m.peer.id === tag.it);
+    gatherToId = tag.it !== room?.id && !mineIt ? tag.it : null;
+    gatherBotsPending = myBots.size > 0;
   } else if (!was && tag.it && tag.it !== room?.id && tag.by === tag.it) {
     gatherToId = tag.it;
     gatherBotsPending = false;
@@ -989,7 +1050,40 @@ function setTag(next) {
   } else {
     gatherBotsPending = starting && tag.by === tag.it;
   }
-  if (tag.it !== was) {
+  const followMsg = tag.it ? tag.mode === 'follow' : wasFollow;
+  if (tag.it !== was && followMsg) {
+    if (tag.it) {
+      playRaceBeep(true);
+      toast(
+        tag.it === room?.id
+          ? t('Your turn to lead')
+          : t('{name} is leading', {name: nameOf(tag.it)})
+      );
+    } else {
+      const win = room
+        ? tagWinner(tag.points, [room.id, ...peers.keys()])
+        : null;
+      if (win?.ids.length > 1) {
+        const names = win.ids.map((id) =>
+          id === room.id ? t('You') : nameOf(id)
+        );
+        toast(
+          t('Follow the leader is over · {who} share the win', {
+            who: joinList(names),
+          })
+        );
+      } else if (win) {
+        toast(
+          t('Follow the leader is over · {who} won with {points}', {
+            who: win.id === room.id ? t('You') : nameOf(win.id),
+            points: pointsText(win.points),
+          })
+        );
+      } else {
+        toast(t('Follow the leader is over'));
+      }
+    }
+  } else if (tag.it !== was) {
     const pursuitMsg = tag.it ? tag.mode === 'pursuit' : wasPursuit;
     if (tag.it && pursuitMsg) playPoliceYelp();
     if (!tag.it) {
@@ -1090,7 +1184,7 @@ function sendTag(
 ) {
   if (!room) return;
   const starting = !tag.it && !!it;
-  const gameMode = mode || (tag.mode === 'pursuit' ? 'pursuit' : 'tag');
+  const gameMode = mode || (tag.mode === 'tag' ? 'tag' : tag.mode);
   const plane = it
     ? starting
       ? tagPlane(startPlane || activePlaneType)
@@ -1105,7 +1199,16 @@ function sendTag(
     bustedBy: it ? bustedBy : '',
     road: it && gameMode === 'pursuit' ? (starting ? road : tag.road) : null,
     dash: starting && gameMode === 'pursuit' ? dash : 0,
-    left: starting ? TAG_ROUND_MS : it ? Math.round(timeLeft()) : 0,
+    // Follow the leader: each new leader gets a whole turn
+    led: gameMode === 'follow' ? withLed(starting ? [] : tag.led, it) : [],
+    left:
+      gameMode === 'follow' && it && it !== tag.it
+        ? FOLLOW.TURN_MS
+        : starting
+          ? TAG_ROUND_MS
+          : it
+            ? Math.round(timeLeft())
+            : 0,
     points: starting ? {} : currentPoints(),
   };
   setTag(next);
@@ -1235,6 +1338,19 @@ function tagAfterLeaving(id) {
       left: 0,
       points,
     });
+  } else if (tag.it === id && tag.mode === 'follow') {
+    // Follow the leader: on to whoever's next to lead, or it's over
+    const next = nextLeader(followSeats(), tag.led);
+    setTag({
+      ...tag,
+      it: next,
+      plane: next ? tag.plane : null,
+      n: tag.n + 1,
+      by: '~',
+      led: withLed(tag.led, next),
+      left: next ? FOLLOW.TURN_MS : 0,
+      points,
+    });
   } else if (tag.it === id) {
     setTag({
       mode: tag.mode,
@@ -1323,6 +1439,9 @@ function scoreTag(rawNow) {
           peer.points = (peer.points || 0) + rate * dt;
         }
       }
+    } else if (tag.mode === 'follow') {
+      // Scored ring by ring (stepFollow); the glow shows the last ones
+      scoringRate = rawNow < followGlowUntil ? followGlowRate : 0;
     } else if (itPos) {
       if (tag.it !== room.id && !state.isPaused && !state.isCrashed) {
         scoringRate = tagPointsRate(
@@ -1340,7 +1459,12 @@ function scoreTag(rawNow) {
   } else {
     const late = rawNow - tagEndsAt;
     const mine = tag.it === room.id || ownerOf(tag.it) === room.id;
-    if (late > (mine ? TAG_END_MS : TAG_END_LATE_MS)) sendTag(null);
+    if (late > (mine ? TAG_END_MS : TAG_END_LATE_MS)) {
+      // Follow the leader: the next leader's turn, until everyone's led
+      sendTag(
+        tag.mode === 'follow' ? nextLeader(followSeats(), tag.led) : null
+      );
+    }
   }
   showGlow();
   renderTagChip();
@@ -1375,6 +1499,108 @@ function showGlow() {
   }
   if (tagGlow.dataset.level !== level) tagGlow.dataset.level = level;
   if (tagGlow.dataset.mode !== mode) tagGlow.dataset.mode = mode;
+}
+
+// --- FOLLOW THE LEADER ---
+
+// Everyone who can take a turn leading: this player and everyone here
+function followSeats() {
+  if (!room) return [];
+  const seats = [room.id];
+  for (const peer of peers.values()) if (peer.name) seats.push(peer.id);
+  return seats;
+}
+
+// The smoke colour of whoever leads (THREE.Color)
+const _leadColor = new THREE.Color();
+function leaderColor(id) {
+  if (id === room?.id) {
+    return smokeColor(ChillFlightLogic.PLANE_COLORS[myLivery()], _leadColor);
+  }
+  return peers.get(id)?.smokeColor || _leadColor.set(0xffffff);
+}
+
+// A frame of follow the leader: the leader's rings laid (after the turn's
+// gather) and drawn; this player and their bots scored for each ring they
+// fly through; and, when the leader is this player or one of their bots,
+// the leader's style points for each ring a follower gets through first
+function stepFollow(rawNow) {
+  if (!room || !isFollowMode()) {
+    if (ribbon.leader !== null) ribbon.reset(null);
+    hideRings();
+    return;
+  }
+  const plane = tag.plane || activePlaneType;
+  const topKts = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const driving = plane === 'buggy';
+  const scale = followScale(topKts);
+  const spots = playerSpots(rawNow);
+  const lead = spots.find((p) => p.id === tag.it);
+  const sinceTurn = rawNow - tagSince;
+  if (
+    lead &&
+    !lead.paused &&
+    sinceTurn >= FOLLOW.GATHER_MS &&
+    rawNow < tagEndsAt
+  ) {
+    const ground = driving
+      ? surfaceAt(lead.x, lead.z, lead.y + 1)
+      : Math.max(getElevation(lead.x, lead.z), WATER_LEVEL);
+    ribbon.lay(rawNow, lead, lead.y - ground, ringSpacing(topKts), driving);
+  }
+  ribbon.prune(rawNow);
+  const leaderMine = tag.it === room.id || ownerOf(tag.it) === room.id;
+  const leaderBot = [...myBots.values()].find((m) => m.peer.id === tag.it);
+  for (const p of spots) {
+    const prev = followPrev.get(p.id);
+    followPrev.set(p.id, {x: p.x, y: p.y, z: p.z});
+    if (p.id === tag.it || p.paused || !prev) continue;
+    if (Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) > FOLLOW.JUMP) {
+      continue;
+    }
+    const isMe = p.id === room.id;
+    const botEntry = isMe
+      ? null
+      : [...myBots.values()].find((m) => m.peer.id === p.id);
+    if (!isMe && !botEntry && !leaderMine) continue;
+    for (const ring of ribbon.rings) {
+      if (ring.hits.has(p.id)) continue;
+      const pts = ringPoints(ring, prev, p, scale, driving);
+      if (!pts) continue;
+      const first = ring.hits.size === 0;
+      ring.hits.add(p.id);
+      if (isMe) {
+        myPoints += pts;
+        followCombo =
+          rawNow - followComboAt < FOLLOW.COMBO_MS ? followCombo + 1 : 1;
+        followComboAt = rawNow;
+        followGlowRate = pts;
+        followGlowUntil = rawNow + 700;
+        playFollowChime(followCombo, pts);
+      } else if (botEntry) {
+        botEntry.peer.points = (botEntry.peer.points || 0) + pts;
+      }
+      // The leader's style, paid once a follower makes it through
+      if (first && leaderMine && ring.style > 0) {
+        const bonus = ring.style * FOLLOW.STYLE_POINTS;
+        if (tag.it === room.id) {
+          myPoints += bonus;
+          followGlowRate = 1;
+          followGlowUntil = rawNow + 500;
+        } else if (leaderBot) {
+          leaderBot.peer.points = (leaderBot.peer.points || 0) + bonus;
+        }
+      }
+    }
+  }
+  drawRings(
+    ribbon.rings,
+    rawNow,
+    leaderColor(tag.it),
+    (driving ? FOLLOW.BUGGY_RING : FOLLOW.RING) * (driving ? 1 : scale),
+    driving ? FOLLOW.BUGGY_UP : 0,
+    room.id
+  );
 }
 
 // --- RACE ---
@@ -2691,11 +2917,16 @@ function stepMyBots(delta, rawNow) {
             runnerDist,
             copCount: copCountNow(),
           });
+      } else if (tag.mode === 'follow') {
+        if (!isIt) topSpeed = baseTop * FOLLOW.SPEED;
       } else if (isIt) {
         topSpeed = baseTop * TAG_SPEED_BOOST;
       }
     }
     let raceCtx = null;
+    if (tag.it && tag.mode === 'follow') {
+      raceCtx = followCtx(bot, peer, isIt, itSpot, plane, baseTop, rawNow);
+    }
     if (racing) {
       const progress = {
         gates: peer.raceGates || 0,
@@ -2809,6 +3040,7 @@ function stepMyBots(delta, rawNow) {
       topSpeed,
       accel: PLANE_HANDLING[plane]?.accelKts,
       tag: raceCtx || fightCtx ? null : tagCtx,
+      // (follow the leader flies its bots as racers: raceCtx)
       race: raceCtx,
       fight: raceCtx ? null : fightCtx,
       driving,
@@ -2838,6 +3070,63 @@ function stepMyBots(delta, rawNow) {
       }
     }
   }
+}
+
+// A bot in follow the leader, as a racer (bot-logic.js stepRacer): as the
+// leader, along a weaving low line of its own (follow-leader-logic.js
+// leadLine) once the turn's gather is over; as a follower, through the
+// oldest ring still ahead of it, or after the leader when there's none
+function followCtx(bot, peer, isIt, itSpot, plane, baseTop, rawNow) {
+  let gate = null;
+  let speed = 1;
+  if (isIt) {
+    speed = FOLLOW.BOT_LEAD;
+    if (rawNow - tagSince >= FOLLOW.GATHER_MS) {
+      const build = () => {
+        bot.followLine = leadLine(
+          {x: bot.x, z: bot.z, heading: bot.heading},
+          baseTop,
+          Math.floor(Math.random() * 2 ** 31),
+          getElevation,
+          WATER_LEVEL
+        );
+        bot.followAt = 0;
+        bot.followKey = tag.n;
+      };
+      if (bot.followKey !== tag.n || !bot.followLine) build();
+      while (
+        bot.followAt < bot.followLine.length &&
+        reachedPoint(bot, bot.followLine[bot.followAt])
+      ) {
+        bot.followAt++;
+      }
+      if (bot.followAt >= bot.followLine.length) build();
+      gate = bot.followLine[bot.followAt];
+    }
+  } else {
+    const ring = botRing(ribbon.rings, bot, peer.id, bot.speed * FOLLOW.LOOK_S);
+    if (ring) {
+      gate = ringGate(ring, botWobble(rawNow / 1000, bot.slot + 1));
+    } else if (itSpot) {
+      gate = {
+        x: itSpot.x,
+        y: itSpot.y,
+        z: itSpot.z,
+        heading: Math.atan2(-itSpot.vx, -itSpot.vz),
+      };
+    }
+    // Keeping a little way behind the leader, rather than overtaking
+    if (itSpot) {
+      const gap = Math.hypot(
+        bot.x - itSpot.x,
+        bot.y - itSpot.y,
+        bot.z - itSpot.z
+      );
+      const leadSpeed = Math.hypot(itSpot.vx, itSpot.vy, itSpot.vz);
+      speed = followPace(gap, leadSpeed, baseTop * FOLLOW.SPEED);
+    }
+  }
+  return {hold: false, holdSpeed: holdKts(plane), gate, road: null, speed};
 }
 
 // Everything flying or driving about, for bots to keep clear of (and not
@@ -2943,7 +3232,8 @@ function backOnCourse(bot, peer) {
 function gatherBots() {
   if (!room || !tag.it) return true;
   if (!myBots.size) return true;
-  const pursuit = tag.mode === 'pursuit';
+  // Pursuit's police and follow the leader's followers line up behind
+  const pursuit = tag.mode !== 'tag';
   let it;
   const mineIt = [...myBots.values()].find((m) => m.peer.id === tag.it);
   if (tag.it === room.id) {
@@ -3003,8 +3293,7 @@ function packMyBots(now) {
   for (const [k, {bot, peer}] of myBots) {
     let flags = 0;
     const forceSmoke =
-      tag.it &&
-      (tag.mode === 'pursuit' ? tag.it === peer.id : tag.it !== peer.id);
+      tag.it && (tag.mode === 'tag' ? tag.it !== peer.id : tag.it === peer.id);
     if (forceSmoke) flags |= FLAGS.smoke;
     if (bot.plane === 'buggy') {
       flags |= FLAGS.ground;
@@ -3036,7 +3325,7 @@ function packMyBots(now) {
 
 // One of this player's bots tags or busts anyone in reach
 function botTags(rawNow) {
-  if (!tag.it || state.isPaused) return;
+  if (!tag.it || state.isPaused || tag.mode === 'follow') return;
   const pursuit = tag.mode === 'pursuit';
   const graceMs = pursuit ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
   if (rawNow - tagSince <= graceMs || rawNow >= tagEndsAt) return;
@@ -3630,7 +3919,7 @@ function gatherForTag() {
     .filter((id) => id !== gatherToId)
     .sort();
   const slot = Math.max(0, nonIt.indexOf(room.id));
-  if (flyTo(peer, slot, tag.mode === 'pursuit')) gatherToId = null;
+  if (flyTo(peer, slot, tag.mode !== 'tag')) gatherToId = null;
 }
 
 // --- MARKERS ---
@@ -3677,7 +3966,12 @@ function placeMarker(peer, dist) {
   if (tag.it === peer.id) {
     const it = document.createElement('span');
     it.className = 'friend-it';
-    it.textContent = tag.mode === 'pursuit' ? t('wanted') : t('it');
+    it.textContent =
+      tag.mode === 'pursuit'
+        ? t('wanted')
+        : tag.mode === 'follow'
+          ? t('leading')
+          : t('it');
     peer.markerText.append(it);
   }
   if (isPaused) {
@@ -3774,6 +4068,22 @@ export function raceNow() {
     goAt: raceGoAt,
     gates: myRace.gates,
     finish: myRace.finish,
+  };
+}
+
+/**
+ * Follow the leader as this device sees it (for tests): {it, led, left,
+ * rings, points} with points everyone's so far; null with no game on.
+ */
+export function followNow() {
+  if (!room || !isFollowMode()) return null;
+  return {
+    it: tag.it,
+    me: room.id,
+    led: tag.led,
+    left: timeLeft(),
+    rings: ribbon.rings.length,
+    points: currentPoints(),
   };
 }
 
@@ -4072,7 +4382,7 @@ export function updateMultiplayer(delta) {
           sendTag(room.id, {mode: 'pursuit', bustedBy: room.id});
         }
       }
-    } else if (tag.it === room.id) {
+    } else if (tag.mode === 'tag' && tag.it === room.id) {
       const others = [];
       for (const peer of peers.values()) {
         if (peer.group?.visible)
@@ -4087,6 +4397,7 @@ export function updateMultiplayer(delta) {
     }
   }
   botTags(rawNow);
+  stepFollow(rawNow);
   scoreTag(rawNow);
   if (lineUpPending && !state.isIntroTransitionActive) lineUp();
   if (roadLineUpPending && !state.isIntroTransitionActive) pursuitLineUp();
@@ -4198,6 +4509,7 @@ function renderPanel() {
     gameRaceBtn,
     gameFightBtn,
     gameBalloonsBtn,
+    gameFollowBtn,
   ]) {
     if (btn) btn.disabled = offline || !canPlay;
   }
@@ -4206,13 +4518,15 @@ function renderPanel() {
     tagBtn.textContent =
       tag.mode === 'pursuit' && tag.it
         ? t('Stop pursuit')
-        : tag.it
-          ? t('Stop tag')
-          : fight.active
-            ? t('Stop fight')
-            : balloonList
-              ? t('Stop balloons')
-              : t('Stop race');
+        : tag.mode === 'follow' && tag.it
+          ? t('Stop follow the leader')
+          : tag.it
+            ? t('Stop tag')
+            : fight.active
+              ? t('Stop fight')
+              : balloonList
+                ? t('Stop balloons')
+                : t('Stop race');
   }
   if (localBotsRow) localBotsRow.hidden = !room.local;
   // In a game, live points or race places; after one, how it ended
@@ -4281,7 +4595,12 @@ function renderPanel() {
   const noteOf = (id, p) =>
     [
       !p && t('you'),
-      tag.it === id && (tag.mode === 'pursuit' ? t('wanted') : t('it')),
+      tag.it === id &&
+        (tag.mode === 'pursuit'
+          ? t('wanted')
+          : tag.mode === 'follow'
+            ? t('leading')
+            : t('it')),
       p?.track?.latest?.flags & FLAGS.paused && t('paused'),
     ]
       .filter(Boolean)
@@ -4526,6 +4845,12 @@ if (RELAY && tabBtn && panel) {
   gameBalloonsBtn?.addEventListener('click', () => {
     if (!room) return;
     startBalloons();
+    closePanel();
+  });
+  gameFollowBtn?.addEventListener('click', () => {
+    if (!room) return;
+    // Whoever starts the game leads first
+    sendTag(room.id, {mode: 'follow'});
     closePanel();
   });
   inputManager.onWave = wave;

@@ -12,6 +12,7 @@
 // bunched-up updates; past the last update it carries on for a moment, then
 // waits.
 import * as THREE from 'three';
+import {readLed} from './follow-leader-logic.js';
 
 // As the relay's (relay/src/rules.js; the test checks they match)
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -528,6 +529,8 @@ export function waggleRoll(ms) {
 //   {t: 'tag', it, plane, n, by, left, points}
 //   it: who's it (null: game over); plane: locked plane; left: ms of the
 //   round to go; points: {id: points} so far (at the end, the final score)
+// mode: 'tag', 'pursuit' (reverse tag) or 'follow' (follow the leader,
+// follow-leader-logic.js: `it` leads, and led lists who's had a turn)
 
 // 117 m (1 unit is 1 m)
 export const TAG_RADIUS = 117;
@@ -572,6 +575,7 @@ export const NO_TAG = Object.freeze({
   bustedBy: '',
   road: null,
   dash: 0,
+  led: Object.freeze([]),
   left: 0,
   points: Object.freeze({}),
 });
@@ -603,7 +607,8 @@ function readPoints(map) {
 export function readTag(msg) {
   if (!msg || !Number.isInteger(msg.n) || msg.n < 0) return null;
   if (msg.it !== null && typeof msg.it !== 'string') return null;
-  const mode = msg.mode === 'pursuit' ? 'pursuit' : 'tag';
+  const mode =
+    msg.mode === 'pursuit' || msg.mode === 'follow' ? msg.mode : 'tag';
   const plane =
     msg.it && typeof msg.plane === 'string' && msg.plane
       ? tagPlane(msg.plane)
@@ -626,6 +631,8 @@ export function readTag(msg) {
     // nobody did (the closest goes on the run)
     dash:
       mode === 'pursuit' && (msg.dash === 1 || msg.dash === 2) ? msg.dash : 0,
+    // Follow the leader: who's had their turn leading (follow-leader-logic.js)
+    led: mode === 'follow' ? readLed(msg.led) : [],
     left,
     points: readPoints(msg.points),
   };

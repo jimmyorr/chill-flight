@@ -1240,4 +1240,19 @@ export default {
   'Stop balloons': '结束气球',
   Balloons: '气球',
   'Pop the most, gold ones count triple': '戳破最多者胜，金气球算三倍',
+  'Get ready to lead': '准备领飞',
+  "You're leading": '你在领飞',
+  'Form up behind {name}': '在 {name} 身后列队',
+  'Follow {name}': '跟着 {name}',
+  'Your turn to lead': '轮到你领飞',
+  '{name} is leading': '{name} 在领飞',
+  'Follow the leader is over · {who} share the win':
+    '跟随领队结束 · {who}并列获胜',
+  'Follow the leader is over · {who} won with {points}':
+    '跟随领队结束 · {who}以 {points}获胜',
+  'Follow the leader is over': '跟随领队结束',
+  leading: '领飞',
+  'Stop follow the leader': '停止跟随领队',
+  'Follow the leader': '跟随领队',
+  'Take turns leading, fly through their smoke rings': '轮流领飞，穿过烟圈',
 };

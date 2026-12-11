@@ -1267,4 +1267,20 @@ export default {
   'Stop balloons': '풍선 그만하기',
   Balloons: '풍선',
   'Pop the most, gold ones count triple': '가장 많이 터뜨리기, 황금 풍선은 3배',
+  'Get ready to lead': '선두 준비',
+  "You're leading": '내가 선두',
+  'Form up behind {name}': '{name} 뒤에 대열 맞추기',
+  'Follow {name}': '{name} 따라가기',
+  'Your turn to lead': '내가 선두할 차례',
+  '{name} is leading': '{name} 선두 중',
+  'Follow the leader is over · {who} share the win':
+    '대장 따라가기 끝 · 공동 우승: {who}',
+  'Follow the leader is over · {who} won with {points}':
+    '대장 따라가기 끝 · 우승: {who} ({points})',
+  'Follow the leader is over': '대장 따라가기 끝',
+  leading: '선두',
+  'Stop follow the leader': '대장 따라가기 그만',
+  'Follow the leader': '대장 따라가기',
+  'Take turns leading, fly through their smoke rings':
+    '돌아가며 선두, 연기 고리를 통과하세요',
 };
