@@ -7,8 +7,13 @@
 
 // Each piece is BREAKWATER_STRIDE numbers in a flat list: world x, z, the
 // waterline's height, its turn about y, its stretch across and along, and 1
-// for the round head under the beacon (0 for a 9 unit stretch)
+// for the round head under the beacon (0 for a 9 unit stretch). A marina's
+// floating dock pieces (terrain-gen.js findMarina) ride along in the same
+// list with DOCK_PIECE there: a flat deck, a unit box stretched across and
+// along, its top DOCK_TOP over the waterline.
 export const BREAKWATER_STRIDE = 7;
+export const DOCK_PIECE = 2;
+export const DOCK_TOP = 1.2;
 // A stretch runs this far each way along its local z (before stretching)
 const HALF_LENGTH = 4.7;
 // The mound's top across it (local units from the middle, height above
@@ -48,6 +53,20 @@ export function breakwaterTopIn(pieces, x, z) {
   ) {
     const dx = x - pieces[i];
     const dz = z - pieces[i + 1];
+    if (pieces[i + 6] === DOCK_PIECE) {
+      const across = pieces[i + 4];
+      const along = pieces[i + 5];
+      if (dx * dx + dz * dz > (across * across + along * along) / 4) continue;
+      const c = Math.cos(pieces[i + 3]);
+      const s = Math.sin(pieces[i + 3]);
+      if (
+        Math.abs(dx * c - dz * s) <= across / 2 &&
+        Math.abs(dx * s + dz * c) <= along / 2
+      ) {
+        top = Math.max(top, pieces[i + 2] + DOCK_TOP);
+      }
+      continue;
+    }
     // Quick reject: no piece reaches 30 units from its middle
     if (dx * dx + dz * dz > 900) continue;
     const y = pieces[i + 2];

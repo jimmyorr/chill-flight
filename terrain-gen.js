@@ -7,6 +7,7 @@
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex} from './noise.js';
 import {outsideClearings} from './finds-logic.js';
+import {DOCK_PIECE} from './breakwater-logic.js';
 import {
   XMAS_VILLAGE_RADIUS,
   xmasToWorld,
@@ -9168,10 +9169,20 @@ export function generateChunkData({
     }
   }
 
-  // The marina's floating dock (not solid: it lies at the waterline) and
-  // mooring piles, and its small boats, each one prop like the others
+  // The marina's floating dock (solid, driven on like the breakwaters:
+  // breakwater-logic.js DOCK_PIECE) and mooring piles, and its small boats,
+  // each one prop like the others
   if (marina) {
     for (const pos of marina.dock) {
+      breakwaters.push(
+        worldOffsetX + pos.x,
+        worldOffsetZ + pos.z,
+        WATER_LEVEL,
+        pos.rotY,
+        pos.across,
+        pos.along,
+        DOCK_PIECE
+      );
       composeMatrix(
         _matBuffer,
         0,
