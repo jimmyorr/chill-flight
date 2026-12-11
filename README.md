@@ -773,7 +773,7 @@ The game is made of ES modules in the repository root. `src/main.js` is the entr
 npm test
 ```
 
-Runs the em-dash and i18n checks, ESLint, syntax checks, procedural terrain invariants, HTML script reference checks, `window` global and module import-order checks, storage polyfill and network timeout tests, and pure unit/simulation suites covering fog, terrain workers, cloud moods, air and road traffic, fall colors, the Christmas season, people and jobs, hidden finds and rumors, photo mode, landmarks, weather, multiplayer, bots, race, balloons, Fight Flight, flight physics and speeds, buggy driving, breakables, bumps, wall scrapes, arches, breakwaters, jump ramps, marinas, crashes, rescue, prop spin, scripted flight, whole-refresh frame timing, VR controls, music selection, birds, ocean wildlife, fireworks, time of day, and planar water reflections.
+Runs the em-dash and i18n checks, ESLint, syntax checks, procedural terrain invariants, HTML script reference checks, `window` global and module import-order checks, storage polyfill and network timeout tests, and pure unit/simulation suites covering fog, terrain workers, cloud moods, air and road traffic, fall colors, the Christmas season, people and jobs, hidden finds and rumors, photo mode, landmarks, weather, multiplayer, bots, race, balloons, Fight Flight, flight physics and speeds, buggy driving, breakables, bumps, wall scrapes, arches, breakwaters, jump ramps, marinas, crashes, rescue, prop spin, scripted flight, whole-refresh frame timing, VR controls, music selection, birds, ocean wildlife, fireworks, time of day, planar water reflections, and chunk generation and instanced prop memory (`test:chunk-memory`).
 
 ```bash
 npm run test:browser
@@ -843,13 +843,13 @@ Audits and visually evaluates animations across all 10 bird species and morphs, 
 npm run bench [-- label]
 npm run bench:startup
 npm run audit:render [-- --table]
-npm run audit:memory
+npm run audit:memory [-- --tour]
 npm run audit:rebuild
 npm run audit:models
 npm run perf:track
 ```
 
-`bench` times full frames of fixed views (grassland, sunset over the sea, mountains, forest) at the mid preset's resolution on a 1440x900 Retina screen, and prints median GPU time per frame (from WebGL timer queries), wall time, JavaScript time, draw calls and triangles (`VIEWS`, `PRESET`, and `QUERY` configure the run; alternate runs when comparing two versions). `bench:startup` profiles cold-start load, intro swoop, steady flight, and first/second map-open hitches (long tasks, jank, late shader compiles, and canvas resizes). The `audit:*` and `perf:track` scripts break down per-pass and per-category draw calls and triangles (`audit:render`, across main, shadow, water reflection, cloud shadow, and post passes), instanced-buffer and JS heap memory (`audit:memory`), `globalInstancer.rebuildAll()` upload costs (`audit:rebuild`), per-prop near/base/far/shadow triangle budgets (`audit:models`), and deterministic CI regression counts (`perf:track`).
+`bench` times full frames of fixed views (grassland, sunset over the sea, mountains, forest) at the mid preset's resolution on a 1440x900 Retina screen, and prints median GPU time per frame (from WebGL timer queries), wall time, JavaScript time, draw calls and triangles (`VIEWS`, `PRESET`, and `QUERY` configure the run; alternate runs when comparing two versions). `bench:startup` profiles cold-start load, intro swoop, steady flight, and first/second map-open hitches (long tasks, jank, late shader compiles, and canvas resizes). The `audit:*` and `perf:track` scripts break down per-pass and per-category draw calls and triangles (`audit:render`, across main, shadow, water reflection, cloud shadow, and post passes), instanced-buffer, chunk CPU array, pool, and JS heap memory (`audit:memory`, with `--tour` for a single-tab multi-biome, night, and preset-switch tour), `globalInstancer.rebuildAll()` upload costs (`audit:rebuild`), per-prop near/base/far/shadow triangle budgets (`audit:models`), and deterministic CI regression counts (`perf:track`).
 
 ### Promotional screenshots and video
 

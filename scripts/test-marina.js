@@ -147,9 +147,7 @@ check(
   const segments = 40;
   const step = chunkSize / segments;
   const half = chunkSize / 2;
-  const meshGroundIn = (cRes, worldOffsetX, worldOffsetZ, wx, wz) => {
-    const hg = cRes.buffers.heightGrid;
-    const gridX1 = segments + 1;
+  const meshGroundIn = (worldOffsetX, worldOffsetZ, wx, wz) => {
     const fx = (wx - worldOffsetX + half) / step;
     const fz = (wz - worldOffsetZ + half) / step;
     const ix = Math.floor(fx);
@@ -157,14 +155,12 @@ check(
     const u = fx - ix;
     const v = fz - iz;
     const gAt = (gx, gz) =>
-      gx >= 0 && gx <= segments && gz >= 0 && gz <= segments
-        ? hg[gz * gridX1 + gx]
-        : ChillFlightLogic.getElevation(
-            worldOffsetX - half + gx * step,
-            worldOffsetZ - half + gz * step,
-            simplex,
-            elevParams
-          );
+      ChillFlightLogic.getElevation(
+        worldOffsetX - half + gx * step,
+        worldOffsetZ - half + gz * step,
+        simplex,
+        elevParams
+      );
     const b = gAt(ix, iz + 1);
     const d = gAt(ix + 1, iz);
     if (u + v <= 1) {
@@ -200,7 +196,6 @@ check(
       const innerX = wcx - dx * (wLen / 2);
       const innerZ = wcz - dz * (wLen / 2);
       const meshH = meshGroundIn(
-        cRes,
         gx * chunkSize,
         gz * chunkSize,
         innerX,

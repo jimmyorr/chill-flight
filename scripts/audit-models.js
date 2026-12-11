@@ -18,21 +18,24 @@ const out = await page.evaluate(async () => {
     g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : null;
   const rows = {};
   for (const [type, info] of tc.globalInstancer.types) {
-    const farBucket = info.farShare?.bucket
-      ? tc.globalInstancer.types.get(info.farShare.bucket)
+    const farTarget = info.farShare?.targetType ?? info.farShare?.bucket;
+    const farBucket = farTarget
+      ? tc.globalInstancer.types.get(farTarget)
       : null;
-    const shadowBucket = info.shadowShare?.bucket
-      ? tc.globalInstancer.types.get(info.shadowShare.bucket)
+    const shadowTarget =
+      info.shadowShare?.targetType ?? info.shadowShare?.bucket;
+    const shadowBucket = shadowTarget
+      ? tc.globalInstancer.types.get(shadowTarget)
       : null;
     rows[type] = {
       near: tris(info.nearGeo),
       base: tris(info.geo),
       far: farBucket
-        ? `${info.farShare.bucket} (${tris(farBucket.geo)})`
+        ? `${farTarget} (${tris(farBucket.geo)})`
         : tris(info.farGeo),
       shadow: shadowBucket
-        ? `${info.shadowShare.bucket} (${tris(shadowBucket.shadowMesh?.geometry ?? shadowBucket.geo)})`
-        : tris(info.shadowMesh?.geometry),
+        ? `${shadowTarget} (${tris(shadowBucket.shadowMesh?.geometry ?? shadowBucket.shadowGeo ?? shadowBucket.geo)})`
+        : tris(info.shadowMesh?.geometry ?? info.shadowGeo),
     };
   }
   return rows;

@@ -120,6 +120,7 @@ export var _terrainGeometryPool = [];
 export var _waterGeometryPool = [];
 
 var _instancedMeshPool = new Map();
+const MAX_INSTANCED_POOL_PER_KEY = 12;
 
 // Shadow depth materials for instanced meshes. By default three.js renders
 // every shadow caster with one shared depth material, which then keeps
@@ -157,17 +158,28 @@ export function getInstancedMesh(geometry, material, count) {
   }
   const pool = _instancedMeshPool.get(key);
 
-  // Find a pooled mesh with sufficient capacity
-  for (let i = pool.length - 1; i >= 0; i--) {
-    if (pool[i].instanceMatrix.count >= count) {
-      const mesh = pool.splice(i, 1)[0];
-      mesh.count = count;
-      mesh.visible = true;
-      mesh.matrixAutoUpdate = true;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      return mesh;
+  // Best-fit scan bounded at max(count * 4, 16) so small requests don't pin
+  // oversized buffers while still reusing default 16-slot allocations.
+  let bestIdx = -1;
+  let bestCap = Infinity;
+  const maxCap = Math.max(count * 4, 16);
+  for (let i = 0; i < pool.length; i++) {
+    const cap = pool[i].instanceMatrix.count;
+    if (cap >= count && cap <= maxCap && cap < bestCap) {
+      bestCap = cap;
+      bestIdx = i;
+      if (cap === count) break;
     }
+  }
+  if (bestIdx !== -1) {
+    const mesh = pool.splice(bestIdx, 1)[0];
+    mesh.count = count;
+    mesh.visible = true;
+    mesh.matrixAutoUpdate = true;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    return mesh;
   }
 
   // Allocate with extra capacity to prevent frequent resizing
@@ -199,9 +211,38 @@ export function releaseInstancedMesh(mesh) {
   if (mesh.parent) mesh.parent.remove(mesh);
 
   const pool = _instancedMeshPool.get(key);
-  if (!pool.includes(mesh)) {
-    pool.push(mesh);
+  if (pool.includes(mesh)) return;
+  if (pool.length >= MAX_INSTANCED_POOL_PER_KEY) {
+    mesh.dispose();
+    return;
   }
+  pool.push(mesh);
+}
+
+export function clearInstancedMeshPool() {
+  for (const pool of _instancedMeshPool.values()) {
+    for (let i = 0; i < pool.length; i++) {
+      pool[i].dispose();
+    }
+  }
+  _instancedMeshPool.clear();
+}
+
+export function getInstancedMeshPoolStats() {
+  let keys = 0;
+  let meshes = 0;
+  let bytes = 0;
+  for (const pool of _instancedMeshPool.values()) {
+    if (pool.length === 0) continue;
+    keys++;
+    for (let i = 0; i < pool.length; i++) {
+      const m = pool[i];
+      meshes++;
+      if (m.instanceMatrix?.array) bytes += m.instanceMatrix.array.byteLength;
+      if (m.instanceColor?.array) bytes += m.instanceColor.array.byteLength;
+    }
+  }
+  return {keys, meshes, bytes};
 }
 
 export var chunkQueueSet = new Set();

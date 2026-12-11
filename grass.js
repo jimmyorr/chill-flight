@@ -833,19 +833,32 @@ function updatePush(delta) {
   }
 }
 
+function disposeMesh() {
+  if (!mesh) return;
+  scene.remove(mesh);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+  mesh = null;
+  field = null;
+  lastOrigin = '';
+  lastComplete = false;
+  lastRoadField = null;
+  lastRoadCenterChunk = null;
+  uniforms.uGrassFade.value = 0;
+  trail.length = 0;
+  hasLast = false;
+}
+
 export function updateGrass(delta) {
   if (!GRASS_ON) return;
   const preset = state.graphicsPreset;
   if (preset === 'low' || state.isVRPresenting) {
-    if (mesh) mesh.visible = false;
+    disposeMesh();
     return;
   }
-  if (!mesh || FIELD[preset] !== field) {
-    if (mesh) {
-      scene.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-    }
+  const targetField = FIELD[preset] || FIELD.mid;
+  if (!mesh || targetField !== field) {
+    disposeMesh();
     buildMesh(preset);
   }
 
@@ -882,18 +895,31 @@ export function updateGrass(delta) {
   updateRoads(cx, cz);
 }
 
+// Keep tall grass lifecycle synced immediately when clearAllChunks() runs on
+// preset switch or map reload (even while paused).
+hooks.syncGrassPreset = () => {
+  if (!GRASS_ON || state.graphicsPreset === 'low' || state.isVRPresenting) {
+    disposeMesh();
+  } else {
+    lastOrigin = '';
+    lastComplete = false;
+    lastRoadField = null;
+    lastRoadCenterChunk = null;
+  }
+};
+
 // For the loading screen's warm-up (hooks.warmUps): build and compile the
 // tall-grass shader before flight starts so the first low pass doesn't hitch
 if (GRASS_ON) {
   hooks.warmUps.push(async () => {
     const preset = state.graphicsPreset;
-    if (preset === 'low' || state.isVRPresenting) return null;
-    if (!mesh || FIELD[preset] !== field) {
-      if (mesh) {
-        scene.remove(mesh);
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-      }
+    if (preset === 'low' || state.isVRPresenting) {
+      disposeMesh();
+      return null;
+    }
+    const targetField = FIELD[preset] || FIELD.mid;
+    if (!mesh || targetField !== field) {
+      disposeMesh();
       buildMesh(preset);
     }
     const wasVisible = mesh.visible;
@@ -901,6 +927,7 @@ if (GRASS_ON) {
     uniforms.uGrassFade.value = 0;
     mesh.visible = true;
     return () => {
+      if (!mesh) return;
       uniforms.uGrassFade.value = wasFade;
       mesh.visible = wasVisible;
     };

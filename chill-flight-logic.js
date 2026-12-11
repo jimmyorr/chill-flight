@@ -1039,15 +1039,23 @@ export const ChillFlightLogic = {};
   const MAP_WIDTH = 120000;
   const wrapRadius = MAP_WIDTH / (Math.PI * 2);
 
-  // Cylinder-wrapped 3D noise: maps the X-axis onto a cylinder so that
-  // x = 0 and x = MAP_WIDTH sample the same noise, eliminating the wrap seam.
-  // The callback receives (nx, ny) - the cylinder-surface coordinates - and
-  // should return a simplex.noise3D(...) call that uses them in place of raw x.
-  function cylNoise(x, fn) {
-    const angle = (x / MAP_WIDTH) * Math.PI * 2;
-    const nx = Math.cos(angle) * wrapRadius;
-    const ny = Math.sin(angle) * wrapRadius;
-    return fn(nx, ny);
+  function noiseEpoch(s) {
+    return s.seedEpoch !== undefined ? s.seedEpoch : s.noise2D(0.123, 0.456);
+  }
+
+  let _lastBasaltSaltSimplex = null;
+  let _lastBasaltSaltEpoch = -1;
+  let _lastBasaltSalt = 0;
+  function getBasaltSalt(simplex) {
+    const epoch = noiseEpoch(simplex);
+    if (simplex === _lastBasaltSaltSimplex && epoch === _lastBasaltSaltEpoch) {
+      return _lastBasaltSalt;
+    }
+    const salt = Math.floor((simplex.noise2D(12.34, 56.78) + 1) * 1e6);
+    _lastBasaltSaltSimplex = simplex;
+    _lastBasaltSaltEpoch = epoch;
+    _lastBasaltSalt = salt;
+    return salt;
   }
 
   // --- SNOW COVER ---
@@ -1162,14 +1170,19 @@ export const ChillFlightLogic = {};
   // --- BIOME ---
   // Returns a biome value in [-1, 1] for a given world (x, z) position.
   // Requires a simplex noise object with a noise2D(x, y) method.
-  function getBiome(x, z, simplex) {
+  function getBiome(x, z, simplex, preNx, preNy) {
+    let nx0 = preNx;
+    let ny0 = preNy;
+    if (nx0 === undefined) {
+      const angle0 = (x / MAP_WIDTH) * Math.PI * 2;
+      nx0 = Math.cos(angle0) * wrapRadius;
+      ny0 = Math.sin(angle0) * wrapRadius;
+    }
     let noise =
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(
-          nx * 0.00005 + 1000,
-          z * 0.00005 + 1000,
-          ny * 0.00005 + 1000
-        )
+      simplex.noise3D(
+        nx0 * 0.00005 + 1000,
+        z * 0.00005 + 1000,
+        ny0 * 0.00005 + 1000
       ) * 0.5;
     const mapScale = 10000;
     let biomeBase = 0;
@@ -1199,10 +1212,11 @@ export const ChillFlightLogic = {};
 
         // Fracture noise only applies in the extended South-East zone
         const xFade = Math.min(1, x / 5000);
+        const angle1 = (x / MAP_WIDTH) * Math.PI * 2;
+        const nx1 = Math.cos(angle1) * wrapRadius;
+        const ny1 = Math.sin(angle1) * wrapRadius;
         const fractureNoise =
-          cylNoise(x, (nx, ny) =>
-            simplex.noise3D(nx * 0.00015, z * 0.00015, ny * 0.00015)
-          ) *
+          simplex.noise3D(nx1 * 0.00015, z * 0.00015, ny1 * 0.00015) *
           0.5 *
           xFade *
           zFade;
@@ -1292,10 +1306,20 @@ export const ChillFlightLogic = {};
   // those calls skip the airports instead of recursing.
   const _airportHeights = new WeakMap();
   function airportFieldHeight(i, simplex, constants, lerp) {
-    const signature = simplex.noise2D(0.123, 0.456);
+    const epoch = noiseEpoch(simplex);
     let cache = _airportHeights.get(simplex);
-    if (!cache || cache.signature !== signature) {
-      cache = {signature, heights: []};
+    if (
+      !cache ||
+      cache.epoch !== epoch ||
+      cache.continent !== exports.CONTINENT ||
+      cache.worldSeed !== exports.WORLD_SEED
+    ) {
+      cache = {
+        epoch,
+        continent: exports.CONTINENT,
+        worldSeed: exports.WORLD_SEED,
+        heights: [],
+      };
       _airportHeights.set(simplex, cache);
     }
     const heights = cache.heights;
@@ -1324,15 +1348,28 @@ export const ChillFlightLogic = {};
   // steep, wandering edge, the escarpment)
   const PLAINS_FLOOR = 85;
   const PLATEAU_RISE = 300;
-  function landformAt(x, z, simplex, forRoad = false) {
-    const slow = cylNoise(x, (nx, ny) =>
-      simplex.noise3D(nx * 0.00006 + 311, z * 0.00006 - 207, ny * 0.00006 + 311)
+  function landformAt(x, z, simplex, forRoad = false, preNx, preNy) {
+    let nx = preNx;
+    let ny = preNy;
+    if (nx === undefined) {
+      const angle = (x / MAP_WIDTH) * Math.PI * 2;
+      nx = Math.cos(angle) * wrapRadius;
+      ny = Math.sin(angle) * wrapRadius;
+    }
+    const slow = simplex.noise3D(
+      nx * 0.00006 + 311,
+      z * 0.00006 - 207,
+      ny * 0.00006 + 311
     );
-    const f = cylNoise(x, (nx, ny) =>
-      simplex.noise3D(nx * 0.0002 - 173, z * 0.0002 + 419, ny * 0.0002 - 173)
+    const f = simplex.noise3D(
+      nx * 0.0002 - 173,
+      z * 0.0002 + 419,
+      ny * 0.0002 - 173
     );
-    const b = cylNoise(x, (nx, ny) =>
-      simplex.noise3D(nx * 0.00018 + 523, z * 0.00018 - 389, ny * 0.00018 + 523)
+    const b = simplex.noise3D(
+      nx * 0.00018 + 523,
+      z * 0.00018 - 389,
+      ny * 0.00018 + 523
     );
     const dip = smoothRamp(b, -0.18, 0.24);
     if (forRoad) {
@@ -1342,9 +1379,8 @@ export const ChillFlightLogic = {};
       };
     }
     const edge =
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0008 - 51, z * 0.0008 + 19, ny * 0.0008 - 51)
-      ) * 0.055;
+      simplex.noise3D(nx * 0.0008 - 51, z * 0.0008 + 19, ny * 0.0008 - 51) *
+      0.055;
     return {
       plains: smoothRamp(-slow, 0.18, 0.38),
       plateau: smoothRamp(f + edge, 0.04, 0.075) * dip,
@@ -1359,18 +1395,16 @@ export const ChillFlightLogic = {};
   // full warp stretches them into streaks and fingerprint whorls.
   const DETAIL_WARP = 0.25;
   function domainWarpX(x, z, simplex) {
-    return (
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0002, z * 0.0002, ny * 0.0002)
-      ) * 1000
-    );
+    const angle = (x / MAP_WIDTH) * Math.PI * 2;
+    const nx = Math.cos(angle) * wrapRadius;
+    const ny = Math.sin(angle) * wrapRadius;
+    return simplex.noise3D(nx * 0.0002, z * 0.0002, ny * 0.0002) * 1000;
   }
   function domainWarpZ(x, z, simplex) {
-    return (
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0002, z * 0.0002 + 123.4, ny * 0.0002)
-      ) * 1000
-    );
+    const angle = (x / MAP_WIDTH) * Math.PI * 2;
+    const nx = Math.cos(angle) * wrapRadius;
+    const ny = Math.sin(angle) * wrapRadius;
+    return simplex.noise3D(nx * 0.0002, z * 0.0002 + 123.4, ny * 0.0002) * 1000;
   }
 
   // --- PROCEDURAL TERRAIN TYPE ---
@@ -1396,7 +1430,15 @@ export const ChillFlightLogic = {};
   // signed distance across it at any warped point, and `downstream` which
   // way its water runs (see getRiverFlow). Shared by getElevation's carving
   // and the flow.
-  function riverChannelAt(x, z, origX, simplex, terrainFrequency = 0.8) {
+  function riverChannelAt(
+    x,
+    z,
+    origX,
+    simplex,
+    terrainFrequency = 0.8,
+    preNx,
+    preNy
+  ) {
     const latScale = 5000;
     const currentLat = Math.round(z / latScale);
     const _lerp = (a, b, t) => a + (b - a) * t;
@@ -1411,11 +1453,18 @@ export const ChillFlightLogic = {};
     // (1.0 West to 0.2 East), up to 4.5x at the mouth.
     const estuary = Math.min(1, Math.max(0, (origX + 5000) / 6000));
     const estuaryWiden = estuary * estuary * (3 - 2 * estuary);
+    let rNx = preNx;
+    let rNy = preNy;
 
     // Check adjacent latitudes to find any nearby rivers (since they meander up to 5000 units)
     for (let l = currentLat - 1; l <= currentLat + 1; l++) {
       const type = getProceduralTerrainType(l, terrainFrequency);
       if (type === 'major_river' || type === 'minor_river') {
+        if (rNx === undefined) {
+          const rAngle = (x / MAP_WIDTH) * Math.PI * 2;
+          rNx = Math.cos(rAngle) * wrapRadius;
+          rNy = Math.sin(rAngle) * wrapRadius;
+        }
         const riverCenterZ = exports.getRiverCenterZ
           ? exports.getRiverCenterZ(x, z, simplex, l)
           : l * latScale; // Fallback
@@ -1424,16 +1473,16 @@ export const ChillFlightLogic = {};
 
         let riverWidth, riverBankWidth;
         if (type === 'major_river') {
-          const widthNoise = cylNoise(x, (nx, ny) =>
-            simplex.noise3D(nx * 0.0005, 200, ny * 0.0005)
-          );
+          const widthNoise = simplex.noise3D(rNx * 0.0005, 200, rNy * 0.0005);
           const widthVariation = (widthNoise + 1) * 0.5; // Map from [-1, 1] to [0, 1]
           riverWidth = 120 + widthVariation * 180; // Min 120, max 300
           riverBankWidth = 100 + widthVariation * 100;
         } else {
           // Smaller rivers
-          const widthNoise = cylNoise(x, (nx, ny) =>
-            simplex.noise3D(nx * 0.0008, l * 10.0, ny * 0.0008)
+          const widthNoise = simplex.noise3D(
+            rNx * 0.0008,
+            l * 10.0,
+            rNy * 0.0008
           );
           const widthVariation = (widthNoise + 1) * 0.5;
           riverWidth = 100 + widthVariation * 100; // Min 100, max 200
@@ -1584,24 +1633,23 @@ export const ChillFlightLogic = {};
   function coastDetail(x, z, t, o, simplex, waterLevel, macroAmp = 80) {
     // Intense domain warping for micro edges (coves, spits, tombolos)
     const dwScale = 800;
+    const xAngle = (x / MAP_WIDTH) * Math.PI * 2;
+    const xNx = Math.cos(xAngle) * wrapRadius;
+    const xNy = Math.sin(xAngle) * wrapRadius;
     const qx =
       x +
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(
-          nx * 0.0006 + o.warpX,
-          z * 0.0006 + o.warpX,
-          ny * 0.0006 + o.warpX
-        )
+      simplex.noise3D(
+        xNx * 0.0006 + o.warpX,
+        z * 0.0006 + o.warpX,
+        xNy * 0.0006 + o.warpX
       ) *
         dwScale;
     const qz =
       z +
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(
-          nx * 0.0006 + o.warpZ,
-          z * 0.0006 + o.warpZ,
-          ny * 0.0006 + o.warpZ
-        )
+      simplex.noise3D(
+        xNx * 0.0006 + o.warpZ,
+        z * 0.0006 + o.warpZ,
+        xNy * 0.0006 + o.warpZ
       ) *
         dwScale;
     // The islets and roughness take only part of the warp (DETAIL_WARP)
@@ -1619,13 +1667,15 @@ export const ChillFlightLogic = {};
     );
     const rugged = 0.15 + 0.85 * r * r * (3 - 2 * r);
 
+    const qxAngle = (qx / MAP_WIDTH) * Math.PI * 2;
+    const qxNx = Math.cos(qxAngle) * wrapRadius;
+    const qxNy = Math.sin(qxAngle) * wrapRadius;
+
     // Macro shape (bights and promontories)
-    const macroNoise = cylNoise(qx, (nx, ny) =>
-      simplex.noise3D(
-        nx * 0.0001 + o.macro,
-        qz * 0.0001 + o.macro,
-        ny * 0.0001 + o.macro
-      )
+    const macroNoise = simplex.noise3D(
+      qxNx * 0.0001 + o.macro,
+      qz * 0.0001 + o.macro,
+      qxNy * 0.0001 + o.macro
     );
 
     // Base elevation drops off into the deep ocean
@@ -1635,12 +1685,10 @@ export const ChillFlightLogic = {};
     const fjordNoise =
       1.0 -
       Math.abs(
-        cylNoise(qx, (nx, ny) =>
-          simplex.noise3D(
-            nx * 0.0003 + o.fjord,
-            qz * 0.0003 + o.fjord,
-            ny * 0.0003 + o.fjord
-          )
+        simplex.noise3D(
+          qxNx * 0.0003 + o.fjord,
+          qz * 0.0003 + o.fjord,
+          qxNy * 0.0003 + o.fjord
         )
       );
     if (fjordNoise > 0.7) {
@@ -1648,21 +1696,23 @@ export const ChillFlightLogic = {};
       h -= Math.pow(carveT, 2.0) * 200 * rugged; // Deep steep trenches
     }
 
+    let fxNx;
+    let fxNy;
+
     // Archipelagos: island clusters breaking off from the land
-    const islandRegion = cylNoise(x, (nx, ny) =>
-      simplex.noise3D(
-        nx * 0.0002 + o.region,
-        z * 0.0002 + o.region,
-        ny * 0.0002 + o.region
-      )
+    const islandRegion = simplex.noise3D(
+      xNx * 0.0002 + o.region,
+      z * 0.0002 + o.region,
+      xNy * 0.0002 + o.region
     );
     if (islandRegion > 0.3) {
-      const islandNoise = cylNoise(fx, (nx, ny) =>
-        simplex.noise3D(
-          nx * 0.0015 + o.island,
-          fz * 0.0015 + o.island,
-          ny * 0.0015 + o.island
-        )
+      const fxAngle = (fx / MAP_WIDTH) * Math.PI * 2;
+      fxNx = Math.cos(fxAngle) * wrapRadius;
+      fxNy = Math.sin(fxAngle) * wrapRadius;
+      const islandNoise = simplex.noise3D(
+        fxNx * 0.0015 + o.island,
+        fz * 0.0015 + o.island,
+        fxNy * 0.0015 + o.island
       );
       if (islandNoise > 0.3) {
         h += Math.pow((islandNoise - 0.3) / 0.7, 1.5) * 300 * rugged;
@@ -1679,12 +1729,10 @@ export const ChillFlightLogic = {};
       const barrierNoise =
         1.0 -
         Math.abs(
-          cylNoise(qx, (nx, ny) =>
-            simplex.noise3D(
-              nx * 0.001 + o.barrier,
-              qz * 0.001 + o.barrier,
-              ny * 0.001 + o.barrier
-            )
+          simplex.noise3D(
+            qxNx * 0.001 + o.barrier,
+            qz * 0.001 + o.barrier,
+            qxNy * 0.001 + o.barrier
           )
         );
       if (barrierNoise > 0.85) {
@@ -1694,13 +1742,16 @@ export const ChillFlightLogic = {};
 
     // Surface roughness
     if (h > waterLevel - 5) {
+      if (fxNx === undefined) {
+        const fxAngle = (fx / MAP_WIDTH) * Math.PI * 2;
+        fxNx = Math.cos(fxAngle) * wrapRadius;
+        fxNy = Math.sin(fxAngle) * wrapRadius;
+      }
       h +=
-        cylNoise(fx, (nx, ny) =>
-          simplex.noise3D(
-            nx * 0.004 + o.rough,
-            fz * 0.004 + o.rough,
-            ny * 0.004 + o.rough
-          )
+        simplex.noise3D(
+          fxNx * 0.004 + o.rough,
+          fz * 0.004 + o.rough,
+          fxNy * 0.004 + o.rough
         ) * 30;
     }
     return h;
@@ -1797,19 +1848,37 @@ export const ChillFlightLogic = {};
     const eastEdge = eastLandLon(-z / 5000, simplex) * 5000;
     const t = Math.max(0, Math.min(1, (x - eastEdge) / EAST_LAND_RISE));
     const warpStrength = Math.max(0.3, t * t * (3 - 2 * t)) * 3000;
-    const warp = (ox, oz, f, wx = 0, wz = 0) =>
-      cylNoise(x + wx, (nx, ny) =>
-        simplex.noise3D(nx * f + ox, (z + wz) * f + oz, ny * f + ox)
-      );
-    const wx1 = warp(0, 77.3, 0.0002) * warpStrength;
-    const wz1 = warp(33.1, 0, 0.0002) * warpStrength;
-    const wx2 = warp(0, 11.5, 0.00015, wx1, wz1) * warpStrength * 0.5;
-    const wz2 = warp(55.2, 0, 0.00015, wx1, wz1) * warpStrength * 0.5;
+    const a0 = (x / MAP_WIDTH) * Math.PI * 2;
+    const nx0 = Math.cos(a0) * wrapRadius;
+    const ny0 = Math.sin(a0) * wrapRadius;
+    const wx1 =
+      simplex.noise3D(nx0 * 0.0002, z * 0.0002 + 77.3, ny0 * 0.0002) *
+      warpStrength;
+    const wz1 =
+      simplex.noise3D(nx0 * 0.0002 + 33.1, z * 0.0002, ny0 * 0.0002 + 33.1) *
+      warpStrength;
+    const a1 = ((x + wx1) / MAP_WIDTH) * Math.PI * 2;
+    const nx1 = Math.cos(a1) * wrapRadius;
+    const ny1 = Math.sin(a1) * wrapRadius;
+    const z1 = z + wz1;
+    const wx2 =
+      simplex.noise3D(nx1 * 0.00015, z1 * 0.00015 + 11.5, ny1 * 0.00015) *
+      warpStrength *
+      0.5;
+    const wz2 =
+      simplex.noise3D(
+        nx1 * 0.00015 + 55.2,
+        z1 * 0.00015,
+        ny1 * 0.00015 + 55.2
+      ) *
+      warpStrength *
+      0.5;
     const xw = x + wx1 + wx2;
     const zw = z + wz1 + wz2;
-    return cylNoise(xw, (nx, ny) =>
-      simplex.noise3D(nx * 0.0003, zw * 0.0003, ny * 0.0003)
-    );
+    const aw = (xw / MAP_WIDTH) * Math.PI * 2;
+    const nxw = Math.cos(aw) * wrapRadius;
+    const nyw = Math.sin(aw) * wrapRadius;
+    return simplex.noise3D(nxw * 0.0003, zw * 0.0003, nyw * 0.0003);
   }
   // Columns sit on a hexagonal grid this far apart, nudged off it a little
   const BASALT_CELL = 1000;
@@ -1831,10 +1900,19 @@ export const ChillFlightLogic = {};
   // Each column's land base and top height, per noise instance (world seed)
   const basaltCache = new WeakMap();
   function basaltColumn(col, row, salt, simplex) {
+    const epoch = noiseEpoch(simplex);
     let entry = basaltCache.get(simplex);
-    if (!entry || entry.salt !== salt || entry.map.size > 20000) {
-      entry = {salt, map: new Map()};
+    if (!entry) {
+      entry = {salt, epoch, map: new Map()};
       basaltCache.set(simplex, entry);
+    } else if (
+      entry.salt !== salt ||
+      entry.epoch !== epoch ||
+      entry.map.size > 8192
+    ) {
+      entry.salt = salt;
+      entry.epoch = epoch;
+      entry.map.clear();
     }
     const cache = entry.map;
     const key = col * 100003 + row;
@@ -1895,7 +1973,7 @@ export const ChillFlightLogic = {};
   const RAVINE_FLOOR = 35;
   const RAVINE_TOP = 90;
   function basaltAt(x, z, simplex, waterLevel) {
-    const salt = Math.floor((simplex.noise2D(12.34, 56.78) + 1) * 1e6);
+    const salt = getBasaltSalt(simplex);
     const row0 = Math.round(z / BASALT_ROW);
     let c1 = null;
     let c2 = null;
@@ -1938,7 +2016,7 @@ export const ChillFlightLogic = {};
   // The column nearest (x, z) in the eastern land's honeycomb, for its top's
   // colour and props: {top (0 for sea), spire, tint (0 to 1)}
   function basaltColumnAt(x, z, simplex) {
-    const salt = Math.floor((simplex.noise2D(12.34, 56.78) + 1) * 1e6);
+    const salt = getBasaltSalt(simplex);
     const row0 = Math.round(z / BASALT_ROW);
     let best = null;
     let bestD = Infinity;
@@ -2875,7 +2953,13 @@ export const ChillFlightLogic = {};
   // The cell of the last stack seaStackAt found, and whether each cell's
   // stack has land near it (stackNearLand)
   const _stack = {key: 0, x: 0, z: 0};
-  const _stackNearLand = {salt: null, map: new Map()};
+  const _stackNearLand = {
+    simplex: null,
+    epoch: -1,
+    continent: null,
+    worldSeed: null,
+    map: new Map(),
+  };
   function seaStackAt(x, z, simplex) {
     const district = smoothRamp(
       simplex.noise2D(x * 0.0003 + 141, z * 0.0003 - 87),
@@ -2920,13 +3004,19 @@ export const ChillFlightLogic = {};
   // narrow lake. Remembered per cell.
   function stackNearLand(stack, simplex, constants, lerp, options) {
     // A new world (seed) or continent outline starts the memory afresh
-    const salt =
-      Math.floor((simplex.noise2D(12.34, 56.78) + 1) * 1e6) +
-      ':' +
-      exports.CONTINENT;
-    if (_stackNearLand.salt !== salt || _stackNearLand.map.size > 20000) {
-      _stackNearLand.salt = salt;
-      _stackNearLand.map = new Map();
+    const epoch = noiseEpoch(simplex);
+    if (
+      _stackNearLand.simplex !== simplex ||
+      _stackNearLand.epoch !== epoch ||
+      _stackNearLand.continent !== exports.CONTINENT ||
+      _stackNearLand.worldSeed !== exports.WORLD_SEED ||
+      _stackNearLand.map.size > 8192
+    ) {
+      _stackNearLand.simplex = simplex;
+      _stackNearLand.epoch = epoch;
+      _stackNearLand.continent = exports.CONTINENT;
+      _stackNearLand.worldSeed = exports.WORLD_SEED;
+      _stackNearLand.map.clear();
     }
     let near = _stackNearLand.map.get(stack.key);
     if (near === undefined) {
@@ -3083,9 +3173,18 @@ export const ChillFlightLogic = {};
   // The pyramids' plaza for this world: {x, z, base} (x, z: the middle
   // pyramid; base: the plaza's height), worked out once per world
   function pyramidSite(simplex, constants, lerp) {
-    const signature = simplex.noise2D(0.123, 0.456);
+    const epoch = noiseEpoch(simplex);
+    const continentVal = exports.CONTINENT;
+    const worldSeed = exports.WORLD_SEED;
     const cached = _pyramidSites.get(simplex);
-    if (cached && cached.signature === signature) return cached.site;
+    if (
+      cached &&
+      cached.epoch === epoch &&
+      cached.continent === continentVal &&
+      cached.worldSeed === worldSeed
+    ) {
+      return cached.site;
+    }
     const water = constants.WATER_LEVEL || 40;
     _findingPyramids = true;
     // Chosen without the coast roads, which keep clear of them instead
@@ -3140,7 +3239,12 @@ export const ChillFlightLogic = {};
       _findingPyramids = false;
       coastRoadsOff--;
     }
-    _pyramidSites.set(simplex, {signature, site});
+    _pyramidSites.set(simplex, {
+      epoch,
+      continent: continentVal,
+      worldSeed,
+      site,
+    });
     return site;
   }
   // The pyramids at (x, z), for getElevation and the terrain's colours:
@@ -3237,9 +3341,18 @@ export const ChillFlightLogic = {};
   // The dragon skeleton's hollow for this world: {x, z, base, yaw}, worked
   // out once per world
   function dragonSite(simplex, constants, lerp) {
-    const signature = `${exports.CONTINENT}:${simplex.noise2D(0.123, 0.456)}`;
+    const epoch = noiseEpoch(simplex);
+    const continentVal = exports.CONTINENT;
+    const worldSeed = exports.WORLD_SEED;
     const cached = _dragonSites.get(simplex);
-    if (cached && cached.signature === signature) return cached.site;
+    if (
+      cached &&
+      cached.epoch === epoch &&
+      cached.continent === continentVal &&
+      cached.worldSeed === worldSeed
+    ) {
+      return cached.site;
+    }
     const water = constants.WATER_LEVEL || 40;
     _findingDragon = true;
     coastRoadsOff++;
@@ -3291,7 +3404,12 @@ export const ChillFlightLogic = {};
       _findingDragon = false;
       coastRoadsOff--;
     }
-    _dragonSites.set(simplex, {signature, site});
+    _dragonSites.set(simplex, {
+      epoch,
+      continent: continentVal,
+      worldSeed,
+      site,
+    });
     return site;
   }
   const _dragon = {bed: 0, base: 0};
@@ -3355,9 +3473,18 @@ export const ChillFlightLogic = {};
   // turns things, so its -z faces the airport), or null if there's nowhere
   // fit for it. Whether it's the season doesn't matter here.
   function xmasVillageSite(simplex, constants, lerp) {
-    const signature = `${exports.CONTINENT}:${simplex.noise2D(0.123, 0.456)}`;
+    const epoch = noiseEpoch(simplex);
+    const continentVal = exports.CONTINENT;
+    const worldSeed = exports.WORLD_SEED;
     const cached = _xmasSites.get(simplex);
-    if (cached && cached.signature === signature) return cached.site;
+    if (
+      cached &&
+      cached.epoch === epoch &&
+      cached.continent === continentVal &&
+      cached.worldSeed === worldSeed
+    ) {
+      return cached.site;
+    }
     const water = constants.WATER_LEVEL || 40;
     const a = AIRPORTS.find((p) => p.name === XMAS_AIRPORT);
     const c = Math.cos(a.angle);
@@ -3413,7 +3540,12 @@ export const ChillFlightLogic = {};
       _findingXmas = false;
       coastRoadsOff--;
     }
-    _xmasSites.set(simplex, {signature, site});
+    _xmasSites.set(simplex, {
+      epoch,
+      continent: continentVal,
+      worldSeed,
+      site,
+    });
     return site;
   }
   const XMAS_NEAR = (() => {
@@ -3500,11 +3632,20 @@ export const ChillFlightLogic = {};
   }
 
   function portalSites(simplex, constants = {}, lerp) {
-    const signature = `${exports.CONTINENT}:${exports.WORLD_SEED}:${simplex.noise2D(0.123, 0.456)}`;
+    const epoch = noiseEpoch(simplex);
+    const continentVal = exports.CONTINENT;
+    const worldSeed = exports.WORLD_SEED;
     const cached = _portalSites.get(simplex);
-    if (cached && cached.signature === signature) return cached.sites;
+    if (
+      cached &&
+      cached.epoch === epoch &&
+      cached.continent === continentVal &&
+      cached.worldSeed === worldSeed
+    ) {
+      return cached.sites;
+    }
     const water = constants.WATER_LEVEL || 40;
-    const salt = Math.floor((simplex.noise2D(12.34, 56.78) + 1) * 1e6);
+    const salt = getBasaltSalt(simplex);
     _findingPortals = true;
     coastRoadsOff++;
     let east = null;
@@ -3617,7 +3758,12 @@ export const ChillFlightLogic = {};
       coastRoadsOff--;
     }
     const sites = {east, west};
-    _portalSites.set(simplex, {signature, sites});
+    _portalSites.set(simplex, {
+      epoch,
+      continent: continentVal,
+      worldSeed,
+      sites,
+    });
     return sites;
   }
 
@@ -3799,13 +3945,24 @@ export const ChillFlightLogic = {};
     // and natural-looking terrain by distorting the noise grid.
     const origX = x;
     const origZ = z;
-    x += domainWarpX(x, z, simplex);
-    z += domainWarpZ(origX, z, simplex);
+    const origAngle = (origX / MAP_WIDTH) * Math.PI * 2;
+    const origNx = Math.cos(origAngle) * wrapRadius;
+    const origNy = Math.sin(origAngle) * wrapRadius;
+    x += simplex.noise3D(origNx * 0.0002, z * 0.0002, origNy * 0.0002) * 1000;
+    z +=
+      simplex.noise3D(origNx * 0.0002, z * 0.0002 + 123.4, origNy * 0.0002) *
+      1000;
     // Where the fine noise layers sample (see DETAIL_WARP)
     const dx = origX + (x - origX) * DETAIL_WARP;
     const dz = origZ + (z - origZ) * DETAIL_WARP;
+    const xAngle = (x / MAP_WIDTH) * Math.PI * 2;
+    const xNx = Math.cos(xAngle) * wrapRadius;
+    const xNy = Math.sin(xAngle) * wrapRadius;
+    const dxAngle = (dx / MAP_WIDTH) * Math.PI * 2;
+    const dxNx = Math.cos(dxAngle) * wrapRadius;
+    const dxNy = Math.sin(dxAngle) * wrapRadius;
 
-    const biome = getBiome(x, z, simplex);
+    const biome = getBiome(x, z, simplex, xNx, xNy);
 
     let heightScale = 150;
     let offset = 60;
@@ -3857,9 +4014,7 @@ export const ChillFlightLogic = {};
 
       // 3. Inject new, low-frequency noise specifically for broad rolling hills
       const rollingHills =
-        cylNoise(x, (nx, ny) =>
-          simplex.noise3D(nx * 0.0003, z * 0.0003, ny * 0.0003)
-        ) * 140;
+        simplex.noise3D(xNx * 0.0003, z * 0.0003, xNy * 0.0003) * 140;
       offset += rollingHills * westFactor;
 
       // 4. Heavily dampen roughness and rockiness so the hills are smooth, not jagged
@@ -3868,9 +4023,7 @@ export const ChillFlightLogic = {};
     }
 
     let n =
-      cylNoise(dx, (nx, ny) =>
-        simplex.noise3D(nx * 0.001, dz * 0.001, ny * 0.001)
-      ) *
+      simplex.noise3D(dxNx * 0.001, dz * 0.001, dxNy * 0.001) *
       heightScale *
       oceanDamping;
 
@@ -3878,34 +4031,30 @@ export const ChillFlightLogic = {};
       const t = Math.min(1, (biome - 0.2) * 3);
       let ridge =
         1.0 -
-        Math.abs(
-          cylNoise(dx, (nx, ny) =>
-            simplex.noise3D(nx * 0.0008, dz * 0.0008, ny * 0.0008)
-          )
-        );
+        Math.abs(simplex.noise3D(dxNx * 0.0008, dz * 0.0008, dxNy * 0.0008));
       n += (ridge * 220 - 100) * t * (1 - westFactor);
     }
 
     n +=
-      cylNoise(dx, (nx, ny) =>
-        simplex.noise3D(nx * 0.003, dz * 0.003, ny * 0.003)
-      ) *
+      simplex.noise3D(dxNx * 0.003, dz * 0.003, dxNy * 0.003) *
       roughness *
       oceanDamping;
     n +=
-      cylNoise(dx, (nx, ny) =>
-        simplex.noise3D(nx * 0.01, dz * 0.01, ny * 0.01)
-      ) *
+      simplex.noise3D(dxNx * 0.01, dz * 0.01, dxNy * 0.01) *
       rockiness *
       oceanDamping;
 
     if (biome < -0.4) {
-      const clusterChance = cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0002, z * 0.0002, ny * 0.0002)
+      const clusterChance = simplex.noise3D(
+        xNx * 0.0002,
+        z * 0.0002,
+        xNy * 0.0002
       );
       if (clusterChance > 0.4) {
-        const islandNoise = cylNoise(x, (nx, ny) =>
-          simplex.noise3D(nx * 0.005, z * 0.005, ny * 0.005)
+        const islandNoise = simplex.noise3D(
+          xNx * 0.005,
+          z * 0.005,
+          xNy * 0.005
         );
         if (islandNoise > 0) {
           n += islandNoise * 80 * (clusterChance - 0.4) * 2 * oceanDamping;
@@ -3922,7 +4071,7 @@ export const ChillFlightLogic = {};
     // down into rolling upland. Kept clear of the spawn-to-Falls sightline,
     // volcano, swamp, alien lands, and airfields. Land only (not the sea).
     let plateauBoost = 0;
-    const landform = landformAt(x, z, simplex, options.forRoad);
+    const landform = landformAt(x, z, simplex, options.forRoad, xNx, xNy);
     const onLand = smoothRamp(biome, -0.1, 0.05);
     if (onLand > 0 && (landform.plains > 0 || landform.plateau > 0)) {
       const plains = landform.plains * onLand;
@@ -3986,11 +4135,11 @@ export const ChillFlightLogic = {};
       const finalFade = biomeFade * suppressionFactor;
 
       if (finalFade > 0) {
-        const regionAt = (o) =>
-          cylNoise(x, (nx, ny) =>
-            simplex.noise3D(nx * 0.0001 + o, z * 0.0001 + o, ny * 0.0001 + o)
-          );
-        let islandRegion = regionAt(500);
+        let islandRegion = simplex.noise3D(
+          xNx * 0.0001 + 500,
+          z * 0.0001 + 500,
+          xNy * 0.0001 + 500
+        );
         // Mid-sea (about 2.5 to 9.5 East) a second, independent field of
         // clusters fills the gaps, so the crossing to the alien land isn't
         // long empty water on some seeds
@@ -3998,30 +4147,31 @@ export const ChillFlightLogic = {};
           Math.max(0, Math.min(1, (x - 12500) / 5000)) *
           Math.max(0, Math.min(1, (47500 - x) / 5000));
         if (midSea > 0) {
-          islandRegion = Math.max(islandRegion, regionAt(900) * midSea);
+          islandRegion = Math.max(
+            islandRegion,
+            simplex.noise3D(
+              xNx * 0.0001 + 900,
+              z * 0.0001 + 900,
+              xNy * 0.0001 + 900
+            ) * midSea
+          );
         }
         // 0.1 keeps plenty of open ocean, but increases cluster frequency
         if (islandRegion > 0.1) {
           // Domain warping to create organic, jagged coastlines instead of round blobs
           const warpX =
-            cylNoise(x, (nx, ny) =>
-              simplex.noise3D(nx * 0.0005, z * 0.0005, ny * 0.0005)
-            ) * 500;
+            simplex.noise3D(xNx * 0.0005, z * 0.0005, xNy * 0.0005) * 500;
           const warpZ =
-            cylNoise(x, (nx, ny) =>
-              simplex.noise3D(
-                nx * 0.0005 + 100,
-                z * 0.0005 + 100,
-                ny * 0.0005 + 100
-              )
+            simplex.noise3D(
+              xNx * 0.0005 + 100,
+              z * 0.0005 + 100,
+              xNy * 0.0005 + 100
             ) * 500;
 
-          const islandShape = cylNoise(x, (nx, ny) =>
-            simplex.noise3D(
-              (nx + warpX) * 0.0003 + 1000,
-              (z + warpZ) * 0.0003 + 1000,
-              (ny + warpX) * 0.0003 + 1000
-            )
+          const islandShape = simplex.noise3D(
+            (xNx + warpX) * 0.0003 + 1000,
+            (z + warpZ) * 0.0003 + 1000,
+            (xNy + warpX) * 0.0003 + 1000
           );
 
           // -0.2 makes the islands slightly larger within their clusters
@@ -4049,25 +4199,19 @@ export const ChillFlightLogic = {};
 
                 // Domain warping for organic, jagged tower contours
                 const kWarpX =
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(nx * 0.0012, z * 0.0012, ny * 0.0012)
-                  ) * 160;
+                  simplex.noise3D(xNx * 0.0012, z * 0.0012, xNy * 0.0012) * 160;
                 const kWarpZ =
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(
-                      nx * 0.0012 + 45.6,
-                      z * 0.0012 + 45.6,
-                      ny * 0.0012 + 45.6
-                    )
+                  simplex.noise3D(
+                    xNx * 0.0012 + 45.6,
+                    z * 0.0012 + 45.6,
+                    xNy * 0.0012 + 45.6
                   ) * 160;
 
                 // Tower noise defines the locations of individual monolithic pillars
-                const towerNoise = cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(
-                    (nx + kWarpX) * 0.00075 + 300,
-                    (z + kWarpZ) * 0.00075 + 300,
-                    (ny + kWarpX) * 0.00075 + 300
-                  )
+                const towerNoise = simplex.noise3D(
+                  (xNx + kWarpX) * 0.00075 + 300,
+                  (z + kWarpZ) * 0.00075 + 300,
+                  (xNy + kWarpX) * 0.00075 + 300
                 );
 
                 let towerHeight = 0;
@@ -4092,12 +4236,10 @@ export const ChillFlightLogic = {};
                 }
 
                 // Secondary solitary sea stacks in the nearby water
-                const stackNoise = cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.002 + 777,
-                    z * 0.002 + 777,
-                    ny * 0.002 + 777
-                  )
+                const stackNoise = simplex.noise3D(
+                  xNx * 0.002 + 777,
+                  z * 0.002 + 777,
+                  xNy * 0.002 + 777
                 );
                 if (stackNoise > 0.42) {
                   const stackNorm = (stackNoise - 0.42) / 0.58;
@@ -4111,9 +4253,7 @@ export const ChillFlightLogic = {};
 
                 // Fine surface crag & jungle canopy roughness
                 const canopy =
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(nx * 0.0035, z * 0.0035, ny * 0.0035)
-                  ) *
+                  simplex.noise3D(xNx * 0.0035, z * 0.0035, xNy * 0.0035) *
                   45 *
                   heightFactor;
 
@@ -4129,31 +4269,25 @@ export const ChillFlightLogic = {};
                 const gullyNoise =
                   1.0 -
                   Math.abs(
-                    cylNoise(x, (nx, ny) =>
-                      simplex.noise3D(nx * 0.0014, z * 0.0014, ny * 0.0014)
-                    )
+                    simplex.noise3D(xNx * 0.0014, z * 0.0014, xNy * 0.0014)
                   );
                 const gully = gullyNoise * gullyNoise * 140 * heightFactor;
 
                 // Organic rim variation
                 const rimWobble =
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(
-                      nx * 0.00075 + 111,
-                      z * 0.00075 + 111,
-                      ny * 0.00075 + 111
-                    )
+                  simplex.noise3D(
+                    xNx * 0.00075 + 111,
+                    z * 0.00075 + 111,
+                    xNy * 0.00075 + 111
                   ) *
                   110 *
                   heightFactor;
 
                 // Natural sea breach on one side
-                const breachNoise = cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.00045 + 500,
-                    z * 0.00045 + 500,
-                    ny * 0.00045 + 500
-                  )
+                const breachNoise = simplex.noise3D(
+                  xNx * 0.00045 + 500,
+                  z * 0.00045 + 500,
+                  xNy * 0.00045 + 500
                 );
                 const breachDip =
                   Math.max(0, breachNoise - 0.28) * 350 * heightFactor;
@@ -4197,9 +4331,7 @@ export const ChillFlightLogic = {};
                 }
 
                 const ashDetail =
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(nx * 0.003, z * 0.003, ny * 0.003)
-                  ) *
+                  simplex.noise3D(xNx * 0.003, z * 0.003, xNy * 0.003) *
                   35 *
                   heightFactor;
                 n += mountainBase + calderaHeight + ashDetail;
@@ -4229,12 +4361,10 @@ export const ChillFlightLogic = {};
                 const ringMask = ringT * ringT * (3 - 2 * ringT);
 
                 // Tidal passes / channels breaking the ring into distinct tropical motus (islets)
-                const passNoise = cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.0018 + 444,
-                    z * 0.0018 + 444,
-                    ny * 0.0018 + 444
-                  )
+                const passNoise = simplex.noise3D(
+                  xNx * 0.0018 + 444,
+                  z * 0.0018 + 444,
+                  xNy * 0.0018 + 444
                 );
                 const motuFactor = Math.max(0, passNoise + 0.15);
 
@@ -4247,12 +4377,10 @@ export const ChillFlightLogic = {};
                 // Interior motu ridge: rugged jungle spine scaled by heightFactor (same
                 // approach as karst/caldera) so it actually reaches green-zone elevations.
                 // Uses ridged noise (1 - |n|) for steep sheer sides.
-                const ridgeRaw = cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.0032 + 222,
-                    z * 0.0032 + 222,
-                    ny * 0.0032 + 222
-                  )
+                const ridgeRaw = simplex.noise3D(
+                  xNx * 0.0032 + 222,
+                  z * 0.0032 + 222,
+                  xNy * 0.0032 + 222
                 );
                 const ridgeNoise = 1.0 - Math.abs(ridgeRaw);
                 const ridgeSharp = Math.pow(
@@ -4272,12 +4400,10 @@ export const ChillFlightLogic = {};
                 let volcanicPeak = 0;
                 if (shapeFactor > 0.54) {
                   const peakNorm = Math.min(1.0, (shapeFactor - 0.54) / 0.38);
-                  const peakRaw = cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(
-                      nx * 0.003 + 555,
-                      z * 0.003 + 555,
-                      ny * 0.003 + 555
-                    )
+                  const peakRaw = simplex.noise3D(
+                    xNx * 0.003 + 555,
+                    z * 0.003 + 555,
+                    xNy * 0.003 + 555
                   );
                   const peakNoise = 1.0 - Math.abs(peakRaw);
                   if (peakNoise > 0.28) {
@@ -4305,12 +4431,10 @@ export const ChillFlightLogic = {};
 
                   // Isolated sandbanks or small coral pinnacles (bommies) in the center of the lagoon
                   if (shapeFactor > 0.65) {
-                    const pinnacleNoise = cylNoise(x, (nx, ny) =>
-                      simplex.noise3D(
-                        nx * 0.0025 + 888,
-                        z * 0.0025 + 888,
-                        ny * 0.0025 + 888
-                      )
+                    const pinnacleNoise = simplex.noise3D(
+                      xNx * 0.0025 + 888,
+                      z * 0.0025 + 888,
+                      xNy * 0.0025 + 888
                     );
                     if (pinnacleNoise > 0.25) {
                       lagoonCarve -=
@@ -4321,9 +4445,7 @@ export const ChillFlightLogic = {};
 
                 // Fine sand dunes and beach berms
                 const sandDunes =
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(nx * 0.006, z * 0.006, ny * 0.006)
-                  ) *
+                  simplex.noise3D(xNx * 0.006, z * 0.006, xNy * 0.006) *
                   3.0 *
                   ringMask;
 
@@ -4340,9 +4462,7 @@ export const ChillFlightLogic = {};
                 const ridgeNoise =
                   1.0 -
                   Math.abs(
-                    cylNoise(x, (nx, ny) =>
-                      simplex.noise3D(nx * 0.001, z * 0.001, ny * 0.001)
-                    )
+                    simplex.noise3D(xNx * 0.001, z * 0.001, xNy * 0.001)
                   );
                 const ruggedness = ridgeNoise * ridgeNoise; // Sharpen ridges
 
@@ -4352,9 +4472,7 @@ export const ChillFlightLogic = {};
 
                 // Small scale surface roughness
                 islandHeight +=
-                  cylNoise(x, (nx, ny) =>
-                    simplex.noise3D(nx * 0.003, z * 0.003, ny * 0.003)
-                  ) *
+                  simplex.noise3D(xNx * 0.003, z * 0.003, xNy * 0.003) *
                   150 *
                   heightFactor;
 
@@ -4369,16 +4487,16 @@ export const ChillFlightLogic = {};
     // --- LARGE LAKES LOGIC (West) ---
     // (Left out for tracing the north coast road, which looks for the sea)
     if (x < -3000 && !options.ignoreLakes) {
-      const lakeRegion = cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0001 + 200, z * 0.0001 + 200, ny * 0.0001 + 200)
+      const lakeRegion = simplex.noise3D(
+        xNx * 0.0001 + 200,
+        z * 0.0001 + 200,
+        xNy * 0.0001 + 200
       );
       if (lakeRegion > 0.2) {
-        const lakeShape = cylNoise(x, (nx, ny) =>
-          simplex.noise3D(
-            nx * 0.0003 + 300,
-            z * 0.0003 + 300,
-            ny * 0.0003 + 300
-          )
+        const lakeShape = simplex.noise3D(
+          xNx * 0.0003 + 300,
+          z * 0.0003 + 300,
+          xNy * 0.0003 + 300
         );
         if (lakeShape > -0.1) {
           const westIntensity = Math.min(1, (-x - 3000) / 7000);
@@ -4391,20 +4509,16 @@ export const ChillFlightLogic = {};
             // Only potential islands in deeper parts of the lake (towards the middle)
             if (depthFactor > 0.1) {
               // Not all large lakes have them
-              const islandRegion = cylNoise(x, (nx, ny) =>
-                simplex.noise3D(
-                  nx * 0.0001 + 500,
-                  z * 0.0001 + 500,
-                  ny * 0.0001 + 500
-                )
+              const islandRegion = simplex.noise3D(
+                xNx * 0.0001 + 500,
+                z * 0.0001 + 500,
+                xNy * 0.0001 + 500
               );
               if (islandRegion > 0.2) {
-                const islandNoise = cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.002 + 600,
-                    z * 0.002 + 600,
-                    ny * 0.002 + 600
-                  )
+                const islandNoise = simplex.noise3D(
+                  xNx * 0.002 + 600,
+                  z * 0.002 + 600,
+                  xNy * 0.002 + 600
                 );
                 if (islandNoise > 0.5) {
                   // Pull the terrain up to form an island, back to at most the
@@ -4448,24 +4562,20 @@ export const ChillFlightLogic = {};
 
       if (x < xStart) {
         // Low-frequency meandering for the range center
-        const ridgeMeander = cylNoise(x, (nx, ny) =>
-          simplex.noise3D(
-            nx * 0.0001 + rangeLat * 100,
-            123,
-            ny * 0.0001 + rangeLat * 100
-          )
+        const ridgeMeander = simplex.noise3D(
+          xNx * 0.0001 + rangeLat * 100,
+          123,
+          xNy * 0.0001 + rangeLat * 100
         );
         const currentZCenter = zCenterBase + ridgeMeander * 2000;
 
         // Vary mountain presence - some areas have peaks, others are just foothills
         const presenceMod =
           0.5 +
-          cylNoise(x, (nx, ny) =>
-            simplex.noise3D(
-              nx * 0.0002 + rangeLat * 50,
-              789,
-              ny * 0.0002 + rangeLat * 50
-            )
+          simplex.noise3D(
+            xNx * 0.0002 + rangeLat * 50,
+            789,
+            xNy * 0.0002 + rangeLat * 50
           ) *
             0.5; // [0, 1]
 
@@ -4480,15 +4590,16 @@ export const ChillFlightLogic = {};
         // Angled spur coordinate branches out at ~37 degrees from the central spine
         const spurCoord = dx * 0.8 + side * dist * 0.6;
         const spurFreq = 0.0009;
+        const spurAngle = (spurCoord / MAP_WIDTH) * Math.PI * 2;
+        const spurNx = Math.cos(spurAngle) * wrapRadius;
+        const spurNy = Math.sin(spurAngle) * wrapRadius;
         const spurRidge =
           1.0 -
           Math.abs(
-            cylNoise(spurCoord, (nx, ny) =>
-              simplex.noise3D(
-                nx * spurFreq + rangeLat * 23.7,
-                dist * 0.0004 + 127.3,
-                ny * spurFreq + rangeLat * 23.7
-              )
+            simplex.noise3D(
+              spurNx * spurFreq + rangeLat * 23.7,
+              dist * 0.0004 + 127.3,
+              spurNy * spurFreq + rangeLat * 23.7
             )
           );
         const spurStrength = Math.pow(spurRidge, 1.4);
@@ -4533,20 +4644,16 @@ export const ChillFlightLogic = {};
             const foothillEnvelope =
               foothillT * foothillT * (3 - 2 * foothillT);
             const foothillNoise =
-              cylNoise(dx, (nx, ny) =>
-                simplex.noise3D(
-                  nx * 0.0008 + rangeLat * 31.2,
-                  dz * 0.0008 + rangeLat * 54.1,
-                  ny * 0.0008 + rangeLat * 31.2
-                )
+              simplex.noise3D(
+                dxNx * 0.0008 + rangeLat * 31.2,
+                dz * 0.0008 + rangeLat * 54.1,
+                dxNy * 0.0008 + rangeLat * 31.2
               ) *
                 0.65 +
-              cylNoise(dx, (nx, ny) =>
-                simplex.noise3D(
-                  nx * 0.0018 + 73.1,
-                  dz * 0.0018 + 89.2,
-                  ny * 0.0018 + 73.1
-                )
+              simplex.noise3D(
+                dxNx * 0.0018 + 73.1,
+                dz * 0.0018 + 89.2,
+                dxNy * 0.0018 + 73.1
               ) *
                 0.35;
             foothillHeight =
@@ -4561,43 +4668,38 @@ export const ChillFlightLogic = {};
           } else {
             // Domain warping curves ridges into natural serpentine mountain crests
             const warpX =
-              cylNoise(x, (nx, ny) =>
-                simplex.noise3D(
-                  nx * 0.0004 + rangeLat * 12.3,
-                  z * 0.0004,
-                  ny * 0.0004 + rangeLat * 12.3
-                )
+              simplex.noise3D(
+                xNx * 0.0004 + rangeLat * 12.3,
+                z * 0.0004,
+                xNy * 0.0004 + rangeLat * 12.3
               ) * 120;
             const warpZ =
-              cylNoise(x, (nx, ny) =>
-                simplex.noise3D(
-                  nx * 0.0004,
-                  z * 0.0004 + rangeLat * 34.5,
-                  ny * 0.0004
-                )
+              simplex.noise3D(
+                xNx * 0.0004,
+                z * 0.0004 + rangeLat * 34.5,
+                xNy * 0.0004
               ) * 120;
             const qx = dx + warpX;
             const qz = dz + warpZ;
+            const qxAngle = (qx / MAP_WIDTH) * Math.PI * 2;
+            const qxNx = Math.cos(qxAngle) * wrapRadius;
+            const qxNy = Math.sin(qxAngle) * wrapRadius;
 
             // 3-octave ridged multifractal: broad massifs -> arêtes -> crags
             let r1 =
               1.0 -
               Math.abs(
-                cylNoise(qx, (nx, ny) =>
-                  simplex.noise3D(nx * 0.0007, qz * 0.0007, ny * 0.0007)
-                )
+                simplex.noise3D(qxNx * 0.0007, qz * 0.0007, qxNy * 0.0007)
               );
             r1 = Math.pow(r1, 1.3);
 
             let r2 =
               1.0 -
               Math.abs(
-                cylNoise(qx, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.0016 + 127.1,
-                    qz * 0.0016 + 311.7,
-                    ny * 0.0016 + 127.1
-                  )
+                simplex.noise3D(
+                  qxNx * 0.0016 + 127.1,
+                  qz * 0.0016 + 311.7,
+                  qxNy * 0.0016 + 127.1
                 )
               );
             r2 = Math.pow(r2, 1.4);
@@ -4605,12 +4707,10 @@ export const ChillFlightLogic = {};
             let r3 =
               1.0 -
               Math.abs(
-                cylNoise(qx, (nx, ny) =>
-                  simplex.noise3D(
-                    nx * 0.0035 + 241.3,
-                    qz * 0.0035 + 189.5,
-                    ny * 0.0035 + 241.3
-                  )
+                simplex.noise3D(
+                  qxNx * 0.0035 + 241.3,
+                  qz * 0.0035 + 189.5,
+                  qxNy * 0.0035 + 241.3
                 )
               );
 
@@ -4636,12 +4736,10 @@ export const ChillFlightLogic = {};
 
           // --- VALLEY LOGIC ---
           // Introduced occasional valleys using low-frequency noise.
-          const valleyNoise = cylNoise(x, (nx, ny) =>
-            simplex.noise3D(
-              nx * 0.00012 + rangeLat * 77,
-              z * 0.00012 + rangeLat * 88,
-              ny * 0.00012 + rangeLat * 77
-            )
+          const valleyNoise = simplex.noise3D(
+            xNx * 0.00012 + rangeLat * 77,
+            z * 0.00012 + rangeLat * 88,
+            xNy * 0.00012 + rangeLat * 77
           );
           // Map noise [-1, 1] to a factor where most of the noise (above -0.5) is 1.0 (mountain present),
           // and values below -0.5 dip into valleys (mountain absent).
@@ -4686,9 +4784,7 @@ export const ChillFlightLogic = {};
 
       // Add noise to the distance to make the shape irregular (domain warping)
       const warpNoise =
-        cylNoise(origX, (nx, ny) =>
-          simplex.noise3D(nx * 0.0005, origZ * 0.0005, ny * 0.0005)
-        ) * 200;
+        simplex.noise3D(origNx * 0.0005, origZ * 0.0005, origNy * 0.0005) * 200;
       const warpedDistSq = Math.pow(distV + warpNoise, 2);
 
       // Main Peak (Gaussian) - Wider base (sigma = 700 instead of 500)
@@ -4736,12 +4832,10 @@ export const ChillFlightLogic = {};
       const westOut = Math.min(1, (origX + 48000) / 6000);
       const absZ = Math.abs(origZ);
       const band = 1 - Math.min(1, Math.max(0, (absZ - 9000) / 4000));
-      const district = cylNoise(origX, (nx, ny) =>
-        simplex.noise3D(
-          nx * 0.00008 + 4100,
-          origZ * 0.00008 + 4100,
-          ny * 0.00008 + 4100
-        )
+      const district = simplex.noise3D(
+        origNx * 0.00008 + 4100,
+        origZ * 0.00008 + 4100,
+        origNy * 0.00008 + 4100
       );
       const strength = Math.min(1, Math.max(0, (district + 0.15) / 0.5));
       const floodRise = 150 * westIn * westOut * band * strength;
@@ -4798,7 +4892,15 @@ export const ChillFlightLogic = {};
     // --- RIVER CARVING LOGIC ---
     // Runs after all additive terrain passes (mountains, volcano) so it always wins.
     if (!options.ignoreRivers) {
-      const channel = riverChannelAt(x, z, origX, simplex, terrainFrequency);
+      const channel = riverChannelAt(
+        x,
+        z,
+        origX,
+        simplex,
+        terrainFrequency,
+        xNx,
+        xNy
+      );
       let maxRiverFactor = channel.river;
       let maxTributaryFactor = channel.tributary;
 
@@ -4919,8 +5021,10 @@ export const ChillFlightLogic = {};
       n = _lerp(n, terracedN, ef * 0.8);
 
       // 2. Giant Crystalline Spires (High-frequency, sharp, tall)
-      const spireNoise = cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0015, z * 0.0015, ny * 0.0015)
+      const spireNoise = simplex.noise3D(
+        xNx * 0.0015,
+        z * 0.0015,
+        xNy * 0.0015
       );
       if (spireNoise > 0.5) {
         // Square the noise to make the peaks very narrow and sharp
@@ -4930,17 +5034,13 @@ export const ChillFlightLogic = {};
 
       // 3. Endless Chasms (Deep, narrow fractures intersecting)
       const chasm1 = Math.abs(
-        cylNoise(x, (nx, ny) =>
-          simplex.noise3D(nx * 0.0008, z * 0.0008, ny * 0.0008)
-        )
+        simplex.noise3D(xNx * 0.0008, z * 0.0008, xNy * 0.0008)
       );
       const chasm2 = Math.abs(
-        cylNoise(x, (nx, ny) =>
-          simplex.noise3D(
-            nx * 0.0008 + 100,
-            z * 0.0008 + 100,
-            ny * 0.0008 + 100
-          )
+        simplex.noise3D(
+          xNx * 0.0008 + 100,
+          z * 0.0008 + 100,
+          xNy * 0.0008 + 100
         )
       );
       const minChasm = Math.min(chasm1, chasm2);
@@ -5087,11 +5187,7 @@ export const ChillFlightLogic = {};
     let isIceShelf = false;
     // Start freezing around 4°N (Z=-20000), fully frozen ~5000 units later
     const freezeBoundaryZ =
-      -20000 +
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.0002, z * 0.0002, ny * 0.0002)
-      ) *
-        2000;
+      -20000 + simplex.noise3D(xNx * 0.0002, z * 0.0002, xNy * 0.0002) * 2000;
     // Only the sea past the north coast freezes (seaIceAt), not the land's
     // lakes. Highways see it as sea (forRoad), so they end at the coast.
     if (
@@ -5102,26 +5198,18 @@ export const ChillFlightLogic = {};
     ) {
       const freezeFactor = Math.min(1, (freezeBoundaryZ - z) / 3000);
       if (freezeFactor > 0) {
+        const iceEdgeRaw = simplex.noise3D(
+          xNx * 0.0005,
+          z * 0.0005,
+          xNy * 0.0005
+        );
         // Create an ice shelf that is strictly above water (WATER_LEVEL + 3 to WATER_LEVEL + 7)
-        const targetIceLevel =
-          WATER_LEVEL +
-          3 +
-          Math.abs(
-            cylNoise(x, (nx, ny) =>
-              simplex.noise3D(nx * 0.0005, z * 0.0005, ny * 0.0005)
-            )
-          ) *
-            4;
+        const targetIceLevel = WATER_LEVEL + 3 + Math.abs(iceEdgeRaw) * 4;
 
         // Instead of lerping the height (which creates a gentle slope that z-fights with waves),
         // we use a noise threshold to create an organic, sharp ice cliff.
         // We use a low-frequency noise (0.0005) so the boundary doesn't alias/flicker on low-LOD chunks.
-        const edgeNoise =
-          cylNoise(x, (nx, ny) =>
-            simplex.noise3D(nx * 0.0005, z * 0.0005, ny * 0.0005)
-          ) *
-            0.5 +
-          0.5; // 0 to 1
+        const edgeNoise = iceEdgeRaw * 0.5 + 0.5; // 0 to 1
 
         if (freezeFactor > edgeNoise) {
           if (n < targetIceLevel) {
@@ -5132,16 +5220,12 @@ export const ChillFlightLogic = {};
             // Gives the vast frozen northern shelf natural texture and height variation instead of being flat
             const hummock =
               Math.abs(
-                cylNoise(x, (nx, ny) =>
-                  simplex.noise3D(nx * 0.0012, z * 0.0012, ny * 0.0012)
-                )
+                simplex.noise3D(xNx * 0.0012, z * 0.0012, xNy * 0.0012)
               ) * 6.0;
-            const ridgeRaw = cylNoise(x, (nx, ny) =>
-              simplex.noise3D(
-                nx * 0.0028 + 314,
-                z * 0.0028 + 159,
-                ny * 0.0028 + 314
-              )
+            const ridgeRaw = simplex.noise3D(
+              xNx * 0.0028 + 314,
+              z * 0.0028 + 159,
+              xNy * 0.0028 + 314
             );
             const pressureRidge =
               Math.pow(
@@ -5149,9 +5233,7 @@ export const ChillFlightLogic = {};
                 1.4
               ) * 14.0;
             const sastrugi =
-              cylNoise(x, (nx, ny) =>
-                simplex.noise3D(nx * 0.006, z * 0.006, ny * 0.006)
-              ) * 2.0;
+              simplex.noise3D(xNx * 0.006, z * 0.006, xNy * 0.006) * 2.0;
 
             n += (hummock + pressureRidge + sastrugi) * freezeFactor;
           }
@@ -5630,21 +5712,19 @@ export const ChillFlightLogic = {};
     let baseRiverZ = l * latScale;
 
     const noiseOffset = l * 12.34;
+    const angle = (x / MAP_WIDTH) * Math.PI * 2;
+    const nx = Math.cos(angle) * wrapRadius;
+    const ny = Math.sin(angle) * wrapRadius;
 
     // Macro-meander: Massive, slow north/south shifting to break horizontal lines
     // Frequency 0.00002 means a wavelength of 50,000 units. Very smooth.
     const macroMeander =
-      cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.00002, noiseOffset + 50, ny * 0.00002)
-      ) * 5000;
+      simplex.noise3D(nx * 0.00002, noiseOffset + 50, ny * 0.00002) * 5000;
     baseRiverZ += macroMeander;
 
     // Squiggle intensity factor: Changes slowly over 20,000 units
     const squiggleFactor =
-      (cylNoise(x, (nx, ny) =>
-        simplex.noise3D(nx * 0.00005, noiseOffset + 100, ny * 0.00005)
-      ) +
-        1) *
+      (simplex.noise3D(nx * 0.00005, noiseOffset + 100, ny * 0.00005) + 1) *
       0.5; // [0, 1]
 
     if (l === 0) {
@@ -5657,10 +5737,8 @@ export const ChillFlightLogic = {};
 
       return (
         baseRiverZ +
-        cylNoise(x, (nx, ny) => simplex.noise3D(nx * freq1, 0, ny * freq1)) *
-          amp1 +
-        cylNoise(x, (nx, ny) => simplex.noise3D(nx * freq2, 100, ny * freq2)) *
-          amp2
+        simplex.noise3D(nx * freq1, 0, ny * freq1) * amp1 +
+        simplex.noise3D(nx * freq2, 100, ny * freq2) * amp2
       );
     } else {
       // Additional rivers
@@ -5672,14 +5750,8 @@ export const ChillFlightLogic = {};
 
       return (
         baseRiverZ +
-        cylNoise(x, (nx, ny) =>
-          simplex.noise3D(nx * freq1, noiseOffset, ny * freq1)
-        ) *
-          amp1 +
-        cylNoise(x, (nx, ny) =>
-          simplex.noise3D(nx * freq2, noiseOffset + 50, ny * freq2)
-        ) *
-          amp2
+        simplex.noise3D(nx * freq1, noiseOffset, ny * freq1) * amp1 +
+        simplex.noise3D(nx * freq2, noiseOffset + 50, ny * freq2) * amp2
       );
     }
   }
@@ -5861,17 +5933,32 @@ export const ChillFlightLogic = {};
   const ROAD_EAST_AIRPORT_CLEAR = 1300;
   const ROAD_EAST_MEADOW_CLEAR = 2300;
   let eastLine = null;
-  let eastLineKey = null;
+  let eastLineSeed = null;
+  let eastLineContinent = null;
+  let eastLineNoise = null;
+  let eastLineEpoch = -1;
   let tracingEast = false;
   function eastRoadLine() {
-    const key = `${exports.WORLD_SEED}|${exports.CONTINENT}`;
-    if (eastLineKey === key && eastLine) return eastLine;
-    if (tracingEast || !roadNoise || exports.customMap) return null;
+    if (exports.customMap) return null;
+    const epoch = roadNoise ? noiseEpoch(roadNoise) : -1;
+    if (
+      eastLine &&
+      eastLineSeed === exports.WORLD_SEED &&
+      eastLineContinent === exports.CONTINENT &&
+      eastLineNoise === roadNoise &&
+      eastLineEpoch === epoch
+    ) {
+      return eastLine;
+    }
+    if (tracingEast || !roadNoise) return null;
     tracingEast = true;
     try {
       eastLine = traceEastCoast(roadNoise);
       if (eastLine) eastRoadJoin(eastLine);
-      eastLineKey = key;
+      eastLineSeed = exports.WORLD_SEED;
+      eastLineContinent = exports.CONTINENT;
+      eastLineNoise = roadNoise;
+      eastLineEpoch = epoch;
     } finally {
       tracingEast = false;
     }
@@ -6207,15 +6294,30 @@ export const ChillFlightLogic = {};
   let coastRoadsOff = 0;
   function coastRoadLine(n) {
     if (coastRoadsOff > 0) return null;
-    const key = `${exports.WORLD_SEED}|${exports.CONTINENT}`;
+    if (exports.customMap) return null;
+    const epoch = roadNoise ? noiseEpoch(roadNoise) : -1;
     const cached = coastLines.get(n);
-    if (cached && cached.key === key) return cached.line;
-    if (tracingCoast.has(n) || !roadNoise || exports.customMap) return null;
+    if (
+      cached &&
+      cached.seed === exports.WORLD_SEED &&
+      cached.continent === exports.CONTINENT &&
+      cached.noise === roadNoise &&
+      cached.epoch === epoch
+    ) {
+      return cached.line;
+    }
+    if (tracingCoast.has(n) || !roadNoise) return null;
     tracingCoast.add(n);
     try {
       let line = traceCoast(n, roadNoise);
       if (line && !coastRoadJoin(line, roadNoise)) line = null;
-      coastLines.set(n, {key, line});
+      coastLines.set(n, {
+        seed: exports.WORLD_SEED,
+        continent: exports.CONTINENT,
+        noise: roadNoise,
+        epoch,
+        line,
+      });
       return line;
     } finally {
       tracingCoast.delete(n);
@@ -6609,6 +6711,9 @@ export const ChillFlightLogic = {};
   const routeLand = new Map();
   const routeOn = new Map();
   let routeSeed = null;
+  let routeContinent = null;
+  let routeSimplex = null;
+  let routeEpoch = -1;
 
   function routeLandAt(n, k, simplex, constants) {
     const key = n * 1e7 + k;
@@ -6626,6 +6731,7 @@ export const ChillFlightLogic = {};
             ignoreRoads: true,
             forRoad: true,
           }) > constants.WATER_LEVEL);
+      if (routeLand.size > 32768) routeLand.clear();
       routeLand.set(key, land);
     }
     return land;
@@ -6693,7 +6799,7 @@ export const ChillFlightLogic = {};
       }
       on = count >= minLand;
     }
-    if (routeOn.size > 200000) routeOn.clear();
+    if (routeOn.size > 32768) routeOn.clear();
     routeOn.set(key, on);
     return on;
   }
@@ -6708,10 +6814,20 @@ export const ChillFlightLogic = {};
     if (n === ROAD_EAST && !onEastSpan(along)) return false;
     // The north coast one runs between its two T junctions
     if (COAST[n] && !onCoastSpan(n, along)) return false;
-    if (routeSeed !== exports.WORLD_SEED || routeLand.size > 200000) {
+    const epoch = noiseEpoch(simplex);
+    if (
+      routeSeed !== exports.WORLD_SEED ||
+      routeContinent !== exports.CONTINENT ||
+      routeSimplex !== simplex ||
+      routeEpoch !== epoch ||
+      routeLand.size > 32768
+    ) {
       routeLand.clear();
       routeOn.clear();
       routeSeed = exports.WORLD_SEED;
+      routeContinent = exports.CONTINENT;
+      routeSimplex = simplex;
+      routeEpoch = epoch;
     }
     const k = Math.floor(along / ROUTE_STEP);
     return (
@@ -6736,7 +6852,10 @@ export const ChillFlightLogic = {};
   // Worked out on a HIGHWAY_BLUR.CELL grid (cached) and blended between
   const HIGHWAY_BLUR = {CELL: 50, RINGS: [200, 400], PER_RING: 8};
   const _highwayLand = new Map();
-  let _highwayLandSig = null;
+  let _highwayLandSimplex = null;
+  let _highwayLandEpoch = -1;
+  let _highwayLandSeed = null;
+  let _highwayLandContinent = null;
   function highwayLandAt(ix, iz, simplex, constants, lerp) {
     const key = ix * 100003 + iz;
     let v = _highwayLand.get(key);
@@ -6759,15 +6878,23 @@ export const ChillFlightLogic = {};
       }
     }
     v = sum / count;
-    if (_highwayLand.size > 200000) _highwayLand.clear();
+    if (_highwayLand.size > 32768) _highwayLand.clear();
     _highwayLand.set(key, v);
     return v;
   }
   function highwayLand(x, z, simplex, constants, lerp) {
-    const sig = `${exports.WORLD_SEED}:${simplex.noise2D(0.123, 0.456)}`;
-    if (sig !== _highwayLandSig) {
+    const epoch = noiseEpoch(simplex);
+    if (
+      _highwayLandSimplex !== simplex ||
+      _highwayLandEpoch !== epoch ||
+      _highwayLandSeed !== exports.WORLD_SEED ||
+      _highwayLandContinent !== exports.CONTINENT
+    ) {
       _highwayLand.clear();
-      _highwayLandSig = sig;
+      _highwayLandSimplex = simplex;
+      _highwayLandEpoch = epoch;
+      _highwayLandSeed = exports.WORLD_SEED;
+      _highwayLandContinent = exports.CONTINENT;
     }
     const fx = x / HIGHWAY_BLUR.CELL;
     const fz = z / HIGHWAY_BLUR.CELL;
@@ -6885,10 +7012,20 @@ export const ChillFlightLogic = {};
   const ACCESS_ROAD_SAMPLE = 20;
   const _accessRoadEnds = new WeakMap();
   function accessRoadEnds(i, simplex, constants, lerp) {
-    const signature = simplex.noise2D(0.123, 0.456);
+    const epoch = noiseEpoch(simplex);
     let cache = _accessRoadEnds.get(simplex);
-    if (!cache || cache.signature !== signature) {
-      cache = {signature, ends: []};
+    if (
+      !cache ||
+      cache.epoch !== epoch ||
+      cache.continent !== exports.CONTINENT ||
+      cache.worldSeed !== exports.WORLD_SEED
+    ) {
+      cache = {
+        epoch,
+        continent: exports.CONTINENT,
+        worldSeed: exports.WORLD_SEED,
+        ends: [],
+      };
       _accessRoadEnds.set(simplex, cache);
     }
     const ends = cache.ends;
@@ -7141,11 +7278,24 @@ export const ChillFlightLogic = {};
 
   // Every slip road ({pts, minX, maxX, minZ, maxZ}), cached per world
   let _slipRoads = null;
-  let _slipRoadsSig = null;
+  let _slipRoadsSimplex = null;
+  let _slipRoadsEpoch = -1;
+  let _slipRoadsSeed = null;
+  let _slipRoadsContinent = null;
   function slipRoads(simplex, constants) {
-    const sig = `${exports.WORLD_SEED}:${exports.CONTINENT}:${simplex.noise2D(0.123, 0.456)}`;
-    if (sig === _slipRoadsSig) return _slipRoads;
-    _slipRoadsSig = sig;
+    const epoch = noiseEpoch(simplex);
+    if (
+      _slipRoadsSimplex === simplex &&
+      _slipRoadsEpoch === epoch &&
+      _slipRoadsSeed === exports.WORLD_SEED &&
+      _slipRoadsContinent === exports.CONTINENT
+    ) {
+      return _slipRoads;
+    }
+    _slipRoadsSimplex = simplex;
+    _slipRoadsEpoch = epoch;
+    _slipRoadsSeed = exports.WORLD_SEED;
+    _slipRoadsContinent = exports.CONTINENT;
     _slipRoads = [];
     // Where each east-west road crosses the north-south ones
     const crossings = [];
@@ -7178,7 +7328,7 @@ export const ChillFlightLogic = {};
     // terrain workers, which place no landmarks first, would then fill the
     // ground up to slip roads the main thread never drew, burying the coast
     // road at the crossing
-    if (tracingCoast.size || coastRoadsOff > 0) _slipRoadsSig = null;
+    if (tracingCoast.size || coastRoadsOff > 0) _slipRoadsSimplex = null;
     for (const {n, c, ew} of crossings) {
       for (const sa of [-1, 1]) {
         for (const sb of [-1, 1]) {
@@ -7307,9 +7457,18 @@ export const ChillFlightLogic = {};
 
   function townSites(simplex, constants) {
     if (!simplex || exports.customMap) return [];
-    const signature = `${exports.WORLD_SEED}:${exports.CONTINENT}:${simplex.noise2D(0.123, 0.456)}`;
+    const epoch = noiseEpoch(simplex);
+    const worldSeed = exports.WORLD_SEED;
+    const continentVal = exports.CONTINENT;
     const cached = _townSites.get(simplex);
-    if (cached && cached.signature === signature) return cached.list;
+    if (
+      cached &&
+      cached.epoch === epoch &&
+      cached.worldSeed === worldSeed &&
+      cached.continent === continentVal
+    ) {
+      return cached.list;
+    }
     const consts = constants || {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
     const water = consts.WATER_LEVEL || 40;
     const hadRoadNoise = roadNoise;
@@ -7384,7 +7543,13 @@ export const ChillFlightLogic = {};
       coastRoadsOff--;
       if (!hadRoadNoise) roadNoise = null;
     }
-    _townSites.set(simplex, {signature, byRoad, list});
+    _townSites.set(simplex, {
+      epoch,
+      worldSeed,
+      continent: continentVal,
+      byRoad,
+      list,
+    });
     return list;
   }
 
@@ -7644,9 +7809,18 @@ export const ChillFlightLogic = {};
 
   function townPlazaSites(simplex, constants, lerp) {
     if (!simplex || exports.customMap) return [];
-    const signature = `${exports.WORLD_SEED}:${exports.CONTINENT}:${simplex.noise2D(0.123, 0.456)}`;
+    const epoch = noiseEpoch(simplex);
+    const worldSeed = exports.WORLD_SEED;
+    const continentVal = exports.CONTINENT;
     const cached = _townPlazaCache.get(simplex);
-    if (cached && cached.signature === signature) return cached.list;
+    if (
+      cached &&
+      cached.epoch === epoch &&
+      cached.worldSeed === worldSeed &&
+      cached.continent === continentVal
+    ) {
+      return cached.list;
+    }
     const consts =
       constants && constants.WATER_LEVEL !== undefined
         ? constants
@@ -7655,7 +7829,9 @@ export const ChillFlightLogic = {};
     const towns = townSites(simplex, consts);
     if (!towns.length) {
       const empty = {
-        signature,
+        epoch,
+        worldSeed,
+        continent: continentVal,
         list: [],
         byTown: new Map(),
         minX: 0,
@@ -7703,7 +7879,9 @@ export const ChillFlightLogic = {};
       if (!hadRoadNoise) roadNoise = null;
     }
     _townPlazaCache.set(simplex, {
-      signature,
+      epoch,
+      worldSeed,
+      continent: continentVal,
       list,
       byTown,
       minX,
@@ -7893,6 +8071,118 @@ export const ChillFlightLogic = {};
     return dist;
   }
 
+  // Conservative chunk-level AABB test for whether any point in
+  // [minX, maxX] x [minZ, maxZ] can have highwayDistance(x, z) < 150.
+  function boxNearHighway(minX, maxX, minZ, maxZ) {
+    if (!roadNoise) return false;
+    const mStart = Math.max(
+      0,
+      Math.round((maxX - ROAD_BASE_X) / ROAD_SPACING) - 1
+    );
+    const mEnd = Math.min(
+      ROAD_LAST,
+      Math.round((minX - ROAD_BASE_X) / ROAD_SPACING) + 1
+    );
+    for (let m = mStart; m <= mEnd; m++) {
+      for (let z = minZ; ; z += 200) {
+        const sz = z < maxZ ? z : maxZ;
+        const cx = getRoadCenterX(sz, m);
+        if (cx >= minX - 1000 && cx <= maxX + 1000) return true;
+        if (sz >= maxZ) break;
+      }
+    }
+    if (maxX > ROAD_EW_WEST && minX < ROAD_EW_EAST) {
+      const x0 = Math.max(minX, ROAD_EW_WEST);
+      const x1 = Math.min(maxX, ROAD_EW_EAST);
+      for (let x = x0; ; x += 200) {
+        const sx = x < x1 ? x : x1;
+        const cz = getRoadCenterZ(sx);
+        if (cz >= minZ - 1000 && cz <= maxZ + 1000) return true;
+        if (sx >= x1) break;
+      }
+    }
+    const eLine = eastRoadLine();
+    if (
+      eLine &&
+      maxZ >= eLine.zStart &&
+      minZ <= eLine.zEnd &&
+      maxX >= eLine.minX - 400 &&
+      minX <= eLine.maxX + 400
+    ) {
+      const z0 = Math.max(minZ, eLine.zStart);
+      const z1 = Math.min(maxZ, eLine.zEnd);
+      for (let z = z0; ; z += 250) {
+        const sz = z < z1 ? z : z1;
+        const cx = eastRawX(eLine, sz);
+        if (cx >= minX - 800 && cx <= maxX + 800) return true;
+        if (sz >= z1) break;
+      }
+    }
+    for (const m of COAST_ROADS) {
+      const cLine = coastRoadLine(m);
+      if (
+        cLine &&
+        maxX >= cLine.xStart &&
+        minX <= cLine.xEnd &&
+        maxZ >= cLine.minZ - 400 &&
+        minZ <= cLine.maxZ + 400
+      ) {
+        const x0 = Math.max(minX, cLine.xStart);
+        const x1 = Math.min(maxX, cLine.xEnd);
+        for (let x = x0; ; x += 250) {
+          const sx = x < x1 ? x : x1;
+          const cz = coastRawZ(cLine, sx);
+          if (cz >= minZ - 800 && cz <= maxZ + 800) return true;
+          if (sx >= x1) break;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Conservative chunk-level AABB test for whether any point in
+  // [minX, maxX] x [minZ, maxZ] can trigger isOnSlipRoad(x, z, margin, ...).
+  function boxNearSlipRoad(
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    maxMargin,
+    simplex,
+    constants
+  ) {
+    if (minX >= 2000) return false;
+    let maybe = maxZ > ROAD_EW_BASE_Z - 7000 && minZ < ROAD_EW_BASE_Z + 7000;
+    if (!maybe) {
+      for (const road of COAST_ROADS) {
+        const line = coastRoadLine(road);
+        if (
+          line &&
+          maxX > line.xStart - 2000 &&
+          minX < line.xEnd + 2000 &&
+          maxZ > line.minZ - 2000 &&
+          minZ < line.maxZ + 2000
+        ) {
+          maybe = true;
+          break;
+        }
+      }
+    }
+    if (!maybe) return false;
+    const reach = SLIP.HALF + maxMargin;
+    for (const s of slipRoads(simplex, constants)) {
+      if (
+        maxX >= s.minX - reach &&
+        minX <= s.maxX + reach &&
+        maxZ >= s.minZ - reach &&
+        minZ <= s.maxZ + reach
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Returns a [0, 1] factor indicating how much a point is on the road.
   // 1.0 = fully on road, 0.0 = outside road + shoulder.
   function getRoadFactor(x, z) {
@@ -7944,12 +8234,7 @@ export const ChillFlightLogic = {};
   // One column of the honeycomb by its place in it (arches-logic.js looks
   // for neighbours of the same height to lay a fallen column across)
   exports.basaltCell = (col, row, simplex) =>
-    basaltColumn(
-      col,
-      row,
-      Math.floor((simplex.noise2D(12.34, 56.78) + 1) * 1e6),
-      simplex
-    );
+    basaltColumn(col, row, getBasaltSalt(simplex), simplex);
   exports.BASALT_CELL = BASALT_CELL;
   exports.BASALT_ROW = BASALT_ROW;
   exports.roadClear = roadClear;
@@ -7984,6 +8269,8 @@ export const ChillFlightLogic = {};
   exports.airportDistance = airportDistance;
   exports.getRoadFactor = getRoadFactor;
   exports.highwayDistance = highwayDistance;
+  exports.boxNearHighway = boxNearHighway;
+  exports.boxNearSlipRoad = boxNearSlipRoad;
   exports.highwayHeight = highwayHeight;
   exports.highwayY = highwayY;
   exports.ACCESS_ROADS = ACCESS_ROADS;

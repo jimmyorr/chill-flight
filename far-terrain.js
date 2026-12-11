@@ -175,20 +175,42 @@ function isActive() {
   );
 }
 
+const _farIndexCache = new Map();
+function getSharedFarIndex(segments) {
+  let idx = _farIndexCache.get(segments);
+  if (idx) return idx;
+  const gridX1 = segments + 1;
+  const IndexArray = gridX1 * gridX1 > 65535 ? Uint32Array : Uint16Array;
+  const arr = new IndexArray(segments * segments * 6);
+  let o = 0;
+  for (let iz = 0; iz < segments; iz++) {
+    for (let ix = 0; ix < segments; ix++) {
+      const a = iz * gridX1 + ix;
+      const b = a + gridX1;
+      const c = b + 1;
+      const d = a + 1;
+      arr[o++] = a;
+      arr[o++] = b;
+      arr[o++] = d;
+      arr[o++] = b;
+      arr[o++] = c;
+      arr[o++] = d;
+    }
+  }
+  idx = new THREE.BufferAttribute(arr, 1);
+  _farIndexCache.set(segments, idx);
+  return idx;
+}
+
 function buildMesh(result) {
-  const geo = new THREE.PlaneGeometry(
-    FAR_CELL,
-    FAR_CELL,
-    FAR_SEGMENTS,
-    FAR_SEGMENTS
-  );
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position.array;
-  pos.set(result.buffers.terrainPositions);
+  const pos = result.buffers.terrainPositions;
   // Flatten everything below the water line into a sea surface.
   for (let i = 1; i < pos.length; i += 3) {
     if (pos[i] < WATER_LEVEL) pos[i] = WATER_LEVEL;
   }
+  const geo = new THREE.BufferGeometry();
+  geo.setIndex(getSharedFarIndex(FAR_SEGMENTS));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute(
     'color',
     new THREE.BufferAttribute(result.buffers.terrainColors, 3)
@@ -227,6 +249,7 @@ function disposeCell(key) {
   if (!cell) return;
   if (cell.mesh) {
     scene.remove(cell.mesh);
+    cell.mesh.geometry.setIndex(null);
     cell.mesh.geometry.dispose();
   }
   if (cell.pending) terrainWorkerManager.cancelJob(cell.i, cell.j, 'far');
@@ -285,6 +308,7 @@ function requestCell(i, j, nearDist = 0) {
       worldSeed: ChillFlightLogic.WORLD_SEED,
       forceIslandType: ChillFlightLogic.FORCE_ISLAND_TYPE,
       enableObjects: false,
+      terrainOnly: true,
     })
     .then((result) => {
       if (gen !== generation || cells.get(key) !== cell) return;

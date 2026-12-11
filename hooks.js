@@ -16,6 +16,8 @@ export const hooks = {
   vrMap: null, // minimap.js: in-VR 3D world map controller
   minimap: null, // minimap.js: {toggle, isVisible}
   clearFarTerrain: null, // far-terrain.js: drops the distant terrain ring
+  onChunkDispose: null, // breakables.js: (group) => void, clears chunk refs on chunk eviction
+  syncGrassPreset: null, // grass.js: disposes tall grass mesh when low preset or VR clears chunks
   onResume: null, // zen.js: called when flight starts or the game unpauses
   onJobProgress: null, // journal-screen.js: called by jobs.js when progress changes
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there

@@ -176,12 +176,11 @@ export class TerrainWorkerManager {
   }
 
   _processQueue() {
-    while (this.jobQueue.length > 0 && this.idleWorkers.length > 0) {
+    if (this.jobQueue.length > 1 && this.idleWorkers.length > 0) {
       // Highest priority chunk first
-      if (this.jobQueue.length > 1) {
-        this.jobQueue.sort((a, b) => b.priority - a.priority);
-      }
-
+      this.jobQueue.sort((a, b) => b.priority - a.priority);
+    }
+    while (this.jobQueue.length > 0 && this.idleWorkers.length > 0) {
       const job = this.jobQueue.shift();
       const worker = this.idleWorkers.pop();
 
@@ -247,13 +246,15 @@ export class TerrainWorkerManager {
           MAP_WORLD_SIZE: 10000,
           MAP_HEIGHT_SCALE: 400,
         },
-        worldSeed: options.worldSeed || 1,
+        worldSeed: options.worldSeed !== undefined ? options.worldSeed : 1,
         forceIslandType: options.forceIslandType,
         forceContinent: options.forceContinent,
         xmas: options.xmas,
         xmasDay: options.xmasDay,
         enableObjects: options.enableObjects !== false,
         morphGrid: options.morphGrid,
+        findClearings: options.findClearings,
+        terrainOnly: Boolean(options.terrainOnly),
       };
 
       const job = {

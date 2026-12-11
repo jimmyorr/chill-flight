@@ -108,6 +108,7 @@ import {
   chunkQueueSet,
   chunks,
   clearElevationCache,
+  clearInstancedMeshPool,
   createRockArchGeometries,
   deadCottonwoodGeo,
   deadTreeGeo,
@@ -459,6 +460,24 @@ const lodNearMat = createLodDebugMat(0xff2a85, 0x330519);
 const lodMidMat = createLodDebugMat(0x00e5ff, 0x002933);
 const lodFarMat = createLodDebugMat(0x4b5be8, 0x0a0d2e);
 
+// Tiered capacity sizing for tile and shadow InstancedMeshes: starts with a
+// small floor (8) and grows in ~1.25x aligned steps instead of 2x power-of-2
+// doubling, cutting capacity waste while keeping headroom against count jitter.
+function instancedCapacity(count, maxInstances = Infinity) {
+  let cap;
+  if (count <= 8) cap = 8;
+  else if (count <= 16) cap = 16;
+  else if (count <= 32) cap = 32;
+  else if (count <= 64) cap = 64;
+  else {
+    const target = Math.ceil(count * 1.25);
+    const step =
+      target <= 256 ? 32 : target <= 1024 ? 64 : target <= 4096 ? 256 : 512;
+    cap = Math.ceil(target / step) * step;
+  }
+  return Math.max(count, Math.min(maxInstances, cap));
+}
+
 class GlobalInstanceManager {
   constructor() {
     this.types = new Map();
@@ -486,6 +505,7 @@ class GlobalInstanceManager {
     this._tileSigs = new Map();
     this._farTileSigs = new Map();
     this._shadowSig = '';
+    this._lastShadowsEnabled = null;
     this._shadowLightPos = new THREE.Vector3(Infinity, Infinity, Infinity);
     this._shadowTargetPos = new THREE.Vector3(Infinity, Infinity, Infinity);
     if (renderer?.shadowMap) {
@@ -526,15 +546,9 @@ class GlobalInstanceManager {
     castsShadow = true,
     {alwaysVisible = false, noLodColor = false} = {}
   ) {
-    // Shadow-only mesh with just the instances near the plane, kept in
-    // shadowGroup (visible only during shadowMap.render) so the main pass
-    // skips it completely instead of binding materials for a 0-instance draw.
-    let shadowMesh = null;
-    if (castsShadow) {
-      shadowMesh = this._createShadowMesh(geo, mat, Math.min(64, maxInstances));
-      this.shadowGroup.add(shadowMesh);
-    }
-
+    // Shadow-only mesh is allocated lazily in rebuildAll() only when shadow
+    // casters of this type exist and shadows are enabled, and disposed when
+    // count drops to 0.
     this.types.set(type, {
       type,
       idx: this.types.size,
@@ -547,7 +561,9 @@ class GlobalInstanceManager {
       maxInstances,
       alwaysVisible,
       noLodColor,
-      shadowMesh,
+      shadowMesh: null,
+      shadowGeo: castsShadow ? geo : null,
+      customDepthMaterial: null,
       shadowShare: null,
       shadowSig: '',
       screenSized: false,
@@ -616,12 +632,27 @@ class GlobalInstanceManager {
         typeInfo.shadowMesh.dispose();
         typeInfo.shadowMesh = null;
       }
+      typeInfo.shadowGeo = null;
       typeInfo.shadowShare = shadowGeo._shadowShare;
     } else {
       typeInfo.shadowShare = null;
-      typeInfo.shadowMesh.geometry = shadowGeo;
+      typeInfo.shadowGeo = shadowGeo;
+      if (typeInfo.shadowMesh) {
+        typeInfo.shadowMesh.geometry = shadowGeo;
+      }
     }
     this._configVersion++;
+    this.requestRebuild();
+  }
+
+  setShadowDepthMaterial(type, customDepthMaterial) {
+    const typeInfo = this.types.get(type);
+    typeInfo.customDepthMaterial = customDepthMaterial;
+    if (typeInfo.shadowMesh) {
+      typeInfo.shadowMesh.customDepthMaterial = customDepthMaterial;
+    }
+    this._configVersion++;
+    this.requestRebuild();
   }
 
   _tileMat(typeInfo, tileKey) {
@@ -652,29 +683,36 @@ class GlobalInstanceManager {
     let mesh = typeInfo.tiles.get(tileKey);
     const tileSize = isFar ? FAR_TILE_SIZE : TREE_TILE_SIZE;
     const cullRadius = isFar ? FAR_TILE_CULL_RADIUS : TREE_TILE_CULL_RADIUS;
-    if (!mesh || mesh.instanceMatrix.count < count) {
-      if (mesh) mesh.parent?.remove(mesh);
-      // Round capacity up so tiles don't reallocate for every few trees.
-      const capacity = Math.max(64, 2 ** Math.ceil(Math.log2(count)));
-      mesh = createTreeInstancedMesh(geo, mat, capacity, typeInfo.useColor);
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      mesh.matrixAutoUpdate = false;
-      mesh.renderOrder = typeInfo.renderOrder || 0;
-      mesh.boundingSphere = new THREE.Sphere(
-        new THREE.Vector3(
-          (tileX + 0.5) * tileSize,
-          800,
-          (tileZ + 0.5) * tileSize
-        ),
-        cullRadius
-      );
-      typeInfo.tiles.set(tileKey, mesh);
-      (isFar ? this.farGroup : this.group).add(mesh);
-    } else {
-      if (mesh.geometry !== geo) mesh.geometry = geo;
-      if (mesh.material !== mat) mesh.material = mat;
+    const curCap = mesh ? mesh.instanceMatrix.count : 0;
+    const shouldGrow = !mesh || curCap < count;
+    const shouldShrink = Boolean(mesh) && curCap > 16 && count < curCap * 0.33;
+    if (shouldGrow || shouldShrink) {
+      const capacity = instancedCapacity(count, typeInfo.maxInstances);
+      if (!mesh || capacity !== curCap) {
+        if (mesh) {
+          mesh.parent?.remove(mesh);
+          mesh.dispose();
+        }
+        mesh = createTreeInstancedMesh(geo, mat, capacity, typeInfo.useColor);
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        mesh.matrixAutoUpdate = false;
+        mesh.renderOrder = typeInfo.renderOrder || 0;
+        mesh.boundingSphere = new THREE.Sphere(
+          new THREE.Vector3(
+            (tileX + 0.5) * tileSize,
+            800,
+            (tileZ + 0.5) * tileSize
+          ),
+          cullRadius
+        );
+        typeInfo.tiles.set(tileKey, mesh);
+        (isFar ? this.farGroup : this.group).add(mesh);
+        return mesh;
+      }
     }
+    if (mesh.geometry !== geo) mesh.geometry = geo;
+    if (mesh.material !== mat) mesh.material = mat;
     return mesh;
   }
 
@@ -684,6 +722,44 @@ class GlobalInstanceManager {
     mesh.parent?.remove(mesh);
     mesh.dispose();
     typeInfo.tiles.delete(meshKey);
+  }
+
+  clear() {
+    for (const typeInfo of this.types.values()) {
+      for (const meshKey of [...typeInfo.tiles.keys()]) {
+        this._removeTileMesh(typeInfo, meshKey);
+      }
+      typeInfo.tileSigs.clear();
+      if (typeInfo.shadowMesh) {
+        this.shadowGroup.remove(typeInfo.shadowMesh);
+        typeInfo.shadowMesh.dispose();
+        typeInfo.shadowMesh = null;
+      }
+      typeInfo.shadowSig = '';
+    }
+    this._tileSigs.clear();
+    this._farTileSigs.clear();
+    this._shadowSig = '';
+    this._shadowLightPos.set(Infinity, Infinity, Infinity);
+    this._shadowTargetPos.set(Infinity, Infinity, Infinity);
+    if (chunks.size > 0) {
+      chunks.forEach((chunk) => {
+        const instanceData = chunk.userData.instanceData;
+        if (!instanceData) return;
+        for (const type in instanceData) {
+          const data = instanceData[type];
+          if (data._tileMesh || data._shadowMesh) {
+            data._tileMesh = null;
+            data._tileSlot = 0;
+            data._tileIsFar = false;
+            data._shadowMesh = null;
+            data._shadowSlot = 0;
+            syncDrawnAt(data);
+          }
+        }
+      });
+    }
+    this._dirty = true;
   }
 
   rebuildAll() {
@@ -710,9 +786,15 @@ class GlobalInstanceManager {
       this._closeMask = closeMask;
       this._dirty = true;
     }
-    const hasShadowCam =
+    const shadowsEnabled =
       Boolean(dirLight.castShadow) &&
-      (state.sunLightFactor ?? 1) >= 0.05 &&
+      (state.isWarmingUp || (state.sunLightFactor ?? 1) >= 0.05);
+    if (shadowsEnabled !== this._lastShadowsEnabled) {
+      this._lastShadowsEnabled = shadowsEnabled;
+      this._dirty = true;
+    }
+    const hasShadowCam =
+      shadowsEnabled &&
       dirLight.position.distanceToSquared(dirLight.target.position) > 100;
     if (
       !this._dirty &&
@@ -740,6 +822,9 @@ class GlobalInstanceManager {
         shadowCam.matrixWorldInverse
       );
       _shadowFrustum.setFromProjectionMatrix(_shadowMatrix);
+    } else if (!shadowsEnabled) {
+      this._shadowLightPos.set(Infinity, Infinity, Infinity);
+      this._shadowTargetPos.set(Infinity, Infinity, Infinity);
     }
 
     const detailRadius = canopyDetailRadius();
@@ -751,7 +836,7 @@ class GlobalInstanceManager {
       ? LEAN_PROP_RADIUS
       : Math.max(maxNearRadius, this._maxFarRadius);
     const sigPrefix = `${this._configVersion}|${state._enableObjects ? 1 : 0}|${detailRadius}|${lean ? 'l' : ''}|`;
-    const shadowSigPrefix = `${this._configVersion}|${state._enableObjects ? 1 : 0}|`;
+    const shadowSigPrefix = `${this._configVersion}|${state._enableObjects ? 1 : 0}|${shadowsEnabled ? 1 : 0}|`;
     const tileChunks = new Map();
     const farTileChunks = new Map();
     const shadowChunks = [];
@@ -796,25 +881,27 @@ class GlobalInstanceManager {
       farEntry.list.push({chunk, chunkDistance, id});
       farEntry.sig += `${id}:${farBand},`;
 
-      let castsShadows;
-      if (hasShadowCam) {
-        const cx = chunkX * CHUNK_SIZE;
-        const cz = chunkZ * CHUNK_SIZE;
-        const minY = chunk.userData.minY ?? 0;
-        const maxY = chunk.userData.maxY ?? 800;
-        _chunkShadowBox.min.set(
-          cx - SHADOW_CHUNK_HALF,
-          minY,
-          cz - SHADOW_CHUNK_HALF
-        );
-        _chunkShadowBox.max.set(
-          cx + SHADOW_CHUNK_HALF,
-          maxY,
-          cz + SHADOW_CHUNK_HALF
-        );
-        castsShadows = _shadowFrustum.intersectsBox(_chunkShadowBox);
-      } else {
-        castsShadows = chunkDistance <= TREE_SHADOW_CHUNK_RADIUS;
+      let castsShadows = false;
+      if (shadowsEnabled) {
+        if (hasShadowCam) {
+          const cx = chunkX * CHUNK_SIZE;
+          const cz = chunkZ * CHUNK_SIZE;
+          const minY = chunk.userData.minY ?? 0;
+          const maxY = chunk.userData.maxY ?? 800;
+          _chunkShadowBox.min.set(
+            cx - SHADOW_CHUNK_HALF,
+            minY,
+            cz - SHADOW_CHUNK_HALF
+          );
+          _chunkShadowBox.max.set(
+            cx + SHADOW_CHUNK_HALF,
+            maxY,
+            cz + SHADOW_CHUNK_HALF
+          );
+          castsShadows = _shadowFrustum.intersectsBox(_chunkShadowBox);
+        } else {
+          castsShadows = chunkDistance <= TREE_SHADOW_CHUNK_RADIUS;
+        }
       }
       if (castsShadows) {
         shadowChunks.push(chunk);
@@ -1021,7 +1108,7 @@ class GlobalInstanceManager {
         const instanceData = chunk.userData.instanceData;
         for (const type in instanceData) {
           const typeInfo = this.types.get(type);
-          if (!typeInfo?.shadowMesh && !typeInfo?.shadowShare) continue;
+          if (!typeInfo?.shadowGeo && !typeInfo?.shadowShare) continue;
           const data = instanceData[type];
           if (!data.count) continue;
           const share = typeInfo.shadowShare;
@@ -1084,10 +1171,18 @@ class GlobalInstanceManager {
                   n * 16
                 );
                 if (typeInfo.useColor) {
-                  mesh.instanceColor.array.set(
-                    data.colors.subarray(0, data.count * 3),
-                    n * 3
-                  );
+                  if (data.colors) {
+                    mesh.instanceColor.array.set(
+                      data.colors.subarray(0, data.count * 3),
+                      n * 3
+                    );
+                  } else {
+                    mesh.instanceColor.array.fill(
+                      1,
+                      n * 3,
+                      (n + data.count) * 3
+                    );
+                  }
                 }
               } else {
                 copyScaledMatrices(
@@ -1104,7 +1199,7 @@ class GlobalInstanceManager {
                   const co = (n + i) * 3;
                   // Types drawn without instance colours (trunks) leave
                   // theirs at 0: those take the species colour alone
-                  if (tinted) {
+                  if (tinted && srcC) {
                     const sco = i * 3;
                     dstC[co] = srcC[sco] * cr;
                     dstC[co + 1] = srcC[sco + 1] * cg;
@@ -1126,8 +1221,7 @@ class GlobalInstanceManager {
       }
 
       if (!shadowDirty) continue;
-      let shadowMesh = typeInfo.shadowMesh;
-      if (!shadowMesh) continue;
+      if (!typeInfo.shadowGeo) continue;
       const sEntry = shadowParts.get(type);
       const nextShadowSig = sEntry ? sEntry.sig : shadowSigPrefix;
       if (typeInfo.shadowSig === nextShadowSig) continue;
@@ -1136,21 +1230,35 @@ class GlobalInstanceManager {
       let total = 0;
       for (const {data} of parts) total += data.count;
       total = Math.min(total, typeInfo.maxInstances);
-      if (shadowMesh.instanceMatrix.count < total) {
-        const capacity = Math.min(
-          typeInfo.maxInstances,
-          Math.max(64, 2 ** Math.ceil(Math.log2(total)))
-        );
-        const next = this._createShadowMesh(
-          shadowMesh.geometry,
-          typeInfo.mat,
-          capacity,
-          shadowMesh.customDepthMaterial
-        );
-        this.shadowGroup.remove(shadowMesh);
-        shadowMesh.dispose();
-        this.shadowGroup.add(next);
-        typeInfo.shadowMesh = shadowMesh = next;
+      let shadowMesh = typeInfo.shadowMesh;
+      if (total === 0) {
+        if (shadowMesh) {
+          this.shadowGroup.remove(shadowMesh);
+          shadowMesh.dispose();
+          typeInfo.shadowMesh = null;
+        }
+        continue;
+      }
+      const curCap = shadowMesh ? shadowMesh.instanceMatrix.count : 0;
+      const shouldGrow = !shadowMesh || curCap < total;
+      const shouldShrink =
+        Boolean(shadowMesh) && curCap > 16 && total < curCap * 0.33;
+      if (shouldGrow || shouldShrink) {
+        const capacity = instancedCapacity(total, typeInfo.maxInstances);
+        if (!shadowMesh || capacity !== curCap) {
+          const next = this._createShadowMesh(
+            typeInfo.shadowGeo,
+            typeInfo.mat,
+            capacity,
+            typeInfo.customDepthMaterial
+          );
+          if (shadowMesh) {
+            this.shadowGroup.remove(shadowMesh);
+            shadowMesh.dispose();
+          }
+          this.shadowGroup.add(next);
+          typeInfo.shadowMesh = shadowMesh = next;
+        }
       }
       let n = 0;
       for (const {data, share} of parts) {
@@ -1929,8 +2037,10 @@ for (const [type, geo] of Object.entries(buildLandmarkGeos(LANDMARK_HOUSES))) {
   }
 }
 // The sails turn in their shader, shadows too
-globalInstancer.types.get('windmillBlades').shadowMesh.customDepthMaterial =
-  windmillBladesDepthMat;
+globalInstancer.setShadowDepthMaterial(
+  'windmillBlades',
+  windmillBladesDepthMat
+);
 
 // Distant versions (beyond TREE_LOD_CHUNK_RADIUS). The costliest models get a
 // simple shape fitted to their bounds (same material and instance colors);
@@ -2133,12 +2243,8 @@ globalInstancer.setFarGeometry('sheepDark', null);
 
 // Swamp biome vegetation and backwater props (swamp-models.js, vertex-colored)
 const swampGeos = buildSwampGeos();
-for (const [type, canopyHex, barkHex] of [
-  ['swampCypress', 0x3d5c2e, 0x4b3b2c],
-  ['swampCypressMoss', 0x485e38, 0x4b3b2c],
-  ['swampTupelo', 0x3b582c, 0x4a3b2c],
-]) {
-  const farSwamp = createSwampFarCanopy(swampGeos[type], canopyHex, barkHex);
+for (const type of ['swampCypress', 'swampCypressMoss', 'swampTupelo']) {
+  const farSwamp = createSwampFarCanopy(swampGeos[type]);
   globalInstancer.registerType(type, swampGeos[type], boatMat, 12000);
   // Far away, a blob in the shared far canopy mesh (one draw a tile for all
   // the trees, not one per kind)
@@ -2493,27 +2599,36 @@ const _up = new THREE.Vector3();
 const _glowNormal = new THREE.Vector3();
 const WATER_DEPTH_RANGE = 40;
 
-function attachWaterDepthTexture(waterMesh, heightGrid, softDepth, reef) {
+function attachWaterDepthTexture(
+  waterMesh,
+  waterDepthRGBA,
+  heightGrid,
+  softDepth,
+  reef
+) {
   const n = state.SEGMENTS + 1;
-  const encode = (depth) =>
-    Math.max(
-      0,
-      Math.min(
-        255,
-        Math.round(((depth - WATER_DEPTH_MIN) / WATER_DEPTH_RANGE) * 255)
-      )
-    );
-  // R: exact depth (foam at the waterline). G: softened depth (color and
-  // transparency, blending gradually from the beach to open water). B, A:
-  // how much coral reef shows through, dark teal and dusky pink
-  // (terrain-gen.js reefWeights).
-  const bytes = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) {
-    bytes[i * 4] = encode(WATER_LEVEL - heightGrid[i]);
-    bytes[i * 4 + 1] = encode(softDepth[i]);
-    if (reef) {
-      bytes[i * 4 + 2] = Math.round(reef[i * 2] * 255);
-      bytes[i * 4 + 3] = Math.round(reef[i * 2 + 1] * 255);
+  let bytes = waterDepthRGBA;
+  if (!bytes) {
+    const encode = (depth) =>
+      Math.max(
+        0,
+        Math.min(
+          255,
+          Math.round(((depth - WATER_DEPTH_MIN) / WATER_DEPTH_RANGE) * 255)
+        )
+      );
+    // R: exact depth (foam at the waterline). G: softened depth (color and
+    // transparency, blending gradually from the beach to open water). B, A:
+    // how much coral reef shows through, dark teal and dusky pink
+    // (terrain-gen.js reefWeights).
+    bytes = new Uint8Array(n * n * 4);
+    for (let i = 0; i < n * n; i++) {
+      bytes[i * 4] = encode(WATER_LEVEL - heightGrid[i]);
+      bytes[i * 4 + 1] = encode(softDepth[i]);
+      if (reef) {
+        bytes[i * 4 + 2] = Math.round(reef[i * 2] * 255);
+        bytes[i * 4 + 3] = Math.round(reef[i * 2 + 1] * 255);
+      }
     }
   }
   const tex = new THREE.DataTexture(bytes, n, n, THREE.RGBAFormat);
@@ -2553,11 +2668,15 @@ export function disposeWaterDepthTexture(waterMesh) {
   if (waterMesh && waterMesh.userData.depthTex) {
     waterMesh.userData.depthTex.dispose();
     waterMesh.userData.depthTex = null;
-    if (waterMesh.material !== waterMaterial) {
+    const mat = waterMesh.material;
+    if (mat && mat !== waterMaterial) {
+      if (mat.userData?.depthUniforms?.uDepthTex) {
+        mat.userData.depthUniforms.uDepthTex.value = null;
+      }
       if (_waterMaterialPool.length < 64) {
-        _waterMaterialPool.push(waterMesh.material);
+        _waterMaterialPool.push(mat);
       } else {
-        waterMesh.material.dispose();
+        mat.dispose();
       }
       waterMesh.material = waterMaterial;
     }
@@ -2652,13 +2771,18 @@ const roadHeightCache = new Map();
 const MAX_ROAD_HEIGHT_CACHE = 8000;
 let roadHeightSeed = null;
 
+function syncRoadCachesSeed() {
+  if (roadHeightSeed !== ChillFlightLogic.WORLD_SEED) {
+    roadHeightCache.clear();
+    abutmentCache.clear();
+    roadHeightSeed = ChillFlightLogic.WORLD_SEED;
+  }
+}
+
 // Highway n's planned height and the terrain under it at world `along` wa
 // (its centre `across` at roadC)
 function roadHeightAt(n, wa, roadC) {
-  if (roadHeightSeed !== ChillFlightLogic.WORLD_SEED) {
-    roadHeightCache.clear();
-    roadHeightSeed = ChillFlightLogic.WORLD_SEED;
-  }
+  syncRoadCachesSeed();
   const key = n * 1e8 + wa;
   const cached = roadHeightCache.get(key);
   if (cached !== undefined && (roadC === undefined || roadC === cached.roadC)) {
@@ -2690,6 +2814,7 @@ const isBridgeSample = ({rawY, actualTerrainH}) => rawY - actualTerrainH > 10;
 // ends; returns how many more bridge samples there were and the height of
 // the ground sample past them
 function findAbutment(n, wa, step) {
+  syncRoadCachesSeed();
   const key = (a) => `${ChillFlightLogic.WORLD_SEED}:${n}:${step}:${a}`;
   const cached = abutmentCache.get(key(wa));
   if (cached) return {extra: (cached.a - wa) / step - 1, y: cached.y};
@@ -2847,7 +2972,14 @@ class ChunkInstancer {
       e[14] + this.oz,
       e[15]
     );
-    if (color && b.cols) b.cols.push(color.r, color.g, color.b);
+    if (color) {
+      if (!b.cols) {
+        b.cols = new Array(((b.mats.length >> 4) - 1) * 3).fill(0);
+      }
+      b.cols.push(color.r, color.g, color.b);
+    } else if (b.cols) {
+      b.cols.push(0, 0, 0);
+    }
     return (b.mats.length >> 4) - 1;
   }
 
@@ -2860,13 +2992,15 @@ class ChunkInstancer {
       const matrices = new Float32Array(count * 16);
       if (prevCount) matrices.set(prev.matrices.subarray(0, prevCount * 16));
       matrices.set(b.mats, prevCount * 16);
-      const entry = {count, matrices};
-      if (b.cols) {
+      const entry = {count, matrices, colors: null};
+      if (b.cols || (prevCount && prev.colors)) {
         const colors = new Float32Array(count * 3);
         if (prevCount && prev.colors) {
           colors.set(prev.colors.subarray(0, prevCount * 3));
         }
-        colors.set(b.cols, prevCount * 3);
+        if (b.cols) {
+          colors.set(b.cols, prevCount * 3);
+        }
         entry.colors = colors;
       }
       this.data[type] = entry;
@@ -3030,6 +3164,40 @@ function inCrossingBox(x, z, crossCountry, pad) {
   );
 }
 
+// Shared immutable index buffers per near-terrain segment resolution so chunks
+// share one EBO instead of uploading a duplicate index buffer per chunk.
+const _terrainIndexCache = new Map();
+function getSharedTerrainIndex(segments) {
+  let idx = _terrainIndexCache.get(segments);
+  if (idx) return idx;
+  const gridX1 = segments + 1;
+  const IndexArray = gridX1 * gridX1 > 65535 ? Uint32Array : Uint16Array;
+  const arr = new IndexArray(segments * segments * 6);
+  let o = 0;
+  for (let iz = 0; iz < segments; iz++) {
+    for (let ix = 0; ix < segments; ix++) {
+      const a = iz * gridX1 + ix;
+      const b = a + gridX1;
+      const c = b + 1;
+      const d = a + 1;
+      arr[o++] = a;
+      arr[o++] = b;
+      arr[o++] = d;
+      arr[o++] = b;
+      arr[o++] = c;
+      arr[o++] = d;
+    }
+  }
+  idx = new THREE.BufferAttribute(arr, 1);
+  _terrainIndexCache.set(segments, idx);
+  return idx;
+}
+
+function disposeTerrainGeometry(geo) {
+  geo.setIndex(null);
+  geo.dispose();
+}
+
 // Builds a chunk's meshes from generateChunkData() output: a worker's result,
 // or (when workers are unavailable) data generated here on the main thread.
 function generateChunk(chunkX, chunkZ, workerData = null) {
@@ -3056,7 +3224,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     _terrainGeometryPool[_terrainGeometryPool.length - 1].parameters
       .widthSegments !== state.SEGMENTS
   ) {
-    _terrainGeometryPool.pop().dispose();
+    disposeTerrainGeometry(_terrainGeometryPool.pop());
   }
   if (_terrainGeometryPool.length > 0) {
     geometry = _terrainGeometryPool.pop();
@@ -3068,6 +3236,8 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
       state.SEGMENTS
     );
     geometry.rotateX(-Math.PI / 2);
+    geometry.deleteAttribute('uv');
+    geometry.setIndex(getSharedTerrainIndex(state.SEGMENTS));
     geometry.setAttribute(
       'color',
       new THREE.BufferAttribute(
@@ -3092,19 +3262,12 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
   const worldOffsetZ = chunkZ * CHUNK_SIZE;
 
   // Prop placements from the chunk data, used to build the meshes below.
-  const housePositions = [];
-  const twoStoryHousePositions = [];
-  const strawHutPositions = [];
-  const windmillPositions = [];
   let lighthousePos = null;
   const pierPositions = [];
   const campfirePositions = [];
   const chimneySmokePositions = [];
   const sailboatPositions = [];
   const pirateShipPositions = [];
-  const barnPositions = [];
-  const monasteryPositions = [];
-  const castleRuinsPositions = [];
   const rockArchPositions = [];
   const rockArchGrassPositions = [];
   let hasWater = !!workerData.hasWater;
@@ -3120,15 +3283,6 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
   morphY.array.set(workerData.buffers.morphHeights);
   morphY.needsUpdate = true;
   const cp = workerData.chunkProps;
-  if (cp.housePositions) housePositions.push(...cp.housePositions);
-  if (cp.twoStoryHousePositions)
-    twoStoryHousePositions.push(...cp.twoStoryHousePositions);
-  if (cp.strawHutPositions) strawHutPositions.push(...cp.strawHutPositions);
-  if (cp.barnPositions) barnPositions.push(...cp.barnPositions);
-  if (cp.monasteryPositions) monasteryPositions.push(...cp.monasteryPositions);
-  if (cp.castleRuinsPositions)
-    castleRuinsPositions.push(...cp.castleRuinsPositions);
-  if (cp.windmillPositions) windmillPositions.push(...cp.windmillPositions);
   if (cp.sailboatPositions) sailboatPositions.push(...cp.sailboatPositions);
   if (cp.pirateShipPositions)
     pirateShipPositions.push(...cp.pirateShipPositions);
@@ -3346,6 +3500,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     waterMesh.position.set(worldOffsetX, 0, worldOffsetZ);
     attachWaterDepthTexture(
       waterMesh,
+      workerData.buffers.waterDepthRGBA,
       workerData.buffers.heightGrid,
       workerData.buffers.softWaterDepth,
       workerData.buffers.reefGrid
@@ -4715,14 +4870,10 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
 
   group.userData.counts = {
     ...workerData.chunkProps.counts,
-    houses:
-      housePositions.length +
-      barnPositions.length +
-      monasteryPositions.length +
-      castleRuinsPositions.length,
+    houses: workerData.chunkProps.counts?.houses ?? 0,
     lighthouses: lighthousePos ? 1 : 0,
-    castles: castleRuinsPositions.length,
-    windmills: windmillPositions.length,
+    castles: workerData.chunkProps.counts?.castles ?? 0,
+    windmills: workerData.chunkProps.counts?.windmills ?? 0,
     campfires: campfirePositions.length,
     boats: sailboatPositions.length,
     pirateships: pirateShipPositions.length,
@@ -4933,22 +5084,21 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
     }
     if (child.isMesh || child.isInstancedMesh) {
       if (child.geometry && child.geometry.userData.unique) {
-        if (poolGeometries && child.geometry.userData.poolType === 'terrain') {
+        if (child.geometry.userData.poolType === 'terrain') {
           if (
+            poolGeometries &&
             _terrainGeometryPool.length < 25 &&
             child.geometry.parameters &&
             child.geometry.parameters.widthSegments === state.SEGMENTS
           ) {
             _terrainGeometryPool.push(child.geometry);
           } else {
-            child.geometry.dispose();
+            disposeTerrainGeometry(child.geometry);
           }
-        } else if (
-          poolGeometries &&
-          child.geometry.userData.poolType === 'water'
-        ) {
+        } else if (child.geometry.userData.poolType === 'water') {
           const wSegments = Math.max(1, Math.floor(state.SEGMENTS / 4));
           if (
+            poolGeometries &&
             _waterGeometryPool.length < 25 &&
             child.geometry.parameters &&
             child.geometry.parameters.widthSegments === wSegments
@@ -4969,16 +5119,33 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
   }
 
   for (let i = 0; i < instancedMeshesToRelease.length; i++) {
-    releaseInstancedMesh(instancedMeshesToRelease[i]);
+    const m = instancedMeshesToRelease[i];
+    if (poolGeometries) {
+      releaseInstancedMesh(m);
+    } else {
+      m.userData = {};
+      if (m.parent) m.parent.remove(m);
+      if (m.dispose) m.dispose();
+    }
   }
+  group.userData.terrainColors = null;
+  group.userData.worldPosition = null;
   group.userData.instanceData = null;
   group.userData.breakables = null;
+  group.userData.breakIndex = null;
+  group.userData.breakBroken = null;
   group.userData.breakwaters = null;
   group.userData.ramps = null;
   group.userData.meshProps = null;
   group.userData.objectsGroup = null;
   group.userData.watercraftGroup = null;
   group.userData.streetlightMeshes = null;
+  group.userData.campfires = null;
+  group.userData.campfireSmoke = null;
+  group.userData.chimneySmoke = null;
+  group.userData.lighthouseBeam = null;
+  group.userData.lighthouseLight = null;
+  group.userData.lighthouseTarget = null;
   disposeWaterDepthTexture(group.userData.water);
   group.userData.water = null;
   group.userData.sailboatPositions = null;
@@ -5000,10 +5167,14 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
   group.userData.rockArch = null;
   group.userData.roadSegments = null;
   group.userData.waterfallStreamSegments = null;
-  if (group.userData.volcanoGlow) volcanoGlow.intensity = 0;
+  if (group.userData.volcanoGlow) {
+    volcanoGlow.intensity = 0;
+    group.userData.volcanoGlow = false;
+  }
 
   scene.remove(group);
   chunks.delete(key);
+  hooks.onChunkDispose?.(group);
   watercraftChunks.delete(group);
   waterfallFeet.delete(group);
   birdChunks.delete(group);
@@ -5078,8 +5249,18 @@ export function clearAllChunks() {
   for (const [key, group] of [...chunks.entries()]) {
     disposeChunkGroup(group, key, false);
   }
-  while (_terrainGeometryPool.length > 0) _terrainGeometryPool.pop().dispose();
+  while (_terrainGeometryPool.length > 0) {
+    disposeTerrainGeometry(_terrainGeometryPool.pop());
+  }
   while (_waterGeometryPool.length > 0) _waterGeometryPool.pop().dispose();
+  while (_waterMaterialPool.length > 0) {
+    const mat = _waterMaterialPool.pop();
+    if (mat.userData?.depthUniforms?.uDepthTex) {
+      mat.userData.depthUniforms.uDepthTex.value = null;
+    }
+    mat.dispose();
+  }
+  clearInstancedMeshPool();
   while (strayBirds.children.length > 0) {
     strayBirds.remove(strayBirds.children[0]);
   }
@@ -5090,7 +5271,10 @@ export function clearAllChunks() {
   _hasPendingEvictions = false;
   clearChunkQueue();
   clearElevationCache();
-  globalInstancer.requestRebuild();
+  roadHeightCache.clear();
+  abutmentCache.clear();
+  globalInstancer.clear();
+  hooks.syncGrassPreset?.();
 }
 
 export function updateChunks() {
@@ -5172,51 +5356,17 @@ export function updateChunks() {
     return -dist * 10 + dot * 25;
   };
 
-  // Update dynamic priorities for workers
-  if (
+  const hasWorkers =
     typeof window !== 'undefined' &&
     terrainWorkerManager &&
-    terrainWorkerManager.isSupported
-  ) {
-    terrainWorkerManager.updatePriorities(computeChunkPriority);
-  }
+    terrainWorkerManager.isSupported;
 
-  const missingChunks = [];
-
-  for (let x = -renderDistance; x <= renderDistance; x++) {
-    for (let z = -renderDistance; z <= renderDistance; z++) {
-      const cx = currentChunkX + x;
-      const cz = currentChunkZ + z;
-      const key = `${cx},${cz}`;
-      if (!chunks.has(key) && !chunkQueueSet.has(key)) {
-        const priority = computeChunkPriority(cx, cz);
-        missingChunks.push({
-          cx,
-          cz,
-          key,
-          priority,
-          distSq: x * x + z * z,
-        });
-        chunkQueueSet.add(key);
-        if (
-          typeof window !== 'undefined' &&
-          terrainWorkerManager &&
-          terrainWorkerManager.isSupported
-        ) {
-          queueWorkerChunk(cx, cz, key, priority);
-        }
-      }
-    }
-  }
-
-  // Sort missing chunks ascending by priority so popping from the end yields the highest priority chunk
-  missingChunks.sort((a, b) => a.priority - b.priority);
-  state.chunkQueue.push(...missingChunks);
-
-  // Prune chunks from queue that are beyond renderDistance + 2 to prevent queue bloat
+  // Prune existing queued chunks beyond renderDistance + 2 first so cancelled
+  // jobs never race with newly prioritized work.
   const maxQueueDistSq = (renderDistance + 2) * (renderDistance + 2);
   const prunedQueue = [];
-  state.chunkQueue.forEach((item) => {
+  for (let i = 0; i < state.chunkQueue.length; i++) {
+    const item = state.chunkQueue[i];
     const dx = item.cx - currentChunkX;
     const dz = item.cz - currentChunkZ;
     const dSq = dx * dx + dz * dz;
@@ -5228,16 +5378,51 @@ export function updateChunks() {
       chunkQueueSet.delete(item.key);
       workerChunkRequests.delete(item.key);
       workerChunkResults.delete(item.key);
-      if (
-        typeof window !== 'undefined' &&
-        terrainWorkerManager &&
-        terrainWorkerManager.isSupported
-      ) {
+      workerChunkFailed.delete(item.key);
+      if (hasWorkers) {
         terrainWorkerManager.cancelJob(item.cx, item.cz);
       }
     }
-  });
+  }
   state.chunkQueue = prunedQueue;
+
+  // Update dynamic priorities for surviving worker jobs
+  if (hasWorkers) {
+    terrainWorkerManager.updatePriorities(computeChunkPriority);
+  }
+
+  const missingChunks = [];
+  for (let x = -renderDistance; x <= renderDistance; x++) {
+    for (let z = -renderDistance; z <= renderDistance; z++) {
+      const distSq = x * x + z * z;
+      if (distSq > maxQueueDistSq) continue;
+      const cx = currentChunkX + x;
+      const cz = currentChunkZ + z;
+      const key = `${cx},${cz}`;
+      if (!chunks.has(key) && !chunkQueueSet.has(key)) {
+        const priority = computeChunkPriority(cx, cz);
+        missingChunks.push({
+          cx,
+          cz,
+          key,
+          priority,
+          distSq,
+        });
+        chunkQueueSet.add(key);
+      }
+    }
+  }
+
+  // Sort missing chunks ascending by priority; dispatch to workers highest
+  // priority first so idle workers grab the plane's chunk and forward chunks.
+  missingChunks.sort((a, b) => a.priority - b.priority);
+  if (hasWorkers) {
+    for (let i = missingChunks.length - 1; i >= 0; i--) {
+      const item = missingChunks[i];
+      queueWorkerChunk(item.cx, item.cz, item.key, item.priority);
+    }
+  }
+  state.chunkQueue.push(...missingChunks);
   // Sort ascending by priority so popping from the end yields the highest priority chunk
   state.chunkQueue.sort((a, b) => a.priority - b.priority);
 

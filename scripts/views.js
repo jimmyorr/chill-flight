@@ -20,7 +20,41 @@ export const VIEWS = {
   swamp: 'x=-9000&y=250&z=8000&heading=0&pitch=-6&tod=0.5&clouds=0.2',
   swampLow: 'x=-9000&y=60&z=8000&heading=90&pitch=-3&tod=0.5&clouds=0.2',
   down: 'x=-3000&y=1200&z=-6000&heading=160&pitch=-89&tod=0.45&clouds=0.3',
+  // Snowy north forest: X = -3000, Z = -16500 (3.30 North, 0.60 West)
+  snow: 'x=-3000&y=240&z=-16500&heading=20&pitch=-8&tod=0.48&clouds=0.25',
+  // Far north pack ice margin (icebergs/floes/penguins): X = 0, Z = -39000 (7.80 North, 0.00 East)
+  packIce: 'x=0&y=230&z=-39000&heading=15&pitch=-8&tod=0.45&clouds=0.2',
+  // Arid south desert (cacti/joshua trees/adobe): X = -10500, Z = 19500 (3.90 South, 2.10 West)
+  desert: 'x=-10500&y=280&z=19500&heading=140&pitch=-8&tod=0.55&clouds=0.1',
+  // Grand Canyon gorge & river: X = 3000, Z = 18000 (3.60 South, 0.60 East)
+  canyon: 'x=3000&y=480&z=18000&heading=165&pitch=-10&tod=0.58&clouds=0.15',
+  // Midway market town (peak urban density): X = -3872, Z = 2163 (0.43 South, 0.77 West)
+  town: 'x=-3872&y=270&z=2163&heading=45&pitch=-12&tod=0.52&clouds=0.2',
+  // Lake District west: X = -18000, Z = 0 (0.00 North, 3.60 West)
+  lakes: 'x=-18000&y=220&z=0&heading=-60&pitch=-8&tod=0.5&clouds=0.25',
+  // Stone wall country & farmland: X = -6000, Z = 0 (0.00 North, 1.20 West)
+  walls: 'x=-6000&y=580&z=0&heading=120&pitch=-10&tod=0.52&clouds=0.25',
+  // Eastern alien basalt & mushrooms: X = 58500, Z = 0 (0.00 North, 11.70 East)
+  alienEast: 'x=58500&y=540&z=0&heading=-110&pitch=-8&tod=0.5&clouds=0.2',
+  // Western alien crystal spires: X = -61500, Z = 3000 (0.60 South, 12.30 West)
+  alienWest: 'x=-61500&y=630&z=3000&heading=70&pitch=-10&tod=0.5&clouds=0.2',
+  // Christmas village (xmas=full): X = -3250, Z = -18100 (3.62 North, 0.65 West)
+  xmas: 'x=-3250&y=290&z=-18100&heading=30&pitch=-12&tod=0.55&clouds=0.2&xmas=full',
 };
+
+// Ordered single-tab multi-biome memory tour (starts and returns to land)
+export const TOUR_VIEWS = [
+  'land',
+  'town',
+  'forest',
+  'snow',
+  'packIce',
+  'swamp',
+  'desert',
+  'alienEast',
+  'alienWest',
+  'land',
+];
 
 // A view name, or a query used as is
 export function viewQuery(nameOrQuery) {

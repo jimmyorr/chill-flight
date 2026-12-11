@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {state} from './state.js';
+import {hooks} from './hooks.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {
   BASE_FLIGHT_SPEED,
@@ -352,7 +353,9 @@ function typeInfo(type) {
 
 // Sets LEAF_PUFF to the canopy's colour and returns its part type, or null
 function canopyOf(parts) {
-  const leaves = parts.find((p) => typeInfo(p.type)?.useColor);
+  const leaves = parts.find(
+    (p) => typeInfo(p.type)?.useColor && p.data?.colors
+  );
   if (leaves) {
     const c = leaves.data.colors;
     const o = leaves.index * 3;
@@ -422,12 +425,14 @@ function addObjectPiece(m, group, source) {
 
 function removePiece(piece) {
   if (piece.object) {
+    if (!objectPieces.has(piece)) return;
     scene.remove(piece.object);
     objectPieces.delete(piece);
     moving.delete(piece);
     return;
   }
   const p = pools.get(piece.type);
+  if (!p || p.pieces[piece.slot] !== piece) return;
   const last = p.pieces.pop();
   if (last !== piece) {
     p.pieces[piece.slot] = last;
@@ -466,8 +471,16 @@ function uploadPools() {
       if (!p.dirty && !moving.has(piece)) continue;
       mats.array.set(piece.m, piece.slot * 16);
       changed = true;
-      if (p.dirty && p.mesh.instanceColor && piece.color) {
-        p.mesh.instanceColor.array.set(piece.color, piece.slot * 3);
+      if (p.dirty && p.mesh.instanceColor) {
+        if (piece.color) {
+          p.mesh.instanceColor.array.set(piece.color, piece.slot * 3);
+        } else {
+          p.mesh.instanceColor.array.fill(
+            1,
+            piece.slot * 3,
+            piece.slot * 3 + 3
+          );
+        }
       }
     }
     p.mesh.count = n;
@@ -688,7 +701,13 @@ function copyMatrix(part) {
 }
 
 function copyColor(part) {
-  if (part.mesh || part.object || !typeInfo(part.type)?.useColor) return null;
+  if (
+    part.mesh ||
+    part.object ||
+    !typeInfo(part.type)?.useColor ||
+    !part.data?.colors
+  )
+    return null;
   const o = part.index * 3;
   return part.data.colors.slice(o, o + 3);
 }
@@ -3133,9 +3152,13 @@ const REACTIONS = [
         z,
       } = ctx;
       collapse(group, parts, cx, base, cz, top, radius, dx, dz, kts, spec);
-      const c = parts[0].data.colors;
-      const o = parts[0].index * 3;
-      LEAF_PUFF.setRGB(c[o], c[o + 1], c[o + 2]);
+      const c = parts[0].data?.colors;
+      if (c) {
+        const o = parts[0].index * 3;
+        LEAF_PUFF.setRGB(c[o], c[o + 1], c[o + 2]);
+      } else {
+        LEAF_PUFF.setHex(0x4a7a3a);
+      }
       leafBurst(
         x,
         base + height * 0.4,
@@ -4406,6 +4429,8 @@ function createSheepAnim(group, index, i) {
     kind: 'sheep',
     mode: 'idle',
     group,
+    chunkX: group.userData.chunkX,
+    chunkZ: group.userData.chunkZ,
     x,
     y,
     z,
@@ -4522,7 +4547,7 @@ function sinkSheep(anim) {
   anim.pitch = 0;
   anim.done = false;
   sheepAnims.delete(anim);
-  const key = chunkKey(anim.group.userData.chunkX, anim.group.userData.chunkZ);
+  const key = chunkKey(anim.chunkX, anim.chunkZ);
   const list = wrecks.get(key);
   if (list) {
     for (const [i, wreck] of list) {
@@ -5590,6 +5615,7 @@ function animate(delta) {
 // unloaded
 function syncChunks() {
   const isGone = (entry) => {
+    if (!entry.group) return true;
     const {chunkX, chunkZ, standalone} = entry.group.userData;
     return !standalone && chunks.get(`${chunkX},${chunkZ}`) !== entry.group;
   };
@@ -5598,6 +5624,7 @@ function syncChunks() {
   for (let i = activeEmitters.length - 1; i >= 0; i--) {
     if (isGone(activeEmitters[i])) {
       activeEmitters[i].done = true;
+      activeEmitters[i].group = null;
       activeEmitters.splice(i, 1);
     }
   }
@@ -5648,12 +5675,92 @@ function syncChunks() {
   sweepTimer = 30;
   for (const p of pools.values()) {
     for (let i = p.pieces.length - 1; i >= 0; i--) {
-      if (isGone(p.pieces[i])) removePiece(p.pieces[i]);
+      const piece = p.pieces[i];
+      if (isGone(piece)) {
+        removePiece(piece);
+        piece.group = null;
+        piece.object = null;
+        piece.anim = null;
+      }
     }
   }
-  for (const piece of objectPieces) if (isGone(piece)) removePiece(piece);
-  for (const anim of sheepAnims) if (isGone(anim)) sheepAnims.delete(anim);
+  for (const piece of objectPieces) {
+    if (isGone(piece)) {
+      removePiece(piece);
+      piece.group = null;
+      piece.object = null;
+      piece.anim = null;
+    }
+  }
+  for (const anim of sheepAnims) {
+    if (isGone(anim)) {
+      anim.group = null;
+      anim.mode = 'idle';
+      anim.done = true;
+      sheepAnims.delete(anim);
+    }
+  }
 }
+
+hooks.onChunkDispose = (group) => {
+  if (!group?.userData) return;
+  for (let i = activeEmitters.length - 1; i >= 0; i--) {
+    if (activeEmitters[i].group === group) {
+      activeEmitters[i].done = true;
+      activeEmitters[i].group = null;
+      activeEmitters.splice(i, 1);
+    }
+  }
+  const key = chunkKey(group.userData.chunkX, group.userData.chunkZ);
+  const list = wrecks.get(key);
+  if (list) {
+    for (const wreck of list.values()) {
+      if (wreck.pieces) {
+        for (const piece of wreck.pieces) {
+          if (piece.group === group) {
+            removePiece(piece);
+            piece.group = null;
+            piece.object = null;
+            piece.anim = null;
+          }
+        }
+      }
+      if (wreck.sheepAnim && wreck.sheepAnim.group === group) {
+        sheepAnims.delete(wreck.sheepAnim);
+        wreck.sheepAnim.group = null;
+        wreck.sheepAnim.mode = 'idle';
+        wreck.sheepAnim.done = true;
+      }
+    }
+  }
+  for (const p of pools.values()) {
+    for (let i = p.pieces.length - 1; i >= 0; i--) {
+      const piece = p.pieces[i];
+      if (piece.group === group) {
+        removePiece(piece);
+        piece.group = null;
+        piece.object = null;
+        piece.anim = null;
+      }
+    }
+  }
+  for (const piece of objectPieces) {
+    if (piece.group === group) {
+      removePiece(piece);
+      piece.group = null;
+      piece.object = null;
+      piece.anim = null;
+    }
+  }
+  for (const anim of sheepAnims) {
+    if (anim.group === group) {
+      anim.group = null;
+      anim.mode = 'idle';
+      anim.done = true;
+      sheepAnims.delete(anim);
+    }
+  }
+};
 
 /** Per frame: knocks over what the player and friends ran into, and moves
  * what's falling. */

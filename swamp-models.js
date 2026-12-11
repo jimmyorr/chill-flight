@@ -384,31 +384,19 @@ export function buildSwampGeos() {
   };
 }
 
-// Low-triangle vertex-coloured proxy fitted to `geo`'s bounding box for
-// distant swamp trees beyond canopyDetailRadius().
-export function createSwampFarCanopy(geo, canopyHex, barkHex = '#5c4633') {
+// Low-triangle shadow proxy fitted to `geo`'s bounding box for swamp trees.
+export function createSwampFarCanopy(geo) {
   geo.computeBoundingBox();
   const box = geo.boundingBox;
   const center = box.getCenter(new THREE.Vector3());
   const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   const raw = new THREE.IcosahedronGeometry(1, 0);
   const nonIdx = raw.index ? raw.toNonIndexed() : raw;
+  if (nonIdx !== raw) raw.dispose();
+  if (nonIdx.attributes.uv) nonIdx.deleteAttribute('uv');
   nonIdx.scale(half.x * 0.85, half.y * 0.9, half.z * 0.85);
   nonIdx.translate(center.x, center.y, center.z);
   nonIdx.computeVertexNormals();
   nonIdx.computeBoundingSphere();
-
-  const p = nonIdx.attributes.position;
-  const col = new Float32Array(p.count * 3);
-  const cTop = new THREE.Color(canopyHex);
-  const cBot = new THREE.Color(barkHex);
-  const splitY = box.min.y + (box.max.y - box.min.y) * 0.3;
-  for (let i = 0; i < p.count; i++) {
-    const c = p.getY(i) < splitY ? cBot : cTop;
-    col[i * 3] = c.r;
-    col[i * 3 + 1] = c.g;
-    col[i * 3 + 2] = c.b;
-  }
-  nonIdx.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return nonIdx;
 }

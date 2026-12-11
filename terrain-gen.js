@@ -159,6 +159,9 @@ const _colorTundraDark = new Color(0x636c6b);
 const _colorFrostRock = new Color(0x45474a);
 const _colorSaltPanStain = new Color(0xbf9b6c);
 const _panColor = new Color();
+const _scratchColor = new Color();
+const WATER_DEPTH_MIN = -30;
+const WATER_DEPTH_RANGE = 40;
 // The pan's colour fades into the sand up to this far above the water
 const SALT_PAN_SHORE = 4;
 const smoothRamp = (v, a, b) => {
@@ -1977,7 +1980,7 @@ function roadVillageHousesNear(cx, cz, chunkSize, elevParams) {
 // of the way instead
 export const BREAKABLE = {TREE: 0, HOUSE: 1, SNOWMAN: 2, SMALL: 3, CRITTER: 4};
 
-class InstanceCollector {
+export class InstanceCollector {
   constructor() {
     this.data = {};
     // Props that can be knocked over: each one's kind, and the instances
@@ -2002,10 +2005,10 @@ class InstanceCollector {
 
   add(type, matrixElements, color = null) {
     if (!this.data[type]) {
-      const initialCapacity = 256;
+      const initialCapacity = 16;
       this.data[type] = {
         matrices: new Float32Array(initialCapacity * 16),
-        colors: new Float32Array(initialCapacity * 3),
+        colors: null,
         count: 0,
         capacity: initialCapacity,
       };
@@ -2018,9 +2021,11 @@ class InstanceCollector {
       newMatrices.set(d.matrices);
       d.matrices = newMatrices;
 
-      const newColors = new Float32Array(newCapacity * 3);
-      newColors.set(d.colors);
-      d.colors = newColors;
+      if (d.colors) {
+        const newColors = new Float32Array(newCapacity * 3);
+        newColors.set(d.colors);
+        d.colors = newColors;
+      }
 
       d.capacity = newCapacity;
     }
@@ -2033,6 +2038,9 @@ class InstanceCollector {
     }
 
     if (color) {
+      if (!d.colors) {
+        d.colors = new Float32Array(d.capacity * 3);
+      }
       d.colors[d.count * 3] = color.r;
       d.colors[d.count * 3 + 1] = color.g;
       d.colors[d.count * 3 + 2] = color.b;
@@ -2046,7 +2054,7 @@ class InstanceCollector {
       const d = this.data[type];
       if (d.count < d.capacity) {
         d.matrices = d.matrices.slice(0, d.count * 16);
-        d.colors = d.colors.slice(0, d.count * 3);
+        if (d.colors) d.colors = d.colors.slice(0, d.count * 3);
         d.capacity = d.count;
       }
     }
@@ -2056,11 +2064,25 @@ class InstanceCollector {
   // The breakable props: prop i is drawn by parts propStarts[i] up to
   // propStarts[i + 1], each an instance (partIndices) of types[partTypes]
   breakables() {
+    const PropStartsArray =
+      this.partTypes.length < 65536 ? Uint16Array : Uint32Array;
+    const propStarts = new PropStartsArray(this.propStarts.length + 1);
+    propStarts.set(this.propStarts);
+    propStarts[this.propStarts.length] = this.partTypes.length;
+
+    let maxPartIndex = 0;
+    for (let i = 0; i < this.partIndices.length; i++) {
+      if (this.partIndices[i] > maxPartIndex) {
+        maxPartIndex = this.partIndices[i];
+      }
+    }
+    const PartIndicesArray = maxPartIndex < 65536 ? Uint16Array : Uint32Array;
+
     return {
       kinds: Uint8Array.from(this.propKinds),
-      propStarts: Uint32Array.from([...this.propStarts, this.partTypes.length]),
+      propStarts,
       partTypes: Uint8Array.from(this.partTypes),
-      partIndices: Uint32Array.from(this.partIndices),
+      partIndices: PartIndicesArray.from(this.partIndices),
       types: [...this.typeIds.keys()],
     };
   }
@@ -3906,10 +3928,11 @@ export function generateChunkData({
   enableObjects,
   morphGrid,
   findClearings = null,
+  terrainOnly = false,
 }) {
   if (worldSeed !== undefined) {
     ChillFlightLogic.WORLD_SEED = worldSeed;
-    simplex.seed(worldSeed);
+    if (simplex.currentSeed !== worldSeed) simplex.seed(worldSeed);
   }
   // Workers have their own copy of the logic module, so the debug UI's (or
   // URL's) forced island type has to travel with each job.
@@ -3925,7 +3948,8 @@ export function generateChunkData({
     ChillFlightLogic.XMAS = xmas;
     ChillFlightLogic.XMAS_DAY = xmasDay || 0;
   }
-  const _enableObjects = enableObjects !== false;
+  const _terrainOnly = Boolean(terrainOnly);
+  const _enableObjects = !_terrainOnly && enableObjects !== false;
 
   const gridX1 = segments + 1;
   const totalVerts = gridX1 * gridX1;
@@ -3938,7 +3962,7 @@ export function generateChunkData({
   const heightGrid = new Float32Array(totalVerts);
   // Which kind of house suits each vertex's ground (for the road villages):
   // 0 none, 1 plain, 2 stone, 3 stone with chimney smoke, 4 adobe
-  const houseStyleGrid = new Uint8Array(totalVerts);
+  const houseStyleGrid = _enableObjects ? new Uint8Array(totalVerts) : null;
   const terrainColors = new Float32Array(totalVerts * 3);
 
   let maxChunkHeight = (elevParams && elevParams.WATER_LEVEL) || 40;
@@ -3969,139 +3993,161 @@ export function generateChunkData({
   // Each vertex's height on the distant terrain ring's coarser grid, which
   // the terrain shader morphs toward near the draw distance so the ring takes
   // over without a visible jump in shape (#81).
-  const morphHeights = morphGrid
-    ? coarseGridHeights(
-        positions,
-        worldOffsetX,
-        worldOffsetZ,
-        halfSize,
-        morphGrid,
-        elevParams
-      )
-    : null;
+  const morphHeights =
+    !_terrainOnly && morphGrid
+      ? coarseGridHeights(
+          positions,
+          worldOffsetX,
+          worldOffsetZ,
+          halfSize,
+          morphGrid,
+          elevParams
+        )
+      : null;
 
   // Water plane computation
   let hasWater = false;
-  for (let i = 0; i < totalVerts; i++) {
-    const h = heightGrid[i];
-    const localX = positions[i * 3];
-    const worldX = worldOffsetX + localX;
-    const eastCoastFactor = Math.max(0, Math.min(1, (worldX + 2000) / 2000));
-    const sandMaxHeight = elevParams.WATER_LEVEL + 2 + eastCoastFactor * 10;
-    if (h <= sandMaxHeight && h <= elevParams.WATER_LEVEL) {
-      hasWater = true;
-      break;
-    }
-  }
-
   let waterPositions = null;
   let waterColors = null;
   let waterFlow = null;
-  let softWaterDepth = null;
-  let reefGrid = null;
-  const transferables = [
-    positions.buffer,
-    heightGrid.buffer,
-    terrainColors.buffer,
-  ];
+  let waterDepthRGBA = null;
+  const transferables = [positions.buffer, terrainColors.buffer];
   if (morphHeights) transferables.push(morphHeights.buffer);
 
-  if (hasWater) {
-    const wSegments = Math.max(1, Math.floor(segments / 4));
-    const wGridX1 = wSegments + 1;
-    const wTotalVerts = wGridX1 * wGridX1;
-    const wStep = chunkSize / wSegments;
-    const wHalfSize = chunkSize / 2;
-
-    waterPositions = new Float32Array(wTotalVerts * 3);
-    waterColors = new Float32Array(wTotalVerts * 3);
-    // Which way the rivers run at each vertex (getRiverFlow), for the water
-    // shader's current
-    waterFlow = new Float32Array(wTotalVerts * 3);
-
-    const colorWater = new Color(0x40c4ff);
-    const colorIcyWater = new Color(0x88ccff);
-    const colorDesertWater = new Color(0x00ced1);
-    // Dark tea-brown. How swampy the water is also goes to the water shader
-    // (the flow attribute's third value): murkier, no shore foam
-    const colorSwampWater = new Color(0x3a3320);
-    const tempColor = new Color();
-
-    let wPosIdx = 0;
-
-    for (let iz = 0; iz < wGridX1; iz++) {
-      const localZ = -wHalfSize + iz * wStep;
-      const worldZ = worldOffsetZ + localZ;
-      for (let ix = 0; ix < wGridX1; ix++) {
-        const localX = -wHalfSize + ix * wStep;
-        const worldX = worldOffsetX + localX;
-
-        waterPositions[wPosIdx] = localX;
-        waterPositions[wPosIdx + 1] = elevParams.WATER_LEVEL;
-        waterPositions[wPosIdx + 2] = localZ;
-
-        const tempNoise = simplex.noise2D(worldX * 0.0001, worldZ * 0.0001);
-        const southInfluence =
-          Math.max(0, worldZ / 4500) +
-          ChillFlightLogic.desertShift(worldX, worldZ, simplex);
-        const snowFactor = ChillFlightLogic.snowFactorAt(
-          worldZ,
-          ChillFlightLogic.snowNoiseShift(worldX, worldZ, simplex)
-        );
-        const desertRaw = Math.max(
-          0,
-          Math.min(1, (southInfluence + tempNoise * 0.05 - 0.7) * 1.5)
-        );
-        const desertFactor = desertRaw * desertRaw * (3 - 2 * desertRaw);
-        const swampWaterFactor = swampWaterAt(worldX, worldZ, simplex);
-
-        tempColor.copy(colorWater);
-        if (snowFactor > 0) tempColor.lerp(colorIcyWater, snowFactor);
-        if (desertFactor > 0) tempColor.lerp(colorDesertWater, desertFactor);
-        const swampWater = Math.min(1, swampWaterFactor * 1.25);
-        if (swampWater > 0) tempColor.lerp(colorSwampWater, swampWater);
-
-        const flow = ChillFlightLogic.getRiverFlow(worldX, worldZ, simplex);
-
-        waterColors[wPosIdx] = tempColor.r;
-        waterColors[wPosIdx + 1] = tempColor.g;
-        waterColors[wPosIdx + 2] = tempColor.b;
-
-        if (flow) {
-          waterFlow[wPosIdx] = flow[0];
-          waterFlow[wPosIdx + 1] = flow[1];
-        }
-        waterFlow[wPosIdx + 2] = swampWater;
-
-        wPosIdx += 3;
+  if (!_terrainOnly) {
+    for (let i = 0; i < totalVerts; i++) {
+      const h = heightGrid[i];
+      const localX = positions[i * 3];
+      const worldX = worldOffsetX + localX;
+      const eastCoastFactor = Math.max(0, Math.min(1, (worldX + 2000) / 2000));
+      const sandMaxHeight = elevParams.WATER_LEVEL + 2 + eastCoastFactor * 10;
+      if (h <= sandMaxHeight && h <= elevParams.WATER_LEVEL) {
+        hasWater = true;
+        break;
       }
     }
 
-    softWaterDepth = softenedWaterDepth(
-      heightGrid,
-      gridX1,
-      step,
-      halfSize,
-      worldOffsetX,
-      worldOffsetZ,
-      elevParams
-    );
-    reefGrid = reefWeights(
-      heightGrid,
-      gridX1,
-      step,
-      halfSize,
-      worldOffsetX,
-      worldOffsetZ,
-      elevParams
-    );
-    transferables.push(
-      waterPositions.buffer,
-      waterColors.buffer,
-      waterFlow.buffer,
-      softWaterDepth.buffer,
-      reefGrid.buffer
-    );
+    if (hasWater) {
+      const wSegments = Math.max(1, Math.floor(segments / 4));
+      const wGridX1 = wSegments + 1;
+      const wTotalVerts = wGridX1 * wGridX1;
+      const wStep = chunkSize / wSegments;
+      const wHalfSize = chunkSize / 2;
+
+      waterPositions = new Float32Array(wTotalVerts * 3);
+      waterColors = new Float32Array(wTotalVerts * 3);
+      // Which way the rivers run at each vertex (getRiverFlow), for the water
+      // shader's current
+      waterFlow = new Float32Array(wTotalVerts * 3);
+
+      const colorWater = new Color(0x40c4ff);
+      const colorIcyWater = new Color(0x88ccff);
+      const colorDesertWater = new Color(0x00ced1);
+      // Dark tea-brown. How swampy the water is also goes to the water shader
+      // (the flow attribute's third value): murkier, no shore foam
+      const colorSwampWater = new Color(0x3a3320);
+      const tempColor = new Color();
+
+      let wPosIdx = 0;
+
+      for (let iz = 0; iz < wGridX1; iz++) {
+        const localZ = -wHalfSize + iz * wStep;
+        const worldZ = worldOffsetZ + localZ;
+        for (let ix = 0; ix < wGridX1; ix++) {
+          const localX = -wHalfSize + ix * wStep;
+          const worldX = worldOffsetX + localX;
+
+          waterPositions[wPosIdx] = localX;
+          waterPositions[wPosIdx + 1] = elevParams.WATER_LEVEL;
+          waterPositions[wPosIdx + 2] = localZ;
+
+          const tempNoise = simplex.noise2D(worldX * 0.0001, worldZ * 0.0001);
+          const southInfluence =
+            Math.max(0, worldZ / 4500) +
+            ChillFlightLogic.desertShift(worldX, worldZ, simplex);
+          const snowFactor = ChillFlightLogic.snowFactorAt(
+            worldZ,
+            ChillFlightLogic.snowNoiseShift(worldX, worldZ, simplex)
+          );
+          const desertRaw = Math.max(
+            0,
+            Math.min(1, (southInfluence + tempNoise * 0.05 - 0.7) * 1.5)
+          );
+          const desertFactor = desertRaw * desertRaw * (3 - 2 * desertRaw);
+          const swampWaterFactor = swampWaterAt(worldX, worldZ, simplex);
+
+          tempColor.copy(colorWater);
+          if (snowFactor > 0) tempColor.lerp(colorIcyWater, snowFactor);
+          if (desertFactor > 0) tempColor.lerp(colorDesertWater, desertFactor);
+          const swampWater = Math.min(1, swampWaterFactor * 1.25);
+          if (swampWater > 0) tempColor.lerp(colorSwampWater, swampWater);
+
+          const flow = ChillFlightLogic.getRiverFlow(worldX, worldZ, simplex);
+
+          waterColors[wPosIdx] = tempColor.r;
+          waterColors[wPosIdx + 1] = tempColor.g;
+          waterColors[wPosIdx + 2] = tempColor.b;
+
+          if (flow) {
+            waterFlow[wPosIdx] = flow[0];
+            waterFlow[wPosIdx + 1] = flow[1];
+          }
+          waterFlow[wPosIdx + 2] = swampWater;
+
+          wPosIdx += 3;
+        }
+      }
+
+      const softWaterDepth = softenedWaterDepth(
+        heightGrid,
+        gridX1,
+        step,
+        halfSize,
+        worldOffsetX,
+        worldOffsetZ,
+        elevParams
+      );
+      const reefGrid = reefWeights(
+        heightGrid,
+        gridX1,
+        step,
+        halfSize,
+        worldOffsetX,
+        worldOffsetZ,
+        elevParams
+      );
+      waterDepthRGBA = new Uint8Array(totalVerts * 4);
+      const wl = elevParams.WATER_LEVEL;
+      for (let i = 0; i < totalVerts; i++) {
+        const exactDepth = wl - heightGrid[i];
+        waterDepthRGBA[i * 4] = Math.max(
+          0,
+          Math.min(
+            255,
+            Math.round(
+              ((exactDepth - WATER_DEPTH_MIN) / WATER_DEPTH_RANGE) * 255
+            )
+          )
+        );
+        waterDepthRGBA[i * 4 + 1] = Math.max(
+          0,
+          Math.min(
+            255,
+            Math.round(
+              ((softWaterDepth[i] - WATER_DEPTH_MIN) / WATER_DEPTH_RANGE) * 255
+            )
+          )
+        );
+        waterDepthRGBA[i * 4 + 2] = Math.round(reefGrid[i * 2] * 255);
+        waterDepthRGBA[i * 4 + 3] = Math.round(reefGrid[i * 2 + 1] * 255);
+      }
+      transferables.push(
+        waterPositions.buffer,
+        waterColors.buffer,
+        waterFlow.buffer,
+        waterDepthRGBA.buffer
+      );
+    }
   }
 
   const waterfall =
@@ -4437,7 +4483,7 @@ export function generateChunkData({
   const bushPositions = [];
   const barnPositions = [];
   // Grid points where a farmstead may stand (see farmsteadsAt)
-  const steadOk = new Uint8Array(positions.length / 3);
+  const steadOk = _enableObjects ? new Uint8Array(positions.length / 3) : null;
   const monasteryPositions = [];
   const castleRuinsPositions = [];
   const rockArchPositions = [];
@@ -4583,6 +4629,7 @@ export function generateChunkData({
     const isForest = forestNoise > 0.2 + 0.6 * farm;
     if (isForest) farm = 0;
     if (farm > 0) fieldAt(worldX, worldZ, simplex);
+    const fieldCrop = farm > 0 ? _field.crop : -1;
     const cherryNoise = simplex.noise2D(
       worldX * 0.0005 + 1000,
       worldZ * 0.0005 + 1000
@@ -4594,7 +4641,7 @@ export function generateChunkData({
     let isLakeIce = false;
     if (height <= sandMaxHeight) {
       if (height <= WATER_LEVEL) {
-        hasWater = true;
+        if (!_terrainOnly) hasWater = true;
         if (_enableObjects) {
           if (rng() < 0.0001 * densityScale) {
             const shipFloor = WATER_LEVEL - PIRATE_SHIP_MIN_DEPTH;
@@ -4964,7 +5011,9 @@ export function generateChunkData({
         _tempColorObj.lerp(colorWater, blend * 0.85);
       } else if (height < WATER_LEVEL + 4) {
         const bleed = 1.0 - (height - WATER_LEVEL) / 4.0;
-        const shoreColor = baseLandColor.clone().lerp(colorWater, bleed);
+        const shoreColor = _scratchColor
+          .copy(baseLandColor)
+          .lerp(colorWater, bleed);
         _tempColorObj.lerp(shoreColor, blend * 0.85);
       } else if (basaltCol && basaltCol.top > 0 && slopeFactor <= 0.4) {
         // A column's flat top: each one moss, heather or lichen all over,
@@ -5067,20 +5116,22 @@ export function generateChunkData({
     }
 
     const isStandardLand = height > sandMaxHeight && height <= treeLine;
-    houseStyleGrid[vertI] =
-      !isStandardLand ||
-      isFrozen ||
-      isAlienLand ||
-      worldZ < -25000 ||
-      swampFactor > 0.2
-        ? 0
-        : desertFactor > 0.5
-          ? 4
-          : snowFactor > 0.3
-            ? 3
-            : snowFactor > 0.25 || worldZ < -8000
-              ? 2
-              : 1;
+    if (houseStyleGrid) {
+      houseStyleGrid[vertI] =
+        !isStandardLand ||
+        isFrozen ||
+        isAlienLand ||
+        worldZ < -25000 ||
+        swampFactor > 0.2
+          ? 0
+          : desertFactor > 0.5
+            ? 4
+            : snowFactor > 0.3
+              ? 3
+              : snowFactor > 0.25 || worldZ < -8000
+                ? 2
+                : 1;
+    }
 
     // The woods' ground darkens with how thick they are, so a forest reads
     // as canopy from the air, not just as trees standing on grass
@@ -5139,16 +5190,17 @@ export function generateChunkData({
     );
     // Props stay off the road surface and the airfields (with a margin)
     const isOnRoad =
-      ChillFlightLogic.getRoadFactor(worldX, worldZ) > 0 ||
-      ChillFlightLogic.isOnAirport(worldX, worldZ, 40) ||
-      ChillFlightLogic.isOnAccessRoad(
-        worldX,
-        worldZ,
-        30,
-        simplex,
-        elevParams
-      ) ||
-      ChillFlightLogic.isOnSlipRoad(worldX, worldZ, 20, simplex, elevParams);
+      _enableObjects &&
+      (ChillFlightLogic.getRoadFactor(worldX, worldZ) > 0 ||
+        ChillFlightLogic.isOnAirport(worldX, worldZ, 40) ||
+        ChillFlightLogic.isOnAccessRoad(
+          worldX,
+          worldZ,
+          30,
+          simplex,
+          elevParams
+        ) ||
+        ChillFlightLogic.isOnSlipRoad(worldX, worldZ, 20, simplex, elevParams));
     // The falls landmark: no props on its walls (they'd hang off the rock),
     // apart from its shelf's ledge
     const falls = ChillFlightLogic.fallsSiteAt(worldX, worldZ, simplex);
@@ -5499,7 +5551,7 @@ export function generateChunkData({
       // with no crop), in loose rows along the strip. From hashes of the
       // field and the grid point, not the chunk's rolls.
       if (farm > 0.4 && slopeFactor < 0.25) {
-        const f = fieldAt(worldX, worldZ, simplex);
+        const f = _field;
         if (f.crop === -1) {
           const fi = Math.floor(f.u / FIELD_WIDTH);
           const fj = Math.floor(f.v / FIELD_LENGTH);
@@ -5533,7 +5585,7 @@ export function generateChunkData({
       // strip: each field has one spot for it, built by the grid point
       // nearest to it (hashes, not the chunk's rolls)
       if (farm > 0.4 && slopeFactor < 0.2 && snowFactor < 0.1) {
-        const f = fieldAt(worldX, worldZ, simplex);
+        const f = _field;
         const tractor = f.crop >= 0 && !f.isFlower && tractorSpot(f);
         if (
           tractor &&
@@ -6790,7 +6842,7 @@ export function generateChunkData({
       const gz = Math.round(worldZ / gridSpacing);
       if (
         fieldHash(gx, gz, 199) < SHEEP_CHANCE * densityScale &&
-        (farm <= 0.3 || fieldAt(worldX, worldZ, simplex).crop === -1)
+        (farm <= 0.3 || fieldCrop === -1)
       ) {
         const n = fieldHash(gx, gz, 211) < 0.4 ? 2 : 1;
         for (let k = 0; k < n; k++) {
@@ -7052,8 +7104,8 @@ export function generateChunkData({
     // Volcano texturing
     if (distToVolcano < 2000) {
       const vFactor = Math.max(0, Math.min(1, (2000 - distToVolcano) / 1000));
-      const basaltColor = _colorVolcanoBasaltHi
-        .clone()
+      const basaltColor = _scratchColor
+        .copy(_colorVolcanoBasaltHi)
         .lerp(_colorVolcanoBasaltLo, height / 1400);
       _tempColorObj.lerp(basaltColor, vFactor);
     }
@@ -7061,6 +7113,30 @@ export function generateChunkData({
     terrainColors[colorIdx++] = _tempColorObj.r;
     terrainColors[colorIdx++] = _tempColorObj.g;
     terrainColors[colorIdx++] = _tempColorObj.b;
+  }
+
+  if (_terrainOnly) {
+    return {
+      result: {
+        maxChunkHeight,
+        hasWater: false,
+        buffers: {
+          terrainPositions: positions,
+          terrainColors,
+          morphHeights: null,
+          waterPositions: null,
+          waterColors: null,
+          waterFlow: null,
+          waterDepthRGBA: null,
+        },
+        instanceData: {},
+        breakables: null,
+        breakwaters: null,
+        ramps: null,
+        chunkProps: null,
+      },
+      transferables,
+    };
   }
 
   if (_enableObjects) {
@@ -8000,12 +8076,57 @@ export function generateChunkData({
   // the grid, and hedgerows follow the fields. Done here, after the grid
   // pass, so the rest of the chunk comes out as before.
   if (_enableObjects) {
+    const PROP_AABB_PAD = 250;
+    const chunkMinX = worldOffsetX - halfSize - PROP_AABB_PAD;
+    const chunkMaxX = worldOffsetX + halfSize + PROP_AABB_PAD;
+    const chunkMinZ = worldOffsetZ - halfSize - PROP_AABB_PAD;
+    const chunkMaxZ = worldOffsetZ + halfSize + PROP_AABB_PAD;
+    const maxRoadMargin = ROAD_BUILDING_CLEAR + 40;
+    const accessReach = ChillFlightLogic.ACCESS_ROAD_WIDTH + maxRoadMargin;
+    let hasAccessRoad = false;
+    for (const r of ChillFlightLogic.ACCESS_ROADS) {
+      if (
+        chunkMaxX >= r.minX - accessReach &&
+        chunkMinX <= r.maxX + accessReach &&
+        chunkMaxZ >= r.z - accessReach &&
+        chunkMinZ <= r.z + accessReach
+      ) {
+        hasAccessRoad = true;
+        break;
+      }
+    }
+    const hasHighway = ChillFlightLogic.boxNearHighway(
+      chunkMinX,
+      chunkMaxX,
+      chunkMinZ,
+      chunkMaxZ
+    );
+    const hasSlipRoad = ChillFlightLogic.boxNearSlipRoad(
+      chunkMinX,
+      chunkMaxX,
+      chunkMinZ,
+      chunkMaxZ,
+      maxRoadMargin,
+      simplex,
+      elevParams
+    );
+    const anyRoadNear = hasHighway || hasAccessRoad || hasSlipRoad;
     const pointOffRoads = (wx, wz, margin) =>
-      ChillFlightLogic.highwayDistance(wx, wz) >=
-        ChillFlightLogic.ROAD_WIDTH + margin &&
-      !ChillFlightLogic.isOnAccessRoad(wx, wz, margin, simplex, elevParams) &&
-      !ChillFlightLogic.isOnSlipRoad(wx, wz, margin, simplex, elevParams);
+      (!hasHighway ||
+        ChillFlightLogic.highwayDistance(wx, wz) >=
+          ChillFlightLogic.ROAD_WIDTH + margin) &&
+      (!hasAccessRoad ||
+        !ChillFlightLogic.isOnAccessRoad(
+          wx,
+          wz,
+          margin,
+          simplex,
+          elevParams
+        )) &&
+      (!hasSlipRoad ||
+        !ChillFlightLogic.isOnSlipRoad(wx, wz, margin, simplex, elevParams));
     const keepOffRoads = (arr, margin) => {
+      if (!anyRoadNear || arr.length === 0) return;
       let kept = 0;
       for (const p of arr) {
         const x = worldOffsetX + p.x;
@@ -8396,22 +8517,105 @@ export function generateChunkData({
 
     // Nothing grows or stands on the pyramids, the dragon skeleton, the
     // market towns' civic plazas or (in the season) the Christmas village
+    let nearPyramid = false;
+    if (chunkMinX <= -1000 && chunkMaxZ >= 12000) {
+      const pSite = ChillFlightLogic.pyramidSite(simplex, elevParams);
+      nearPyramid = !!(
+        pSite &&
+        chunkMaxX >= pSite.x - 1420 &&
+        chunkMinX <= pSite.x + 1910 &&
+        chunkMaxZ >= pSite.z - 1910 &&
+        chunkMinZ <= pSite.z + 1570
+      );
+    }
+    let nearDragon = false;
+    if (chunkMinX <= -4000 && chunkMinZ <= -12000) {
+      const dSite = ChillFlightLogic.dragonSite(simplex, elevParams);
+      nearDragon = !!(
+        dSite &&
+        chunkMaxX >= dSite.x - 220 &&
+        chunkMinX <= dSite.x + 220 &&
+        chunkMaxZ >= dSite.z - 220 &&
+        chunkMinZ <= dSite.z + 220
+      );
+    }
+    let nearPortal = false;
+    if (
+      (chunkMaxX >= 50000 || chunkMinX <= -50000) &&
+      chunkMinZ <= 20000 &&
+      chunkMaxZ >= -20000
+    ) {
+      const portals = ChillFlightLogic.portalSites(simplex, elevParams);
+      for (const s of [portals.east, portals.west]) {
+        if (
+          s &&
+          chunkMaxX >= s.x - 170 &&
+          chunkMinX <= s.x + 170 &&
+          chunkMaxZ >= s.z - 170 &&
+          chunkMinZ <= s.z + 170
+        ) {
+          nearPortal = true;
+          break;
+        }
+      }
+    }
+    let nearTownPlaza = false;
+    if (
+      chunkMaxX >= -62000 &&
+      chunkMinX <= -500 &&
+      chunkMaxZ >= -4500 &&
+      chunkMinZ <= 6500
+    ) {
+      const plazas = ChillFlightLogic.townPlazaSites(simplex, elevParams);
+      nearTownPlaza = plazas.some(
+        (s) =>
+          chunkMaxX >= s.x - s.clearRadius &&
+          chunkMinX <= s.x + s.clearRadius &&
+          chunkMaxZ >= s.z - s.clearRadius &&
+          chunkMinZ <= s.z + s.clearRadius
+      );
+    }
+    let nearXmas = false;
+    if (
+      ChillFlightLogic.XMAS &&
+      chunkMaxX >= -5900 &&
+      chunkMinX <= -2100 &&
+      chunkMaxZ >= -19100 &&
+      chunkMinZ <= -15300
+    ) {
+      const xSite = ChillFlightLogic.xmasVillageSite(simplex, elevParams);
+      nearXmas = !!(
+        xSite &&
+        chunkMaxX >= xSite.x - XMAS_CLEAR &&
+        chunkMinX <= xSite.x + XMAS_CLEAR &&
+        chunkMaxZ >= xSite.z - XMAS_CLEAR &&
+        chunkMinZ <= xSite.z + XMAS_CLEAR
+      );
+    }
+    const anyLandmarkNear =
+      nearPyramid || nearDragon || nearPortal || nearTownPlaza || nearXmas;
     const keepOffPyramids = (arr) => {
+      if (arr.length === 0) return;
       let kept = 0;
       for (const p of arr) {
         const wx = worldOffsetX + p.x;
         const wz = worldOffsetZ + p.z;
         if (
-          ChillFlightLogic.pyramidFootAt(wx, wz, simplex, elevParams) >=
-            PYRAMID_PROP_CLEAR &&
-          ChillFlightLogic.dragonFootAt(wx, wz, simplex, elevParams) >=
-            PYRAMID_PROP_CLEAR &&
-          ChillFlightLogic.portalFootAt(wx, wz, simplex, elevParams) >=
-            PYRAMID_PROP_CLEAR &&
-          ChillFlightLogic.townPlazaClearance(wx, wz, simplex, elevParams) >=
-            0 &&
-          ChillFlightLogic.xmasVillageDistance(wx, wz, simplex, elevParams) >=
-            XMAS_CLEAR
+          (!nearPyramid ||
+            ChillFlightLogic.pyramidFootAt(wx, wz, simplex, elevParams) >=
+              PYRAMID_PROP_CLEAR) &&
+          (!nearDragon ||
+            ChillFlightLogic.dragonFootAt(wx, wz, simplex, elevParams) >=
+              PYRAMID_PROP_CLEAR) &&
+          (!nearPortal ||
+            ChillFlightLogic.portalFootAt(wx, wz, simplex, elevParams) >=
+              PYRAMID_PROP_CLEAR) &&
+          (!nearTownPlaza ||
+            ChillFlightLogic.townPlazaClearance(wx, wz, simplex, elevParams) >=
+              0) &&
+          (!nearXmas ||
+            ChillFlightLogic.xmasVillageDistance(wx, wz, simplex, elevParams) >=
+              XMAS_CLEAR)
         ) {
           arr[kept++] = p;
         }
@@ -8462,7 +8666,7 @@ export function generateChunkData({
       stoneWallPositions,
       xmasYardPositions,
     ];
-    keptOff.forEach(keepOffPyramids);
+    if (anyLandmarkNear) keptOff.forEach(keepOffPyramids);
     // Nor round the hidden finds (finds-logic.js clearingsNear)
     if (findClearings?.length) {
       const keepOffFinds = (arr) => {
@@ -10193,7 +10397,7 @@ export function generateChunkData({
           0
         );
         collector.add(
-          wfRng() < 0.35 ? 'swampCattail' : 'swampReed',
+          wfRng() < 0.35 ? 'swampCattails' : 'swampReeds',
           _matBuffer
         );
         reeds++;
@@ -10205,7 +10409,7 @@ export function generateChunkData({
   for (const type in instanceData) {
     const d = instanceData[type];
     transferables.push(d.matrices.buffer);
-    transferables.push(d.colors.buffer);
+    if (d.colors) transferables.push(d.colors.buffer);
   }
   const breakables = collector.breakables();
   transferables.push(
@@ -10246,13 +10450,6 @@ export function generateChunkData({
     : [];
   const chunkProps = {
     waterfall,
-    housePositions,
-    twoStoryHousePositions,
-    strawHutPositions,
-    barnPositions,
-    monasteryPositions,
-    castleRuinsPositions,
-    windmillPositions,
     sailboatPositions: [
       ...sailboatPositions.filter((p) => boatHere(p) && !inMarina(p)),
       ...marinaSailboats,
@@ -10268,6 +10465,13 @@ export function generateChunkData({
     lighthousePos,
     birds,
     counts: {
+      houses:
+        housePositions.length +
+        barnPositions.length +
+        monasteryPositions.length +
+        castleRuinsPositions.length,
+      castles: castleRuinsPositions.length,
+      windmills: windmillPositions.length,
       trees_pine: treePositions.length + snowTreePositions.length,
       trees_decid:
         deciduousTreePositions.length +
@@ -10338,14 +10542,12 @@ export function generateChunkData({
       hasWater,
       buffers: {
         terrainPositions: positions,
-        heightGrid: heightGrid,
         terrainColors: terrainColors,
         morphHeights,
         waterPositions,
         waterColors,
         waterFlow,
-        softWaterDepth,
-        reefGrid,
+        waterDepthRGBA,
       },
       instanceData,
       breakables,

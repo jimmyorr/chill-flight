@@ -19,15 +19,10 @@ export const SimplexNoise = function () {
     perm[i] = p[i & 255];
     permMod12[i] = perm[i] % 12;
   }
-  return {
-    seed: function (newSeed) {
-      _noiseRng = ChillFlightLogic.mulberry32(newSeed);
-      for (var i = 0; i < 256; i++) p[i] = Math.floor(_noiseRng() * 256);
-      for (i = 0; i < 512; i++) {
-        perm[i] = p[i & 255];
-        permMod12[i] = perm[i] % 12;
-      }
-    },
+  const instance = {
+    seedEpoch: 0,
+    currentSeed: ChillFlightLogic.WORLD_SEED,
+    seed: null,
     noise2D: function (xin, yin) {
       var n0, n1, n2;
       var s = (xin + yin) * F2;
@@ -204,6 +199,17 @@ export const SimplexNoise = function () {
       return 32.0 * (n0 + n1 + n2 + n3);
     },
   };
+  instance.seed = function (newSeed) {
+    _noiseRng = ChillFlightLogic.mulberry32(newSeed);
+    for (var i = 0; i < 256; i++) p[i] = Math.floor(_noiseRng() * 256);
+    for (i = 0; i < 512; i++) {
+      perm[i] = p[i & 255];
+      permMod12[i] = perm[i] % 12;
+    }
+    instance.currentSeed = newSeed;
+    instance.seedEpoch++;
+  };
+  return instance;
 };
 export const simplex = SimplexNoise();
 ChillFlightLogic.setRoadNoise(simplex);

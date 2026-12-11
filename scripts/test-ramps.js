@@ -222,9 +222,7 @@ for (const {label, speed, fps} of [
     MAP_WORLD_SIZE: 10000,
     MAP_HEIGHT_SCALE: 400,
   };
-  const meshGroundIn = (res, worldOffsetX, worldOffsetZ, wx, wz) => {
-    const hg = res.buffers.heightGrid;
-    const gridX1 = segments + 1;
+  const meshGroundIn = (worldOffsetX, worldOffsetZ, wx, wz) => {
     const fx = (wx - worldOffsetX + half) / step;
     const fz = (wz - worldOffsetZ + half) / step;
     const ix = Math.floor(fx);
@@ -232,14 +230,12 @@ for (const {label, speed, fps} of [
     const u = fx - ix;
     const v = fz - iz;
     const gAt = (gx, gz) =>
-      gx >= 0 && gx <= segments && gz >= 0 && gz <= segments
-        ? hg[gz * gridX1 + gx]
-        : ChillFlightLogic.getElevation(
-            worldOffsetX - half + gx * step,
-            worldOffsetZ - half + gz * step,
-            simplex,
-            elevParams
-          );
+      ChillFlightLogic.getElevation(
+        worldOffsetX - half + gx * step,
+        worldOffsetZ - half + gz * step,
+        simplex,
+        elevParams
+      );
     const b = gAt(ix, iz + 1);
     const d = gAt(ix + 1, iz);
     if (u + v <= 1) {
@@ -274,13 +270,7 @@ for (const {label, speed, fps} of [
         const rx = result.ramps[i];
         const rz = result.ramps[i + 1];
         const ry = result.ramps[i + 2];
-        const mesh = meshGroundIn(
-          result,
-          cx * chunkSize,
-          cz * chunkSize,
-          rx,
-          rz
-        );
+        const mesh = meshGroundIn(cx * chunkSize, cz * chunkSize, rx, rz);
         const diff = ry - mesh;
         worstFloat = Math.max(worstFloat, diff);
         worstBury = Math.min(worstBury, diff);
