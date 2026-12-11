@@ -10,6 +10,7 @@
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {generateChunkData} from '../terrain-gen.js';
+import {breakwaterTopIn, DOCK_TOP} from '../breakwater-logic.js';
 
 let failed = false;
 function check(ok, what) {
@@ -31,7 +32,7 @@ const chunk = (chunkX, chunkZ) =>
     chunkX,
     chunkZ,
     chunkSize: 1500,
-    segments: 30,
+    segments: 40,
     elevParams,
     worldSeed: SEED,
     enableObjects: true,
@@ -108,6 +109,36 @@ const buoys = Object.entries(res.instanceData)
   )
   .filter(([x, z]) => Math.hypot(x - mx, z - mz) < 100);
 check(buoys.length === 0, 'no buoy in the marina');
+
+// The dock is solid ground for the car (breakwater-logic.js): its deck top
+// along the walkway, nothing just off its side
+const m = docks.matrices;
+const [wx0, wz0] = [m[12], m[14]];
+const across = Math.hypot(m[0], m[2]);
+const top = breakwaterTopIn(res.breakwaters, wx0, wz0);
+check(
+  Math.abs(top - (wl + DOCK_TOP)) < 0.01,
+  `the walkway is a deck to drive on (top ${top.toFixed(2)})`
+);
+// Off to the side of the walkway's inner half (no fingers there)
+const ax = m[0] / across;
+const az = m[2] / across;
+const along = Math.hypot(m[8], m[10]);
+const bx = wx0 - (m[8] / along) * (along * 0.4);
+const bz = wz0 - (m[10] / along) * (along * 0.4);
+check(
+  breakwaterTopIn(res.breakwaters, bx, bz) > wl &&
+    breakwaterTopIn(res.breakwaters, bx + ax * 6, bz + az * 6) === -Infinity,
+  'only the deck itself is solid'
+);
+// The walkway's inner end reaches the drawn shore, not far up the beach
+const ix = wx0 - (m[8] / along) * (along / 2);
+const iz = wz0 - (m[10] / along) * (along / 2);
+const innerGround = ChillFlightLogic.getElevation(ix, iz, simplex, elevParams);
+check(
+  innerGround > wl - 1 && innerGround < wl + 4,
+  `the walkway starts at the water's edge (ground ${(innerGround - wl).toFixed(1)} over the water)`
+);
 
 if (failed) {
   console.log('Marina tests failed');
