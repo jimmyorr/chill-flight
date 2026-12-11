@@ -9,21 +9,25 @@ const OVERLAY_TIMEOUT_MS = 8000;
 
 export const MAX_CROP_ZOOM = 3;
 export const DEFAULT_CROP = Object.freeze({zoom: 1, panX: 0, panY: 0});
+export const POSTCARD_URL = 'CHILLFLIGHT.APP';
 
 // Illustrated retro postcard frames (transparent-window WebP: 1200x800
 // landscape and 800x1200 portrait). `window` is the normalized inner photo
 // opening (x, y, w, h) tucked a few pixels under the border so there is
-// never a seam.
+// never a seam. `imprint` places a subtle vintage publisher URL in each
+// frame's quiet top margin using that card's ink palette.
 export const POSTCARD_STYLES = [
   {
     id: 'airmail',
     landscape: {
       src: './assets/postcards/airmail.webp',
       window: {x: 0.0545, y: 0.0793, w: 0.8902, h: 0.5925},
+      imprint: {y: 0.051, color: 'rgba(35, 64, 90, 0.74)'},
     },
     portrait: {
       src: './assets/postcards/airmail-portrait.webp',
       window: {x: 0.0817, y: 0.0529, w: 0.8353, h: 0.7236},
+      imprint: {y: 0.0345, color: 'rgba(35, 64, 90, 0.74)'},
     },
   },
   {
@@ -31,10 +35,12 @@ export const POSTCARD_STYLES = [
     landscape: {
       src: './assets/postcards/poster.webp',
       window: {x: 0.0769, y: 0.1094, w: 0.8454, h: 0.6334},
+      imprint: {y: 0.078, color: 'rgba(248, 240, 220, 0.78)'},
     },
     portrait: {
       src: './assets/postcards/poster-portrait.webp',
       window: {x: 0.1154, y: 0.0721, w: 0.768, h: 0.6811},
+      imprint: {y: 0.0515, color: 'rgba(248, 240, 220, 0.78)'},
     },
   },
   {
@@ -42,10 +48,12 @@ export const POSTCARD_STYLES = [
     landscape: {
       src: './assets/postcards/coastal.webp',
       window: {x: 0.0713, y: 0.107, w: 0.8566, h: 0.6599},
+      imprint: {y: 0.065, color: 'rgba(46, 82, 108, 0.74)'},
     },
     portrait: {
       src: './assets/postcards/coastal-portrait.webp',
       window: {x: 0.1082, y: 0.0721, w: 0.7825, h: 0.7204},
+      imprint: {y: 0.044, color: 'rgba(46, 82, 108, 0.74)'},
     },
   },
   {
@@ -53,10 +61,12 @@ export const POSTCARD_STYLES = [
     landscape: {
       src: './assets/postcards/alpine.webp',
       window: {x: 0.0817, y: 0.1226, w: 0.8357, h: 0.5865},
+      imprint: {y: 0.087, color: 'rgba(72, 46, 62, 0.74)'},
     },
     portrait: {
       src: './assets/postcards/alpine-portrait.webp',
       window: {x: 0.1226, y: 0.0841, w: 0.7536, h: 0.6426},
+      imprint: {y: 0.059, color: 'rgba(72, 46, 62, 0.74)'},
     },
   },
 ];
@@ -251,6 +261,34 @@ export async function loadPostcardAssets(photoUrl, styleId) {
   return {photoImg, overlayImg, variant};
 }
 
+// Draws a subtle, tracked vintage publisher imprint ("chillflight.app") in
+// each frame's top margin using explicit character stepping so letter spacing
+// is consistent across browsers.
+function drawPostcardImprint(ctx, width, height, imprint) {
+  if (!imprint) return;
+  const shortEdge = Math.min(width, height);
+  const size = Math.max(13, Math.round(shortEdge * 0.02));
+  const tracking = size * 0.18;
+  ctx.save();
+  ctx.font = `700 ${size}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+  ctx.fillStyle = imprint.color;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  let totalW = 0;
+  for (let i = 0; i < POSTCARD_URL.length; i++) {
+    totalW += ctx.measureText(POSTCARD_URL[i]).width;
+    if (i < POSTCARD_URL.length - 1) totalW += tracking;
+  }
+  let cursor = (width - totalW) / 2;
+  const y = Math.round(imprint.y * height);
+  for (let i = 0; i < POSTCARD_URL.length; i++) {
+    const ch = POSTCARD_URL[i];
+    ctx.fillText(ch, cursor, y);
+    cursor += ctx.measureText(ch).width + tracking;
+  }
+  ctx.restore();
+}
+
 // Draws the photo (with crop) and postcard overlay onto an existing <canvas>
 export function drawPostcardCanvas(
   canvas,
@@ -281,6 +319,7 @@ export function drawPostcardCanvas(
   ctx.fillRect(wx, wy, ww, wh);
   ctx.drawImage(photoImg, sx, sy, sw, sh, wx, wy, ww, wh);
   ctx.drawImage(overlayImg, 0, 0, width, height);
+  drawPostcardImprint(ctx, width, height, variant.imprint);
   return canvas;
 }
 

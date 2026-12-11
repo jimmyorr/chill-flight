@@ -189,12 +189,15 @@ for (const s of POSTCARD_STYLES) {
     const rel = v.src.replace(/^\.\//, '');
     const assetPath = path.join(rootDir, 'public', rel);
     check(
-      `postcard overlay ${s.id} (${orient}) asset exists and has valid window`,
+      `postcard overlay ${s.id} (${orient}) asset exists and has valid window and imprint`,
       fs.existsSync(assetPath) &&
         v.window.x >= 0 &&
         v.window.y >= 0 &&
         v.window.x + v.window.w <= 1 &&
-        v.window.y + v.window.h <= 1
+        v.window.y + v.window.h <= 1 &&
+        v.imprint?.y > 0 &&
+        v.imprint?.y < 1 &&
+        typeof v.imprint?.color === 'string'
     );
   }
 }
