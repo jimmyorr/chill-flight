@@ -2025,6 +2025,29 @@ export var breakwaterSurfMat = createMaterial({
 }
 // The beacon at a breakwater's head: a concrete footing and a post (tinted
 // red or green per breakwater), with a dark lamp on top
+// A marina's floating dock (terrain-gen.js findMarina): one box a unit
+// across and a unit along, scaled to each walkway, finger and T-head
+// piece: a weathered plank deck (top 1.2 above the water) on white
+// floats a little narrower, sunk to below the waterline. 24 triangles.
+export var marinaDockGeo = (() => {
+  const box = (w, y0, y1, hex) => {
+    const g = new THREE.BoxGeometry(w, y1 - y0, w).toNonIndexed();
+    g.translate(0, (y0 + y1) / 2, 0);
+    const c = new THREE.Color(hex);
+    const col = [];
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.deleteAttribute('uv');
+    return g;
+  };
+  return mergeBufferGeometries([
+    box(1, 0.85, 1.2, 0x9a8468),
+    box(0.94, -0.6, 0.85, 0xdcd8cf),
+  ]);
+})();
+
 export var breakwaterBeaconGeos = (() => {
   const foot = new THREE.CylinderGeometry(2.6, 3.2, 2.2, 8);
   foot.translate(0, 2.6, 0);

@@ -3407,6 +3407,247 @@ function findBreakwater(
   return null;
 }
 
+// Marinas (#162): a floating dock out from the shore of a coastal village,
+// with finger pontoons each side and small boats tied up in the slips
+// between them (moored sailboats, sails down, and fishing boats). Rare:
+// the share of harbour chunks that may have one, and its shape (units, in
+// the dock's frame: +z out from the shore, x across).
+const MARINA_CHUNK_CHANCE = 0.35;
+const MARINA_HARBOUR_RANGE = 450;
+// The walkway: its width, where its first finger is, and the gap between
+// fingers (one slip, a boat wide plus room)
+const MARINA_WALK_WIDTH = 6;
+const MARINA_FIRST_FINGER = 24;
+const MARINA_SLIP = 17;
+// The finger pontoons: how far they reach out each side of the walkway and
+// how wide they are
+const MARINA_FINGER_LENGTH = 30;
+const MARINA_FINGER_WIDTH = 2.6;
+// Slips each side ([fewest, most]); the walkway runs on past the last
+// finger to a T-head this long across
+const MARINA_SLIPS = [3, 5];
+const MARINA_T_HEAD = 56;
+// The deck's top above the waterline (marinaDockGeo floats on the water)
+export const MARINA_DECK_TOP = 1.2;
+// How many slips have a boat in them, and how many of those are sailboats
+const MARINA_BOAT_CHANCE = 0.75;
+const MARINA_SAILBOAT_SHARE = 0.55;
+// The sailboats' size (terrain-chunks.js draws them 1.8 times model size)
+// leaves their middle this far out along a finger from the walkway
+const MARINA_BOAT_OUT = 3 + MARINA_FINGER_LENGTH / 2;
+// A marina for a chunk, or null: tries spots at the water's edge (in a
+// fixed hashed order) near a harbour anchor, runs the dock out toward the
+// deepest water, and keeps the first whose walkway, slips and T-head all
+// lie over water deep enough for the boats, on the open sea. Returns its
+// dock pieces (local x/z, rotY, length along / width across), mooring
+// piles, boats ({kind: 'sail' | small boat type}) and the circle it
+// clears of other boats and buoys.
+function riverFlowAt(x, z) {
+  const flow = ChillFlightLogic.getRiverFlow(x, z, simplex);
+  return flow ? Math.hypot(flow[0], flow[1]) : 0;
+}
+function findMarina(
+  chunkX,
+  chunkZ,
+  worldOffsetX,
+  worldOffsetZ,
+  halfSize,
+  elevParams,
+  anchors,
+  avoid
+) {
+  const wl = elevParams.WATER_LEVEL;
+  const elev = (x, z) => getElevation(x, z, elevParams);
+  const near2 = MARINA_HARBOUR_RANGE * MARINA_HARBOUR_RANGE;
+  const STEP = 25;
+  const n = Math.floor((halfSize * 2 - 300) / STEP);
+  for (let t = 0; t < 1500; t++) {
+    const i = Math.floor(fireHash(chunkX, chunkZ, 2100 + t) * n * n);
+    const lx = -halfSize + 150 + (i % n) * STEP;
+    const lz = -halfSize + 150 + Math.floor(i / n) * STEP;
+    const wx = worldOffsetX + lx;
+    const wz = worldOffsetZ + lz;
+    const h = elev(wx, wz);
+    // At the water's edge, low enough to walk down onto the dock
+    if (h < wl - 1 || h > wl + 3) continue;
+    if (!anchors.some((p) => (p.x - lx) ** 2 + (p.z - lz) ** 2 < near2)) {
+      continue;
+    }
+    if (
+      ChillFlightLogic.alienAt(wx, wz, simplex) > ALIEN_PROPS_AT ||
+      ChillFlightLogic.swampFactorAt(wx, wz, simplex) > 0.1 ||
+      ChillFlightLogic.snowFactorAt(
+        wz,
+        ChillFlightLogic.snowNoiseShift(wx, wz, simplex)
+      ) > 0.3 ||
+      riverFlowAt(wx, wz) > RIVER_BOAT_FLOW
+    ) {
+      continue;
+    }
+    // Out toward the deepest water 60 units off
+    let angle = -1;
+    let deepest = wl;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const d = elev(wx + Math.sin(a) * 60, wz + Math.cos(a) * 60);
+      if (d < deepest) {
+        deepest = d;
+        angle = a;
+      }
+    }
+    if (angle === -1) continue;
+    // The open sea, not a lake: water most ways 1.5 km out
+    let open = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      if (elev(wx + Math.cos(a) * 1500, wz + Math.sin(a) * 1500) <= wl) open++;
+    }
+    if (open < 3) continue;
+    const slips =
+      MARINA_SLIPS[0] +
+      Math.floor(
+        fireHash(chunkX, chunkZ, 2050 + t) *
+          (MARINA_SLIPS[1] - MARINA_SLIPS[0] + 1)
+      );
+    const walkEnd = MARINA_FIRST_FINGER + slips * MARINA_SLIP + 12;
+    const dx = Math.sin(angle);
+    const dz = Math.cos(angle);
+    // A point in the dock's frame, in the world
+    const at = (across, along) => [
+      wx + dx * along + dz * across,
+      wz + dz * along - dx * across,
+    ];
+    const depth = (across, along) => wl - elev(...at(across, along));
+    let ok = true;
+    // The walkway over water from a little way out, the slips deep
+    // enough for a keel, the T-head's ends wet
+    for (let along = 14; along <= walkEnd && ok; along += 10) {
+      if (depth(0, along) < 1.5) ok = false;
+    }
+    for (let s = 0; s < slips && ok; s++) {
+      const mid = MARINA_FIRST_FINGER + (s + 0.5) * MARINA_SLIP;
+      for (const side of [-1, 1]) {
+        for (const [out, need] of [
+          [8, 1.5],
+          [MARINA_BOAT_OUT, 2],
+          [MARINA_FINGER_LENGTH + 4, 1.5],
+        ]) {
+          if (depth(side * out, mid) < need) ok = false;
+        }
+      }
+    }
+    for (const side of [-1, 1]) {
+      if (depth((side * MARINA_T_HEAD) / 2, walkEnd) < 2.5) ok = false;
+      if (depth((side * MARINA_T_HEAD) / 2, walkEnd + 20) < 2.5) ok = false;
+    }
+    // Open water past the end, not a narrow bay
+    for (const [across, along] of [
+      [0, walkEnd + 100],
+      [0, walkEnd + 220],
+      [-100, walkEnd + 100],
+      [100, walkEnd + 100],
+    ]) {
+      if (depth(across, along) < 1) ok = false;
+    }
+    if (!ok) continue;
+    // Clear of the piers, breakwaters and the like
+    const [cx, cz] = at(0, walkEnd / 2);
+    const clear = walkEnd / 2 + MARINA_FINGER_LENGTH + 20;
+    const clx = cx - worldOffsetX;
+    const clz = cz - worldOffsetZ;
+    if (
+      avoid.some((p) => (p.x - clx) ** 2 + (p.z - clz) ** 2 < (clear + 20) ** 2)
+    ) {
+      continue;
+    }
+
+    const local = (across, along) => {
+      const [x, z] = at(across, along);
+      return {x: x - worldOffsetX, z: z - worldOffsetZ};
+    };
+    const dock = [];
+    const piles = [];
+    const boats = [];
+    // The walkway, from a little up the shore out to the T-head
+    const walkStart = -10;
+    dock.push({
+      ...local(0, (walkStart + walkEnd) / 2),
+      rotY: angle,
+      along: walkEnd - walkStart,
+      across: MARINA_WALK_WIDTH,
+    });
+    dock.push({
+      ...local(0, walkEnd),
+      rotY: angle,
+      along: MARINA_WALK_WIDTH,
+      across: MARINA_T_HEAD,
+    });
+    piles.push(
+      local((-MARINA_T_HEAD / 2) * 0.9, walkEnd + 4),
+      local((MARINA_T_HEAD / 2) * 0.9, walkEnd + 4)
+    );
+    const fingerMid = MARINA_WALK_WIDTH / 2 + MARINA_FINGER_LENGTH / 2;
+    for (let s = 0; s <= slips; s++) {
+      const along = MARINA_FIRST_FINGER + s * MARINA_SLIP;
+      for (const side of [-1, 1]) {
+        dock.push({
+          ...local(side * fingerMid, along),
+          rotY: angle,
+          along: MARINA_FINGER_WIDTH,
+          across: MARINA_FINGER_LENGTH,
+        });
+        piles.push(
+          local(
+            side * (MARINA_WALK_WIDTH / 2 + MARINA_FINGER_LENGTH + 1.5),
+            along
+          )
+        );
+      }
+    }
+    // The slips' boats, bow in toward the walkway
+    let k = 0;
+    const tie = (across, along, rotY) => {
+      const hash = (salt) => fireHash(chunkX + k, chunkZ, 2200 + salt + t);
+      k++;
+      if (hash(0) >= MARINA_BOAT_CHANCE) return;
+      const p = {...local(across, along), y: wl};
+      if (hash(1) < MARINA_SAILBOAT_SHARE) {
+        boats.push({
+          ...p,
+          kind: 'sail',
+          rotY: rotY + (hash(2) - 0.5) * 0.06,
+          bodyId: Math.floor(hash(3) * 3),
+        });
+      } else {
+        boats.push({
+          ...p,
+          kind:
+            (hash(4) < 0.5 ? 'fishingBoat' : 'caique') +
+            (hash(5) < 0.5 ? 'Body' : '2Body'),
+          rotY: rotY + (hash(2) - 0.5) * 0.06,
+        });
+      }
+    };
+    for (let s = 0; s < slips; s++) {
+      const along = MARINA_FIRST_FINGER + (s + 0.5) * MARINA_SLIP;
+      for (const side of [-1, 1]) {
+        // Bow (+z of the boat) toward the walkway
+        tie(side * MARINA_BOAT_OUT, along, angle - side * (Math.PI / 2));
+      }
+    }
+    // Two more alongside the T-head's outer face
+    for (const side of [-1, 1]) {
+      tie(
+        (side * MARINA_T_HEAD) / 4,
+        walkEnd + MARINA_WALK_WIDTH / 2 + 6,
+        angle + side * (Math.PI / 2)
+      );
+    }
+    return {dock, piles, boats, clear: {x: clx, z: clz, r: clear}};
+  }
+  return null;
+}
+
 // The Christmas village (xmas-village-logic.js; its spot and level ground
 // from chill-flight-logic.js): props are cleared this far round its middle
 // (units), and its placements are worked out once per phase and day
@@ -3998,6 +4239,8 @@ export function generateChunkData({
   const sealPositions = [];
   const buoyPositions = [];
   const breakwaterPositions = [];
+  // The chunk's marina (findMarina), if it has one
+  let marina = null;
   const sheepPositions = [];
   const herdPositions = [];
   const stoneWallPositions = [];
@@ -7749,6 +7992,79 @@ export function generateChunkData({
       if (bw) breakwaterPositions.push(...bw);
     }
 
+    // At most one marina, by a coastal village (#162)
+    if (
+      fireHash(chunkX, chunkZ, 2049) < MARINA_CHUNK_CHANCE &&
+      (housePositions.length > 0 || twoStoryHousePositions.length > 0)
+    ) {
+      marina = findMarina(
+        chunkX,
+        chunkZ,
+        worldOffsetX,
+        worldOffsetZ,
+        halfSize,
+        elevParams,
+        [...housePositions, ...twoStoryHousePositions],
+        [
+          ...pierPositions,
+          ...breakwaterPositions,
+          ...(lighthousePos ? [lighthousePos] : []),
+        ]
+      );
+      if (marina) {
+        // Its water is clear of the other boats and buoys, and the shore
+        // end of its walkway of trees and rocks
+        const {x: mx, z: mz, r} = marina.clear;
+        const out = (p) => (p.x - mx) ** 2 + (p.z - mz) ** 2 >= r * r;
+        for (const arr of [smallBoatPositions, buoyPositions]) {
+          let kept = 0;
+          for (const p of arr) if (out(p)) arr[kept++] = p;
+          arr.length = kept;
+        }
+        // (sailboats and pirate ships are dropped where the chunk's props
+        // are handed back, so the rng() rolls for their looks don't shift)
+        const shore = marina.dock[0];
+        const ends = [];
+        for (const f of [-0.5, -0.3]) {
+          ends.push({
+            x: shore.x + Math.sin(shore.rotY) * shore.along * f,
+            z: shore.z + Math.cos(shore.rotY) * shore.along * f,
+          });
+        }
+        const r2 = 14 * 14;
+        const clearShore = (arr) => {
+          let kept = 0;
+          for (const p of arr) {
+            if (!ends.some((c) => (p.x - c.x) ** 2 + (p.z - c.z) ** 2 < r2)) {
+              arr[kept++] = p;
+            }
+          }
+          arr.length = kept;
+        };
+        [
+          treePositions,
+          deciduousTreePositions,
+          tallDeciduousTreePositions,
+          palmTreePositions,
+          deadTreePositions,
+          autumnTree1Positions,
+          autumnTree2Positions,
+          autumnTree3Positions,
+          birchTreePositions,
+          broadleafOakTreePositions,
+          oakTreePositions,
+          bushPositions,
+          rockPositions,
+          granitePositions,
+          hayBalePositions,
+          fallenLogPositions,
+          sheepPositions,
+          campfirePositions,
+          pierPositions,
+        ].forEach(clearShore);
+      }
+    }
+
     // A headland lighthouse stays off the roads too, and clears the props
     // from around itself and its keeper's house
     if (lighthousePos?.headland) {
@@ -8852,6 +9168,62 @@ export function generateChunkData({
     }
   }
 
+  // The marina's floating dock (not solid: it lies at the waterline) and
+  // mooring piles, and its small boats, each one prop like the others
+  if (marina) {
+    for (const pos of marina.dock) {
+      composeMatrix(
+        _matBuffer,
+        0,
+        worldOffsetX + pos.x,
+        WATER_LEVEL,
+        worldOffsetZ + pos.z,
+        pos.across,
+        1,
+        pos.along,
+        0,
+        pos.rotY,
+        0
+      );
+      collector.add('marinaDock', _matBuffer);
+    }
+    for (const pos of marina.piles) {
+      composeMatrix(
+        _matBuffer,
+        0,
+        worldOffsetX + pos.x,
+        WATER_LEVEL - 1.2,
+        worldOffsetZ + pos.z,
+        0.7,
+        1,
+        0.7,
+        0,
+        0,
+        0
+      );
+      collector.add('pierPost', _matBuffer);
+    }
+    for (const pos of marina.boats) {
+      if (pos.kind === 'sail') continue;
+      collector.beginProp(BREAKABLE.SMALL);
+      composeMatrix(
+        _matBuffer,
+        0,
+        worldOffsetX + pos.x,
+        pos.y,
+        worldOffsetZ + pos.z,
+        1,
+        1,
+        1,
+        0,
+        pos.rotY,
+        0
+      );
+      collector.add(pos.kind, _matBuffer);
+      collector.endProp();
+    }
+  }
+
   // Channel buoys: nothing to break, you pass over them
   for (const pos of buoyPositions) {
     composeMatrix(
@@ -9559,6 +9931,24 @@ export function generateChunkData({
         simplex
       ) <= ALIEN_PROPS_AT) &&
     landNear(worldOffsetX + p.x, worldOffsetZ + p.z, elevParams);
+  // A marina's own sailboats (moored, sails down) and the water it keeps
+  // clear of the others
+  const inMarina = (p) =>
+    marina !== null &&
+    (p.x - marina.clear.x) ** 2 + (p.z - marina.clear.z) ** 2 <
+      marina.clear.r ** 2;
+  const marinaSailboats = marina
+    ? marina.boats
+        .filter((b) => b.kind === 'sail')
+        .map((b) => ({
+          x: b.x,
+          y: b.y,
+          z: b.z,
+          rotY: b.rotY,
+          bodyId: b.bodyId,
+          marina: true,
+        }))
+    : [];
   const chunkProps = {
     waterfall,
     housePositions,
@@ -9568,8 +9958,13 @@ export function generateChunkData({
     monasteryPositions,
     castleRuinsPositions,
     windmillPositions,
-    sailboatPositions: sailboatPositions.filter(boatHere),
-    pirateShipPositions: pirateShipPositions.filter(boatHere),
+    sailboatPositions: [
+      ...sailboatPositions.filter((p) => boatHere(p) && !inMarina(p)),
+      ...marinaSailboats,
+    ],
+    pirateShipPositions: pirateShipPositions.filter(
+      (p) => boatHere(p) && !inMarina(p)
+    ),
     rockArchPositions,
     rockArchGrassPositions,
     pierPositions,
@@ -9631,6 +10026,7 @@ export function generateChunkData({
       small_boats: smallBoatPositions.length,
       herd: herdPositions.length,
       breakwater: breakwaterPositions.length,
+      marina: marina ? marina.dock.length : 0,
       tractors: tractorPositions.length,
       stone_walls: stoneWallPositions.length,
       landmarks: landmarkPositions.length,

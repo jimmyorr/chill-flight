@@ -85,6 +85,7 @@ import {
   breakwaterBeaconGeos,
   breakwaterSurfGeo,
   breakwaterSurfMat,
+  marinaDockGeo,
   sheepGeos,
   goatGeos,
   deerGeos,
@@ -1500,6 +1501,18 @@ globalInstancer.registerType(
 // Surf draws after the see-through water
 globalInstancer.types.get('breakwaterSurf').renderOrder = 1;
 globalInstancer.types.get('breakwaterFoam').renderOrder = 1;
+// Marina docks (terrain-gen.js findMarina): a few dozen boxes where there
+// is one, flat at the waterline: no shadow (it would fall on the sea floor
+// off the dock in clear shallows) and nothing far off
+globalInstancer.registerType(
+  'marinaDock',
+  marinaDockGeo,
+  boatMat,
+  600,
+  false,
+  false
+);
+globalInstancer.setFarGeometry('marinaDock', null);
 globalInstancer.registerType(
   'breakwaterLamp',
   breakwaterBeaconGeos.lamp,
@@ -4487,7 +4500,9 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     // where a chunk has one; each boat shows in one of the two
     // (pos.moored, read by the boat animation in flight-camera.js)
     sailboatPositions.forEach((pos) => {
-      pos.moored = sailboatMoored(worldOffsetX + pos.x, worldOffsetZ + pos.z);
+      pos.moored =
+        pos.marina ||
+        sailboatMoored(worldOffsetX + pos.x, worldOffsetZ + pos.z);
     });
     const anyMoored = sailboatPositions.some((pos) => pos.moored);
     const mooredReflectionInst = anyMoored
