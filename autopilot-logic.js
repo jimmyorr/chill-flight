@@ -67,6 +67,12 @@ export const AUTOPILOT = {
   TWILIGHT_HIGH: -0.02,
   LAT_PULL: 0.00004,
   MAX_LAT_PULL: 0.85,
+  // ...but always heading west, at most this far (radians) either side of
+  // due west. With a 6 minute day, flying straight at the sun meant east all
+  // morning and a U-turn back west after noon: a big loop over the same
+  // ground every day. Mirrored west, the morning sun's south or north lean
+  // still steers it and the sunset and moon sit ahead
+  MAX_FROM_WEST: Math.PI / 3,
 };
 
 const A = AUTOPILOT;
@@ -88,7 +94,8 @@ export function headingTo(x, z, tx, tz) {
  * The heading with no waypoint: toward the sun while it's up (and through the
  * horizon glow), easing across twilight to the moon by night, with a gentle
  * pull back toward z = 0 so it stays over the middle of the world instead of
- * drifting south with the summer sun. Returns null before the sky has been
+ * drifting south with the summer sun, and always westward (MAX_FROM_WEST) so
+ * it carries on around the world instead of turning back each noon. Returns null before the sky has been
  * placed on the first frame.
  */
 export function skyHeading(z, sunX, sunY, sunZ, moonX, moonZ) {
@@ -104,10 +111,16 @@ export function skyHeading(z, sunX, sunY, sunZ, moonX, moonZ) {
   );
   const w = u * u * (3 - 2 * u);
   const skyH = moonH + wrapAngle(sunH - moonH) * w;
-  const dx = -Math.sin(skyH);
+  // Toward the sky's light, mirrored west when it's in the east
+  const west = Math.abs(Math.sin(skyH));
   const dz =
     -Math.cos(skyH) - clamp(z * A.LAT_PULL, -A.MAX_LAT_PULL, A.MAX_LAT_PULL);
-  return headingTo(0, 0, dx, dz);
+  const fromWest = clamp(
+    Math.atan2(dz, west),
+    -A.MAX_FROM_WEST,
+    A.MAX_FROM_WEST
+  );
+  return headingTo(0, 0, -Math.cos(fromWest), Math.sin(fromWest));
 }
 
 /**

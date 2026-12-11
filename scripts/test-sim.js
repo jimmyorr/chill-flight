@@ -520,8 +520,10 @@ function wrapAngle(a) {
   const sunriseH = skyHeading(0, 0.92, 0.05, 0.4, moonX, moonZ);
   const sunsetH = skyHeading(0, -0.92, 0.05, 0.4, moonX, moonZ);
   const nightH = skyHeading(0, 0, -0.8, 0.4, moonX, moonZ);
+  // The sunrise in the east is mirrored west: it never turns back east
   if (
-    -Math.sin(sunriseH) < 0.7 ||
+    -Math.sin(sunriseH) > -0.4 ||
+    -Math.cos(sunriseH) < 0.2 ||
     -Math.sin(sunsetH) > -0.7 ||
     -Math.sin(nightH) > -0.4 ||
     -Math.cos(nightH) > -0.5
@@ -546,6 +548,7 @@ function wrapAngle(a) {
   const dt = 1 / 20;
   const dec = 0.409;
   let maxFinalDayRoll = 0;
+  let mostEast = -Infinity;
   for (let t = 0; t < 360 * 3; t += dt) {
     const lat = ((-sim.position.z / 5000) * Math.PI) / 180;
     const ha =
@@ -558,6 +561,7 @@ function wrapAngle(a) {
       Math.cos(lat) * Math.sin(dec) -
       Math.sin(lat) * Math.cos(dec) * Math.cos(ha);
     sim.course = skyHeading(sim.position.z, sunX, sunY, sunZ, moonX, moonZ);
+    mostEast = Math.max(mostEast, -Math.sin(sim.course));
     sim.step(dt);
     if (t >= 360 * 2 && Math.abs(sim.rotation.roll) > maxFinalDayRoll) {
       maxFinalDayRoll = Math.abs(sim.rotation.roll);
@@ -568,16 +572,18 @@ function wrapAngle(a) {
     sim.crashed ||
     sim.minClearance < 50 ||
     Math.abs(sim.position.z) > 9000 ||
-    sim.position.x > -20000 ||
+    // About 40 km west a day, not a loop back over the same ground
+    sim.position.x > -100000 ||
+    mostEast > -0.4 ||
     maxFinalDayRoll > 0.25
   ) {
     console.error(
-      `FAIL: Sky-following cruise failed (crashed=${sim.crashed}, clearance=${sim.minClearance.toFixed(1)}, pos=(${sim.position.x.toFixed(0)}, ${sim.position.z.toFixed(0)}), maxFinalDayRoll=${maxFinalDayRoll.toFixed(2)})`
+      `FAIL: Sky-following cruise failed (crashed=${sim.crashed}, clearance=${sim.minClearance.toFixed(1)}, pos=(${sim.position.x.toFixed(0)}, ${sim.position.z.toFixed(0)}), mostEast=${mostEast.toFixed(2)}, maxFinalDayRoll=${maxFinalDayRoll.toFixed(2)})`
     );
     process.exit(1);
   }
   console.log(
-    '  Passed: No-waypoint autopilot follows sun and moon smoothly while staying centered near z = 0'
+    '  Passed: No-waypoint autopilot follows sun and moon westward smoothly while staying centered near z = 0'
   );
 }
 
