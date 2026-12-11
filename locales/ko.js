@@ -1260,6 +1260,7 @@ export default {
   '{name} started balloons': '{name} 님이 풍선 터뜨리기를 시작했어요',
   'Balloons over · {who} won with {points}':
     '풍선 끝 · {who} 님이 {points}로 우승',
+  'Balloons over · {who} share the win': '풍선 끝 · {who} 공동 우승',
   'Balloons over': '풍선 끝',
   'More balloons!': '풍선이 더 나왔어요!',
   'Pop balloons · gold ones are worth {n}':

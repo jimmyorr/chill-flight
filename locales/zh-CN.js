@@ -1234,6 +1234,7 @@ export default {
   '{name} started balloons': '{name} 开始了气球游戏',
   'Balloons over · {who} won with {points}':
     '气球结束 · {who} 以 {points} 获胜',
+  'Balloons over · {who} share the win': '气球结束 · {who}并列获胜',
   'Balloons over': '气球结束',
   'More balloons!': '更多气球！',
   'Pop balloons · gold ones are worth {n}': '戳破气球 · 金气球值 {n} 分',

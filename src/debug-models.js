@@ -193,9 +193,11 @@ import {
   orchardAppleGeos,
   palmGeos,
   jumpRampGeo,
+  marinaDockGeo,
   pierDeckGeo,
   pierDeckLGeo,
   pierDeckMat,
+  pierPostGeo,
   plumTreeGeos,
   graniteFarGeo,
   graniteGeo,
@@ -1686,6 +1688,35 @@ function viewModel(type, e, colorSeed = 0) {
       case 'pier_l':
         previewGroup.add(new THREE.Mesh(pierDeckLGeo, pierDeckMat));
         break;
+      case 'marina_dock': {
+        // Floating marina walkway, T-head, finger pontoons, and corner piles
+        const piece = (x, z, sx, sz) => {
+          const m = new THREE.Mesh(marinaDockGeo, boatMat);
+          m.position.set(x, 0, z);
+          m.scale.set(sx, 1, sz);
+          previewGroup.add(m);
+        };
+        const pile = (x, z) => {
+          const m = new THREE.Mesh(pierPostGeo, woodMat);
+          m.position.set(x, -1.2, z);
+          m.scale.set(0.7, 1, 0.7);
+          previewGroup.add(m);
+        };
+        piece(0, 27, 6, 64);
+        piece(0, 59, 44, 6);
+        for (let s = 0; s < 3; s++) {
+          const fz = 14 + s * 17;
+          for (const side of [-1, 1]) {
+            piece(side * 15, fz, 24, 2.6);
+            pile(side * 27, fz);
+          }
+        }
+        for (const side of [-1, 1]) {
+          pile(side * 22, 59);
+          pile(side * 3.2, 0);
+        }
+        break;
+      }
       case 'jump_ramp':
         // Wooden buggy jump ramp (terrain-gen.js findJumpRamp)
         previewGroup.add(new THREE.Mesh(jumpRampGeo, boatMat));

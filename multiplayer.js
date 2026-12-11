@@ -1921,12 +1921,23 @@ function setBalloons(next) {
     hideBalloons();
     showCount('');
     if (wasOn) {
-      const top = balloonStandings(next.results)[0];
-      if (top?.points > 0) {
+      const win = room
+        ? tagWinner(next.results, [room.id, ...peers.keys()])
+        : null;
+      if (win?.ids.length > 1) {
+        const names = win.ids.map((id) =>
+          id === room.id ? t('You') : nameOf(id)
+        );
+        toast(
+          t('Balloons over · {who} share the win', {
+            who: joinList(names),
+          })
+        );
+      } else if (win) {
         toast(
           t('Balloons over · {who} won with {points}', {
-            who: top.id === room.id ? t('you') : nameOf(top.id),
-            points: pointsText(top.points),
+            who: win.id === room.id ? t('You') : nameOf(win.id),
+            points: pointsText(win.points),
           })
         );
       } else {
@@ -1942,9 +1953,11 @@ function setBalloons(next) {
 function applyBalloons(next) {
   if (!next || !room) return;
   if (next.n === balloonGame.n && next.plane && balloonList) {
+    let changed = false;
     for (const [i, {by, at}] of Object.entries(next.popped)) {
-      settlePop(balloonGame.popped, Number(i), by, at);
+      if (settlePop(balloonGame.popped, Number(i), by, at)) changed = true;
     }
+    if (changed) renderTagChip();
     return;
   }
   if (!isNewerBalloons(next, balloonGame)) return;
@@ -2520,7 +2533,7 @@ const BOARD_MS = 250;
 const boardWide =
   typeof window !== 'undefined'
     ? window.matchMedia?.(
-        '(hover: hover) and (pointer: fine) and (min-width: 900px)'
+        '(hover: hover) and (pointer: fine) and (min-width: 1100px)'
       )
     : null;
 let boardAt = 0;
@@ -3101,8 +3114,8 @@ function stepMyBots(delta, rawNow) {
       const target =
         balloonSince >= 0 && left > 0 ? botBalloon(bot, peer, rawNow) : null;
       raceCtx = {
-        hold: false,
-        holdSpeed: 0,
+        hold: balloonSince < 0,
+        holdSpeed: holdKts(plane),
         gate: target ? bot.balloonGate : null,
         road: null,
         speed: botRaceSpeed(bot.slot),

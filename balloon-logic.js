@@ -51,8 +51,6 @@ export const BALLOON = Object.freeze({
   SWAY: 6,
   // A quick run of pops climbs in pitch: pops within this of the last
   CHAIN_MS: 2500,
-  // Results linger in the Together tab, as a race's do
-  LINGER_MS: 45 * 1000,
 });
 
 export const NO_BALLOONS = Object.freeze({
@@ -141,6 +139,7 @@ export function balloonLayout({seed, x, z, r, kind}, groundAt) {
         let pickG = groundAt(p.x, p.z);
         for (let c = 0; c < 3; c++) {
           const q = spot();
+          if (!clear(q, wave)) continue;
           const g = groundAt(q.x, q.z);
           if (kind === 'air' ? g < pickG : g > pickG) {
             pick = q;
@@ -218,10 +217,11 @@ export function settlePop(popped, i, by, at) {
   if (!Number.isInteger(i) || i < 0 || typeof by !== 'string' || !by) {
     return false;
   }
-  if (!num(at)) return false;
+  if (!num(at) && at !== Infinity) return false;
+  const t = Math.round(at);
   const had = popped[i];
-  if (had && (had.at < at || (had.at === at && had.by <= by))) return false;
-  popped[i] = {by, at: Math.round(at)};
+  if (had && (had.at < t || (had.at === t && had.by <= by))) return false;
+  popped[i] = {by, at: t};
   return true;
 }
 
@@ -276,9 +276,10 @@ export function pickBalloon(bot, balloons, popped, out, slot = 0, taken) {
     if (popped[b.i] || !out(b.wave)) continue;
     const dx = b.x - bot.x;
     const dz = b.z - bot.z;
-    const d = Math.hypot(dx, dz) + Math.abs(b.y - bot.y) * 0.5;
+    const hd = Math.hypot(dx, dz);
+    const d = hd + Math.abs(b.y - bot.y) * 0.5;
     // Behind costs a turn: about a turning circle's worth
-    const ahead = d > 1 ? (dx * fx + dz * fz) / Math.hypot(dx, dz) : 1;
+    const ahead = hd > 1 ? (dx * fx + dz * fz) / hd : 1;
     const turn = (1 - ahead) * 350;
     let score = (balloonPoints(b) * 1.0) / (d + turn + 200);
     // Each bot leans a different way, so they don't all go for one
@@ -321,13 +322,16 @@ export function readBalloons(msg) {
   if (!num(msg.x) || !num(msg.z) || !num(msg.r) || msg.r <= 0) return null;
   if (!num(msg.go)) return null;
   // Claims so far, for someone joining mid-round: {id: [i, ...]}, kept
-  // short for the relay's message limit, so with no times (as if first)
+  // short for the relay's message limit, so with no times (Infinity so any
+  // real timestamped claim still wins)
   const popped = {};
   if (msg.pp && typeof msg.pp === 'object') {
     for (const [by, list] of Object.entries(msg.pp)) {
       if (!Array.isArray(list)) continue;
       for (const i of list)
-        if (i < BALLOON.COUNT * BALLOON.WAVES) settlePop(popped, i, by, 0);
+        if (i < BALLOON.COUNT * BALLOON.WAVES) {
+          settlePop(popped, i, by, Infinity);
+        }
     }
   }
   return {

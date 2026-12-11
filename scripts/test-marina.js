@@ -140,6 +140,106 @@ check(
   `the walkway starts at the water's edge (ground ${(innerGround - wl).toFixed(1)} over the water)`
 );
 
+// Sweep -4..4 x -4..4 on seed 20260101 (covering (3, -3) at X = 4444.3, Z = -4330.7 /
+// 0.89 East, 0.87 North) to verify every marina starts on dry drawn ground and clears roads
+{
+  const chunkSize = 1500;
+  const segments = 40;
+  const step = chunkSize / segments;
+  const half = chunkSize / 2;
+  const meshGroundIn = (cRes, worldOffsetX, worldOffsetZ, wx, wz) => {
+    const hg = cRes.buffers.heightGrid;
+    const gridX1 = segments + 1;
+    const fx = (wx - worldOffsetX + half) / step;
+    const fz = (wz - worldOffsetZ + half) / step;
+    const ix = Math.floor(fx);
+    const iz = Math.floor(fz);
+    const u = fx - ix;
+    const v = fz - iz;
+    const gAt = (gx, gz) =>
+      gx >= 0 && gx <= segments && gz >= 0 && gz <= segments
+        ? hg[gz * gridX1 + gx]
+        : ChillFlightLogic.getElevation(
+            worldOffsetX - half + gx * step,
+            worldOffsetZ - half + gz * step,
+            simplex,
+            elevParams
+          );
+    const b = gAt(ix, iz + 1);
+    const d = gAt(ix + 1, iz);
+    if (u + v <= 1) {
+      const a = gAt(ix, iz);
+      return a + (d - a) * u + (b - a) * v;
+    }
+    const c = gAt(ix + 1, iz + 1);
+    return c + (b - c) * (1 - u) + (d - c) * (1 - v);
+  };
+  const offRoad = (wx, wz) =>
+    ChillFlightLogic.highwayDistance(wx, wz) >=
+      ChillFlightLogic.ROAD_WIDTH + 15 &&
+    !ChillFlightLogic.isOnAccessRoad(wx, wz, 15, simplex, elevParams) &&
+    !ChillFlightLogic.isOnSlipRoad(wx, wz, 15, simplex, elevParams);
+
+  let marinasFound = 0;
+  let allDry = true;
+  let allOffRoads = true;
+  let worstInner = Infinity;
+  for (let gx = -4; gx <= 4; gx++) {
+    for (let gz = -4; gz <= 4; gz++) {
+      const cRes = chunk(gx, gz);
+      const md = cRes.instanceData.marinaDock;
+      if (!md || md.count < 2) continue;
+      marinasFound++;
+      const mat = md.matrices;
+      // First dock piece is the main walkway; second is the T-head
+      const wcx = mat[12];
+      const wcz = mat[14];
+      const wLen = Math.hypot(mat[8], mat[10]);
+      const dx = mat[8] / wLen;
+      const dz = mat[10] / wLen;
+      const innerX = wcx - dx * (wLen / 2);
+      const innerZ = wcz - dz * (wLen / 2);
+      const meshH = meshGroundIn(
+        cRes,
+        gx * chunkSize,
+        gz * chunkSize,
+        innerX,
+        innerZ
+      );
+      worstInner = Math.min(worstInner, meshH - wl);
+      if (meshH <= wl) allDry = false;
+      for (let f = -0.5; f <= 0.5; f += 0.25) {
+        if (!offRoad(wcx + dx * wLen * f, wcz + dz * wLen * f)) {
+          allOffRoads = false;
+        }
+      }
+      // T-head ends
+      const tx = mat[16 + 12];
+      const tz = mat[16 + 14];
+      const tSpan = Math.hypot(mat[16 + 0], mat[16 + 2]);
+      const tax = mat[16 + 0] / tSpan;
+      const taz = mat[16 + 2] / tSpan;
+      for (const side of [-0.5, 0.5]) {
+        if (!offRoad(tx + tax * tSpan * side, tz + taz * tSpan * side)) {
+          allOffRoads = false;
+        }
+      }
+    }
+  }
+  check(
+    marinasFound >= 3,
+    `seed 20260101 -4..4 sweep found coastal marinas (${marinasFound})`
+  );
+  check(
+    allDry,
+    `every marina walkway inner end sits on dry drawn ground (lowest +${worstInner.toFixed(2)})`
+  );
+  check(
+    allOffRoads,
+    'every marina walkway and T-head clears highways, access roads, and slip roads'
+  );
+}
+
 if (failed) {
   console.log('Marina tests failed');
   process.exit(1);

@@ -108,12 +108,35 @@ const groundAt = (x, z) =>
   let closest = Infinity;
   for (const a of air) {
     for (const b of air) {
-      if (a !== b && a.wave === b.wave && !a.gold && !b.gold) {
+      if (a !== b && a.wave === b.wave) {
         closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z));
       }
     }
   }
   check('Balloons spread out', closest > r * 0.05, `closest ${closest}`);
+  // Gold balloons stay spaced apart across multiple deterministic seeds
+  let goldViolations = 0;
+  let goldCountOk = true;
+  const minGap = r * BALLOON.SPACING;
+  for (let s = 1; s <= 25; s++) {
+    const lay = balloonLayout({...game, seed: s}, groundAt);
+    const gs = lay.filter((b) => b.gold);
+    if (gs.length !== BALLOON.GOLD * BALLOON.WAVES) goldCountOk = false;
+    for (let i = 0; i < gs.length; i++) {
+      for (let j = i + 1; j < gs.length; j++) {
+        if (gs[i].wave !== gs[j].wave) continue;
+        // Rounded integer coords can trim up to ~1.5 units from minGap
+        if (Math.hypot(gs[i].x - gs[j].x, gs[i].z - gs[j].z) < minGap - 2) {
+          goldViolations++;
+        }
+      }
+    }
+  }
+  check(
+    'Gold balloons keep their spacing across seeds',
+    goldCountOk && goldViolations === 0,
+    `violations ${goldViolations}`
+  );
   const road = balloonLayout({...game, kind: 'road'}, groundAt);
   check(
     "A buggy's balloons hang low enough to drive into",
@@ -151,7 +174,24 @@ const groundAt = (x, z) =>
   check('The earliest claim wins, ties to the lower id', one[3].by === 'b');
   check(
     'A bad claim is ignored',
-    !settlePop(one, -1, 'a', 0) && !settlePop(one, 2, '', 0)
+    !settlePop(one, -1, 'a', 0) &&
+      !settlePop(one, 2, '', 0) &&
+      !settlePop(one, 5, 'a', NaN) &&
+      !settlePop(one, 5, 'a', -Infinity)
+  );
+  // Fractional timestamps rounding to the same integer settle identically in either order
+  const fracA = {};
+  settlePop(fracA, 0, 'b', 100.4);
+  settlePop(fracA, 0, 'a', 100.2);
+  const fracB = {};
+  settlePop(fracB, 0, 'a', 100.2);
+  settlePop(fracB, 0, 'b', 100.4);
+  check(
+    'Fractional timestamps rounding to the same ms are order-independent',
+    fracA[0].by === 'a' &&
+      fracB[0].by === 'a' &&
+      fracA[0].at === 100 &&
+      fracB[0].at === 100
   );
   const balloons = [
     {gold: false},
@@ -218,6 +258,23 @@ const groundAt = (x, z) =>
     'A bot with nothing left has nothing to chase',
     pickBalloon(bot, balloons, {0: {}, 1: {}, 2: {}}, out) === null
   );
+  // Bot directly above or directly below a balloon (dx === 0, dz === 0, b.y !== bot.y)
+  const above = pickBalloon(
+    {x: 100, y: 250, z: 100, heading: 0},
+    [{i: 9, x: 100, y: 100, z: 100, wave: 0, gold: false}],
+    {},
+    out
+  );
+  const below = pickBalloon(
+    {x: 100, y: 50, z: 100, heading: 0},
+    [{i: 10, x: 100, y: 200, z: 100, wave: 0, gold: false}],
+    {},
+    out
+  );
+  check(
+    'A bot directly above or below a balloon still picks it',
+    above?.i === 9 && below?.i === 10
+  );
 }
 
 // --- MESSAGES ---
@@ -242,7 +299,35 @@ const groundAt = (x, z) =>
     read &&
       read.seed === 55 &&
       read.popped[4].by === 'x~1' &&
-      read.popped[7].by === 'y'
+      read.popped[4].at === Infinity &&
+      read.popped[7].by === 'y' &&
+      read.popped[7].at === Infinity
+  );
+  // Mid-round hello claims (Infinity) must not overwrite finite claims,
+  // late finite claims beat hello claims, and conflicting hello claims tie-break by id
+  const live = {};
+  settlePop(live, 4, 'peerB', 10000);
+  const helloMerge = settlePop(live, 4, read.popped[4].by, read.popped[4].at);
+  check(
+    'A hello claim does not overwrite an existing finite pop claim',
+    !helloMerge && live[4].by === 'peerB' && live[4].at === 10000
+  );
+  const late = {};
+  settlePop(late, 7, 'peerA', Infinity);
+  const realWins = settlePop(late, 7, 'peerZ', 25000);
+  check(
+    'A real finite pop claim beats a timestamp-less hello claim',
+    realWins && late[7].by === 'peerZ' && late[7].at === 25000
+  );
+  const tie1 = {};
+  settlePop(tie1, 8, 'peerB', Infinity);
+  settlePop(tie1, 8, 'peerA', Infinity);
+  const tie2 = {};
+  settlePop(tie2, 8, 'peerA', Infinity);
+  settlePop(tie2, 8, 'peerB', Infinity);
+  check(
+    'Conflicting hello claims tie-break deterministically by lower id',
+    tie1[8].by === 'peerA' && tie2[8].by === 'peerA'
   );
   check('A broken game is ignored', readBalloons({n: 1, by: 'x'}) === null);
   const end = readBalloons({n: 4, by: 'x', end: true, results: {x: 5, y: -1}});

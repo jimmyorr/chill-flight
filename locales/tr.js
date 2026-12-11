@@ -1296,6 +1296,8 @@ export default {
   '{name} started balloons': '{name} balonları başlattı',
   'Balloons over · {who} won with {points}':
     'Balonlar bitti · {who} {points} ile kazandı',
+  'Balloons over · {who} share the win':
+    'Balonlar bitti · {who} birinciliği paylaştı',
   'Balloons over': 'Balonlar bitti',
   'More balloons!': 'Daha çok balon!',
   'Pop balloons · gold ones are worth {n}':

@@ -2059,6 +2059,14 @@ export const SFX_EVENT_PLAYERS = {
     for (let i = 0; i < 4; i++) {
       setTimeout(() => playRaceBeep(i === 3, true), i * 1000);
     }
+    for (let i = 1; i <= 3; i++) {
+      setTimeout(() => playFollowChime(i, 3, true), 3300 + i * 300);
+    }
+  },
+  balloon: () => {
+    for (let i = 0; i < 4; i++) {
+      setTimeout(() => playBalloonPop(i, i === 3, true), i * 320);
+    }
   },
   siren: () => playPoliceYelp(true),
   combat: () => {

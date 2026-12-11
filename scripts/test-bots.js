@@ -917,6 +917,130 @@ function runDash(course, plane, ctx, limit) {
   );
 }
 
+// Balloons countdown & gate-less stepRacer regressions
+{
+  const ground50 = () => 50;
+  const lead = player(0, 50, 0, 0, 0);
+
+  // (a) Buggy bot held on countdown stays parked on the ground with zero displacement
+  const parkedBuggy = newBot(0, lead, 'buggy');
+  Object.assign(parkedBuggy, {x: 100, y: 50, z: 200, heading: 0, speed: 0});
+  for (let i = 0; i < 60; i++) {
+    stepBot(parkedBuggy, 1 / 30, {
+      ...driving(ground50, lead, null, 150),
+      race: {hold: true, holdSpeed: 0, gate: null, road: null, speed: 0.9},
+    });
+  }
+  check(
+    'a buggy bot held on countdown stays parked on the ground',
+    parkedBuggy.speed === 0 &&
+      parkedBuggy.y === 50 &&
+      parkedBuggy.x === 100 &&
+      parkedBuggy.z === 200,
+    `(speed ${parkedBuggy.speed}, pos ${parkedBuggy.x},${parkedBuggy.y},${parkedBuggy.z})`
+  );
+
+  // (a2) Buggy bot held on countdown with nearby others (DRIVE_SLOTS & cliff) stays put for 4 s
+  const spot0 = driveSpot(lead, 0);
+  const spot1 = driveSpot(lead, 1);
+  const cliffGround = (x) => (x < -35 ? 250 : 50);
+  const heldWithOthers = newBot(0, lead, 'buggy');
+  Object.assign(heldWithOthers, {
+    x: spot0.x,
+    y: 50,
+    z: spot0.z,
+    heading: 0,
+    speed: 0,
+    vs: 0,
+  });
+  const nearbyOthers = [
+    {id: 'leader', x: lead.x, y: 50, z: lead.z, vx: 0, vy: 0, vz: 0},
+    {id: 'bot1', x: spot1.x, y: 50, z: spot1.z, vx: 0, vy: 0, vz: 0},
+  ];
+  for (let i = 0; i < 120; i++) {
+    stepBot(heldWithOthers, 1 / 30, {
+      ...driving(cliffGround, lead, null, 300),
+      race: {hold: true, holdSpeed: 0, gate: null, road: null, speed: 0.9},
+      others: nearbyOthers,
+    });
+  }
+  const heldDrift = Math.hypot(
+    heldWithOthers.x - spot0.x,
+    heldWithOthers.z - spot0.z
+  );
+  check(
+    'a buggy bot held on countdown ignores nearby others and stays off adjacent cliffs',
+    heldDrift === 0 &&
+      heldWithOthers.x === spot0.x &&
+      heldWithOthers.z === spot0.z &&
+      heldWithOthers.y === 50 &&
+      heldWithOthers.speed === 0,
+    `(drift ${heldDrift.toFixed(2)}, pos ${heldWithOthers.x.toFixed(2)},${heldWithOthers.y.toFixed(2)},${heldWithOthers.z.toFixed(2)}, speed ${heldWithOthers.speed})`
+  );
+
+  // (a3) Buggy bot held on a road-race grid (28 units apart) stays put for 4 s
+  const gridBuggy = newBot(0, lead, 'buggy');
+  Object.assign(gridBuggy, {x: -14, y: 50, z: 20, heading: 0, speed: 0, vs: 0});
+  for (let i = 0; i < 120; i++) {
+    stepBot(gridBuggy, 1 / 30, {
+      ...driving(ground50, lead, null, 300),
+      race: {hold: true, holdSpeed: 0, gate: null, road: null, speed: 0.9},
+      others: [{id: 'grid1', x: 14, y: 50, z: 20, vx: 0, vy: 0, vz: 0}],
+    });
+  }
+  const gridDrift = Math.hypot(gridBuggy.x - -14, gridBuggy.z - 20);
+  check(
+    'a buggy bot held on a road-race grid stays put beside adjacent grid cars',
+    gridDrift === 0 &&
+      gridBuggy.x === -14 &&
+      gridBuggy.z === 20 &&
+      gridBuggy.y === 50 &&
+      gridBuggy.speed === 0,
+    `(drift ${gridDrift.toFixed(2)}, pos ${gridBuggy.x.toFixed(2)},${gridBuggy.y.toFixed(2)},${gridBuggy.z.toFixed(2)}, speed ${gridBuggy.speed})`
+  );
+
+  // (b) Buggy bot with hold: false, gate: null stays on the ground while cruising <= top * 0.5
+  const cruiseBuggy = newBot(1, lead, 'buggy');
+  Object.assign(cruiseBuggy, {x: 0, y: 50, z: 0, heading: 0, speed: 0});
+  let maxY = -Infinity;
+  let maxSpeed = 0;
+  const top = 150 * 0.9;
+  for (let i = 0; i < 60; i++) {
+    stepBot(cruiseBuggy, 1 / 30, {
+      ...driving(ground50, lead, null, 150),
+      race: {hold: false, holdSpeed: 0, gate: null, road: null, speed: 0.9},
+    });
+    maxY = Math.max(maxY, cruiseBuggy.y);
+    maxSpeed = Math.max(maxSpeed, cruiseBuggy.speed);
+  }
+  check(
+    'a gate-less buggy bot stays on the ground and cruises at half race speed',
+    maxY === 50 &&
+      cruiseBuggy.y === 50 &&
+      maxSpeed > 0 &&
+      maxSpeed <= top * 0.5 + 1e-6,
+    `(maxY ${maxY}, maxSpeed ${maxSpeed.toFixed(1)}, limit ${(top * 0.5).toFixed(1)})`
+  );
+
+  // (c) Plane bot held on countdown with holdSpeed: 80 holds airspeed near 80
+  const holdPlane = newBot(2, player(0, 300, 0, 0, 80), 'biplane');
+  Object.assign(holdPlane, {x: 0, y: 300, z: 0, heading: 0, speed: 80});
+  for (let i = 0; i < 60; i++) {
+    stepBot(holdPlane, 1 / 30, {
+      elevationAt: ground50,
+      waterLevel: WATER,
+      leader: lead,
+      topSpeed: 280,
+      race: {hold: true, holdSpeed: 80, gate: null, road: null, speed: 0.9},
+    });
+  }
+  check(
+    'a plane bot held on countdown maintains holdSpeed instead of stalling',
+    Math.abs(holdPlane.speed - 80) < 2,
+    `(speed ${holdPlane.speed.toFixed(1)})`
+  );
+}
+
 if (failed) {
   console.error('Bot tests failed.');
   process.exit(1);

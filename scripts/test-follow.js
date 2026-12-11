@@ -130,6 +130,21 @@ console.log('Follow the leader');
       low.rings.every((r) => 400 * 30 - r.at <= FOLLOW.LINGER_MS)
   );
   check('at most MAX_RINGS', ribbon.rings.length <= FOLLOW.MAX_RINGS);
+  // Vertical climb / float overshoot (>1) must clamp Math.asin instead of NaN
+  const loop = new Ribbon();
+  loop.lay(0, {x: 0, y: 500, z: 0}, 400, spacing);
+  loop.lay(100, {x: 0, y: 500 + spacing, z: 0}, 400, spacing);
+  loop.lastDir = {x: 0, y: 1.0000000000000002, z: 0};
+  const diveRing = loop.lay(
+    200,
+    {x: spacing, y: 500 + spacing, z: 0},
+    400,
+    spacing
+  );
+  check(
+    'vertical pitch change with float overshoot still awards style',
+    diveRing && diveRing.style === 1
+  );
 }
 
 // --- SCORING ---

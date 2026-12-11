@@ -28,6 +28,7 @@ import {
   breakwaterTop,
   rampBlocks,
   rampDeck,
+  rampEntered,
   rampTop,
   sampleRoad,
 } from './terrain-chunks.js';
@@ -744,7 +745,7 @@ function stepBuggy(dt) {
     // A jump ramp's side or tall end (its low front is driven onto)
     if (
       !onRampDeck &&
-      rampBlocks(x, z, pos.y) &&
+      rampBlocks(x, z, pos.y, oldX, oldZ) &&
       !rampBlocks(oldX, oldZ, pos.y)
     ) {
       return 'barrier';
@@ -809,7 +810,10 @@ function stepBuggy(dt) {
   // off it once past its edges
   const rampHere = rampTop(pos.x, pos.z);
   onRampDeck =
-    rampHere > -Infinity && (onRampDeck || pos.y >= rampHere - RAMP.STEP);
+    rampHere > -Infinity &&
+    (onRampDeck ||
+      pos.y >= rampHere - RAMP.STEP ||
+      rampEntered(oldX, oldZ, pos.x, pos.z, pos.y));
   let surface = sampleSurface(pos.x, pos.z, pos.y);
   if (surface.kind === 'road' && surface.rails) {
     // A raised bridge's railings hold it on the deck (ChillFlightLogic)

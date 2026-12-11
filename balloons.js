@@ -188,6 +188,7 @@ const _e = new THREE.Euler();
 const _s = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _at = {x: 0, y: 0, z: 0};
+const _c = new THREE.Color();
 
 /**
  * Places the balloons still up, each frame, `sinceGo` ms into the round;
@@ -243,8 +244,6 @@ export function updateBalloons(from, sinceGo) {
   }
   placeMarker(from, nearest);
 }
-
-const _c = new THREE.Color();
 
 function placeMarker(from, nearest) {
   if (!marker) return;

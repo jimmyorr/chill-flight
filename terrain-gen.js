@@ -3468,25 +3468,13 @@ function findMarina(
   worldOffsetZ,
   halfSize,
   elevParams,
-  gridSpacing,
+  groundAt,
+  offRoads,
   anchors,
   avoid
 ) {
   const wl = elevParams.WATER_LEVEL;
   const elev = (x, z) => getElevation(x, z, elevParams);
-  // The ground as the chunk draws it, between its grid points: the drawn
-  // shore can run a way out past where getElevation meets the water
-  const drawn = (x, z) => {
-    const gx = Math.floor(x / gridSpacing);
-    const gz = Math.floor(z / gridSpacing);
-    const fx = x / gridSpacing - gx;
-    const fz = z / gridSpacing - gz;
-    const h = (i, j) => elev((gx + i) * gridSpacing, (gz + j) * gridSpacing);
-    return (
-      (h(0, 0) * (1 - fx) + h(1, 0) * fx) * (1 - fz) +
-      (h(0, 1) * (1 - fx) + h(1, 1) * fx) * fz
-    );
-  };
   const near2 = MARINA_HARBOUR_RANGE * MARINA_HARBOUR_RANGE;
   const STEP = 25;
   const n = Math.floor((halfSize * 2 - 300) / STEP);
@@ -3545,12 +3533,14 @@ function findMarina(
     // its walkway reaching MARINA_ON_SHORE back up onto the drawn sand
     let wet = -1;
     for (let d = 0; d <= 80; d += 2) {
-      if (drawn(wx + dx * d, wz + dz * d) < wl - 0.3) {
+      if (groundAt(wx + dx * d, wz + dz * d) < wl - 0.3) {
         wet = d;
         break;
       }
     }
-    if (wet === -1) continue;
+    // Must start above the drawn waterline and step into water, and the
+    // walkway's inner end must land on dry drawn ground (not floating)
+    if (wet <= 0) continue;
     const ox = wx + dx * (wet - MARINA_ON_SHORE - MARINA_WALK_START);
     const oz = wz + dz * (wet - MARINA_ON_SHORE - MARINA_WALK_START);
     // A point in the dock's frame, in the world
@@ -3558,11 +3548,14 @@ function findMarina(
       ox + dx * along + dz * across,
       oz + dz * along - dx * across,
     ];
+    const [sx, sz] = at(0, MARINA_WALK_START);
+    const shoreH = groundAt(sx, sz);
+    if (shoreH < wl + 0.1 || shoreH > wl + 3.5) continue;
     // Water depth there, as drawn and as the terrain has it, whichever is
     // shallower (so no boat sits on drawn sand)
     const depth = (across, along) => {
       const [x, z] = at(across, along);
-      return wl - Math.max(elev(x, z), drawn(x, z));
+      return wl - Math.max(elev(x, z), groundAt(x, z));
     };
     let ok = true;
     // The walkway over water from a little way out, the slips deep
@@ -3594,6 +3587,29 @@ function findMarina(
       [100, walkEnd + 100],
     ]) {
       if (depth(across, along) < 1) ok = false;
+    }
+    // Off highways, bridges, access roads, and slip roads
+    for (
+      let along = MARINA_WALK_START;
+      along <= walkEnd + 10 && ok;
+      along += 20
+    ) {
+      const [rx, rz] = at(0, along);
+      if (!offRoads(rx, rz)) ok = false;
+    }
+    const slipOut = MARINA_WALK_WIDTH / 2 + MARINA_FINGER_LENGTH;
+    for (const s of [0, slips - 1]) {
+      if (!ok) break;
+      const mid = MARINA_FIRST_FINGER + (s + 0.5) * MARINA_SLIP;
+      for (const side of [-1, 1]) {
+        const [rx, rz] = at(side * slipOut, mid);
+        if (!offRoads(rx, rz)) ok = false;
+      }
+    }
+    for (const side of [-1, 1]) {
+      if (!ok) break;
+      const [rx, rz] = at((side * MARINA_T_HEAD) / 2, walkEnd);
+      if (!offRoads(rx, rz)) ok = false;
     }
     if (!ok) continue;
     // Clear of the piers, breakwaters and the like
@@ -3709,13 +3725,13 @@ function findJumpRamp(
   worldOffsetZ,
   halfSize,
   elevParams,
+  groundAt,
   anchors,
   houses,
   offRoads,
   blockers
 ) {
   const wl = elevParams.WATER_LEVEL;
-  const elev = (x, z) => getElevation(x, z, elevParams);
   const near2 = RAMP_ANCHOR_RANGE * RAMP_ANCHOR_RANGE;
   const STEP = 25;
   const n = Math.floor((halfSize * 2 - 300) / STEP);
@@ -3725,7 +3741,7 @@ function findJumpRamp(
     const lz = -halfSize + 150 + Math.floor(i / n) * STEP;
     const wx = worldOffsetX + lx;
     const wz = worldOffsetZ + lz;
-    const h = elev(wx, wz);
+    const h = groundAt(wx, wz);
     if (h < wl + 1.5) continue;
     if (
       ChillFlightLogic.alienAt(wx, wz, simplex) > ALIEN_PROPS_AT ||
@@ -3745,7 +3761,7 @@ function findJumpRamp(
       const fx = Math.sin(a);
       const fz = Math.cos(a);
       const at = (along, across) =>
-        elev(wx + fx * along + fz * across, wz + fz * along - fx * across);
+        groundAt(wx + fx * along + fz * across, wz + fz * along - fx * across);
       // Off the roads, and clear of breakwaters and marinas ({x, z, r},
       // local) out in the water it jumps into
       const clear = (along, across) => {
@@ -3771,6 +3787,7 @@ function findJumpRamp(
         for (const s of [-1, 0, 1]) {
           const g = at(d, s * RAMP.HALF_WIDTH);
           if (g < wl + 0.5 || g > h + 1.2 || g < h - 2) ok = false;
+          if (d === 0 && Math.abs(g - h) > 0.8) ok = false;
           if (d === 0) base = Math.min(base, g);
         }
       }
@@ -8156,6 +8173,10 @@ export function generateChunkData({
       if (bw) breakwaterPositions.push(...bw);
     }
 
+    // Exact drawn mesh height at world (wx, wz), matching sampleGround
+    const groundAt = (wx, wz) =>
+      meshHeightAtLocal(wx - worldOffsetX, wz - worldOffsetZ);
+
     // At most one marina, by a coastal village (#162)
     if (
       fireHash(chunkX, chunkZ, 2049) < MARINA_CHUNK_CHANCE &&
@@ -8168,7 +8189,8 @@ export function generateChunkData({
         worldOffsetZ,
         halfSize,
         elevParams,
-        gridSpacing,
+        groundAt,
+        (wx, wz) => pointOffRoads(wx, wz, ROAD_BUILDING_CLEAR),
         [...housePositions, ...twoStoryHousePositions],
         [
           ...pierPositions,
@@ -8240,6 +8262,7 @@ export function generateChunkData({
         worldOffsetZ,
         halfSize,
         elevParams,
+        groundAt,
         [...campfirePositions, ...pierPositions],
         [...housePositions, ...twoStoryHousePositions, ...strawHutPositions],
         (wx, wz) => pointOffRoads(wx, wz, 12),

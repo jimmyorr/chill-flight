@@ -79,12 +79,40 @@ export function rampDeckIn(list, x, z, y) {
   return top > -Infinity && y >= top - RAMP.STEP ? top : -Infinity;
 }
 
+function enteredFront(list, i, prevX, prevZ, along, across, y) {
+  if (prevX === undefined || prevZ === undefined) return false;
+  if (along < 0 || along > RAMP.LENGTH) return false;
+  if (Math.abs(across) > RAMP.HALF_WIDTH) return false;
+  const {along: along0, across: across0} = toLocal(list, i, prevX, prevZ);
+  if (along0 > 0) return false;
+  // Allow a legal uphill run-up slope (up to ~15%) when stepping onto the front
+  if (y < list[i + 2] - RAMP.STEP - Math.max(0, -along0) * 0.2) return false;
+  const t = along === along0 ? 1 : -along0 / (along - along0);
+  const acrossFront = across0 + (across - across0) * t;
+  return Math.abs(acrossFront) <= RAMP.HALF_WIDTH;
+}
+
+/**
+ * Whether moving from (prevX, prevZ) to (x, z) with tyres at height y
+ * crossed a ramp's low front edge onto its deck.
+ */
+export function rampEnteredIn(list, prevX, prevZ, x, z, y) {
+  for (let i = 0; i + RAMP_STRIDE <= list.length; i += RAMP_STRIDE) {
+    const dx = x - list[i];
+    const dz = z - list[i + 1];
+    if (dx * dx + dz * dz > 900) continue;
+    const {along, across} = toLocal(list, i, x, z);
+    if (enteredFront(list, i, prevX, prevZ, along, across, y)) return true;
+  }
+  return false;
+}
+
 /**
  * Whether a ramp's side or tall end stops something at (x, z) with its
  * tyres at height y: within WALL_PAD of the deck, which stands more than
  * STEP above it. (Its front edge, at the ground, never does.)
  */
-export function rampBlocksIn(list, x, z, y) {
+export function rampBlocksIn(list, x, z, y, prevX, prevZ) {
   const pad = RAMP.WALL_PAD;
   for (let i = 0; i + RAMP_STRIDE <= list.length; i += RAMP_STRIDE) {
     const dx = x - list[i];
@@ -93,6 +121,7 @@ export function rampBlocksIn(list, x, z, y) {
     const {along, across} = toLocal(list, i, x, z);
     if (along < 0 || along > RAMP.LENGTH + pad) continue;
     if (Math.abs(across) > RAMP.HALF_WIDTH + pad) continue;
+    if (enteredFront(list, i, prevX, prevZ, along, across, y)) continue;
     const t = Math.min(1, along / RAMP.LENGTH);
     const top = list[i + 2] + RAMP.HEIGHT * rampProfile(t);
     if (top > y + RAMP.STEP) return true;

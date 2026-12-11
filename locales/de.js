@@ -1304,6 +1304,8 @@ export default {
   '{name} started balloons': '{name} hat Ballons gestartet',
   'Balloons over · {who} won with {points}':
     'Ballons vorbei · {who} gewinnt mit {points}',
+  'Balloons over · {who} share the win':
+    'Ballons vorbei · {who} teilen sich den Sieg',
   'Balloons over': 'Ballons vorbei',
   'More balloons!': 'Mehr Ballons!',
   'Pop balloons · gold ones are worth {n}':

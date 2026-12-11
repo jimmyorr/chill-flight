@@ -954,10 +954,10 @@ function shove(bot, dt, ctx) {
   }
   bot.keep = null;
   if (!ctx.others?.length) return;
+  // Lined up on a race or countdown grid: stay put
+  if (ctx.race?.hold) return;
   const f = forwardOf(bot.heading);
   if (!ctx.driving) {
-    // Lined up on a race grid: stay put
-    if (ctx.race?.hold) return;
     const k = keepClear(
       {
         x: bot.x,

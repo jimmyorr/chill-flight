@@ -14,7 +14,12 @@ import {
   towerFarGeo,
 } from './low-poly.js';
 import {breakwaterTopIn} from './breakwater-logic.js';
-import {rampBlocksIn, rampDeckIn, rampTopIn} from './ramp-logic.js';
+import {
+  rampBlocksIn,
+  rampDeckIn,
+  rampEnteredIn,
+  rampTopIn,
+} from './ramp-logic.js';
 import {createWaterfall} from './waterfalls.js';
 import {scene} from './scene.js';
 import {getBirdRigIndex} from './bird-models.js';
@@ -4828,8 +4833,13 @@ export function rampDeck(x, z, y) {
 
 // Whether a jump ramp's side or tall end stops a buggy at (x, z), its
 // tyres at y
-export function rampBlocks(x, z, y) {
-  return rampsNear(x, z, (list) => rampBlocksIn(list, x, z, y));
+export function rampBlocks(x, z, y, prevX, prevZ) {
+  return rampsNear(x, z, (list) => rampBlocksIn(list, x, z, y, prevX, prevZ));
+}
+
+// Whether moving from (prevX, prevZ) to (x, z) crossed a ramp's low front edge
+export function rampEntered(prevX, prevZ, x, z, y) {
+  return rampsNear(x, z, (list) => rampEnteredIn(list, prevX, prevZ, x, z, y));
 }
 
 export function sampleRoad(x, z, out, vehicleY = null) {

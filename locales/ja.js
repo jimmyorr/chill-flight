@@ -1275,6 +1275,7 @@ export default {
   '{name} started balloons': '{name}が風船割りを始めました',
   'Balloons over · {who} won with {points}':
     '風船割り終了 · {who}が{points}で優勝',
+  'Balloons over · {who} share the win': '風船割り終了 · {who}が同点優勝',
   'Balloons over': '風船割り終了',
   'More balloons!': '風船が追加されたよ！',
   'Pop balloons · gold ones are worth {n}': '風船を割ろう · 金の風船は{n}点',

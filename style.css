@@ -3176,10 +3176,6 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   gap: 6px;
   width: 100%;
 }
-/* An odd tile out at the end takes the whole row */
-.fly-game:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
 
 .fly-room-head-btns {
   display: flex;
@@ -4754,6 +4750,12 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   display: none;
 }
 
+@media (max-width: 1099px) {
+  .game-board {
+    display: none;
+  }
+}
+
 .game-board-title {
   margin: 0 2px 4px;
   color: var(--text-muted);
@@ -5050,6 +5052,7 @@ body.zen
     #friend-markers,
     #tag-chip,
     #tag-glow,
+    #game-board,
     #mobile-controls,
     #achievement-toast-container,
     #debug-menu
@@ -5063,6 +5066,7 @@ body.zen
     #friend-markers,
     #tag-chip,
     #tag-glow,
+    #game-board,
     #mobile-controls,
     #achievement-toast-container,
     #debug-menu
@@ -5081,6 +5085,7 @@ body.zen
     #friend-markers,
     #tag-chip,
     #tag-glow,
+    #game-board,
     #mobile-controls,
     #achievement-toast-container,
     #debug-menu
@@ -5099,6 +5104,7 @@ body.zen-fading
     #friend-markers,
     #tag-chip,
     #tag-glow,
+    #game-board,
     #mobile-controls,
     #achievement-toast-container,
     #debug-menu
@@ -5110,7 +5116,13 @@ body.zen-fading #mobile-controls {
   transition-delay: 0.25s !important;
 }
 body.zen-fading
-  :is(#cockpit-ui, #hud-vr-btn, #waypoint-indicator, #friend-markers) {
+  :is(
+    #cockpit-ui,
+    #hud-vr-btn,
+    #waypoint-indicator,
+    #friend-markers,
+    #game-board
+  ) {
   transition-delay: 0.5s !important;
 }
 
@@ -6201,6 +6213,7 @@ body.photo-mode
     #friend-markers,
     #tag-chip,
     #tag-glow,
+    #game-board,
     #fight-hud,
     #fight-touch-controls,
     #mobile-controls,

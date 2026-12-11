@@ -152,7 +152,10 @@ export class Ribbon {
       if (turn > Math.PI) turn = Math.PI * 2 - turn;
       // Climbing or diving hard counts as a turn too (a loop, a dive
       // under a bridge)
-      const pitch = Math.abs(Math.asin(dir.y) - Math.asin(this.lastDir.y));
+      const pitch = Math.abs(
+        Math.asin(Math.max(-1, Math.min(1, dir.y))) -
+          Math.asin(Math.max(-1, Math.min(1, this.lastDir.y)))
+      );
       if (Math.max(turn, pitch) >= FOLLOW.TURN) style++;
     }
     const ring = {

@@ -1292,6 +1292,8 @@ export default {
   '{name} started balloons': '{name} почав кульки',
   'Balloons over · {who} won with {points}':
     'Кульки завершено · {who} перемагає з {points}',
+  'Balloons over · {who} share the win':
+    'Кульки завершено · {who} ділять перемогу',
   'Balloons over': 'Кульки завершено',
   'More balloons!': 'Ще кульки!',
   'Pop balloons · gold ones are worth {n}': 'Лопай кульки · золоті варті {n}',
