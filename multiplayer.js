@@ -288,6 +288,7 @@ const gameBalloonsBtn = document.getElementById('fly-game-balloons');
 const gameFollowBtn = document.getElementById('fly-game-follow');
 const raceCount = document.getElementById('race-count');
 const tagChip = document.getElementById('tag-chip');
+const gameBoard = document.getElementById('game-board');
 const tagGlow = document.getElementById('tag-glow');
 const botsInput = document.getElementById('fly-bots-input');
 const botsBtn = document.getElementById('fly-bots-btn');
@@ -414,6 +415,8 @@ let balloonWaves = 1;
 // The round has just started: anyone far off to the arena's edge
 let balloonLineUpPending = false;
 let myFightKills = 0;
+// Everyone's kills this fight, as this client saw them (for the board)
+const fightKills = new Map();
 
 function myName() {
   try {
@@ -2175,6 +2178,7 @@ function clearFight() {
   fight = {...NO_FIGHT, n: fight.n};
   fightCenter = null;
   myFightKills = 0;
+  fightKills.clear();
   state.fightActive = false;
   state.fightFiring = false;
   for (const {bot} of myBots.values()) {
@@ -2196,6 +2200,7 @@ function setFight(next) {
     if (balloonGame.n > 0) clearBalloons();
     if (!wasActive) {
       myFightKills = 0;
+      fightKills.clear();
       const lead = leaderNow();
       fightCenter = {x: lead.x, y: Math.max(lead.y, 180), z: lead.z};
       // Fan owned bots out ahead and around so the dogfight opens cleanly
@@ -2505,6 +2510,122 @@ function renderRaceChip() {
   if (text === chipText) return;
   chipText = text;
   tagChip.textContent = text;
+}
+
+// --- LEADERBOARD ---
+
+// Live standings beside the game on desktop, where there's room for them
+// (#194); phones keep just the chip. Redrawn a few times a second.
+const BOARD_MS = 250;
+const boardWide =
+  typeof window !== 'undefined'
+    ? window.matchMedia?.(
+        '(hover: hover) and (pointer: fine) and (min-width: 900px)'
+      )
+    : null;
+let boardAt = 0;
+let boardKey = '';
+
+// The board's title and rows ({id, name, livery, value, note}) in the game
+// on now, best first; null with none (or in a pursuit's crate dash)
+function boardStandings() {
+  if (!room) return null;
+  const who = (id) =>
+    id === room.id
+      ? {name: myName(), livery: myLivery()}
+      : peers.get(id)?.name
+        ? {name: peers.get(id).name, livery: peers.get(id).livery}
+        : null;
+  const rows = [];
+  if (race.course) {
+    if (race.course.dash) return null;
+    const total = race.course.gates.length - 1;
+    for (const r of raceStandings(racers())) {
+      const w = who(r.id);
+      if (!w) continue;
+      rows.push({
+        id: r.id,
+        ...w,
+        value:
+          r.finish !== null
+            ? formatRaceTime(r.finish)
+            : `${Math.min(r.gates, total)}/${total}`,
+        note: '',
+      });
+    }
+    return {title: t('Race'), rows};
+  }
+  if (fight.active) {
+    const ids = [room.id, ...peers.keys()];
+    for (const id of ids) {
+      const w = who(id);
+      if (!w) continue;
+      const kills = id === room.id ? myFightKills : fightKills.get(id) || 0;
+      rows.push({id, ...w, value: String(kills), note: '', n: kills});
+    }
+    rows.sort((a, b) => b.n - a.n);
+    return {title: t('Fight'), rows};
+  }
+  if (tag.it) {
+    const pursuit = tag.mode === 'pursuit';
+    const points = currentPoints();
+    for (const [id, n] of Object.entries(points)) {
+      const w = who(id);
+      if (!w) continue;
+      const note = tag.it === id ? (pursuit ? t('wanted') : t('it')) : '';
+      rows.push({id, ...w, value: String(n), note, n});
+    }
+    rows.sort((a, b) => b.n - a.n);
+    return {title: pursuit ? t('Pursuit') : t('Tag'), rows};
+  }
+  return null;
+}
+
+function renderBoard(now) {
+  if (!gameBoard) return;
+  if (now - boardAt < BOARD_MS) return;
+  boardAt = now;
+  const board = boardWide?.matches ? boardStandings() : null;
+  if (!board || !board.rows.length) {
+    if (!gameBoard.hidden) gameBoard.hidden = true;
+    boardKey = '';
+    return;
+  }
+  const key = JSON.stringify(board);
+  gameBoard.hidden = false;
+  if (key === boardKey) return;
+  boardKey = key;
+  const title = document.createElement('div');
+  title.className = 'game-board-title';
+  title.textContent = board.title;
+  const rows = board.rows.map((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'game-board-row';
+    el.classList.toggle('mine', r.id === room.id);
+    el.classList.toggle('it', !!r.note);
+    const place = document.createElement('span');
+    place.className = 'game-board-place';
+    place.textContent = String(i + 1);
+    const dot = document.createElement('span');
+    dot.className = 'game-board-dot';
+    dot.style.background = hexColor(r.livery);
+    const name = document.createElement('span');
+    name.className = 'game-board-name';
+    name.textContent = r.name;
+    el.append(place, dot, name);
+    if (r.note) {
+      const note = document.createElement('span');
+      note.className = 'game-board-note';
+      note.textContent = r.note;
+      el.append(note);
+    }
+    const value = document.createElement('span');
+    value.className = 'game-board-value';
+    value.textContent = r.value;
+    el.append(value);
+    return el;
+  });
+  gameBoard.replaceChildren(title, ...rows);
 }
 
 // --- WAVING ---
@@ -3329,8 +3450,7 @@ function botTags(rawNow) {
   const pursuit = tag.mode === 'pursuit';
   const graceMs = pursuit ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
   if (rawNow - tagSince <= graceMs || rawNow >= tagEndsAt) return;
-  const tagTopKts =
-    PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
+  const tagTopKts = PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
   const radius = tagRadiusFor(tagTopKts);
   if (pursuit) {
     const itSpot = playerSpots(rawNow).find((p) => p.id === tag.it);
@@ -4130,7 +4250,8 @@ export function getPeerName(id) {
 
 /** Increments local kill counter shown in the top chip when this player scores a kill. */
 export function recordFightKill(killerId) {
-  if (!room || !fight.active) return;
+  if (!room || !fight.active || !killerId) return;
+  fightKills.set(killerId, (fightKills.get(killerId) || 0) + 1);
   if (killerId === room.id) {
     myFightKills++;
     renderTagChip();
@@ -4252,6 +4373,7 @@ export function updateMultiplayer(delta) {
   if (state.airplaneModel?.policeStrobeMats) {
     stepPoliceStrobes(state.airplaneModel.policeStrobeMats, strobeSec);
   }
+  renderBoard(rawNow);
   if (!room) return;
   if (isPursuitMode()) applyBoost();
   const dtMs = delta * 1000;

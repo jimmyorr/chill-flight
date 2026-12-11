@@ -492,6 +492,7 @@ function applyLocalDamage(amount, attackerId, weapon, nowSec) {
     const pos = planeGroup.position;
     spawnHitEffects(pos.x, pos.y, pos.z, true);
     triggerCombatCrash();
+    recordFightKill(attackerId);
     pushKillFeed(getPeerName(attackerId), t('You'), false);
   }
 }
@@ -581,6 +582,7 @@ function handleCombatMessage(msg) {
       if (res.killed || msg.k) {
         setBotCrashed(owned.id);
         resetHealth(hs, nowSec + FIGHT.BOT_RESPAWN_TIME, true);
+        recordFightKill(attackerId);
         pushKillFeed(getPeerName(attackerId), owned.name, false);
       }
       return;
@@ -592,6 +594,7 @@ function handleCombatMessage(msg) {
       applyDamage(hs, dmg, nowSec);
       if (msg.k) {
         spawnHitEffects(remote.x, remote.y, remote.z, true);
+        recordFightKill(attackerId);
         pushKillFeed(getPeerName(attackerId), remote.name, false);
       }
     }
