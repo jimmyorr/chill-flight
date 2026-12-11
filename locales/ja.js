@@ -1271,17 +1271,14 @@ export default {
   Sights: '名所',
   'Gold balloon': '金の風船',
   Balloon: '風船',
-  'Balloons! Pop as many as you can': '風船だ！できるだけたくさん割ろう',
   '{name} started balloons': '{name}が風船割りを始めました',
   'Balloons over · {who} won with {points}':
     '風船割り終了 · {who}が{points}で優勝',
   'Balloons over · {who} share the win': '風船割り終了 · {who}が同点優勝',
   'Balloons over': '風船割り終了',
   'More balloons!': '風船が追加されたよ！',
-  'Pop balloons · gold ones are worth {n}': '風船を割ろう · 金の風船は{n}点',
   'Stop balloons': '風船割りを終了',
   Balloons: '風船割り',
-  'Pop the most, gold ones count triple': 'たくさん割ろう、金の風船は3倍',
   'Get ready to lead': '先導の準備',
   "You're leading": 'あなたが先導中',
   'Form up behind {name}': '{name}の後ろに並ぼう',
@@ -1298,4 +1295,9 @@ export default {
   'Follow the leader': 'リーダーについて行こう',
   'Take turns leading, fly through their smoke rings':
     '交代で先導、煙の輪をくぐろう',
+  'Balloon battle! Grab them, and steal from trails':
+    '風船バトル！集めて、相手の列から奪おう',
+  "Grab balloons · fly through a rival's trail to steal":
+    '風船を集めよう · 相手の列を通り抜けると奪える',
+  'Grab the most, steal from trails': 'たくさん集めて、相手の列から奪おう',
 };

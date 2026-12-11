@@ -13,6 +13,10 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {
   BALLOON,
+  alongPath,
+  bumpSteals,
+  trailDistance,
+  trailOf,
   arenaCentre,
   arenaRadius,
   balloonAt,
@@ -206,6 +210,61 @@ const groundAt = (x, z) =>
   check('Standings by points, then id', st.map((s) => s.id).join() === 'b,a,c');
 }
 
+// --- STEALS AND TRAILS ---
+{
+  const popped = {};
+  settlePop(popped, 5, 'a', 1000, 1);
+  // Two thieves at once: the earlier wins; a stale steal loses to a newer one
+  const claims = [
+    [5, 'b', 4000, 2],
+    [5, 'c', 3900, 2],
+    [5, 'a', 6000, 3],
+  ];
+  const one = {...popped};
+  for (const c of claims) settlePop(one, ...c);
+  const two = {...popped};
+  for (const c of [...claims].reverse()) settlePop(two, ...c);
+  check(
+    'Steals settle the same whatever order',
+    JSON.stringify(one) === JSON.stringify(two)
+  );
+  check(
+    'The latest steal holds the balloon',
+    one[5].by === 'a' && one[5].v === 3
+  );
+  check('A first take cannot undo a steal', !settlePop(one, 5, 'z', 0, 1));
+  const t = {};
+  settlePop(t, 1, 'a', 500);
+  settlePop(t, 2, 'b', 600);
+  settlePop(t, 3, 'a', 300);
+  settlePop(t, 4, 'a', 900);
+  check('A trail runs oldest first', trailOf(t, 'a').join() === '3,1,4');
+  const path = [
+    {x: 0, y: 0, z: 0},
+    {x: 0, y: 0, z: 10},
+    {x: 0, y: 0, z: 30},
+  ];
+  const p = alongPath(path, 20);
+  check('A trail hangs along the path flown', p.z === 20 && p.x === 0);
+  check(
+    'Past the end of the path, the last point',
+    alongPath(path, 99).z === 30
+  );
+  check(
+    'Trail balloons hang further back in turn',
+    trailDistance(1) > trailDistance(0)
+  );
+  const chaser = {x: 0, z: 100, vx: 0, vz: -50};
+  const leader = {x: 0, z: 0, vx: 0, vz: -50};
+  check('Bumping in from behind steals', bumpSteals(chaser, leader));
+  check('Being bumped from behind does not', !bumpSteals(leader, chaser));
+  const head = {x: 0, z: 0, vx: 0, vz: 50};
+  check(
+    'Head on, neither steals',
+    !bumpSteals(head, leader) && !bumpSteals(leader, head)
+  );
+}
+
 // --- WAVES ---
 {
   const balloons = [];
@@ -253,6 +312,12 @@ const groundAt = (x, z) =>
   check(
     'A bot skips popped balloons',
     pickBalloon(bot, balloons, {2: {by: 'a', at: 0}}, out)?.i === 0
+  );
+  check(
+    "A bot goes after a rival's trail when it's closer",
+    pickBalloon(bot, balloons, {0: {}, 1: {}, 2: {}}, out, 0, null, [
+      {i: 1, x: 0, y: 100, z: -80, gold: false},
+    ])?.i === 1
   );
   check(
     'A bot with nothing left has nothing to chase',

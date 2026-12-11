@@ -1230,17 +1230,14 @@ export default {
   Sights: '景点',
   'Gold balloon': '金气球',
   Balloon: '气球',
-  'Balloons! Pop as many as you can': '气球来了！尽量多戳破',
   '{name} started balloons': '{name} 开始了气球游戏',
   'Balloons over · {who} won with {points}':
     '气球结束 · {who} 以 {points} 获胜',
   'Balloons over · {who} share the win': '气球结束 · {who}并列获胜',
   'Balloons over': '气球结束',
   'More balloons!': '更多气球！',
-  'Pop balloons · gold ones are worth {n}': '戳破气球 · 金气球值 {n} 分',
   'Stop balloons': '结束气球',
   Balloons: '气球',
-  'Pop the most, gold ones count triple': '戳破最多者胜，金气球算三倍',
   'Get ready to lead': '准备领飞',
   "You're leading": '你在领飞',
   'Form up behind {name}': '在 {name} 身后列队',
@@ -1256,4 +1253,9 @@ export default {
   'Stop follow the leader': '停止跟随领队',
   'Follow the leader': '跟随领队',
   'Take turns leading, fly through their smoke rings': '轮流领飞，穿过烟圈',
+  'Balloon battle! Grab them, and steal from trails':
+    '气球大战！收集气球，还能从尾巴里抢',
+  "Grab balloons · fly through a rival's trail to steal":
+    '收集气球 · 穿过对手的气球尾巴就能抢',
+  'Grab the most, steal from trails': '收集最多，从尾巴里抢',
 };

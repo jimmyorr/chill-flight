@@ -1256,18 +1256,14 @@ export default {
   Sights: '명소',
   'Gold balloon': '황금 풍선',
   Balloon: '풍선',
-  'Balloons! Pop as many as you can': '풍선이다! 최대한 많이 터뜨리세요',
   '{name} started balloons': '{name} 님이 풍선 터뜨리기를 시작했어요',
   'Balloons over · {who} won with {points}':
     '풍선 끝 · {who} 님이 {points}로 우승',
   'Balloons over · {who} share the win': '풍선 끝 · {who} 공동 우승',
   'Balloons over': '풍선 끝',
   'More balloons!': '풍선이 더 나왔어요!',
-  'Pop balloons · gold ones are worth {n}':
-    '풍선을 터뜨리세요 · 황금 풍선은 {n}점',
   'Stop balloons': '풍선 그만하기',
   Balloons: '풍선',
-  'Pop the most, gold ones count triple': '가장 많이 터뜨리기, 황금 풍선은 3배',
   'Get ready to lead': '선두 준비',
   "You're leading": '내가 선두',
   'Form up behind {name}': '{name} 뒤에 대열 맞추기',
@@ -1284,4 +1280,9 @@ export default {
   'Follow the leader': '대장 따라가기',
   'Take turns leading, fly through their smoke rings':
     '돌아가며 선두, 연기 고리를 통과하세요',
+  'Balloon battle! Grab them, and steal from trails':
+    '풍선 배틀! 모으고, 꼬리에서 빼앗으세요',
+  "Grab balloons · fly through a rival's trail to steal":
+    '풍선을 모으세요 · 상대의 꼬리를 통과하면 빼앗아요',
+  'Grab the most, steal from trails': '가장 많이 모으기, 꼬리에서 빼앗기',
 };

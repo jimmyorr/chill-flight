@@ -1299,8 +1299,6 @@ export default {
   Sights: 'Wahrzeichen',
   'Gold balloon': 'Goldballon',
   Balloon: 'Ballon',
-  'Balloons! Pop as many as you can':
-    'Ballons! Lass so viele platzen wie du kannst',
   '{name} started balloons': '{name} hat Ballons gestartet',
   'Balloons over · {who} won with {points}':
     'Ballons vorbei · {who} gewinnt mit {points}',
@@ -1308,12 +1306,8 @@ export default {
     'Ballons vorbei · {who} teilen sich den Sieg',
   'Balloons over': 'Ballons vorbei',
   'More balloons!': 'Mehr Ballons!',
-  'Pop balloons · gold ones are worth {n}':
-    'Lass Ballons platzen · goldene zählen {n}',
   'Stop balloons': 'Ballons beenden',
   Balloons: 'Ballons',
-  'Pop the most, gold ones count triple':
-    'Die meisten platzen lassen, goldene zählen dreifach',
   'Get ready to lead': 'Bereit zum Anführen',
   "You're leading": 'Du führst',
   'Form up behind {name}': 'Hinter {name} aufschließen',
@@ -1330,4 +1324,10 @@ export default {
   'Follow the leader': 'Folge dem Anführer',
   'Take turns leading, fly through their smoke rings':
     'Abwechselnd anführen, durch die Rauchringe fliegen',
+  'Balloon battle! Grab them, and steal from trails':
+    'Ballonkampf! Schnapp sie dir und klau aus Schweifen',
+  "Grab balloons · fly through a rival's trail to steal":
+    'Schnapp dir Ballons · flieg durch fremde Schweife, um zu klauen',
+  'Grab the most, steal from trails':
+    'Die meisten schnappen, aus Schweifen klauen',
 };

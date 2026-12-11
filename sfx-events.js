@@ -436,6 +436,22 @@ export function playFollowChime(combo = 1, points = 3, force = false) {
   });
 }
 
+// One of this player's balloons stolen (balloons.js): two soft notes
+// falling away
+export function playBalloonLost(force = false) {
+  if ((!force && !isSfxEventEnabled('balloon')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  for (const [i, freq] of [587.33, 440].entries()) {
+    tone(t + i * 0.11, {
+      type: 'triangle',
+      freq,
+      gain: 0.1,
+      attack: 0.005,
+      decay: 0.3,
+    });
+  }
+}
+
 // Short two-tone police interceptor "whoop-whoop" yelp (#186) on pursuit start,
 // bust handoffs, or pressing wave (H) as a cop
 let lastPoliceYelpAt = -Infinity;

@@ -1,16 +1,20 @@
 // --- BALLOONS: THE RULES ---
-// A balloon pop game for Fly together (multiplayer.js runs it, balloons.js
-// draws it): a free-for-all in the spirit of a resort island flyover, where
-// everyone roams a scenic pocket of the map for a minute and a half popping
-// floating balloons, with gold ones worth more tucked into lower, harder
-// spots. Nobody falls behind a leader: you just pick your own line.
+// A balloon battle for Fly together (multiplayer.js runs it, balloons.js
+// draws it), in the spirit of the Prop Plane ball battle in a resort sports
+// game: everyone roams a scenic pocket of the map for two minutes
+// collecting floating balloons by flying into them. What you've collected
+// trails behind you on a string, and rivals steal from it by flying through
+// your trail, or by bumping into you from behind (your newest one). Gold
+// balloons, worth more, are tucked into lower, harder spots. Most points
+// when time's up wins.
 //
 // Each client lays the same balloons out from the round's seed and centre
-// (balloonLayout), so the start message stays tiny. A pop is a claim
-// {i, by, at} (ms after Go); the earliest claim on a balloon wins, ties to
-// the lower id, so every client settles on the same owner whatever order
-// the claims arrive in (settlePop). A second wave of balloons comes out
-// once most of the first is gone, so a room of four stays busy to the end.
+// (balloonLayout), so the start message stays tiny. Taking a balloon is a
+// claim {i, by, at, v} (at: ms after Go; v: 1 for a free balloon, one more
+// than the claim it steals from). The highest v wins, then the earliest
+// at, then the lower id, so every client settles on the same owner
+// whatever order the claims arrive in (settlePop). A second wave of
+// balloons comes out once most of the first is taken.
 // No DOM or Three.js, so scripts/test-balloons.js runs it in Node.
 
 export const BALLOON = Object.freeze({
@@ -23,7 +27,7 @@ export const BALLOON = Object.freeze({
   POINTS: 1,
   GOLD_POINTS: 3,
   // The round, after a countdown
-  ROUND_MS: 100 * 1000,
+  ROUND_MS: 120 * 1000,
   COUNT_MS: 3000,
   // The arena's radius: this many seconds of top speed (topKts is units/s),
   // within limits
@@ -51,6 +55,16 @@ export const BALLOON = Object.freeze({
   SWAY: 6,
   // A quick run of pops climbs in pitch: pops within this of the last
   CHAIN_MS: 2500,
+  // A trail: balloons this far apart along the path flown, this share of
+  // their full size, and no more than this many drawn
+  TRAIL_GAP: 15,
+  TRAIL_FIRST: 24,
+  TRAIL_SCALE: 0.5,
+  TRAIL_DRAWN: 40,
+  // Stealing from a trail: passing within this of a trailing balloon
+  STEAL_REACH: 30,
+  // ...and no more than one in this long (ms) for each thief
+  STEAL_EVERY: 700,
 });
 
 export const NO_BALLOONS = Object.freeze({
@@ -213,16 +227,79 @@ export function waveOut(balloons, popped, wave) {
  * A claim on balloon i: kept if nobody had it, or it came first (earlier
  * `at`, ties to the lower id). Returns whether it changed the owner.
  */
-export function settlePop(popped, i, by, at) {
+export function settlePop(popped, i, by, at, v = 1) {
   if (!Number.isInteger(i) || i < 0 || typeof by !== 'string' || !by) {
     return false;
   }
-  if (!num(at) && at !== Infinity) return false;
+  if ((!num(at) && at !== Infinity) || !Number.isInteger(v) || v < 1) {
+    return false;
+  }
   const t = Math.round(at);
   const had = popped[i];
-  if (had && (had.at < t || (had.at === t && had.by <= by))) return false;
-  popped[i] = {by, at: t};
+  if (
+    had &&
+    (had.v > v ||
+      (had.v === v && (had.at < t || (had.at === t && had.by <= by))))
+  ) {
+    return false;
+  }
+  popped[i] = {by, at: t, v};
   return true;
+}
+
+/**
+ * A player's trail: the balloons they hold, oldest first (nearest the
+ * plane), as indices.
+ */
+export function trailOf(popped, id) {
+  return Object.entries(popped)
+    .filter(([, c]) => c.by === id)
+    .sort((a, b) => a[1].at - b[1].at || a[0] - b[0])
+    .map(([i]) => Number(i));
+}
+
+/**
+ * The point `dist` back along a path flown ([{x, y, z}], newest first,
+ * from where the plane is now), or the path's last point if it's shorter.
+ */
+export function alongPath(path, dist, out = {x: 0, y: 0, z: 0}) {
+  if (!path.length) return null;
+  let left = dist;
+  for (let k = 1; k < path.length; k++) {
+    const a = path[k - 1];
+    const b = path[k];
+    const seg = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    if (seg >= left && seg > 0) {
+      const t = left / seg;
+      out.x = a.x + (b.x - a.x) * t;
+      out.y = a.y + (b.y - a.y) * t;
+      out.z = a.z + (b.z - a.z) * t;
+      return out;
+    }
+    left -= seg;
+  }
+  const last = path[path.length - 1];
+  out.x = last.x;
+  out.y = last.y;
+  out.z = last.z;
+  return out;
+}
+
+/** How far back along the trail the k-th balloon (0: nearest) hangs. */
+export function trailDistance(k) {
+  return BALLOON.TRAIL_FIRST + k * BALLOON.TRAIL_GAP;
+}
+
+/**
+ * Whether a bump steals: `me` ({x, z, vx, vz}) came up behind `other` (it's
+ * ahead of me as I go, and I'm behind it as it goes). Head on, neither does.
+ */
+export function bumpSteals(me, other) {
+  const dx = other.x - me.x;
+  const dz = other.z - me.z;
+  const ahead = dx * (me.vx || 0) + dz * (me.vz || 0) > 0;
+  const behind = -dx * (other.vx || 0) + -dz * (other.vz || 0) < 0;
+  return ahead && behind;
 }
 
 /** Everyone's points from the claims: {id: points}. */
@@ -266,14 +343,24 @@ export function popRadius(plane) {
  * `taken` (balloon indices other bots are after) is avoided when there's
  * anything else. Returns a balloon or null.
  */
-export function pickBalloon(bot, balloons, popped, out, slot = 0, taken) {
+export function pickBalloon(
+  bot,
+  balloons,
+  popped,
+  out,
+  slot = 0,
+  taken,
+  trailing = []
+) {
   let best = null;
   let bestScore = -Infinity;
   const heading = bot.heading ?? 0;
   const fx = -Math.sin(heading);
   const fz = -Math.cos(heading);
-  for (const b of balloons) {
-    if (popped[b.i] || !out(b.wave)) continue;
+  // Free balloons, and rivals' trailing ones ({i, x, y, z, gold}) where
+  // they hang now
+  const free = balloons.filter((b) => !popped[b.i] && out(b.wave));
+  for (const b of [...free, ...trailing]) {
     const dx = b.x - bot.x;
     const dz = b.z - bot.z;
     const hd = Math.hypot(dx, dz);
@@ -302,7 +389,7 @@ export function balloonStandings(points) {
 
 /**
  * Tidies a balloon game message ({n, by, plane, seed, x, z, r, go,
- * pp?: {id: [i]}, end?, results?}), or null if it's no good. An end
+ * pp?: {id: [i, v...]}, end?, results?}), or null if it's no good. An end
  * message carries only results.
  */
 export function readBalloons(msg) {
@@ -321,17 +408,18 @@ export function readBalloons(msg) {
   if (!Number.isInteger(msg.seed)) return null;
   if (!num(msg.x) || !num(msg.z) || !num(msg.r) || msg.r <= 0) return null;
   if (!num(msg.go)) return null;
-  // Claims so far, for someone joining mid-round: {id: [i, ...]}, kept
-  // short for the relay's message limit, so with no times (Infinity so any
-  // real timestamped claim still wins)
+  // Claims so far, for someone joining mid-round: {id: [i, v, i, v...]},
+  // kept short for the relay's message limit, so with no times (Infinity
+  // so any real timestamped claim of the same version still wins)
   const popped = {};
   if (msg.pp && typeof msg.pp === 'object') {
     for (const [by, list] of Object.entries(msg.pp)) {
       if (!Array.isArray(list)) continue;
-      for (const i of list)
-        if (i < BALLOON.COUNT * BALLOON.WAVES) {
-          settlePop(popped, i, by, Infinity);
+      for (let k = 0; k + 1 < list.length; k += 2) {
+        if (list[k] < BALLOON.COUNT * BALLOON.WAVES) {
+          settlePop(popped, list[k], by, Infinity, list[k + 1]);
         }
+      }
     }
   }
   return {
@@ -348,10 +436,12 @@ export function readBalloons(msg) {
   };
 }
 
-/** The claims as a hello carries them: {id: [i, ...]}. */
+/** The claims as a hello carries them: {id: [i, v, i, v...]}. */
 export function packPopped(popped) {
   const out = {};
-  for (const [i, {by}] of Object.entries(popped)) (out[by] ??= []).push(+i);
+  for (const [i, {by, v}] of Object.entries(popped)) {
+    (out[by] ??= []).push(+i, v);
+  }
   return out;
 }
 

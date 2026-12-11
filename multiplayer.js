@@ -200,8 +200,10 @@ import {
   NO_BALLOONS,
   arenaCentre,
   arenaRadius,
+  alongPath,
   balloonAt,
   balloonLayout,
+  bumpSteals,
   balloonScores,
   balloonStandings,
   formatBalloonTime,
@@ -212,11 +214,14 @@ import {
   popRadius,
   readBalloons,
   settlePop,
+  trailDistance,
+  trailOf,
   waveOut,
 } from './balloon-logic.js';
 import {
   hideBalloonMarker,
   hideBalloons,
+  lostBalloon,
   popBalloon,
   showBalloons,
   updateBalloons,
@@ -1903,6 +1908,9 @@ function setBalloons(next) {
       balloonGround
     );
     balloonPrevSet = false;
+    balloonPaths.clear();
+    balloonStoleAt.clear();
+    balloonTrail = new Map();
     balloonWaves = 1;
     for (let w = 1; w < BALLOON.WAVES; w++) if (balloonOut(w)) balloonWaves++;
     showBalloons(balloonList, balloonGame.popped, balloonOut);
@@ -1911,7 +1919,7 @@ function setBalloons(next) {
     if (!wasOn) {
       toast(
         next.by === room.id
-          ? t('Balloons! Pop as many as you can')
+          ? t('Balloon battle! Grab them, and steal from trails')
           : t('{name} started balloons', {name: nameOf(next.by)})
       );
     }
@@ -2005,7 +2013,7 @@ function endBalloons() {
   send({t: 'balloons', n: next.n, end: true, results});
 }
 
-// Someone's pop: theirs or one of their bots', in this round
+// Someone's take: theirs or one of their bots', in this round
 function readPop(msg) {
   if (!balloonsOn() || msg.n !== balloonGame.n) return;
   const by = typeof msg.by === 'string' ? msg.by : msg.f;
@@ -2013,26 +2021,144 @@ function readPop(msg) {
   const b = balloonList[msg.i];
   if (!b) return;
   const had = balloonGame.popped[msg.i];
-  if (settlePop(balloonGame.popped, msg.i, by, msg.at) && !had) {
-    balloonAt(b, performance.now() - balloonGoAt, _balloonAt);
-    popBalloon(b, _balloonAt, false);
+  const v = Number.isInteger(msg.v) ? msg.v : 1;
+  const hung = balloonTrail.get(msg.i);
+  if (settlePop(balloonGame.popped, msg.i, by, msg.at, v)) {
+    if (!had) {
+      balloonAt(b, performance.now() - balloonGoAt, _balloonAt);
+      popBalloon(b, _balloonAt, false);
+    } else if (hung) {
+      popBalloon(b, hung, false);
+    }
+    // One of this player's, gone to someone else
+    if (had?.by === room.id && by !== room.id) lostBalloon();
   }
   renderTagChip();
 }
 
-// Going from a to b popped any balloon (by: this player or a bot of theirs)
+// This player or one of their bots
+function isMine(id) {
+  return id === room?.id || ownerOf(id) === room?.id;
+}
+
+// Takes balloon i for `by` (a free one, or stealing it from a trail), with
+// the confetti at `at`
+function takeBalloon(by, i, sinceGo, at) {
+  const had = balloonGame.popped[i];
+  const v = had ? had.v + 1 : 1;
+  const when = Math.round(sinceGo);
+  if (!settlePop(balloonGame.popped, i, by, when, v)) return;
+  send({t: 'pop', n: balloonGame.n, i, at: when, by, v});
+  popBalloon(balloonList[i], at, by === room.id);
+  if (had?.by === room.id && by !== room.id) lostBalloon();
+}
+
+// Whether a trailing balloon can be stolen now: not one just taken, so it
+// can't be snatched straight back
+function stealable(i, sinceGo) {
+  const c = balloonGame.popped[i];
+  return !!c && sinceGo - c.at > BALLOON_STEAL_GRACE_MS;
+}
+
+// Going from a to b took any balloon (by: this player or a bot of theirs):
+// a free one, or one trailing behind a rival
 function popAlong(by, a, b, sinceGo) {
   const radius = popRadius(balloonGame.plane);
   for (const bl of balloonList) {
     if (balloonGame.popped[bl.i] || !balloonOut(bl.wave)) continue;
     balloonAt(bl, sinceGo, _balloonAt);
     if (!passesNear(a, b, _balloonAt, radius)) continue;
-    const at = Math.round(sinceGo);
-    if (!settlePop(balloonGame.popped, bl.i, by, at)) continue;
-    send({t: 'pop', n: balloonGame.n, i: bl.i, at, by});
-    popBalloon(bl, _balloonAt, by === room.id);
+    takeBalloon(by, bl.i, sinceGo, {..._balloonAt});
+  }
+  // One at a time from a trail, so following one along reels it in
+  // rather than sweeping it all up at once
+  if (sinceGo - (balloonStoleAt.get(by) ?? -Infinity) < BALLOON.STEAL_EVERY) {
+    return;
+  }
+  for (const [i, p] of balloonTrail) {
+    if (p.by === by || !stealable(i, sinceGo)) continue;
+    if (!passesNear(a, b, p, BALLOON.STEAL_REACH)) continue;
+    takeBalloon(by, i, sinceGo, {x: p.x, y: p.y, z: p.z});
+    balloonStoleAt.set(by, sinceGo);
+    return;
   }
 }
+
+// Everyone's path flown this round (newest first), for their trails
+const balloonPaths = new Map();
+// When each player or bot last stole (ms after Go)
+const balloonStoleAt = new Map();
+// Where each taken balloon hangs now: i -> {x, y, z, by}
+let balloonTrail = new Map();
+const BALLOON_PATH_STEP = 8;
+const BALLOON_STEAL_GRACE_MS = 2500;
+
+// The paths flown and the trails behind them, a frame on
+function stepTrails(spots) {
+  const seen = new Set();
+  const longest = Math.ceil(
+    trailDistance(BALLOON.TRAIL_DRAWN) / BALLOON_PATH_STEP + 8
+  );
+  for (const p of spots) {
+    seen.add(p.id);
+    let path = balloonPaths.get(p.id);
+    if (!path) balloonPaths.set(p.id, (path = []));
+    const head = path[0];
+    // A jump (a warp, a respawn): start again
+    if (head && Math.hypot(p.x - head.x, p.z - head.z) > 800) path.length = 0;
+    if (
+      !path.length ||
+      Math.hypot(p.x - path[0].x, p.y - path[0].y, p.z - path[0].z) >=
+        BALLOON_PATH_STEP
+    ) {
+      path.unshift({x: p.x, y: p.y, z: p.z});
+    }
+    if (path.length > longest) path.length = longest;
+  }
+  for (const id of balloonPaths.keys()) {
+    if (!seen.has(id)) balloonPaths.delete(id);
+  }
+  balloonTrail = new Map();
+  const owners = new Set(Object.values(balloonGame.popped).map((c) => c.by));
+  for (const id of owners) {
+    const path = balloonPaths.get(id);
+    if (!path?.length) continue;
+    const line = trailOf(balloonGame.popped, id);
+    line.slice(0, BALLOON.TRAIL_DRAWN).forEach((i, k) => {
+      const at = alongPath(path, trailDistance(k));
+      if (at) balloonTrail.set(i, {x: at.x, y: at.y - 4, z: at.z, by: id});
+    });
+  }
+}
+
+// A bump (bumps.js) between bodies keyed `a` and `b` ('me' for this
+// player): whoever came up behind the other takes their newest balloon,
+// decided here for this player and their bots
+function balloonBump(a, b) {
+  if (!balloonsOn()) return;
+  const now = performance.now();
+  const sinceGo = now - balloonGoAt;
+  if (sinceGo < 0 || sinceGo > BALLOON.ROUND_MS) return;
+  const idA = a === 'me' ? room.id : a;
+  const idB = b === 'me' ? room.id : b;
+  const spots = playerSpots(now);
+  const spotA = spots.find((p) => p.id === idA);
+  const spotB = spots.find((p) => p.id === idB);
+  if (!spotA || !spotB) return;
+  for (const [thief, victim] of [
+    [spotA, spotB],
+    [spotB, spotA],
+  ]) {
+    if (!isMine(thief.id) || !bumpSteals(thief, victim)) continue;
+    const line = trailOf(balloonGame.popped, victim.id).filter((i) =>
+      stealable(i, sinceGo)
+    );
+    const i = line[line.length - 1];
+    if (i === undefined) continue;
+    takeBalloon(thief.id, i, sinceGo, {x: victim.x, y: victim.y, z: victim.z});
+  }
+}
+hooks.onBump = balloonBump;
 
 // Where someone at (x, z) starts a round: where they are, inside the arena
 // or near it; from further off, on its edge on their side, facing in
@@ -2097,6 +2223,7 @@ function stepBalloons(rawNow) {
   else if (sinceGo < 900) showCount(GO);
   else showCount('');
   const left = BALLOON.ROUND_MS - sinceGo;
+  stepTrails(playerSpots(rawNow));
   if (
     sinceGo >= 0 &&
     left > 0 &&
@@ -2115,7 +2242,7 @@ function stepBalloons(rawNow) {
     balloonWaves = waves;
     if (left > 0) toast(t('More balloons!'));
   }
-  updateBalloons(pos, sinceGo);
+  updateBalloons(pos, sinceGo, balloonTrail, room.id);
   if (state.isVRPresenting || state.isPaused) hideBalloonMarker();
   // Over (time up, or none left): whoever started it ends it, or anyone
   // should they not
@@ -2138,7 +2265,7 @@ function renderBalloonChip() {
   const left = BALLOON.ROUND_MS - sinceGo;
   const text =
     sinceGo < 0
-      ? t('Pop balloons · gold ones are worth {n}', {n: BALLOON.GOLD_POINTS})
+      ? t("Grab balloons · fly through a rival's trail to steal")
       : left > 0
         ? `🎈 ${pointsText(mine)} · ${formatBalloonTime(left)}`
         : t("Time's up · {points}", {points: pointsText(mine)});
@@ -2153,8 +2280,21 @@ function renderBalloonChip() {
 // have gone and a better one may have come up; other bots' picks avoided
 function botBalloon(bot, peer, rawNow) {
   const cur = bot.balloon != null ? balloonList[bot.balloon] : null;
-  if (cur && !balloonGame.popped[cur.i] && rawNow < (bot.balloonUntil || 0)) {
+  const held = cur ? balloonGame.popped[cur.i] : null;
+  const chasing = cur && balloonTrail.get(cur.i);
+  if (
+    cur &&
+    rawNow < (bot.balloonUntil || 0) &&
+    (!held || (chasing && held.by !== peer.id))
+  ) {
+    // A trailing one moves: aim where it hangs now
+    if (chasing) Object.assign(bot.balloonGate, chasing);
     return cur;
+  }
+  const trailing = [];
+  for (const [i, p] of balloonTrail) {
+    if (p.by === peer.id || !stealable(i, rawNow - balloonGoAt)) continue;
+    trailing.push({i, x: p.x, y: p.y, z: p.z, gold: balloonList[i].gold});
   }
   const taken = new Set();
   for (const {bot: other} of myBots.values()) {
@@ -2166,7 +2306,8 @@ function botBalloon(bot, peer, rawNow) {
     balloonGame.popped,
     balloonOut,
     bot.slot,
-    taken
+    taken,
+    trailing
   );
   bot.balloon = b ? b.i : null;
   // A little hesitation, different for each bot
@@ -4237,6 +4378,21 @@ export function followNow() {
     left: timeLeft(),
     rings: ribbon.rings.length,
     points: currentPoints(),
+  };
+}
+
+/**
+ * The balloon battle on (for tests): {me, goAt, balloons, popped, trail}
+ * with each taken balloon's owner and where it hangs; null with none.
+ */
+export function balloonsNow() {
+  if (!balloonsOn()) return null;
+  return {
+    me: room.id,
+    goAt: balloonGoAt,
+    balloons: balloonList,
+    popped: balloonGame.popped,
+    trail: balloonTrail,
   };
 }
 

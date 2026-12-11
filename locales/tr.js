@@ -1292,7 +1292,6 @@ export default {
   Sights: 'Yerler',
   'Gold balloon': 'Altın balon',
   Balloon: 'Balon',
-  'Balloons! Pop as many as you can': 'Balonlar! Olabildiğince çok patlat',
   '{name} started balloons': '{name} balonları başlattı',
   'Balloons over · {who} won with {points}':
     'Balonlar bitti · {who} {points} ile kazandı',
@@ -1300,12 +1299,8 @@ export default {
     'Balonlar bitti · {who} birinciliği paylaştı',
   'Balloons over': 'Balonlar bitti',
   'More balloons!': 'Daha çok balon!',
-  'Pop balloons · gold ones are worth {n}':
-    'Balon patlat · altın olanlar {n} değerinde',
   'Stop balloons': 'Balonları bitir',
   Balloons: 'Balonlar',
-  'Pop the most, gold ones count triple':
-    'En çok patlatan kazanır, altınlar üç kat',
   'Get ready to lead': 'Liderliğe hazırlan',
   "You're leading": 'Önde sen varsın',
   'Form up behind {name}': '{name} arkasında diziliş al',
@@ -1322,4 +1317,9 @@ export default {
   'Follow the leader': 'Lideri takip et',
   'Take turns leading, fly through their smoke rings':
     'Sırayla öne geçin, duman halkalarından geç',
+  'Balloon battle! Grab them, and steal from trails':
+    'Balon savaşı! Topla ve izlerden çal',
+  "Grab balloons · fly through a rival's trail to steal":
+    'Balon topla · çalmak için rakibin izinden geç',
+  'Grab the most, steal from trails': 'En çok topla, izlerden çal',
 };

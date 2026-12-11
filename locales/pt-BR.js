@@ -1291,7 +1291,6 @@ export default {
   Sights: 'Pontos',
   'Gold balloon': 'Balão dourado',
   Balloon: 'Balão',
-  'Balloons! Pop as many as you can': 'Balões! Estoure o máximo que puder',
   '{name} started balloons': '{name} começou os balões',
   'Balloons over · {who} won with {points}':
     'Fim dos balões · {who} venceu com {points}',
@@ -1299,12 +1298,8 @@ export default {
     'Fim dos balões · {who} dividem a vitória',
   'Balloons over': 'Fim dos balões',
   'More balloons!': 'Mais balões!',
-  'Pop balloons · gold ones are worth {n}':
-    'Estoure balões · os dourados valem {n}',
   'Stop balloons': 'Parar balões',
   Balloons: 'Balões',
-  'Pop the most, gold ones count triple':
-    'Estoure mais, os dourados valem o triplo',
   'Get ready to lead': 'Prepare-se para liderar',
   "You're leading": 'Você está liderando',
   'Form up behind {name}': 'Entre em formação atrás de {name}',
@@ -1321,4 +1316,9 @@ export default {
   'Follow the leader': 'Siga o líder',
   'Take turns leading, fly through their smoke rings':
     'Revezem na liderança, passe pelos anéis de fumaça',
+  'Balloon battle! Grab them, and steal from trails':
+    'Batalha de balões! Pegue e roube das trilhas',
+  "Grab balloons · fly through a rival's trail to steal":
+    'Pegue balões · voe pela trilha de um rival para roubar',
+  'Grab the most, steal from trails': 'Pegue mais, roube das trilhas',
 };

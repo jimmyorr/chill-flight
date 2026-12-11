@@ -1,13 +1,15 @@
 // --- BALLOONS: IN THE WORLD ---
-// The balloon pop game's balloons (balloon-logic.js has the rules,
+// The balloon battle's balloons (balloon-logic.js has the rules,
 // multiplayer.js runs the game): bright low poly balloons on short strings,
-// bobbing in place, gold ones a little bigger with a warm glow. Popped ones
-// go with a burst of confetti in their colour and a chime. A marker at the
-// screen's edge points to the nearest one still up, with how far it is.
+// bobbing in place, gold ones a little bigger with a warm glow. Taken ones
+// go with a burst of confetti in their colour and a chime, and trail
+// behind whoever holds them, smaller. A marker at the screen's edge points
+// to the nearest free one (or a rival's trail once none are left), with
+// how far it is.
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {sparkBurst} from './particles.js';
-import {playBalloonPop} from './sfx-events.js';
+import {playBalloonLost, playBalloonPop} from './sfx-events.js';
 import {formatDistance, screenPlacement} from './waypoint.js';
 import {BALLOON, balloonAt} from './balloon-logic.js';
 import {t} from './i18n.js';
@@ -190,11 +192,19 @@ const _p = new THREE.Vector3();
 const _at = {x: 0, y: 0, z: 0};
 const _c = new THREE.Color();
 
+/** One of this player's balloons stolen: a falling pair of notes. */
+export function lostBalloon() {
+  playBalloonLost();
+}
+
 /**
- * Places the balloons still up, each frame, `sinceGo` ms into the round;
- * `from` is the player, for the marker to the nearest.
+ * Places the balloons, each frame, `sinceGo` ms into the round: free ones
+ * where they float, taken ones where `trailed` ({i: {x, y, z, by}}) has
+ * them (behind whoever holds them; not drawn if they're not in view).
+ * `from` is the player, for the marker; `me` their id, so their own trail
+ * isn't marked.
  */
-export function updateBalloons(from, sinceGo) {
+export function updateBalloons(from, sinceGo, trailed = new Map(), me = '') {
   if (!shown || !plainMesh) return;
   const {balloons, popped, out} = shown;
   let nPlain = 0;
@@ -203,10 +213,22 @@ export function updateBalloons(from, sinceGo) {
   let nearest = null;
   let nearestD = Infinity;
   const s = Math.max(0, sinceGo) / 1000;
+  let nearestFree = null;
   for (const b of balloons) {
-    if (popped[b.i] || !out(b.wave)) continue;
-    balloonAt(b, sinceGo, _at);
-    const size = b.gold ? BALLOON.GOLD_SIZE : BALLOON.SIZE;
+    let size = b.gold ? BALLOON.GOLD_SIZE : BALLOON.SIZE;
+    let free = true;
+    if (popped[b.i]) {
+      const p = trailed.get(b.i);
+      if (!p) continue;
+      _at.x = p.x;
+      _at.y = p.y;
+      _at.z = p.z;
+      size *= BALLOON.TRAIL_SCALE;
+      free = false;
+    } else {
+      if (!out(b.wave)) continue;
+      balloonAt(b, sinceGo, _at);
+    }
     // A slow lean with the sway, and a lazy turn
     _e.set(
       Math.sin(s * 0.7 + b.phase) * 0.08,
@@ -230,12 +252,18 @@ export function updateBalloons(from, sinceGo) {
       }
     }
     stringMesh.setMatrixAt(nString++, _m);
+    if (!free && trailed.get(b.i).by === me) continue;
     const d = from.distanceToSquared(_p);
+    if (free && d < (nearestFree?.d ?? Infinity)) {
+      nearestFree = {b, x: _at.x, y: _at.y, z: _at.z, d};
+    }
     if (d < nearestD) {
       nearestD = d;
       nearest = {b, x: _at.x, y: _at.y, z: _at.z};
     }
   }
+  // Free balloons first; once they're all taken, the nearest rival's
+  if (nearestFree) nearest = nearestFree;
   plainMesh.count = nPlain;
   goldMesh.count = nGold;
   stringMesh.count = nString;

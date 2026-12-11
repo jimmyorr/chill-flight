@@ -1288,7 +1288,6 @@ export default {
   Sights: 'Пам’ятки',
   'Gold balloon': 'Золота кулька',
   Balloon: 'Кулька',
-  'Balloons! Pop as many as you can': 'Кульки! Лопни якомога більше',
   '{name} started balloons': '{name} почав кульки',
   'Balloons over · {who} won with {points}':
     'Кульки завершено · {who} перемагає з {points}',
@@ -1296,11 +1295,8 @@ export default {
     'Кульки завершено · {who} ділять перемогу',
   'Balloons over': 'Кульки завершено',
   'More balloons!': 'Ще кульки!',
-  'Pop balloons · gold ones are worth {n}': 'Лопай кульки · золоті варті {n}',
   'Stop balloons': 'Зупинити кульки',
   Balloons: 'Кульки',
-  'Pop the most, gold ones count triple':
-    'Лопни найбільше, золоті рахуються втричі',
   'Get ready to lead': 'Готуйся вести',
   "You're leading": 'Ти ведеш',
   'Form up behind {name}': 'Шикуйся за {name}',
@@ -1317,4 +1313,9 @@ export default {
   'Follow the leader': 'За лідером',
   'Take turns leading, fly through their smoke rings':
     'Ведіть по черзі, пролітай крізь кільця диму',
+  'Balloon battle! Grab them, and steal from trails':
+    'Битва кульок! Хапай і кради зі шлейфів',
+  "Grab balloons · fly through a rival's trail to steal":
+    'Хапай кульки · пролітай крізь шлейф суперника, щоб красти',
+  'Grab the most, steal from trails': 'Збери найбільше, кради зі шлейфів',
 };

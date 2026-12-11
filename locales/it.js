@@ -1292,7 +1292,6 @@ export default {
   Sights: 'Luoghi',
   'Gold balloon': "Palloncino d'oro",
   Balloon: 'Palloncino',
-  'Balloons! Pop as many as you can': 'Palloncini! Scoppiane più che puoi',
   '{name} started balloons': '{name} ha avviato i palloncini',
   'Balloons over · {who} won with {points}':
     'Palloncini finiti · vince {who} con {points}',
@@ -1300,12 +1299,8 @@ export default {
     'Palloncini finiti · {who} condividono la vittoria',
   'Balloons over': 'Palloncini finiti',
   'More balloons!': 'Altri palloncini!',
-  'Pop balloons · gold ones are worth {n}':
-    "Scoppia i palloncini · quelli d'oro valgono {n}",
   'Stop balloons': 'Termina palloncini',
   Balloons: 'Palloncini',
-  'Pop the most, gold ones count triple':
-    "Scoppiane di più, quelli d'oro valgono il triplo",
   'Get ready to lead': 'Preparati a guidare',
   "You're leading": 'Stai guidando',
   'Form up behind {name}': 'In formazione dietro {name}',
@@ -1322,4 +1317,9 @@ export default {
   'Follow the leader': 'Segui il capo',
   'Take turns leading, fly through their smoke rings':
     'Guidate a turno, passa negli anelli di fumo',
+  'Balloon battle! Grab them, and steal from trails':
+    'Battaglia di palloncini! Prendili e ruba dalle scie',
+  "Grab balloons · fly through a rival's trail to steal":
+    'Prendi palloncini · attraversa la scia di un rivale per rubare',
+  'Grab the most, steal from trails': 'Prendine di più, ruba dalle scie',
 };

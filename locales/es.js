@@ -1292,7 +1292,6 @@ export default {
   Sights: 'Lugares',
   'Gold balloon': 'Globo dorado',
   Balloon: 'Globo',
-  'Balloons! Pop as many as you can': '¡Globos! Revienta todos los que puedas',
   '{name} started balloons': '{name} empezó globos',
   'Balloons over · {who} won with {points}':
     'Fin de globos · ganó {who} con {points}',
@@ -1300,12 +1299,8 @@ export default {
     'Fin de globos · {who} comparten la victoria',
   'Balloons over': 'Fin de globos',
   'More balloons!': '¡Más globos!',
-  'Pop balloons · gold ones are worth {n}':
-    'Revienta globos · los dorados valen {n}',
   'Stop balloons': 'Detener globos',
   Balloons: 'Globos',
-  'Pop the most, gold ones count triple':
-    'Revienta más que nadie, los dorados valen triple',
   'Get ready to lead': 'Prepárate para guiar',
   "You're leading": 'Vas en cabeza',
   'Form up behind {name}': 'Forma detrás de {name}',
@@ -1322,4 +1317,10 @@ export default {
   'Follow the leader': 'Sigue al líder',
   'Take turns leading, fly through their smoke rings':
     'Guiad por turnos, pasa por sus anillos de humo',
+  'Balloon battle! Grab them, and steal from trails':
+    '¡Batalla de globos! Atrápalos y roba de las estelas',
+  "Grab balloons · fly through a rival's trail to steal":
+    'Atrapa globos · vuela por la estela de un rival para robar',
+  'Grab the most, steal from trails':
+    'Atrapa más que nadie, roba de las estelas',
 };
