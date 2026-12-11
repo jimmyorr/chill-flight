@@ -1382,7 +1382,7 @@ function scoreTag(rawNow) {
   if (rawNow < tagEndsAt) {
     const itPos = findItPosition(rawNow);
     const tagTopKts =
-      PLANE_HANDLING[tag.plane || activePlaneType()]?.topKts ?? 280;
+      PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
     if (tag.mode === 'pursuit') {
       const spots = playerSpots(rawNow);
       const nearestCopTo = (rx, ry, rz) => {
@@ -2398,7 +2398,7 @@ function stepRace(rawNow) {
   if (racing && sinceGo >= 0 && myRace.finish === null && !state.isPaused) {
     const me = leaderNow();
     const raceTopKts =
-      PLANE_HANDLING[race.plane || activePlaneType()]?.topKts ?? 280;
+      PLANE_HANDLING[race.plane || activePlaneType]?.topKts ?? 280;
     if (
       inSlipstream(me, slipOthers(playerSpots(rawNow), room.id), raceTopKts)
     ) {
@@ -3330,7 +3330,7 @@ function botTags(rawNow) {
   const graceMs = pursuit ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
   if (rawNow - tagSince <= graceMs || rawNow >= tagEndsAt) return;
   const tagTopKts =
-    PLANE_HANDLING[tag.plane || activePlaneType()]?.topKts ?? 280;
+    PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
   const radius = tagRadiusFor(tagTopKts);
   if (pursuit) {
     const itSpot = playerSpots(rawNow).find((p) => p.id === tag.it);
@@ -4373,7 +4373,7 @@ export function updateMultiplayer(delta) {
     rawNow < tagEndsAt
   ) {
     const tagTopKts =
-      PLANE_HANDLING[tag.plane || activePlaneType()]?.topKts ?? 280;
+      PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
     const radius = tagRadiusFor(tagTopKts);
     if (isPursuitMode()) {
       if (tag.it !== room.id) {
