@@ -14,6 +14,7 @@ import {
   xmasVillagePlacements,
 } from './xmas-village-logic.js';
 import {generateChunkBirds} from './birds-logic.js';
+import {RAMP} from './ramp-logic.js';
 
 function hue2rgb(p, q, t) {
   let tempT = t;
@@ -418,6 +419,17 @@ const BREAKWATER_BEND = 0.55;
 const BREAKWATER_HARBOUR_RANGE = 500;
 // How deep the sea may get under it (rubble mounds stay in the shallows)
 const BREAKWATER_MAX_DEPTH = 25;
+// Wooden jump ramps for the buggy (ramp-logic.js, findJumpRamp): the share
+// of chunks that may have one, how far back its run-up is checked, how far
+// ahead and how wide its landing lane is (kept clear of props), how near a
+// campsite or pier one may stand for that to be reason enough, and the drop
+// ahead that makes a rim one
+const RAMP_CHUNK_CHANCE = 0.18;
+const RAMP_RUNUP = 80;
+const RAMP_LANE = 260;
+const RAMP_LANE_HALF = 18;
+const RAMP_ANCHOR_RANGE = 250;
+const RAMP_DROP = 20;
 // Lighthouses on headlands, besides Montauk's: the share of chunks that may
 // have one (if they have a headland in a fitting region). Of two such chunks
 // within LIGHTHOUSE_SPACING chunks of each other, only one may, so they never
@@ -3682,6 +3694,122 @@ function findMarina(
   return null;
 }
 
+// A wooden jump ramp for a chunk (ramp-logic.js), or null: tries spots off
+// the roads, airports and towns (in a fixed hashed order) and, for each,
+// eight headings. Keeps the first with a flat run-up behind it, level
+// ground under it and a lane ahead with nothing rising into the jump's
+// path, where the jump is worth it: down a beach or a lakeshore into the
+// water, off a rim with a drop beyond, or out by a campsite or a pier.
+// Returns the ramp (local x/z of its front edge, its height and turn) and
+// the lane to clear of props.
+function findJumpRamp(
+  chunkX,
+  chunkZ,
+  worldOffsetX,
+  worldOffsetZ,
+  halfSize,
+  elevParams,
+  anchors,
+  houses,
+  offRoads,
+  blockers
+) {
+  const wl = elevParams.WATER_LEVEL;
+  const elev = (x, z) => getElevation(x, z, elevParams);
+  const near2 = RAMP_ANCHOR_RANGE * RAMP_ANCHOR_RANGE;
+  const STEP = 25;
+  const n = Math.floor((halfSize * 2 - 300) / STEP);
+  for (let t = 0; t < 160; t++) {
+    const i = Math.floor(fireHash(chunkX, chunkZ, 2300 + t) * n * n);
+    const lx = -halfSize + 150 + (i % n) * STEP;
+    const lz = -halfSize + 150 + Math.floor(i / n) * STEP;
+    const wx = worldOffsetX + lx;
+    const wz = worldOffsetZ + lz;
+    const h = elev(wx, wz);
+    if (h < wl + 1.5) continue;
+    if (
+      ChillFlightLogic.alienAt(wx, wz, simplex) > ALIEN_PROPS_AT ||
+      ChillFlightLogic.swampFactorAt(wx, wz, simplex) > 0.1 ||
+      ChillFlightLogic.isOnAirport(wx, wz, 300) ||
+      nearTown(wx, wz, 250, elevParams) ||
+      houses.some((p) => (p.x - lx) ** 2 + (p.z - lz) ** 2 < 120 * 120)
+    ) {
+      continue;
+    }
+    const nearAnchor = anchors.some(
+      (p) => (p.x - lx) ** 2 + (p.z - lz) ** 2 < near2
+    );
+    const turn = fireHash(chunkX, chunkZ, 2299 + t) * Math.PI * 2;
+    for (let k = 0; k < 8; k++) {
+      const a = turn + (k * Math.PI) / 4;
+      const fx = Math.sin(a);
+      const fz = Math.cos(a);
+      const at = (along, across) =>
+        elev(wx + fx * along + fz * across, wz + fz * along - fx * across);
+      // Off the roads, and clear of breakwaters and marinas ({x, z, r},
+      // local) out in the water it jumps into
+      const clear = (along, across) => {
+        const px = lx + fx * along + fz * across;
+        const pz = lz + fz * along - fx * across;
+        return (
+          offRoads(worldOffsetX + px, worldOffsetZ + pz) &&
+          !blockers.some((b) => (b.x - px) ** 2 + (b.z - pz) ** 2 < b.r * b.r)
+        );
+      };
+      let ok = true;
+      // The run-up: dry, gentle and off the roads
+      for (let d = -RAMP_RUNUP; d <= 0 && ok; d += 10) {
+        const g = at(d, 0);
+        if (g < wl + 0.5 || Math.abs(g - h) > 1 + 0.1 * -d || !clear(d, 0)) {
+          ok = false;
+        }
+      }
+      if (!ok) continue;
+      // Under the deck: level, so the lip stands clear of the ground
+      let base = h;
+      for (let d = 0; d <= RAMP.LENGTH && ok; d += RAMP.LENGTH / 3) {
+        for (const s of [-1, 0, 1]) {
+          const g = at(d, s * RAMP.HALF_WIDTH);
+          if (g < wl + 0.5 || g > h + 1.2 || g < h - 2) ok = false;
+          if (d === 0) base = Math.min(base, g);
+        }
+      }
+      if (!ok) continue;
+      // The lane ahead: nothing rising into the jump, off the roads; and
+      // what makes it worth jumping (water or a drop) ahead
+      const lip = base + RAMP.HEIGHT;
+      let water = false;
+      let lowest = Infinity;
+      for (let d = RAMP.LENGTH + 10; d <= RAMP_LANE && ok; d += 15) {
+        for (const s of [-1, 0, 1]) {
+          const g = at(d, s * RAMP_LANE_HALF);
+          if (
+            g > (d < 140 ? lip - 3 : lip + 6) ||
+            !clear(d, s * RAMP_LANE_HALF)
+          ) {
+            ok = false;
+          }
+          if (s === 0) {
+            if (g <= wl) water = true;
+            lowest = Math.min(lowest, g);
+          }
+        }
+      }
+      if (!ok) continue;
+      if (!water && lowest > base - RAMP_DROP && !nearAnchor) continue;
+      return {
+        x: lx,
+        y: base - 0.2,
+        z: lz,
+        rotY: a,
+        fx,
+        fz,
+      };
+    }
+  }
+  return null;
+}
+
 // The Christmas village (xmas-village-logic.js; its spot and level ground
 // from chill-flight-logic.js): props are cleared this far round its middle
 // (units), and its placements are worked out once per phase and day
@@ -4273,6 +4401,8 @@ export function generateChunkData({
   const sealPositions = [];
   const buoyPositions = [];
   const breakwaterPositions = [];
+  // At most one wooden jump ramp (findJumpRamp)
+  let jumpRamp = null;
   // The chunk's marina (findMarina), if it has one
   let marina = null;
   const sheepPositions = [];
@@ -8100,6 +8230,81 @@ export function generateChunkData({
       }
     }
 
+    // Now and then a wooden jump ramp for the buggy, its run-up and landing
+    // lane cleared of props
+    if (fireHash(chunkX, chunkZ, 2298) < RAMP_CHUNK_CHANCE) {
+      jumpRamp = findJumpRamp(
+        chunkX,
+        chunkZ,
+        worldOffsetX,
+        worldOffsetZ,
+        halfSize,
+        elevParams,
+        [...campfirePositions, ...pierPositions],
+        [...housePositions, ...twoStoryHousePositions, ...strawHutPositions],
+        (wx, wz) => pointOffRoads(wx, wz, 12),
+        [
+          ...breakwaterPositions.map((p) => ({x: p.x, z: p.z, r: 30})),
+          ...(marina ? [marina.clear] : []),
+        ]
+      );
+    }
+    if (jumpRamp) {
+      const {x: rx, z: rz, fx, fz} = jumpRamp;
+      const clearLane = (arr) => {
+        let kept = 0;
+        for (const p of arr) {
+          const along = (p.x - rx) * fx + (p.z - rz) * fz;
+          const across = (p.x - rx) * fz - (p.z - rz) * fx;
+          if (
+            along < -RAMP_RUNUP ||
+            along > RAMP_LANE ||
+            Math.abs(across) > RAMP_LANE_HALF + 8
+          ) {
+            arr[kept++] = p;
+          }
+        }
+        arr.length = kept;
+      };
+      [
+        treePositions,
+        deciduousTreePositions,
+        tallDeciduousTreePositions,
+        palmTreePositions,
+        deadTreePositions,
+        joshuaTreePositions,
+        snowTreePositions,
+        autumnTree1Positions,
+        autumnTree2Positions,
+        autumnTree3Positions,
+        cherryTreePositions,
+        yellowCortezTreePositions,
+        japaneseMapleTreePositions,
+        sculptedPineTreePositions,
+        birchTreePositions,
+        broadleafOakTreePositions,
+        oakTreePositions,
+        magnoliaTreePositions,
+        ...fruitTreeLists,
+        bushPositions,
+        rockPositions,
+        snowRockPositions,
+        desertRockPositions,
+        granitePositions,
+        cactusPositions,
+        snowmanPositions,
+        campfirePositions,
+        hayBalePositions,
+        fallenLogPositions,
+        sheepPositions,
+        herdPositions,
+        stoneWallPositions,
+        barnPositions,
+        windmillPositions,
+        tractorPositions,
+      ].forEach(clearLane);
+    }
+
     // A headland lighthouse stays off the roads too, and clears the props
     // from around itself and its keeper's house
     if (lighthousePos?.headland) {
@@ -9269,6 +9474,28 @@ export function generateChunkData({
     }
   }
 
+  // The jump ramp: solid, driven on as ground (ramp-logic.js)
+  const ramps = [];
+  if (jumpRamp) {
+    const rx = worldOffsetX + jumpRamp.x;
+    const rz = worldOffsetZ + jumpRamp.z;
+    ramps.push(rx, rz, jumpRamp.y, jumpRamp.rotY);
+    composeMatrix(
+      _matBuffer,
+      0,
+      rx,
+      jumpRamp.y,
+      rz,
+      1,
+      1,
+      1,
+      0,
+      jumpRamp.rotY,
+      0
+    );
+    collector.add('jumpRamp', _matBuffer);
+  }
+
   // Channel buoys: nothing to break, you pass over them
   for (const pos of buoyPositions) {
     composeMatrix(
@@ -10071,6 +10298,7 @@ export function generateChunkData({
       small_boats: smallBoatPositions.length,
       herd: herdPositions.length,
       breakwater: breakwaterPositions.length,
+      jump_ramps: jumpRamp ? 1 : 0,
       marina: marina ? marina.dock.length : 0,
       tractors: tractorPositions.length,
       stone_walls: stoneWallPositions.length,
@@ -10099,6 +10327,7 @@ export function generateChunkData({
       instanceData,
       breakables,
       breakwaters,
+      ramps,
       chunkProps,
     },
     transferables,

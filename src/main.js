@@ -30,6 +30,7 @@ import '../map-render.js';
 import '../xmas-village-logic.js';
 import '../birds-logic.js';
 import '../breakwater-logic.js';
+import '../ramp-logic.js';
 import '../terrain-gen.js';
 import '../terrain-worker-manager.js';
 import '../scene.js';

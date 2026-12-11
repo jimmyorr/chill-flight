@@ -14,6 +14,7 @@ import {
   towerFarGeo,
 } from './low-poly.js';
 import {breakwaterTopIn} from './breakwater-logic.js';
+import {rampBlocksIn, rampDeckIn, rampTopIn} from './ramp-logic.js';
 import {createWaterfall} from './waterfalls.js';
 import {scene} from './scene.js';
 import {getBirdRigIndex} from './bird-models.js';
@@ -86,6 +87,7 @@ import {
   breakwaterSurfGeo,
   breakwaterSurfMat,
   marinaDockGeo,
+  jumpRampGeo,
   sheepGeos,
   goatGeos,
   deerGeos,
@@ -1513,6 +1515,9 @@ globalInstancer.registerType(
   false
 );
 globalInstancer.setFarGeometry('marinaDock', null);
+// Wooden jump ramps for the buggy (terrain-gen.js findJumpRamp): at most
+// one a chunk
+globalInstancer.registerType('jumpRamp', jumpRampGeo, boatMat, 200, false);
 globalInstancer.registerType(
   'breakwaterLamp',
   breakwaterBeaconGeos.lamp,
@@ -4730,6 +4735,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
   group.userData.breakwaters = workerData.breakwaters?.length
     ? workerData.breakwaters
     : null;
+  group.userData.ramps = workerData.ramps?.length ? workerData.ramps : null;
   enableChunkInstanceCulling(group);
   scene.add(group);
   group.updateMatrixWorld(true);
@@ -4784,6 +4790,46 @@ export function breakwaterTop(x, z) {
     }
   }
   return top;
+}
+
+// The wooden jump ramps (ramp-logic.js) in the chunks around (x, z): a
+// ramp stands within its own chunk, but may reach a little past it
+function rampsNear(x, z, fn) {
+  const cx = Math.round(x / CHUNK_SIZE);
+  const cz = Math.round(z / CHUNK_SIZE);
+  for (let i = cx - 1; i <= cx + 1; i++) {
+    for (let j = cz - 1; j <= cz + 1; j++) {
+      const list = chunks.get(`${i},${j}`)?.userData.ramps;
+      if (list && fn(list)) return true;
+    }
+  }
+  return false;
+}
+
+// The top of a jump ramp's deck over (x, z), or -Infinity: solid ground to
+// land a plane on and keep clear of
+export function rampTop(x, z) {
+  let top = -Infinity;
+  rampsNear(x, z, (list) => {
+    top = Math.max(top, rampTopIn(list, x, z));
+  });
+  return top;
+}
+
+// The ramp deck a buggy with its tyres at y would drive on at (x, z), or
+// -Infinity (one far above it is a wall: rampBlocks)
+export function rampDeck(x, z, y) {
+  let top = -Infinity;
+  rampsNear(x, z, (list) => {
+    top = Math.max(top, rampDeckIn(list, x, z, y));
+  });
+  return top;
+}
+
+// Whether a jump ramp's side or tall end stops a buggy at (x, z), its
+// tyres at y
+export function rampBlocks(x, z, y) {
+  return rampsNear(x, z, (list) => rampBlocksIn(list, x, z, y));
 }
 
 export function sampleRoad(x, z, out, vehicleY = null) {
@@ -4918,6 +4964,7 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
   group.userData.instanceData = null;
   group.userData.breakables = null;
   group.userData.breakwaters = null;
+  group.userData.ramps = null;
   group.userData.meshProps = null;
   group.userData.objectsGroup = null;
   group.userData.watercraftGroup = null;

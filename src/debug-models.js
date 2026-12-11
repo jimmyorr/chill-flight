@@ -192,6 +192,7 @@ import {
   oakGeos,
   orchardAppleGeos,
   palmGeos,
+  jumpRampGeo,
   pierDeckGeo,
   pierDeckLGeo,
   pierDeckMat,
@@ -1684,6 +1685,10 @@ function viewModel(type, e, colorSeed = 0) {
         break;
       case 'pier_l':
         previewGroup.add(new THREE.Mesh(pierDeckLGeo, pierDeckMat));
+        break;
+      case 'jump_ramp':
+        // Wooden buggy jump ramp (terrain-gen.js findJumpRamp)
+        previewGroup.add(new THREE.Mesh(jumpRampGeo, boatMat));
         break;
       case 'bridge': {
         previewGroup.add(new THREE.Mesh(bridgeDeckGeo, bridgeDeckMat));

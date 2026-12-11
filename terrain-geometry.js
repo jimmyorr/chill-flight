@@ -15,6 +15,7 @@ import {
   WINDMILL_ROT_Y,
 } from './terrain-gen.js';
 import {ART_PAINTED, ART_POST} from './art-style.js';
+import {RAMP, rampProfile} from './ramp-logic.js';
 import {assembleBird, getBirdPropParts} from './bird-models.js';
 import * as polyforkLighthouse from './third-party/polyfork/old-lighthouse-48ca6c.mjs';
 import * as polyforkCottage from './third-party/polyfork/porch-front-cottage-620c29.mjs';
@@ -1871,6 +1872,109 @@ const RUBBLE_ROWS = [
   [10.8, -3.2, 0.6, 2.3],
   [14.2, -6, 0.6, 2.6],
 ];
+// A weathered timber jump ramp for the buggy (ramp-logic.js, terrain-gen.js
+// findJumpRamp): RAMP.LENGTH long along +z from its front edge at the
+// origin, its deck curving up to the lip RAMP.HEIGHT up. Cross planks in a
+// few greys and browns, boarded sides and end down into the ground, posts
+// along the sides and a dark lip board. Vertex coloured, about 400
+// triangles.
+function paintWood(parts, geo, hex, shade = 1) {
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  geo.deleteAttribute('normal');
+  geo.deleteAttribute('uv');
+  const c = new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
+  const pos = geo.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    col[i * 3] = c.r * shade;
+    col[i * 3 + 1] = c.g * shade;
+    col[i * 3 + 2] = c.b * shade;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  parts.push(geo);
+}
+const RAMP_PLANKS = [0x9a8468, 0x8a7560, 0xa8937a, 0x7f6d5a, 0x968a7a];
+const RAMP_BOARD = 0x6f5c49;
+const RAMP_POST = 0x56463a;
+export var jumpRampGeo = (() => {
+  const {LENGTH: L, HALF_WIDTH: W, HEIGHT: H} = RAMP;
+  const deck = (z) => H * rampProfile(Math.min(1, Math.max(0, z / L)));
+  const slope = (z) => (deck(z + 0.5) - deck(z - 0.5)) / 1;
+  const parts = [];
+  // Cross planks, their tops on the deck's curve
+  const planks = 14;
+  const pitch = L / planks;
+  for (let k = 0; k < planks; k++) {
+    const zm = (k + 0.5) * pitch;
+    const s = slope(zm);
+    const len = (pitch - 0.22) * Math.sqrt(1 + s * s);
+    const b = new THREE.BoxGeometry(W * 2 + 0.4, 0.5, len);
+    b.rotateX(-Math.atan(s));
+    b.translate(0, deck(zm) - 0.25, zm);
+    const hex = RAMP_PLANKS[(k * 7 + (k >> 1)) % RAMP_PLANKS.length];
+    paintWood(parts, b, hex, 0.94 + 0.06 * Math.sin(k * 2.3));
+  }
+  // Boarded sides down into the ground, and the tall end under the lip
+  const SEG = 8;
+  const FOOT = -2;
+  const side = [];
+  for (const sx of [-1, 1]) {
+    const x = sx * (W + 0.05);
+    for (let k = 0; k < SEG; k++) {
+      const z0 = (k / SEG) * L;
+      const z1 = ((k + 1) / SEG) * L;
+      const a = [x, FOOT, z0];
+      const b = [x, FOOT, z1];
+      const c = [x, deck(z1) - 0.45, z1];
+      const d = [x, Math.max(FOOT, deck(z0) - 0.45), z0];
+      // Both windings, so it shows from either side
+      side.push(...a, ...b, ...c, ...a, ...c, ...d);
+      side.push(...a, ...c, ...b, ...a, ...d, ...c);
+    }
+  }
+  const sideGeo = new THREE.BufferGeometry();
+  sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(side, 3));
+  paintWood(parts, sideGeo, RAMP_BOARD);
+  const end = new THREE.BoxGeometry(W * 2 + 0.2, H - 0.45 - FOOT, 0.5);
+  end.translate(0, (H - 0.45 + FOOT) / 2, L - 0.25);
+  paintWood(parts, end, RAMP_BOARD, 0.9);
+  // Boards across the sides and end, a little proud, so they read as planks
+  for (let r = 1; r < 3; r++) {
+    const y = FOOT + ((H - FOOT) * r) / 3 - 0.3;
+    // From where the side under the deck is tall enough to hold it
+    let zStart = 0;
+    while (zStart < L && deck(zStart) - 0.45 < y + 0.4) zStart += 0.25;
+    for (const sx of [-1, 1]) {
+      const len = L - zStart;
+      if (len < 3) continue;
+      const bb = new THREE.BoxGeometry(0.2, 0.35, len);
+      bb.translate(sx * (W + 0.15), y, zStart + len / 2);
+      paintWood(parts, bb, RAMP_POST, 1.1);
+    }
+    const eb = new THREE.BoxGeometry(W * 2 + 0.4, 0.35, 0.2);
+    eb.translate(0, y, L + 0.05);
+    paintWood(parts, eb, RAMP_POST, 1.1);
+  }
+  // Posts up the sides to the deck, the tallest at the lip's corners
+  for (const f of [0.45, 0.72, 1]) {
+    const z = f * L - 0.45;
+    const top = deck(z) + 0.15;
+    for (const sx of [-1, 1]) {
+      const p = new THREE.BoxGeometry(0.9, top - FOOT, 0.9);
+      p.translate(sx * (W + 0.35), (top + FOOT) / 2, z);
+      paintWood(parts, p, RAMP_POST);
+    }
+  }
+  // The lip board, dark with wear
+  const lip = new THREE.BoxGeometry(W * 2 + 0.6, 0.35, 0.9);
+  lip.rotateX(-Math.atan(slope(L)));
+  lip.translate(0, H - 0.05, L - 0.45);
+  paintWood(parts, lip, 0x463a30);
+  const geo = mergeBufferGeometries(parts);
+  geo.computeVertexNormals();
+  return geo;
+})();
+
 // Breakwater rubble (terrain-gen.js findBreakwater): one stretch of the
 // mound, 9 units of it along +z with its waterline at y = 0. A rough
 // trapezoid core down to the sea floor and 23 boulders piled on its

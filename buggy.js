@@ -24,7 +24,14 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {getElevation, sampleGround} from './terrain-geometry.js';
-import {breakwaterTop, sampleRoad} from './terrain-chunks.js';
+import {
+  breakwaterTop,
+  rampBlocks,
+  rampDeck,
+  rampTop,
+  sampleRoad,
+} from './terrain-chunks.js';
+import {RAMP} from './ramp-logic.js';
 import {planeGroup} from './airplane.js';
 import {
   BUGGY_AXLES,
@@ -107,6 +114,8 @@ const _surface = {
   slopeX: 0,
   slopeZ: 0,
   kind: 'ground',
+  // On a jump ramp's deck (ramp-logic.js)
+  onRamp: false,
   // On a raised bridge, its railings: which side of the centre line it's
   // on and the way across the road (sampleRoadSegment), and the road's
   // half-width
@@ -185,10 +194,16 @@ let driftTime = 0;
 // A slide held this long counts as learned for the Help hints (tap-moves.js)
 const DRIFT_LEARNED_SECONDS = 2;
 
+// Whether it's on a jump ramp's deck (or in the air off it, still over
+// it): driven onto from its low front, its deck is then the ground under
+// it all the way up, though the tyres may lag a little below it over a bump
+let onRampDeck = false;
+
 // Fills _surface with what the wheels would rest on at (x, z), for a buggy
 // at height y: the highway deck (with 3D elevation awareness for junctions/overpasses)
 // when on it, otherwise the ground as drawn, or the water's surface over water
 function sampleSurface(x, z, y) {
+  _surface.onRamp = false;
   const onDeck = sampleRoad(x, z, _road, y);
   if (onDeck && y >= _road.height - ROAD_STEP_UP) {
     _surface.height = _road.height;
@@ -259,6 +274,27 @@ function sampleSurface(x, z, y) {
     _surface.height = rocks;
     _surface.kind = 'ground';
   }
+  // Up a wooden jump ramp's deck (ramp-logic.js), sloped as the deck is
+  // where it stands: one sided at its edges, so the lip throws at the
+  // deck's own angle rather than half the drop past it
+  const deckAt = (px, pz) =>
+    onRampDeck ? rampTop(px, pz) : rampDeck(px, pz, y);
+  const deck = deckAt(x, z);
+  if (deck > _surface.height) {
+    const slopeOf = (a, c) =>
+      a > -Infinity && c > -Infinity
+        ? (c - a) / 2
+        : c > -Infinity
+          ? c - deck
+          : a > -Infinity
+            ? deck - a
+            : 0;
+    _surface.slopeX = slopeOf(deckAt(x - 1, z), deckAt(x + 1, z));
+    _surface.slopeZ = slopeOf(deckAt(x, z - 1), deckAt(x, z + 1));
+    _surface.height = deck;
+    _surface.kind = 'ground';
+    _surface.onRamp = true;
+  }
   _surface.rampX = _surface.slopeX;
   _surface.rampZ = _surface.slopeZ;
   return _surface;
@@ -276,7 +312,7 @@ export function buggySurface(x, z, y) {
 // into it. Over water it hovers flat as it was.
 function restOnWheels(surface, x, z, y, yaw) {
   if (surface.kind === 'water') return surface;
-  const {kind, height, rampX, rampZ, onBank} = surface;
+  const {kind, height, rampX, rampZ, onBank, onRamp} = surface;
   const rails = surface.rails;
   const across = surface.across;
   const normalX = surface.normalX;
@@ -286,7 +322,9 @@ function restOnWheels(surface, x, z, y, yaw) {
   const fz = -Math.cos(yaw);
   const rx = Math.cos(yaw);
   const rz = -Math.sin(yaw);
-  let straddling = onBank;
+  // On a jump ramp it climbs (and leaves the lip) at the deck's own slope
+  // under its middle, not the tyres' fit tipping over the lip
+  let straddling = onBank || onRamp;
   for (let i = 0; i < 4; i++) {
     const back = i < 2 ? BUGGY_AXLES.front : BUGGY_AXLES.rear;
     const side = (i % 2 ? 1 : -1) * BUGGY_AXLES.halfTrack;
@@ -298,7 +336,11 @@ function restOnWheels(surface, x, z, y, yaw) {
     // A tyre out over a drop (past the end of a road that stops short, or
     // a deck's edge) has nothing under it to lean on
     _wheelHeights[i] = Math.max(wheel.height, height - ROAD_STEP_UP);
-    if ((wheel.kind === 'road') !== (kind === 'road') || wheel.onBank) {
+    if (
+      (wheel.kind === 'road') !== (kind === 'road') ||
+      wheel.onBank ||
+      wheel.onRamp
+    ) {
       straddling = true;
     }
   }
@@ -315,6 +357,7 @@ function restOnWheels(surface, x, z, y, yaw) {
   _surface.normalZ = normalZ;
   _surface.halfWidth = halfWidth;
   _surface.onBank = onBank;
+  _surface.onRamp = onRamp;
   // How far the lowest tyre is into its ground, at the chassis's tilt now
   // (in the air the tilt follows its path, not the ground)
   const tanPitch = Math.tan(tiltPitch);
@@ -374,6 +417,7 @@ function enter(fall) {
   hopTimer.buffer = 0;
   airborne = false;
   rampTime = 0;
+  onRampDeck = false;
   bounce = 0;
   bounceVel = 0;
   const pos = planeGroup.position;
@@ -697,6 +741,14 @@ function stepBuggy(dt) {
     ) {
       return 'barrier';
     }
+    // A jump ramp's side or tall end (its low front is driven onto)
+    if (
+      !onRampDeck &&
+      rampBlocks(x, z, pos.y) &&
+      !rampBlocks(oldX, oldZ, pos.y)
+    ) {
+      return 'barrier';
+    }
     const s = sampleSurface(x, z, pos.y);
     // Only a railing it can see holds it on the road: where the railings
     // stop (a deck low enough over the ground under its middle) it can drive
@@ -753,6 +805,11 @@ function stepBuggy(dt) {
       velZ -= nz * into * 1.3;
     }
   }
+  // Onto a ramp's deck from its low front (or dropping onto it from above);
+  // off it once past its edges
+  const rampHere = rampTop(pos.x, pos.z);
+  onRampDeck =
+    rampHere > -Infinity && (onRampDeck || pos.y >= rampHere - RAMP.STEP);
   let surface = sampleSurface(pos.x, pos.z, pos.y);
   if (surface.kind === 'road' && surface.rails) {
     // A raised bridge's railings hold it on the deck (ChillFlightLogic)
