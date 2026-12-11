@@ -498,6 +498,10 @@ scene.add(skyGroup);
 // Skysphere (Backdrop)
 const skySphereGeo = new THREE.SphereGeometry(25000, 32, 12);
 const skySphereMesh = new THREE.Mesh(skySphereGeo, skyMat);
+// Drawn after every solid object: the world covers 55-60% of the screen, so
+// drawing the costly sky shader first wasted those pixels. The vertex shader
+// pins it to the far plane so the depth test hides it behind the world.
+skySphereMesh.renderOrder = 1000;
 skyGroup.add(skySphereMesh);
 
 // --- CELESTIAL SHADERS ---
