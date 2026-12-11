@@ -174,6 +174,32 @@ import {
   isNewerFight,
   readFight,
 } from './fight-logic.js';
+import {
+  BALLOON,
+  NO_BALLOONS,
+  arenaCentre,
+  arenaRadius,
+  balloonAt,
+  balloonLayout,
+  balloonScores,
+  balloonStandings,
+  formatBalloonTime,
+  isNewerBalloons,
+  packPopped,
+  passesNear,
+  pickBalloon,
+  popRadius,
+  readBalloons,
+  settlePop,
+  waveOut,
+} from './balloon-logic.js';
+import {
+  hideBalloonMarker,
+  hideBalloons,
+  popBalloon,
+  showBalloons,
+  updateBalloons,
+} from './balloons.js';
 import {joinList, t} from './i18n.js';
 import {trackShare} from './analytics.js';
 
@@ -237,6 +263,7 @@ const gameTagBtn = document.getElementById('fly-game-tag');
 const gamePursuitBtn = document.getElementById('fly-game-pursuit');
 const gameRaceBtn = document.getElementById('fly-game-race');
 const gameFightBtn = document.getElementById('fly-game-fight');
+const gameBalloonsBtn = document.getElementById('fly-game-balloons');
 const raceCount = document.getElementById('race-count');
 const tagChip = document.getElementById('tag-chip');
 const tagGlow = document.getElementById('tag-glow');
@@ -342,6 +369,18 @@ let countShown = '';
 // Fight Flight combat session ({active, mode, plane, n, by}, fight-logic.js)
 let fight = NO_FIGHT;
 let fightCenter = null;
+// The balloon pop game ({n, by, plane, seed, x, z, r, go, popped, results},
+// balloon-logic.js) and, while a round is on, its balloons
+let balloonGame = NO_BALLOONS;
+let balloonList = null;
+let balloonGoAt = 0;
+let balloonOverSince = null;
+const balloonPrev = new THREE.Vector3();
+let balloonPrevSet = false;
+// Waves out so far (a toast for each new one)
+let balloonWaves = 1;
+// The round has just started: anyone far off to the arena's edge
+let balloonLineUpPending = false;
 let myFightKills = 0;
 
 function myName() {
@@ -404,6 +443,7 @@ function sendHello() {
   }
   if (race.n > 0) hello.race = raceMessage();
   if (fight.n > 0) hello.fight = fight;
+  if (balloonGame.n > 0) hello.balloons = balloonMessage();
   sentProfile = `${hello.name}|${hello.plane}|${hello.livery}`;
   send(hello);
 }
@@ -532,6 +572,7 @@ function onHello(peer, msg) {
   applyTag(readTag(msg.tag));
   if (msg.race) applyRace(readRace(msg.race));
   if (msg.fight) applyFight(readFight(msg.fight));
+  if (msg.balloons) applyBalloons(readBalloons(msg.balloons));
   if (isNew && !ownerOf(peer.id)) syncBots();
   renderPanel();
 }
@@ -627,6 +668,10 @@ function onMessage(event) {
     applyRace(readRace({...msg, by: msg.f}));
   } else if (msg.t === 'fight') {
     applyFight(readFight({...msg, by: msg.f}));
+  } else if (msg.t === 'balloons') {
+    applyBalloons(readBalloons({...msg, by: msg.f}));
+  } else if (msg.t === 'pop') {
+    readPop(msg);
   } else if (msg.t === 'hit' || msg.t === 'msl' || msg.t === 'flr') {
     hooks.onCombatMessage?.(msg);
   }
@@ -684,7 +729,9 @@ function gamePlane() {
       ? race.plane
       : fight.active
         ? fight.plane
-        : null;
+        : balloonList
+          ? balloonGame.plane
+          : null;
 }
 
 // The top-speed boost now: whoever's it in tag, police/runner in pursuit, a
@@ -783,6 +830,10 @@ function renderTagChip() {
   if (!tagChip) return;
   if (room && race.course) {
     renderRaceChip();
+    return;
+  }
+  if (room && balloonList) {
+    renderBalloonChip();
     return;
   }
   if (room && fight.active) {
@@ -886,6 +937,7 @@ function setTag(next) {
     if (fromDash && next.dash === 1) hideCourse(true);
     if (race.n > 0) clearRace();
     if (fight.active) clearFight();
+    if (balloonGame.n > 0) clearBalloons();
   }
   // Award +25 bust bounty to whoever landed the catch in pursuit (rolling back
   // if a simultaneous optimistic local bust lost a tie-breaker on the same `n`).
@@ -1438,6 +1490,7 @@ function setRace(next) {
     // Any game of tag or fight gives way
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
     if (fight.active) clearFight();
+    if (balloonGame.n > 0) clearBalloons();
     myRace = {gates: 0, finish: null};
     racePrevSet = false;
     slipUntil = 0;
@@ -1533,6 +1586,363 @@ function endRace() {
   send({t: 'race', n: next.n, end: true, results});
 }
 
+// --- BALLOONS ---
+// A balloon pop round (balloon-logic.js has the rules, balloons.js draws
+// them): everyone in the starter's vehicle, roaming an arena just ahead of
+// the starter for a minute and a half, popping what they can. A pop is
+// sent as a claim {t: 'pop', n, i, at, by} (by: the player or one of their
+// bots); every client settles claims the same way, so points agree.
+
+// From the round's start to Go: a moment to get there, then 3, 2, 1
+const BALLOON_SETTLE_MS = 1000;
+const _balloonAt = {x: 0, y: 0, z: 0};
+
+function balloonsOn() {
+  return !!room && !!balloonList;
+}
+
+function balloonOut(wave) {
+  return !!balloonList && waveOut(balloonList, balloonGame.popped, wave);
+}
+
+// The ground or water a balloon floats over
+function balloonGround(x, z) {
+  return Math.max(getElevation(x, z), WATER_LEVEL);
+}
+
+// The round as a message (for a hello, or starting it)
+function balloonMessage() {
+  const g = balloonGame;
+  if (!balloonList) {
+    return {n: g.n, by: g.by, end: true, results: g.results || {}};
+  }
+  return {
+    n: g.n,
+    by: g.by,
+    plane: g.plane,
+    seed: g.seed,
+    x: g.x,
+    z: g.z,
+    r: g.r,
+    go: Math.round(balloonGoAt - performance.now()),
+    pp: packPopped(g.popped),
+  };
+}
+
+// Everyone's points now: {id: points}, everyone playing listed
+function balloonPoints() {
+  const points = balloonList
+    ? balloonScores(balloonList, balloonGame.popped)
+    : {...(balloonGame.results || {})};
+  if (!room) return points;
+  if (balloonList) {
+    points[room.id] ??= 0;
+    for (const peer of peers.values()) if (peer.name) points[peer.id] ??= 0;
+  }
+  return points;
+}
+
+// No round, and no results either (another game starting, leaving)
+function clearBalloons() {
+  balloonGame = {...NO_BALLOONS, n: balloonGame.n};
+  balloonList = null;
+  balloonOverSince = null;
+  balloonLineUpPending = false;
+  hideBalloons();
+  for (const {bot} of myBots.values()) bot.balloon = null;
+}
+
+function setBalloons(next) {
+  const wasOn = !!balloonList;
+  balloonGame = next;
+  balloonOverSince = null;
+  for (const {bot} of myBots.values()) bot.balloon = null;
+  if (next.plane) {
+    balloonGoAt = performance.now() + next.go;
+    // Any other game gives way
+    if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
+    if (race.n > 0) clearRace();
+    if (fight.active) clearFight();
+    balloonList = balloonLayout(
+      {
+        seed: next.seed,
+        x: next.x,
+        z: next.z,
+        r: next.r,
+        kind: next.plane === 'buggy' ? 'road' : 'air',
+      },
+      balloonGround
+    );
+    balloonPrevSet = false;
+    balloonWaves = 1;
+    for (let w = 1; w < BALLOON.WAVES; w++) if (balloonOut(w)) balloonWaves++;
+    showBalloons(balloonList, balloonGame.popped, balloonOut);
+    // Lined up only at the start, not joining a round already going
+    balloonLineUpPending = next.go > 0;
+    if (!wasOn) {
+      toast(
+        next.by === room.id
+          ? t('Balloons! Pop as many as you can')
+          : t('{name} started balloons', {name: nameOf(next.by)})
+      );
+    }
+  } else {
+    balloonList = null;
+    balloonLineUpPending = false;
+    hideBalloons();
+    showCount('');
+    if (wasOn) {
+      const top = balloonStandings(next.results)[0];
+      if (top?.points > 0) {
+        toast(
+          t('Balloons over · {who} won with {points}', {
+            who: top.id === room.id ? t('you') : nameOf(top.id),
+            points: pointsText(top.points),
+          })
+        );
+      } else {
+        toast(t('Balloons over'));
+      }
+    }
+  }
+  refreshTag();
+}
+
+// A round as someone else sent it: kept if it's newer than ours; the same
+// round (a hello) brings any pops we missed
+function applyBalloons(next) {
+  if (!next || !room) return;
+  if (next.n === balloonGame.n && next.plane && balloonList) {
+    for (const [i, {by, at}] of Object.entries(next.popped)) {
+      settlePop(balloonGame.popped, Number(i), by, at);
+    }
+    return;
+  }
+  if (!isNewerBalloons(next, balloonGame)) return;
+  setBalloons(next);
+}
+
+// Starts a round from here: everyone in the vehicle you're in, in an arena
+// just ahead of you
+function startBalloons() {
+  if (!room) return;
+  const plane = tagPlane(activePlaneType);
+  const topKts = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const lead = leaderNow();
+  const r = arenaRadius(topKts);
+  const c = arenaCentre(lead, r);
+  if (tag.it) sendTag(null);
+  if (race.course) endRace();
+  if (fight.active) stopFight();
+  setBalloons({
+    ...NO_BALLOONS,
+    n: balloonGame.n + 1,
+    by: room.id,
+    plane,
+    seed: Math.floor(Math.random() * 2 ** 31),
+    x: c.x,
+    z: c.z,
+    r,
+    go: BALLOON_SETTLE_MS + BALLOON.COUNT_MS,
+    popped: {},
+  });
+  send({t: 'balloons', ...balloonMessage()});
+}
+
+// Over: everyone's points as this player has them
+function endBalloons() {
+  if (!balloonsOn()) return;
+  const results = balloonPoints();
+  const next = readBalloons({
+    n: balloonGame.n + 1,
+    by: room.id,
+    end: true,
+    results,
+  });
+  setBalloons(next);
+  send({t: 'balloons', n: next.n, end: true, results});
+}
+
+// Someone's pop: theirs or one of their bots', in this round
+function readPop(msg) {
+  if (!balloonsOn() || msg.n !== balloonGame.n) return;
+  const by = typeof msg.by === 'string' ? msg.by : msg.f;
+  if (by !== msg.f && ownerOf(by) !== msg.f) return;
+  const b = balloonList[msg.i];
+  if (!b) return;
+  const had = balloonGame.popped[msg.i];
+  if (settlePop(balloonGame.popped, msg.i, by, msg.at) && !had) {
+    balloonAt(b, performance.now() - balloonGoAt, _balloonAt);
+    popBalloon(b, _balloonAt, false);
+  }
+  renderTagChip();
+}
+
+// Going from a to b popped any balloon (by: this player or a bot of theirs)
+function popAlong(by, a, b, sinceGo) {
+  const radius = popRadius(balloonGame.plane);
+  for (const bl of balloonList) {
+    if (balloonGame.popped[bl.i] || !balloonOut(bl.wave)) continue;
+    balloonAt(bl, sinceGo, _balloonAt);
+    if (!passesNear(a, b, _balloonAt, radius)) continue;
+    const at = Math.round(sinceGo);
+    if (!settlePop(balloonGame.popped, bl.i, by, at)) continue;
+    send({t: 'pop', n: balloonGame.n, i: bl.i, at, by});
+    popBalloon(bl, _balloonAt, by === room.id);
+  }
+}
+
+// Where someone at (x, z) starts a round: where they are, inside the arena
+// or near it; from further off, on its edge on their side, facing in
+function balloonStartSpot(x, z, slot) {
+  const g = balloonGame;
+  if (Math.hypot(x - g.x, z - g.z) <= g.r * 1.15) return null;
+  const a = Math.atan2(x - g.x, z - g.z) + ((slot % 5) - 2) * 0.05;
+  const sx = g.x + Math.sin(a) * g.r;
+  const sz = g.z + Math.cos(a) * g.r;
+  const y =
+    g.plane === 'buggy'
+      ? surfaceAt(sx, sz, Infinity)
+      : balloonGround(sx, sz) + 160;
+  return {x: sx, y, z: sz, heading: Math.atan2(sx - g.x, sz - g.z)};
+}
+
+// The round starting: this player and their bots, if far off, to the edge
+function balloonLineUp() {
+  balloonLineUpPending = false;
+  if (!balloonsOn()) return;
+  const buggy = balloonGame.plane === 'buggy';
+  const me = balloonStartSpot(planeGroup.position.x, planeGroup.position.z, 0);
+  if (me && hooks.movePlane) {
+    hooks.movePlane(
+      me.x,
+      me.y,
+      me.z,
+      me.heading,
+      buggy ? 0 : getMaxFlightSpeedMult()
+    );
+    if (buggy) hooks.parkBuggy?.();
+    balloonPrevSet = false;
+  }
+  const top = PLANE_HANDLING[balloonGame.plane]?.topKts ?? 280;
+  for (const {bot} of myBots.values()) {
+    const spot = balloonStartSpot(bot.x, bot.z, bot.slot + 1);
+    if (!spot) continue;
+    Object.assign(bot, spot, {
+      plane: balloonGame.plane,
+      speed: buggy ? 0 : top * 0.8,
+      vs: 0,
+      aim: null,
+      pitch: 0,
+      bank: 0,
+      stuckFor: 0,
+      escapeFor: 0,
+      needsRescue: false,
+      balloon: null,
+      lineUp: null,
+    });
+  }
+}
+
+// A frame of the round: the countdown, this player's pops, a new wave,
+// the balloons, and once it's over, ending it
+function stepBalloons(rawNow) {
+  if (!balloonsOn()) return;
+  const sinceGo = rawNow - balloonGoAt;
+  const pos = planeGroup.position;
+  if (sinceGo < -BALLOON.COUNT_MS) showCount(t('Get ready'));
+  else if (sinceGo < 0) showCount(String(Math.ceil(-sinceGo / 1000)));
+  else if (sinceGo < 900) showCount(GO);
+  else showCount('');
+  const left = BALLOON.ROUND_MS - sinceGo;
+  if (
+    sinceGo >= 0 &&
+    left > 0 &&
+    balloonPrevSet &&
+    !state.isPaused &&
+    !state.isCrashed &&
+    !state.isFreeCamera
+  ) {
+    popAlong(room.id, balloonPrev, pos, sinceGo);
+  }
+  balloonPrev.copy(pos);
+  balloonPrevSet = true;
+  let waves = 1;
+  for (let w = 1; w < BALLOON.WAVES; w++) if (balloonOut(w)) waves = w + 1;
+  if (waves > balloonWaves) {
+    balloonWaves = waves;
+    if (left > 0) toast(t('More balloons!'));
+  }
+  updateBalloons(pos, sinceGo);
+  if (state.isVRPresenting || state.isPaused) hideBalloonMarker();
+  // Over (time up, or none left): whoever started it ends it, or anyone
+  // should they not
+  const allGone = balloonList.every((b) => balloonGame.popped[b.i]);
+  if (left <= 0 || allGone) {
+    balloonOverSince ??= rawNow;
+    const delay =
+      balloonGame.by === room.id || !peers.has(balloonGame.by)
+        ? TAG_END_MS
+        : TAG_END_LATE_MS;
+    if (rawNow - balloonOverSince > delay) endBalloons();
+  }
+  renderTagChip();
+}
+
+// The chip in a round: your points and the time to go
+function renderBalloonChip() {
+  const sinceGo = performance.now() - balloonGoAt;
+  const mine = balloonPoints()[room.id] || 0;
+  const left = BALLOON.ROUND_MS - sinceGo;
+  const text =
+    sinceGo < 0
+      ? t('Pop balloons · gold ones are worth {n}', {n: BALLOON.GOLD_POINTS})
+      : left > 0
+        ? `🎈 ${pointsText(mine)} · ${formatBalloonTime(left)}`
+        : t("Time's up · {points}", {points: pointsText(mine)});
+  tagChip.hidden = false;
+  tagChip.classList.remove('mine');
+  if (text === chipText) return;
+  chipText = text;
+  tagChip.textContent = text;
+}
+
+// A bot's balloon to head for: kept until it's popped, or a few seconds
+// have gone and a better one may have come up; other bots' picks avoided
+function botBalloon(bot, peer, rawNow) {
+  const cur = bot.balloon != null ? balloonList[bot.balloon] : null;
+  if (cur && !balloonGame.popped[cur.i] && rawNow < (bot.balloonUntil || 0)) {
+    return cur;
+  }
+  const taken = new Set();
+  for (const {bot: other} of myBots.values()) {
+    if (other !== bot && other.balloon != null) taken.add(other.balloon);
+  }
+  const b = pickBalloon(
+    bot,
+    balloonList,
+    balloonGame.popped,
+    balloonOut,
+    bot.slot,
+    taken
+  );
+  bot.balloon = b ? b.i : null;
+  // A little hesitation, different for each bot
+  bot.balloonUntil = rawNow + 3000 + ((bot.slot * 700) % 2000);
+  // Through it the way the bot's coming from (stepRacer's gate), one
+  // object for as long as it's the target
+  if (b && b !== cur) {
+    bot.balloonGate = {
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      heading: Math.atan2(bot.x - b.x, bot.z - b.z),
+    };
+    bot.lineUp = null;
+  }
+  return b;
+}
+
 // --- FIGHT FLIGHT ---
 
 function clearFight() {
@@ -1557,6 +1967,7 @@ function setFight(next) {
   if (fight.active) {
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
     if (race.n > 0) clearRace();
+    if (balloonGame.n > 0) clearBalloons();
     if (!wasActive) {
       myFightKills = 0;
       const lead = leaderNow();
@@ -1618,6 +2029,7 @@ function startFight(mode = 'sandbox') {
   const plane = fightPlane(activePlaneType);
   if (tag.it) sendTag(null);
   if (race.course) endRace();
+  if (balloonList) endBalloons();
   const next = {
     active: true,
     mode,
@@ -2183,7 +2595,9 @@ function stepMyBots(delta, rawNow) {
     fightCenter.z += (leader.z - fightCenter.z) * pull;
   }
   const spots =
-    tag.it || race.course || fight.active ? playerSpots(rawNow) : [];
+    tag.it || race.course || fight.active || balloonList
+      ? playerSpots(rawNow)
+      : [];
   const sinceGo = rawNow - raceGoAt;
   const itSpot = spots.find((p) => p.id === tag.it) || null;
   let centre = null;
@@ -2250,7 +2664,11 @@ function stepMyBots(delta, rawNow) {
     if (racing && bot.needsRescue) {
       backOnCourse(bot, peer);
     } else if (
-      (!tag.it && !racing && !fight.active && away > REJOIN_DISTANCE) ||
+      (!tag.it &&
+        !racing &&
+        !fight.active &&
+        !balloonList &&
+        away > REJOIN_DISTANCE) ||
       bot.needsRescue
     ) {
       rejoinBot(bot, leader, driving);
@@ -2302,6 +2720,21 @@ function stepMyBots(delta, rawNow) {
         }
         if (rawNow < (bot.slipUntil || 0)) topSpeed *= SLIP.BOOST;
       }
+    }
+    // In a balloon round: a race to one balloon at a time
+    const ballooning = !!balloonList && !racing;
+    const balloonSince = rawNow - balloonGoAt;
+    if (ballooning) {
+      const left = BALLOON.ROUND_MS - balloonSince;
+      const target =
+        balloonSince >= 0 && left > 0 ? botBalloon(bot, peer, rawNow) : null;
+      raceCtx = {
+        hold: false,
+        holdSpeed: 0,
+        gate: target ? bot.balloonGate : null,
+        road: null,
+        speed: botRaceSpeed(bot.slot),
+      };
     }
     let tagCtx = null;
     if (tag.it) {
@@ -2368,7 +2801,7 @@ function stepMyBots(delta, rawNow) {
         center: fightCenter || leader,
       };
     }
-    const prev = racing ? {x: bot.x, y: bot.y, z: bot.z} : null;
+    const prev = racing || ballooning ? {x: bot.x, y: bot.y, z: bot.z} : null;
     stepBot(bot, Math.min(delta, 0.1), {
       elevationAt: getElevation,
       waterLevel: WATER_LEVEL,
@@ -2382,6 +2815,12 @@ function stepMyBots(delta, rawNow) {
       surfaceAt,
       others: others.filter((o) => o.id !== peer.id),
     });
+    if (ballooning) {
+      if (balloonSince >= 0 && balloonSince < BALLOON.ROUND_MS) {
+        popAlong(peer.id, prev, bot, balloonSince);
+      }
+      continue;
+    }
     // To the crate first: on the run
     if (dash && sinceGo >= 0 && !tag.it) {
       if (grabsCrate(race.course.gates[0], race.course.kind, prev, bot)) {
@@ -2722,6 +3161,8 @@ function enterRoom(ws, welcome, code) {
   clearRace();
   fight = NO_FIGHT;
   clearFight();
+  balloonGame = NO_BALLOONS;
+  clearBalloons();
   refreshTag();
   ws.onmessage = onMessage;
   ws.onclose = onDropped;
@@ -2801,6 +3242,8 @@ function flyWithBots() {
   clearRace();
   fight = NO_FIGHT;
   clearFight();
+  balloonGame = NO_BALLOONS;
+  clearBalloons();
   refreshTag();
   setSmokeTint(state.planeColor);
   if (!sendTimer) sendTimer = setInterval(sendState, SEND_INTERVAL_MS);
@@ -2824,6 +3267,8 @@ function clearRoom() {
   clearRace();
   fight = NO_FIGHT;
   clearFight();
+  balloonGame = NO_BALLOONS;
+  clearBalloons();
   refreshTag();
   waggleAt = -Infinity;
   state.waggleRoll = 0;
@@ -3337,7 +3782,9 @@ export function raceNow() {
  * it would skip the game (minimap.js); the game's own gathering still warps.
  */
 export function inGameMode() {
-  return !!room && (!!tag.it || !!race.course || !!fight.active);
+  return (
+    !!room && (!!tag.it || !!race.course || !!fight.active || !!balloonList)
+  );
 }
 hooks.inGameMode = inGameMode;
 
@@ -3644,6 +4091,8 @@ export function updateMultiplayer(delta) {
   if (lineUpPending && !state.isIntroTransitionActive) lineUp();
   if (roadLineUpPending && !state.isIntroTransitionActive) pursuitLineUp();
   stepRace(rawNow);
+  if (balloonLineUpPending && !state.isIntroTransitionActive) balloonLineUp();
+  stepBalloons(rawNow);
   if (gatherBotsPending && !state.isIntroTransitionActive) {
     gatherBotsPending = !gatherBots();
   }
@@ -3734,7 +4183,7 @@ function renderPanel() {
   shareBtn.textContent = room.local ? t('Invite friends') : t('Share link');
   shareBtn.disabled = busy;
   if (botsRow) botsRow.hidden = !!room.local;
-  const gameOn = !!tag.it || !!race.course || !!fight.active;
+  const gameOn = !!tag.it || !!race.course || !!fight.active || !!balloonList;
   // The games always sit under the list (greyed out until there's someone
   // to play with, so the tab isn't half empty while you wait for friends);
   // in one, a single Stop button takes the tiles' place
@@ -3743,7 +4192,13 @@ function renderPanel() {
   if (gamesPicker) gamesPicker.hidden = gameOn;
   // Nobody to play with alone, or while the connection is down
   const offline = !socket && !room.local;
-  for (const btn of [gameTagBtn, gamePursuitBtn, gameRaceBtn, gameFightBtn]) {
+  for (const btn of [
+    gameTagBtn,
+    gamePursuitBtn,
+    gameRaceBtn,
+    gameFightBtn,
+    gameBalloonsBtn,
+  ]) {
     if (btn) btn.disabled = offline || !canPlay;
   }
   if (tagBtn) {
@@ -3755,14 +4210,22 @@ function renderPanel() {
           ? t('Stop tag')
           : fight.active
             ? t('Stop fight')
-            : t('Stop race');
+            : balloonList
+              ? t('Stop balloons')
+              : t('Stop race');
   }
   if (localBotsRow) localBotsRow.hidden = !room.local;
   // In a game, live points or race places; after one, how it ended
   const raceRows = raceListing();
+  const balloonRows = !!balloonList || !!balloonGame.results;
   const showPoints =
-    !raceRows && (!!tag.it || Object.keys(tag.points).length > 0);
-  const live = tag.it ? currentPoints() : tag.points;
+    !raceRows &&
+    (balloonRows || !!tag.it || Object.keys(tag.points).length > 0);
+  const live = balloonRows
+    ? balloonPoints()
+    : tag.it
+      ? currentPoints()
+      : tag.points;
   const row = ({name, note, livery, peer, points}) => {
     const el = document.createElement('div');
     el.className = 'fly-player';
@@ -4035,6 +4498,7 @@ if (RELAY && tabBtn && panel) {
     if (tag.it) sendTag(null);
     else if (race.course) endRace();
     else if (fight.active) stopFight();
+    else if (balloonList) endBalloons();
     renderPanel();
   });
   gameTagBtn?.addEventListener('click', () => {
@@ -4057,6 +4521,11 @@ if (RELAY && tabBtn && panel) {
   gameFightBtn?.addEventListener('click', () => {
     if (!room) return;
     startFight();
+    closePanel();
+  });
+  gameBalloonsBtn?.addEventListener('click', () => {
+    if (!room) return;
+    startBalloons();
     closePanel();
   });
   inputManager.onWave = wave;
@@ -4109,6 +4578,9 @@ if (RELAY && tabBtn && panel) {
   } else if (ChillFlightLogic.START_FIGHT) {
     flyWithBots();
     startFight();
+  } else if (ChillFlightLogic.START_BALLOONS) {
+    flyWithBots();
+    startBalloons();
   }
 
   listenForAppLinks();

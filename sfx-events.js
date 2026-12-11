@@ -33,6 +33,7 @@ export const SFX_EVENTS = [
   {key: 'thunder', label: 'Thunder'},
   {key: 'smash', label: 'Knocking trees and houses over'},
   {key: 'race', label: 'Race countdown'},
+  {key: 'balloon', label: 'Balloon pops'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
   {key: 'portal', label: 'Portal wormhole'},
@@ -377,6 +378,44 @@ export function playRaceBeep(go = false, force = false) {
     attack: 0.006,
     decay: 0.2,
   });
+}
+
+// A balloon popping (balloons.js): a bright snap of noise, then a chime
+// that climbs a step of the major scale with each pop in a quick run
+// (chain 0, 1, 2...); a gold balloon adds a sparkle on top
+const POP_STEPS = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+export function playBalloonPop(chain = 0, gold = false, force = false) {
+  if ((!force && !isSfxEventEnabled('balloon')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  noiseBurst(t, {
+    type: 'highpass',
+    freq: 2400,
+    freqEnd: 900,
+    q: 0.8,
+    gain: 0.3,
+    attack: 0.002,
+    decay: 0.06,
+  });
+  const step = POP_STEPS[Math.min(chain, POP_STEPS.length - 1)];
+  const freq = 587.33 * 2 ** (step / 12);
+  tone(t + 0.03, {
+    type: 'triangle',
+    freq,
+    gain: 0.14,
+    attack: 0.005,
+    decay: 0.35,
+  });
+  tone(t + 0.03, {freq: freq * 2, gain: 0.03, attack: 0.005, decay: 0.25});
+  if (gold) {
+    for (const [i, mult] of [1.5, 2, 3].entries()) {
+      tone(t + 0.09 + i * 0.07, {
+        freq: freq * mult,
+        gain: 0.06,
+        attack: 0.005,
+        decay: 0.5,
+      });
+    }
+  }
 }
 
 // Short two-tone police interceptor "whoop-whoop" yelp (#186) on pursuit start,

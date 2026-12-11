@@ -3175,6 +3175,10 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   gap: 6px;
   width: 100%;
 }
+/* An odd tile out at the end takes the whole row */
+.fly-game:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 
 .fly-room-head-btns {
   display: flex;

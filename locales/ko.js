@@ -1254,4 +1254,17 @@ export default {
   Airports: '공항',
   Towns: '마을',
   Sights: '명소',
+  'Gold balloon': '황금 풍선',
+  Balloon: '풍선',
+  'Balloons! Pop as many as you can': '풍선이다! 최대한 많이 터뜨리세요',
+  '{name} started balloons': '{name} 님이 풍선 터뜨리기를 시작했어요',
+  'Balloons over · {who} won with {points}':
+    '풍선 끝 · {who} 님이 {points}로 우승',
+  'Balloons over': '풍선 끝',
+  'More balloons!': '풍선이 더 나왔어요!',
+  'Pop balloons · gold ones are worth {n}':
+    '풍선을 터뜨리세요 · 황금 풍선은 {n}점',
+  'Stop balloons': '풍선 그만하기',
+  Balloons: '풍선',
+  'Pop the most, gold ones count triple': '가장 많이 터뜨리기, 황금 풍선은 3배',
 };

@@ -1290,4 +1290,18 @@ export default {
   Airports: 'Havaalanları',
   Towns: 'Kasabalar',
   Sights: 'Yerler',
+  'Gold balloon': 'Altın balon',
+  Balloon: 'Balon',
+  'Balloons! Pop as many as you can': 'Balonlar! Olabildiğince çok patlat',
+  '{name} started balloons': '{name} balonları başlattı',
+  'Balloons over · {who} won with {points}':
+    'Balonlar bitti · {who} {points} ile kazandı',
+  'Balloons over': 'Balonlar bitti',
+  'More balloons!': 'Daha çok balon!',
+  'Pop balloons · gold ones are worth {n}':
+    'Balon patlat · altın olanlar {n} değerinde',
+  'Stop balloons': 'Balonları bitir',
+  Balloons: 'Balonlar',
+  'Pop the most, gold ones count triple':
+    'En çok patlatan kazanır, altınlar üç kat',
 };

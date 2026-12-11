@@ -1269,4 +1269,16 @@ export default {
   Airports: '空港',
   Towns: '町',
   Sights: '名所',
+  'Gold balloon': '金の風船',
+  Balloon: '風船',
+  'Balloons! Pop as many as you can': '風船だ！できるだけたくさん割ろう',
+  '{name} started balloons': '{name}が風船割りを始めました',
+  'Balloons over · {who} won with {points}':
+    '風船割り終了 · {who}が{points}で優勝',
+  'Balloons over': '風船割り終了',
+  'More balloons!': '風船が追加されたよ！',
+  'Pop balloons · gold ones are worth {n}': '風船を割ろう · 金の風船は{n}点',
+  'Stop balloons': '風船割りを終了',
+  Balloons: '風船割り',
+  'Pop the most, gold ones count triple': 'たくさん割ろう、金の風船は3倍',
 };

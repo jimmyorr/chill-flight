@@ -1289,4 +1289,18 @@ export default {
   Airports: 'Aeroportos',
   Towns: 'Cidades',
   Sights: 'Pontos',
+  'Gold balloon': 'Balão dourado',
+  Balloon: 'Balão',
+  'Balloons! Pop as many as you can': 'Balões! Estoure o máximo que puder',
+  '{name} started balloons': '{name} começou os balões',
+  'Balloons over · {who} won with {points}':
+    'Fim dos balões · {who} venceu com {points}',
+  'Balloons over': 'Fim dos balões',
+  'More balloons!': 'Mais balões!',
+  'Pop balloons · gold ones are worth {n}':
+    'Estoure balões · os dourados valem {n}',
+  'Stop balloons': 'Parar balões',
+  Balloons: 'Balões',
+  'Pop the most, gold ones count triple':
+    'Estoure mais, os dourados valem o triplo',
 };

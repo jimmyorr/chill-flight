@@ -1290,4 +1290,18 @@ export default {
   Airports: 'Aeroporti',
   Towns: 'Paesi',
   Sights: 'Luoghi',
+  'Gold balloon': "Palloncino d'oro",
+  Balloon: 'Palloncino',
+  'Balloons! Pop as many as you can': 'Palloncini! Scoppiane più che puoi',
+  '{name} started balloons': '{name} ha avviato i palloncini',
+  'Balloons over · {who} won with {points}':
+    'Palloncini finiti · vince {who} con {points}',
+  'Balloons over': 'Palloncini finiti',
+  'More balloons!': 'Altri palloncini!',
+  'Pop balloons · gold ones are worth {n}':
+    "Scoppia i palloncini · quelli d'oro valgono {n}",
+  'Stop balloons': 'Termina palloncini',
+  Balloons: 'Palloncini',
+  'Pop the most, gold ones count triple':
+    "Scoppiane di più, quelli d'oro valgono il triplo",
 };

@@ -1286,4 +1286,17 @@ export default {
   Airports: 'Аеропорти',
   Towns: 'Містечка',
   Sights: 'Пам’ятки',
+  'Gold balloon': 'Золота кулька',
+  Balloon: 'Кулька',
+  'Balloons! Pop as many as you can': 'Кульки! Лопни якомога більше',
+  '{name} started balloons': '{name} почав кульки',
+  'Balloons over · {who} won with {points}':
+    'Кульки завершено · {who} перемагає з {points}',
+  'Balloons over': 'Кульки завершено',
+  'More balloons!': 'Ще кульки!',
+  'Pop balloons · gold ones are worth {n}': 'Лопай кульки · золоті варті {n}',
+  'Stop balloons': 'Зупинити кульки',
+  Balloons: 'Кульки',
+  'Pop the most, gold ones count triple':
+    'Лопни найбільше, золоті рахуються втричі',
 };

@@ -1298,4 +1298,18 @@ export default {
   Airports: 'Bandara',
   Towns: 'Kota',
   Sights: 'Wisata',
+  'Gold balloon': 'Balon emas',
+  Balloon: 'Balon',
+  'Balloons! Pop as many as you can': 'Balon! Letuskan sebanyak mungkin',
+  '{name} started balloons': '{name} memulai balon',
+  'Balloons over · {who} won with {points}':
+    'Balon selesai · {who} menang dengan {points}',
+  'Balloons over': 'Balon selesai',
+  'More balloons!': 'Balon lagi!',
+  'Pop balloons · gold ones are worth {n}':
+    'Letuskan balon · yang emas bernilai {n}',
+  'Stop balloons': 'Hentikan balon',
+  Balloons: 'Balon',
+  'Pop the most, gold ones count triple':
+    'Letuskan terbanyak, balon emas bernilai tiga kali',
 };

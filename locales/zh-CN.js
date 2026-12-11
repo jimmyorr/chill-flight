@@ -1228,4 +1228,16 @@ export default {
   Airports: '机场',
   Towns: '城镇',
   Sights: '景点',
+  'Gold balloon': '金气球',
+  Balloon: '气球',
+  'Balloons! Pop as many as you can': '气球来了！尽量多戳破',
+  '{name} started balloons': '{name} 开始了气球游戏',
+  'Balloons over · {who} won with {points}':
+    '气球结束 · {who} 以 {points} 获胜',
+  'Balloons over': '气球结束',
+  'More balloons!': '更多气球！',
+  'Pop balloons · gold ones are worth {n}': '戳破气球 · 金气球值 {n} 分',
+  'Stop balloons': '结束气球',
+  Balloons: '气球',
+  'Pop the most, gold ones count triple': '戳破最多者胜，金气球算三倍',
 };
