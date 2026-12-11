@@ -29,7 +29,7 @@ import {smashHaptic} from './haptics.js';
 import {propPuffs, scrapeSparks} from './particles.js';
 import {hooks} from './hooks.js';
 import {archTop} from './arches-logic.js';
-import {breakwaterTop} from './terrain-chunks.js';
+import {breakwaterTop, rampTop} from './terrain-chunks.js';
 import {arches} from './arches.js';
 import {endTrip} from './mushroom-trip.js';
 import {
@@ -479,7 +479,8 @@ function groundOrArch(x, z) {
   return Math.max(
     getElevation(x, z),
     archTop(arches, x, z),
-    breakwaterTop(x, z)
+    breakwaterTop(x, z),
+    rampTop(x, z)
   );
 }
 

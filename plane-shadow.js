@@ -14,7 +14,7 @@ import {scene} from './scene.js';
 import {renderer, dirLight, hemiLight} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {getElevation, waterUniforms} from './terrain-geometry.js';
-import {breakwaterTop, sampleRoad} from './terrain-chunks.js';
+import {breakwaterTop, rampTop, sampleRoad} from './terrain-chunks.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
 
@@ -282,7 +282,7 @@ function surfaceFromTerrain(x, z, terrain, vehicleY, checkAll = false) {
   let y = Math.max(terrain, waterSurfaceAt(x, z, terrain));
   const ceiling = vehicleY + 2.0;
   if (checkAll || nearBreakwater) {
-    const rocks = breakwaterTop(x, z);
+    const rocks = Math.max(breakwaterTop(x, z), rampTop(x, z));
     if (rocks > y && rocks <= ceiling) y = rocks;
   }
   if (checkAll) {
@@ -386,7 +386,10 @@ function updateDecalMesh(cx, cz, side, vehicleY) {
     const pz = cz - half + (side * j) / 2;
     for (let i = 0; i < 3; i++) {
       const px = cx - half + (side * i) / 2;
-      if (breakwaterTop(px, pz) > WATER_LEVEL - 1) {
+      if (
+        breakwaterTop(px, pz) > WATER_LEVEL - 1 ||
+        rampTop(px, pz) > -Infinity
+      ) {
         nearBreakwater = true;
         break;
       }

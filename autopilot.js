@@ -20,7 +20,7 @@ import {BASE_FLIGHT_SPEED, WATER_LEVEL} from './constants.js';
 import {LANDMARKS} from './landmarks.js';
 import {getElevation} from './terrain-geometry.js';
 import {archTop} from './arches-logic.js';
-import {breakwaterTop} from './terrain-chunks.js';
+import {breakwaterTop, rampTop} from './terrain-chunks.js';
 import {arches} from './arches.js';
 import {planeGroup, planeHandling} from './airplane.js';
 import {buggySurface} from './buggy.js';
@@ -40,7 +40,8 @@ function groundAt(x, z) {
     WATER_LEVEL,
     getElevation(x, z),
     archTop(arches, x, z),
-    breakwaterTop(x, z)
+    breakwaterTop(x, z),
+    rampTop(x, z)
   );
 }
 

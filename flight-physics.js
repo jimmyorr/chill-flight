@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {getElevation, sampleGround, waterUniforms} from './terrain-geometry.js';
-import {breakwaterTop, sampleRoad} from './terrain-chunks.js';
+import {breakwaterTop, rampTop, sampleRoad} from './terrain-chunks.js';
 import {ARCH, archCeiling, archGround} from './arches-logic.js';
 import {arches} from './arches.js';
 import {planeGroup, planeHandling} from './airplane.js';
@@ -182,8 +182,12 @@ export function updateFlightPhysics(delta, nowTime) {
     terrainHeight = _arch.height;
     isWater = false;
   }
-  // A rock breakwater is ground to keep clear of (and roll along)
-  const rocks = breakwaterTop(planeGroup.position.x, planeGroup.position.z);
+  // A rock breakwater or a jump ramp is ground to keep clear of (and roll
+  // along)
+  const rocks = Math.max(
+    breakwaterTop(planeGroup.position.x, planeGroup.position.z),
+    rampTop(planeGroup.position.x, planeGroup.position.z)
+  );
   if (rocks > (isWater ? WATER_LEVEL : terrainHeight)) {
     terrainHeight = rocks;
     isWater = false;
