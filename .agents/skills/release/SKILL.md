@@ -1,18 +1,22 @@
 ---
 name: release
 description: >-
-  Prepares, verifies, tags, and deploys a new Chill Flight release across web
-  (Cloudflare Pages and itch.io), iOS (TestFlight / App Store Connect), and
-  Android (Google Play), or generates concise version entries in
-  RELEASE_NOTES.md. Use this skill whenever the user asks to cut, prepare,
+  Cuts a Chill Flight release (normally the Release GitHub Actions workflow,
+  with a local macOS fallback) across web (Cloudflare Pages and itch.io), iOS
+  (TestFlight / App Store Connect), and Android (Google Play), or writes
+  concise version entries in RELEASE_NOTES.md. Use this skill whenever the user asks to cut, prepare,
   create, or publish a release, bump the version, or write release notes.
 ---
 
 # Cutting a release and writing release notes
 
-## Platform requirement (macOS only)
+## Default: the Release workflow
 
-Never run `npm run release` or `npm run release:tag` in a Linux/cloud container (`process.platform !== 'darwin'`). Cloud containers lack Xcode, the Android SDK, and deployment credentials (Cloudflare, itch.io, Google Play, App Store Connect), so bumping the version there pollutes `main` without deploying builds. If running on Linux, stop immediately and ask the user to run the release from macOS.
+Releases normally run from GitHub Actions: the user runs **Release** on `main` from the Actions tab (`.github/workflows/release.yml`, documented in the README's "Release from GitHub Actions" section). It runs `npm test`, bumps the version, builds `docs/`, writes missing release notes with Gemini, commits "Release vX.Y.Z", tags, pushes, deploys web, uploads to TestFlight and the Play internal track, and submits to the stores. When asked to cut a release, point the user to the workflow; to choose the notes yourself, write the `RELEASE_NOTES.md` entry for the next version (rules below) and ask to commit it before they run the workflow.
+
+## Fallback: local macOS release
+
+Use the steps below only when the user asks for a local release. Never run `npm run release` or `npm run release:tag` in a Linux/cloud container (`process.platform !== 'darwin'`): they lack Xcode, the Android SDK, and deployment credentials. If running on Linux, stop and point the user to the workflow or a local macOS session.
 
 ## End-to-end release workflow
 

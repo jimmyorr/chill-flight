@@ -914,13 +914,36 @@ Every push to `main` runs the `Deploy preview` GitHub Actions workflow (`.github
 
 Preview builds are labeled with the next patch version, a `-preview` suffix, the commit hash, and how long ago the commit was made (e.g., `v1.3.4-preview (363ccdc · 2h ago)`, switching to a short date after a week), and their Sentry errors are reported under the `preview` environment. The workflow can also be run by hand from the Actions tab.
 
+### Release from GitHub Actions
+
+The Release workflow (`.github/workflows/release.yml`) ships the web game, Android and iOS in one run:
+
+1. Release notes: if `RELEASE_NOTES.md` has no entry for the new version, Gemini writes one from the commits since the last release (`scripts/generate-release-notes.js`; needs the `GEMINI_API_KEY` secret, and the optional `GEMINI_MODEL` repo variable picks the model). To write them yourself, commit the `## [x.y.z](https://vx-y-z.chill-flight.pages.dev)` entry before running. The notes show in the run summary and are reused for the GitHub Release, Google Play's "What's new" and TestFlight (`scripts/release-notes.js` prints an entry).
+2. In the Actions tab, run **Release** on `main` and pick the bump (patch, minor or major), the platforms (web, Android, iOS), and whether to submit to the stores.
+3. The workflow runs `npm test`, bumps the version, builds `docs/`, commits "Release vx.y.z", tags `vx.y.z` and pushes to `main`.
+4. From the tag, the web job deploys `docs/` to Cloudflare Pages (production, so [chillflight.app](https://chillflight.app), plus the `vx-y-z.chill-flight.pages.dev` link) and to itch.io when the `BUTLER_API_KEY` secret is set. Android and iOS build and upload to the Play internal track and TestFlight. A GitHub Release is created with the notes and the AAB.
+5. With submit on, it then promotes Android from internal testing to closed testing and submits iOS for App Store review, with no approval step. Once the app has Play production access, set the `PLAY_SUBMIT_TRACK` repo variable to `production` to release there instead. Turn submit off to stop at the testing tracks. iOS releases automatically once Apple approves.
+
+Re-running failed jobs replays the workflow file from the original run's commit, so after changing the workflow start a fresh run (which bumps the version). Runs share a concurrency group, so a waiting run blocks new ones.
+
+Store uploads use fastlane (`fastlane/Fastfile`, `Gemfile`). One-time setup: run `bash scripts/setup-release-secrets.sh` on your Mac with the GitHub CLI signed in. It sets these repo secrets:
+
+- `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`: an App Store Connect team API key with the Admin role
+- `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`: the Apple Distribution certificate, exported from Keychain as a .p12
+- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`: Chill Flight's Play upload keystore (its SHA-1 must match Play Console > App integrity > Upload key certificate)
+- `PLAY_SERVICE_ACCOUNT_JSON`: a Google Cloud service account key with release permissions for Chill Flight in Play Console
+- `GEMINI_API_KEY` (optional if you always commit notes): a Gemini API key from Google AI Studio
+- `BUTLER_API_KEY` (optional): an itch.io API key; without it the itch.io upload is skipped
+
+The web deploy uses the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets that the preview workflow already uses.
+
 ### Version management
 
 The application's version number is managed using a single-source-of-truth system centered around `package.json`.
 
-To release a new production version:
+To release a new production version, run the Release workflow from GitHub Actions (see [Release from GitHub Actions](#release-from-github-actions) below). The local commands below still work from a Mac as a fallback:
 
-- **Release builds (`npm run release`)**: Running this command automatically bumps the patch version of the application (e.g., `0.8.7` -> `0.8.8`), builds the optimized frontend assets, and packages them inside `docs/` in a single step!
+- **Release builds (`npm run release`)**: Running this command automatically bumps the patch version of the application (e.g., `0.8.7` -> `0.8.8`; pass `-- minor` or `-- major` for a bigger bump), builds the optimized frontend assets, and packages them inside `docs/` in a single step!
 - **Commit, tag, and deploy (`npm run release:tag`)**: After compiling and generating release notes in `RELEASE_NOTES.md`, the release bundle is committed as `Release vX.Y.Z`. Running `npm run release:tag` tags the commit, deploys the web release to Cloudflare Pages and itch.io (via Butler), builds and publishes Android to Google Play, builds and delivers iOS to App Store Connect / TestFlight, pushes the commit and tags to GitHub, and outputs a formatted summary with release notes and App Store Connect links for final submission. Use `--skip-mobile` or `--web-only` to skip mobile builds, and `--skip-itch` to skip the itch.io upload.
 
 For local development compiles, standard compilation is done via `npm run build`, which compiles the assets **without** modifying any version numbers.

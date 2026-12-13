@@ -57,7 +57,7 @@
 
 ## Release workflow & release notes
 
-- **macOS only (`process.platform === 'darwin'`)**: Never cut, prepare, or tag a release (`npm run release` or `npm run release:tag`) in a Linux cloud container (`process.platform !== 'darwin'`). Stop immediately before running any release commands and ask the user to run the release from a local macOS session.
+- **Releases run from GitHub Actions**: The Release workflow (`.github/workflows/release.yml`, run by the user from the Actions tab) bumps, builds, commits, tags and deploys web, Android and iOS. Never cut, prepare, or tag a release (`npm run release` or `npm run release:tag`) in a Linux cloud container (`process.platform !== 'darwin'`); point the user to the workflow, or to a local macOS session for the fallback flow. Editing or committing `RELEASE_NOTES.md` entries ahead of a release is fine (with commit approval).
 - **Use the `release` skill**: Whenever asked to prepare, cut, or publish a release, or to generate/update `RELEASE_NOTES.md`, read and follow `.agents/skills/release/SKILL.md` (which defines the 7-step release bundle flow, explicit commit approval before `npm run release:tag`, preview-URL formatting, and the strict 500-character entry limit).
 
 ## Documentation rules
