@@ -1,1 +1,0 @@
-export{n as AppWeb}from"./vendor-hT2mXm-q.js";

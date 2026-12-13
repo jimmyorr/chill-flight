@@ -1,0 +1,1 @@
+export{t as ShareWeb}from"./vendor-0rvAkyKC.js";

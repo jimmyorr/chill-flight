@@ -1,5 +1,11 @@
 # Release notes
 
+## [1.3.5](https://v1-3-5.chill-flight.pages.dev)
+
+- **Fly together:** New Balloons battle with trailing steals, Follow the Leader mode, and a live desktop leaderboard.
+- **World & wildlife:** Coastal marinas with driveable docks, wooden jump ramps for the buggy, house sparrows, and playful breakable prop effects with new audio.
+- **Logbook & polish:** Postcard framing and photo sharing, restored saved liveries, and smoother performance on phones.
+
 ## [1.3.4](https://v1-3-4.chill-flight.pages.dev)
 
 - **Liveries:** 8 two-tone paint schemes across every aircraft and the rally car, with split-color swatches in the pause menu.

@@ -1,0 +1,1 @@
+export{a as FirebaseAnalyticsWeb}from"./vendor-0rvAkyKC.js";
