@@ -143,6 +143,24 @@ export const state = {
   // The buggy's drift angle (radians, nose left of path > 0; buggy.js,
   // flight-camera.js)
   buggySlip: 0,
+  // Pre-allocated buggy physics telemetry mutated in place each step by
+  // buggy.js (zero per-frame allocations; consumed by Phase 3-4 visuals/audio)
+  buggyTelemetry: {
+    surface: 'tarmac',
+    wetness: 0,
+    roadSnow: 0,
+    wheelContact: new Float32Array(4),
+    wheelSlip: new Float32Array(4),
+    wheelOffsetY: new Float32Array(4),
+    braking: 0,
+    throttleLoad: 0,
+    cornerLoad: 0,
+    hoverFold: 0,
+    airborne: false,
+    velX: 0,
+    velZ: 0,
+    velY: 0,
+  },
   // Peripheral radial motion blur strength when driving fast, 0-1.25
   // (flight-camera.js, outline-pass.js)
   peripheralBlur: 0,

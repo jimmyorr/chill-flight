@@ -2373,13 +2373,30 @@ export function updateSfxEvents(delta, rain = 0) {
   );
   setLoop(loops.taxi.filter.frequency, 120 + taxiRoll * 260);
 
-  // Gravel under the buggy's tyres while it drifts or brakes hard
+  // Surface-aware tyre slide sound while the buggy drifts or brakes hard
   const slide = buggy && onGround ? state.buggySlide || 0 : 0;
   const crunch = isSfxEventEnabled('taxi') ? slide : 0;
-  // A little flutter so it sounds like loose stones, not a steady hiss
-  const grit = 0.75 + 0.25 * Math.random();
-  setLoop(loops.crunch.gain.gain, 0.3 * crunch * grit, 0.05);
-  setLoop(loops.crunch.filter.frequency, 800 + crunch * 900, 0.05);
+  const surf = state.buggyTelemetry?.surface || 'dirt';
+  const isSmoothSurf =
+    surf === 'tarmac' || surf === 'wet_tarmac' || surf === 'ice';
+  // Loose gravel/dirt has stone flutter; tarmac/ice sounds smoother & brighter
+  const grit = isSmoothSurf
+    ? 0.92 + 0.08 * Math.random()
+    : 0.75 + 0.25 * Math.random();
+  const baseFreq =
+    surf === 'ice'
+      ? 1400
+      : isSmoothSurf
+        ? 1200
+        : surf === 'snow' || surf === 'snow_road'
+          ? 620
+          : 800;
+  setLoop(
+    loops.crunch.gain.gain,
+    (surf === 'ice' ? 0.2 : 0.3) * crunch * grit,
+    0.05
+  );
+  setLoop(loops.crunch.filter.frequency, baseFreq + crunch * 900, 0.05);
 
   // Water: gentle lapping when resting, a hiss of spray when moving. The
   // buggy laps only when slow, and sprays only turning hard, braking or

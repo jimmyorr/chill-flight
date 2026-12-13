@@ -4993,10 +4993,14 @@ export function rampEntered(prevX, prevZ, x, z, y) {
   return rampsNear(x, z, (list) => rampEnteredIn(list, prevX, prevZ, x, z, y));
 }
 
+const _roadSampleState = {found: false, bestDist: Infinity, bestInside: false};
+
 export function sampleRoad(x, z, out, vehicleY = null) {
   const cx = Math.round(x / CHUNK_SIZE);
   const cz = Math.round(z / CHUNK_SIZE);
-  const sampleState = {found: false, bestDist: Infinity, bestInside: false};
+  _roadSampleState.found = false;
+  _roadSampleState.bestDist = Infinity;
+  _roadSampleState.bestInside = false;
 
   // Segments can reach a little past their own chunk, so check its neighbours
   for (let i = cx - 1; i <= cx + 1; i++) {
@@ -5010,7 +5014,7 @@ export function sampleRoad(x, z, out, vehicleY = null) {
           z,
           out,
           vehicleY,
-          sampleState
+          _roadSampleState
         );
       }
     }
@@ -5035,10 +5039,10 @@ export function sampleRoad(x, z, out, vehicleY = null) {
 
     if (vehicleY !== null) {
       const dist = Math.abs(height - vehicleY);
-      if (sampleState.found && dist >= sampleState.bestDist) continue;
-      sampleState.bestDist = dist;
+      if (_roadSampleState.found && dist >= _roadSampleState.bestDist) continue;
+      _roadSampleState.bestDist = dist;
     } else {
-      if (sampleState.found && height <= out.height) continue;
+      if (_roadSampleState.found && height <= out.height) continue;
     }
 
     out.height = height;
@@ -5050,9 +5054,9 @@ export function sampleRoad(x, z, out, vehicleY = null) {
     out.halfWidth = ChillFlightLogic.ACCESS_ROAD_WIDTH;
     out.rails = false;
     out.dirt = false;
-    sampleState.found = true;
+    _roadSampleState.found = true;
   }
-  return sampleState.found;
+  return _roadSampleState.found;
 }
 
 // Chunk props are pooled instanced meshes created with culling off (a reused

@@ -23,7 +23,7 @@
 // screen's top, left, right or bottom third, as for the planes.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {getElevation, sampleGround} from './terrain-geometry.js';
+import {getElevation, sampleGround, waterUniforms} from './terrain-geometry.js';
 import {
   breakwaterTop,
   rampBlocks,
@@ -39,12 +39,15 @@ import {
   BUGGY_WHEEL_RADIUS,
   BUGGY_WHEELBASE,
   setBuggyHoverFold,
+  setBuggyWheelOffsets,
 } from './buggy-model.js';
 import {
   BASE_FLIGHT_SPEED,
   MOUNTAIN_LEVEL,
   PLANE_HANDLING,
   WATER_LEVEL,
+  roadSnowUniforms,
+  waterSwell,
 } from './constants.js';
 import {state} from './state.js';
 import {doubleTap, inputManager, keys} from './game-input-bindings.js';
@@ -104,8 +107,15 @@ const SPRING = 80;
 const DAMPING = 18;
 const SQUAT_PER_ACCEL = 0.0025;
 const LEAN_PER_ACCEL = 0.0024;
+const HOVER_BANK_PER_ACCEL = 0.002;
 const MAX_LEAN = 0.1;
 const LEAN_EASE_SECONDS = 0.18;
+// Buoyant cushioned splashdown spring on water touchdown
+const WATER_DIP_SPRING = 28;
+const WATER_DIP_DAMP = 9.5;
+const WATER_DIP_MAX_DT = 1 / 120;
+// Re-sample slow biome factors every 8 units of horizontal travel
+const BIOME_CACHE_DIST_SQ = 64;
 // How quickly the chassis tilts to the slope under it
 const TILT_EASE_SECONDS = 0.12;
 const AIR_TILT_EASE_SECONDS = 0.4;
@@ -115,6 +125,7 @@ const _surface = {
   slopeX: 0,
   slopeZ: 0,
   kind: 'ground',
+  roadDirt: false,
   // On a jump ramp's deck (ramp-logic.js)
   onRamp: false,
   // On a raised bridge, its railings: which side of the centre line it's
@@ -141,11 +152,131 @@ const _road = {
   normalX: 0,
   normalZ: 0,
   halfWidth: 0,
+  dirt: false,
 };
 const _ground = {height: 0, slopeX: 0, slopeZ: 0};
+const _swell = {height: 0, slopeX: 0, slopeZ: 0, calm: 1};
 const _railCar = {x: 0, z: 0, y: 0, velX: 0, velZ: 0};
 const _wheelHeights = [0, 0, 0, 0];
 const _contact = {height: 0, along: 0, across: 0, touch: 0};
+const _biomeCache = {
+  x: Infinity,
+  z: Infinity,
+  snow: 0,
+  desert: 0,
+  swamp: 0,
+  saltPan: 0,
+  ice: 0,
+  nearAirport: false,
+};
+const _tractionInput = {
+  kind: 'ground',
+  surface: null,
+  roadDirt: false,
+  pavedAirport: false,
+  snow: 0,
+  desert: 0,
+  swamp: 0,
+  saltPan: 0,
+  beach: 0,
+  ice: 0,
+  roadWet: 0,
+  roadSnow: 0,
+  hoverFold: 0,
+};
+const _traction = {
+  surface: 'dirt',
+  wetness: 0,
+  roadSnow: 0,
+  gripRate: 18,
+  maxGrip: 125,
+  alphaPeak: 0.18,
+  driftAngle: 0.5,
+  rollDrag: 4.0,
+  accel: 0.95,
+  brake: 0.88,
+  scrub: 0.58,
+};
+const _vertRes = {y: 0, velY: 0, airborne: false, impact: 0, rampTime: 0};
+const _vertParams = {
+  y: 0,
+  velY: 0,
+  airborne: false,
+  surfaceHeight: 0,
+  groundVelY: 0,
+  onWater: false,
+  onRoad: false,
+  hop: false,
+  float: false,
+  rampTime: 0,
+  dt: 0,
+};
+const _hopParams = {tapped: false, airborne: false, hopping: false, dt: 0};
+const _driveParams = {
+  forward: 0,
+  joyY: 0,
+  cruise: 0,
+  top: 0,
+  drag: 0,
+  hardBrake: false,
+  accelScale: 1,
+  brakeScale: 1,
+};
+const _handlingParams = {
+  forward: 0,
+  side: 0,
+  steerIn: 0,
+  kind: 'ground',
+  surface: null,
+  traction: _traction,
+  wetness: 0,
+  roadSnow: 0,
+  hoverFold: 0,
+  driveAccel: 0,
+  brake: 0,
+  slide: false,
+  hopHeld: false,
+  airborne: false,
+  wheelbase: BUGGY_WHEELBASE,
+  topSpeed: TOP_SPEED,
+  dt: 0,
+};
+const _blockCtx = {
+  oldX: 0,
+  oldZ: 0,
+  oldHeight: 0,
+  posY: 0,
+  airborne: false,
+  onWater: false,
+  wasOnRoad: false,
+  railed: false,
+  inArch: false,
+  across: 0,
+  normalX: 0,
+  normalZ: 0,
+  halfWidth: 0,
+};
+const _glance = {
+  velX: 0,
+  velZ: 0,
+  impact: 0,
+  sinAngle: 0,
+  tx: 0,
+  tz: 0,
+  tang: 0,
+};
+const _barrierNormal = {x: 0, z: 0};
+const _suspParams = {
+  dt: 0,
+  airborne: false,
+  onWater: false,
+  wheelHeights: _wheelHeights,
+  axles: BUGGY_AXLES,
+  contact: _contact,
+  throttleLoad: 0,
+  cornerLoad: 0,
+  bounce: 0,
+};
 const _lastPos = new THREE.Vector3();
 const _heading = new THREE.Vector3();
 let lastModel = null;
@@ -160,13 +291,17 @@ let visualSteer = 0;
 let airborne = false;
 // How long the ground has been climbing under it (stepBuggyVertical)
 let rampTime = 0;
-// The body on its springs, and the chassis's tilt
+// The body on its springs, buoyant water splashdown dip, and the chassis's tilt
 let bounce = 0;
 let bounceVel = 0;
+let waterDip = 0;
+let waterDipVel = 0;
 let squat = 0;
 let lean = 0;
 let tiltPitch = 0;
 let tiltRoll = 0;
+// Deterministic simulation clock (seconds) for subtle idle hover cushion pulse
+let simTime = 0;
 // The wheels folded flat for hovering: 0 down, 1 flat
 let hoverFold = 0;
 // The handling's own state (lean: leaning into a hard turn, 0 to 1), and
@@ -179,6 +314,8 @@ const car = {
   steer: 0,
   lean: 0,
   slide: 0,
+  catchTimer: 0,
+  catchSign: 0,
 };
 let slip = 0;
 // Hopping (double-tap up): in the air from a hop, the double-tap seen
@@ -200,11 +337,131 @@ const DRIFT_LEARNED_SECONDS = 2;
 // it all the way up, though the tyres may lag a little below it over a bump
 let onRampDeck = false;
 
+function isDoubleTapHeld(dir, shift) {
+  return Boolean(doubleTap[dir] && keys[dir] && !shift);
+}
+
+function kickBounce(impact) {
+  bounceVel -= impact;
+}
+
+function sampleBreakwaterAt(base, px, pz) {
+  const top = breakwaterTop(px, pz);
+  return top > base ? top : base;
+}
+
+function sampleRampDeckAt(px, pz, y) {
+  return onRampDeck ? rampTop(px, pz) : rampDeck(px, pz, y);
+}
+
+function computeDeckSlope(a, c, deck) {
+  if (a > -Infinity && c > -Infinity) return (c - a) / 2;
+  if (c > -Infinity) return c - deck;
+  if (a > -Infinity) return deck - a;
+  return 0;
+}
+
+function isPavedAirportAt(x, z) {
+  const airports = ChillFlightLogic.AIRPORTS;
+  const halfLen = ChillFlightLogic.RUNWAY_LENGTH * 0.5;
+  const halfW = ChillFlightLogic.RUNWAY_WIDTH * 0.5;
+  for (let i = 0; i < airports.length; i++) {
+    const a = airports[i];
+    const dx = x - a.x;
+    const dz = z - a.z;
+    if (Math.abs(dx) > 1200 || Math.abs(dz) > 1200) continue;
+    const c = Math.cos(a.angle);
+    const sn = Math.sin(a.angle);
+    const u = dx * c + dz * sn;
+    const v = -dx * sn + dz * c;
+    if (
+      (Math.abs(u) <= halfLen && Math.abs(v) <= halfW) ||
+      (Math.abs(u) <= 85 && v >= halfW && v <= halfW + 51)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function refreshBiomeCache(x, z, height) {
+  const dx = x - _biomeCache.x;
+  const dz = z - _biomeCache.z;
+  if (dx * dx + dz * dz <= BIOME_CACHE_DIST_SQ) return;
+  _biomeCache.x = x;
+  _biomeCache.z = z;
+  const shift = ChillFlightLogic.snowNoiseShift(x, z, simplex);
+  _biomeCache.snow = ChillFlightLogic.snowFactorAt(z, shift);
+  const desert = ChillFlightLogic.desertLowlandAt(x, z, simplex);
+  _biomeCache.desert = desert;
+  _biomeCache.swamp = ChillFlightLogic.swampFactorAt(x, z, simplex);
+  _biomeCache.saltPan =
+    desert > 0.15 ? ChillFlightLogic.saltPanAt(x, z, simplex) : 0;
+  _biomeCache.ice = ChillFlightLogic.iceFactorAt(
+    x,
+    z,
+    height,
+    simplex,
+    WATER_LEVEL
+  );
+  _biomeCache.nearAirport = ChillFlightLogic.isOnAirport(x, z, 20);
+}
+
+function sampleSurfaceTraction(surface, x, z) {
+  refreshBiomeCache(x, z, surface.height);
+  const pavedAirport =
+    surface.kind !== 'road' &&
+    surface.kind !== 'water' &&
+    _biomeCache.nearAirport &&
+    isPavedAirportAt(x, z);
+  const beach =
+    surface.kind === 'ground' &&
+    !pavedAirport &&
+    _biomeCache.snow < 0.25 &&
+    _biomeCache.swamp < 0.25 &&
+    surface.height <= WATER_LEVEL + 10
+      ? THREE.MathUtils.clamp((WATER_LEVEL + 10 - surface.height) / 10, 0, 1)
+      : 0;
+  _tractionInput.kind = surface.kind;
+  _tractionInput.surface = null;
+  _tractionInput.roadDirt = surface.roadDirt;
+  _tractionInput.pavedAirport = pavedAirport;
+  _tractionInput.snow = _biomeCache.snow;
+  _tractionInput.desert = _biomeCache.desert;
+  _tractionInput.swamp = _biomeCache.swamp;
+  _tractionInput.saltPan = _biomeCache.saltPan;
+  _tractionInput.beach = beach;
+  _tractionInput.ice = _biomeCache.ice;
+  _tractionInput.roadWet = roadSnowUniforms.uRoadWet.value;
+  _tractionInput.roadSnow = roadSnowUniforms.uRoadSnow.value;
+  _tractionInput.hoverFold = hoverFold;
+  return ChillFlightLogic.sampleBuggyTraction(_tractionInput, _traction);
+}
+
+function resetBuggyTelemetry() {
+  const tel = state.buggyTelemetry;
+  tel.surface = 'tarmac';
+  tel.wetness = 0;
+  tel.roadSnow = 0;
+  tel.wheelContact.fill(0);
+  tel.wheelSlip.fill(0);
+  tel.wheelOffsetY.fill(0);
+  tel.braking = 0;
+  tel.throttleLoad = 0;
+  tel.cornerLoad = 0;
+  tel.hoverFold = 0;
+  tel.airborne = false;
+  tel.velX = 0;
+  tel.velZ = 0;
+  tel.velY = 0;
+}
+
 // Fills _surface with what the wheels would rest on at (x, z), for a buggy
 // at height y: the highway deck (with 3D elevation awareness for junctions/overpasses)
-// when on it, otherwise the ground as drawn, or the water's surface over water
+// when on it, otherwise the ground as drawn, or the wave-coupled water surface
 function sampleSurface(x, z, y) {
   _surface.onRamp = false;
+  _surface.roadDirt = false;
   const onDeck = sampleRoad(x, z, _road, y);
   if (onDeck && y >= _road.height - ROAD_STEP_UP) {
     _surface.height = _road.height;
@@ -214,6 +471,7 @@ function sampleSurface(x, z, y) {
     _surface.rampZ = _road.slopeZ;
     _surface.onBank = false;
     _surface.kind = 'road';
+    _surface.roadDirt = !!_road.dirt;
     // Where the road runs in a cutting, the bank's drawn ground rises above
     // the deck's edge: the tyres ride on the bank there
     if (!_road.rails) {
@@ -250,48 +508,52 @@ function sampleSurface(x, z, y) {
   }
   sampleGround(x, z, _surface);
   _surface.kind = 'ground';
-  if (
-    ChillFlightLogic.buggyOverWater(
-      _surface.height,
-      getElevation(x, z),
-      WATER_LEVEL
-    )
-  ) {
-    const float = WATER_LEVEL - FLOAT_DEPTH;
-    if (_surface.height < float) {
-      _surface.height = float;
-      _surface.slopeX = 0;
-      _surface.slopeZ = 0;
+  const elev = getElevation(x, z);
+  if (ChillFlightLogic.buggyOverWater(_surface.height, elev, WATER_LEVEL)) {
+    const depth = Math.max(0, WATER_LEVEL - elev);
+    waterSwell(x, z, waterUniforms.uTime.value, depth, _swell);
+    const waveHeight = WATER_LEVEL - FLOAT_DEPTH + _swell.height * 0.75;
+    // Only flip to water hovering once terrain actually meets the waterline so
+    // dry coastal hillsides never trigger premature water mode or dry splashes.
+    if (_surface.height <= waveHeight + 0.4) {
+      if (_surface.height < waveHeight) {
+        _surface.height = waveHeight;
+        _surface.slopeX = _swell.slopeX * 0.65;
+        _surface.slopeZ = _swell.slopeZ * 0.65;
+      }
+      _surface.kind = 'water';
     }
-    _surface.kind = 'water';
   }
   // Up onto a rock breakwater's mound, as onto a bank
   const rocks = breakwaterTop(x, z);
   if (rocks > _surface.height) {
     const base = _surface.height;
-    const at = (px, pz) => Math.max(base, breakwaterTop(px, pz));
-    _surface.slopeX = (at(x + 1, z) - at(x - 1, z)) / 2;
-    _surface.slopeZ = (at(x, z + 1) - at(x, z - 1)) / 2;
+    _surface.slopeX =
+      (sampleBreakwaterAt(base, x + 1, z) -
+        sampleBreakwaterAt(base, x - 1, z)) /
+      2;
+    _surface.slopeZ =
+      (sampleBreakwaterAt(base, x, z + 1) -
+        sampleBreakwaterAt(base, x, z - 1)) /
+      2;
     _surface.height = rocks;
     _surface.kind = 'ground';
   }
   // Up a wooden jump ramp's deck (ramp-logic.js), sloped as the deck is
   // where it stands: one sided at its edges, so the lip throws at the
   // deck's own angle rather than half the drop past it
-  const deckAt = (px, pz) =>
-    onRampDeck ? rampTop(px, pz) : rampDeck(px, pz, y);
-  const deck = deckAt(x, z);
+  const deck = sampleRampDeckAt(x, z, y);
   if (deck > _surface.height) {
-    const slopeOf = (a, c) =>
-      a > -Infinity && c > -Infinity
-        ? (c - a) / 2
-        : c > -Infinity
-          ? c - deck
-          : a > -Infinity
-            ? deck - a
-            : 0;
-    _surface.slopeX = slopeOf(deckAt(x - 1, z), deckAt(x + 1, z));
-    _surface.slopeZ = slopeOf(deckAt(x, z - 1), deckAt(x, z + 1));
+    _surface.slopeX = computeDeckSlope(
+      sampleRampDeckAt(x - 1, z, y),
+      sampleRampDeckAt(x + 1, z, y),
+      deck
+    );
+    _surface.slopeZ = computeDeckSlope(
+      sampleRampDeckAt(x, z - 1, y),
+      sampleRampDeckAt(x, z + 1, y),
+      deck
+    );
     _surface.height = deck;
     _surface.kind = 'ground';
     _surface.onRamp = true;
@@ -307,13 +569,110 @@ export function buggySurface(x, z, y) {
   return sampleSurface(x, z, y);
 }
 
+function checkBlocker(x, z) {
+  if (
+    !_blockCtx.inArch &&
+    archBlocks(arches, x, z, _blockCtx.posY, ARCH_HEADROOM, ROAD_STEP_UP)
+  ) {
+    return 'barrier';
+  }
+  // A jump ramp's side or tall end (its low front is driven onto)
+  if (
+    !onRampDeck &&
+    rampBlocks(x, z, _blockCtx.posY, _blockCtx.oldX, _blockCtx.oldZ) &&
+    !rampBlocks(_blockCtx.oldX, _blockCtx.oldZ, _blockCtx.posY)
+  ) {
+    return 'barrier';
+  }
+  const s = sampleSurface(x, z, _blockCtx.posY);
+  // Only a railing it can see holds it on the road: where the railings
+  // stop (a deck low enough over the ground under its middle) it can drive
+  // off the side, down an embankment's drop if there is one
+  if (
+    _blockCtx.wasOnRoad &&
+    s.kind !== 'road' &&
+    _blockCtx.railed &&
+    // Off the end of a highway that stops short (one ending on a bridge
+    // over the sea) it drives off and falls; only the sides hold it on
+    Math.abs(
+      _blockCtx.across +
+        (x - _blockCtx.oldX) * _blockCtx.normalX +
+        (z - _blockCtx.oldZ) * _blockCtx.normalZ
+    ) > _blockCtx.halfWidth
+  ) {
+    return 'barrier';
+  }
+  // In the air, from the tyres' height rather than the ground under them:
+  // a steep bank still below it (jumping a river's gorge) is no wall
+  const rise =
+    s.height -
+    (_blockCtx.airborne
+      ? Math.max(_blockCtx.oldHeight, _blockCtx.posY)
+      : _blockCtx.oldHeight);
+  const moved = Math.hypot(x - _blockCtx.oldX, z - _blockCtx.oldZ);
+  if (
+    !_blockCtx.onWater &&
+    s.kind !== 'road' &&
+    rise > 0.5 &&
+    rise > WALL_SLOPE * moved
+  ) {
+    return 'wall';
+  }
+  return null;
+}
+
+// Estimates an inward-pointing unit normal (nx, nz) for arbitrary barriers
+// (arches, ramp sides, angled bridge rails) using an 8-point ring probe around
+// the blocked point, with analytical railing fallback when on a railed bridge.
+const _RING_DX = [1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071];
+const _RING_DZ = [0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
+function estimateBarrierNormal(oldX, oldZ, tryX, tryZ, out) {
+  // Analytical normal for bridge railings
+  if (_blockCtx.wasOnRoad && _blockCtx.railed) {
+    const projectedAcross =
+      _blockCtx.across +
+      (tryX - oldX) * _blockCtx.normalX +
+      (tryZ - oldZ) * _blockCtx.normalZ;
+    if (Math.abs(projectedAcross) > _blockCtx.halfWidth) {
+      const side = Math.sign(projectedAcross) || 1;
+      out.x = _blockCtx.normalX * side;
+      out.z = _blockCtx.normalZ * side;
+      return out;
+    }
+  }
+  const stepDist = Math.hypot(tryX - oldX, tryZ - oldZ);
+  const r = Math.max(1.5, Math.min(4.0, stepDist * 0.6));
+  let nx = 0;
+  let nz = 0;
+  for (let i = 0; i < 8; i++) {
+    const dx = _RING_DX[i];
+    const dz = _RING_DZ[i];
+    if (checkBlocker(tryX + dx * r, tryZ + dz * r) === 'barrier') {
+      nx += dx;
+      nz += dz;
+    }
+  }
+  const len = Math.hypot(nx, nz);
+  if (len > 1e-4) {
+    out.x = nx / len;
+    out.z = nz / len;
+  } else if (stepDist > 1e-4) {
+    out.x = (tryX - oldX) / stepDist;
+    out.z = (tryZ - oldZ) / stepDist;
+  } else {
+    out.x = 0;
+    out.z = 0;
+  }
+  return out;
+}
+
 // Rests the surface under the middle (from sampleSurface) on all four tyres:
 // its height and slopes become those of the ground the tyres touch, so a
 // tyre over a bank, a crease in the terrain or a road's edge doesn't sink
-// into it. Over water it hovers flat as it was.
+// into it. Over water it rides the wave swell from sampleSurface.
 function restOnWheels(surface, x, z, y, yaw) {
   if (surface.kind === 'water') return surface;
-  const {kind, height, rampX, rampZ, onBank, onRamp} = surface;
+  const {kind, roadDirt, height, rampX, rampZ, onBank, onRamp} = surface;
   const rails = surface.rails;
   const across = surface.across;
   const normalX = surface.normalX;
@@ -352,6 +711,7 @@ function restOnWheels(surface, x, z, y, yaw) {
     _contact
   );
   _surface.kind = kind;
+  _surface.roadDirt = roadDirt;
   _surface.rails = rails;
   _surface.across = across;
   _surface.normalX = normalX;
@@ -412,15 +772,28 @@ function enter(fall) {
   visualSteer = 0;
   car.lean = 0;
   car.slide = 0;
+  car.catchTimer = 0;
+  car.catchSign = 0;
   slip = 0;
   state.buggySlip = 0;
+  state.buggySlide = 0;
+  state.buggySpray = 0;
   hopping = false;
   hopTimer.buffer = 0;
+  hopTimer.airTime = 0;
   airborne = false;
   rampTime = 0;
   onRampDeck = false;
   bounce = 0;
   bounceVel = 0;
+  waterDip = 0;
+  waterDipVel = 0;
+  squat = 0;
+  lean = 0;
+  simTime = 0;
+  _biomeCache.x = Infinity;
+  _biomeCache.z = Infinity;
+  resetBuggyTelemetry();
   const pos = planeGroup.position;
   // What it'd land on: the deck it's over and above, or else the ground
   const below = sampleSurface(pos.x, pos.z, fall ? pos.y : Infinity).height;
@@ -433,6 +806,15 @@ function enter(fall) {
   }
   const s = _surface;
   hoverFold = s.kind === 'water' ? 1 : 0;
+  const initTraction = sampleSurfaceTraction(s, pos.x, pos.z);
+  state.buggyTelemetry.surface = initTraction.surface;
+  state.buggyTelemetry.wetness = initTraction.wetness;
+  state.buggyTelemetry.roadSnow = initTraction.roadSnow;
+  state.buggyTelemetry.hoverFold = hoverFold;
+  state.buggyTelemetry.airborne = airborne;
+  state.buggyTelemetry.velX = velX;
+  state.buggyTelemetry.velZ = velZ;
+  state.buggyTelemetry.velY = velY;
   if (airborne) {
     tiltPitch = Math.atan2(velY, Math.max(1, speed)) * 0.6;
     tiltRoll = 0;
@@ -610,14 +992,14 @@ function stepBuggy(dt) {
   }
 
   // Double-tap moves (held: the double-tap stays set until the key's let go)
-  const held = (dir) => doubleTap[dir] && keys[dir] && !shift;
-  const dtUp = scriptedDrv ? Boolean(scriptedDrv.hop) : held('ArrowUp');
-  const hop = ChillFlightLogic.stepBuggyHop(hopTimer, {
-    tapped: dtUp && !hopLatch,
-    airborne,
-    hopping,
-    dt,
-  });
+  const dtUp = scriptedDrv
+    ? Boolean(scriptedDrv.hop)
+    : isDoubleTapHeld('ArrowUp', shift);
+  _hopParams.tapped = dtUp && !hopLatch;
+  _hopParams.airborne = airborne;
+  _hopParams.hopping = hopping;
+  _hopParams.dt = dt;
+  const hop = ChillFlightLogic.stepBuggyHop(hopTimer, _hopParams);
   hopLatch = dtUp;
   if (hop) {
     hopping = true;
@@ -628,13 +1010,15 @@ function stepBuggy(dt) {
   hopFloatLeft = hopHeld ? hopFloatLeft - dt : 0;
   const hardBrake = scriptedDrv
     ? scriptedDrv.throttle < -0.6
-    : held('ArrowDown');
+    : isDoubleTapHeld('ArrowDown', shift);
   const slide = scriptedDrv
     ? Boolean(scriptedDrv.slide) || (hardBrake && Math.abs(steerIn) > 0.5)
     : gripTurn !== 0 ||
-      held('ArrowLeft') ||
-      held('ArrowRight') ||
+      isDoubleTapHeld('ArrowLeft', shift) ||
+      isDoubleTapHeld('ArrowRight', shift) ||
       (hardBrake && Math.abs(steerIn) > 0.5);
+
+  simTime += dt;
 
   // --- FORCES ---
   const fx = -Math.sin(yaw);
@@ -647,10 +1031,11 @@ function stepBuggy(dt) {
 
   const ground = sampleSurface(pos.x, pos.z, pos.y);
   const onWater = ground.kind === 'water';
+  const traction = sampleSurfaceTraction(ground, pos.x, pos.z);
   // Whoever's it in tag goes faster (multiplayer.js)
   const top = TOP_SPEED * (state.mpSpeedBoost || 1);
 
-  let driveAccel = 0;
+  let netAccel = 0;
   if (!airborne) {
     // Gravity along the slope: downhill speeds up, uphill slows
     const norm = Math.sqrt(1 + ground.slopeX ** 2 + ground.slopeZ ** 2);
@@ -658,21 +1043,22 @@ function stepBuggy(dt) {
     const slopeAcross = (rx * ground.slopeX + rz * ground.slopeZ) / norm;
     const slopeAccel = -GRAVITY * slopeAlong;
 
-    // Rolling resistance and drag
-    const drag = ChillFlightLogic.buggyDrag(forward);
+    // Rolling resistance (surface-differentiated) and air drag
+    const drag = ChillFlightLogic.buggyDrag(forward, traction.rollDrag);
     // Throttle slider sets baseline cruise speed
     const cruise = Math.min(
       top,
       Math.max(0, (state.targetFlightSpeed || 0) * KTS_PER_MULT)
     );
-    driveAccel = ChillFlightLogic.buggyDriveAccel({
-      forward,
-      joyY,
-      cruise,
-      top,
-      drag,
-      hardBrake,
-    });
+    _driveParams.forward = forward;
+    _driveParams.joyY = joyY;
+    _driveParams.cruise = cruise;
+    _driveParams.top = top;
+    _driveParams.drag = drag;
+    _driveParams.hardBrake = hardBrake;
+    _driveParams.accelScale = traction.accel;
+    _driveParams.brakeScale = traction.brake;
+    const driveAccel = ChillFlightLogic.buggyDriveAccel(_driveParams);
 
     const coasting = hardBrake || (Math.abs(joyY) <= 0.05 && cruise <= 0.5);
     if (
@@ -684,34 +1070,51 @@ function stepBuggy(dt) {
       forward = 0;
       side = 0;
     } else {
+      const prevFwd = forward;
       forward += (driveAccel + slopeAccel) * dt;
       forward -= Math.sign(forward) * Math.min(Math.abs(forward), drag * dt);
+      netAccel = dt > 1e-6 ? (forward - prevFwd) / dt : 0;
     }
 
     // Sliding down a slope across it
     side += -GRAVITY * slopeAcross * dt;
   }
 
-  // Steering, turning and the tyres' grip, leaning in to drift through a
-  // hard turn at speed, and turning in the air (ChillFlightLogic)
-  Object.assign(car, {velX, velZ, yaw, yawRate, steer});
-  slip = ChillFlightLogic.stepBuggyHandling(car, {
-    forward,
-    side,
-    steerIn,
-    kind: ground.kind,
-    slide,
-    hopHeld,
-    airborne,
-    wheelbase: BUGGY_WHEELBASE,
-    topSpeed: TOP_SPEED,
-    dt,
-  });
-  ({velX, velZ, yaw, yawRate, steer} = car);
-
-  const kick = (impact) => {
-    bounceVel -= impact;
-  };
+  // Steering, turning and progressive tire grip with weight transfer and
+  // natural counter-steering (ChillFlightLogic)
+  car.velX = velX;
+  car.velZ = velZ;
+  car.yaw = yaw;
+  car.yawRate = yawRate;
+  car.steer = steer;
+  const brakeInput = hardBrake
+    ? 1
+    : joyY < -0.05 && forward > 0.5
+      ? Math.min(1, -joyY)
+      : 0;
+  _handlingParams.forward = forward;
+  _handlingParams.side = side;
+  _handlingParams.steerIn = steerIn;
+  _handlingParams.kind = ground.kind;
+  _handlingParams.surface = traction.surface;
+  _handlingParams.traction = traction;
+  _handlingParams.wetness = traction.wetness;
+  _handlingParams.roadSnow = traction.roadSnow;
+  _handlingParams.hoverFold = hoverFold;
+  _handlingParams.driveAccel = netAccel;
+  _handlingParams.brake = brakeInput;
+  _handlingParams.slide = slide;
+  _handlingParams.hopHeld = hopHeld;
+  _handlingParams.airborne = airborne;
+  _handlingParams.wheelbase = BUGGY_WHEELBASE;
+  _handlingParams.topSpeed = TOP_SPEED;
+  _handlingParams.dt = dt;
+  slip = ChillFlightLogic.stepBuggyHandling(car, _handlingParams);
+  velX = car.velX;
+  velZ = car.velZ;
+  yaw = car.yaw;
+  yawRate = car.yawRate;
+  steer = car.steer;
 
   // --- MOVE ---
   const oldX = pos.x;
@@ -723,9 +1126,6 @@ function stepBuggy(dt) {
     wasOnRoad &&
     ground.rails &&
     pos.y <= oldHeight + ChillFlightLogic.BUGGY_RAIL.TOP;
-  // Where it is across the deck, to tell its sides from its end
-  const {across, normalX, normalZ, halfWidth} = ground;
-
   // Already in an arch's rock (put there), it can drive out
   const inArch = archBlocks(
     arches,
@@ -735,76 +1135,75 @@ function stepBuggy(dt) {
     ARCH_HEADROOM,
     ROAD_STEP_UP
   );
-  const blocker = (x, z) => {
-    if (
-      !inArch &&
-      archBlocks(arches, x, z, pos.y, ARCH_HEADROOM, ROAD_STEP_UP)
-    ) {
-      return 'barrier';
-    }
-    // A jump ramp's side or tall end (its low front is driven onto)
-    if (
-      !onRampDeck &&
-      rampBlocks(x, z, pos.y, oldX, oldZ) &&
-      !rampBlocks(oldX, oldZ, pos.y)
-    ) {
-      return 'barrier';
-    }
-    const s = sampleSurface(x, z, pos.y);
-    // Only a railing it can see holds it on the road: where the railings
-    // stop (a deck low enough over the ground under its middle) it can drive
-    // off the side, down an embankment's drop if there is one
-    if (
-      wasOnRoad &&
-      s.kind !== 'road' &&
-      railed &&
-      // Off the end of a highway that stops short (one ending on a bridge
-      // over the sea) it drives off and falls; only the sides hold it on
-      Math.abs(across + (x - oldX) * normalX + (z - oldZ) * normalZ) > halfWidth
-    ) {
-      return 'barrier';
-    }
-    // In the air, from the tyres' height rather than the ground under them:
-    // a steep bank still below it (jumping a river's gorge) is no wall
-    const rise = s.height - (airborne ? Math.max(oldHeight, pos.y) : oldHeight);
-    const moved = Math.hypot(x - oldX, z - oldZ);
-    if (
-      !onWater &&
-      s.kind !== 'road' &&
-      rise > 0.5 &&
-      rise > WALL_SLOPE * moved
-    ) {
-      return 'wall';
-    }
-    return null;
-  };
+  _blockCtx.oldX = oldX;
+  _blockCtx.oldZ = oldZ;
+  _blockCtx.oldHeight = oldHeight;
+  _blockCtx.posY = pos.y;
+  _blockCtx.airborne = airborne;
+  _blockCtx.onWater = onWater;
+  _blockCtx.wasOnRoad = wasOnRoad;
+  _blockCtx.railed = railed;
+  _blockCtx.inArch = inArch;
+  _blockCtx.across = ground.across;
+  _blockCtx.normalX = ground.normalX;
+  _blockCtx.normalZ = ground.normalZ;
+  _blockCtx.halfWidth = ground.halfWidth;
 
-  const block = blocker(oldX + velX * dt, oldZ + velZ * dt);
+  const tryX = oldX + velX * dt;
+  const tryZ = oldZ + velZ * dt;
+  const block = checkBlocker(tryX, tryZ);
   if (!block) {
-    pos.x += velX * dt;
-    pos.z += velZ * dt;
+    pos.x = tryX;
+    pos.z = tryZ;
   } else if (block === 'barrier') {
-    if (!blocker(oldX, oldZ + velZ * dt)) {
-      pos.z += velZ * dt;
-      velX *= -0.2;
-    } else if (!blocker(oldX + velX * dt, oldZ)) {
-      pos.x += velX * dt;
-      velZ *= -0.2;
-    } else {
-      velX *= -0.2;
-      velZ *= -0.2;
+    const n = estimateBarrierNormal(oldX, oldZ, tryX, tryZ, _barrierNormal);
+    const gl = ChillFlightLogic.resolveBuggyGlance(
+      velX,
+      velZ,
+      n.x,
+      n.z,
+      _glance
+    );
+    velX = gl.velX;
+    velZ = gl.velZ;
+    // Slide smoothly along the barrier face if clear
+    const slideX = oldX + velX * dt;
+    const slideZ = oldZ + velZ * dt;
+    if (!checkBlocker(slideX, slideZ)) {
+      pos.x = slideX;
+      pos.z = slideZ;
+    } else if (!checkBlocker(slideX - n.x * 0.5, slideZ - n.z * 0.5)) {
+      pos.x = slideX - n.x * 0.5;
+      pos.z = slideZ - n.z * 0.5;
     }
-    kick(Math.min(1.5, speed * 0.02));
+    if (gl.impact > 0) {
+      kickBounce(Math.min(1.5, gl.impact * 0.025));
+      // Gently nudge nose along the wall tangent on shallow grazes
+      if (gl.sinAngle < 0.55 && Math.abs(gl.tang) > 15) {
+        const dir = Math.sign(gl.tang);
+        const tangYaw = Math.atan2(-(gl.tx * dir), -(gl.tz * dir));
+        const dYaw = Math.atan2(
+          Math.sin(tangYaw - yaw),
+          Math.cos(tangYaw - yaw)
+        );
+        yaw += dYaw * Math.min(0.35, 4 * dt);
+      }
+    }
   } else {
-    const s = sampleSurface(oldX + velX * dt, oldZ + velZ * dt, pos.y);
+    const s = sampleSurface(tryX, tryZ, pos.y);
     const g = Math.hypot(s.slopeX, s.slopeZ) || 1;
     const nx = s.slopeX / g;
     const nz = s.slopeZ / g;
-    const into = velX * nx + velZ * nz;
-    if (into > 0) {
-      velX -= nx * into * 1.3;
-      velZ -= nz * into * 1.3;
+    const gl = ChillFlightLogic.resolveBuggyGlance(velX, velZ, nx, nz, _glance);
+    velX = gl.velX;
+    velZ = gl.velZ;
+    const slideX = oldX + velX * dt;
+    const slideZ = oldZ + velZ * dt;
+    if (!checkBlocker(slideX, slideZ)) {
+      pos.x = slideX;
+      pos.z = slideZ;
     }
+    if (gl.impact > 2) kickBounce(Math.min(1.5, gl.impact * 0.02));
   }
   // Onto a ramp's deck from its low front (or dropping onto it from above);
   // off it once past its edges
@@ -817,31 +1216,39 @@ function stepBuggy(dt) {
   let surface = sampleSurface(pos.x, pos.z, pos.y);
   if (surface.kind === 'road' && surface.rails) {
     // A raised bridge's railings hold it on the deck (ChillFlightLogic)
-    Object.assign(_railCar, {x: pos.x, z: pos.z, y: pos.y, velX, velZ});
+    _railCar.x = pos.x;
+    _railCar.z = pos.z;
+    _railCar.y = pos.y;
+    _railCar.velX = velX;
+    _railCar.velZ = velZ;
     const hit = ChillFlightLogic.stepBuggyRails(_railCar, surface, yaw);
     if (_railCar.x !== pos.x || _railCar.z !== pos.z) {
       pos.x = _railCar.x;
       pos.z = _railCar.z;
-      ({velX, velZ} = _railCar);
-      if (hit > 0) kick(Math.min(1.5, hit * 0.03));
+      velX = _railCar.velX;
+      velZ = _railCar.velZ;
+      if (hit > 0) kickBounce(Math.min(1.5, hit * 0.03));
       surface = sampleSurface(pos.x, pos.z, pos.y);
     }
   }
   surface = restOnWheels(surface, pos.x, pos.z, pos.y, yaw);
-  if (airborne && surface.kind !== 'water' && _contact.touch > 0) {
+  let surfaceOnWater = surface.kind === 'water';
+  if (airborne && !surfaceOnWater && _contact.touch > 0) {
     if (_contact.height - pos.y > AIR_WALL_STEP) {
-      // Flying into a bank: back out and bounce off its face
+      // Flying into a bank: back out and glance cleanly off its face
       pos.x = oldX;
       pos.z = oldZ;
       const g = Math.hypot(surface.slopeX, surface.slopeZ) || 1;
-      const nx = surface.slopeX / g;
-      const nz = surface.slopeZ / g;
-      const into = velX * nx + velZ * nz;
-      if (into > 0) {
-        velX -= nx * into * 1.3;
-        velZ -= nz * into * 1.3;
-        kick(Math.min(1.5, into * 0.02));
-      }
+      const gl = ChillFlightLogic.resolveBuggyGlance(
+        velX,
+        velZ,
+        surface.slopeX / g,
+        surface.slopeZ / g,
+        _glance
+      );
+      velX = gl.velX;
+      velZ = gl.velZ;
+      if (gl.impact > 0) kickBounce(Math.min(1.5, gl.impact * 0.02));
       surface = restOnWheels(
         sampleSurface(pos.x, pos.z, pos.y),
         pos.x,
@@ -849,14 +1256,19 @@ function stepBuggy(dt) {
         pos.y,
         yaw
       );
+      surfaceOnWater = surface.kind === 'water';
     }
-    if (_contact.touch > 0) {
-      // A tyre touches down: the chassis settles onto the ground under all
-      // four, and it lands as soon as it's down to it
-      tiltPitch = Math.atan(_contact.along);
-      tiltRoll = Math.atan(_contact.across);
+    if (!surfaceOnWater && _contact.touch > 0) {
+      // Smoothly ease pitch/roll toward the touchdown slope instead of snapping
+      const touchEase = 1 - Math.exp(-dt / 0.06);
+      tiltPitch += (Math.atan(_contact.along) - tiltPitch) * touchEase;
+      tiltRoll += (Math.atan(_contact.across) - tiltRoll) * touchEase;
       pos.y = Math.max(pos.y, Math.min(surface.height, pos.y + AIR_WALL_STEP));
     }
+  }
+  // Keep traction telemetry synchronized on surface-crossing frames
+  if (surface.kind !== ground.kind || surface.roadDirt !== ground.roadDirt) {
+    sampleSurfaceTraction(surface, pos.x, pos.z);
   }
 
   // --- UP AND DOWN ---
@@ -876,31 +1288,40 @@ function stepBuggy(dt) {
   } else {
     const groundVelY = velX * surface.rampX + velZ * surface.rampZ;
     const bumpStep = !airborne ? surface.height - (pos.y + groundVelY * dt) : 0;
-    const res = ChillFlightLogic.stepBuggyVertical({
-      y: pos.y,
-      velY,
-      airborne,
-      surfaceHeight: surface.height,
-      groundVelY,
-      onWater,
-      onRoad: surface.kind === 'road',
-      hop,
-      float,
-      rampTime,
-      dt,
-    });
+    _vertParams.y = pos.y;
+    _vertParams.velY = velY;
+    _vertParams.airborne = airborne;
+    _vertParams.surfaceHeight = surface.height;
+    _vertParams.groundVelY = groundVelY;
+    _vertParams.onWater = surfaceOnWater;
+    _vertParams.onRoad = surface.kind === 'road';
+    _vertParams.hop = hop;
+    _vertParams.float = float;
+    _vertParams.rampTime = rampTime;
+    _vertParams.dt = dt;
+    const res = ChillFlightLogic.stepBuggyVertical(_vertParams, _vertRes);
     pos.y = res.y;
     velY = res.velY;
     airborne = res.airborne;
     rampTime = res.rampTime;
-    if (!airborne && bumpStep > 0.15) {
-      kick(Math.min(1.5, bumpStep * 0.6));
+    if (!airborne && !surfaceOnWater && bumpStep > 0.15) {
+      kickBounce(Math.min(1.5, bumpStep * 0.6));
     }
-    if (res.impact > 2) kick(res.impact * 0.04);
     if (res.impact > 0) {
-      const scrub = 1 - Math.min(0.15, res.impact * 0.002);
-      velX *= scrub;
-      velZ *= scrub;
+      if (surfaceOnWater) {
+        // Buoyant cushioned splashdown absorption into the water cushion
+        waterDipVel -= Math.min(6.0, res.impact * 0.14);
+        const waterScrub = 1 - Math.min(0.1, res.impact * 0.0012);
+        velX *= waterScrub;
+        velZ *= waterScrub;
+      } else {
+        // Compress suspension smoothly on touchdown (absorbed heave + slight
+        // nose-dive settle) without bouncing harshly
+        if (res.impact > 2) kickBounce(Math.min(4.8, res.impact * 0.065));
+        const scrub = 1 - Math.min(0.12, res.impact * 0.0018);
+        velX *= scrub;
+        velZ *= scrub;
+      }
     }
   }
   if (!airborne) hopping = false;
@@ -930,31 +1351,76 @@ function stepBuggy(dt) {
   model.rotation.set(tiltPitch, 0, tiltRoll);
   model.position.y = 0;
 
-  // The body on its critically damped springs
-  bounceVel += (-SPRING * bounce - DAMPING * bounceVel) * dt;
-  bounce = THREE.MathUtils.clamp(bounce + bounceVel * dt, -0.6, 0.6);
+  // The body on its critically damped springs (substepped for FPS invariance)
+  // + buoyant splashdown cushion
+  if (Math.abs(bounce) > 1e-4 || Math.abs(bounceVel) > 1e-4) {
+    const bSteps =
+      dt > WATER_DIP_MAX_DT + 1e-6 ? Math.ceil(dt / WATER_DIP_MAX_DT) : 1;
+    const bDt = dt / bSteps;
+    for (let i = 0; i < bSteps; i++) {
+      bounceVel += (-SPRING * bounce - DAMPING * bounceVel) * bDt;
+      bounce = THREE.MathUtils.clamp(bounce + bounceVel * bDt, -0.75, 0.55);
+    }
+  } else {
+    bounce = 0;
+    bounceVel = 0;
+  }
+  if (Math.abs(waterDip) > 1e-4 || Math.abs(waterDipVel) > 1e-4) {
+    const dipSteps =
+      dt > WATER_DIP_MAX_DT + 1e-6 ? Math.ceil(dt / WATER_DIP_MAX_DT) : 1;
+    const dipDt = dt / dipSteps;
+    for (let i = 0; i < dipSteps; i++) {
+      waterDipVel +=
+        (-WATER_DIP_SPRING * waterDip - WATER_DIP_DAMP * waterDipVel) * dipDt;
+      waterDip = THREE.MathUtils.clamp(
+        waterDip + waterDipVel * dipDt,
+        -1.5,
+        0.35
+      );
+    }
+  } else {
+    waterDip = 0;
+    waterDipVel = 0;
+  }
+
   const leanEase = 1 - Math.exp(-dt / LEAN_EASE_SECONDS);
-  const squatTarget = airborne ? 0 : driveAccel * SQUAT_PER_ACCEL;
-  const leanTarget = airborne ? 0 : -forward * yawRate * LEAN_PER_ACCEL;
+  // Subtle bow-up hover trim under forward speed/acceleration and gentle
+  // inward turn banking smoothly blended by hoverFold
+  const hoverBowTrim =
+    hoverFold *
+    (0.025 * Math.min(1, Math.max(0, forward) / 150) +
+      Math.max(0, netAccel) * 0.0014);
+  const squatTarget = airborne
+    ? 0
+    : netAccel * SQUAT_PER_ACCEL * 1.45 + hoverBowTrim;
+  const rollGain = THREE.MathUtils.lerp(
+    -LEAN_PER_ACCEL,
+    HOVER_BANK_PER_ACCEL,
+    hoverFold
+  );
+  const leanTarget = airborne ? 0 : forward * yawRate * rollGain;
   squat +=
     (THREE.MathUtils.clamp(squatTarget, -MAX_LEAN, MAX_LEAN) - squat) *
     leanEase;
   lean +=
     (THREE.MathUtils.clamp(leanTarget, -MAX_LEAN, MAX_LEAN) - lean) * leanEase;
   if (model.body) {
-    const bob = onWater ? Math.sin(performance.now() * 0.0024) * 0.12 : 0;
-    model.body.position.y = bounce + bob;
+    // Deterministic idle hover cushion pulse (<= 0.05 u) coupled to simTime
+    const bob =
+      hoverFold > 0.01 ? Math.sin(simTime * 2.4) * 0.045 * hoverFold : 0;
+    model.body.position.y = bounce + waterDip + bob;
     model.body.rotation.set(squat, 0, lean);
   }
   // Over water (or flying over it) the wheels fold flat to hover
   hoverFold = ChillFlightLogic.stepBuggyHoverFold(
     hoverFold,
-    surface.kind === 'water',
+    surfaceOnWater,
     dt
   );
   setBuggyHoverFold(model, hoverFold);
   if (model.wheels) {
-    const roll = (forward * dt) / BUGGY_WHEEL_RADIUS;
+    const spinScale = airborne ? 0.6 : hardBrake && !surfaceOnWater ? 0.2 : 1;
+    const roll = (forward * spinScale * dt) / BUGGY_WHEEL_RADIUS;
     for (const wheel of model.wheels) wheel.rotation.x -= roll;
   }
   if (model.steerPivots) {
@@ -982,13 +1448,14 @@ function stepBuggy(dt) {
   }
 
   // --- WHAT THE REST OF THE GAME READS ---
-  state.flightSpeedMultiplier = speed / KTS_PER_MULT;
-  rescue((state.targetFlightSpeed || 0) * KTS_PER_MULT, joyY, speed, dt);
+  const finalSpeed = Math.hypot(velX, velZ);
+  state.flightSpeedMultiplier = finalSpeed / KTS_PER_MULT;
+  rescue((state.targetFlightSpeed || 0) * KTS_PER_MULT, joyY, finalSpeed, dt);
   state._nextYaw = yaw;
   state.verticalVelocity = 0;
   state.lastY = pos.y;
-  state.isOnWater = !airborne && onWater;
-  state.isOnGround = !airborne && !onWater;
+  state.isOnWater = !airborne && surfaceOnWater;
+  state.isOnGround = !airborne && !surfaceOnWater;
   setOnWheels(state.isOnGround);
   state.targetPitch = 0;
   state.targetRoll = 0;
@@ -998,18 +1465,59 @@ function stepBuggy(dt) {
   state.isSteepPitch = false;
   state.sharpTurnAmount = 0;
   // Smoke or dust off the tyres braking hard or drifting
-  const braking = joyY < -0.2 && forward > 15 ? Math.min(1, -joyY) : 0;
+  const braking =
+    hardBrake && forward > 5
+      ? 1
+      : joyY < -0.2 && forward > 15
+        ? Math.min(1, -joyY)
+        : 0;
   const drifting = THREE.MathUtils.clamp((Math.abs(slip) - 0.1) / 0.3, 0, 1);
   state.buggySlide =
-    !airborne && !onWater && speed > 15 ? Math.max(braking, drifting) : 0;
+    !airborne && !surfaceOnWater && finalSpeed > 15
+      ? Math.max(braking, drifting)
+      : 0;
   // The same off water, for the spray thrown up by hard turns and stops
   state.buggySpray =
-    !airborne && onWater && speed > 15 ? Math.max(braking, drifting) : 0;
+    !airborne && surfaceOnWater && finalSpeed > 15
+      ? Math.max(braking, drifting)
+      : 0;
   state.buggySlip = airborne ? 0 : slip;
+
+  // Populate pre-allocated telemetry struct in place (zero allocations)
+  const tel = state.buggyTelemetry;
+  tel.surface = traction.surface;
+  tel.wetness = traction.wetness;
+  tel.roadSnow = traction.roadSnow;
+  tel.braking = braking;
+  tel.throttleLoad = THREE.MathUtils.clamp(netAccel / 50, -1, 1);
+  tel.cornerLoad = THREE.MathUtils.clamp((forward * yawRate) / 115, -1, 1);
+  tel.hoverFold = hoverFold;
+  tel.airborne = airborne;
+  tel.velX = velX;
+  tel.velZ = velZ;
+  tel.velY = velY;
+  const frontSlip = airborne ? 0 : Math.max(braking, drifting * 0.6);
+  const rearSlip = airborne ? 0 : Math.max(braking * 0.9, drifting);
+  tel.wheelSlip[0] = frontSlip;
+  tel.wheelSlip[1] = frontSlip;
+  tel.wheelSlip[2] = rearSlip;
+  tel.wheelSlip[3] = rearSlip;
+  _suspParams.dt = dt;
+  _suspParams.airborne = airborne;
+  _suspParams.onWater = surfaceOnWater;
+  _suspParams.throttleLoad = tel.throttleLoad;
+  _suspParams.cornerLoad = tel.cornerLoad;
+  _suspParams.bounce = bounce;
+  ChillFlightLogic.stepBuggySuspension(
+    tel.wheelOffsetY,
+    tel.wheelContact,
+    _suspParams
+  );
+  setBuggyWheelOffsets(model, tel.wheelOffsetY, hoverFold);
 
   // Moves learned, for the Help hints: a hop, a drift held a couple of seconds
   if (hop) noteMove('hop');
   driftTime = state.buggySlide > 0 && drifting > 0.5 ? driftTime + dt : 0;
   if (driftTime > DRIFT_LEARNED_SECONDS) noteMove('slide');
-  if (hardBrake && !airborne && speed > 15) noteMove('brake');
+  if (hardBrake && !airborne && finalSpeed > 15) noteMove('brake');
 }

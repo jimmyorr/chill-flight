@@ -649,6 +649,10 @@ function getPoliceCarParts() {
   return cachedPoliceParts;
 }
 
+// Maps standard telemetry wheel order [FL, FR, RL, RR] to model.wheels order
+// [FL, RL, FR, RR]
+const WHEEL_TELEMETRY_TO_MODEL = [0, 2, 1, 3];
+
 // Deploys or stows the amphibious hovercraft conversion (fold 0 on land -> 1
 // on water): inflates the underbody air-cushion skirt, extends the wheel-arch
 // outrigger swing-arms, tips all four 5-spoke wheels flat as lift/thrust fans,
@@ -660,11 +664,11 @@ export function setBuggyHoverFold(model, fold) {
   const showHover = t > 0.01;
 
   for (const wheel of model.wheels) {
-    const {side, baseX, baseY} = wheel.userData;
+    const {side, baseX, baseY, suspY = 0} = wheel.userData;
     wheel.rotation.order = 'ZXY';
     wheel.rotation.z = side * t * (Math.PI / 2);
     wheel.position.x = baseX + side * HOVER_OUT * t;
-    wheel.position.y = baseY - HOVER_DROP * t;
+    wheel.position.y = baseY - HOVER_DROP * t + suspY * (1 - t);
   }
 
   if (model.hoverSkirt) {
@@ -693,6 +697,23 @@ export function setBuggyHoverFold(model, fold) {
         pod.scale.set(t, 0.65 + 0.35 * t, 0.75 + 0.25 * t);
       }
     }
+  }
+}
+
+// Applies per-wheel suspension vertical travel (offsets in [FL, FR, RL, RR]
+// order, positive = compression up into arch, negative = droop). Fades cleanly
+// to 0 as wheels fold flat into hover pods on water.
+export function setBuggyWheelOffsets(model, offsets, fold = 0) {
+  if (!model.wheels || !offsets) return;
+  const t = fold * fold * (3 - 2 * fold);
+  const landScale = 1 - t;
+  for (let i = 0; i < 4; i++) {
+    const wheel = model.wheels[WHEEL_TELEMETRY_TO_MODEL[i]];
+    if (!wheel) continue;
+    const suspY = offsets[i] || 0;
+    wheel.userData.suspY = suspY;
+    wheel.position.y =
+      wheel.userData.baseY - HOVER_DROP * t + suspY * landScale;
   }
 }
 

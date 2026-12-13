@@ -19,9 +19,11 @@
  *     a hill too steep to drive, and backing off a wall
  */
 import {ChillFlightLogic} from '../chill-flight-logic.js';
-import {PLANE_HANDLING} from '../constants.js';
-import {BUGGY_WHEELBASE} from '../buggy-model.js';
+import {PLANE_HANDLING, WATER_LEVEL, waterSwell} from '../constants.js';
+import {BUGGY_AXLES, BUGGY_WHEELBASE} from '../buggy-model.js';
 import {DRIVE_AUTOPILOT, DrivingAutopilotCore} from '../autopilot-logic.js';
+import {RAMP, rampDeckIn, rampEnteredIn, rampTopIn} from '../ramp-logic.js';
+import {simplex} from '../noise.js';
 
 console.log('Testing buggy driving mechanics...');
 
@@ -1384,6 +1386,609 @@ check(
       Math.abs(driftLeft.slipYaw + driftRight.slipYaw) < 1e-9 &&
       topSeat.slipYaw === 0,
     `left=${driftLeft.slipYaw.toFixed(3)}, right=${driftRight.slipYaw.toFixed(3)}`
+  );
+}
+
+// --- 14. PHASE 2: COUNTER-STEER, WEIGHT TRANSFER, SURFACES, WAVES & HIGH-FPS LAUNCH INVARIANCE ---
+{
+  const {
+    BUGGY_SURFACES,
+    sampleBuggyTraction,
+    iceFactorAt,
+    buggyDrag,
+    buggyDriveAccel,
+    stepBuggyHandling,
+    stepBuggyVertical,
+    buggyWheelContact,
+  } = ChillFlightLogic;
+  const RAD_TO_DEG = 180 / Math.PI;
+  ChillFlightLogic.WORLD_SEED = 20260101;
+  simplex.seed(20260101);
+
+  // 14a. Progressive drift + smooth counter-steer (gentle hold + firm catch without opposite snap whip)
+  const runCounterSteer = ({
+    surface = 'dirt',
+    kind = 'ground',
+    counterSteer = -0.5,
+    counterDur = 1.0,
+    fps = 60,
+  }) => {
+    const dt = 1 / fps;
+    const car = {velX: 0, velZ: -200, yaw: 0, yawRate: 0, steer: 0, lean: 0};
+    let minSlip = Infinity;
+    let holdSum = 0;
+    let holdN = 0;
+    let catchTime = null;
+    const total = 1.5 + counterDur + 1.5;
+    for (let i = 0; i < Math.round(total * fps); i++) {
+      const t = i * dt;
+      const steerIn = t < 1.5 ? 1.0 : t < 1.5 + counterDur ? counterSteer : 0;
+      const fx = -Math.sin(car.yaw);
+      const fz = -Math.cos(car.yaw);
+      let forward = car.velX * fx + car.velZ * fz;
+      const side = car.velX * Math.cos(car.yaw) - car.velZ * Math.sin(car.yaw);
+      const tr = sampleBuggyTraction({kind, surface});
+      const drag = buggyDrag(forward, tr.rollDrag);
+      const driveAccel = buggyDriveAccel({
+        forward,
+        joyY: 0,
+        cruise: 200,
+        top: topKts,
+        drag,
+        accelScale: tr.accel,
+        brakeScale: tr.brake,
+      });
+      forward += driveAccel * dt;
+      forward -= Math.sign(forward) * Math.min(Math.abs(forward), drag * dt);
+      const slipDeg =
+        stepBuggyHandling(car, {
+          forward,
+          side,
+          steerIn,
+          kind,
+          surface,
+          traction: tr,
+          driveAccel,
+          airborne: false,
+          wheelbase: BUGGY_WHEELBASE,
+          topSpeed: topKts,
+          dt,
+        }) * RAD_TO_DEG;
+      if (t >= 1.5 && t < 1.5 + counterDur) {
+        if (slipDeg < minSlip) minSlip = slipDeg;
+        if (t >= 1.7 && t <= 1.5 + counterDur - 0.1) {
+          holdSum += slipDeg;
+          holdN++;
+        }
+      } else if (t >= 1.5 + counterDur && catchTime === null) {
+        if (Math.abs(slipDeg) < 5) catchTime = t - (1.5 + counterDur);
+      }
+    }
+    return {
+      meanHoldDeg: holdN ? holdSum / holdN : 0,
+      minSlipDeg: minSlip,
+      catchTime: catchTime === null ? -1 : catchTime,
+    };
+  };
+
+  const gentleCS = runCounterSteer({counterSteer: -0.5, counterDur: 1.0});
+  check(
+    'Gentle counter-steer (-0.5) holds a controllable 10-22 deg dirt drift and catches cleanly on release',
+    gentleCS.meanHoldDeg >= 10 &&
+      gentleCS.meanHoldDeg <= 22 &&
+      gentleCS.minSlipDeg > 5 &&
+      gentleCS.catchTime > 0 &&
+      gentleCS.catchTime < 1.0,
+    `hold=${gentleCS.meanHoldDeg.toFixed(1)} deg, min=${gentleCS.minSlipDeg.toFixed(1)} deg, catch=${gentleCS.catchTime.toFixed(2)} s`
+  );
+
+  const firmCS60 = runCounterSteer({
+    counterSteer: -0.85,
+    counterDur: 0.7,
+    fps: 60,
+  });
+  const firmCS144 = runCounterSteer({
+    counterSteer: -0.85,
+    counterDur: 0.7,
+    fps: 144,
+  });
+  check(
+    'Firm counter-steer (-0.85) catches cleanly without opposite-direction snap whip across 60 and 144 fps',
+    firmCS60.minSlipDeg > -6 &&
+      firmCS144.minSlipDeg > -6 &&
+      Math.abs(firmCS60.minSlipDeg - firmCS144.minSlipDeg) < 1.5,
+    `60fps min=${firmCS60.minSlipDeg.toFixed(2)} deg, 144fps min=${firmCS144.minSlipDeg.toFixed(2)} deg`
+  );
+
+  // 14b. Longitudinal weight transfer: trail-braking increases turn-in / drift angle
+  const simWeightTransfer = ({brake = 0, driveAccel = 0}) => {
+    const car = {velX: 0, velZ: -170, yaw: 0, yawRate: 0, steer: 0, lean: 0};
+    let peak = 0;
+    for (let i = 0; i < 60; i++) {
+      const fx = -Math.sin(car.yaw);
+      const fz = -Math.cos(car.yaw);
+      const forward = Math.max(110, car.velX * fx + car.velZ * fz);
+      const side = car.velX * Math.cos(car.yaw) - car.velZ * Math.sin(car.yaw);
+      const s = stepBuggyHandling(car, {
+        forward,
+        side,
+        steerIn: 0.7,
+        kind: 'ground',
+        surface: 'dirt',
+        driveAccel,
+        brake,
+        airborne: false,
+        wheelbase: BUGGY_WHEELBASE,
+        topSpeed: topKts,
+        dt: 1 / 60,
+      });
+      if (Math.abs(s) > peak) peak = Math.abs(s);
+    }
+    return peak * RAD_TO_DEG;
+  };
+  const neutralTurn = simWeightTransfer({brake: 0, driveAccel: 0});
+  const trailBrakeTurn = simWeightTransfer({brake: 0.85, driveAccel: -45});
+  check(
+    'Trail-braking weight transfer rotates the buggy more eagerly than neutral cruising at steer=0.7',
+    neutralTurn < 5 && trailBrakeTurn > neutralTurn + 4,
+    `neutral=${neutralTurn.toFixed(1)} deg, trailBrake=${trailBrakeTurn.toFixed(1)} deg`
+  );
+
+  // 14c. All 10 surface/biome/weather traction profiles, iceFactorAt, drag & zero-alloc out reuse
+  const expectedSurfaces = [
+    'tarmac',
+    'wet_tarmac',
+    'snow_road',
+    'dirt',
+    'salt_pan',
+    'sand',
+    'snow',
+    'swamp',
+    'ice',
+    'water',
+  ];
+  check(
+    'BUGGY_SURFACES defines all 10 surface traction profiles',
+    expectedSurfaces.every((k) => Boolean(BUGGY_SURFACES[k])),
+    expectedSurfaces.filter((k) => !BUGGY_SURFACES[k]).join(',')
+  );
+
+  const reusedOut = {};
+  const tarmacTr = sampleBuggyTraction({kind: 'road'}, reusedOut);
+  const reusedSameRef = tarmacTr === reusedOut;
+  const wetTr = sampleBuggyTraction({kind: 'road', roadWet: 1});
+  const snowRoadTr = sampleBuggyTraction({kind: 'road', roadSnow: 1});
+  const dirtRoadTr = sampleBuggyTraction({kind: 'road', roadDirt: true});
+  const airportTr = sampleBuggyTraction({kind: 'ground', pavedAirport: true});
+  const sandTr = sampleBuggyTraction({kind: 'ground', desert: 1});
+  const snowTr = sampleBuggyTraction({kind: 'ground', snow: 1});
+  const swampTr = sampleBuggyTraction({kind: 'ground', swamp: 1});
+  const saltTr = sampleBuggyTraction({kind: 'ground', desert: 1, saltPan: 1});
+  const iceTr = sampleBuggyTraction({kind: 'ground', snow: 1, ice: 1});
+  check(
+    'sampleBuggyTraction classifies tarmac, wet_tarmac, snow_road, dirt road, airport, sand, snow, swamp, salt_pan, and ice with distinct grip & drag',
+    reusedSameRef &&
+      tarmacTr.surface === 'tarmac' &&
+      wetTr.surface === 'wet_tarmac' &&
+      snowRoadTr.surface === 'snow_road' &&
+      dirtRoadTr.surface === 'dirt' &&
+      airportTr.surface === 'tarmac' &&
+      sandTr.surface === 'sand' &&
+      snowTr.surface === 'snow' &&
+      swampTr.surface === 'swamp' &&
+      saltTr.surface === 'salt_pan' &&
+      iceTr.surface === 'ice' &&
+      tarmacTr.maxGrip > wetTr.maxGrip &&
+      wetTr.maxGrip > snowRoadTr.maxGrip &&
+      dirtRoadTr.maxGrip > sandTr.maxGrip &&
+      sandTr.maxGrip > snowTr.maxGrip &&
+      snowTr.maxGrip > iceTr.maxGrip &&
+      buggyDrag(100, sandTr.rollDrag) > buggyDrag(100, tarmacTr.rollDrag) &&
+      buggyDrag(100, swampTr.rollDrag) > buggyDrag(100, dirtRoadTr.rollDrag) &&
+      buggyDrag(100, iceTr.rollDrag) < buggyDrag(100, tarmacTr.rollDrag),
+    `grips tarmac=${tarmacTr.maxGrip} wet=${wetTr.maxGrip} snowRd=${snowRoadTr.maxGrip} dirt=${dirtRoadTr.maxGrip} sand=${sandTr.maxGrip} snow=${snowTr.maxGrip} ice=${iceTr.maxGrip}`
+  );
+
+  // Dry paved tarmac in a snow biome reports roadSnow === 0
+  const drySnowBiomeRoad = sampleBuggyTraction({
+    kind: 'road',
+    roadDirt: false,
+    snow: 1,
+    roadSnow: 0,
+  });
+  check(
+    'Dry paved road in a snow biome reports tarmac with roadSnow === 0',
+    drySnowBiomeRoad.surface === 'tarmac' && drySnowBiomeRoad.roadSnow === 0,
+    `surface=${drySnowBiomeRoad.surface}, roadSnow=${drySnowBiomeRoad.roadSnow}`
+  );
+
+  // iceFactorAt distinguishes temperate south, dry arctic inland snow, and real frozen lake/sea-ice shelf
+  check(
+    'iceFactorAt returns 0 in temperate & dry arctic inland snow, and >0.8 on frozen lake/sea-ice shelf',
+    iceFactorAt(0, 0, 50, simplex, WATER_LEVEL) === 0 &&
+      iceFactorAt(-8000, -20500, 53.26, simplex, WATER_LEVEL) === 0 &&
+      iceFactorAt(-6500, -21500, WATER_LEVEL + 0.6, simplex, WATER_LEVEL) >
+        0.8 &&
+      iceFactorAt(19000, -31000, WATER_LEVEL + 17.35, simplex, WATER_LEVEL) >
+        0.8
+  );
+
+  // Light counter-steer (-0.05, -0.20) from a +10 deg slide never inflates slip angle
+  let inflated = false;
+  let maxInflatedDeg = 0;
+  for (const surf of ['tarmac', 'dirt', 'ice', 'water']) {
+    for (const cs of [-0.05, -0.2]) {
+      const initRad = (10 * Math.PI) / 180;
+      const spd = 180;
+      const c = {
+        velX: spd * Math.sin(initRad),
+        velZ: -spd * Math.cos(initRad),
+        yaw: 0,
+        yawRate: 0,
+        steer: 0,
+        lean: 0.5,
+        slide: 0,
+        catchTimer: 0,
+        catchSign: 0,
+      };
+      for (let i = 0; i < 60; i++) {
+        const fx = -Math.sin(c.yaw);
+        const fz = -Math.cos(c.yaw);
+        const rx = Math.cos(c.yaw);
+        const rz = -Math.sin(c.yaw);
+        const sl = stepBuggyHandling(c, {
+          forward: c.velX * fx + c.velZ * fz,
+          side: c.velX * rx + c.velZ * rz,
+          steerIn: cs,
+          kind:
+            surf === 'water' ? 'water' : surf === 'tarmac' ? 'road' : 'ground',
+          surface: surf,
+          airborne: false,
+          wheelbase: BUGGY_WHEELBASE,
+          topSpeed: ChillFlightLogic.BUGGY_DRIVE.TOP_SPEED,
+          dt: 1 / 60,
+        });
+        const deg = (Math.abs(sl) * 180) / Math.PI;
+        if (deg > maxInflatedDeg) maxInflatedDeg = deg;
+        if (deg > 10.6) inflated = true;
+      }
+    }
+  }
+  check(
+    'Light counter-steer (-0.05, -0.20) never inflates a 10 deg slide on tarmac, dirt, ice, or water',
+    !inflated,
+    `maxSlip=${maxInflatedDeg.toFixed(2)} deg`
+  );
+
+  // Hard-brake power-slide + firm counter-steer catches without opposite-side whip
+  const psCar = {
+    velX: 0,
+    velZ: -160,
+    yaw: 0,
+    yawRate: 0,
+    steer: 0,
+    lean: 0,
+    slide: 0,
+    catchTimer: 0,
+    catchSign: 0,
+  };
+  for (let i = 0; i < 30; i++) {
+    const fx = -Math.sin(psCar.yaw);
+    const fz = -Math.cos(psCar.yaw);
+    const rx = Math.cos(psCar.yaw);
+    const rz = -Math.sin(psCar.yaw);
+    stepBuggyHandling(psCar, {
+      forward: psCar.velX * fx + psCar.velZ * fz,
+      side: psCar.velX * rx + psCar.velZ * rz,
+      steerIn: 1.0,
+      kind: 'ground',
+      surface: 'dirt',
+      slide: true,
+      brake: 1,
+      airborne: false,
+      wheelbase: BUGGY_WHEELBASE,
+      topSpeed: ChillFlightLogic.BUGGY_DRIVE.TOP_SPEED,
+      dt: 1 / 60,
+    });
+  }
+  let minPowerSlideCatchDeg = 999;
+  for (let i = 0; i < 30; i++) {
+    const fx = -Math.sin(psCar.yaw);
+    const fz = -Math.cos(psCar.yaw);
+    const rx = Math.cos(psCar.yaw);
+    const rz = -Math.sin(psCar.yaw);
+    const sl = stepBuggyHandling(psCar, {
+      forward: psCar.velX * fx + psCar.velZ * fz,
+      side: psCar.velX * rx + psCar.velZ * rz,
+      steerIn: -0.85,
+      kind: 'ground',
+      surface: 'dirt',
+      slide: true,
+      brake: 1,
+      airborne: false,
+      wheelbase: BUGGY_WHEELBASE,
+      topSpeed: ChillFlightLogic.BUGGY_DRIVE.TOP_SPEED,
+      dt: 1 / 60,
+    });
+    const deg = (sl * 180) / Math.PI;
+    if (deg < minPowerSlideCatchDeg) minPowerSlideCatchDeg = deg;
+  }
+  check(
+    'Hard-brake power slide + firm counter-steer (-0.85) catches cleanly without opposite whip',
+    minPowerSlideCatchDeg > -5,
+    `minSlip=${minPowerSlideCatchDeg.toFixed(2)} deg`
+  );
+
+  // 14d. hoverFold smoothly blends land-to-water lateral grip
+  const fold0 = sampleBuggyTraction({kind: 'water', hoverFold: 0});
+  const foldHalf = sampleBuggyTraction({kind: 'water', hoverFold: 0.5});
+  const fold1 = sampleBuggyTraction({kind: 'water', hoverFold: 1});
+  check(
+    'hoverFold smoothly blends lateral grip between land tyres and water hovercraft',
+    fold0.gripRate > foldHalf.gripRate &&
+      foldHalf.gripRate > fold1.gripRate &&
+      fold1.surface === 'water' &&
+      Math.abs(fold1.gripRate - BUGGY_SURFACES.water.gripRate) < 1e-6,
+    `gripRate fold0=${fold0.gripRate.toFixed(2)}, fold0.5=${foldHalf.gripRate.toFixed(2)}, fold1=${fold1.gripRate.toFixed(2)}`
+  );
+
+  // 14e. Wave-coupled waterSwell produces smooth non-zero wave height/slopes in open water and calms in shallows
+  const swellDeep = waterSwell(100, -250, 2.5, 10, {
+    height: 0,
+    slopeX: 0,
+    slopeZ: 0,
+    calm: 1,
+  });
+  const swellShallow = waterSwell(100, -250, 2.5, 0.5, {
+    height: 0,
+    slopeX: 0,
+    slopeZ: 0,
+    calm: 1,
+  });
+  check(
+    'waterSwell provides non-zero wave coupling in deep water and calms smoothly in shallows',
+    swellDeep.calm === 1 &&
+      (Math.abs(swellDeep.height) > 0.01 ||
+        Math.hypot(swellDeep.slopeX, swellDeep.slopeZ) > 0.001) &&
+      swellShallow.calm === 0 &&
+      swellShallow.height === 0 &&
+      swellShallow.slopeX === 0 &&
+      swellShallow.slopeZ === 0
+  );
+
+  // 14f. stepBuggyVertical zero-alloc out reuse + 30/60/120/144 fps crest & wooden ramp launch invariance
+  const vertOut = {y: 0, velY: 0, airborne: false, impact: 0, rampTime: 0};
+  const vertRet = stepBuggyVertical(
+    {
+      y: 0,
+      velY: 0,
+      airborne: false,
+      surfaceHeight: 0,
+      groundVelY: 0,
+      onWater: false,
+      dt: 1 / 60,
+    },
+    vertOut
+  );
+  check(
+    'stepBuggyVertical reuses caller-supplied out object without allocating',
+    vertRet === vertOut
+  );
+
+  // Wheel-smoothed crest across 30/60/120/144 fps (regression guard for Phase 1 120/144 fps launch failure)
+  const crestPeaks = [];
+  for (const fps of [30, 60, 120, 144]) {
+    const dt = 1 / fps;
+    const speed = 160;
+    let z = 40;
+    let y = 50;
+    let velY = 0;
+    let airborne = false;
+    let rampTime = 0;
+    let peak = 0;
+    const CREST_Z = -160;
+    const hAt = (pz) =>
+      pz >= 0
+        ? 50
+        : pz >= CREST_Z
+          ? 50 + 0.25 * -pz
+          : 90 - 0.1 * (CREST_Z - pz);
+    const contact = {};
+    const out = {};
+    for (let i = 0; i < fps * 5; i++) {
+      z -= speed * dt;
+      const fZ = z + BUGGY_AXLES.front;
+      const rZ = z + BUGGY_AXLES.rear;
+      buggyWheelContact(
+        [hAt(fZ), hAt(fZ), hAt(rZ), hAt(rZ)],
+        BUGGY_AXLES,
+        hAt(z),
+        contact
+      );
+      const res = stepBuggyVertical(
+        {
+          y,
+          velY,
+          airborne,
+          surfaceHeight: contact.height,
+          groundVelY: speed * contact.along,
+          onWater: false,
+          rampTime,
+          dt,
+        },
+        out
+      );
+      y = res.y;
+      velY = res.velY;
+      airborne = res.airborne;
+      rampTime = res.rampTime;
+      const air = y - hAt(z);
+      if (air > peak) peak = air;
+    }
+    crestPeaks.push(peak);
+  }
+  const crestSpread = Math.max(...crestPeaks) - Math.min(...crestPeaks);
+  check(
+    'Wheel-smoothed terrain crest launches consistently across 30/60/120/144 fps',
+    Math.min(...crestPeaks) > 25 && crestSpread < 3,
+    `peaks=${crestPeaks.map((p) => p.toFixed(1)).join('/')} u, spread=${crestSpread.toFixed(2)} u`
+  );
+
+  // Wooden ramp launch across 30/60/120/144 fps (regression guard for Phase 1 144 fps ledgeDrop abort)
+  const rampPeaks = [];
+  const BASE = 50;
+  const ramps = [0, 0, BASE, Math.PI];
+  for (const fps of [30, 60, 120, 144]) {
+    const dt = 1 / fps;
+    const speed = 180;
+    let z = 60;
+    let y = BASE;
+    let velY = 0;
+    let airborne = false;
+    let rampTime = 0;
+    let onRampDeck = false;
+    let peak = 0;
+    const contact = {};
+    const out = {};
+    for (let i = 0; i < fps * 5; i++) {
+      const oldZ = z;
+      z -= speed * dt;
+      const rampHere = rampTopIn(ramps, 0, z);
+      onRampDeck =
+        rampHere > -Infinity &&
+        (onRampDeck ||
+          y >= rampHere - RAMP.STEP ||
+          rampEnteredIn(ramps, 0, oldZ, 0, z, y));
+      const dAt = (pz) =>
+        onRampDeck ? rampTopIn(ramps, 0, pz) : rampDeckIn(ramps, 0, pz, y);
+      const hAt = (pz) => Math.max(BASE, dAt(pz));
+      const deckC = dAt(z);
+      let slopeC = 0;
+      if (deckC > -Infinity) {
+        const a = dAt(z + 1);
+        const c = dAt(z - 1);
+        slopeC =
+          a > -Infinity && c > -Infinity
+            ? (c - a) / 2
+            : c > -Infinity
+              ? c - deckC
+              : a > -Infinity
+                ? deckC - a
+                : 0;
+      }
+      const fZ = z + BUGGY_AXLES.front;
+      const rZ = z + BUGGY_AXLES.rear;
+      buggyWheelContact(
+        [hAt(fZ), hAt(fZ), hAt(rZ), hAt(rZ)],
+        BUGGY_AXLES,
+        hAt(z),
+        contact
+      );
+      const straddling = deckC > BASE || dAt(fZ) > BASE || dAt(rZ) > BASE;
+      const res = stepBuggyVertical(
+        {
+          y,
+          velY,
+          airborne,
+          surfaceHeight: contact.height,
+          groundVelY: speed * (straddling ? slopeC : contact.along),
+          onWater: false,
+          rampTime,
+          dt,
+        },
+        out
+      );
+      y = res.y;
+      velY = res.velY;
+      airborne = res.airborne;
+      rampTime = res.rampTime;
+      const air = y - BASE;
+      if (air > peak) peak = air;
+    }
+    rampPeaks.push(peak);
+  }
+  const rampSpread = Math.max(...rampPeaks) - Math.min(...rampPeaks);
+  check(
+    'Wooden ramp launches cleanly without 144 fps abort across 30/60/120/144 fps',
+    Math.min(...rampPeaks) > 50 && rampSpread < 3,
+    `peaks=${rampPeaks.map((p) => p.toFixed(1)).join('/')} u, spread=${rampSpread.toFixed(2)} u`
+  );
+
+  // 14i. Normal-based glancing collisions preserve >90% tangential speed on a 15 deg graze
+  const glance15 = ChillFlightLogic.resolveBuggyGlance(
+    200 * Math.cos((15 * Math.PI) / 180),
+    200 * Math.sin((15 * Math.PI) / 180),
+    0,
+    1,
+    {}
+  );
+  const tangSpeed15 = Math.hypot(glance15.velX, glance15.velZ);
+  const glanceDiag = ChillFlightLogic.resolveBuggyGlance(
+    180 * Math.cos((60 * Math.PI) / 180),
+    180 * Math.sin((60 * Math.PI) / 180),
+    -Math.SQRT1_2,
+    Math.SQRT1_2,
+    {}
+  );
+  check(
+    'resolveBuggyGlance preserves >90% tangential speed on a 15 deg graze and glances smoothly off diagonal walls',
+    glance15.velX > 180 &&
+      glance15.velZ < 0 &&
+      tangSpeed15 > 180 &&
+      glanceDiag.impact > 0 &&
+      Math.hypot(glanceDiag.velX, glanceDiag.velZ) > 150,
+    `15deg vel=(${glance15.velX.toFixed(1)}, ${glance15.velZ.toFixed(1)}), diagSpeed=${Math.hypot(glanceDiag.velX, glanceDiag.velZ).toFixed(1)}`
+  );
+
+  // 14j. 4-wheel suspension droops in air, tracks ground compression & weight transfer, and zeros on water
+  const suspOffsets = new Float32Array(4);
+  const suspContacts = new Float32Array(4);
+  for (let i = 0; i < 30; i++) {
+    ChillFlightLogic.stepBuggySuspension(suspOffsets, suspContacts, {
+      dt: 1 / 60,
+      airborne: true,
+      onWater: false,
+    });
+  }
+  const airDroop = suspOffsets[0];
+  const bumpHeights = [10.35, 10.0, 10.0, 10.0];
+  const bumpContact = ChillFlightLogic.buggyWheelContact(
+    bumpHeights,
+    BUGGY_AXLES,
+    10.0,
+    {}
+  );
+  for (let i = 0; i < 30; i++) {
+    ChillFlightLogic.stepBuggySuspension(suspOffsets, suspContacts, {
+      dt: 1 / 60,
+      airborne: false,
+      onWater: false,
+      wheelHeights: bumpHeights,
+      axles: BUGGY_AXLES,
+      contact: bumpContact,
+      throttleLoad: 0.5,
+      cornerLoad: 0,
+      bounce: -0.2,
+    });
+  }
+  const flComp = suspOffsets[0];
+  const rearLoad = suspContacts[2];
+  const frontLoad = suspContacts[0];
+  for (let i = 0; i < 30; i++) {
+    ChillFlightLogic.stepBuggySuspension(suspOffsets, suspContacts, {
+      dt: 1 / 60,
+      airborne: false,
+      onWater: true,
+    });
+  }
+  check(
+    'stepBuggySuspension droops wheels in air, tracks ground compression & weight transfer, and zeros on water',
+    airDroop < -0.3 &&
+      flComp > 0.05 &&
+      rearLoad > frontLoad &&
+      Math.abs(suspOffsets[0]) < 0.02 &&
+      suspContacts[0] === 0,
+    `airDroop=${airDroop.toFixed(3)}, flComp=${flComp.toFixed(3)}, frontLoad=${frontLoad.toFixed(2)}, rearLoad=${rearLoad.toFixed(2)}, waterOff=${suspOffsets[0].toFixed(3)}`
   );
 }
 
