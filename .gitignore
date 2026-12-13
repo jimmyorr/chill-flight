@@ -7,6 +7,8 @@ node_modules/
 dist/
 promo/
 build/
+fastlane/report.xml
+fastlane/README.md
 vendor/
 .npm-cache/
 .server-info
@@ -33,6 +35,7 @@ ios/appstore.properties
 *.p8
 *.swp
 *.lock
+!Gemfile.lock
 
 # --- Environment / Secrets ---
 .env

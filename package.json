@@ -9,7 +9,7 @@
     "dev": "vite",
     "prebuild": "node scripts/check-clean-source.js --mode=source && node scripts/sync-metadata.js",
     "build": "vite build",
-    "release": "node scripts/check-clean-source.js --mode=all && npm version patch --no-git-tag-version && node scripts/sync-version.js && npm run build",
+    "release": "node scripts/release.js",
     "release:tag": "node scripts/tag-release.js",
     "preview": "vite preview",
     "relay:dev": "npx -y wrangler dev -c relay/wrangler.toml",
