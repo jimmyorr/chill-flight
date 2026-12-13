@@ -246,6 +246,49 @@ export const SHOTS = {
       [4, 6, 0.5],
     ],
   },
+  'ray-chat': {
+    // Stopped on Meadow Field's runway (X = 1500, Z = 2400) on a fresh save,
+    // so Ray says hello in the dialog box, with the interface on
+    query:
+      'x=1750&y=2&z=2420&heading=90&speed=0&gear=1&tod=0.3&plane=biplane' +
+      '&livery=coral&ui=1&jobs=reset&cloudMood=fair',
+    preroll: 4,
+    stillTime: 3,
+  },
+  friends: {
+    // A Fly together group (staged with named wingmen, so each has a
+    // friend's name tag) over the eastern alien land's mushroom plateaus and
+    // basalt spires (X = 51000, Z = -2000: 10.2 East, 0.4 North), front view
+    query:
+      'x=51000&y=560&z=-2000&heading=90&tod=0.73&plane=biplane&livery=coral' +
+      '&smoke=1&weather=clear&cloudMood=mackerel' +
+      '&camOffset=24,-4,-95&camLook=-2,12,25',
+    preroll: 2.5,
+    stillTime: 0.5,
+    wingmen: [
+      {
+        plane: 'seaplane',
+        livery: 'teal',
+        frame: 'yaw',
+        offset: [-20, 9, 30],
+        name: 'Wren',
+      },
+      {
+        plane: 'biplane',
+        livery: 'ochre',
+        frame: 'yaw',
+        offset: [17, -8, 16],
+        name: 'Piper',
+      },
+      {
+        plane: 'jet',
+        livery: 'cobalt',
+        frame: 'yaw',
+        offset: [-2, 20, 80],
+        name: 'Kite',
+      },
+    ],
+  },
   'buggy-bridge': {
     // Driving across the snowy northern alpine fjord bridge (X = -13829,
     // Z = -16100: 2.77 West, 3.22 North) in pink alpenglow, 3/4 side view

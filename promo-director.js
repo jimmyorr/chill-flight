@@ -33,6 +33,8 @@ import {
   wingtipPoints,
 } from './plane-models.js';
 import {smokeColor, trailSmoke} from './particles.js';
+import {camera} from './sky.js';
+import {formatDistance} from './waypoint.js';
 import {newPropSpin, propSpinTarget, stepPropSpin} from './prop-spin-logic.js';
 
 const DEG = Math.PI / 180;
@@ -48,6 +50,8 @@ const _localQuat = new THREE.Quaternion();
 const _localEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _yAxis = new THREE.Vector3(0, 1, 0);
 const _rainbowSmoke = new THREE.Color();
+const _tagPos = new THREE.Vector3();
+let tagLayer = null;
 
 // Pose recorder state (only used when ?debug=1 or ?record=1)
 let isRecording = false;
@@ -142,6 +146,7 @@ function resolveWingmanSmoke(smokeSpec, liveryHex) {
 
 function disposeWingman(w) {
   scene.remove(w.group);
+  w.tag?.remove();
   const shared = navMats ? new Set(Object.values(navMats)) : null;
   w.group.traverse((child) => {
     if (!child.isSprite && child.geometry) child.geometry.dispose();
@@ -230,6 +235,46 @@ function updateSingleWingmanPose(w, delta, nowTime) {
       w.group.position.z += -Math.cos(yaw) * Math.cos(pitch) * stepDist;
     }
   }
+}
+
+// A wingman with a `name` gets the name tag a Fly together friend has
+// (multiplayer.js placeMarker: name and distance over the plane), so a promo
+// shot can stand in for a group flight. It stays visible under ?ui=0.
+function addNameTag(name) {
+  if (!tagLayer) {
+    tagLayer = document.createElement('div');
+    tagLayer.id = 'promo-name-tags';
+    document.body.append(tagLayer);
+  }
+  const marker = document.createElement('div');
+  marker.className = 'friend-marker';
+  marker.hidden = true;
+  const text = document.createElement('div');
+  text.className = 'friend-text';
+  marker.append(text);
+  marker.name = name;
+  tagLayer.append(marker);
+  return marker;
+}
+
+function placeNameTag(w) {
+  const tag = w.tag;
+  _tagPos.copy(w.group.position);
+  _tagPos.y += 10;
+  camera.updateMatrixWorld();
+  _tagPos.applyMatrix4(camera.matrixWorldInverse);
+  if (_tagPos.z >= 0) {
+    tag.hidden = true;
+    return;
+  }
+  _tagPos.applyMatrix4(camera.projectionMatrix);
+  const sx = ((_tagPos.x + 1) / 2) * window.innerWidth;
+  const sy = ((1 - _tagPos.y) / 2) * window.innerHeight;
+  tag.hidden = false;
+  tag.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+  const dist = formatDistance(w.group.position.distanceTo(planeGroup.position));
+  const text = `${tag.name} · ${dist}`;
+  if (tag.firstChild.textContent !== text) tag.firstChild.textContent = text;
 }
 
 export function spawnPromoWingmen(specs, startMs = performance.now()) {
@@ -322,6 +367,7 @@ export function spawnPromoWingmen(specs, startMs = performance.now()) {
       w.currentSpeed,
       w.spinScale
     );
+    if (spec.name) w.tag = addNameTag(String(spec.name));
     scene.add(group);
     wingmen.push(w);
   });
@@ -445,6 +491,7 @@ export function updatePromoDirector(delta, nowTime) {
       const w = wingmen[i];
       updateSingleWingmanPose(w, delta, nowTime);
       w.group.updateMatrixWorld(true);
+      if (w.tag) placeNameTag(w);
 
       if (w.props.length > 0) {
         const target = propSpinTarget(

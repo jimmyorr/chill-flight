@@ -7168,3 +7168,20 @@ body.ui-hidden #fight-touch-controls {
 .fight-touch-btn.cooling {
   opacity: 0.48;
 }
+
+/* Promo wingmen's name tags (promo-director.js), drawn like a Fly together
+   friend's marker and kept on screen in ?ui=0 shots */
+#promo-name-tags {
+  position: fixed;
+  inset: 0;
+  z-index: 139;
+  pointer-events: none;
+}
+body.ui-hidden #promo-name-tags,
+body.ui-hidden #promo-name-tags * {
+  visibility: visible !important;
+}
+#promo-name-tags .friend-text {
+  top: 0;
+  transform: translate(-50%, -100%);
+}
