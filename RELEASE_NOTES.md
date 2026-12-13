@@ -1,5 +1,9 @@
 # Release notes
 
+## [1.3.6](https://v1-3-6.chill-flight.pages.dev)
+
+- **Under the hood:** Smoother performance and small fixes.
+
 ## [1.3.5](https://v1-3-5.chill-flight.pages.dev)
 
 - **Fly together:** New Balloons battle with trailing steals, Follow the Leader mode, and a live desktop leaderboard.
