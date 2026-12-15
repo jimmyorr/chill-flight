@@ -239,7 +239,8 @@ export const SHOTS = {
       '&camOffset=42,6,28&camLook=-10,-2,-40&cloudMood=busy',
     seconds: 4,
     stillTime: 1.0,
-    iphone: 'camOffset=58,7,38&camLook=2,0,-24',
+    iphone: 'camOffset=50,-6,40&camLook=0,12,-20',
+    ipad: 'camOffset=50,-6,40&camLook=0,12,-20',
     moves: [
       [0, 12, 1],
       [1.5, 15, 1],
@@ -298,7 +299,8 @@ export const SHOTS = {
       '&headlight=1&camOffset=15,4.5,13&camLook=-2,0.8,-10&cloudMood=high',
     seconds: 4,
     stillTime: 1.2,
-    iphone: 'camOffset=19,5,17&camLook=-1,0.8,-8',
+    iphone: 'camOffset=21,4.5,19&camLook=-3,8.5,-8',
+    ipad: 'camOffset=24,5,22&camLook=-3,8.5,-8',
   },
   lighthouse: {
     // Banking past Montauk Lighthouse (X = 7500, Z = 3000: 1.5 East, 0.6 South)
