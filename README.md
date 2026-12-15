@@ -2,19 +2,20 @@
 
 Daily counts from `scripts/perf-track.js` on main, preset mid, 844x390, seed pinned. Counts, not frame rates: the runner has no GPU.
 
-## Latest: 2026-12-14, 9426ad4 Add named promo wingmen and the friends and Ray store shots
+## Latest: 2026-12-15, ccffe7c Chore: update GitHub Actions, Node 26 workflows, and clean up overrides
 
 | View | calls | tris | shadowCalls | shadowTris | reflCalls | reflTris | instances | lateCompiles | programs | heapMB |
 |---|---|---|---|---|---|---|---|---|---|---|
 | land | 592 | 1,267,711 | 82 | 279,876 | 89 | 124,633 | 64,364 | 0 | 82 | 50.1 |
 | forest | 519 | 1,142,061 | 61 | 188,689 | 126 | 151,066 | 59,399 | 0 | 83 | 49.8 |
-| swamp | 481 | 1,111,315 | 40 | 95,458 | 114 | 162,472 | 67,062 | 0 | 81 | 50.9 (-0.2%) |
-| sunset | 328 | 441,014 | 91 | 99,258 | 148 | 131,225 | 10,609 | 0 | 81 | 47.6 |
+| swamp | 483 (+0.4%) | 1,113,805 (+0.2%) | 40 | 95,458 | 114 | 162,472 | 67,062 | 0 | 81 | 50.8 (-0.2%) |
+| sunset | 328 | 441,056 (+0.0%) | 91 | 99,258 | 148 | 131,267 (+0.0%) | 10,609 | 0 | 81 | 47.6 |
 
 ## History (main pass triangles / draw calls / heap MB per view)
 
 | Date | Commit | land | forest | swamp | sunset |
 |---|---|---|---|---|---|
+| 2026-12-15 | ccffe7c | 1,267,711 / 592 / 50.1 | 1,142,061 / 519 / 49.8 | 1,113,805 / 483 / 50.8 | 441,056 / 328 / 47.6 |
 | 2026-12-14 | 9426ad4 | 1,267,711 / 592 / 50.1 | 1,142,061 / 519 / 49.8 | 1,111,315 / 481 / 50.9 | 441,014 / 328 / 47.6 |
 | 2026-12-13 | 1c85ea0 | 1,267,711 / 592 / 50.1 | 1,142,061 / 519 / 49.8 | 1,111,315 / 481 / 51 | 441,014 / 328 / 47.6 |
 | 2026-12-12 | 236e694 | 1,267,711 / 592 / 50.3 | 1,142,061 / 519 / 50 | 1,111,357 / 481 / 51.1 | 441,014 / 328 / 47.6 |
