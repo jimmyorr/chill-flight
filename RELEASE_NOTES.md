@@ -1,5 +1,9 @@
 # Release notes
 
+## [1.3.8](https://v1-3-8.chill-flight.pages.dev)
+
+- **Under the hood:** Smoother performance and small fixes.
+
 ## [1.3.7](https://v1-3-7.chill-flight.pages.dev)
 
 - **Buggy & driving:** Improved driving physics, tuned suspension, better surface traction, and smoother glancing collisions.
