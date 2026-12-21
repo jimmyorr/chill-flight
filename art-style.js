@@ -122,6 +122,7 @@ if (ART_PAINTED) {
     reflectedLight.indirectDiffuse *= mix(vec3(0.86, 0.8, 1.12), vec3(0.9, 0.95, 1.05), animeWhite) * 1.4;
     reflectedLight.directDiffuse *= vec3(1.05, 1.0, 0.92);
     reflectedLight.directSpecular *= 0.15;
+    reflectedLight.indirectSpecular *= 0.15;
   `;
   // No near-black surfaces: dark colors lift toward lavender grey, strongly
   // colored ones partly toward their own hue (or the eastern lands' deep
