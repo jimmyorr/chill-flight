@@ -42,25 +42,46 @@ export const standaloneProps = [];
 
 const runwayMat = addRoadSnow(
   addHeadlightPool(
-    addRoadSurface(createMaterial({color: 0x4f5155, flatShading: true}), {
-      runway: true,
-    }),
+    addRoadSurface(
+      createMaterial({
+        color: 0x4f5155,
+        flatShading: true,
+        diffuseRoughness: 0.6,
+      }),
+      {
+        runway: true,
+      }
+    ),
     2.2
   )
 );
 const asphaltMat = addRoadSnow(
   addHeadlightPool(
-    addRoadSurface(createMaterial({color: 0x4f5155, flatShading: true}), {
-      accessRoad: true,
-    }),
+    addRoadSurface(
+      createMaterial({
+        color: 0x4f5155,
+        flatShading: true,
+        diffuseRoughness: 0.6,
+      }),
+      {
+        accessRoad: true,
+      }
+    ),
     2.2
   )
 );
 const concreteMat = addRoadSnow(
   addHeadlightPool(
-    addRoadSurface(createMaterial({color: 0x9a9890, flatShading: true}), {
-      concrete: true,
-    }),
+    addRoadSurface(
+      createMaterial({
+        color: 0x9a9890,
+        flatShading: true,
+        diffuseRoughness: 0.6,
+      }),
+      {
+        concrete: true,
+      }
+    ),
     1.8
   )
 );

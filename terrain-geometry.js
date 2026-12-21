@@ -318,6 +318,7 @@ export var terrainMaterial = createMaterial({
   vertexColors: true,
   flatShading: true,
   roughness: 0.8,
+  diffuseRoughness: 0.65,
 });
 
 export var waterMaterial = createMaterial({
@@ -1758,9 +1759,21 @@ export var deadTreeMat = createMaterial({color: 0x8d6e63, flatShading: true});
 
 // Rock geometries and materials
 export var rockGeo = new THREE.DodecahedronGeometry(3, 0); // Base flat shaded rock
-export var rockMat = createMaterial({color: 0x888888, flatShading: true});
-export var snowRockMat = createMaterial({color: 0xdddddd, flatShading: true});
-export var desertRockMat = createMaterial({color: 0xd2b48c, flatShading: true});
+export var rockMat = createMaterial({
+  color: 0x888888,
+  flatShading: true,
+  diffuseRoughness: 0.65,
+});
+export var snowRockMat = createMaterial({
+  color: 0xdddddd,
+  flatShading: true,
+  diffuseRoughness: 0.65,
+});
+export var desertRockMat = createMaterial({
+  color: 0xd2b48c,
+  flatShading: true,
+  diffuseRoughness: 0.65,
+});
 
 // Big rounded granite boulders on beaches, in the shallows and out on the
 // lowlands: a lumpy, weathered ball of radius about 1 with a flattish base
@@ -1787,7 +1800,11 @@ function graniteBoulderGeometry(detail) {
 }
 export var graniteGeo = graniteBoulderGeometry(1); // 80 triangles
 export var graniteFarGeo = graniteBoulderGeometry(0); // 20 triangles
-export var graniteMat = createMaterial({color: 0x9c8b77, flatShading: true});
+export var graniteMat = createMaterial({
+  color: 0x9c8b77,
+  flatShading: true,
+  diffuseRoughness: 0.65,
+});
 
 // Sonoran saguaro cactus geometries and vertex-colored material (tree-models.js)
 var _cactusGeos = buildCactusGeos();
@@ -3502,9 +3519,16 @@ if (typeof window !== 'undefined') {
 
 export var bridgeDeckMat = addRoadSnow(
   addHeadlightPool(
-    addRoadSurface(createMaterial({color: 0x4a4a4a, flatShading: true}), {
-      street: true,
-    }),
+    addRoadSurface(
+      createMaterial({
+        color: 0x4a4a4a,
+        flatShading: true,
+        diffuseRoughness: 0.6,
+      }),
+      {
+        street: true,
+      }
+    ),
     2.2
   )
 ); // Asphalt gray
@@ -3513,9 +3537,16 @@ export var bridgeDeckMat = addRoadSnow(
 // (and snow settles on them while it snows: addRoadSnow)
 export var highwayDeckMat = addRoadSnow(
   addHeadlightPool(
-    addRoadSurface(createMaterial({color: 0xffffff, flatShading: true}), {
-      lanes: true,
-    }),
+    addRoadSurface(
+      createMaterial({
+        color: 0xffffff,
+        flatShading: true,
+        diffuseRoughness: 0.6,
+      }),
+      {
+        lanes: true,
+      }
+    ),
     2.2
   )
 );

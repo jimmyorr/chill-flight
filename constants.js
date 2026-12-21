@@ -1115,6 +1115,14 @@ export function createMaterial(params) {
   const foliage = newParams.foliage && ART_PAINTED;
   delete newParams.foliage;
 
+  // EON rough diffuse BRDF (MeshPhysicalMaterial.diffuseRoughness): active in
+  // classic mode only so anime's stepped cel-shading stays untouched.
+  const useEon =
+    !ART_PAINTED &&
+    (THEME === 'standard' || !THEME) &&
+    newParams.diffuseRoughness > 0;
+  if (!useEon) delete newParams.diffuseRoughness;
+
   let mat;
   switch (THEME) {
     case 'toon':
@@ -1149,7 +1157,9 @@ export function createMaterial(params) {
       break;
     case 'standard':
     default:
-      mat = new THREE.MeshStandardMaterial(newParams);
+      mat = useEon
+        ? new THREE.MeshPhysicalMaterial(newParams)
+        : new THREE.MeshStandardMaterial(newParams);
       break;
   }
 
