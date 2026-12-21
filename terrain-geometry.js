@@ -612,21 +612,21 @@ terrainMaterial.onBeforeCompile = (shader) => {
       }
 
       // Steep non-desert rock cliffs (Falls, Volcano basalt, alpine crags,
-      // coastal headlands, alien walls): geological strata and weathered crags,
-      // shifting to vertical columnar basalt flutes inside East Alien (X > 42000).
+      // coastal headlands, alien walls): subtle weathered crags, shifting to
+      // vertical columnar basalt flutes inside East Alien (X > 42000).
       float nonDesertRock = (1.0 - smoothstep(0.58, 0.84, upY)) * nonSnow * (1.0 - green) * (1.0 - desertAmt);
       float rockFade = (1.0 - smoothstep(1400.0, 3800.0, vDistanceXZ)) * nonDesertRock;
       if (rockFade > 0.005) {
         float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
-        float strataAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
-        float cragAA = 1.0 - smoothstep(2.0, 7.5, foot);
-        float bandY = vWorldPosition.y * 0.11 + (terrainFbm2(wp * 0.0042 + vec2(9.1, 4.3)) - 0.5) * 4.2;
-        float strata = (sin(bandY) * 0.65 + sin(bandY * 2.35 + 1.4) * 0.35) * strataAA;
-        float crag = (terrainFbm2(wp * 0.022 + vec2(vWorldPosition.y * 0.018, 13.7)) - 0.5) * cragAA;
-        vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.42 * strata + 0.55 * crag, 0.0, 1.0));
-        float rockMod = strata * 0.075 + crag * 0.14;
+        float cragAA = 1.0 - smoothstep(2.0, 7.5, max(foot, yFoot));
+        vec2 wallT = normalize(vec2(-faceN.z, faceN.x) + vec2(1e-5, 0.0));
+        vec2 wallUV = vec2(dot(wp, wallT), vWorldPosition.y);
+        float crag = (terrainFbm2(wallUV * 0.022 + vec2(3.1, 13.7)) - 0.5) * cragAA;
+        vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.55 * crag, 0.0, 1.0));
+        float rockMod = crag * 0.14;
         if (eastAlien > 0.005) {
           float colAA = 1.0 - smoothstep(1.8, 7.2, foot);
+          float jointAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
           vec2 absN = abs(faceN.xz);
           float wZWall = smoothstep(0.30, 0.70, absN.x / max(absN.x + absN.y, 1e-4));
           vec2 lwp = mod(wp, 1024.0);
@@ -646,7 +646,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
           float groove = mix(grooveX, grooveZ, wZWall);
           float joint = mix(jointX, jointZ, wZWall);
           vec3 basaltTint = mix(vec3(0.72, 0.86, 1.05), vec3(0.95, 1.08, 1.15), colFace);
-          float basaltMod = (colFace - 0.42) * 0.24 * colAA - (groove * 0.26 * colAA + joint * 0.11 * strataAA);
+          float basaltMod = (colFace - 0.42) * 0.24 * colAA - (groove * 0.26 * colAA + joint * 0.11 * jointAA);
           rockTint = mix(rockTint, basaltTint, eastAlien);
           rockMod = mix(rockMod, basaltMod, eastAlien);
         }
