@@ -2621,11 +2621,10 @@ function updateEnvironmentLighting(delta, now) {
   // Aurora is visible only at night AND at high northern latitudes.
   // latVal > 0.5 => player is north of ~0.5°N in our coordinate system.
   // The aurora ramps in from latVal 0.5 to 1.0 (fully visible at 1.0+).
-  const auroraLatFactor = THREE.MathUtils.clamp(
-    (state.currentLatDeg - 0.5) / 0.5,
-    0,
-    1
-  );
+  const auroraLat = state.isFreeCamera
+    ? -camera.position.z / state.latScale
+    : state.currentLatDeg;
+  const auroraLatFactor = THREE.MathUtils.clamp((auroraLat - 0.5) / 0.5, 0, 1);
   const auroraNightFactor = starFactor; // reuse: 0 at day, 1 at deep night
 
   // Geomagnetic activity: slow simplex noise on the world clock so the aurora

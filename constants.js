@@ -892,6 +892,87 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
 }
 `;
 
+// GLSL: volumetric Aurora Borealis curtains raymarched through a high-altitude
+// horizontal slab (inspired by Three.js r188's webgpu_volume_aurora). Parallel
+// folded arcs with vertical ray striations and physically inspired altitude
+// emission colors (rose-magenta nitrogen fringe, emerald oxygen core, violet
+// upper tips). Shared by sky.frag.glsl and waterMaterial so northern lakes and
+// sea ice mirror the same curtains behind clouds and mountain silhouettes.
+// Requires noise(vec2) from CLOUD_GLSL.
+export const AURORA_GLSL = `
+vec3 auroraAlong(vec3 camPos, vec3 dir, float tSec, float intensity, float jitter, int steps) {
+  if (intensity <= 0.001 || dir.y <= 0.005) return vec3(0.0);
+
+  const float AURORA_BOTTOM = 52.0;
+  const float AURORA_HEIGHT = 76.0;
+  // Gentle horizon curve keeps distant curtains descending gracefully behind
+  // mountain ridges without letting grazing rays stretch to infinity
+  float effY = dir.y + 0.032 * (1.0 - dir.y);
+  float tMin = AURORA_BOTTOM / effY;
+  float tMax = min((AURORA_BOTTOM + AURORA_HEIGHT) / effY, 820.0);
+  if (tMin >= tMax) return vec3(0.0);
+
+  float dt = (tMax - tMin) / float(steps);
+  // Nyquist-safe sharpness: keep ribbon FWHM wider than one ray step in
+  // arc-space so jittered steps overlap smoothly with zero stipple grain
+  float dArcs = dt / 115.0;
+  float kSharp = clamp(0.95 / max(dArcs, 0.045), 6.0, 15.0);
+  float drift = mod(tSec, 6000.0) * 0.028;
+  vec2 originXZ = camPos.xz * 0.0022;
+
+  vec3 accum = vec3(0.0);
+  for (int i = 0; i < 56; i++) {
+    if (i >= steps) break;
+    float t = tMin + (float(i) + jitter) * dt;
+    vec2 pXZ = originXZ + dir.xz * t;
+    // Slight diagonal rotation so looking north frames both overhead sweeping
+    // arcs and layered curtains folding across the horizon
+    vec2 q = vec2(pXZ.x * 0.927 + pXZ.y * 0.375, -pXZ.x * 0.375 + pXZ.y * 0.927);
+
+    float bend = (noise(q * 0.0085 + vec2(drift * 0.45, drift * 0.25)) - 0.5) * 2.4
+               + (noise(q * 0.036 - vec2(drift * 0.95, -drift * 0.55) + vec2(37.3, 19.7)) - 0.5) * 0.42;
+    float arcs = q.x / 115.0 + bend;
+    float dRib = abs(fract(arcs) - 0.5);
+    // Crisp ribbon core plus a soft luminous outer halo (like a subtle bloom)
+    float curtain = exp(-kSharp * dRib) + 0.26 * exp(-kSharp * 0.34 * dRib);
+
+    if (curtain > 0.006) {
+      float arc = floor(arcs);
+      float patches = smoothstep(
+        0.30,
+        0.70,
+        noise(vec2(q.y * 0.015 + drift * 0.55, arc * 3.7 + 11.3))
+      );
+      float rays = noise(vec2(q.y * 0.095 - drift * 1.4, arc * 1.9 + drift * 0.45 + 73.1)) * 0.72
+                 + noise(vec2(q.y * 0.20 + drift * 2.0, arc * 5.3 + 29.4)) * 0.28;
+
+      // Gently undulate the curtain base altitude so lower edges drape like silk
+      float h01 = clamp((effY * t - (AURORA_BOTTOM + bend * 4.0)) / AURORA_HEIGHT, 0.0, 1.0);
+      // Softly feathered luminous lower border, ray-driven vertical pillars stretching upward
+      float fade = smoothstep(0.0, 0.11, h01)
+                 * exp(-3.8 * h01 / (rays * 1.45 + 0.30))
+                 * smoothstep(1.0, 0.68, h01);
+      float distFade = 1.0 - smoothstep(420.0, 800.0, t);
+
+      vec3 cBottom = vec3(0.94, 0.26, 0.60);
+      vec3 cMid    = vec3(0.14, 0.98, 0.54);
+      vec3 cTop    = vec3(0.40, 0.24, 0.98);
+      vec3 tint = mix(mix(cMid, cBottom, 0.72), cMid, smoothstep(0.0, 0.12, h01));
+      tint = mix(tint, cTop, smoothstep(0.22, 0.78, h01));
+
+      accum += tint * (curtain * patches * fade * (rays * 1.60 + 0.24) * distFade);
+    }
+  }
+
+  float stepScale = (min(tMax - tMin, 280.0) / AURORA_HEIGHT) / float(steps);
+  float strength = pow(max(intensity, 0.0), 0.3) * smoothstep(0.0, 0.035, intensity);
+  vec3 aurora = accum * (stepScale * strength * 9.5);
+  // Soft highlight shoulder keeps overlapping folds radiant without clipping white
+  aurora = aurora / (vec3(1.0) + aurora * 0.45);
+  return aurora * smoothstep(0.015, 0.09, dir.y);
+}
+`;
+
 // Cloud shadows and valley mist. Every lit surface (terrain, water, the far
 // terrain ring, and props through createMaterial) reads these; cloud-shadow.js
 // and game-loop.js set them each frame.

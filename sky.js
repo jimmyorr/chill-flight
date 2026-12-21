@@ -7,6 +7,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {log} from './logger.js';
 import {ART_POST} from './art-style.js';
 import {
+  AURORA_GLSL,
   CLOUD_GLSL,
   moonlightUniforms,
   SKY_COLOR_GLSL,
@@ -290,6 +291,7 @@ const skyMat = new THREE.ShaderMaterial({
   fragmentShader:
     SKY_COLOR_GLSL +
     CLOUD_GLSL +
+    AURORA_GLSL +
     'uniform float uMilkyWay;\n' +
     TOWER_GLSL +
     skyFragmentShader,

@@ -83,6 +83,18 @@
             col += (tint * dens * 0.05 + mix(vec3(0.85, 0.9, 1.0), tint, 0.4) * stars * 0.4) * fade;
         }
 
+        // Interleaved gradient noise: jitters the volumetric aurora raymarch and
+        // breaks up 8-bit night sky banding at the end of the shader.
+        float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+
+        // --- AURORA BOREALIS ---
+        // Volumetric folded curtains in the upper atmosphere, drawn behind the
+        // cloud layers so night clouds silhouette cleanly in front of them.
+        if (uAuroraIntensity > 0.001 && h > 0.005) {
+            vec3 aurora = auroraAlong(uCameraPos, dir, uTime, uAuroraIntensity, dither, 52);
+            col += aurora * (vec3(1.0) - col * 0.35);
+        }
+
         // A storm far past the horizon flickering: a soft glow low in the sky
         // toward it, drawn before the clouds so they stand dark against it
         if (uFarStorm.w > 0.001) {
@@ -515,68 +527,8 @@
                  * (pow(fwDot, 36.0) * 0.42 + pow(fwDot, 5.0) * 0.07);
         }
 
-        // --- AURORA BOREALIS ---
-        // Only renders when uAuroraIntensity > 0 (night + high latitude).
-        // Hybrid: one wide sine wave gives the curtain sweep; an fBm brightness
-        // mask breaks the uniform stripe look into organic patches of light.
-        if (uAuroraIntensity > 0.001 && h > 0.0) {
-            // Project onto the upper-sky dome using the xz plane
-            vec2 auv = dir.xz / (h + 0.1);
-
-            // Speed up the animation so the aurora visibly dances and pulses in real time
-            float tSlow = uTime * 0.40;
-            float tMed  = uTime * 0.80;
-
-            // Organic UV warp: gives the curtains a natural flowing twist
-            float warp = fbm(auv * 0.9 + vec2(tSlow * 0.6, tSlow * 0.35));
-
-            // Primary curtain: reduced amplitude (0.25 not 0.5) so the troughs
-            // stay at ~0.37 instead of 0 - no pure-black gaps between bands
-            float sweep = sin((auv.x + warp * 1.4) * 2.2 + tMed * 0.45) * 0.25 + 0.62;
-
-            // Second harmonic: very subtle, just adds organic variation
-            float sweep2 = sin((auv.x + warp * 0.9) * 3.5 - tMed * 0.3 + 2.1) * 0.12 + 0.50;
-
-            float curtain = sweep * 0.78 + sweep2 * 0.22;
-
-            // fBm brightness mask: some curtain patches glow brighter, others dimmer
-            float brightMask = fbm(auv * 1.8 + vec2(tSlow * 0.35, tMed * 0.25 + 0.6));
-            curtain *= (brightMask * 1.2 + 0.4);
-
-            // Low smoothstep floor so the dim inter-band areas still emit a faint glow
-            curtain = smoothstep(0.08, 0.88, curtain);
-
-            // Soft vertical fade: aurora blends to zero right at the horizon (h=0)
-            float vFade = smoothstep(0.0, 0.15, h) * smoothstep(0.72, 0.30, h);
-
-            // Compress the dynamic range: this makes low intensities (like 0.08) pop beautifully
-            // without letting peak storms (1.0) blow out into a blinding neon light.
-            float curvedIntensity = pow(uAuroraIntensity, 0.3);
-            
-            // Add a smooth fade at the very bottom to prevent it popping in when crossing the 0.001 threshold
-            curvedIntensity *= smoothstep(0.0, 0.05, uAuroraIntensity);
-            
-            float auroraAlpha = curtain * vFade * curvedIntensity;
-
-            // Three-band colour gradient: green core, teal edge, purple top
-            vec3 auroraGreen  = vec3(0.05, 0.90, 0.45);
-            vec3 auroraTeal   = vec3(0.0,  0.75, 0.70);
-            vec3 auroraViolet = vec3(0.52, 0.15, 0.75);
-
-            // Separate fBm layer controls which hue dominates in each patch
-            float hueShift = fbm(auv * 1.8 + vec2(-tSlow * 0.4, tSlow * 0.8));
-            vec3 auroraColor = mix(auroraGreen, auroraTeal,   smoothstep(0.35, 0.58, hueShift));
-            auroraColor      = mix(auroraColor, auroraViolet, smoothstep(0.58, 0.82, hueShift));
-
-            // Screen blend so the aurora brightens without crushing the star field
-            // A gentle 0.45 multiplier keeps the peak storms vivid but incredibly chill
-            vec3 auroraContrib = auroraColor * auroraAlpha * 0.45;
-            col = col + auroraContrib * (vec3(1.0) - col);
-        }
-
-        // A faint fixed dither so dark night gradients don't band on 8-bit
-        // screens (interleaved gradient noise, about one step of 255)
-        float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        // A faint fixed dither (interleaved gradient noise computed above,
+        // about one step of 255) keeps dark night gradients from banding
         col += (dither - 0.5) / 255.0;
 
         gl_FragColor = vec4(col, 1.0);

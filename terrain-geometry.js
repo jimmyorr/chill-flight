@@ -73,6 +73,7 @@ import {
   paintGeometry,
 } from './tree-models.js';
 import {
+  AURORA_GLSL,
   CHUNK_SIZE,
   CLOUD_GLSL,
   moonlightUniforms,
@@ -890,6 +891,7 @@ waterMaterial.onBeforeCompile = function (shader) {
   shader.uniforms.uCloudTypes = skyUniforms.uCloudTypes;
   shader.uniforms.uCloudCover = skyUniforms.uCloudCover;
   shader.uniforms.uSnowDeck = skyUniforms.uSnowDeck;
+  shader.uniforms.uAuroraIntensity = skyUniforms.uAuroraIntensity;
   shader.uniforms.uFireworkPos = skyUniforms.uFireworkPos;
   shader.uniforms.uFireworkColor = skyUniforms.uFireworkColor;
   shader.uniforms.uMoonDir = moonlightUniforms.uMoonDir;
@@ -1025,6 +1027,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform float uCloudDensity;
         uniform float uCloudHeight;
         uniform bool uShowClouds;
+        uniform float uAuroraIntensity;
         uniform vec4 uFireworkPos;
         uniform vec3 uFireworkColor;
         uniform sampler2D uWaterReflTex;
@@ -1036,6 +1039,7 @@ waterMaterial.onBeforeCompile = function (shader) {
     FAR_SEA_GLSL +
     FOG_SKY_FRAGMENT_GLSL +
     CLOUD_GLSL +
+    AURORA_GLSL +
     CLOUD_SHADOW_GLSL +
     GROUND_FOG_GLSL +
     `
@@ -1247,6 +1251,14 @@ waterMaterial.onBeforeCompile = function (shader) {
         float cosTheta = max(dot(viewDir, nF), 0.06);
         float skyFresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 5.0);
         vec3 reflected = skyColorAt(reflDir, uTopColor, uBottomColor, uSunDirection, 0.0);
+        if (uAuroraIntensity > 0.001 && skyFresnel > 0.04) {
+          float auroraReflFade = 1.0 - smoothstep(6000.0, 9500.0, vDistanceXZ);
+          if (auroraReflFade > 0.005) {
+            float wDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            vec3 reflAurora = auroraAlong(vWorldPosition, reflDir, uSkyTime, uAuroraIntensity, wDither, 20);
+            reflected += reflAurora * (0.95 * auroraReflFade);
+          }
+        }
         // Only where the reflection is strong and near enough to resolve clouds
         // before distant water blends into horizon haze and farSeaColor
         float cloudReflFade = 1.0 - smoothstep(5000.0, 7500.0, vDistanceXZ);
