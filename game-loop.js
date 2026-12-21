@@ -2618,13 +2618,19 @@ function updateEnvironmentLighting(delta, now) {
   }
 
   // --- AURORA BOREALIS ---
-  // Aurora is visible only at night AND at high northern latitudes.
-  // latVal > 0.5 => player is north of ~0.5°N in our coordinate system.
-  // The aurora ramps in from latVal 0.5 to 1.0 (fully visible at 1.0+).
+  // Aurora is visible only at night AND across the snowy north, ramping
+  // smoothly from SNOW_START_LAT (1.5°N, Z = -7500) to full strength at
+  // SNOW_FULL_LAT (2.5°N, Z = -12500).
   const auroraLat = state.isFreeCamera
     ? -camera.position.z / state.latScale
     : state.currentLatDeg;
-  const auroraLatFactor = THREE.MathUtils.clamp((auroraLat - 0.5) / 0.5, 0, 1);
+  const auroraLatT = THREE.MathUtils.clamp(
+    (auroraLat - ChillFlightLogic.SNOW_START_LAT) /
+      (ChillFlightLogic.SNOW_FULL_LAT - ChillFlightLogic.SNOW_START_LAT),
+    0,
+    1
+  );
+  const auroraLatFactor = auroraLatT * auroraLatT * (3 - 2 * auroraLatT);
   const auroraNightFactor = starFactor; // reuse: 0 at day, 1 at deep night
 
   // Geomagnetic activity: slow simplex noise on the world clock so the aurora
@@ -2640,10 +2646,12 @@ function updateEnvironmentLighting(delta, now) {
   // linearly scaling to 1.0 at peak. No pow bias - overcast already suppresses it.
   const auroraActivity = THREE.MathUtils.clamp(_auroraRaw * 0.6 + 0.4, 0, 1);
 
-  const targetAuroraIntensity = Math.min(
-    0.08,
-    auroraLatFactor * auroraNightFactor * (1.0 - overcast) * auroraActivity
-  );
+  const targetAuroraIntensity =
+    0.08 *
+    auroraLatFactor *
+    auroraNightFactor *
+    (1.0 - overcast) *
+    auroraActivity;
   if (skyUniforms !== undefined) {
     skyUniforms.uAuroraIntensity.value = state.snapEnvironment
       ? targetAuroraIntensity
