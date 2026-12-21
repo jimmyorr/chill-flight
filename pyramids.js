@@ -17,7 +17,7 @@ import {
   portalGroup,
 } from './building-models.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {WATER_LEVEL} from './constants.js';
+import {WATER_LEVEL, enableLodCrossfade} from './constants.js';
 import {simplex} from './noise.js';
 import {scene} from './scene.js';
 import {getCameraWorldPosition} from './sky.js';
@@ -118,7 +118,8 @@ if (dragon && ChillFlightLogic.SHOW_OBJECTS !== false) {
   const lod = new THREE.LOD();
   lod.name = 'dragon-skeleton';
   lod.addLevel(bones, 0);
-  lod.addLevel(new THREE.Group(), DRAGON_DRAW_DISTANCE);
+  lod.addLevel(new THREE.Group(), DRAGON_DRAW_DISTANCE, 0.12);
+  enableLodCrossfade(lod);
   lod.position.set(dragon.x, dragon.base, dragon.z);
   lod.rotation.y = dragon.yaw;
   lod.updateMatrixWorld(true);
@@ -132,7 +133,8 @@ if (portals && ChillFlightLogic.SHOW_OBJECTS !== false) {
     const lod = new THREE.LOD();
     lod.name = portal.name.toLowerCase().replace(/\s+/g, '-');
     lod.addLevel(portalGroup(portal.colorway), 0);
-    lod.addLevel(new THREE.Group(), DRAGON_DRAW_DISTANCE);
+    lod.addLevel(new THREE.Group(), DRAGON_DRAW_DISTANCE, 0.12);
+    enableLodCrossfade(lod);
     lod.position.set(portal.x, portal.base, portal.z);
     lod.rotation.y = portal.yaw;
     lod.updateMatrixWorld(true);
@@ -156,20 +158,23 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
     lod.name =
       plaza.kind === 'ferris' ? 'ferris-wheel' : `town-plaza-${plaza.kind}`;
     lod.addLevel(near, 0);
-    lod.addLevel(far, TOWN_PLAZA_DETAIL_DISTANCE);
-    lod.addLevel(new THREE.Group(), TOWN_PLAZA_DRAW_DISTANCE);
+    lod.addLevel(far, TOWN_PLAZA_DETAIL_DISTANCE, 0.15);
+    lod.addLevel(new THREE.Group(), TOWN_PLAZA_DRAW_DISTANCE, 0.12);
     lod.position.set(plaza.x, plaza.base, plaza.z);
     lod.rotation.y = plaza.yaw;
     if (plaza.kind === 'ferris') {
       near.userData.animateFerris(0, 0.7, 0);
+      far.userData.animateFerris(0, 0.7, 0);
     } else {
-      near.userData.animatePlaza?.({
+      const initOpts = {
         timeSec: 0,
         windStrength: 0.7,
         windYaw: WIND_YAW,
         parentYaw: plaza.yaw,
         dayProgress: 0.5,
-      });
+      };
+      near.userData.animatePlaza?.(initOpts);
+      far.userData.animatePlaza?.(initOpts);
     }
     lod.updateMatrixWorld(true);
     scene.add(lod);
@@ -272,6 +277,7 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
         },
       });
     }
+    enableLodCrossfade(lod);
   }
 }
 
@@ -299,14 +305,15 @@ export function updateTownPlazas(
     const dz = _camPos.z - site.z;
     const d2 = dx * dx + dz * dz;
     if (d2 >= TOWN_PLAZA_DRAW_DISTANCE * TOWN_PLAZA_DRAW_DISTANCE) continue;
-    const active =
-      d2 < TOWN_PLAZA_DETAIL_DISTANCE * TOWN_PLAZA_DETAIL_DISTANCE ? near : far;
     if (site.kind === 'ferris') {
       const angle =
         ((timeSec % FERRIS_PERIOD_SEC) / FERRIS_PERIOD_SEC) * Math.PI * 2;
-      active.userData.animateFerris(angle, windStrength, localSec);
+      if (near.visible)
+        near.userData.animateFerris(angle, windStrength, localSec);
+      if (far.visible)
+        far.userData.animateFerris(angle, windStrength, localSec);
     } else {
-      active.userData.animatePlaza?.({
+      const opts = {
         timeSec: localSec,
         windTimeSec: _windRunSec,
         windStrength,
@@ -317,7 +324,9 @@ export function updateTownPlazas(
           entry.adriftAt === null
             ? null
             : (((animSec - entry.adriftAt) % 86400) + 86400) % 86400,
-      });
+      };
+      if (near.visible) near.userData.animatePlaza?.(opts);
+      if (far.visible) far.userData.animatePlaza?.(opts);
     }
   }
 }

@@ -12,6 +12,7 @@ import {
   addRoadSnow,
   addRoadSurface,
   createMaterial,
+  enableLodCrossfade,
   WATER_LEVEL,
   MOUNTAIN_LEVEL,
 } from './constants.js';
@@ -614,7 +615,8 @@ function createAirport(a, index) {
   details.add(sock);
   const detailLOD = new THREE.LOD();
   detailLOD.addLevel(details, 0);
-  detailLOD.addLevel(new THREE.Group(), AIRPORT_DETAIL_DISTANCE);
+  detailLOD.addLevel(new THREE.Group(), AIRPORT_DETAIL_DISTANCE, 0.15);
+  enableLodCrossfade(detailLOD);
   group.add(detailLOD);
   _windsocks.push({
     swivel: sock.userData.swivel,
@@ -627,12 +629,13 @@ function createAirport(a, index) {
   const airport = new THREE.LOD();
   airport.name = a.name;
   airport.addLevel(group, 0);
-  airport.addLevel(new THREE.Group(), AIRPORT_DRAW_DISTANCE);
+  airport.addLevel(new THREE.Group(), AIRPORT_DRAW_DISTANCE, 0.12);
   // The terrain is flat at the field height here (see getElevation)
   const fieldY = getElevation(a.x, a.z);
   const road = ChillFlightLogic.ACCESS_ROADS.find((r) => r.index === index);
   const accessRoad = road && createAccessRoad(road, a, fieldY);
   if (accessRoad) group.add(accessRoad);
+  enableLodCrossfade(airport);
   airport.position.set(a.x, fieldY, a.z);
   // Local X along the runway: (cos angle, sin angle) in world x, z
   airport.rotation.y = -a.angle;

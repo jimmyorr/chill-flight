@@ -1729,6 +1729,97 @@ export function addRoadSurface(
   return material;
 }
 
+// Enables r188 THREE.LOD.transition screen-door dither crossfades on a
+// landmark LOD. Adjacent levels use complementary thresholds against the same
+// Interleaved Gradient Noise hash (near keeps dither >= p, far keeps dither < p),
+// avoiding Z-fighting, holes, and transparency sorting while sharing one GPU
+// shader program per base material type.
+const _lodFadeSnippet = `#include <clipping_planes_fragment>
+  if (uLodFade != 0.0) {
+    float lodDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (uLodFade > 0.0 ? lodDither < uLodFade : lodDither >= -uLodFade) discard;
+  }`;
+
+function cloneWithLodFade(baseMat, fadeUniform) {
+  const mat = baseMat.clone();
+  const baseCompile = baseMat.onBeforeCompile;
+  const baseKey =
+    typeof baseMat.customProgramCacheKey === 'function'
+      ? baseMat.customProgramCacheKey()
+      : '';
+  mat.onBeforeCompile = function (shader, renderer) {
+    if (baseCompile) baseCompile.call(this, shader, renderer);
+    shader.uniforms.uLodFade = fadeUniform;
+    shader.fragmentShader = 'uniform float uLodFade;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      _lodFadeSnippet
+    );
+  };
+  const key = 'lodFade:' + baseKey;
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+
+export function enableLodCrossfade(lod) {
+  lod.transition = true;
+  const levelStates = lod.levels.map((level) => {
+    const fadeUniform = {value: 0};
+    const matMap = new Map();
+    const synced = [];
+    const visit = (node) => {
+      // Leave nested LODs (such as airport detailLOD) to manage their own fade.
+      if (node !== level.object && node.isLOD) return;
+      if (node.material) {
+        const wrap = (m) => {
+          if (!m || m.isShaderMaterial) return m;
+          let cloned = matMap.get(m);
+          if (!cloned) {
+            cloned = cloneWithLodFade(m, fadeUniform);
+            matMap.set(m, cloned);
+            synced.push([cloned, m]);
+          }
+          return cloned;
+        };
+        node.material = Array.isArray(node.material)
+          ? node.material.map(wrap)
+          : wrap(node.material);
+      }
+      for (let i = 0; i < node.children.length; i++) {
+        visit(node.children[i]);
+      }
+    };
+    visit(level.object);
+    return {fadeUniform, synced};
+  });
+
+  lod.update = function (camera) {
+    THREE.LOD.prototype.update.call(this, camera);
+    const cur = this.getCurrentLevel();
+    const p = this.getTransitionProgress();
+    for (let i = 0; i < levelStates.length; i++) {
+      const st = levelStates[i];
+      if (i === cur) {
+        st.fadeUniform.value = p;
+      } else if (p > 0 && i === cur + 1) {
+        st.fadeUniform.value = -p;
+      } else {
+        st.fadeUniform.value = 0;
+      }
+      if (this.levels[i].object.visible) {
+        for (let j = 0; j < st.synced.length; j++) {
+          const [cloned, base] = st.synced[j];
+          if (base.emissiveIntensity !== undefined) {
+            cloned.emissiveIntensity = base.emissiveIntensity;
+          }
+          cloned.opacity = base.opacity;
+        }
+      }
+    }
+  };
+  return lod;
+}
+
 // DOM caching & utilities
 const _domCache = new Map();
 
