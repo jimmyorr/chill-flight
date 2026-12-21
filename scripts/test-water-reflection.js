@@ -139,52 +139,59 @@ check(
       rot: [-0.18, 0.65, 0.52],
     },
   ];
-  for (const pose of poses) {
-    const mainCam = new THREE.PerspectiveCamera(65, 16 / 9, 1, 30000);
-    mainCam.position.fromArray(pose.pos);
-    mainCam.rotation.order = 'YXZ';
-    mainCam.rotation.fromArray(pose.rot);
-    mainCam.updateMatrixWorld(true);
-    mainCam.updateProjectionMatrix();
+  for (const reversed of [false, true]) {
+    const mode = reversed ? 'reversed depth' : 'standard depth';
+    for (const pose of poses) {
+      const mainCam = new THREE.PerspectiveCamera(65, 16 / 9, 1, 30000);
+      if (reversed) mainCam._reversedDepth = true;
+      mainCam.position.fromArray(pose.pos);
+      mainCam.rotation.order = 'YXZ';
+      mainCam.rotation.fromArray(pose.rot);
+      mainCam.updateMatrixWorld(true);
+      mainCam.updateProjectionMatrix();
 
-    const reflCam = new THREE.PerspectiveCamera();
-    const reflMatrix = new THREE.Matrix4();
-    computeReflectionCamera(mainCam, reflCam, reflMatrix, H);
+      const reflCam = new THREE.PerspectiveCamera();
+      const reflMatrix = new THREE.Matrix4();
+      computeReflectionCamera(mainCam, reflCam, reflMatrix, H);
 
-    // Pick a point on the water surface ahead of the camera and a point above
-    // water lying along the true reflected ray from the camera off that water point
-    const fwd = new THREE.Vector3(0, 0, -1).transformDirection(
-      mainCam.matrixWorld
-    );
-    const tHit = (H - mainCam.position.y) / fwd.y;
-    const waterPt = mainCam.position.clone().addScaledVector(fwd, tHit);
-    const reflRay = new THREE.Vector3(fwd.x, -fwd.y, fwd.z);
-    const abovePt = waterPt.clone().addScaledVector(reflRay, 250);
-    const underPt = waterPt.clone().add(new THREE.Vector3(0, -25, 0));
+      // Pick a point on the water surface ahead of the camera and a point above
+      // water lying along the true reflected ray from the camera off that water point
+      const fwd = new THREE.Vector3(0, 0, -1).transformDirection(
+        mainCam.matrixWorld
+      );
+      const tHit = (H - mainCam.position.y) / fwd.y;
+      const waterPt = mainCam.position.clone().addScaledVector(fwd, tHit);
+      const reflRay = new THREE.Vector3(fwd.x, -fwd.y, fwd.z);
+      const abovePt = waterPt.clone().addScaledVector(reflRay, 250);
+      const underPt = waterPt.clone().add(new THREE.Vector3(0, -25, 0));
 
-    const wClip = waterPt.clone().applyMatrix4(reflMatrix);
-    const aClip = abovePt.clone().applyMatrix4(reflMatrix);
-    const uvErr = Math.hypot(wClip.x - aClip.x, wClip.y - aClip.y);
+      const wClip = waterPt.clone().applyMatrix4(reflMatrix);
+      const aClip = abovePt.clone().applyMatrix4(reflMatrix);
+      const uvErr = Math.hypot(wClip.x - aClip.x, wClip.y - aClip.y);
 
-    const aOblique = abovePt
-      .clone()
-      .applyMatrix4(reflCam.matrixWorldInverse)
-      .applyMatrix4(reflCam.projectionMatrix);
-    const uOblique = underPt
-      .clone()
-      .applyMatrix4(reflCam.matrixWorldInverse)
-      .applyMatrix4(reflCam.projectionMatrix);
+      const aOblique = abovePt
+        .clone()
+        .applyMatrix4(reflCam.matrixWorldInverse)
+        .applyMatrix4(reflCam.projectionMatrix);
+      const uOblique = underPt
+        .clone()
+        .applyMatrix4(reflCam.matrixWorldInverse)
+        .applyMatrix4(reflCam.projectionMatrix);
 
-    check(
-      `${pose.label}: water point and reflected peak project to identical UV`,
-      uvErr < 1e-4,
-      `uvErr=${uvErr.toExponential(2)}`
-    );
-    check(
-      `${pose.label}: oblique near plane keeps above-water peaks and clips underwater terrain`,
-      aOblique.z > -1 && aOblique.z < 1 && uOblique.z < -1,
-      `aboveZ=${aOblique.z.toFixed(3)} underZ=${uOblique.z.toFixed(3)}`
-    );
+      check(
+        `${pose.label} (${mode}): water point and reflected peak project to identical UV`,
+        uvErr < 1e-4 && reflCam.reversedDepth === reversed,
+        `uvErr=${uvErr.toExponential(2)} reflReversed=${reflCam.reversedDepth}`
+      );
+      const obliqueOk = reversed
+        ? aOblique.z > 0 && aOblique.z < 1 && uOblique.z > 1
+        : aOblique.z > -1 && aOblique.z < 1 && uOblique.z < -1;
+      check(
+        `${pose.label} (${mode}): oblique near plane keeps above-water peaks and clips underwater terrain`,
+        obliqueOk,
+        `aboveZ=${aOblique.z.toFixed(3)} underZ=${uOblique.z.toFixed(3)}`
+      );
+    }
   }
 }
 

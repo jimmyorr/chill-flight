@@ -168,6 +168,7 @@ export function computeReflectionCamera(
     _reflPos.y + _reflFwd.y,
     _reflPos.z + _reflFwd.z
   );
+  reflCam._reversedDepth = mainCam.reversedDepth;
   reflCam.updateMatrixWorld(true);
   reflCam.projectionMatrix.copy(mainCam.projectionMatrix);
 
@@ -190,20 +191,40 @@ export function computeReflectionCamera(
 
   const pm = reflCam.projectionMatrix;
   const e = pm.elements;
-  _qVec.set(
-    (Math.sign(_clipVec.x) + e[8]) / e[0],
-    (Math.sign(_clipVec.y) + e[9]) / e[5],
-    -1,
-    (1 + e[10]) / e[14]
-  );
+  if (mainCam.reversedDepth) {
+    // Reversed depth (NDC z in [0, 1], near = 1, far = 0): map the water clip
+    // plane to z_ndc = 1 while keeping the opposite far frustum corner at 0.
+    _qVec.set(
+      (Math.sign(_clipVec.x) + e[8]) / e[0],
+      (Math.sign(_clipVec.y) + e[9]) / e[5],
+      -1,
+      e[10] / e[14]
+    );
 
-  const dot = _clipVec.dot(_qVec);
-  if (Math.abs(dot) > 1e-6) {
-    _clipVec.multiplyScalar(2 / dot);
-    e[2] = _clipVec.x;
-    e[6] = _clipVec.y;
-    e[10] = _clipVec.z + 1;
-    e[14] = _clipVec.w;
+    const dot = _clipVec.dot(_qVec);
+    if (Math.abs(dot) > 1e-6) {
+      _clipVec.multiplyScalar(-1 / dot);
+      e[2] = _clipVec.x;
+      e[6] = _clipVec.y;
+      e[10] = _clipVec.z - 1;
+      e[14] = _clipVec.w;
+    }
+  } else {
+    _qVec.set(
+      (Math.sign(_clipVec.x) + e[8]) / e[0],
+      (Math.sign(_clipVec.y) + e[9]) / e[5],
+      -1,
+      (1 + e[10]) / e[14]
+    );
+
+    const dot = _clipVec.dot(_qVec);
+    if (Math.abs(dot) > 1e-6) {
+      _clipVec.multiplyScalar(2 / dot);
+      e[2] = _clipVec.x;
+      e[6] = _clipVec.y;
+      e[10] = _clipVec.z + 1;
+      e[14] = _clipVec.w;
+    }
   }
 
   return outMatrix;

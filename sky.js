@@ -389,6 +389,7 @@ function initRenderer() {
     antialias: !_isLowQuality,
     alpha: false,
     powerPreference: 'high-performance',
+    reversedDepthBuffer: true,
   };
   try {
     r = new THREE.WebGLRenderer(opts);
@@ -399,6 +400,7 @@ function initRenderer() {
           antialias: false,
           alpha: false,
           powerPreference: 'high-performance',
+          reversedDepthBuffer: true,
         });
       } catch {
         // Fallback also failed
@@ -412,6 +414,13 @@ function initRenderer() {
 }
 
 export const renderer = initRenderer();
+export const isReversedDepth = Boolean(
+  renderer?.capabilities?.reversedDepthBuffer
+);
+if (isReversedDepth) {
+  camera._reversedDepth = true;
+  camera.updateProjectionMatrix();
+}
 if (renderer) {
   // This project was tuned against the three.js r128 rendering pipeline. r152+
   // enables color management and sRGB output by default; restore the legacy

@@ -24,7 +24,7 @@ import {
   atmosphereUniforms,
   terrainUniforms,
 } from './constants.js';
-import {renderer} from './sky.js';
+import {isReversedDepth, renderer} from './sky.js';
 import {state} from './state.js';
 
 const enabled = ART_POST;
@@ -153,7 +153,11 @@ const outlineMaterial = new THREE.ShaderMaterial({
     // 1 / view distance, from the depth buffer of a perspective camera
     float invDepth(vec2 uv) {
       float d = texture2D(tDepth, uv).x;
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+      return (uNear + d * (uFar - uNear)) / (uNear * uFar);
+    #else
       return (uFar - d * (uFar - uNear)) / (uNear * uFar);
+    #endif
     }
 
     float luma(vec3 c) {
@@ -254,7 +258,7 @@ const outlineMaterial = new THREE.ShaderMaterial({
       }
       // Lines fade into the valley mist too
       if (uGroundFog > 0.0) {
-        vec4 ray = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+        vec4 ray = uInvProj * vec4(uv * 2.0 - 1.0, 0.5, 1.0);
         vec3 viewRay = ray.xyz / ray.w;
         viewRay /= -viewRay.z;
         vec3 wp = (uCamWorld * vec4(viewRay * dist, 1.0)).xyz;
@@ -305,8 +309,12 @@ function ensureTarget() {
     target = new THREE.WebGLRenderTarget(size.x, size.y, {
       // No antialiasing: multisampling this target (and resolving its depth)
       // cost ~3 ms a frame on an M1 MacBook Air at mid, for little gain at
-      // Retina density
-      depthTexture: new THREE.DepthTexture(size.x, size.y),
+      // Retina density. FloatType unlocks 32-bit float reversed depth precision.
+      depthTexture: new THREE.DepthTexture(
+        size.x,
+        size.y,
+        isReversedDepth ? THREE.FloatType : THREE.UnsignedIntType
+      ),
     });
     quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outlineMaterial);
     quad.frustumCulled = false;
