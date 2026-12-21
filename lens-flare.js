@@ -122,6 +122,7 @@ const testMaterial = new THREE.ShaderMaterial({
     topColor: skyUniforms.topColor,
     bottomColor: skyUniforms.bottomColor,
     uNoiseTex: skyUniforms.uNoiseTex,
+    uCloudNoiseTex: skyUniforms.uCloudNoiseTex,
     uMoonDir: skyUniforms.uMoonDir,
     uMoonBright: skyUniforms.uMoonBright,
     uCloudTypes: skyUniforms.uCloudTypes,

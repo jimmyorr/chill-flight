@@ -515,6 +515,7 @@ export const moonUniforms = {
   uSunDirectionWorld: {value: new THREE.Vector3(1, 0, 0)},
   uMoonRotMat: {value: new THREE.Matrix3()},
   uNoiseTex: {value: skyNoiseTexture},
+  uCloudNoiseTex: skyUniforms.uCloudNoiseTex,
   uCloudDensity: {value: 0.5},
   uCloudHeight: skyUniforms.uCloudHeight,
   uCloudTypes: skyUniforms.uCloudTypes,

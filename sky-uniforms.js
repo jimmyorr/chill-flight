@@ -27,6 +27,78 @@ skyNoiseTexture.minFilter = THREE.LinearFilter;
 skyNoiseTexture.magFilter = THREE.LinearFilter;
 skyNoiseTexture.needsUpdate = true;
 
+// Baked 512x512 mipmapped cloud noise texture (inspired by Three.js r188 Sky):
+// R = 4-octave fbm (amplitudes 0.5, 0.25, 0.125, 0.0625),
+// G = 2-octave fbmMacro (amplitudes 0.65, 0.325),
+// tiled seamlessly over 32 noise cells (16 texels per base cell, 2 texels per
+// finest octave cell). Replaces 4x / 2x unmipmapped fragment fetches with a
+// single hardware trilinear lookup and stops distant horizon clouds shimmering.
+const _cloudNoiseSize = 512;
+const _cloudNoiseCells = 32;
+const _cloudNoiseData = new Uint8Array(_cloudNoiseSize * _cloudNoiseSize * 2);
+{
+  const rawF = new Float32Array(_noiseSize * _noiseSize);
+  for (let i = 0; i < rawF.length; i++) rawF[i] = _noiseData[i] / 255;
+  const fbmAcc = new Float32Array(_cloudNoiseSize * _cloudNoiseSize);
+  const macroAcc = new Float32Array(_cloudNoiseSize * _cloudNoiseSize);
+  const x0 = new Int32Array(_cloudNoiseSize);
+  const x1 = new Int32Array(_cloudNoiseSize);
+  const ux = new Float32Array(_cloudNoiseSize);
+  const addOctave = (period, fbmAmp, macroAmp) => {
+    const step = period / _cloudNoiseSize;
+    const mask = period - 1;
+    for (let i = 0; i < _cloudNoiseSize; i++) {
+      const gx = (i + 0.5) * step;
+      const f = Math.floor(gx);
+      const t = gx - f;
+      x0[i] = f & mask;
+      x1[i] = (f + 1) & mask;
+      ux[i] = t * t * (3 - 2 * t);
+    }
+    for (let y = 0; y < _cloudNoiseSize; y++) {
+      const gy = (y + 0.5) * step;
+      const fy = Math.floor(gy);
+      const ty = gy - fy;
+      const uy = ty * ty * (3 - 2 * ty);
+      const r0 = (fy & mask) * _noiseSize;
+      const r1 = ((fy + 1) & mask) * _noiseSize;
+      const row = y * _cloudNoiseSize;
+      for (let x = 0; x < _cloudNoiseSize; x++) {
+        const a = rawF[r0 + x0[x]];
+        const b = rawF[r0 + x1[x]];
+        const c = rawF[r1 + x0[x]];
+        const d = rawF[r1 + x1[x]];
+        const top = a + (b - a) * ux[x];
+        const bot = c + (d - c) * ux[x];
+        const v = top + (bot - top) * uy;
+        const idx = row + x;
+        fbmAcc[idx] += v * fbmAmp;
+        if (macroAmp > 0) macroAcc[idx] += v * macroAmp;
+      }
+    }
+  };
+  addOctave(_cloudNoiseCells, 0.5, 0.65);
+  addOctave(_cloudNoiseCells * 2, 0.25, 0.325);
+  addOctave(_cloudNoiseCells * 4, 0.125, 0);
+  addOctave(_cloudNoiseCells * 8, 0.0625, 0);
+  for (let i = 0; i < fbmAcc.length; i++) {
+    _cloudNoiseData[i * 2] = Math.min(255, Math.round(fbmAcc[i] * 255));
+    _cloudNoiseData[i * 2 + 1] = Math.min(255, Math.round(macroAcc[i] * 255));
+  }
+}
+export const skyCloudNoiseTexture = new THREE.DataTexture(
+  _cloudNoiseData,
+  _cloudNoiseSize,
+  _cloudNoiseSize,
+  THREE.RGFormat
+);
+skyCloudNoiseTexture.wrapS = THREE.RepeatWrapping;
+skyCloudNoiseTexture.wrapT = THREE.RepeatWrapping;
+skyCloudNoiseTexture.generateMipmaps = true;
+skyCloudNoiseTexture.minFilter = THREE.LinearMipmapLinearFilter;
+skyCloudNoiseTexture.magFilter = THREE.LinearFilter;
+skyCloudNoiseTexture.needsUpdate = true;
+
 // Initial object creation with dummy values; updateSkyPalette will populate them
 export const skyUniforms = {
   topColor: {value: new THREE.Color()},
@@ -64,6 +136,7 @@ export const skyUniforms = {
   uFireworkPos: {value: new THREE.Vector4(0, 0, 0, 0)},
   uFireworkColor: {value: new THREE.Color(1, 0.8, 0.4)},
   uNoiseTex: {value: skyNoiseTexture},
+  uCloudNoiseTex: {value: skyCloudNoiseTexture},
   uCameraPos: {value: new THREE.Vector3()},
   uMoonDir: moonlightUniforms.uMoonDir,
   uMoonBright: moonlightUniforms.uMoonBright,

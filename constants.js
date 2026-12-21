@@ -537,6 +537,7 @@ export const CLOUD_GLSL =
   (ART_CLOUDS ? '#define ANIME_SKY\n' : '') +
   `
 uniform sampler2D uNoiseTex;
+uniform sampler2D uCloudNoiseTex;
 uniform vec3 uMoonDir;
 uniform float uMoonBright;
 // How much of each cloud type the sky has: x puffy cumulus, y cirrus streaks,
@@ -554,26 +555,15 @@ float noise(vec2 st) {
   return texture2D(uNoiseTex, (i + u + 0.5) / 256.0).r;
 }
 
+// Baked 512x512 mipmapped RG texture (32 cells per tile): R = 4-octave fbm,
+// G = 2-octave fbmMacro. Hardware trilinear mipmapping keeps horizon clouds
+// from shimmering while cutting per-pixel texture fetches 2x-4x.
 float fbm(vec2 st) {
-  float value = 0.0;
-  float amplitude = 0.5;
-  for (int i = 0; i < 4; i++) {
-    value += amplitude * noise(st);
-    st *= 2.0;
-    amplitude *= 0.5;
-  }
-  return value;
+  return texture2D(uCloudNoiseTex, st * (1.0 / 32.0)).r;
 }
 
 float fbmMacro(vec2 st) {
-  float value = 0.0;
-  float amplitude = 0.65;
-  for (int i = 0; i < 2; i++) {
-    value += amplitude * noise(st);
-    st *= 2.0;
-    amplitude *= 0.5;
-  }
-  return value;
+  return texture2D(uCloudNoiseTex, st * (1.0 / 32.0)).g;
 }
 
 // Thick cover is a storm deck: its clouds go grey instead of staying white,

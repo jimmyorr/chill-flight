@@ -34,6 +34,7 @@ atmosphereUniforms.uCloudShadowTex.value = target.texture;
 const coverMaterial = new THREE.ShaderMaterial({
   uniforms: {
     uNoiseTex: skyUniforms.uNoiseTex,
+    uCloudNoiseTex: skyUniforms.uCloudNoiseTex,
     uMoonDir: skyUniforms.uMoonDir,
     uMoonBright: skyUniforms.uMoonBright,
     uCloudTypes: skyUniforms.uCloudTypes,

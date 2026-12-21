@@ -884,6 +884,7 @@ waterMaterial.onBeforeCompile = function (shader) {
   shader.uniforms.uTime = waterUniforms.uTime;
   // The sky's cloud layers, reflected on the water
   shader.uniforms.uNoiseTex = skyUniforms.uNoiseTex;
+  shader.uniforms.uCloudNoiseTex = skyUniforms.uCloudNoiseTex;
   shader.uniforms.uSkyTime = skyUniforms.uTime;
   shader.uniforms.uCloudDensity = skyUniforms.uCloudDensity;
   shader.uniforms.uCloudHeight = skyUniforms.uCloudHeight;
