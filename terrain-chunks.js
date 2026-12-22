@@ -334,30 +334,76 @@ const LEAN_NEAR_RADIUS = 0;
 // They're most of the triangles drawn, and a 16-unit canopy is 3-4 pixels
 // across on a phone at 2 chunks.
 const CANOPY_DETAIL_PIXELS = 8;
-// Types with a close-up version (setNearGeometry: the full Polyfork trees
-// behind the low-poly stand-ins) draw it in the chunks within this many
-// units of the plane, usually one or two
+// Types with a close-up version (setNearGeometry: the full Polyfork trees and
+// cobbled walls behind the low-poly stand-ins) draw it within this many units
+// of the plane, to the nearest cell: a chunk is 4x4 of them. (By whole chunk,
+// a wall 1,900 units off had all its cobbles: 318k triangles in wall country.)
 const CLOSE_UP_RANGE = 500;
-// Which of the nine chunks round (cx, cz) are within CLOSE_UP_RANGE of
+// ...and the walls, whose cobbles are a pixel or two at this distance
+const WALL_CLOSE_UP_RANGE = 250;
+const CLOSE_CELLS = 4;
+const CLOSE_CELL_SIZE = CHUNK_SIZE / CLOSE_CELLS;
+const ALL_CELLS = (1 << (CLOSE_CELLS * CLOSE_CELLS)) - 1;
+// Which cells of the nine chunks round (cx, cz) are within `range` of
 // (x, y, z) in 3D (measured above each chunk's maxY so flying high above the
-// clouds drops close-up prop models down to their base stand-ins), as bits.
-function closeUpMask(x, y, z, cx, cz) {
-  let mask = 0;
-  let bit = 1;
+// clouds drops close-up prop models down to their base stand-ins), as one
+// number of bits per chunk. Returns whether any changed.
+function updateCloseUpMasks(masks, range, x, y, z, cx, cz) {
+  let changed = false;
+  let i = 0;
   for (let dz = -1; dz <= 1; dz++) {
-    for (let dx = -1; dx <= 1; dx++, bit <<= 1) {
+    for (let dx = -1; dx <= 1; dx++, i++) {
       const chunk = chunks.get(`${cx + dx},${cz + dz}`);
-      const maxY = chunk?.userData?.maxY ?? 800;
-      const ox = Math.abs(x - (cx + dx) * CHUNK_SIZE) - CHUNK_SIZE / 2;
-      const oy = Math.max(y - maxY, 0);
-      const oz = Math.abs(z - (cz + dz) * CHUNK_SIZE) - CHUNK_SIZE / 2;
-      if (Math.hypot(Math.max(ox, 0), oy, Math.max(oz, 0)) <= CLOSE_UP_RANGE) {
-        mask |= bit;
+      const oy = Math.max(y - (chunk?.userData?.maxY ?? 800), 0);
+      const left = (cx + dx - 0.5) * CHUNK_SIZE;
+      const top = (cz + dz - 0.5) * CHUNK_SIZE;
+      let mask = 0;
+      for (let cell = 0; cell < CLOSE_CELLS * CLOSE_CELLS; cell++) {
+        const x0 = left + (cell % CLOSE_CELLS) * CLOSE_CELL_SIZE;
+        const z0 = top + Math.floor(cell / CLOSE_CELLS) * CLOSE_CELL_SIZE;
+        const ox = Math.max(x0 - x, x - x0 - CLOSE_CELL_SIZE, 0);
+        const oz = Math.max(z0 - z, z - z0 - CLOSE_CELL_SIZE, 0);
+        if (Math.hypot(ox, oy, oz) <= range) mask |= 1 << cell;
+      }
+      if (masks[i] !== mask) {
+        masks[i] = mask;
+        changed = true;
       }
     }
   }
-  return mask;
+  return changed;
 }
+
+// Splits a chunk's instances of one type into those in the `mask` cells and
+// the rest: `slots[i]` is instance i's place among its own half.
+function splitCloseUp(data, mask, chunkX, chunkZ) {
+  // (Kept from the first time: hideInstance zeroes a matrix, position and all)
+  if (data._cells?.length !== data.count) {
+    data._cells = new Uint8Array(data.count);
+    const left = (chunkX - 0.5) * CHUNK_SIZE;
+    const top = (chunkZ - 0.5) * CHUNK_SIZE;
+    const cellAt = (d) =>
+      THREE.MathUtils.clamp(
+        Math.floor(d / CLOSE_CELL_SIZE),
+        0,
+        CLOSE_CELLS - 1
+      );
+    for (let i = 0; i < data.count; i++) {
+      data._cells[i] =
+        cellAt(data.matrices[i * 16 + 12] - left) +
+        cellAt(data.matrices[i * 16 + 14] - top) * CLOSE_CELLS;
+    }
+  }
+  const slots = new Uint16Array(data.count);
+  let closeCount = 0;
+  let restCount = 0;
+  for (let i = 0; i < data.count; i++) {
+    slots[i] = (mask >> data._cells[i]) & 1 ? closeCount++ : restCount++;
+  }
+  return {mask, slots, closeCount, restCount};
+}
+const inCloseHalf = (data, i) => (data._split.mask >> data._cells[i]) & 1;
+
 const CANOPY_SIZE = 16;
 function canopyDetailRadius() {
   // The preset's pixel ratio, not the one adaptive quality lowers for a while
@@ -396,11 +442,31 @@ function markInstancesUpdated(mesh, useColor) {
   }
 }
 
+// Copies the instances of one half of a split chunk (splitCloseUp)
+function copySplitInstances(mesh, dstSlot, data, close, useColor) {
+  const {matrices, colors, count} = data;
+  const {slots} = data._split;
+  const dstM = mesh.instanceMatrix.array;
+  const dstC = mesh.instanceColor?.array;
+  for (let i = 0; i < count; i++) {
+    if (Boolean(inCloseHalf(data, i)) !== close) continue;
+    const slot = dstSlot + slots[i];
+    for (let k = 0; k < 16; k++) dstM[slot * 16 + k] = matrices[i * 16 + k];
+    if (!useColor) continue;
+    for (let k = 0; k < 3; k++) {
+      dstC[slot * 3 + k] = colors ? colors[i * 3 + k] : 1;
+    }
+  }
+}
+
 function syncDrawnAt(data) {
   // (Refilled in place: rebuilds run this for every type of every chunk)
   const drawnAt = (data.drawnAt ??= []);
   drawnAt.length = 0;
-  if (data._tileMesh) drawnAt.push(data._tileMesh, data._tileSlot);
+  // (A split chunk's tile meshes are looked up by hideInstance itself)
+  if (data._tileMesh && !data._split) {
+    drawnAt.push(data._tileMesh, data._tileSlot);
+  }
   if (data._shadowMesh) drawnAt.push(data._shadowMesh, data._shadowSlot);
 }
 
@@ -499,6 +565,11 @@ class GlobalInstanceManager {
     scene.add(this.group);
     this._dirty = true;
     this._planeChunkX = NaN;
+    // Range -> cells of the nine chunks round the plane within it (as bits)
+    this._closeMasks = new Map([
+      [CLOSE_UP_RANGE, new Uint16Array(9)],
+      [WALL_CLOSE_UP_RANGE, new Uint16Array(9)],
+    ]);
     this._planeChunkZ = NaN;
     this._nextChunkId = 0;
     this._configVersion = 0;
@@ -558,6 +629,7 @@ class GlobalInstanceManager {
       farGeo: geo, // see setFarGeometry
       farShare: null,
       nearGeo: null, // see setNearGeometry
+      nearRange: CLOSE_UP_RANGE,
       mat,
       useColor,
       maxInstances,
@@ -577,10 +649,10 @@ class GlobalInstanceManager {
     this._configVersion++;
   }
 
-  // Geometry for this type in the chunks within CLOSE_UP_RANGE of the plane
+  // Geometry for this type within `range` of the plane (see CLOSE_CELLS)
   // (its full model, where `geo` is a cheaper stand-in)
-  setNearGeometry(type, nearGeo) {
-    this.types.get(type).nearGeo = nearGeo;
+  setNearGeometry(type, nearGeo, range = CLOSE_UP_RANGE) {
+    Object.assign(this.types.get(type), {nearGeo, nearRange: range});
     this._configVersion++;
     this.requestRebuild();
   }
@@ -750,8 +822,10 @@ class GlobalInstanceManager {
         if (!instanceData) return;
         for (const type in instanceData) {
           const data = instanceData[type];
-          if (data._tileMesh || data._shadowMesh) {
+          if (data._tileMesh || data._closeMesh || data._shadowMesh) {
             data._tileMesh = null;
+            data._closeMesh = null;
+            data._split = null;
             data._tileSlot = 0;
             data._tileIsFar = false;
             data._shadowMesh = null;
@@ -777,16 +851,20 @@ class GlobalInstanceManager {
       this._planeChunkZ = planeChunkZ;
       this._dirty = true;
     }
-    const closeMask = closeUpMask(
-      target.position.x,
-      target.position.y,
-      target.position.z,
-      planeChunkX,
-      planeChunkZ
-    );
-    if (closeMask !== this._closeMask) {
-      this._closeMask = closeMask;
-      this._dirty = true;
+    for (const [range, masks] of this._closeMasks) {
+      if (
+        updateCloseUpMasks(
+          masks,
+          range,
+          target.position.x,
+          target.position.y,
+          target.position.z,
+          planeChunkX,
+          planeChunkZ
+        )
+      ) {
+        this._dirty = true;
+      }
     }
     const shadowsEnabled =
       Boolean(dirLight.castShadow) &&
@@ -864,16 +942,21 @@ class GlobalInstanceManager {
       const farBand = Math.min(chunkDistance, maxFarRadius + 1);
       const ox = chunkX - planeChunkX + 1;
       const oz = chunkZ - planeChunkZ + 1;
-      const close =
-        chunkDistance <= 1 && ((closeMask >> (oz * 3 + ox)) & 1) === 1;
+      const ringIndex = chunkDistance <= 1 ? oz * 3 + ox : -1;
+      let closeSig = '';
+      if (ringIndex >= 0) {
+        for (const masks of this._closeMasks.values()) {
+          closeSig += '.' + masks[ringIndex];
+        }
+      }
 
       let entry = tileChunks.get(tileKey);
       if (!entry) {
         entry = {tileX, tileZ, list: [], sig: sigPrefix};
         tileChunks.set(tileKey, entry);
       }
-      entry.list.push({chunk, chunkDistance, close, id});
-      entry.sig += `${id}:${nearBand}${close ? 'c' : ''},`;
+      entry.list.push({chunk, chunkDistance, ringIndex, id});
+      entry.sig += `${id}:${nearBand}${closeSig},`;
 
       let farEntry = farTileChunks.get(farTileKey);
       if (!farEntry) {
@@ -964,7 +1047,7 @@ class GlobalInstanceManager {
     const byType = new Map();
     for (const tileKey of dirtyTiles) {
       const {tileX, tileZ, list} = tileChunks.get(tileKey);
-      for (const {chunk, chunkDistance, close, id} of list) {
+      for (const {chunk, chunkDistance, ringIndex, id} of list) {
         const instanceData = chunk.userData.instanceData;
         for (const type in instanceData) {
           const typeInfo = this.types.get(type);
@@ -988,36 +1071,73 @@ class GlobalInstanceManager {
               lean &&
               chunkDistance > LEAN_PROP_RADIUS)
           ) {
-            if (data._tileMesh && !data._tileIsFar) {
+            if ((data._tileMesh || data._split) && !data._tileIsFar) {
               data._tileMesh = null;
+              data._closeMesh = null;
+              data._split = null;
               data._tileSlot = 0;
               syncDrawnAt(data);
             }
             continue;
           }
-          const closeUp = !lean && close && typeInfo.nearGeo !== null;
-          const meshKey = closeUp ? tileKey + '|close' : tileKey;
+          // The part of the chunk near the plane draws the close-up model
+          const mask =
+            !lean && typeInfo.nearGeo !== null && ringIndex >= 0
+              ? this._closeMasks.get(typeInfo.nearRange)[ringIndex]
+              : 0;
+          const wholeChunk = mask === 0 || mask === ALL_CELLS;
+          if (mask !== data._split?.mask && !(wholeChunk && !data._split)) {
+            data._split = wholeChunk
+              ? null
+              : splitCloseUp(
+                  data,
+                  mask,
+                  chunk.userData.chunkX,
+                  chunk.userData.chunkZ
+                );
+            // (Both halves' signatures changed too, so they're filled below)
+            data._closeMesh = null;
+            data._tileMesh = null;
+          }
+          const split = data._split;
           let tiles = byType.get(type);
           if (!tiles) {
             tiles = new Map();
             byType.set(type, tiles);
           }
-          let tile = tiles.get(meshKey);
-          if (!tile) {
-            tile = {
-              tileX,
-              tileZ,
-              isFar: false,
-              geo: closeUp ? typeInfo.nearGeo : typeInfo.geo,
-              parts: [],
-              count: 0,
-              sig: sigPrefix,
-            };
-            tiles.set(meshKey, tile);
+          for (const closeUp of [false, true]) {
+            const count = split
+              ? closeUp
+                ? split.closeCount
+                : split.restCount
+              : closeUp === (mask !== 0)
+                ? data.count
+                : 0;
+            if (count === 0) continue;
+            const meshKey = closeUp ? tileKey + '|close' : tileKey;
+            let tile = tiles.get(meshKey);
+            if (!tile) {
+              tile = {
+                tileX,
+                tileZ,
+                isFar: false,
+                geo: closeUp ? typeInfo.nearGeo : typeInfo.geo,
+                parts: [],
+                count: 0,
+                sig: sigPrefix,
+              };
+              tiles.set(meshKey, tile);
+            }
+            tile.parts.push({
+              data,
+              share: null,
+              tinted: typeInfo.useColor,
+              count,
+              closeUp,
+            });
+            tile.count += count;
+            tile.sig += split ? `${id}.${mask},` : `${id},`;
           }
-          tile.parts.push({data, share: null, tinted: typeInfo.useColor});
-          tile.count += data.count;
-          tile.sig += `${id},`;
         }
       }
     }
@@ -1083,7 +1203,13 @@ class GlobalInstanceManager {
             };
             tiles.set(meshKey, tile);
           }
-          tile.parts.push({data, share, tinted: typeInfo.useColor});
+          tile.parts.push({
+            data,
+            share,
+            tinted: typeInfo.useColor,
+            count: data.count,
+            closeUp: false,
+          });
           tile.count += data.count;
           tile.sig += share ? `${id}.${typeInfo.idx},` : `${id},`;
         }
@@ -1162,12 +1288,26 @@ class GlobalInstanceManager {
               tile.isFar
             );
             let n = 0;
-            for (const {data, share, tinted} of tile.parts) {
-              data._tileMesh = mesh;
-              data._tileSlot = n;
+            for (const part of tile.parts) {
+              const {data, share, tinted} = part;
+              if (data._split && part.closeUp) {
+                data._closeMesh = mesh;
+                data._closeSlot = n;
+              } else {
+                data._tileMesh = mesh;
+                data._tileSlot = n;
+              }
               data._tileIsFar = tile.isFar;
               syncDrawnAt(data);
-              if (!share) {
+              if (data._split) {
+                copySplitInstances(
+                  mesh,
+                  n,
+                  data,
+                  part.closeUp,
+                  typeInfo.useColor
+                );
+              } else if (!share) {
                 mesh.instanceMatrix.array.set(
                   data.matrices.subarray(0, data.count * 16),
                   n * 16
@@ -1213,7 +1353,7 @@ class GlobalInstanceManager {
                   }
                 }
               }
-              n += data.count;
+              n += part.count;
             }
             mesh.count = n;
             markInstancesUpdated(mesh, typeInfo.useColor);
@@ -1311,14 +1451,21 @@ export function setShowLodColors(enabled) {
 // the data and in the meshes already drawing it.
 export function hideInstance(data, index) {
   data.matrices.fill(0, index * 16, index * 16 + 16);
-  const drawnAt = data.drawnAt || [];
-  for (let i = 0; i < drawnAt.length; i += 2) {
-    const mesh = drawnAt[i];
-    const slot = drawnAt[i + 1] + index;
-    if (slot >= mesh.instanceMatrix.count) continue;
+  const hideSlot = (mesh, slot) => {
+    if (!mesh || slot >= mesh.instanceMatrix.count) return;
     mesh.instanceMatrix.array.fill(0, slot * 16, slot * 16 + 16);
     mesh.instanceMatrix.addUpdateRange(slot * 16, 16);
     mesh.instanceMatrix.needsUpdate = true;
+  };
+  const drawnAt = data.drawnAt || [];
+  for (let i = 0; i < drawnAt.length; i += 2) {
+    hideSlot(drawnAt[i], drawnAt[i + 1] + index);
+  }
+  if (data._split) {
+    const slot = data._split.slots[index];
+    if (inCloseHalf(data, index)) {
+      hideSlot(data._closeMesh, data._closeSlot + slot);
+    } else hideSlot(data._tileMesh, data._tileSlot + slot);
   }
 }
 
@@ -1937,9 +2084,8 @@ for (const [type, geo] of Object.entries({
   globalInstancer.setShadowGeometry(type, shadowBox(geo));
 }
 // Irish dry-stone pasture & hillside walls (farm-models.js, #184): cobble
-// courses & cock-and-hen capstones (~640 triangles a 12-unit bay) only in the
-// chunks within CLOSE_UP_RANGE, the 10-triangle battered prism everywhere
-// else, so meandering famine walls wind into the distance. With the cobbles
+// courses & cock-and-hen capstones (~640 triangles a 12-unit bay) only within
+// WALL_CLOSE_UP_RANGE, the 10-triangle battered prism everywhere else, so meandering famine walls wind into the distance. With the cobbles
 // out to 2 chunks, wall country drew 300k more triangles on a phone.
 const stoneWallGeos = buildStoneWallGeos();
 for (const [type, near, far, cap] of [
@@ -1964,7 +2110,7 @@ for (const [type, near, far, cap] of [
   ],
 ]) {
   globalInstancer.registerType(type, far, buildingMat, cap);
-  globalInstancer.setNearGeometry(type, near);
+  globalInstancer.setNearGeometry(type, near, WALL_CLOSE_UP_RANGE);
   globalInstancer.setShadowGeometry(type, far);
 }
 // Landmarks (building-models.js, LANDMARK_RULES in terrain-gen.js): a few
