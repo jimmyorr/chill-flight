@@ -25,6 +25,7 @@ import {
   MOUNTAIN_LEVEL,
   WATER_LEVEL,
   createMaterial,
+  roadSnowUniforms,
 } from './constants.js';
 import {
   GRASS_ON,
@@ -138,6 +139,7 @@ const uniforms = {
 
 const VERTEX_PARS = `
   attribute vec3 aTuft;
+  uniform float uRoadSnow;
   uniform float uTime;
   uniform float uWindStrength;
   uniform vec2 uGrassCenter;
@@ -280,6 +282,8 @@ const VERTEX_MAIN = `
   if (isWheat > 0.5) fullH = 3.0 + 0.8 * r2;
   if (isCorn > 0.5) fullH = 5.2 + 1.3 * rTuft;
   float bladeH = keep * uGrassFade * fullH * mix(0.35, 1.0, edge);
+  // It sinks from sight as snow settles over it
+  bladeH *= 1.0 - smoothstep(0.2, 0.7, uRoadSnow);
 
   // Lying low along tyre tracks, so the ruts show through
   float trampled = 0.0;
@@ -477,6 +481,7 @@ function buildMesh(preset) {
     // the anime style's painted greens), so the grass matches the ground
     terrainMaterial.onBeforeCompile(shader, renderer);
     Object.assign(shader.uniforms, uniforms);
+    shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
     shader.uniforms.uTime = animationUniforms.uTime;
     shader.uniforms.uWindStrength = windUniforms.uWindStrength;
     const hasColor = shader.vertexShader.includes('#include <color_vertex>');
