@@ -468,6 +468,9 @@ function performFrame(timestamp) {
     state.lastFrameTime = frameStartTime;
   }
 
+  // ?perf=test measures the bare page too (perf-test.js)
+  if (hooks.perfTest?.skipFrame()) return;
+
   const now = performance.now();
   const nowTime = now;
   // If the loading screen is active, give chunk generation a massive time budget (e.g., 33ms)
@@ -831,6 +834,7 @@ function performFrame(timestamp) {
       renderCpuMs,
       afterChunksTime - frameStartTime
     );
+    hooks.perfTest?.endFrame(t, t - frameStartTime);
   }
 }
 

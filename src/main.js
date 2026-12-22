@@ -163,6 +163,8 @@ import '../wall-scrape.js';
 import '../vr-manager.js';
 import '../promo-director.js';
 import '../debug-telemetry.js';
+import '../perf-test-logic.js';
+import '../perf-test.js';
 import '../game-loop.js';
 import '../map-loader.js';
 import '../map-tiles.js';

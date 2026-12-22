@@ -217,7 +217,8 @@ export const ChillFlightLogic = {};
   const SHOW_UI = getSwitchParam('ui') !== false;
   // ?adaptive=0: hold the preset's full quality instead of lowering detail and
   // resolution when frames run slow (for renders, whose frames are stepped)
-  const ADAPTIVE_QUALITY = getSwitchParam('adaptive') !== false;
+  const ADAPTIVE_QUALITY =
+    getSwitchParam('adaptive') !== false && getParam('perf', null) !== 'test';
   // ?traffic=0/1: other planes off or on for this visit (traffic.js)
   const TRAFFIC_PARAM = getSwitchParam('traffic');
   // ?fireworks=0/1: night fireworks off or forced on for this visit (fireworks.js)
@@ -253,6 +254,8 @@ export const ChillFlightLogic = {};
   const VR_ONLY_PARAM = getSwitchParam('vrOnly');
   // ?perf=1: one-line FPS / draw call readout (perf-hud.js)
   const PERF_HUD = getSwitchParam('perf') === true;
+  // ?perf=test: a one-minute test of what limits this device (perf-test.js)
+  const PERF_TEST = getParam('perf', null) === 'test';
   // Flying together (multiplayer.js): ?room= a room code to join (an invite
   // link), ?relay= a relay to use instead of the game's own (local testing)
   const ROOM_PARAM = getParam('room', null);
@@ -8358,6 +8361,7 @@ export const ChillFlightLogic = {};
   exports.VR_STICK_PARAM = VR_STICK_PARAM;
   exports.VR_ONLY_PARAM = VR_ONLY_PARAM;
   exports.PERF_HUD = PERF_HUD;
+  exports.PERF_TEST = PERF_TEST;
   exports.ROOM_PARAM = ROOM_PARAM;
   exports.RELAY_PARAM = RELAY_PARAM;
   exports.START_FIGHT = START_FIGHT;
