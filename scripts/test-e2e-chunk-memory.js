@@ -2184,7 +2184,6 @@ async function runTier4(quiet) {
 
           const {type, info, meshKey, mesh: oldMesh, cap: oldCap} = target;
           const isFar = meshKey.endsWith('|far');
-          const [tileX, tileZ] = meshKey.split('|')[0].split(',').map(Number);
           const hadColor = Boolean(oldMesh.instanceColor);
           const expectedDeletes = hadColor ? 2 : 1;
 
@@ -2198,8 +2197,6 @@ async function runTier4(quiet) {
           const newMesh = gi._tileMesh(
             info,
             meshKey,
-            tileX,
-            tileZ,
             oldCap + 1,
             oldMesh.geometry,
             isFar
@@ -2255,7 +2252,7 @@ async function runTier4(quiet) {
           try {
             const info = gi.types.get(tmpType);
             const mKey = '0,0';
-            const mBig = gi._tileMesh(info, mKey, 0, 0, 48, tmpGeo, false);
+            const mBig = gi._tileMesh(info, mKey, 48, tmpGeo, false);
             mBig.count = 48;
             mBig.frustumCulled = false;
             renderFrame(scene, camera);
@@ -2266,8 +2263,6 @@ async function runTier4(quiet) {
             const mReuse = gi._tileMesh(
               info,
               mKey,
-              0,
-              0,
               Math.ceil(cap * 0.33) + 1,
               tmpGeo,
               false
@@ -2280,8 +2275,6 @@ async function runTier4(quiet) {
             const mShrunk = gi._tileMesh(
               info,
               mKey,
-              0,
-              0,
               Math.floor(cap * 0.33) - 1,
               tmpGeo,
               false
@@ -2297,13 +2290,13 @@ async function runTier4(quiet) {
             // Allocate a tile at exact capacity 16 and verify curCap > 16 guard
             // prevents shrinking to cap=8 when count drops to 1
             const m16Key = '1,0';
-            const m16 = gi._tileMesh(info, m16Key, 1, 0, 16, tmpGeo, false);
+            const m16 = gi._tileMesh(info, m16Key, 16, tmpGeo, false);
             m16.count = 16;
             m16.frustumCulled = false;
             renderFrame(scene, camera);
             const m16Cap = m16.instanceMatrix.count;
             const delBeforeFloor16 = stats.deleted;
-            const m16Reuse = gi._tileMesh(info, m16Key, 1, 0, 1, tmpGeo, false);
+            const m16Reuse = gi._tileMesh(info, m16Key, 1, tmpGeo, false);
             const floor16Deletes = stats.deleted - delBeforeFloor16;
             floor16Ok =
               m16Cap === 16 && m16Reuse === m16 && floor16Deletes === 0;
