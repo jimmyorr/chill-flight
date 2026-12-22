@@ -10,6 +10,7 @@ import {planeGroup} from './airplane.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
 import {chunks, waterUniforms} from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
+import {hideUnseenChunks, showHidden} from './scene-culling.js';
 import {
   WATER_REFL_TIERS,
   computePlayerWaterReflection,
@@ -89,6 +90,7 @@ function renderReflectionPass(scene, camera, tier, hidePlayer = false) {
   for (const chunk of chunks.values()) {
     hideForPass(chunk.userData?.water);
   }
+  hideUnseenChunks(reflCam, _hidden);
   const children = scene.children;
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
@@ -118,10 +120,7 @@ function renderReflectionPass(scene, camera, tier, hidePlayer = false) {
     renderer.shadowMap.autoUpdate = prevShadowAuto;
     renderer.shadowMap.needsUpdate = prevShadowNeeds;
     renderer.xr.enabled = prevXrEnabled;
-    for (let i = 0; i < _hidden.length; i++) {
-      _hidden[i].visible = true;
-    }
-    _hidden.length = 0;
+    showHidden(_hidden);
   }
 
   waterUniforms.uWaterReflTex.value = target.texture;

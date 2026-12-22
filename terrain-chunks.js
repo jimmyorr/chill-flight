@@ -494,6 +494,8 @@ class GlobalInstanceManager {
     this.shadowGroup.visible = false;
     this.shadowGroup.matrixAutoUpdate = false;
     this.group.add(this.shadowGroup);
+    // The props' tiles all sit at the world's origin (scene-culling.js)
+    this.group.userData.staticMatrices = true;
     scene.add(this.group);
     this._dirty = true;
     this._planeChunkX = NaN;
@@ -4903,6 +4905,9 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
       obj.matrixAutoUpdate = false;
     }
   });
+  // Nothing in it moves from here on (but a lighthouse's sweeping beam), so
+  // updateSceneMatrices (scene-culling.js) can skip it
+  group.userData.staticMatrices = !dynamicBeam;
   return group;
 }
 

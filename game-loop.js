@@ -111,6 +111,11 @@ import {
 } from './constants.js';
 import {updateWaterReflection} from './water-reflection.js';
 import {
+  hideUnseenChunks,
+  showHidden,
+  withSceneMatrices,
+} from './scene-culling.js';
+import {
   activePlaneType,
   getMaxFlightSpeedMult,
   planeGroup,
@@ -3144,6 +3149,23 @@ function updateEnvironmentLighting(delta, now) {
   moonMesh.scale.setScalar(moonScale);
 }
 
+const _unseenChunks = [];
+function drawWorld() {
+  updateWaterReflection(scene, camera);
+  if (!renderer.xr.isPresenting) {
+    hideUnseenChunks(
+      camera,
+      _unseenChunks,
+      renderer.shadowMap.needsUpdate && dirLight.castShadow ? dirLight : null
+    );
+  }
+  try {
+    renderFrame(scene, camera);
+  } finally {
+    showHidden(_unseenChunks);
+  }
+}
+
 function updateWeatherAndRendering(delta) {
   // Update the particle positions
   updateWeather(delta);
@@ -3162,8 +3184,7 @@ function updateWeatherAndRendering(delta) {
   // (A knocked-over mushroom's trippy colours, only while drawing)
   applyTrip();
   const tRender0 = performance.now();
-  updateWaterReflection(scene, camera);
-  renderFrame(scene, camera);
+  withSceneMatrices(scene, renderer, drawWorld);
   // Photo mode keeps the frame just drawn (photo-mode.js)
   hooks.afterRender?.();
   const renderElapsed = performance.now() - tRender0;
