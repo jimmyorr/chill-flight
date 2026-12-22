@@ -3571,6 +3571,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
   // For sampleGroundColor (the touchdown dust)
   group.userData.terrainColors = colors;
   group.userData.terrainSegments = state.SEGMENTS;
+  group.userData.terrainPositions = positions; // for drawnGroundHeight
   const morphY = geometry.attributes.morphY;
   morphY.array.set(workerData.buffers.morphHeights);
   morphY.needsUpdate = true;
@@ -5206,6 +5207,36 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
 // (rise per unit along x and z, as sampleGround does) and returns true. The deck sits a few units above the
 // terrain (and well above it on bridges), so planes land on this rather than
 // the ground beneath it (flight-physics.js).
+// The height of the ground as drawn at (x, z), read off the loaded chunk's
+// mesh: like sampleGround's, about ten times cheaper (and including what the
+// mesh leaves out of the elevation, as where it's sunk out of the way). Where
+// no chunk is loaded, the elevation it would be built from.
+export function drawnGroundHeight(x, z) {
+  const cx = Math.round(x / CHUNK_SIZE);
+  const cz = Math.round(z / CHUNK_SIZE);
+  const data = chunks.get(`${cx},${cz}`)?.userData;
+  if (!data?.terrainPositions) return getElevation(x, z);
+  const segments = data.terrainSegments;
+  const gx = ((x - cx * CHUNK_SIZE) / CHUNK_SIZE + 0.5) * segments;
+  const gz = ((z - cz * CHUNK_SIZE) / CHUNK_SIZE + 0.5) * segments;
+  const ix = THREE.MathUtils.clamp(Math.floor(gx), 0, segments - 1);
+  const iz = THREE.MathUtils.clamp(Math.floor(gz), 0, segments - 1);
+  const u = gx - ix;
+  const v = gz - iz;
+  const row = segments + 1;
+  const heights = data.terrainPositions;
+  const at = (iz * row + ix) * 3 + 1;
+  const b = heights[at + row * 3];
+  const d = heights[at + 3];
+  // Two triangles, split along b-d (see sampleGround)
+  if (u + v <= 1) {
+    const a = heights[at];
+    return a + (d - a) * u + (b - a) * v;
+  }
+  const c = heights[at + row * 3 + 3];
+  return c + (b - c) * (1 - u) + (d - c) * (1 - v);
+}
+
 // The terrain's colour at the grid point nearest (x, z), into out (a
 // THREE.Color). False where no chunk is loaded.
 export function sampleGroundColor(x, z, out) {
@@ -5428,6 +5459,7 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
     }
   }
   group.userData.terrainColors = null;
+  group.userData.terrainPositions = null;
   group.userData.worldPosition = null;
   group.userData.instanceData = null;
   group.userData.breakables = null;

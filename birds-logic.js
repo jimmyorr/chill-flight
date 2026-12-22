@@ -2483,7 +2483,10 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           if (slot !== data.groundSlot) {
             data.groundSlot = slot;
             // Probe slightly ahead of the goose so climb starts before a ridge
-            data.groundY = env.getElev(slotX + fwdX * 80, slotZ + fwdZ * 80);
+            data.groundY = (env.getGround || env.getElev)(
+              slotX + fwdX * 80,
+              slotZ + fwdZ * 80
+            );
           }
         }
         if (data.cruiseY === undefined) {
@@ -2757,7 +2760,10 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           );
           if (slot !== data.groundSlot) {
             data.groundSlot = slot;
-            data.groundY = Math.max(waterLevel, env.getElev(nextX, nextZ));
+            data.groundY = Math.max(
+              waterLevel,
+              (env.getGround || env.getElev)(nextX, nextZ)
+            );
           }
         }
         const floorY = data.groundY ?? waterLevel;
@@ -2967,7 +2973,10 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           );
           if (slot !== data.groundSlot) {
             data.groundSlot = slot;
-            const sampled = Math.max(waterLevel, env.getElev(targetX, targetZ));
+            const sampled = Math.max(
+              waterLevel,
+              (env.getGround || env.getElev)(targetX, targetZ)
+            );
             data.groundY = sampled;
             if (data.smoothedGroundY === undefined) {
               data.smoothedGroundY = sampled;
@@ -3177,6 +3186,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
   // but a coastal circle or canyon Lissajous can cross shores, hills, and sheer
   // rock walls. Probe underneath, ahead along velocity, and across both wingtips
   // so birds begin climbing smoothly before reaching a cliff face.
+  const ground = env.getGround || env.getElev;
   let groundHere;
   let terrainPush = 0;
   const effScale = data.homeRoost
@@ -3184,7 +3194,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     : data.scale || 3.2;
   const wingR = (spec.halfSpan || 5.0) * effScale;
 
-  if (env.getElev) {
+  if (ground) {
     const interval = env.floorProbeInterval || FLOOR_PROBE_INTERVAL;
     const slot = Math.floor(
       (env.elapsed || 0) / interval + (data.flapPhase || 0) / TAU
@@ -3207,7 +3217,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
           lz *= s;
         }
       }
-      groundHere = env.getElev(targetX, targetZ);
+      groundHere = ground(targetX, targetZ);
       let maxGround = Math.max(waterLevel, groundHere);
       const lSq = lx * lx + lz * lz;
       let rightX = Math.cos(data.yaw || 0);
@@ -3216,12 +3226,12 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         const lLen = Math.sqrt(lSq);
         rightX = -lz / lLen;
         rightZ = lx / lLen;
-        const aheadElev = env.getElev(targetX + lx, targetZ + lz);
+        const aheadElev = ground(targetX + lx, targetZ + lz);
         if (aheadElev > maxGround) maxGround = aheadElev;
         // Also check the midpoint on faster birds so narrow ridges and cliff
         // rims between current position and probeLead ahead are not stepped over
         if (lSq > 16 * 16) {
-          const midElev = env.getElev(targetX + lx * 0.5, targetZ + lz * 0.5);
+          const midElev = ground(targetX + lx * 0.5, targetZ + lz * 0.5);
           if (midElev > maxGround) maxGround = midElev;
         }
       }
@@ -3230,17 +3240,17 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
       const wingSpanProbe = wingR * 1.15;
       const rx = rightX * wingSpanProbe;
       const rz = rightZ * wingSpanProbe;
-      const leftElev = env.getElev(targetX - rx, targetZ - rz);
+      const leftElev = ground(targetX - rx, targetZ - rz);
       if (leftElev > maxGround) maxGround = leftElev;
-      const rightElev = env.getElev(targetX + rx, targetZ + rz);
+      const rightElev = ground(targetX + rx, targetZ + rz);
       if (rightElev > maxGround) maxGround = rightElev;
       if (maxGround > waterLevel + 2 && lSq > 16 * 16) {
-        const midLeft = env.getElev(
+        const midLeft = ground(
           targetX + lx * 0.5 - rx,
           targetZ + lz * 0.5 - rz
         );
         if (midLeft > maxGround) maxGround = midLeft;
-        const midRight = env.getElev(
+        const midRight = ground(
           targetX + lx * 0.5 + rx,
           targetZ + lz * 0.5 + rz
         );
@@ -3274,7 +3284,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
     if (inGroundCycle) {
       data.floorSm = data.floorAt;
       data.floorVel = 0;
-      const elevHere = groundHere ?? env.getElev(targetX, targetZ);
+      const elevHere = groundHere ?? ground(targetX, targetZ);
       const minSurface = Math.max(waterLevel + 0.3, elevHere + 0.3);
       if (targetY < minSurface) targetY = minSurface;
     } else {
@@ -3324,7 +3334,7 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
         // rising slopes)
         if (targetY < data.floorTo + 32) {
           if (groundHere === undefined) {
-            groundHere = env.getElev(targetX, targetZ);
+            groundHere = ground(targetX, targetZ);
           }
           const landBlend = smoothstep(groundHere, waterLevel, waterLevel + 2);
           const wingDrop =
@@ -3381,13 +3391,9 @@ export function stepBirdState(data, curX, curY, curZ, env, rawDelta, out) {
 
     // Keep the final rendered height smoothly above actual ground under the
     // bird, with a smoothMax band that vanishes cleanly above +26 u clearance
-    if (
-      data.floorTo !== undefined &&
-      env.getElev &&
-      targetY < data.floorTo + 32
-    ) {
+    if (data.floorTo !== undefined && ground && targetY < data.floorTo + 32) {
       if (groundHere === undefined) {
-        groundHere = env.getElev(targetX, targetZ);
+        groundHere = ground(targetX, targetZ);
       }
       const landBlend = smoothstep(groundHere, waterLevel, waterLevel + 2);
       const wingDrop =

@@ -23,6 +23,7 @@ import {
   strayBirds,
   windUniforms,
 } from './terrain-geometry.js';
+import {drawnGroundHeight} from './terrain-chunks.js';
 import {performanceMonitor} from './game-performance.js';
 import {Achievements} from './achievements.js';
 import {precipitation} from './weather-manager.js';
@@ -168,6 +169,7 @@ const _env = {
   windStrength: 1,
   waterLevel: WATER_LEVEL,
   getElev: getElevation,
+  getGround: drawnGroundHeight, // for staying above the ground, asked often
   aircraft: _aircraft,
   checkAircraft: false,
   floorProbeInterval: 0.12,
