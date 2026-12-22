@@ -3,6 +3,7 @@ import {renderer} from './sky.js';
 import {chunks} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {RESOLUTION_SCALING, ResolutionScaler} from './resolution-scaler.js';
 
 class DynamicPerformanceMonitor {
   constructor() {
@@ -13,29 +14,17 @@ class DynamicPerformanceMonitor {
     this.ringCount = 0;
 
     // Config (in ms/frame)
-    this.targetFrameTime = 16.67; // 60 FPS
-    this.slightlyOverloaded = 19.2; // ~52 FPS
+    this.slightlyOverloaded = RESOLUTION_SCALING.SLOW_MS; // ~52 FPS
     this.moderatelyOverloaded = 25; // 40 FPS
-    this.severelyOverloaded = 33.33; // 30 FPS
+    this.severelyOverloaded = RESOLUTION_SCALING.VERY_SLOW_MS; // 30 FPS
 
     // Prop distances (houses, barns, boats) aren't scaled under load:
     // pulling them in made houses visibly pop in close by (#81)
     this.cooldownFrames = 0;
     this.cooldownMax = 60; // Wait ~1s after resizing so swapchain reallocation settles
 
-    // Dynamic resolution scaling (DRS) state: discrete 0.125 tiers down to
-    // 0.75x (1.5x DPR on a 2x Retina screen, matching Mid sharpness) avoid
-    // repeated MSAA canvas reallocations while eliminating the 40-52 FPS dead zone
-    this.pixelRatioMultiplier = 1.0;
-    this._minPixelRatioMult = 0.75;
-    this._calmFrames = 0;
-    this._stepUpWait = 360; // ~6s at steady 60 FPS before stepping back up
-    this._sinceLastStepUp = Infinity;
-    // Each resize stalls a frame for ~50-70 ms (Mac, 2x Retina), and under a
-    // 60 fps cap a full-resolution frame always looks "calm", so a machine on
-    // the edge stepped up and back down every ~30 s. Each failed step up
-    // doubles the wait, up to 5 minutes
-    this._maxStepUpWait = 18000;
+    // Dynamic resolution scaling (DRS): resolution-scaler.js has the rules
+    this._resolution = new ResolutionScaler();
 
     // Shadows update every frame while the sun is up (0 = off at night). They
     // aren't throttled under load: the plane's shadow visibly steps along
@@ -46,6 +35,10 @@ class DynamicPerformanceMonitor {
 
     // Chunk budget state
     this._chunkBudgetMs = 4.0; // Default 4ms per frame
+  }
+
+  get pixelRatioMultiplier() {
+    return this._resolution.multiplier;
   }
 
   update(delta) {
@@ -65,7 +58,7 @@ class DynamicPerformanceMonitor {
     this.frameTimeRing[this.ringIndex] = frameTimeMs;
     this.ringIndex = (this.ringIndex + 1) % this.windowSize;
 
-    if (this._sinceLastStepUp < 1e6) this._sinceLastStepUp++;
+    this._resolution.tick();
 
     if (this.cooldownFrames > 0) {
       this.cooldownFrames--;
@@ -75,55 +68,7 @@ class DynamicPerformanceMonitor {
 
     if (this.ringCount >= this.windowSize) {
       const avgFrameTime = this.ringSum / this.ringCount;
-      let changed = false;
-
-      // --- Dynamic resolution scaling (DRS) ---
-      if (avgFrameTime > this.severelyOverloaded) {
-        this._calmFrames = 0;
-        if (this.pixelRatioMultiplier > this._minPixelRatioMult) {
-          if (this._sinceLastStepUp < 600) {
-            this._stepUpWait = Math.min(
-              this._maxStepUpWait,
-              this._stepUpWait * 2
-            );
-          }
-          this.pixelRatioMultiplier = Math.max(
-            this._minPixelRatioMult,
-            this.pixelRatioMultiplier - 0.25
-          );
-          changed = true;
-        }
-      } else if (avgFrameTime > this.slightlyOverloaded) {
-        this._calmFrames = 0;
-        if (this.pixelRatioMultiplier > this._minPixelRatioMult) {
-          if (this._sinceLastStepUp < 600) {
-            this._stepUpWait = Math.min(
-              this._maxStepUpWait,
-              this._stepUpWait * 2
-            );
-          }
-          this.pixelRatioMultiplier = Math.max(
-            this._minPixelRatioMult,
-            this.pixelRatioMultiplier - 0.125
-          );
-          changed = true;
-        }
-      } else if (avgFrameTime <= this.targetFrameTime * 1.04) {
-        if (this.pixelRatioMultiplier < 1.0) {
-          this._calmFrames++;
-          if (this._calmFrames >= this._stepUpWait) {
-            this._calmFrames = 0;
-            this._sinceLastStepUp = 0;
-            this.pixelRatioMultiplier = Math.min(
-              1.0,
-              this.pixelRatioMultiplier + 0.125
-            );
-            changed = true;
-          }
-        }
-      } else {
-        this._calmFrames = 0;
-      }
+      const changed = this._resolution.update(avgFrameTime);
 
       // --- Chunk budget scaling ---
       if (avgFrameTime > this.severelyOverloaded) {
@@ -159,14 +104,10 @@ class DynamicPerformanceMonitor {
     this.ringSum = 0;
     this.ringCount = 0;
     this.cooldownFrames = 0;
-    this._calmFrames = 0;
-    this._stepUpWait = 360;
-    this._sinceLastStepUp = Infinity;
     this._chunkBudgetMs = 4.0;
-    if (this.pixelRatioMultiplier !== 1.0) {
-      this.pixelRatioMultiplier = 1.0;
-      this.applyDRS();
-    }
+    const wasScaled = this.pixelRatioMultiplier !== 1.0;
+    this._resolution.reset();
+    if (wasScaled) this.applyDRS();
   }
 
   /**

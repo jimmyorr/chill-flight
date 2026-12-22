@@ -55,6 +55,7 @@ import '../bird-models.js';
 import '../terrain-geometry.js';
 import '../swamp-models.js';
 import '../waterfalls.js';
+import '../resolution-scaler.js';
 import '../game-performance.js';
 import '../perf-hud.js';
 import '../breakables-logic.js';
