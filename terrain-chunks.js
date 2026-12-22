@@ -2387,10 +2387,11 @@ for (const [type, mat] of [
   ['desertRock', desertRockMat],
 ]) {
   const box = shadowBox(rockGeo);
+  // (?theme=normal materials have no color)
   shareFarProxy(type, rockGeo, box, {
     screenSized: true,
     farRadius: SMALL_PROP_FAR_RADIUS,
-    color: mat.color.toArray(),
+    color: mat.color?.toArray(),
   });
   globalInstancer.setShadowGeometry(type, box);
 }
