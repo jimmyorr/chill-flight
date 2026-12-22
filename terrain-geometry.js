@@ -663,8 +663,10 @@ terrainMaterial.onBeforeCompile = (shader) => {
       if (rockFade > 0.005) {
         float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
         float cragAA = 1.0 - smoothstep(2.0, 7.5, max(foot, yFoot));
-        vec2 wallT = normalize(vec2(-faceN.z, faceN.x) + vec2(1e-5, 0.0));
-        vec2 wallUV = vec2(dot(wp, wallT), vWorldPosition.y);
+        // Along the wall: world x or z, whichever the face runs closer to
+        // (following the face itself sparkles far from the world's middle)
+        float alongWall = abs(faceN.x) > abs(faceN.z) ? wp.y : wp.x;
+        vec2 wallUV = vec2(alongWall, vWorldPosition.y);
         float crag = (terrainFbm2(wallUV * 0.022 + vec2(3.1, 13.7)) - 0.5) * cragAA;
         vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.55 * crag, 0.0, 1.0));
         float rockMod = crag * 0.14;
