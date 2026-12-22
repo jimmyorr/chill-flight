@@ -150,6 +150,13 @@ const testMaterial = new THREE.ShaderMaterial({
         float h = uCloudHeight > 0.0 ? uCloudHeight : 3000.0;
         clouds = cloudsAlong(uCameraPos, sunDirection, h, uCloudDensity, uTime,
                              sunDirection, topColor, bottomColor).a;
+#ifndef ANIME_SKY
+        if (sunDirection.y > 0.001 && uCameraPos.y < h) {
+          float edge = CUMULUS_EDGE - (uCloudDensity - 0.5) * 0.6 - uCloudCover;
+          CumulusHit hit = cumulusAlong(uCameraPos, sunDirection, h, edge, uTime, 0.002);
+          clouds = max(clouds, cumulusAlpha(hit, sunDirection.y));
+        }
+#endif
 #ifdef ANIME_TOWERS
         float towerDist = towerDistance(sunDirection, uTime, vec2(0.0));
         clouds = max(clouds, towerAlphaAt(towerDist, sunDirection.y, uCloudDensity) * 0.96);

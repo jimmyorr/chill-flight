@@ -94,6 +94,7 @@
             }
 
             if (seesDeck && uCloudTypes.x > 0.0) {
+                #ifdef ANIME_SKY
                 float t = distToPlane / h;
                 vec2 cloudUV = (uCameraPos.xz + dir.xz * t) / cloudHeight;
                 vec2 uvLow = (cloudUV + CLOUD_WIND * uSkyTime * 0.034) * 2.0;
@@ -101,17 +102,20 @@
                 float detail = smoothstep(0.05, 0.3, abs(h));
                 float nLow = cumulusShape(uvLow, detail, q);
                 float closeness = 1.0 - smoothstep(1200.0, 4000.0, t);
-                float edgeStart = 0.42 - densityOffset - uCloudCover;
+                float edgeStart = CUMULUS_EDGE - densityOffset - uCloudCover;
                 float edgeWidth = mix(0.16, 0.32, closeness);
-                #ifdef ANIME_SKY
                 edgeWidth *= 0.5;
-                #endif
                 float aLow = smoothstep(edgeStart, edgeStart + edgeWidth, nLow)
                            * horizonFade * uCloudTypes.x * 0.92;
+                #else
+                float edge = CUMULUS_EDGE - densityOffset - uCloudCover;
+                float aLow = cumulusAlpha(cumulusAlong(uCameraPos, dir, cloudHeight, edge, uSkyTime, length(fwidth(dir))), h);
+                #endif
                 cover = 1.0 - (1.0 - cover) * (1.0 - aLow);
             }
         }
 
+        #ifdef ANIME_SKY
         if (h > -0.05 && h < 0.30) {
             float driftTime = uSkyTime * 0.001;
             float angle = atan(dir.x, dir.z);
@@ -125,11 +129,7 @@
             }
             float vFade = (1.0 - smoothstep(0.15, 0.30, h)) * smoothstep(-0.02, 0.04, h);
             float shapeThreshold = 0.34 - (uCloudDensity - 0.5) * 0.4 - uCloudCover * 0.8 + (1.0 - uCloudTypes.x) * 0.22 + max(0.0, h) * 1.5;
-            #ifdef ANIME_SKY
             float horizonEdge = 0.07;
-            #else
-            float horizonEdge = 0.25;
-            #endif
             float aHorizon = smoothstep(shapeThreshold, shapeThreshold + horizonEdge, nHorizon) * vFade * uCloudTypes.x
                            * (1.0 - smoothstep(0.0, 300.0, -distToPlane));
             #ifdef ANIME_TOWERS
@@ -137,6 +137,7 @@
             #endif
             cover = 1.0 - (1.0 - cover) * (1.0 - aHorizon);
         }
+        #endif
 
         return clamp(cover, 0.0, 1.0);
     }

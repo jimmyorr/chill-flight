@@ -67,7 +67,7 @@ const DOME_GLSL = /* glsl */ `
   uniform float uTime;
   uniform float uDeckHeight;
   float cloudEdge() {
-    return 0.42 - (uCloudDensity - 0.5) * 0.6 - uCloudCover;
+    return CUMULUS_EDGE - (uCloudDensity - 0.5) * 0.6 - uCloudCover;
   }
   // The sky's cumulus noise (cloudsAlong in CLOUD_GLSL) at world xz, with
   // the fine detail scaled by detail: the cloud's thickness

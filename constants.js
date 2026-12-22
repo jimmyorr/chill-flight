@@ -605,6 +605,120 @@ float cumulusShape(vec2 uv, float detail, out vec2 q) {
   return n;
 }
 
+// The noise level where a cumulus begins, in half-covered skies. The classic
+// style's clouds have tall sides that cover sky too, so there are fewer.
+#ifdef ANIME_SKY
+const float CUMULUS_EDGE = 0.42;
+#else
+const float CUMULUS_EDGE = 0.46;
+
+// The classic style's cumulus are real heaps of cloud: each stands on the
+// deck's height with a flat base and rises by its thickness, so looking
+// through the gaps you see the sunlit sides of the clouds beyond.
+// How tall they get (of the deck's height), and how the view ray through
+// them is stepped: how many steps, and how far across it goes at most (in
+// noise cells; near the horizon it stops short of the tops)
+const float CUMULUS_TALL = 0.34;
+const int CUMULUS_STEPS = 12;
+const float CUMULUS_REACH = 5.0;
+
+struct CumulusHit {
+  float depth;  // how deep into the cloud the ray gets (in noise; 0 at its outline)
+  float height; // where it enters: 0 at the base to 1 at the highest tops
+  vec2 q;       // and the warped noise position there
+  float lod;    // the noise's detail level for what a pixel covers out there
+  float lodStep; // and for the steps, which are coarser
+};
+
+vec2 cumulusWarp(vec2 uv) {
+  return (vec2(fbmMacro(uv * 0.6 + vec2(3.1, 7.7)),
+               fbmMacro(uv * 0.6 + vec2(8.3, 1.9))) - 0.48) * 0.9;
+}
+
+// How far inside a cloud's outline (in noise) its side is at a height
+float cumulusSide(float height) {
+  return 0.30 * height * sqrt(height);
+}
+
+// Cauliflower billows, finer than the stepped shape
+float cumulusPuff(vec2 q, float height, float lod) {
+  return textureLod(uCloudNoiseTex, (q * 3.7 + height * vec2(1.7, 3.1)) / 32.0, lod + 1.9).r - 0.48;
+}
+
+// Follows the view ray from p along dir (looking up from under the deck) up
+// through the clouds, one baked-noise read a step. edge is the noise level
+// where they begin; pixel is how much dir changes from pixel to pixel.
+CumulusHit cumulusAlong(vec3 p, vec3 dir, float cloudHeight, float edge, float time, float pixel) {
+  float t = (cloudHeight - p.y) / dir.y;
+  vec2 uv0 = ((p.xz + dir.xz * t) / cloudHeight + CLOUD_WIND * time * 0.034) * 2.0;
+  vec2 across = dir.xz * (CUMULUS_TALL * 2.0 / dir.y);
+  float reach = min(1.0, CUMULUS_REACH / max(length(across), 1e-4));
+  across *= reach;
+
+  CumulusHit hit;
+  hit.lod = max(0.0, log2(t * pixel * 32.0 / cloudHeight) - 0.5);
+  // No finer than the steps, or they'd miss what's between them
+  hit.lodStep = max(hit.lod, log2(max(length(across) / float(CUMULUS_STEPS) * 16.0, 1.0)));
+  // The warp is smooth, so it's read only at the two ends
+  vec2 q0 = uv0 + cumulusWarp(uv0);
+  vec2 q1 = uv0 + across + cumulusWarp(uv0 + across);
+
+  float depth = -1.0;
+  hit.height = -1.0;
+  hit.q = q0;
+  // The step deepest into (or nearest to) a cloud, and its neighbours
+  float sMax = 0.0, dBefore = -1.0, dAfter = -1.0;
+  bool wasMax = false;
+  float sum = 0.0;
+  float dPrev = 0.0, sPrev = 0.0;
+  for (int i = 0; i <= CUMULUS_STEPS; i++) {
+    float s = float(i) / float(CUMULUS_STEPS);
+    float d = textureLod(uCloudNoiseTex, mix(q0, q1, s) / 32.0, hit.lodStep).r
+            - edge - cumulusSide(s * reach);
+    // Blended rather than the plain deepest, so the steps don't show
+    sum += exp(d * 60.0);
+    if (hit.height < 0.0 && d > 0.0) {
+      float sHit = i == 0 ? 0.0 : mix(sPrev, s, clamp(dPrev / (dPrev - d), 0.0, 1.0));
+      hit.height = sHit * reach;
+      hit.q = mix(q0, q1, sHit);
+    }
+    if (wasMax) dAfter = d;
+    wasMax = d > depth;
+    if (wasMax) {
+      depth = d;
+      sMax = s;
+      dBefore = i == 0 ? d : dPrev;
+      dAfter = d;
+    }
+    // Deep enough to be solid
+    if (depth > 0.15) break;
+    dPrev = d;
+    sPrev = s;
+  }
+  if (depth > -0.08) {
+    depth = max(depth, log(sum) / 60.0 - 0.02);
+    // Between the steps: the peak of the curve through the three
+    float bend = dBefore - 2.0 * depth + dAfter;
+    float peak = bend < -1e-4 ? clamp(0.5 * (dBefore - dAfter) / bend, -0.5, 0.5) : 0.0;
+    depth -= 0.25 * (dBefore - dAfter) * peak;
+    sMax = clamp(sMax + peak / float(CUMULUS_STEPS), 0.0, 1.0);
+    vec2 qMax = mix(q0, q1, sMax);
+    if (hit.height < 0.0) {
+      hit.height = sMax * reach;
+      hit.q = qMax;
+    }
+    depth += cumulusPuff(qMax, sMax * reach, hit.lod) * 0.22;
+  }
+  hit.depth = depth;
+  return hit;
+}
+
+// How opaque they are there (h = dir.y), fading into the horizon's haze
+float cumulusAlpha(CumulusHit hit, float h) {
+  return smoothstep(0.0, 0.07, hit.depth) * smoothstep(0.012, 0.08, h) * uCloudTypes.x;
+}
+#endif
+
 // Cirrus: wispy streaks stretched along the wind, in patches
 float cirrusShape(vec2 uv) {
   vec2 a = windAligned(uv);
@@ -777,8 +891,9 @@ float cloudBeerPowder(float od, float cosT) {
 
 // Clouds seen from p along dir (for water reflections and lens-flare sun
 // occlusion): the same layers the sky draws, at the same world positions
-// (cirrus at 3x cloudHeight, mackerel at 2x, cumulus at 1x, plus the distant
-// horizon cumulus band), with simpler shading and no fine detail.
+// (cirrus at 3x cloudHeight, mackerel at 2x, cumulus at 1x as flat clouds
+// without their sides, plus the anime style's distant horizon cumulus band),
+// with simpler shading and no fine detail.
 // Returns (color, alpha).
 vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
                  vec3 sunDir, vec3 topCol, vec3 bottomCol) {
@@ -821,7 +936,7 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
   if (uCloudTypes.x > 0.0 && dist > 0.0) {
     vec2 cloudUV = (p.xz + dir.xz * (dist / dir.y)) / cloudHeight;
     vec2 q;
-    float edgeStart = 0.42 - densityOffset - uCloudCover;
+    float edgeStart = CUMULUS_EDGE - densityOffset - uCloudCover;
 #ifdef ANIME_SKY
     float edgeWidth = 0.08;
 #else
@@ -833,6 +948,7 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
   }
 
   float aHorizon = 0.0;
+#ifdef ANIME_SKY
   if (uCloudTypes.x > 0.0 && dir.y < 0.30 && p.y < cloudHeight + 300.0) {
     float driftTime = time * 0.001;
     float angle = atan(dir.x, dir.z);
@@ -847,17 +963,12 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
     float vFade = (1.0 - smoothstep(0.15, 0.30, dir.y)) * smoothstep(0.0, 0.04, dir.y);
     float shapeT = 0.34 - (density - 0.5) * 0.4 - uCloudCover * 0.8
                  + (1.0 - uCloudTypes.x) * 0.22 + dir.y * 1.5;
-#ifdef ANIME_SKY
     float hEdge = 0.07;
-#else
-    float hEdge = 0.25;
-#endif
     aHorizon = smoothstep(shapeT, shapeT + hEdge, nH) * vFade * uCloudTypes.x
              * (1.0 - smoothstep(0.0, 300.0, p.y - cloudHeight));
-#ifdef ANIME_SKY
     aHorizon *= smoothstep(0.38, 0.68, density);
-#endif
   }
+#endif
 
   float alpha = 1.0 - (1.0 - aCirrus) * (1.0 - aMackerel) * (1.0 - aCumulus) * (1.0 - aHorizon);
   if (alpha <= 0.0) return vec4(0.0);

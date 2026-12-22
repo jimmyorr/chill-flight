@@ -220,6 +220,7 @@
                 }
             }
 
+#ifdef ANIME_SKY
             // -- Layer 3: Puffy cumulus (lowest, fastest) --
             // Warped noise curls the edges into billows; fine detail breaks
             // them up up close and fades with distance so it doesn't shimmer.
@@ -234,12 +235,10 @@
                 // Crisp edges far away; softer up close, where a crisp edge
                 // looks like a paper cutout
                 float closeness = 1.0 - smoothstep(1200.0, 4000.0, t);
-                float edgeStart = 0.42 - densityOffset - uCloudCover;
+                float edgeStart = CUMULUS_EDGE - densityOffset - uCloudCover;
                 float edgeWidth = mix(0.16, 0.32, closeness);
-#ifdef ANIME_SKY
                 // Crisp, cut-paper edges
                 edgeWidth *= 0.5;
-#endif
                 edgeWidth = max(edgeWidth, aaLow * 1.35);
                 float alphaLow = smoothstep(edgeStart, edgeStart + edgeWidth, nLow)
                                * horizonFade * uCloudTypes.x;
@@ -285,7 +284,6 @@
                     float thinEdge = 1.0 - smoothstep(edgeStart, edgeStart + edgeWidth * 1.5, nLow);
                     lightFactorLow = mix(lightFactorLow, 1.0, thinEdge * 0.78 * (1.0 - storm * 0.45));
                     
-#ifdef ANIME_SKY
                     // Two tones: lush sunlit cream/white and crisp lavender shade;
                     // storms switch to smooth, wide-range sculpted shading so thunderheads
                     // stay dramatic without breaking into hard grey blotches
@@ -296,15 +294,6 @@
                     vec3 cloudColorLow = mix(shadowColor * vec3(0.84, 0.90, 1.10), brightEdgeColor, dsMix);
                     float dsBridge = 4.0 * dsMix * (1.0 - dsMix) * duskStorm;
                     cloudColorLow = clamp(cloudColorLow + vec3(0.06, -0.025, 0.055) * dsBridge, 0.0, 1.0);
-#else
-                    // Deep crevices carry cool sky-blue/twilight shade rather than neutral grey
-                    float duskStorm = duskAmt * storm;
-                    float dsMix = mix(lightFactorLow, smoothstep(0.20, 0.82, lightFactorLow), duskStorm * 0.65);
-                    vec3 deepShadow = mix(shadowColor * vec3(0.82, 0.91, 1.12), shadowColor, smoothstep(0.0, 0.55, dsMix));
-                    vec3 cloudColorLow = mix(deepShadow, brightEdgeColor, dsMix);
-                    float dsBridge = 4.0 * dsMix * (1.0 - dsMix) * duskStorm;
-                    cloudColorLow = clamp(cloudColorLow + vec3(0.055, -0.022, 0.048) * dsBridge, 0.0, 1.0);
-#endif
                     // Dual-lobe HG forward-scattering silver/gold lining on
                     // sunlit and backlit billow rims (bounded by addCloudSunRim)
                     float phaseRim = cloudPhaseDual(cosSun) * sunFade * mix(stormDimming, 0.65, storm * 0.5);
@@ -328,8 +317,81 @@
                     col = mix(col, cloudColorLow, alphaLow * 0.92);
                 }
             }
+#else
+            // -- Layer 3: Cumulus (lowest, fastest; shapes in CLOUD_GLSL) --
+            if (uCloudTypes.x > 0.0 && h > 0.012 && distToPlane > 0.0) {
+                float edge = CUMULUS_EDGE - densityOffset - uCloudCover;
+                CumulusHit hit = cumulusAlong(uCameraPos, dir, cloudHeight, edge, uTime, length(fwidth(dir)));
+                float alphaLow = cumulusAlpha(hit, h);
+                if (alphaLow > 0.0) {
+                    // Lit by the sun by day and the moon by night
+                    float nightMix = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
+                    vec3 light = normalize(mix(sunDirection, uMoonDir, nightMix) + vec3(0.0, 0.1, 0.0));
+                    float rise = max(light.y, 0.12) * 0.5 / CUMULUS_TALL;
+                    float cosLight = dot(dir, light);
+                    // How much cloud stands between here and the light
+                    float od = 0.0;
+                    float stepL = 0.10;
+                    float gone = 0.0;
+                    for (int k = 0; k < 3; k++) {
+                        gone += stepL;
+                        float c = textureLod(uCloudNoiseTex, (hit.q + light.xz * gone) / 32.0, hit.lodStep).r
+                                - edge - cumulusSide(hit.height + rise * gone);
+                        od += max(c, 0.0) * stepL;
+                        stepL *= 1.9;
+                    }
+                    float puff = cumulusPuff(hit.q, hit.height, hit.lod);
+                    float direct = exp(-od * 26.0);
+                    float thin = 1.0 - smoothstep(0.0, 0.10, hit.depth);
+                    float lit = direct * mix(0.72, 1.0, smoothstep(0.0, 0.35, hit.height));
+                    lit += puff * 0.9 * smoothstep(0.0, 0.2, hit.height + thin * 0.2);
+                    // Light scattered in from the sky reaches the tops first
+                    float ambient = mix(0.40, 0.78, smoothstep(0.0, 0.4, hit.height));
+                    lit = clamp(max(lit, 0.0) * (1.0 - ambient * 0.6) + ambient * 0.72, 0.0, 1.0);
+                    // Thin edges let the light through
+                    lit = mix(lit, 1.0, thin * 0.55 * (1.0 - storm * 0.5));
+                    // Under storms the sky is all underside, so its light is what
+                    // seeps through: dark rain bellies between luminous breaks
+                    float duskStorm = duskAmt * storm;
+                    if (storm > 0.0) {
+                        float body = textureLod(uCloudNoiseTex, hit.q / 32.0, hit.lod).r;
+                        float slope = body - fbmMacro(hit.q + light.xz * 0.25);
+                        float belly = smoothstep(edge + 0.02, edge + 0.40, body);
+                        float relief = mix(0.86, 0.12, belly) + slope * 1.3 + puff * 0.8;
+                        lit = mix(lit, clamp(relief, 0.0, 1.0), storm * 0.85);
+                        lit = mix(lit, smoothstep(0.24, 0.80, lit), duskStorm * 0.72);
+                    }
+                    vec3 deepShadow = mix(shadowColor * vec3(0.84, 0.92, 1.12), shadowColor, smoothstep(0.0, 0.55, lit));
+                    vec3 cloudColorLow = mix(deepShadow, brightEdgeColor, lit);
+                    // Pink and violet between the two, in a stormy sunset
+                    cloudColorLow = clamp(cloudColorLow + vec3(0.06, -0.025, 0.055) * 4.0 * lit * (1.0 - lit) * duskStorm,
+                                          0.0, 1.0);
+                    // Bright linings toward the sun, and toward the moon at night
+                    float lining = max(thin, direct * smoothstep(0.0, 0.3, hit.height) * 0.7);
+                    float phaseRim = cloudPhaseDual(dot(dir, sunDirection)) * sunFade * stormDimming;
+                    cloudColorLow = addCloudSunRim(cloudColorLow, bottomColor, sunDirection.y,
+                                                   max(sunRim, phaseRim * 0.85) * lining);
+                    if (nightMix > 0.01 && uMoonBright > 0.01) {
+                        float moonVis = smoothstep(0.01, 0.12, uMoonBright) * (0.42 + 0.58 * uMoonBright);
+                        float nearMoon = pow(max(cosLight, 0.0), 10.0) * 0.72 + cloudPhaseDual(cosLight) * 0.55;
+                        cloudColorLow = mix(cloudColorLow, max(cloudColorLow, vec3(0.80, 0.88, 1.0)),
+                                            clamp(nearMoon * nightMix * moonVis * lining * 0.85, 0.0, 0.78));
+                    }
+                    // Lightning lights the billows and edges from within
+                    if (uFlash.w > 0.001) {
+                        float fAlign = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
+                        cloudColorLow += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlign * (0.35 + 0.65 * lining) * 0.55;
+                    }
+                    // Far clouds sink into the haze
+                    float haze = 1.0 - exp(-t / 55000.0);
+                    cloudColorLow = mix(cloudColorLow, col, haze * 0.8);
+                    col = mix(col, cloudColorLow, alphaLow);
+                }
+            }
+#endif
         }
 
+#ifdef ANIME_SKY
         // --- HORIZON CUMULUS CLOUDS ---
         // Rendered on a cylindrical band hugging the horizon
         if (uShowClouds && h > -0.05 && h < 0.30) {
@@ -368,12 +430,8 @@
             // Thick near the horizon (h=0), becoming sparse and puffy higher up,
             // and scaling with the day's cumulus mood (uCloudTypes.x) and cover
             float shapeThreshold = 0.34 - densityOffset - uCloudCover * 0.8 + (1.0 - uCloudTypes.x) * 0.22 + max(0.0, h) * 1.5;
-#ifdef ANIME_SKY
             // Crisp, cut-paper edges
             float horizonEdge = 0.07;
-#else
-            float horizonEdge = 0.25;
-#endif
             float aaHorizon = fwidth(nHorizon);
             horizonEdge = max(horizonEdge, aaHorizon * 1.35);
             float alphaHorizon = smoothstep(shapeThreshold, shapeThreshold + horizonEdge, nHorizon)
@@ -440,19 +498,12 @@
                 lightFactorHorizon = mix(lightFactorHorizon, mix(lightFactorHorizon, stormReliefH, 0.62), stormHorizon);
                 float duskStormH = duskAmtH * stormHorizon;
                 
-#ifdef ANIME_SKY
                 // Two tones in fair weather; smooth sculpted storm banks in storms
                 lightFactorHorizon = mix(mix(0.3, 1.0, smoothstep(0.46, 0.58, lightFactorHorizon)),
                                          mix(0.20, 1.0, lightFactorHorizon), stormHorizon);
                 float dsMixH = mix(lightFactorHorizon, smoothstep(0.24, 0.80, lightFactorHorizon), duskStormH * 0.72);
                 vec3 cloudColorHorizon = mix(shadowColor * vec3(0.84, 0.90, 1.10), brightEdgeColor, dsMixH);
                 cloudColorHorizon = clamp(cloudColorHorizon + vec3(0.06, -0.025, 0.055) * (4.0 * dsMixH * (1.0 - dsMixH) * duskStormH), 0.0, 1.0);
-#else
-                float dsMixH = mix(lightFactorHorizon, smoothstep(0.20, 0.82, lightFactorHorizon), duskStormH * 0.65);
-                vec3 deepShadowH = mix(shadowColor * vec3(0.82, 0.91, 1.12), shadowColor, smoothstep(0.0, 0.55, dsMixH));
-                vec3 cloudColorHorizon = mix(deepShadowH, brightEdgeColor, dsMixH);
-                cloudColorHorizon = clamp(cloudColorHorizon + vec3(0.055, -0.022, 0.048) * (4.0 * dsMixH * (1.0 - dsMixH) * duskStormH), 0.0, 1.0);
-#endif
                 
                 float thinH = 1.0 - smoothstep(shapeThreshold, shapeThreshold + horizonEdge * 1.5, nHorizon);
                 float phaseRimH = cloudPhaseDual(cosSunH) * sunFade * mix(stormDimming, 0.65, stormHorizon * 0.5);
@@ -475,6 +526,7 @@
                 col = mix(col, cloudColorHorizon, alphaHorizon);
             }
         }
+#endif
 
 #ifdef ANIME_TOWERS
         // --- TOWERING CUMULUS (anime style; shapes in TOWER_GLSL) ---

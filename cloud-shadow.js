@@ -64,7 +64,7 @@ const coverMaterial = new THREE.ShaderMaterial({
       float densityOffset = (uCloudDensity - 0.5) * 0.6;
       vec2 q;
       float n = cumulusShape((deckUV + CLOUD_WIND * uTime * 0.034) * 2.0, 0.0, q);
-      float edge = 0.42 - densityOffset - uCloudCover;
+      float edge = CUMULUS_EDGE - densityOffset - uCloudCover;
       float cover = smoothstep(edge - 0.05, edge + 0.12, n) * uCloudTypes.x
                   * (1.0 - stormDeck(uCloudDensity));
       gl_FragColor = vec4(vec3(cover), 1.0);
