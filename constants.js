@@ -1123,6 +1123,31 @@ float cloudShadowAt(vec3 p) {
 }
 `;
 
+// The scene always holds every light the game may switch on (headlight,
+// volcano, lighthouse, moon, lightning), since adding one mid-flight would
+// recompile every shader. three.js shades each pixel by all of them, off or
+// not, so skip the ones that give no light here: by day that leaves one.
+// The picture is the same.
+{
+  const chunks = THREE.ShaderChunk;
+  const patch = (name, from, to) => {
+    if (!chunks[name].includes(from))
+      throw new Error(`Unlit light skip: ${name} has changed in three.js`);
+    chunks[name] = chunks[name].replaceAll(from, to);
+  };
+  patch(
+    'lights_fragment_begin',
+    'RE_Direct( directLight,',
+    'if ( directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,'
+  );
+  // (a directional light that's off needs no shadow lookup either)
+  patch(
+    'lights_pars_begin',
+    'light.direction = directionalLight.direction;\n\t\tlight.visible = true;',
+    'light.direction = directionalLight.direction;\n\t\tlight.visible = directionalLight.color != vec3( 0.0 );'
+  );
+}
+
 // A lights_fragment_begin chunk (three.js's own by default) with each
 // directional light (the sun, and the moon at night) dimmed by the cloud
 // over the point `pos`
