@@ -382,9 +382,10 @@
                         float fAlign = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
                         cloudColorLow += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlign * (0.35 + 0.65 * lining) * 0.55;
                     }
-                    // Far clouds sink into the haze
-                    float haze = (1.0 - exp(-t / 55000.0)) * (1.0 - 0.6 * storm);
-                    cloudColorLow = mix(cloudColorLow, col, haze * 0.8);
+                    // Far clouds sink into the haze. Under a storm it's thick, so the
+                    // deck dissolves into the fog below it instead of ending in a line
+                    float haze = mix((1.0 - exp(-t / 55000.0)) * 0.8, 1.0 - exp(-t * t / 1.6e8), storm);
+                    cloudColorLow = mix(cloudColorLow, col, haze);
                     col = mix(col, cloudColorLow, alphaLow);
                 }
             }
