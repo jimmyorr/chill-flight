@@ -309,6 +309,21 @@ export const SKY_COLOR_GLSL = `
 // the smooth ones per vertex and only the sun's narrow hot core per pixel
 // (see FOG_SKY_VERTEX_GLSL): skyColorAt(d) = combineSky(skyBaseAt(d), skyGlowAt(d),
 // sunCoreAt(d) * coreAmount).
+
+// How stormy the sky is (0 to 1), snow less than rain
+uniform float uStormSky;
+
+// Under a storm deck the warm colors of a low sun go slate mauve like the
+// clouds' undersides, or the horizon and its fog are a bare beige strip below
+// them. Some gold stays toward the sun.
+vec3 stormMute(vec3 col, vec3 d, vec3 sunDir) {
+  float warmth = smoothstep(0.0, 0.3, col.r - col.b);
+  float toward = max(0.0, dot(d, sunDir));
+  float amount = uStormSky * warmth * (0.85 - 0.6 * pow(toward, 5.0));
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  return mix(col, lum * vec3(0.66, 0.63, 0.82), amount);
+}
+
 vec3 skyBaseAt(vec3 d, vec3 topCol, vec3 bottomCol, vec3 sunDir) {
   float h = d.y;
 ${
@@ -410,6 +425,7 @@ ${
                * smoothstep(-0.10, 0.04, h);
     col = mix(col, vec3(0.96, 0.77, 0.38), aura * ${ART_CLOUDS ? '0.45' : '0.68'});
   }
+  if (uStormSky > 0.0) col = stormMute(col, d, sunDir);
   return col;
 }
 
@@ -437,7 +453,7 @@ vec3 skyGlowAt(vec3 d, vec3 bottomCol, vec3 sunDir) {
     * (1.0 - max(d.y, 0.0)) * sunFade;
   vec3 warmHalo = vec3(1.0, 0.65, 0.22) * pow(baseSunInt, ${ART_CLOUDS ? '72.0' : '40.0'}) * 0.52
     * smoothstep(-0.03, 0.06, sunDir.y);
-  return (ambientSunGlow + warmHalo) * sunGlowFade(d);
+  return (ambientSunGlow + warmHalo) * sunGlowFade(d) * (1.0 - 0.6 * uStormSky);
 }
 
 // Hot core: golden-amber at the horizon, brilliant white higher up
@@ -648,7 +664,9 @@ float cumulusPuff(vec2 q, float height, float lod) {
 // Follows the view ray from p along dir (looking up from under the deck) up
 // through the clouds, one baked-noise read a step. edge is the noise level
 // where they begin; pixel is how much dir changes from pixel to pixel.
-CumulusHit cumulusAlong(vec3 p, vec3 dir, float cloudHeight, float edge, float time, float pixel) {
+CumulusHit cumulusAlong(vec3 p, vec3 dir, float cloudHeight, float edge, float storm, float time, float pixel) {
+  // A storm deck is solid: the few small gaps left in it look like tears
+  edge -= 0.16 * storm;
   float t = (cloudHeight - p.y) / dir.y;
   vec2 uv0 = ((p.xz + dir.xz * t) / cloudHeight + CLOUD_WIND * time * 0.034) * 2.0;
   vec2 across = dir.xz * (CUMULUS_TALL * 2.0 / dir.y);
@@ -714,8 +732,8 @@ CumulusHit cumulusAlong(vec3 p, vec3 dir, float cloudHeight, float edge, float t
 }
 
 // How opaque they are there (h = dir.y), fading into the horizon's haze
-float cumulusAlpha(CumulusHit hit, float h) {
-  return smoothstep(0.0, 0.07, hit.depth) * smoothstep(0.012, 0.08, h) * uCloudTypes.x;
+float cumulusAlpha(CumulusHit hit, float storm, float h) {
+  return smoothstep(0.0, 0.07, hit.depth) * smoothstep(0.012, mix(0.08, 0.045, storm), h) * uCloudTypes.x;
 }
 #endif
 
@@ -1213,6 +1231,7 @@ export const terrainUniforms = {
   uSunDirection: {value: new THREE.Vector3(0, 1, 0)},
   uTopColor: {value: new THREE.Color()},
   uBottomColor: {value: new THREE.Color()},
+  uStormSky: {value: 0},
   // 1: terrain and water fade to the sky near the draw distance. 0 when the
   // distant terrain ring (far-terrain.js) continues the land beyond it.
   uNearEdgeFade: {value: 1},
@@ -1308,6 +1327,7 @@ export function createMaterial(params) {
     shader.uniforms.uSunDirection = terrainUniforms.uSunDirection;
     shader.uniforms.uTopColor = terrainUniforms.uTopColor;
     shader.uniforms.uBottomColor = terrainUniforms.uBottomColor;
+    shader.uniforms.uStormSky = terrainUniforms.uStormSky;
     shader.uniforms.uTripGround = terrainUniforms.uTripGround;
 
     shader.vertexShader =

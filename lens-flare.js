@@ -153,8 +153,9 @@ const testMaterial = new THREE.ShaderMaterial({
 #ifndef ANIME_SKY
         if (sunDirection.y > 0.001 && uCameraPos.y < h) {
           float edge = CUMULUS_EDGE - (uCloudDensity - 0.5) * 0.6 - uCloudCover;
-          CumulusHit hit = cumulusAlong(uCameraPos, sunDirection, h, edge, uTime, 0.002);
-          clouds = max(clouds, cumulusAlpha(hit, sunDirection.y));
+          float storm = stormDeck(uCloudDensity);
+          CumulusHit hit = cumulusAlong(uCameraPos, sunDirection, h, edge, storm, uTime, 0.002);
+          clouds = max(clouds, cumulusAlpha(hit, storm, sunDirection.y));
         }
 #endif
 #ifdef ANIME_TOWERS

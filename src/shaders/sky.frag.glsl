@@ -321,8 +321,8 @@
             // -- Layer 3: Cumulus (lowest, fastest; shapes in CLOUD_GLSL) --
             if (uCloudTypes.x > 0.0 && h > 0.012 && distToPlane > 0.0) {
                 float edge = CUMULUS_EDGE - densityOffset - uCloudCover;
-                CumulusHit hit = cumulusAlong(uCameraPos, dir, cloudHeight, edge, uTime, length(fwidth(dir)));
-                float alphaLow = cumulusAlpha(hit, h);
+                CumulusHit hit = cumulusAlong(uCameraPos, dir, cloudHeight, edge, storm, uTime, length(fwidth(dir)));
+                float alphaLow = cumulusAlpha(hit, storm, h);
                 if (alphaLow > 0.0) {
                     // Lit by the sun by day and the moon by night
                     float nightMix = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
@@ -383,7 +383,7 @@
                         cloudColorLow += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlign * (0.35 + 0.65 * lining) * 0.55;
                     }
                     // Far clouds sink into the haze
-                    float haze = 1.0 - exp(-t / 55000.0);
+                    float haze = (1.0 - exp(-t / 55000.0)) * (1.0 - 0.6 * storm);
                     cloudColorLow = mix(cloudColorLow, col, haze * 0.8);
                     col = mix(col, cloudColorLow, alphaLow);
                 }

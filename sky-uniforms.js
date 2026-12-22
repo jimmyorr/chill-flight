@@ -4,7 +4,12 @@
 // renderer and canvas.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {moonlightUniforms, TOWER_SLICES, TOWER_THRESHOLD} from './constants.js';
+import {
+  moonlightUniforms,
+  terrainUniforms,
+  TOWER_SLICES,
+  TOWER_THRESHOLD,
+} from './constants.js';
 
 // --- NOISE TEXTURE GENERATOR ---
 // Seeded from the world seed, so a URL (seed, cloudTime, ...) gives the same
@@ -104,6 +109,7 @@ export const skyUniforms = {
   topColor: {value: new THREE.Color()},
   bottomColor: {value: new THREE.Color()},
   sunDirection: {value: new THREE.Vector3(0, 1, 0)},
+  uStormSky: terrainUniforms.uStormSky,
   offset: {value: 33},
   uTime: {value: 0.0},
   uCloudDensity: {value: 0.5},

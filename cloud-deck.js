@@ -28,6 +28,7 @@ const deckUniforms = {
   uTime: skyUniforms.uTime,
   topColor: skyUniforms.topColor,
   bottomColor: skyUniforms.bottomColor,
+  uStormSky: skyUniforms.uStormSky,
   uNoiseTex: skyUniforms.uNoiseTex,
   uCloudNoiseTex: skyUniforms.uCloudNoiseTex,
   uMoonDir: skyUniforms.uMoonDir,

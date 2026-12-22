@@ -109,7 +109,8 @@
                            * horizonFade * uCloudTypes.x * 0.92;
                 #else
                 float edge = CUMULUS_EDGE - densityOffset - uCloudCover;
-                float aLow = cumulusAlpha(cumulusAlong(uCameraPos, dir, cloudHeight, edge, uSkyTime, length(fwidth(dir))), h);
+                float storm = stormDeck(uCloudDensity);
+                float aLow = cumulusAlpha(cumulusAlong(uCameraPos, dir, cloudHeight, edge, storm, uSkyTime, length(fwidth(dir))), storm, h);
                 #endif
                 cover = 1.0 - (1.0 - cover) * (1.0 - aLow);
             }

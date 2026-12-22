@@ -61,6 +61,7 @@ farMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.uSunDirection = terrainUniforms.uSunDirection;
   shader.uniforms.uTopColor = terrainUniforms.uTopColor;
   shader.uniforms.uBottomColor = terrainUniforms.uBottomColor;
+  shader.uniforms.uStormSky = terrainUniforms.uStormSky;
   shader.uniforms.uFarRadius = farUniforms.uFarRadius;
   shader.uniforms.uFarWaterY = farUniforms.uFarWaterY;
   shader.uniforms.uTripGround = terrainUniforms.uTripGround;

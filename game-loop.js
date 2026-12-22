@@ -2815,6 +2815,12 @@ function updateEnvironmentLighting(delta, now) {
   // Storms bring snow from where the snow cover starts (sleet in between),
   // and their clouds are a lighter grey there
   skyUniforms.uSnowDeck.value = snowZone();
+  // (the anime look keeps its warm storm horizons)
+  if (!ART_CLOUDS)
+    skyUniforms.uStormSky.value =
+      THREE.MathUtils.smoothstep(overcast, 0.45, 0.85) *
+      (1 - 0.5 * skyUniforms.uSnowDeck.value) *
+      (1 - aboveDeck);
 
   if (skyUniforms !== undefined && skyUniforms.bottomColor) {
     _uncloudedFogColor.copy(skyUniforms.bottomColor.value);
