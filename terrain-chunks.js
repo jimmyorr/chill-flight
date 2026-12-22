@@ -271,6 +271,7 @@ import {
 } from './building-models.js';
 import {log} from './logger.js';
 import {simplex} from './noise.js';
+import {groundShadeChanged, groundShadeFell} from './ground-shade.js';
 import {camera, dirLight, renderer} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {terrainWorkerManager} from './terrain-worker-manager.js';
@@ -987,6 +988,7 @@ class GlobalInstanceManager {
     }
     if (!this._dirty) return;
     this._dirty = false;
+    groundShadeChanged();
     this._shadowsUnseen.length = 0;
 
     if (hasShadowCam) {
@@ -1549,6 +1551,10 @@ export function setShowLodColors(enabled) {
 // over, breakables.js), now and in later rebuilds: its matrix is zeroed in
 // the data and in the meshes already drawing it.
 export function hideInstance(data, index) {
+  groundShadeFell(
+    data.matrices[index * 16 + 12],
+    data.matrices[index * 16 + 14]
+  );
   data.matrices.fill(0, index * 16, index * 16 + 16);
   const hideSlot = (mesh, slot) => {
     if (!mesh || slot >= mesh.instanceMatrix.count) return;

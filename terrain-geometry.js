@@ -313,6 +313,14 @@ export const GRASS_WAVE_GLSL = `
   }
 `;
 
+// Soft shade on the ground round what stands on it (ground-shade.js): a map
+// of the chunks round the plane that wraps round the world, and whether it's on
+export const GROUND_SHADE_SPAN = 4; // chunks across the map
+export const groundShadeUniforms = {
+  uGroundShade: {value: 0},
+  uGroundShadeMap: {value: null},
+};
+
 // Materials for terrain
 export var terrainMaterial = createMaterial({
   vertexColors: true,
@@ -354,6 +362,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.uStormSky = terrainUniforms.uStormSky;
   shader.uniforms.uSnowExposure = terrainUniforms.uSnowExposure;
   shader.uniforms.uTripGround = terrainUniforms.uTripGround;
+  Object.assign(shader.uniforms, groundShadeUniforms);
   addAtmosphereUniforms(shader);
 
   shader.vertexShader =
@@ -420,6 +429,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform vec3 uBottomColor;
     uniform vec3 uSnowExposure;
     uniform vec3 uTripGround;
+    uniform float uGroundShade;
+    uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
   ` +
     SKY_COLOR_GLSL +
@@ -442,6 +453,19 @@ terrainMaterial.onBeforeCompile = (shader) => {
         `directLight.color *= ( directLight.visible && receiveShadow ) ? mix( 1.0, getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ), 1.0 - smoothstep( 0.3, 2.5, ${WATER_LEVEL.toFixed(1)} - vWorldPosition.y ) ) : 1.0;`
       )
     )
+  );
+
+  // Shade under trees and round buildings: they shut out the sky's light more
+  // than the sun's, which casts its own shadows
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <aomap_fragment>',
+    `#include <aomap_fragment>
+     if (uGroundShade > 0.0 && vDistanceXZ < 2200.0) {
+       float shade = texture2D(uGroundShadeMap, (vWorldPosition.xz + ${(CHUNK_SIZE / 2).toFixed(1)}) / ${(CHUNK_SIZE * GROUND_SHADE_SPAN).toFixed(1)}).r
+                   * uGroundShade * (1.0 - smoothstep(1400.0, 2200.0, vDistanceXZ));
+       reflectedLight.indirectDiffuse *= 1.0 - 0.6 * shade;
+       reflectedLight.directDiffuse *= 1.0 - 0.35 * shade;
+     }`
   );
 
   // Near-white terrain (snow, ice) is dimmed in bright light so its shading

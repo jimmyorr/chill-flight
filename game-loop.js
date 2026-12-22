@@ -109,6 +109,7 @@ import {
   moonlightUniforms,
   terrainUniforms,
 } from './constants.js';
+import {updateGroundShade} from './ground-shade.js';
 import {updateWaterReflection} from './water-reflection.js';
 import {
   hideFoggedProps,
@@ -482,7 +483,11 @@ function performFrame(timestamp) {
       ? camera.position
       : planeGroup.position;
   updateFarTerrain(farTerrainAnchor);
-  if (globalInstancer) globalInstancer.rebuildAll();
+  if (globalInstancer) {
+    globalInstancer.rebuildAll();
+    const viewAt = state.isFreeCamera ? camera.position : planeGroup.position;
+    updateGroundShade(globalInstancer.types, viewAt.x, viewAt.z);
+  }
   const afterChunksTime = performance.now();
   // Timed by the frame's own timestamp (when the browser will show it), not
   // by when this code got round to running: under load frames alternate
