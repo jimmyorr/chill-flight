@@ -288,7 +288,10 @@ birdChunks.add(strayBirds);
 // the view (one mesh per type for the whole world can't be culled). Bigger
 // tiles mean fewer draw calls but coarser culling.
 const TREE_TILE_CHUNKS = 4;
-const TREE_TILE_SIZE = TREE_TILE_CHUNKS * CHUNK_SIZE;
+// An upright phone sees so narrow a slice of the world that smaller tiles
+// pay off: a fifth fewer triangles for a few more draw calls
+const TREE_TILE_CHUNKS_UPRIGHT = 2;
+const UPRIGHT_ASPECT = 0.8; // width over height
 // Distant stand-ins (|far) have tiles of their own. (They were 8x8 chunks when
 // a tile was culled by its whole square; with fitInstanceBounds these are both
 // fewer draw calls and a third fewer triangles.)
@@ -650,6 +653,7 @@ class GlobalInstanceManager {
     ]);
     this._planeChunkZ = NaN;
     this._nextChunkId = 0;
+    this._tileSpan = TREE_TILE_CHUNKS;
     this._configVersion = 0;
     this._maxNearBandRadius = 0;
     this._maxFarRadius = 0;
@@ -936,6 +940,15 @@ class GlobalInstanceManager {
         this._dirty = true;
       }
     }
+    const tileSpan =
+      camera.aspect < UPRIGHT_ASPECT && !renderer.xr.isPresenting
+        ? TREE_TILE_CHUNKS_UPRIGHT
+        : TREE_TILE_CHUNKS;
+    if (tileSpan !== this._tileSpan) {
+      // (The phone was turned: every tile covers a different square now)
+      this.clear();
+      this._tileSpan = tileSpan;
+    }
     const shadowsEnabled =
       Boolean(dirLight.castShadow) &&
       (state.isWarmingUp || (state.sunLightFactor ?? 1) >= 0.05);
@@ -1015,11 +1028,11 @@ class GlobalInstanceManager {
       if (!instanceData) return;
       const id = (chunk.userData._instId ??= ++this._nextChunkId);
       const {chunkX, chunkZ} = chunk.userData;
-      const tileX = Math.floor((chunkX * CHUNK_SIZE) / TREE_TILE_SIZE);
-      const tileZ = Math.floor((chunkZ * CHUNK_SIZE) / TREE_TILE_SIZE);
+      const tileX = Math.floor(chunkX / tileSpan);
+      const tileZ = Math.floor(chunkZ / tileSpan);
       const tileKey = tileX + ',' + tileZ;
-      const farTileX = Math.floor((tileX * TREE_TILE_CHUNKS) / FAR_TILE_CHUNKS);
-      const farTileZ = Math.floor((tileZ * TREE_TILE_CHUNKS) / FAR_TILE_CHUNKS);
+      const farTileX = Math.floor(chunkX / FAR_TILE_CHUNKS);
+      const farTileZ = Math.floor(chunkZ / FAR_TILE_CHUNKS);
       const farTileKey = farTileX + ',' + farTileZ;
       const chunkDistance = Math.max(
         Math.abs(chunkX - planeChunkX),
