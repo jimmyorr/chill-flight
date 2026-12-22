@@ -84,11 +84,14 @@ import {
   FAR_SEA_GLSL,
   FOG_SKY_FRAGMENT_GLSL,
   FOG_SKY_VERTEX_GLSL,
+  SETTLED_SNOW_GLSL,
   SKY_COLOR_GLSL,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   addHeadlightPool,
   addRoadSnow,
+  roadSnowUniforms,
+  addSettlingSnow,
   addRoadSurface,
   createMaterial,
   terrainUniforms,
@@ -363,6 +366,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.uSnowExposure = terrainUniforms.uSnowExposure;
   shader.uniforms.uTripGround = terrainUniforms.uTripGround;
   Object.assign(shader.uniforms, groundShadeUniforms);
+  shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
   addAtmosphereUniforms(shader);
 
   shader.vertexShader =
@@ -429,6 +433,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform vec3 uBottomColor;
     uniform vec3 uSnowExposure;
     uniform vec3 uTripGround;
+    uniform float uRoadSnow;
+    #define SETTLED_SNOW ${SETTLED_SNOW_GLSL}
     uniform float uGroundShade;
     uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
@@ -473,6 +479,17 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     `#include <color_fragment>`,
     `#include <color_fragment>
+     // Snow settling on the ground as it does on the roads, from a little
+     // south of the plane on northward (it always snows more to the north)
+     if (uRoadSnow > 0.001) {
+       vec3 settledN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
+       float settled = smoothstep(0.0, 1.0, uRoadSnow)
+                     * smoothstep(0.35, 0.8, abs(settledN.y))
+                     * smoothstep(${(WATER_LEVEL + 1).toFixed(1)}, ${(WATER_LEVEL + 5).toFixed(1)}, vWorldPosition.y)
+                     * (1.0 - smoothstep(1500.0, 5000.0, vWorldPosition.z - cameraPosition.z))
+                     * (1.0 - smoothstep(6000.0, 9500.0, vDistanceXZ));
+       diffuseColor.rgb = mix(diffuseColor.rgb, SETTLED_SNOW, 0.9 * settled);
+     }
      float snowWhiteness = smoothstep(0.55, 0.85, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
      diffuseColor.rgb *= mix(vec3(1.0), uSnowExposure, snowWhiteness);
      ${ChillFlightLogic.TEXTURES !== false ? 'terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);' : ''}
@@ -3970,6 +3987,26 @@ addWindSway(mushroomCapMat, {bendStart: 4, bendPerUnit: 0.08});
 addPropWash(mushroomCapMat, {bendStart: 4, bendPerUnit: 0.08, push: 3.2});
 addMushroomDance(mushroomCapMat);
 addMushroomDance(mushroomStalkMat);
+
+// Snow settles on trees, bushes, rocks and roofs while it falls, as it does
+// on the roads, and melts after (weather-manager.js)
+for (const mat of [treeLeavesBaseMat, bushBaseMat]) addSettlingSnow(mat, 0.8);
+for (const mat of [
+  rockMat,
+  graniteMat,
+  houseTintMat, // distant houses, and pale wool and coats
+  houseVertexTintMat,
+  houseChimneyMat,
+  strawHutMat,
+  barnMat,
+  buildingMat,
+  castleRuinsMat,
+  windmillBaseMat,
+  hayBaleMat,
+  fallenLogMat,
+]) {
+  addSettlingSnow(mat);
+}
 
 windmillBladesMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = animationUniforms.uTime;

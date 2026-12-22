@@ -1553,6 +1553,56 @@ export const roadSnowUniforms = {
   uRoadTime: {value: 0},
 };
 
+// Settled snow away from the roads, white as the snow country's own ground
+export const SETTLED_SNOW_GLSL = 'vec3(0.94, 0.96, 0.98)';
+
+// Lets a material of trees, roofs or rocks (keeping its own onBeforeCompile)
+// take the same settling snow on its upward faces, up to `amount`. It's
+// worked out per corner of the model, so it costs next to nothing.
+export function addSettlingSnow(material, amount = 0.9) {
+  if (ART_PAINTED) return material;
+  const base = material.onBeforeCompile;
+  const key = `settlingSnow${amount}` + material.customProgramCacheKey();
+  material.onBeforeCompile = function (shader, renderer) {
+    base.call(this, shader, renderer);
+    shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        'void main() {',
+        `uniform float uRoadSnow;
+        varying float vSettledSnow;
+        void main() {`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vSettledSnow = 0.0;
+        if (uRoadSnow > 0.001) {
+          vec3 sn = normal;
+          #ifdef USE_INSTANCING
+            sn = mat3(instanceMatrix) * sn;
+          #endif
+          float snowUp = normalize(mat3(modelMatrix) * sn).y;
+          vSettledSnow = smoothstep(0.0, 1.0, uRoadSnow)
+                       * smoothstep(0.2, 0.7, snowUp) * ${amount.toFixed(2)};
+        }`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        'void main() {',
+        `varying float vSettledSnow;
+        void main() {`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${SETTLED_SNOW_GLSL}, vSettledSnow);`
+      );
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
 // Lets a road material (keeping its own onBeforeCompile) take settling snow
 // and rain wetness with reflective puddles: upward faces darken when wet,
 // gather organic world-space puddles that mirror the sky and low sun, and
