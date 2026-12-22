@@ -512,7 +512,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
 
   shader.fragmentShader = shader.fragmentShader.replace(
     'void main() {',
-    `float terrainHash(vec2 p) {
+    `${ART_PAINTED ? '' : '#define LAYERED_ROCK'}
+    float terrainHash(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
       p3 += dot(p3, p3.yzx + 33.33);
       return fract((p3.x + p3.y) * p3.z);
@@ -663,11 +664,35 @@ terrainMaterial.onBeforeCompile = (shader) => {
       if (rockFade > 0.005) {
         float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
         float cragAA = 1.0 - smoothstep(2.0, 7.5, max(foot, yFoot));
-        vec2 wallT = normalize(vec2(-faceN.z, faceN.x) + vec2(1e-5, 0.0));
-        vec2 wallUV = vec2(dot(wp, wallT), vWorldPosition.y);
+        // Along the wall: world x or z, whichever the face runs closer to
+        // (following the face itself sparkles far from the world's middle)
+        float alongWall = abs(faceN.x) > abs(faceN.z) ? wp.y : wp.x;
+        vec2 wallUV = vec2(alongWall, vWorldPosition.y);
         float crag = (terrainFbm2(wallUV * 0.022 + vec2(3.1, 13.7)) - 0.5) * cragAA;
         vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.55 * crag, 0.0, 1.0));
         float rockMod = crag * 0.14;
+        #ifdef LAYERED_ROCK
+        // Beds of rock, thick and thin, dipping and buckled, each a slightly
+        // different stone, with a worn lip along its top and a crack below it
+        // that comes and goes, and rain streaks running down over them
+        float buckle = terrainNoise(wp * 0.0045 + 4.7) - 0.5;
+        float rough = terrainNoise(wallUV * vec2(0.055, 0.035) + 8.3) - 0.5;
+        float bedY = vWorldPosition.y + dot(wp, vec2(0.06, 0.036)) + buckle * 90.0 + crag * 26.0 + rough * 11.0;
+        float bed = bedY / 27.0 + 0.62 * sin(bedY * 0.052) + 0.2 * sin(bedY * 0.131);
+        float bedId = floor(bed);
+        float bedAt = bed - bedId;
+        float bedHash = terrainHash(vec2(mod(bedId, 512.0), 3.7));
+        float bedFoot = max(yFoot, foot * 0.2) / 27.0;
+        float bedAA = 1.0 - smoothstep(0.25, 0.9, bedFoot);
+        float lineAA = 1.0 - smoothstep(0.05, 0.25, bedFoot);
+        float broken = smoothstep(0.34, 0.62, terrainNoise(vec2(alongWall * 0.013, bedId * 5.3)));
+        float crack = (1.0 - smoothstep(0.0, 0.10 + bedFoot, bedAt)) * broken;
+        float lip = smoothstep(0.62, 0.96, bedAt) * (0.35 + 0.65 * broken);
+        float streak = terrainNoise(vec2(alongWall * 0.075 + rough * 0.8, vWorldPosition.y * 0.007)) - 0.5;
+        rockMod += ((bedHash - 0.5) * 0.26 + rough * 0.16) * bedAA
+                 + (lip * 0.13 - crack * 0.27) * lineAA + streak * 0.24 * cragAA;
+        rockTint *= mix(vec3(1.0), mix(vec3(0.95, 0.98, 1.05), vec3(1.08, 1.0, 0.91), bedHash), bedAA);
+        #endif
         if (eastAlien > 0.005) {
           float colAA = 1.0 - smoothstep(1.8, 7.2, foot);
           float jointAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
