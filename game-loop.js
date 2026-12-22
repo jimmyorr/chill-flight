@@ -2919,9 +2919,10 @@ function updateEnvironmentLighting(delta, now) {
       ? 1
       : ChillFlightLogic.mistForDay(ChillFlightLogic.WORLD_SEED, mistDay);
   }
-  const morningMist = ChillFlightLogic.morningFogFactor(
-    (state.timeOfDay / (Math.PI * 2)) * 24
-  );
+  // (It's sunlit white, so under a dark storm it would edge the sea's horizon)
+  const morningMist =
+    ChillFlightLogic.morningFogFactor((state.timeOfDay / (Math.PI * 2)) * 24) *
+    (1 - 0.85 * skyUniforms.uStormSky.value);
   // The east alien haze is there all day and night, a little thicker in the
   // morning and after rain
   const alienMist =
