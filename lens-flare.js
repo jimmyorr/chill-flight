@@ -267,6 +267,9 @@ function createFlare() {
   );
   flare.frustumCulled = false;
   flare.renderOrder = Infinity;
+  // A lens only flares in the main view, and the sun test can't copy pixels
+  // out of the mirror image's multisampled target (WebGL error 1282)
+  flare.userData.skipWaterReflection = true;
 
   flare.onBeforeRender = (renderer, _scene, camera) => {
     if (renderer.xr.isPresenting || state.graphicsPreset === 'low') return;
