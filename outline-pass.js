@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import {FXAAShader} from 'three/addons/shaders/FXAAShader.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {hooks} from './hooks.js';
 import {ART_POST, ART_STYLE} from './art-style.js';
 import {
   GROUND_FOG_GLSL,
@@ -343,6 +344,7 @@ function ensureFxaa() {
 // Renders one frame of the game, with outlines when the art style has them
 // and (anime, ?blur=1) peripheral motion blur when driving at speed.
 export function renderFrame(scene, camera) {
+  hooks.beforeRender?.(camera);
   if (!renderer) return;
   if (!enabled || renderer.xr.isPresenting) {
     renderer.render(scene, camera);

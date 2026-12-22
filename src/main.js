@@ -59,6 +59,7 @@ import '../game-performance.js';
 import '../perf-hud.js';
 import '../breakables-logic.js';
 import '../ground-shade.js';
+import '../view-trim.js';
 import '../terrain-chunks.js';
 import '../scene-culling.js';
 import '../water-reflection-logic.js';

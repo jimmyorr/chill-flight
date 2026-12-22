@@ -15,6 +15,7 @@ export const hooks = {
   fullscreenMap: null, // minimap.js: {open, close, toggle, isOpen, syncUrlParams}
   vrMap: null, // minimap.js: in-VR 3D world map controller
   minimap: null, // minimap.js: {toggle, isVisible}
+  beforeRender: null, // terrain-chunks.js: (camera) => void, trims prop tiles to its view
   clearFarTerrain: null, // far-terrain.js: drops the distant terrain ring
   onChunkDispose: null, // breakables.js: (group) => void, clears chunk refs on chunk eviction
   syncGrassPreset: null, // grass.js: disposes tall grass mesh when low preset or VR clears chunks

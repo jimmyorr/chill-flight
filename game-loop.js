@@ -570,6 +570,7 @@ function performFrame(timestamp) {
       if (dirLight.castShadow && !dirLight.shadow.map) {
         renderer.shadowMap.needsUpdate = true;
       }
+      hooks.beforeRender?.(camera);
       renderer.render(scene, camera);
     } else if (
       loadingOverlay &&

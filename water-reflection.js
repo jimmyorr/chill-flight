@@ -4,6 +4,7 @@
 // piers, buildings, and trees seamlessly over its full-res procedural sky/clouds.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {hooks} from './hooks.js';
 import {BASE_FLIGHT_SPEED, WATER_LEVEL} from './constants.js';
 import {state} from './state.js';
 import {planeGroup} from './airplane.js';
@@ -66,6 +67,7 @@ function hideForPass(obj) {
 
 function renderReflectionPass(scene, camera, tier, hidePlayer = false) {
   const target = ensureTarget(tier.scale);
+  hooks.beforeRender?.(camera);
   computeReflectionCamera(
     camera,
     reflCam,

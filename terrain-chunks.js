@@ -271,6 +271,12 @@ import {
 } from './building-models.js';
 import {log} from './logger.js';
 import {simplex} from './noise.js';
+import {
+  keepFullList,
+  removeFromTile,
+  showAll,
+  trimToView,
+} from './view-trim.js';
 import {groundShadeChanged, groundShadeFell} from './ground-shade.js';
 import {camera, dirLight, renderer} from './sky.js';
 import {planeGroup} from './airplane.js';
@@ -489,8 +495,7 @@ function markInstancesUpdated(mesh, useColor) {
 function copySplitInstances(mesh, dstSlot, data, close, useColor) {
   const {matrices, colors, count} = data;
   const {slots} = data._split;
-  const dstM = mesh.instanceMatrix.array;
-  const dstC = mesh.instanceColor?.array;
+  const {matrices: dstM, colors: dstC} = mesh.userData.all;
   for (let i = 0; i < count; i++) {
     if (Boolean(inCloseHalf(data, i)) !== close) continue;
     const slot = dstSlot + slots[i];
@@ -502,19 +507,20 @@ function copySplitInstances(mesh, dstSlot, data, close, useColor) {
   }
 }
 
-// Fits the mesh's culling sphere to the instances in it, so three.js skips it
+// Fits a tile's culling sphere to the instances in it, so three.js skips it
 // whenever none are on screen
 const _fitMin = new THREE.Vector3();
 const _fitMax = new THREE.Vector3();
 const _fitAt = new THREE.Vector3();
 function fitInstanceBounds(mesh) {
-  const m = mesh.instanceMatrix.array;
+  const {all} = mesh.userData;
+  const m = all.matrices;
   const geo = mesh.geometry;
   if (!geo.boundingSphere) geo.computeBoundingSphere();
   _fitMin.setScalar(Infinity);
   _fitMax.setScalar(-Infinity);
   let scaleSq = 0;
-  for (let i = 0; i < mesh.count; i++) {
+  for (let i = 0; i < all.count; i++) {
     const o = i * 16;
     if (m[o + 15] === 0) continue; // hidden (hideInstance)
     _fitAt.set(m[o + 12], m[o + 13], m[o + 14]);
@@ -527,7 +533,7 @@ function fitInstanceBounds(mesh) {
       m[o + 8] ** 2 + m[o + 9] ** 2 + m[o + 10] ** 2
     );
   }
-  const sphere = mesh.boundingSphere;
+  const {sphere} = all;
   if (scaleSq === 0) {
     sphere.radius = 0;
     return;
@@ -535,10 +541,8 @@ function fitInstanceBounds(mesh) {
   const {center, radius} = geo.boundingSphere;
   sphere.center.addVectors(_fitMin, _fitMax).multiplyScalar(0.5);
   // (The margin is for what the shaders move: wind, turning sails, dancing)
-  sphere.radius =
-    _fitMin.distanceTo(_fitMax) / 2 +
-    (center.length() + radius) * Math.sqrt(scaleSq) * 1.1 +
-    10;
+  all.reach = (center.length() + radius) * Math.sqrt(scaleSq) * 1.1 + 10;
+  sphere.radius = _fitMin.distanceTo(_fitMax) / 2 + all.reach;
 }
 
 function syncDrawnAt(data) {
@@ -854,7 +858,8 @@ class GlobalInstanceManager {
         mesh.castShadow = false;
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = typeInfo.renderOrder || 0;
-        mesh.boundingSphere = new THREE.Sphere(); // see fitInstanceBounds
+        mesh.boundingSphere = new THREE.Sphere(); // see view-trim.js
+        keepFullList(mesh, capacity, typeInfo.useColor);
         typeInfo.tiles.set(tileKey, mesh);
         (isFar ? this.farGroup : this.group).add(mesh);
         return mesh;
@@ -1387,6 +1392,7 @@ class GlobalInstanceManager {
               tile.geo,
               tile.isFar
             );
+            const {all} = mesh.userData;
             let n = 0;
             for (const part of tile.parts) {
               const {data, share, tinted} = part;
@@ -1408,27 +1414,23 @@ class GlobalInstanceManager {
                   typeInfo.useColor
                 );
               } else if (!share) {
-                mesh.instanceMatrix.array.set(
+                all.matrices.set(
                   data.matrices.subarray(0, data.count * 16),
                   n * 16
                 );
                 if (typeInfo.useColor) {
                   if (data.colors) {
-                    mesh.instanceColor.array.set(
+                    all.colors.set(
                       data.colors.subarray(0, data.count * 3),
                       n * 3
                     );
                   } else {
-                    mesh.instanceColor.array.fill(
-                      1,
-                      n * 3,
-                      (n + data.count) * 3
-                    );
+                    all.colors.fill(1, n * 3, (n + data.count) * 3);
                   }
                 }
               } else {
                 copyScaledMatrices(
-                  mesh.instanceMatrix.array,
+                  all.matrices,
                   n,
                   data.matrices,
                   data.count,
@@ -1436,7 +1438,7 @@ class GlobalInstanceManager {
                 );
                 const {cr, cg, cb} = share;
                 const srcC = data.colors;
-                const dstC = mesh.instanceColor.array;
+                const dstC = all.colors;
                 for (let i = 0; i < data.count; i++) {
                   const co = (n + i) * 3;
                   // Types drawn without instance colours (trunks) leave
@@ -1455,9 +1457,9 @@ class GlobalInstanceManager {
               }
               n += part.count;
             }
-            mesh.count = n;
+            all.count = n;
             fitInstanceBounds(mesh);
-            markInstancesUpdated(mesh, typeInfo.useColor);
+            showAll(mesh);
             mesh.visible = typeInfo.alwaysVisible || state._enableObjects;
           }
         }
@@ -1543,6 +1545,11 @@ class GlobalInstanceManager {
 
 export var globalInstancer = new GlobalInstanceManager();
 
+// Everything drawn with the camera draws only the props in its view
+hooks.beforeRender = (viewCamera) => {
+  trimToView(viewCamera, globalInstancer.types, renderer.xr.isPresenting);
+};
+
 export function setShowLodColors(enabled) {
   globalInstancer.setShowLodColors(enabled);
 }
@@ -1558,6 +1565,10 @@ export function hideInstance(data, index) {
   data.matrices.fill(0, index * 16, index * 16 + 16);
   const hideSlot = (mesh, slot) => {
     if (!mesh || slot >= mesh.instanceMatrix.count) return;
+    if (mesh.userData.all) {
+      removeFromTile(mesh, slot);
+      return;
+    }
     mesh.instanceMatrix.array.fill(0, slot * 16, slot * 16 + 16);
     mesh.instanceMatrix.addUpdateRange(slot * 16, 16);
     mesh.instanceMatrix.needsUpdate = true;
