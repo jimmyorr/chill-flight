@@ -289,32 +289,65 @@ birdChunks.add(strayBirds);
 // tiles mean fewer draw calls but coarser culling.
 const TREE_TILE_CHUNKS = 4;
 const TREE_TILE_SIZE = TREE_TILE_CHUNKS * CHUNK_SIZE;
-// A chunk joins the tile containing its center, so a tile's instances reach
-// half a chunk past its edges. The sphere (centered at y = 800) covers those
-// corners from sea level to the highest peaks (~1,600), plus a margin.
-const TREE_TILE_CULL_RADIUS =
-  Math.hypot(((TREE_TILE_SIZE + CHUNK_SIZE) / 2) * Math.SQRT2, 800) + 200;
-// Distant low-poly stand-ins (|far) are only a handful of triangles each, so
-// coarser 8x8-chunk super-tiles cut far-LOD draw calls and scene traversal by
-// ~65% without adding meaningful off-frustum vertex work.
-const FAR_TILE_CHUNKS = 8;
-const FAR_TILE_SIZE = FAR_TILE_CHUNKS * CHUNK_SIZE;
-const FAR_TILE_CULL_RADIUS =
-  Math.hypot(((FAR_TILE_SIZE + CHUNK_SIZE) / 2) * Math.SQRT2, 800) + 200;
+// Distant stand-ins (|far) have tiles of their own. (They were 8x8 chunks when
+// a tile was culled by its whole square; with fitInstanceBounds these are both
+// fewer draw calls and a third fewer triangles.)
+const FAR_TILE_CHUNKS = 4;
 
 // The tiles don't cast shadows: that would draw every tree within draw
 // distance (~10 km) into the shadow map. Instead a shadow-only mesh per type
 // holds just the chunks whose box touches the shadow camera's frustum. The
 // set is refreshed once the light has moved SHADOW_REBUILD_STEP, so each
 // chunk's box is padded by that much: chunks the shadow map reaches before
-// the next refresh already cast.
+// the next refresh already cast. Chunks whose shadows would all fall outside
+// the view are left out too (shadowInView).
 const TREE_SHADOW_CHUNK_RADIUS = 4;
 const SHADOW_REBUILD_STEP = 700;
+const SHADOW_MAP_REACH = 4096; // units across
 const SHADOW_REBUILD_STEP_SQ = SHADOW_REBUILD_STEP * SHADOW_REBUILD_STEP;
 const SHADOW_CHUNK_HALF = CHUNK_SIZE / 2 + SHADOW_REBUILD_STEP;
 const _shadowMatrix = new THREE.Matrix4();
 const _shadowFrustum = new THREE.Frustum();
 const _chunkShadowBox = new THREE.Box3();
+// How far outside the view (in units) a chunk's shadow still counts as in it
+// when the set is made, so it isn't remade at every turn of the camera
+const SHADOW_VIEW_MARGIN = 600;
+const PROP_SHADOW_HEIGHT = 60; // the tallest usual props, trees and towers
+const _viewDir = new THREE.Vector3();
+const _lightDir = new THREE.Vector3();
+const _shadowPoint = new THREE.Vector3();
+// Whether shadows of a chunk's props may fall within `margin` units of the
+// view, taken as a cone round the whole screen so rolling changes nothing.
+// `_viewDir` and `_lightDir` must be set.
+function shadowInView(chunk, margin) {
+  const {minY = 0, maxY = 800, chunkX, chunkZ} = chunk.userData;
+  const slope =
+    Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) *
+    Math.hypot(1, camera.aspect);
+  const cos = 1 / Math.hypot(1, slope);
+  const top = maxY + PROP_SHADOW_HEIGHT;
+  // From the chunk itself to where its highest shadow meets its lowest ground
+  const reach = Math.min(
+    (top - minY) / Math.max(-_lightDir.y, 0.05),
+    SHADOW_MAP_REACH
+  );
+  const radius =
+    Math.hypot(CHUNK_SIZE * Math.SQRT1_2, (top - minY) / 2) +
+    reach / 4 +
+    margin;
+  for (let along = 0; along <= 1; along += 0.5) {
+    _shadowPoint
+      .set(chunkX * CHUNK_SIZE, (minY + top) / 2, chunkZ * CHUNK_SIZE)
+      .addScaledVector(_lightDir, along * reach)
+      .sub(camera.position);
+    const ahead = _shadowPoint.dot(_viewDir);
+    const aside = Math.sqrt(
+      Math.max(_shadowPoint.lengthSq() - ahead * ahead, 0)
+    );
+    if (ahead > -radius && (aside - ahead * slope) * cos < radius) return true;
+  }
+  return false;
+}
 
 // Beyond this many chunks (~3 km) from the plane, types with a far version
 // (see setFarGeometry below) swap to it: a 5-unit bush or a tree canopy is a
@@ -465,6 +498,45 @@ function copySplitInstances(mesh, dstSlot, data, close, useColor) {
   }
 }
 
+// Fits the mesh's culling sphere to the instances in it, so three.js skips it
+// whenever none are on screen
+const _fitMin = new THREE.Vector3();
+const _fitMax = new THREE.Vector3();
+const _fitAt = new THREE.Vector3();
+function fitInstanceBounds(mesh) {
+  const m = mesh.instanceMatrix.array;
+  const geo = mesh.geometry;
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  _fitMin.setScalar(Infinity);
+  _fitMax.setScalar(-Infinity);
+  let scaleSq = 0;
+  for (let i = 0; i < mesh.count; i++) {
+    const o = i * 16;
+    if (m[o + 15] === 0) continue; // hidden (hideInstance)
+    _fitAt.set(m[o + 12], m[o + 13], m[o + 14]);
+    _fitMin.min(_fitAt);
+    _fitMax.max(_fitAt);
+    scaleSq = Math.max(
+      scaleSq,
+      m[o] ** 2 + m[o + 1] ** 2 + m[o + 2] ** 2,
+      m[o + 4] ** 2 + m[o + 5] ** 2 + m[o + 6] ** 2,
+      m[o + 8] ** 2 + m[o + 9] ** 2 + m[o + 10] ** 2
+    );
+  }
+  const sphere = mesh.boundingSphere;
+  if (scaleSq === 0) {
+    sphere.radius = 0;
+    return;
+  }
+  const {center, radius} = geo.boundingSphere;
+  sphere.center.addVectors(_fitMin, _fitMax).multiplyScalar(0.5);
+  // (The margin is for what the shaders move: wind, turning sails, dancing)
+  sphere.radius =
+    _fitMin.distanceTo(_fitMax) / 2 +
+    (center.length() + radius) * Math.sqrt(scaleSq) * 1.1 +
+    10;
+}
+
 function syncDrawnAt(data) {
   // (Refilled in place: rebuilds run this for every type of every chunk)
   const drawnAt = (data.drawnAt ??= []);
@@ -584,6 +656,7 @@ class GlobalInstanceManager {
     this._tileSigs = new Map();
     this._farTileSigs = new Map();
     this._shadowSig = '';
+    this._shadowsUnseen = []; // chunks left out by shadowInView
     this._lastShadowsEnabled = null;
     this._shadowLightPos = new THREE.Vector3(Infinity, Infinity, Infinity);
     this._shadowTargetPos = new THREE.Vector3(Infinity, Infinity, Infinity);
@@ -758,11 +831,9 @@ class GlobalInstanceManager {
   }
 
   // Tile mesh for `type` with room for `count` instances, reused if possible.
-  _tileMesh(typeInfo, tileKey, tileX, tileZ, count, geo, isFar = false) {
+  _tileMesh(typeInfo, tileKey, count, geo, isFar = false) {
     const mat = this._tileMat(typeInfo, tileKey);
     let mesh = typeInfo.tiles.get(tileKey);
-    const tileSize = isFar ? FAR_TILE_SIZE : TREE_TILE_SIZE;
-    const cullRadius = isFar ? FAR_TILE_CULL_RADIUS : TREE_TILE_CULL_RADIUS;
     const curCap = mesh ? mesh.instanceMatrix.count : 0;
     const shouldGrow = !mesh || curCap < count;
     const shouldShrink = Boolean(mesh) && curCap > 16 && count < curCap * 0.33;
@@ -778,14 +849,7 @@ class GlobalInstanceManager {
         mesh.castShadow = false;
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = typeInfo.renderOrder || 0;
-        mesh.boundingSphere = new THREE.Sphere(
-          new THREE.Vector3(
-            (tileX + 0.5) * tileSize,
-            800,
-            (tileZ + 0.5) * tileSize
-          ),
-          cullRadius
-        );
+        mesh.boundingSphere = new THREE.Sphere(); // see fitInstanceBounds
         typeInfo.tiles.set(tileKey, mesh);
         (isFar ? this.farGroup : this.group).add(mesh);
         return mesh;
@@ -892,8 +956,25 @@ class GlobalInstanceManager {
     ) {
       this._dirty = true;
     }
+    // (VR sees wider than the camera's own field of view)
+    const trimShadows = hasShadowCam && !renderer.xr.isPresenting;
+    if (trimShadows) {
+      camera.getWorldDirection(_viewDir);
+      _lightDir
+        .subVectors(dirLight.target.position, dirLight.position)
+        .normalize();
+    }
+    if (
+      !this._dirty &&
+      this._shadowsUnseen.some(
+        (chunk) => !trimShadows || shadowInView(chunk, 0)
+      )
+    ) {
+      this._dirty = true;
+    }
     if (!this._dirty) return;
     this._dirty = false;
+    this._shadowsUnseen.length = 0;
 
     if (hasShadowCam) {
       this._shadowLightPos.copy(dirLight.position);
@@ -937,8 +1018,8 @@ class GlobalInstanceManager {
       const tileX = Math.floor((chunkX * CHUNK_SIZE) / TREE_TILE_SIZE);
       const tileZ = Math.floor((chunkZ * CHUNK_SIZE) / TREE_TILE_SIZE);
       const tileKey = tileX + ',' + tileZ;
-      const farTileX = tileX >> 1;
-      const farTileZ = tileZ >> 1;
+      const farTileX = Math.floor((tileX * TREE_TILE_CHUNKS) / FAR_TILE_CHUNKS);
+      const farTileZ = Math.floor((tileZ * TREE_TILE_CHUNKS) / FAR_TILE_CHUNKS);
       const farTileKey = farTileX + ',' + farTileZ;
       const chunkDistance = Math.max(
         Math.abs(chunkX - planeChunkX),
@@ -958,7 +1039,7 @@ class GlobalInstanceManager {
 
       let entry = tileChunks.get(tileKey);
       if (!entry) {
-        entry = {tileX, tileZ, list: [], sig: sigPrefix};
+        entry = {list: [], sig: sigPrefix};
         tileChunks.set(tileKey, entry);
       }
       entry.list.push({chunk, chunkDistance, ringIndex, id});
@@ -966,7 +1047,7 @@ class GlobalInstanceManager {
 
       let farEntry = farTileChunks.get(farTileKey);
       if (!farEntry) {
-        farEntry = {tileX: farTileX, tileZ: farTileZ, list: [], sig: sigPrefix};
+        farEntry = {list: [], sig: sigPrefix};
         farTileChunks.set(farTileKey, farEntry);
       }
       farEntry.list.push({chunk, chunkDistance, id});
@@ -990,6 +1071,14 @@ class GlobalInstanceManager {
             cz + SHADOW_CHUNK_HALF
           );
           castsShadows = _shadowFrustum.intersectsBox(_chunkShadowBox);
+          if (
+            castsShadows &&
+            trimShadows &&
+            !shadowInView(chunk, SHADOW_VIEW_MARGIN)
+          ) {
+            castsShadows = false;
+            this._shadowsUnseen.push(chunk);
+          }
         } else {
           castsShadows = chunkDistance <= TREE_SHADOW_CHUNK_RADIUS;
         }
@@ -1052,7 +1141,7 @@ class GlobalInstanceManager {
     // chunks did not change skip matrix copying and WebGL buffer uploads.
     const byType = new Map();
     for (const tileKey of dirtyTiles) {
-      const {tileX, tileZ, list} = tileChunks.get(tileKey);
+      const {list} = tileChunks.get(tileKey);
       for (const {chunk, chunkDistance, ringIndex, id} of list) {
         const instanceData = chunk.userData.instanceData;
         for (const type in instanceData) {
@@ -1124,8 +1213,6 @@ class GlobalInstanceManager {
             let tile = tiles.get(meshKey);
             if (!tile) {
               tile = {
-                tileX,
-                tileZ,
                 isFar: false,
                 geo: closeUp ? typeInfo.nearGeo : typeInfo.geo,
                 parts: [],
@@ -1149,11 +1236,7 @@ class GlobalInstanceManager {
     }
 
     for (const farKey of dirtyFarTiles) {
-      const {
-        tileX: farTileX,
-        tileZ: farTileZ,
-        list,
-      } = farTileChunks.get(farKey);
+      const {list} = farTileChunks.get(farKey);
       const meshKey = farKey + '|far';
       for (const {chunk, chunkDistance, id} of list) {
         const instanceData = chunk.userData.instanceData;
@@ -1199,8 +1282,6 @@ class GlobalInstanceManager {
           let tile = tiles.get(meshKey);
           if (!tile) {
             tile = {
-              tileX: farTileX,
-              tileZ: farTileZ,
               isFar: true,
               geo: share ? bucketInfo.geo : typeInfo.farGeo,
               parts: [],
@@ -1287,8 +1368,6 @@ class GlobalInstanceManager {
             const mesh = this._tileMesh(
               typeInfo,
               meshKey,
-              tile.tileX,
-              tile.tileZ,
               tile.count,
               tile.geo,
               tile.isFar
@@ -1362,6 +1441,7 @@ class GlobalInstanceManager {
               n += part.count;
             }
             mesh.count = n;
+            fitInstanceBounds(mesh);
             markInstancesUpdated(mesh, typeInfo.useColor);
             mesh.visible = typeInfo.alwaysVisible || state._enableObjects;
           }
