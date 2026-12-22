@@ -465,13 +465,19 @@ export const dirLight = new THREE.DirectionalLight(0xfff0dd, 0.8 * Math.PI);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 2048;
 dirLight.shadow.mapSize.height = 2048;
+// How far toward the sun of the shadowed ground (updateShadowSnapping) a peak
+// still casts its shadow there. With the sun at its lowest (0.15 up) the
+// volcano's reaches some 12 km; with less, its shadow blinked on and off as
+// the plane turned and moved the shadowed ground nearer or further.
+export const SHADOW_SUN_DISTANCE = 12000;
+const SHADOW_FAR = SHADOW_SUN_DISTANCE + 4000;
 dirLight.shadow.camera.near = 10;
-dirLight.shadow.camera.far = 8000; // Increased so distant shadows aren't clipped
+dirLight.shadow.camera.far = SHADOW_FAR;
 dirLight.shadow.camera.left = -2048; // Massively expanded coverage
 dirLight.shadow.camera.right = 2048;
 dirLight.shadow.camera.top = 2048;
 dirLight.shadow.camera.bottom = -2048;
-dirLight.shadow.bias = -0.0007;
+dirLight.shadow.bias = -5.6 / SHADOW_FAR; // 5.6 units
 dirLight.shadow.normalBias = 2.0;
 scene.add(dirLight);
 scene.add(dirLight.target);

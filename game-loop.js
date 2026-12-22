@@ -34,6 +34,7 @@ import {
   _daySky,
   camera,
   clock,
+  SHADOW_SUN_DISTANCE,
   dirLight,
   hemiLight,
   moonLight,
@@ -2451,10 +2452,10 @@ function updateShadowSnapping() {
 
   dirLight.target.position.copy(_targetShadowPos);
 
-  // Position the light exactly 4000 units behind the target (must be larger than frustum radius)
+  // Position the light far enough back to catch what shades the target
   dirLight.position
     .copy(dirLight.target.position)
-    .addScaledVector(_shadowSunDir, 4000);
+    .addScaledVector(_shadowSunDir, SHADOW_SUN_DISTANCE);
 
   moonLight.position.copy(moonMesh.position);
   skyGroup.position.copy(getCameraWorldPosition());

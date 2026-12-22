@@ -23,7 +23,7 @@ import {
   _virtualCameraPos,
   _virtualLookTarget,
 } from './game.js';
-import {camera, clock, dirLight, renderer} from './sky.js';
+import {SHADOW_SUN_DISTANCE, camera, clock, dirLight, renderer} from './sky.js';
 import {
   trackAboutClick,
   trackAppStoreClick,
@@ -881,13 +881,13 @@ if (overlay && renderer) {
       // there) and flush globalInstancer first so shadow-casting instanced
       // props compile here instead of rebuilding on the opening flight frames.
       try {
-        // 4000 units sunward, as updateShadowSnapping (game-loop.js) puts it
+        // As far sunward as updateShadowSnapping (game-loop.js) puts it
         const toSun = dirLight.position.clone().sub(dirLight.target.position);
         if (toSun.lengthSq() < 1e-6) toSun.set(0, 1, 0);
         dirLight.target.position.copy(planeGroup.position);
         dirLight.position
           .copy(planeGroup.position)
-          .addScaledVector(toSun.normalize(), 4000);
+          .addScaledVector(toSun.normalize(), SHADOW_SUN_DISTANCE);
         dirLight.updateMatrixWorld();
         dirLight.target.updateMatrixWorld();
         if (globalInstancer) globalInstancer.rebuildAll();

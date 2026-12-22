@@ -278,7 +278,7 @@ import {
   trimToView,
 } from './view-trim.js';
 import {groundShadeChanged, groundShadeFell} from './ground-shade.js';
-import {camera, dirLight, renderer} from './sky.js';
+import {SHADOW_SUN_DISTANCE, camera, dirLight, renderer} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {terrainWorkerManager} from './terrain-worker-manager.js';
 import {ALIEN_PROPS_AT, BREAKABLE, generateChunkData} from './terrain-gen.js';
@@ -322,6 +322,8 @@ const _chunkShadowBox = new THREE.Box3();
 // How far outside the view (in units) a chunk's shadow still counts as in it
 // when the set is made, so it isn't remade at every turn of the camera
 const SHADOW_VIEW_MARGIN = 600;
+// How far toward the sun of the shadowed ground props cast shadows from
+const PROP_SHADOW_RANGE = 4000;
 const PROP_SHADOW_HEIGHT = 60; // the tallest usual props, trees and towers
 const _viewDir = new THREE.Vector3();
 const _lightDir = new THREE.Vector3();
@@ -1002,12 +1004,17 @@ class GlobalInstanceManager {
       const shadowCam = dirLight.shadow.camera;
       shadowCam.position.copy(dirLight.position);
       shadowCam.lookAt(dirLight.target.position);
+      // Only mountains cast shadows from further off than PROP_SHADOW_RANGE
+      const {near} = shadowCam;
+      shadowCam.near = SHADOW_SUN_DISTANCE - PROP_SHADOW_RANGE;
       shadowCam.updateProjectionMatrix();
       shadowCam.updateMatrixWorld();
       _shadowMatrix.multiplyMatrices(
         shadowCam.projectionMatrix,
         shadowCam.matrixWorldInverse
       );
+      shadowCam.near = near;
+      shadowCam.updateProjectionMatrix();
       _shadowFrustum.setFromProjectionMatrix(_shadowMatrix);
     } else if (!shadowsEnabled) {
       this._shadowLightPos.set(Infinity, Infinity, Infinity);
