@@ -328,12 +328,15 @@ const LEAN_PROP_RADIUS = 3;
 // trees aren't round blobs (about 10% more triangles than far models only)
 const LEAN_NEAR_RADIUS = 0;
 
-// Canopies, palms, cacti and bushes (setFarGeometry's `screenSized`) keep
-// their full models only out to where a canopy still spans this many pixels:
-// within 1 chunk (at least 1,500 units) on a phone, 2 on a bigger screen.
-// They're most of the triangles drawn, and a 16-unit canopy is 3-4 pixels
-// across on a phone at 2 chunks.
+// Canopies, palms, cacti, bushes, houses and farm things (setFarGeometry's
+// `screenSized`) keep their full models only out to where a canopy still
+// spans this many pixels: within 1 chunk (at least 1,500 units) or 2. They're
+// most of the triangles drawn.
 const CANOPY_DETAIL_PIXELS = 8;
+// Always 1 on a phone, whose short side is under this many CSS pixels: held
+// upright it has the pixels for 2, but on a screen that small a canopy there
+// is about a millimetre, and 2 drew over half again as many triangles
+const PHONE_SCREEN_SIZE = 600;
 // Types with a close-up version (setNearGeometry: the full Polyfork trees and
 // cobbled walls behind the low-poly stand-ins) draw it within this many units
 // of the plane, to the nearest cell: a chunk is 4x4 of them. (By whole chunk,
@@ -406,6 +409,9 @@ const inCloseHalf = (data, i) => (data._split.mask >> data._cells[i]) & 1;
 
 const CANOPY_SIZE = 16;
 function canopyDetailRadius() {
+  if (Math.min(window.innerWidth, window.innerHeight) < PHONE_SCREEN_SIZE) {
+    return 1;
+  }
   // The preset's pixel ratio, not the one adaptive quality lowers for a while
   const height =
     window.innerHeight * (state._basePixelRatio ?? renderer.getPixelRatio());
@@ -1988,9 +1994,12 @@ const FAR_PROXY_BUCKET = {
   shadowGableX: 'farGableX',
   shadowGableZ: 'farGableZ',
 };
+// For mid-sized one-offs of a few thousand triangles: the shared shape from
+// the canopies' detail radius out to TREE_LOD_CHUNK_RADIUS, then nothing
+const MID_PROXY = {screenSized: true, farRadius: TREE_LOD_CHUNK_RADIUS};
 function shareFarProxy(type, geo, proxy, opts = {}) {
   const sh = proxy._shadowShare;
-  const [cr, cg, cb] = geometryAverageColor(geo);
+  const [cr, cg, cb] = opts.color ?? geometryAverageColor(geo);
   globalInstancer.setFarGeometry(type, proxy, {
     ...opts,
     farShare: {
@@ -2027,11 +2036,11 @@ for (const [type, geo] of [
 }
 shareFarProxy('iceHutRoof', iceHutGeos.roof, shadowGable(iceHutGeos.roof));
 
-const TOWER_FAR_CHUNK_RADIUS = 3;
+const TOWER_FAR_CHUNK_RADIUS = 2;
 
 // Straw huts, barns, monasteries, castle ruins and windmills, one
-// material each (collectStructures in terrain-gen.js). Past
-// TREE_LOD_CHUNK_RADIUS the farm buildings, huts and chapels draw as the same
+// material each (collectStructures in terrain-gen.js). Past the
+// detail radius the farm buildings, huts and chapels draw as the same
 // simple shapes they cast shadows with, batched into shared far proxy meshes:
 // a barn is a few pixels there. Castle ruins and windmills switch to custom
 // skyline models past TOWER_FAR_CHUNK_RADIUS.
@@ -2068,26 +2077,35 @@ for (const [type, geo, mat, round] of [
         nearRadius: TOWER_FAR_CHUNK_RADIUS,
       });
     } else {
-      shareFarProxy(type, geo, proxy);
+      shareFarProxy(type, geo, proxy, {screenSized: true});
     }
   }
 }
 // Small boats (boat-models.js, placed by smallBoatAt in terrain-gen.js) and
-// tractors (farm-models.js, tractorSpot): one model each, a few thousand
-// triangles at most, so not drawn far away
+// tractors (farm-models.js, tractorSpot): one model each, up to 3,000
+// triangles, so a box past the detail radius and not drawn far away
 for (const [type, geo] of Object.entries({
   ...buildSmallBoatGeos(),
   ...buildTractorGeos(),
 })) {
+  const box = shadowBox(geo);
   globalInstancer.registerType(type, geo, boatMat, 2000);
-  globalInstancer.setFarGeometry(type, null);
-  globalInstancer.setShadowGeometry(type, shadowBox(geo));
+  shareFarProxy(type, geo, box, MID_PROXY);
+  globalInstancer.setShadowGeometry(type, box);
 }
 // Irish dry-stone pasture & hillside walls (farm-models.js, #184): cobble
 // courses & cock-and-hen capstones (~640 triangles a 12-unit bay) only within
-// WALL_CLOSE_UP_RANGE, the 10-triangle battered prism everywhere else, so meandering famine walls wind into the distance. With the cobbles
-// out to 2 chunks, wall country drew 300k more triangles on a phone.
+// WALL_CLOSE_UP_RANGE, the 10-triangle battered prism everywhere else, so
+// meandering famine walls wind into the distance, past the detail radius
+// without the prism's ends (6 triangles). With the cobbles out to 2 chunks,
+// wall country drew 300k more triangles on a phone.
 const stoneWallGeos = buildStoneWallGeos();
+// The prism's first 6 triangles: its top and two faces (pushBatteredCore)
+const withoutEnds = (geo) => {
+  const open = geo.clone();
+  open.setDrawRange(0, 18);
+  return open;
+};
 for (const [type, near, far, cap] of [
   ['stoneWall', stoneWallGeos.stoneWall, stoneWallGeos.stoneWallFar, 40000],
   [
@@ -2111,6 +2129,7 @@ for (const [type, near, far, cap] of [
 ]) {
   globalInstancer.registerType(type, far, buildingMat, cap);
   globalInstancer.setNearGeometry(type, near, WALL_CLOSE_UP_RANGE);
+  globalInstancer.setFarGeometry(type, withoutEnds(far), {screenSized: true});
   globalInstancer.setShadowGeometry(type, far);
 }
 // Landmarks (building-models.js, LANDMARK_RULES in terrain-gen.js): a few
@@ -2158,15 +2177,17 @@ if (ChillFlightLogic.XMAS) {
     }
   }
 }
-// The campers' trailers: one part each, too small to see far off
+// The campers' trailers: one part each, a box past the detail radius and too
+// small to see far off
 for (const [type, geo] of Object.entries(buildLandmarkGeos(LANDMARK_SMALL))) {
+  const box = shadowBox(geo);
   globalInstancer.registerType(type, geo, buildingMat, 200);
-  globalInstancer.setFarGeometry(type, null);
-  globalInstancer.setShadowGeometry(type, shadowBox(geo));
+  shareFarProxy(type, geo, box, MID_PROXY);
+  globalInstancer.setShadowGeometry(type, box);
 }
 // The landmark houses (beach huts, shacks, ranger stations and
-// lean-tos): too small to see far off. Backyard garden sheds (~4.5 units wide)
-// swap to their shared colored box/gable stand-in past the camera's own chunk.
+// lean-tos): a shared colored box or gable past the detail radius (the
+// ~4.5-unit garden sheds past the camera's own chunk), not drawn far off
 for (const [type, geo] of Object.entries(buildLandmarkGeos(LANDMARK_HOUSES))) {
   globalInstancer.registerType(type, geo, buildingMat, 400);
   const proxy = type.startsWith('mushroomCottage')
@@ -2180,9 +2201,7 @@ for (const [type, geo] of Object.entries(buildLandmarkGeos(LANDMARK_HOUSES))) {
       nearRadius: 0,
       farRadius: TREE_LOD_CHUNK_RADIUS,
     });
-  } else {
-    globalInstancer.setFarGeometry(type, null);
-  }
+  } else shareFarProxy(type, geo, proxy, MID_PROXY);
 }
 // The sails turn in their shader, shadows too
 globalInstancer.setShadowDepthMaterial(
@@ -2205,11 +2224,12 @@ const sharedFarCanopyGeo = fillVertexColor(
   1,
   1
 );
+// Three-sided: a trunk is 2 pixels wide on a phone where these start
 const sharedFarTrunkGeo = new THREE.CylinderGeometry(
-  0.9,
-  1.4,
   1,
-  6,
+  1.55,
+  1,
+  3,
   1,
   true
 ).translate(0, 0.5, 0);
@@ -2258,6 +2278,8 @@ const shareFarCanopy = (type, geo) => {
 // `mat`: the trunk's material, for its colour when the model has no vertex
 // colours of its own (Joshua trees, mushroom stalks)
 const SMALL_PROP_FAR_RADIUS = 4;
+// (Trunks are under half a pixel wide past this)
+const TRUNK_FAR_RADIUS = 3;
 const shareFarTrunk = (type, geo, mat = null) => {
   const farGeo = farTrunk(geo);
   const h = geo.boundingBox.max.y * 0.75;
@@ -2267,7 +2289,7 @@ const shareFarTrunk = (type, geo, mat = null) => {
       : geometryAverageColor(geo);
   globalInstancer.setFarGeometry(type, farGeo, {
     screenSized: true,
-    farRadius: SMALL_PROP_FAR_RADIUS,
+    farRadius: TRUNK_FAR_RADIUS,
     farShare: {
       targetType: 'farTreeTrunk',
       sx: 1,
@@ -2326,7 +2348,7 @@ shareFarCanopy('palmLeaves', palmGeos.leaves);
   };
   globalInstancer.setFarGeometry('palmTrunk', palmFarTrunk, {
     screenSized: true,
-    farRadius: SMALL_PROP_FAR_RADIUS,
+    farRadius: TRUNK_FAR_RADIUS,
     farShare: {
       targetType: 'farTreeTrunk',
       ...trunkShare,
@@ -2356,18 +2378,21 @@ globalInstancer.setFarGeometry('bush', farCanopy(bushGeo), {
   screenSized: true,
   farRadius: TREE_LOD_CHUNK_RADIUS,
 });
-for (const [type, geo] of [
-  ['rock', rockGeo],
-  ['snowRock', rockGeo],
-  ['desertRock', rockGeo],
-  ['lilypad', lilyPadGeo],
+globalInstancer.setFarGeometry('lilypad', lilyPadGeo, {
+  farRadius: SMALL_PROP_FAR_RADIUS,
+});
+for (const [type, mat] of [
+  ['rock', rockMat],
+  ['snowRock', snowRockMat],
+  ['desertRock', desertRockMat],
 ]) {
-  globalInstancer.setFarGeometry(type, geo, {
+  const box = shadowBox(rockGeo);
+  shareFarProxy(type, rockGeo, box, {
+    screenSized: true,
     farRadius: SMALL_PROP_FAR_RADIUS,
+    color: mat.color.toArray(),
   });
-  if (geo === rockGeo) {
-    globalInstancer.setShadowGeometry(type, shadowBox(rockGeo));
-  }
+  globalInstancer.setShadowGeometry(type, box);
 }
 // Granite boulders are big enough to see from further off: a 20-triangle
 // lump past the detail radius (and for shadows)
@@ -2386,8 +2411,12 @@ globalInstancer.setShadowGeometry('seal', shadowBox(sealGeo));
 globalInstancer.setShadowGeometry('snowman', shadowCylinder(snowmanGeo));
 globalInstancer.setFarGeometry('buoy', null);
 globalInstancer.setFarGeometry('buoyTop', null);
-globalInstancer.setFarGeometry('sheepWool', null);
-globalInstancer.setFarGeometry('sheepDark', null);
+// A flock is white specks on the hillside past the detail radius
+{
+  const {geo} = globalInstancer.types.get('sheepWool');
+  shareFarProxy('sheepWool', geo, shadowBox(geo), MID_PROXY);
+}
+globalInstancer.setFarGeometry('sheepDark', null, screenSized);
 
 // Swamp biome vegetation and backwater props (swamp-models.js, vertex-colored)
 const swampGeos = buildSwampGeos();
@@ -2628,18 +2657,22 @@ globalInstancer.registerType('pierPost', pierPostGeo, woodMat, 16000);
 globalInstancer.setFarGeometry('pierPost', null);
 globalInstancer.setShadowGeometry('pierPost', shadowCylinder(pierPostGeo));
 
-// Far away, house walls and roofs drop to 10- and 8-triangle stand-ins; doors
+// Past the detail radius, house walls and roofs drop to 10- and 8-triangle stand-ins; doors
 // and chimneys aren't drawn, while windows become 2-triangle quads so villages
 // still twinkle on the horizon at night
-globalInstancer.setFarGeometry('houseBody', farHouseBodyGeo);
-globalInstancer.setFarGeometry('houseAdobeBody', farHouseBodyGeo);
-globalInstancer.setFarGeometry('houseRoof', farHouseRoofGeo);
-globalInstancer.setFarGeometry('twoStoryBody', farTwoStoryBodyGeo);
-globalInstancer.setFarGeometry('twoStoryAdobeBody', farTwoStoryBodyGeo);
-globalInstancer.setFarGeometry('twoStoryRoof', farTwoStoryRoofGeo);
-globalInstancer.setFarGeometry('houseDoor', null);
-globalInstancer.setFarGeometry('houseChimney', null);
-globalInstancer.setFarGeometry('twoStoryChimney', null);
+globalInstancer.setFarGeometry('houseBody', farHouseBodyGeo, screenSized);
+globalInstancer.setFarGeometry('houseAdobeBody', farHouseBodyGeo, screenSized);
+globalInstancer.setFarGeometry('houseRoof', farHouseRoofGeo, screenSized);
+globalInstancer.setFarGeometry('twoStoryBody', farTwoStoryBodyGeo, screenSized);
+globalInstancer.setFarGeometry(
+  'twoStoryAdobeBody',
+  farTwoStoryBodyGeo,
+  screenSized
+);
+globalInstancer.setFarGeometry('twoStoryRoof', farTwoStoryRoofGeo, screenSized);
+globalInstancer.setFarGeometry('houseDoor', null, screenSized);
+globalInstancer.setFarGeometry('houseChimney', null, screenSized);
+globalInstancer.setFarGeometry('twoStoryChimney', null, screenSized);
 globalInstancer.setFarGeometry('houseWindow', farHouseWindowGeo);
 
 // Rounded canopies and bushes cast shadows with the same fitted shapes. Palm
