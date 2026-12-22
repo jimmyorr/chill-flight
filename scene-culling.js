@@ -126,6 +126,32 @@ export function hideUnseenChunks(camera, hidden, shadowLight = null) {
   }
 }
 
+// Inside a cloud the fog closes in, and past this many fog lengths less than
+// 1/500 of anything's own colour is left. (Rain never gets that thick within
+// the draw distance: a tree 10 km off still shows faintly.)
+const FOG_LENGTHS = 2.5;
+const FOGGED_IN = 0.001; // density from which it's worth looking
+const _viewDir = new THREE.Vector3();
+const _toTile = new THREE.Vector3();
+
+// Hides the tiles of props (globalInstancer.types) lost in fog
+export function hideFoggedProps(camera, density, types, hidden) {
+  if (density < FOGGED_IN) return;
+  const lost = FOG_LENGTHS / density;
+  camera.getWorldDirection(_viewDir);
+  for (const {tiles} of types.values()) {
+    for (const mesh of tiles.values()) {
+      if (!mesh.visible) continue;
+      const {center, radius} = mesh.boundingSphere;
+      // (Fog goes by depth into the view, not by distance)
+      const depth = _toTile.subVectors(center, camera.position).dot(_viewDir);
+      if (depth - radius < lost) continue;
+      mesh.visible = false;
+      hidden.push(mesh);
+    }
+  }
+}
+
 export function showHidden(hidden) {
   for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
   hidden.length = 0;

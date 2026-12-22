@@ -111,6 +111,7 @@ import {
 } from './constants.js';
 import {updateWaterReflection} from './water-reflection.js';
 import {
+  hideFoggedProps,
   hideUnseenChunks,
   showHidden,
   withSceneMatrices,
@@ -3164,6 +3165,12 @@ function drawWorld() {
       camera,
       _unseenChunks,
       renderer.shadowMap.needsUpdate && dirLight.castShadow ? dirLight : null
+    );
+    hideFoggedProps(
+      camera,
+      scene.fog.density,
+      globalInstancer.types,
+      _unseenChunks
     );
   }
   try {
