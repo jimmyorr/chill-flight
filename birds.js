@@ -44,6 +44,9 @@ const CHUNK_THREAT_RADIUS_SQ = 1150 * 1150;
 // farther ones every FLOOR_FAR_INTERVAL s (birds-logic.js keeps them above it)
 const FLOOR_NEAR_DIST_SQ = 1500 * 1500;
 const FLOOR_FAR_INTERVAL = 0.6;
+// Birds out of view and not near the plane take a step this often (in seconds,
+// under stepBirdState's 0.1 s limit) instead of every frame, and aren't drawn
+const UNSEEN_STEP = 0.08;
 // Initial instance capacity per species rig (doubles automatically on demand)
 const INITIAL_RIG_CAPACITY = 128;
 
@@ -142,6 +145,7 @@ const _lastPlanePos = new THREE.Vector3();
 let _hasLastPlane = false;
 const _fallbackFwd = new THREE.Vector3();
 const _camRight = new THREE.Vector3(1, 0, 0);
+const _camFwd = new THREE.Vector3(0, 0, -1);
 
 const _aircraft = {
   active: false,
@@ -264,6 +268,14 @@ export function updateBirds(delta, elapsed, camPos) {
   const camY = camPos.y;
   const camZ = camPos.z;
   _camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  // The view as a cone round the whole screen, a little wider for the turn the
+  // camera may still make this frame. (VR sees wider: everything's in view)
+  camera.getWorldDirection(_camFwd);
+  const viewSlope = state.isVRPresenting
+    ? Infinity
+    : Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) *
+        Math.hypot(1, camera.aspect) +
+      0.2;
 
   for (let r = 0; r < _rigBuckets.length; r++) {
     _rigBuckets[r].count = 0;
@@ -338,20 +350,34 @@ export function updateBirds(delta, elapsed, camPos) {
         continue;
       }
 
+      const ahead = bdx * _camFwd.x + bdy * _camFwd.y + bdz * _camFwd.z;
+      const viewRadius = ahead * viewSlope + 50;
+      const inView =
+        viewSlope === Infinity ||
+        (viewRadius > 0 &&
+          birdDistSq - ahead * ahead < viewRadius * viewRadius);
+      const step = delta + (data.unseenTime || 0);
+      if (!inView && !_env.checkAircraft && step < UNSEEN_STEP) {
+        data.unseenTime = step;
+        data.visible = false;
+        continue;
+      }
+      data.unseenTime = 0;
+
       // Near birds check the ground under them often (they'd be seen going
-      // through a hill); far ones now and then
+      // through a hill); far and unseen ones now and then
       _env.floorProbeInterval =
-        birdDistSq < FLOOR_NEAR_DIST_SQ ? 0.12 : FLOOR_FAR_INTERVAL;
+        inView && birdDistSq < FLOOR_NEAR_DIST_SQ ? 0.12 : FLOOR_FAR_INTERVAL;
 
       // Step behavioral state machine & trajectory
-      stepBirdState(data, data.x, data.y, data.z, _env, delta, _pose);
+      stepBirdState(data, data.x, data.y, data.z, _env, step, _pose);
 
       data.x = _pose.x;
       data.y = _pose.y;
       data.z = _pose.z;
 
       const visibleNow =
-        objectsEnabled && _pose.visible && birdDistSq <= maxDistSq;
+        objectsEnabled && inView && _pose.visible && birdDistSq <= maxDistSq;
       data.visible = visibleNow;
 
       if (visibleNow) {
