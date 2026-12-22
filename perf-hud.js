@@ -50,6 +50,8 @@ let windowStart = 0;
 let flashUntil = 0;
 // The last TRAIL_MS of half-second windows, as [frames, ms, cpu ms, worst ms]
 const TRAIL_MS = 10000;
+// A gap between frames longer than this isn't a slow frame
+const AWAY_MS = 1000;
 const trail = [];
 // The last render's numbers, for the report
 let last = null;
@@ -76,6 +78,13 @@ export function updatePerfHud(now, cpuMs, renderer, renMs = 0, chkMs = 0) {
       'border-radius:4px;white-space:pre';
     el.addEventListener('click', sharePerfReport);
     document.body.appendChild(el);
+  }
+  if (lastFrameAt && now - lastFrameAt > AWAY_MS) {
+    // Paused, or in another app: no frames were due, so start afresh
+    frames = cpuSum = renSum = chkSum = worstMs = 0;
+    windowStart = now;
+    lastFrameAt = now;
+    return;
   }
   if (lastFrameAt) worstMs = Math.max(worstMs, now - lastFrameAt);
   lastFrameAt = now;
