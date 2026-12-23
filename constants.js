@@ -1395,12 +1395,30 @@ const SUN_SHINE_GLSL = `
               saturate(dot(toEye, halfway)));
       }
 `;
+// Water takes the same soft shadows as land. On props, with their small faces,
+// one lookup in place of five looks nearly the same, and saves an iPhone
+// another 0.6 ms. It fades out at the shadow map's edge as in sky.js.
+export const SOFT_SHADOW_GLSL = `getShadow(directionalShadowMap[i],
+          directionalLightShadows[i].shadowMapSize,
+          directionalLightShadows[i].shadowIntensity,
+          directionalLightShadows[i].shadowBias,
+          directionalLightShadows[i].shadowRadius, vDirectionalShadowCoord[i])`;
+export const ONE_SHADOW_GLSL = `mix(texture(directionalShadowMap[i],
+            vDirectionalShadowCoord[i].xyz
+              + vec3(0.0, 0.0, TOWARD_SUN(directionalLightShadows[i].shadowBias))), 1.0,
+          smoothstep(0.8, 1.0, max(abs(vDirectionalShadowCoord[i].x * 2.0 - 1.0),
+            abs(vDirectionalShadowCoord[i].y * 2.0 - 1.0))))`;
 // The light on props and water while their material has the define BY_DAY: only
 // the sun and moon, their shadows and the sky's light. Without the code for
 // lamps and shine an iPhone draws a frame about 1.5 ms faster, and by day it
 // looks the same; water is smoother, so it keeps a short version of the shine.
 // updateDayMaterials (terrain-chunks.js) sets the define while no lamp is lit.
 const dayLight = (shine) => `
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+    #define TOWARD_SUN(z) -(z)
+  #else
+    #define TOWARD_SUN(z) (z)
+  #endif
   vec3 irradiance = ambientLightColor;
   #if NUM_HEMI_LIGHTS > 0
     irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal);
@@ -1413,11 +1431,7 @@ ${shine ? SKY_SHINE_GLSL : ''}
       beam = directionalLights[i].color
         * saturate(dot(normal, directionalLights[i].direction));
       #if defined(USE_SHADOWMAP) && (UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS)
-        if (receiveShadow) beam *= getShadow(directionalShadowMap[i],
-          directionalLightShadows[i].shadowMapSize,
-          directionalLightShadows[i].shadowIntensity,
-          directionalLightShadows[i].shadowBias,
-          directionalLightShadows[i].shadowRadius, vDirectionalShadowCoord[i]);
+        if (receiveShadow) beam *= ${shine ? SOFT_SHADOW_GLSL : ONE_SHADOW_GLSL};
       #endif
       irradiance += beam * cloudShade;
 ${shine ? SUN_SHINE_GLSL : ''}    }

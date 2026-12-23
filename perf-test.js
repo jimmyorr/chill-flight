@@ -19,6 +19,7 @@ import {
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
+import {ONE_SHADOW_GLSL, SOFT_SHADOW_GLSL} from './constants.js';
 import {hooks} from './hooks.js';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {originalModel} from './weld.js';
@@ -147,23 +148,12 @@ const PROP_CUTS = {
       ''
     );
   },
-  // One lookup into the shadow map, not five round a disk
+  // Five lookups into the shadow map, as on land, not one
   soft(shader) {
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        'void main() {',
-        `float oneShadow(sampler2DShadow map, vec4 at, float bias) {
-          vec2 edge = abs(at.xy * 2.0 - 1.0);
-          float fade = 1.0 - smoothstep(0.8, 1.0, max(edge.x, edge.y));
-          return mix(1.0, texture(map, at.xyz + vec3(0.0, 0.0, bias)), fade);
-        }
-        void main() {`
-      )
-      .replace(
-        /getShadow\(directionalShadowMap\[i\][^;]*;/,
-        `oneShadow(directionalShadowMap[i], vDirectionalShadowCoord[i],
-          directionalLightShadows[i].shadowBias);`
-      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      ONE_SHADOW_GLSL,
+      SOFT_SHADOW_GLSL
+    );
   },
   haze(shader) {
     shader.vertexShader = cut(
@@ -429,7 +419,7 @@ const SETTINGS = {
     prepare: () => swapLand(plainTerrainMaterial, unshadedTerrainMaterial),
   },
   propsSoft: {
-    label: 'Props, one shadow lookup',
+    label: 'Props with soft shadows',
     prepare: () => propsWithout('soft'),
   },
   propsHaze: {
