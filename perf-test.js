@@ -90,23 +90,64 @@ function flattenProps() {
 }
 
 // Everything but the land without the code for lamps, which are off by day
-function propsByDay() {
+function propsByDay(change = null) {
   const clones = new Map();
   const swaps = [];
   scene.traverse((o) => {
     const m = o.material;
-    if (!o.isMesh || !m?.isMeshStandardMaterial || m === terrainMaterial)
-      return;
+    if (!o.isMesh || !m?.isMeshStandardMaterial || isLand(m)) return;
     if (!clones.has(m)) {
       const clone = m.clone();
       clone.defines = {...m.defines, BY_DAY: ''};
-      clone.onBeforeCompile = m.onBeforeCompile;
-      clone.customProgramCacheKey = m.customProgramCacheKey;
+      clone.onBeforeCompile = (shader, r) => {
+        m.onBeforeCompile(shader, r);
+        change?.(shader);
+      };
+      clone.customProgramCacheKey = () =>
+        `${m.customProgramCacheKey()} ${change?.name}`;
       clones.set(m, clone);
     }
     swaps.push([o, m, clones.get(m)]);
   });
   return swapMaterials(swaps);
+}
+
+// Only the sun, its shadows and the sky's light, on a surface with no shine
+const MATTE_LIGHT_GLSL = `
+  vec3 irradiance = ambientLightColor;
+  #if NUM_HEMI_LIGHTS > 0
+    irradiance += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor,
+      0.5 * dot(normal, hemisphereLights[0].direction) + 0.5);
+  #endif
+  #if NUM_DIR_LIGHTS > 0
+    vec3 sun = directionalLights[0].color * cloudShade *
+      saturate(dot(normal, directionalLights[0].direction));
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      DirectionalLightShadow s = directionalLightShadows[0];
+      if (receiveShadow) sun *= getShadow(directionalShadowMap[0], s.shadowMapSize,
+        s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[0]);
+    #endif
+    irradiance += sun;
+  #endif
+  reflectedLight.directDiffuse = irradiance * RECIPROCAL_PI *
+    diffuseColor.rgb * (1.0 - metalnessFactor);
+`;
+
+function matteLight(shader) {
+  const code = shader.fragmentShader;
+  const from = code.indexOf('float cloudShade');
+  const to = code.indexOf('#include <lights_fragment_maps>');
+  if (from < 0 || to < from) return; // not one of the game's own (createMaterial)
+  const shade = code.slice(from, code.indexOf('\n', from) + 1);
+  shader.fragmentShader = (
+    code.slice(0, from) +
+    shade +
+    MATTE_LIGHT_GLSL +
+    code.slice(to)
+  )
+    .replace('#include <lights_physical_fragment>', '')
+    .replace('#include <lights_fragment_maps>', '')
+    .replace('#include <lights_fragment_end>', '');
 }
 
 // Draws props with three corners of its own for every triangle (weld.js)
@@ -273,7 +314,11 @@ const SETTINGS = {
     },
   },
   flatProps: {label: 'Props in flat colour', prepare: flattenProps},
-  propsDay: {label: 'Props without lamps', prepare: propsByDay},
+  propsDay: {label: 'Props without lamps', prepare: () => propsByDay()},
+  propsMatte: {
+    label: 'Props without shine',
+    prepare: () => propsByDay(matteLight),
+  },
   corners: {label: 'Props the old way', prepare: unshareCorners},
   shadows: {
     label: 'Shadows not redrawn',
