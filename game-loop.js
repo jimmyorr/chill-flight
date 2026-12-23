@@ -839,7 +839,7 @@ function performFrame(timestamp) {
       renderCpuMs,
       afterChunksTime - frameStartTime
     );
-    hooks.perfTest?.endFrame(t);
+    hooks.perfTest?.endFrame(t, t - frameStartTime);
   }
 }
 
@@ -3177,7 +3177,7 @@ const _unseen = [];
 const _unseenTiles = [];
 function drawWorld() {
   const flat = !renderer.xr.isPresenting; // a headset sees wider
-  if (flat) {
+  if (flat && hooks.perfTest?.oldWay !== 'specks') {
     // Before the water's mirror image too, which looks the same way
     hideUnseenTiles(
       camera,

@@ -1,11 +1,20 @@
 // --- PHONE FLIGHT TEST (?perf=fly) ---
 // The frame rate of an ordinary flight, everything on, adaptive sharpness
 // too: what a player gets. ?perf=test (perf-test.js) finds the reasons.
-// ?perfSeconds= sets its length.
+// ?perfSeconds= sets its length. ?perfOnly=mirror,birds also turns those
+// savings off in turn, a few frames at a time (hooks.perfTest.oldWay, checked
+// where each is made), and shows what each one saves: between flights the
+// phone's own heat makes a bigger difference.
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {hooks} from './hooks.js';
 import {buildPerfReport} from './perf-hud.js';
-import {summarizeFlight} from './perf-test-logic.js';
+import {
+  EVERYTHING_ON,
+  seededRandom,
+  shuffledRound,
+  summarizeFlight,
+  summarizeRounds,
+} from './perf-test-logic.js';
 import {showPanel, sendResult} from './perf-test.js';
 import {renderer} from './sky.js';
 import {state} from './state.js';
@@ -14,17 +23,73 @@ const WARM_UP_MS = 6000; // after the last map chunk has loaded
 const LOAD_MS = 30000; // longest wait for that: flying on keeps loading more
 const AWAY_MS = 1500; // a longer gap (another app) isn't a slow frame
 
+const SETTLE_FRAMES = 5; // after a change, before it's measured
+const MEASURE_FRAMES = 25;
+
 const gaps = [];
+const ids = ChillFlightLogic.PERF_ONLY?.split(',') ?? [];
+const random = seededRandom(1);
+const rounds = {ms: [], cpu: []}; // see summarizeRounds
+let order = [];
+let burst = {frames: 0, ms: 0, cpu: 0};
+let round = null;
 let readyAt = 0; // 0 while loading
 let firstAt = 0;
 let loadedAt = 0;
 let lastAt = 0;
 let done = false;
 
+// Goes through the rounds of bursts, a frame at a time
+function compare(gap, cpu) {
+  if (!(gap < AWAY_MS) || !order.length) {
+    order = shuffledRound(ids, random);
+    round = {ms: new Map(), cpu: new Map()};
+    burst = {frames: 0, ms: 0, cpu: 0};
+  }
+  burst.frames++;
+  if (burst.frames > SETTLE_FRAMES) {
+    burst.ms += gap / MEASURE_FRAMES;
+    burst.cpu += cpu / MEASURE_FRAMES;
+  }
+  if (burst.frames === SETTLE_FRAMES + MEASURE_FRAMES) {
+    const id = order.shift();
+    round.ms.set(id, burst.ms);
+    round.cpu.set(id, burst.cpu);
+    burst = {frames: 0, ms: 0, cpu: 0};
+    if (!order.length) {
+      rounds.ms.push(round.ms);
+      rounds.cpu.push(round.cpu);
+      round = null;
+    }
+  }
+  const next = order[0];
+  hooks.perfTest.oldWay = next === EVERYTHING_ON ? null : (next ?? null);
+}
+
+// What each saving saves: "mirror 0.6 ±0.3 ms a frame, 0.7 ±0.1 processor"
+function savings() {
+  if (!ids.length || !rounds.ms.length) return [];
+  const ms = summarizeRounds(rounds.ms, ids).settings;
+  const cpu = summarizeRounds(rounds.cpu, ids).settings;
+  const give = ({saved, error}) =>
+    `${(-saved).toFixed(2)} ±${error.toFixed(2)}`;
+  return ids.map(
+    (id, i) => `${id} ${give(ms[i])} ms a frame, ${give(cpu[i])} processor`
+  );
+}
+
 function finish() {
   done = true;
   const flight = summarizeFlight(gaps);
-  sendResult({kind: 'fly', ...flight, report: buildPerfReport()});
+  const saves = savings();
+  hooks.perfTest.oldWay = null;
+  sendResult({
+    kind: 'fly',
+    ...flight,
+    saves,
+    rounds: rounds.ms.length,
+    report: buildPerfReport(),
+  });
   showPanel(
     [
       `Flight test · ${renderer.domElement.width}x${renderer.domElement.height}`,
@@ -32,12 +97,13 @@ function finish() {
       `Every 10 s: ${flight.every10s.join(' ')}`,
       `Slow frames (over 25 ms): ${flight.slow} of ${flight.frames}`,
       `Longest: ${flight.longest} ms`,
+      ...saves,
       'Done. Please send a screenshot.',
     ].join('\n')
   );
 }
 
-function countFrame(now) {
+function countFrame(now, cpu) {
   if (done) return;
   const gap = lastAt ? now - lastAt : 0;
   lastAt = now;
@@ -49,9 +115,14 @@ function countFrame(now) {
     return;
   }
   if (gap < AWAY_MS && !state.isPaused) gaps.push(gap);
+  if (ids.length) compare(state.isPaused ? Infinity : gap, cpu);
   if (now - readyAt > ChillFlightLogic.PERF_SECONDS * 1000) finish();
 }
 
 if (ChillFlightLogic.PERF_FLY && renderer) {
-  hooks.perfTest = {drawTwice: () => null, endFrame: countFrame};
+  hooks.perfTest = {
+    drawTwice: () => null,
+    endFrame: countFrame,
+    oldWay: null,
+  };
 }
