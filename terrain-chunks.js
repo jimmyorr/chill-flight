@@ -286,7 +286,7 @@ import {
 import {weldModel, weldShadow} from './weld.js';
 import {groundShadeChanged, groundShadeFell} from './ground-shade.js';
 import {SHADOW_SUN_DISTANCE, camera, dirLight, renderer} from './sky.js';
-import {planeGroup} from './airplane.js';
+import {headlight, planeGroup} from './airplane.js';
 import {terrainWorkerManager} from './terrain-worker-manager.js';
 import {ALIEN_PROPS_AT, BREAKABLE, generateChunkData} from './terrain-gen.js';
 import {hooks} from './hooks.js';
@@ -5544,8 +5544,22 @@ function enableChunkInstanceCulling(group) {
   });
 }
 
-// Whether the land may need the code for lamps and the mushroom trip
+// Whether all land needs the full code (for the mushroom trip), and whether the
+// plane's and the lighthouse's lamps are lit
 let specialLight = false;
+let planeLamp = false;
+let lighthouseLamp = false;
+
+// Whether a lamp at (lampX, lampZ) may reach the chunk with its middle at (x, z)
+const reaches = (lamp, lampX, lampZ, x, z) =>
+  Math.hypot(x - lampX, z - lampZ) < lamp.distance + CHUNK_SIZE;
+function isNearLamp(x, z) {
+  const {x: planeX, z: planeZ} = planeGroup.position;
+  if (planeLamp && reaches(headlight, planeX, planeZ, x, z)) return true;
+  if (!lighthouseLamp) return false;
+  const lamp = persistentLighthouseLight;
+  return reaches(lamp, lamp.position.x, lamp.position.z, x, z);
+}
 
 // Whether everything in a sphere (in the world) is out of the shadow map's
 // reach, with room to spare: the map may move before the next check
@@ -5583,23 +5597,21 @@ function landMaterialAt(x, z) {
   const half = CHUNK_SIZE / 2;
   const plain =
     !specialLight &&
+    !isNearLamp(x, z) &&
     x + half < 42000 && // the eastern alien lands' basalt
     z + half < 7500 && // the desert
     Math.hypot(x + 5000, z - 5000) > 1700; // the volcano's glow
   return plain ? plainTerrainMaterial : terrainMaterial;
 }
 
-// Each frame: whether any lamp is lit
+// Each frame; lampsLit is whether the plane's are
 export function updateLandMaterials(lampsLit) {
   const {x: breathe, y: sheen} = terrainUniforms.uTripGround.value;
-  specialLight =
-    lampsLit ||
-    persistentLighthouseLight?.intensity > 0 ||
-    breathe > 0 ||
-    sheen > 0 ||
-    hooks.perfTest?.oldWay === 'land';
+  planeLamp = lampsLit;
+  lighthouseLamp = persistentLighthouseLight?.intensity > 0;
+  specialLight = breathe > 0 || sheen > 0 || hooks.perfTest?.oldWay === 'land';
   // (The volcano's glow points straight up, past any props)
-  updateDayMaterials(lampsLit || persistentLighthouseLight?.intensity > 0);
+  updateDayMaterials(planeLamp || lighthouseLamp);
   for (const chunk of chunks.values()) {
     if (chunk.userData.land) updateLandMaterial(chunk.userData.land);
   }
