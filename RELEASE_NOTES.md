@@ -1,5 +1,11 @@
 # Release notes
 
+## [1.3.9](https://v1-3-9.chill-flight.pages.dev)
+
+- **Performance:** Much smoother flying on phones, higher frame rates on 90 Hz screens, and no more freeze when landing on water.
+- **Sky & weather:** Clouds with real height and sunlit sides, folded curtains of northern lights, softer storm horizons, and snow that settles on trees, roofs and the ground.
+- **World:** Soft shade under trees and buildings, and steadier mountain shadows at sunset.
+
 ## [1.3.8](https://v1-3-8.chill-flight.pages.dev)
 
 - **Under the hood:** Smoother performance and small fixes.
