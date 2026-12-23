@@ -354,12 +354,6 @@ const _terrainNoiseTex = (() => {
 const GROUND_LIGHT_GLSL = `
 #include <lights_physical_pars_fragment>
 void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-  #ifdef TERRAIN_TEST
-  if (uTerrainTest != 3.0) {
-    RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    return;
-  }
-  #endif
   float NL = saturate(dot(geometryNormal, directLight.direction));
   if (NL <= 0.0) return;
   float NV = saturate(dot(geometryNormal, geometryViewDir));
@@ -378,9 +372,6 @@ void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometry
 #undef RE_Direct
 #define RE_Direct RE_Direct_Ground
 `;
-// ?perf=test: 1 works the noise out as before, 2 leaves the detail out,
-// 3 lights the ground with GROUND_LIGHT_GLSL
-export const terrainTest = {value: 0};
 
 // Materials for terrain
 export var terrainMaterial = createMaterial({
@@ -426,7 +417,6 @@ terrainMaterial.onBeforeCompile = (shader) => {
   Object.assign(shader.uniforms, groundShadeUniforms);
   shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
   shader.uniforms.uTerrainNoiseTex = {value: _terrainNoiseTex};
-  shader.uniforms.uTerrainTest = terrainTest;
   addAtmosphereUniforms(shader);
 
   shader.vertexShader =
@@ -498,8 +488,6 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform float uGroundShade;
     uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
-    ${ChillFlightLogic.PERF_TEST ? '#define TERRAIN_TEST' : ''}
-    uniform float uTerrainTest;
   ` +
     SKY_COLOR_GLSL +
     FOG_SKY_FRAGMENT_GLSL +
@@ -591,11 +579,6 @@ terrainMaterial.onBeforeCompile = (shader) => {
       vec2 i = floor(p);
       vec2 f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
-      #ifdef TERRAIN_TEST
-      if (uTerrainTest == 1.0)
-      return mix(mix(terrainHash(i), terrainHash(i + vec2(1.0, 0.0)), f.x),
-                 mix(terrainHash(i + vec2(0.0, 1.0)), terrainHash(i + vec2(1.0, 1.0)), f.x), f.y);
-      #endif
       return texture2D(uTerrainNoiseTex, (i + f + 0.5) / ${TERRAIN_NOISE_SIZE}.0).r;
     }
     float terrainFbm2(vec2 p) {
@@ -629,9 +612,6 @@ terrainMaterial.onBeforeCompile = (shader) => {
     // and wind-sculpted snow, faded out with distance and clamped by screen-space
     // derivatives so distant terrain stays clean.
     void terrainSurfaceDetail(inout vec3 c, float snowW) {
-      #ifdef TERRAIN_TEST
-      if (uTerrainTest == 2.0) return;
-      #endif
       vec2 wp = vWorldPosition.xz;
       vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
       float upY = abs(faceN.y);
