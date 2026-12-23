@@ -711,7 +711,7 @@ The game supports various URL query parameters for deep linking to specific loca
 - **`adaptive`**: Set to `0` to keep the graphics preset's full quality instead of lowering resolution when the frame rate drops (see [Dynamic performance scaling](#dynamic-performance-scaling)). Used for promo renders.
 - **`benchmark`**: Duration in seconds (e.g., `?benchmark=30`) to run an automated flight benchmark measuring mean FPS, 1% low, 0.1% low, and maximum frame spike.
 - **`preset`** or **`graphics`**: Override the graphics preset (`low`, `mid`, `high`, `ultra`).
-- **`fps`**: Cap the frame rate (default `60`); `0` lifts the cap. The promo script uses `0`, since it steps frames on its own clock.
+- **`fps`**: Cap the frame rate; `0` lifts the cap. Without it, fast screens skip as many refreshes as still leave about 60 fps (`isFrameDue` in `frame-pacing-logic.js`): 60 on a 120 Hz screen, every refresh of a 90 Hz one, since skipping any would leave 45. The promo script uses `0`, since it steps frames on its own clock.
 - **`autopilot`** or **`auto`**: Set to `true` (or include `?autopilot`) to engage autopilot immediately upon startup.
 - **`minimap`**: Set to `true` (or include `?minimap`) to start with the minimap overlay visible.
 - **`fullscreenmap`** (or **`worldmap`**): Set to `true` (or include `?fullscreenmap` or `?worldmap`) to start with the full-screen world map visible.

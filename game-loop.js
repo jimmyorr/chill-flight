@@ -214,7 +214,12 @@ import {
 import {t} from './i18n.js';
 import {xmasGlowMat} from './xmas-models.js';
 import {trackFrameGap} from './analytics.js';
-import {createFramePacer, paceFrame} from './frame-pacing-logic.js';
+import {
+  createFrameLimiter,
+  createFramePacer,
+  isFrameDue,
+  paceFrame,
+} from './frame-pacing-logic.js';
 import {
   FIRST_FLIGHT,
   HELD_TIMES,
@@ -227,6 +232,8 @@ import {
 
 // Rounds frame lengths to whole screen refreshes (frame-pacing-logic.js)
 const framePacer = createFramePacer();
+// Skips refreshes on fast screens, unless ?fps= sets a limit of its own
+const frameLimiter = createFrameLimiter();
 
 let scriptedStartYaw = 0;
 let scriptedStartSpeed = 1;
@@ -450,18 +457,18 @@ function performFrame(timestamp) {
     state.isVRPresenting ||
     (inputManager._isVRHeadset && ChillFlightLogic.MAX_FPS === null);
   if (!bypassFpsCap && state.maxFPS > 0) {
-    // Use the browser's display VSync timestamp with a 4ms jitter margin for
-    // default 60fps so 120Hz panels still step down to 60Hz (8.3ms < 12.7ms)
-    // without ever dropping slightly late 60Hz VSyncs (13-16ms) down to 30fps.
     const vsyncNow = typeof timestamp === 'number' ? timestamp : frameStartTime;
-    const jitterMargin =
-      ChillFlightLogic.MAX_FPS === null && state.maxFPS === 60 ? 4 : 1;
-    const timeSinceLastFrame = vsyncNow - state.lastFrameTime;
-    if (
-      timeSinceLastFrame > 0 &&
-      timeSinceLastFrame < state.frameMinDelay - jitterMargin
-    ) {
-      return;
+    if (ChillFlightLogic.MAX_FPS === null) {
+      if (!isFrameDue(frameLimiter, vsyncNow)) return;
+    } else {
+      const timeSinceLastFrame = vsyncNow - state.lastFrameTime;
+      // 1 ms of slack for stamps that wobble
+      if (
+        timeSinceLastFrame > 0 &&
+        timeSinceLastFrame < state.frameMinDelay - 1
+      ) {
+        return;
+      }
     }
     state.lastFrameTime = vsyncNow;
   } else {

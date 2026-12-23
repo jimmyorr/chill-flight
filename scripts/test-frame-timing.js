@@ -3,7 +3,12 @@
 // step that assumes even frames makes the view lurch back and forth.
 import {readFileSync} from 'node:fs';
 import {followStep, FOLLOW_RATE} from '../follow-logic.js';
-import {createFramePacer, paceFrame} from '../frame-pacing-logic.js';
+import {
+  createFrameLimiter,
+  createFramePacer,
+  isFrameDue,
+  paceFrame,
+} from '../frame-pacing-logic.js';
 
 let failed = false;
 function check(name, ok, detail = '') {
@@ -157,6 +162,47 @@ check(
 check(
   'weightedRoll uses exact closed-form critically damped decay across stalls',
   /Math\.exp\(-omega \* delta\)/.test(loop)
+);
+
+// The frame limit on screens of every speed: about 60 fps or the next step up,
+// never a step below (a 90 Hz phone used to get 45)
+function limitedFps(hz, busyMs = 0) {
+  const limiter = createFrameLimiter();
+  const refresh = 1000 / hz;
+  let drawn = 0;
+  let freeAt = 0;
+  let from = 0;
+  for (let i = 1; i <= hz * 12; i++) {
+    const now = i * refresh + Math.sin(i * 7.3) * 0.8; // stamps wobble
+    if (now < freeAt) continue; // still busy: the refresh is missed
+    if (i > hz * 2) from ||= now;
+    if (!isFrameDue(limiter, now)) continue;
+    freeAt = now + busyMs;
+    if (from) drawn++;
+  }
+  return Math.round(drawn / 10);
+}
+for (const [hz, fps] of [
+  [50, 50],
+  [60, 60],
+  [75, 75],
+  [90, 90],
+  [120, 60],
+  [144, 72],
+  [165, 83],
+  [240, 60],
+]) {
+  const got = limitedFps(hz);
+  check(
+    `a ${hz} Hz screen gets ${fps} fps`,
+    Math.abs(got - fps) <= 1,
+    `${got}`
+  );
+}
+check('a busy 60 Hz phone still gets 60', limitedFps(60, 14) >= 59);
+check(
+  'a slow 120 Hz phone keeps every frame it can',
+  limitedFps(120, 20) >= 39
 );
 
 if (failed) {

@@ -74,3 +74,31 @@ export function resetFramePacer(pacer) {
   pacer.period = 0;
   pacer.carry = 0;
 }
+
+// --- FRAME LIMIT ---
+// Fast screens don't need every refresh drawn: 60 fps looks smooth and spares
+// the battery. But a limit can only skip whole refreshes, and dropping every
+// other one of a 90 Hz screen leaves 45. So it draws every refresh, every
+// second one and so on, whichever is the fewest that still gives about 60.
+const ENOUGH_FPS = 58;
+
+export function createFrameLimiter() {
+  return {gaps: [], last: 0, drawn: 0};
+}
+
+/** Whether to draw at this refresh (ms, the browser's timestamp). */
+export function isFrameDue(limiter, now) {
+  const gap = now - limiter.last;
+  limiter.last = now;
+  if (gap > 0) limiter.gaps.push(gap);
+  if (limiter.gaps.length > WINDOW) limiter.gaps.shift();
+  // On a phone too slow for its screen this reads long, and nothing is skipped
+  const sorted = [...limiter.gaps].sort((a, b) => a - b);
+  const refresh = sorted[sorted.length >> 1] ?? 0;
+  const every = Math.max(1, Math.floor(1000 / ENOUGH_FPS / (refresh || 1000)));
+  const since = now - limiter.drawn;
+  // Half a refresh of slack either way for stamps that wobble
+  if (since > 0 && since < (every - 0.5) * refresh) return false;
+  limiter.drawn = now;
+  return true;
+}
