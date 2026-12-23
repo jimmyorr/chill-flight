@@ -46,6 +46,7 @@
     navigator.wakeLock?.request('screen').catch((e) => note(`awake: ${e}`));
   if (!navigator.wakeLock) note('awake: not supported');
   document.addEventListener('visibilitychange', stayAwake);
+  addEventListener('click', stayAwake); // iPhones only allow it after a tap
   stayAwake();
   window.phoneLab = {send};
 })();
