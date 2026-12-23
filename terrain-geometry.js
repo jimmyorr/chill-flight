@@ -85,9 +85,10 @@ import {
   FOG_SKY_FRAGMENT_GLSL,
   FOG_SKY_VERTEX_GLSL,
   SETTLED_SNOW_GLSL,
-  SKY_COLOR_GLSL,
   SKY_TABLE_GLSL,
   SUN_CORE_GLSL,
+  addDayLight,
+  unlessByDay,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   addHeadlightPool,
@@ -1189,11 +1190,12 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform float uWaterReflAmt;
         uniform vec4 uPlaneReflWake;
     ` +
-    SKY_COLOR_GLSL +
+    SUN_CORE_GLSL +
+    SKY_TABLE_GLSL +
     FAR_SEA_GLSL +
     FOG_SKY_FRAGMENT_GLSL +
     CLOUD_GLSL +
-    AURORA_GLSL +
+    unlessByDay(AURORA_GLSL) +
     CLOUD_SHADOW_GLSL +
     GROUND_FOG_GLSL +
     `
@@ -1227,7 +1229,7 @@ waterMaterial.onBeforeCompile = function (shader) {
           return smoothstep(0.68, 0.8, s / 6.0);
         }
     ` +
-    shader.fragmentShader;
+    addDayLight(shader.fragmentShader, '1.0', true);
 
   // Inject sky reflection, depth color, the sun's glitter path and foam.
   // Runs before the fog (the fog_fragment marker is kept for the fog
@@ -1404,7 +1406,8 @@ waterMaterial.onBeforeCompile = function (shader) {
         vec3 nF = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.45));
         float cosTheta = max(dot(viewDir, nF), 0.06);
         float skyFresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 5.0);
-        vec3 reflected = skyColorAt(reflDir, uTopColor, uBottomColor, uSunDirection, 0.0);
+        vec3 reflected = skyFromTable(reflDir, uSunDirection);
+#ifndef BY_DAY
         if (uAuroraIntensity > 0.001 && skyFresnel > 0.04) {
           float auroraReflFade = 1.0 - smoothstep(6000.0, 9500.0, vDistanceXZ);
           if (auroraReflFade > 0.005) {
@@ -1413,6 +1416,7 @@ waterMaterial.onBeforeCompile = function (shader) {
             reflected += reflAurora * (0.95 * auroraReflFade);
           }
         }
+#endif
         // Only where the reflection is strong and near enough to resolve clouds
         // before distant water blends into horizon haze and farSeaColor
         float cloudReflFade = 1.0 - smoothstep(5000.0, 7500.0, vDistanceXZ);
@@ -1421,6 +1425,7 @@ waterMaterial.onBeforeCompile = function (shader) {
                                         uSunDirection, uTopColor, uBottomColor);
           reflected = mix(reflected, reflClouds.rgb, reflClouds.a * cloudReflFade);
         }
+#ifndef BY_DAY
         if (uFireworkPos.w > 0.001) {
           vec3 toFw = uFireworkPos.xyz - vWorldPosition;
           float fwDist2 = dot(toFw.xz, toFw.xz);
@@ -1431,6 +1436,7 @@ waterMaterial.onBeforeCompile = function (shader) {
             reflected += uFireworkColor * (uFireworkPos.w * fwFall * (fwSpec * 1.35 + 0.12));
           }
         }
+#endif
         float planarStrength = 0.0;
         if (uWaterReflAmt > 0.001) {
           vec4 planarClip = uWaterReflMatrix * vec4(vWorldPosition.x, ${WATER_LEVEL.toFixed(1)}, vWorldPosition.z, 1.0);
@@ -1536,6 +1542,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         // Whitecaps and downwind foam streaks (after web-ocean): stormy seas
         // break into foaming crests and trailing windrow streaks over a subtle
         // submerged bubble halo, dimmed naturally at night.
+#ifndef BY_DAY
         if (uWhitecaps > 0.01 && vDistanceXZ < 4500.0) {
           vec2 wp = vWorldPosition.xz - windDir * (uTime * 2.2);
           float foamDetailAA = 1.0 - smoothstep(1.2, 4.8, footprint);
@@ -1566,6 +1573,7 @@ waterMaterial.onBeforeCompile = function (shader) {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.88, 0.93, 0.98) * capLight, cap * 0.72);
         }
 
+#endif
         // River current: flecks of foam drifting downstream, faded out
         // before they'd shimmer in the distance
         if (flowAmt > 0.02 && vDistanceXZ < 1600.0) {
@@ -1643,7 +1651,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         // Approaching the draw distance, blend into the distant ring's sea so
         // there's no line where it takes over.
         float farSeaBlend = smoothstep(uRenderRadius * 0.8, uRenderRadius * 0.97, vDistanceXZ) * (1.0 - uNearEdgeFade);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, farSeaColor(viewDir, uTopColor, uBottomColor, uSunDirection), farSeaBlend);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, farSeaColor(viewDir, uSunDirection), farSeaBlend);
         gl_FragColor.a = mix(gl_FragColor.a, 1.0, farSeaBlend * smoothstep(0.05, 0.6, vWaterDepth));
 
         #ifdef OPAQUE

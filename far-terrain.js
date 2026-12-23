@@ -21,8 +21,8 @@ import {
   FAR_SEA_GLSL,
   FOG_SKY_FRAGMENT_GLSL,
   FOG_SKY_VERTEX_GLSL,
-  SKY_COLOR_GLSL,
   SKY_TABLE_GLSL,
+  SUN_CORE_GLSL,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   terrainUniforms,
@@ -117,7 +117,8 @@ farMaterial.onBeforeCompile = (shader) => {
     varying float vDistanceXZ;
     varying vec3 vFarWorldPos;
   ` +
-    SKY_COLOR_GLSL +
+    SUN_CORE_GLSL +
+    SKY_TABLE_GLSL +
     FAR_SEA_GLSL +
     FOG_SKY_FRAGMENT_GLSL +
     CLOUD_SHADOW_GLSL +
@@ -135,7 +136,7 @@ farMaterial.onBeforeCompile = (shader) => {
      // Land at the water line is sea: a deep blue that mirrors the sky,
      // mostly sky this far out (grazing view).
      float isWater = 1.0 - smoothstep(uFarWaterY + 0.1, uFarWaterY + 2.0, vFarWorldPos.y);
-     vec3 seaColor = farSeaColor(viewDirW, uTopColor, uBottomColor, uSunDirection);
+     vec3 seaColor = farSeaColor(viewDirW, uSunDirection);
      gl_FragColor.rgb = mix(gl_FragColor.rgb, seaColor, isWater);
 
      #ifdef USE_FOG

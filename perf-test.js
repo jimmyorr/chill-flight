@@ -13,6 +13,7 @@ import {
   chunks,
   plainTerrainMaterial,
   terrainMaterial,
+  waterMaterial,
 } from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -179,6 +180,37 @@ function swapLand(material) {
     if (isLand(o.material)) swaps.push([o, o.material, material]);
   });
   return swapMaterials(swaps);
+}
+
+// Every water tile's material has its own depth map, which `make` hands on
+const isWater = (m) => m?.onBeforeCompile === waterMaterial.onBeforeCompile;
+function swapWater(make) {
+  const swaps = [];
+  scene.traverse((o) => {
+    if (isWater(o.material)) swaps.push([o, o.material, make(o.material)]);
+  });
+  return swapMaterials(swaps);
+}
+
+function flattenWater() {
+  const flat = new THREE.MeshBasicMaterial({
+    color: 0x2a6aa8,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  });
+  return swapWater(() => flat);
+}
+
+// With the code for lamps, northern lights, fireworks and whitecaps
+function waterWithAll() {
+  return swapWater((own) => {
+    const full = own.clone();
+    full.userData = own.userData;
+    delete full.defines.BY_DAY;
+    full.onBeforeCompile = own.onBeforeCompile;
+    return full;
+  });
 }
 
 // Parts of the land's shader to leave out, each as [what, by what] pairs
@@ -372,6 +404,12 @@ const SETTINGS = {
       );
     },
   },
+  water: {label: 'Water in flat colour', prepare: flattenWater},
+  waterNone: {
+    label: 'No water',
+    prepare: () => hideObjects((o) => isWater(o.material)),
+  },
+  waterFull: {label: 'Water with all its code', prepare: waterWithAll},
   // Compare these three with each other, not with everything on
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
   smooth2: {label: 'Edges, 2 samples', prepare: () => drawOffscreen(2)},

@@ -531,9 +531,9 @@ vec3 fogSkyColorAt(vec3 worldPos) {
 // GLSL: the open sea as the distant terrain ring draws it, a deep blue that
 // mirrors the sky toward the horizon. The near water blends into this just
 // inside the draw distance, so there's no seam where the ring takes over.
-// Needs SKY_COLOR_GLSL. viewDirW points from the surface to the camera.
+// Needs SKY_TABLE_GLSL. viewDirW points from the surface to the camera.
 export const FAR_SEA_GLSL = `
-vec3 farSeaColor(vec3 viewDirW, vec3 topCol, vec3 bottomCol, vec3 sunDir) {
+vec3 farSeaColor(vec3 viewDirW, vec3 sunDir) {
   // Grazing-angle visible-facet tilt (matching waterMaterial, after web-ocean):
   // unresolved distant ripples bias visible facets toward the viewer so the
   // far sea reflects slightly higher sky and keeps a crisp horizon line.
@@ -552,7 +552,7 @@ vec3 farSeaColor(vec3 viewDirW, vec3 topCol, vec3 bottomCol, vec3 sunDir) {
   // ocean never glows bright daytime cobalt against a dark night sky.
   float day = smoothstep(-0.18, 0.14, sunDir.y);
   vec3 seaBase = mix(vec3(0.014, 0.032, 0.068), vec3(0.08, 0.22, 0.40), day);
-  return mix(seaBase, skyColorAt(reflDir, topCol, bottomCol, sunDir, 0.0), fresnel * 0.85);
+  return mix(seaBase, skyFromTable(reflDir, sunDir), fresnel * 0.85);
 }
 `;
 
@@ -1354,16 +1354,50 @@ const PROP_HAZE_VERTEX_MAIN = `
   }
   #endif
 `;
-// The light on props while their material has the define BY_DAY: only the sun
-// and moon, their shadows and the sky's light, on a surface with no shine.
-// Without the code for lamps and shine an iPhone draws a frame about 1.5 ms
-// faster, and by day it looks the same. updatePropMaterials
-// (terrain-chunks.js) sets the define while no lamp is lit.
-const PROP_DAY_LIGHT_GLSL = `
+// The shine of a rough surface as three.js draws it, but shorter: the sky's
+// (with Karis's approximation of how much is reflected), and the sun's wide,
+// faint highlight (GGX)
+const SKY_SHINE_GLSL = `
+  vec3 toEye = normalize(vViewPosition);
+  float nv = saturate(dot(normal, toEye));
+  vec3 mirrorColor = mix(vec3(0.04), diffuseColor.rgb, metalnessFactor);
+  vec4 shineR = roughnessFactor * vec4(-1.0, -0.0275, -0.572, 0.022)
+    + vec4(1.0, 0.0425, 1.04, -0.04);
+  float shineA = min(shineR.x * shineR.x, exp2(-9.28 * nv)) * shineR.x + shineR.y;
+  vec2 shine = vec2(-1.04, 1.04) * shineA + shineR.zw;
+  reflectedLight.indirectSpecular = irradiance * RECIPROCAL_PI
+    * (mirrorColor * shine.x + shine.y + metalnessFactor * (1.0 - shine.x - shine.y)
+      * diffuseColor.rgb * diffuseColor.rgb);
+  // Light that's reflected doesn't reach the colour below
+  diffuseColor.rgb *= 1.0 - (0.04 * shine.x + shine.y);
+`;
+const SUN_SHINE_GLSL = `
+      {
+        vec3 toSun = directionalLights[i].direction;
+        vec3 halfway = normalize(toEye + toSun);
+        float a = roughnessFactor * roughnessFactor;
+        float nl = saturate(dot(normal, toSun));
+        float nh = saturate(dot(normal, halfway));
+        float spread = nh * nh * (a * a - 1.0) + 1.0;
+        reflectedLight.directSpecular += beam * cloudShade * a * a * RECIPROCAL_PI
+          / (spread * spread)
+          * 0.5 / max(nl * sqrt(mix(nv * nv, 1.0, a * a))
+            + nv * sqrt(mix(nl * nl, 1.0, a * a)), 0.0001)
+          * F_Schlick(mirrorColor, 1.0,
+              saturate(dot(toEye, halfway)));
+      }
+`;
+// The light on props and water while their material has the define BY_DAY: only
+// the sun and moon, their shadows and the sky's light. Without the code for
+// lamps and shine an iPhone draws a frame about 1.5 ms faster, and by day it
+// looks the same; water is smoother, so it keeps a short version of the shine.
+// updateDayMaterials (terrain-chunks.js) sets the define while no lamp is lit.
+const dayLight = (shine) => `
   vec3 irradiance = ambientLightColor;
   #if NUM_HEMI_LIGHTS > 0
     irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal);
   #endif
+${shine ? SKY_SHINE_GLSL : ''}
   #if NUM_DIR_LIGHTS > 0
     vec3 beam;
     #pragma unroll_loop_start
@@ -1378,23 +1412,28 @@ const PROP_DAY_LIGHT_GLSL = `
           directionalLightShadows[i].shadowRadius, vDirectionalShadowCoord[i]);
       #endif
       irradiance += beam * cloudShade;
-    }
+${shine ? SUN_SHINE_GLSL : ''}    }
     #pragma unroll_loop_end
   #endif
   reflectedLight.directDiffuse = irradiance * RECIPROCAL_PI
     * diffuseColor.rgb * (1.0 - metalnessFactor);
 `;
-const unlessByDay = (code) => `#ifndef BY_DAY\n${code}\n#endif`;
-// Puts both kinds of light in a prop's fragment shader
-function addPropLight(code) {
-  const shade = 'float cloudShade = vCloudShade;';
+export const unlessByDay = (code) => `#ifndef BY_DAY\n${code}\n#endif`;
+// Puts both kinds of light in a fragment shader; `shade` is GLSL for the share
+// of sunlight that gets through the clouds, `shine` keeps the shine by day
+export function addDayLight(code, shade, shine = false) {
   const full = withCloudShade().replace(
     'float cloudShade = cloudShadowAt(vWorldPosition);',
     ''
   );
   code = code.replace(
     '#include <lights_fragment_begin>',
-    `${shade}\n#ifdef BY_DAY\n${PROP_DAY_LIGHT_GLSL}\n#else\n${full}\n#endif`
+    `float cloudShade = ${shade};
+#ifdef BY_DAY
+${dayLight(shine)}
+#else
+${full}
+#endif`
   );
   for (const part of ['physical_fragment', 'fragment_maps', 'fragment_end']) {
     const include = `#include <lights_${part}>`;
@@ -1526,7 +1565,7 @@ export function createMaterial(params) {
       GROUND_FOG_GLSL +
       shader.fragmentShader;
     shader.fragmentShader = shader.instancing
-      ? addPropLight(shader.fragmentShader)
+      ? addDayLight(shader.fragmentShader, 'vCloudShade')
       : shader.fragmentShader.replace(
           '#include <lights_fragment_begin>',
           withCloudShade()
