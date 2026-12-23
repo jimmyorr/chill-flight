@@ -8,8 +8,8 @@
 // README, which pins the view.
 import * as THREE from 'three';
 import {scene} from './scene.js';
-import {dirLight, renderer} from './sky.js';
-import {chunks} from './terrain-geometry.js';
+import {dirLight, renderer, skyGroup} from './sky.js';
+import {chunks, terrainMaterial} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
@@ -54,6 +54,11 @@ const swapMaterials = (swaps) => () => {
   };
 };
 
+function isWithin(object, group) {
+  for (let o = object; o; o = o.parent) if (o === group) return true;
+  return false;
+}
+
 function propObjects() {
   const props = new Set();
   for (const chunk of chunks.values()) {
@@ -89,6 +94,45 @@ function unshareCorners() {
   };
 }
 
+// Draws the land's shapes in one colour
+function flattenLand() {
+  const flat = new THREE.MeshBasicMaterial({color: 0x5a7a4a});
+  const swaps = [];
+  scene.traverse((o) => {
+    if (o.material === terrainMaterial) swaps.push([o, o.material, flat]);
+  });
+  return swapMaterials(swaps);
+}
+
+// Shadows are still drawn, but no surface looks up whether it's in one
+function ignoreShadows() {
+  const meshes = [];
+  scene.traverse((o) => o.receiveShadow && meshes.push(o));
+  const set = (on) => {
+    for (const mesh of meshes) mesh.receiveShadow = on;
+  };
+  return () => {
+    set(false);
+    return () => set(true);
+  };
+}
+
+// The blurred glass behind the buttons and readouts
+function clearGlass() {
+  const style = document.createElement('style');
+  style.textContent =
+    '*, *::before, *::after {backdrop-filter: none !important;' +
+    '-webkit-backdrop-filter: none !important}';
+  document.head.appendChild(style);
+  style.disabled = true;
+  return () => {
+    style.disabled = false;
+    return () => {
+      style.disabled = true;
+    };
+  };
+}
+
 let passBreak = null;
 
 const SETTINGS = {
@@ -117,6 +161,13 @@ const SETTINGS = {
       return () => delete performanceMonitor.shouldUpdateShadows;
     },
   },
+  lookups: {label: 'No shadows on things', prepare: ignoreShadows},
+  land: {label: 'Land in flat colour', prepare: flattenLand},
+  sky: {
+    label: 'No sky or clouds',
+    prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
+  },
+  glass: {label: 'No blurred glass', prepare: clearGlass},
   scene: {label: 'Empty picture', prepare: () => hideObjects(() => true)},
 };
 
@@ -215,7 +266,7 @@ function finish() {
   const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / 2).toFixed(1)}`;
   showPanel(
     [
-      `Speed test 5 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
+      `Speed test 6 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
       `${renderer.domElement.width}x${renderer.domElement.height} · ` +
         `${state.graphicsPreset} · processor ` +
         `${cpuStart.toFixed(0)} then ${cpu[1].toFixed(0)} ms`,
