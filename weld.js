@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 const _models = new WeakMap();
 const _shadows = new WeakMap();
+const _originals = new WeakMap();
 
 function weld(geometry, keyNames, keptNames) {
   const corners = geometry.index;
@@ -48,6 +49,7 @@ function weld(geometry, keyNames, keptNames) {
   for (const {start, count: length, materialIndex} of geometry.groups) {
     welded.addGroup(start, length, materialIndex);
   }
+  _originals.set(welded, geometry);
   welded.name = geometry.name;
   welded.userData = geometry.userData;
   return welded;
@@ -110,3 +112,6 @@ export function weldShadow(geometry) {
   }
   return welded;
 }
+
+/** What a model from above was made from (for ?perf=test). */
+export const originalModel = (welded) => _originals.get(welded);

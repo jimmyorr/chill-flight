@@ -14,6 +14,7 @@ import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
 import {hooks} from './hooks.js';
+import {originalModel} from './weld.js';
 import {
   seededRandom,
   shuffledRound,
@@ -73,6 +74,21 @@ function flattenProps() {
   return swapMaterials(swaps);
 }
 
+// Draws props with three corners of its own for every triangle (weld.js)
+function unshareCorners() {
+  const swaps = [];
+  scene.traverse((o) => {
+    const original = o.isInstancedMesh && originalModel(o.geometry);
+    if (original) swaps.push([o, o.geometry, original]);
+  });
+  return () => {
+    for (const [mesh, , original] of swaps) mesh.geometry = original;
+    return () => {
+      for (const [mesh, shared] of swaps) mesh.geometry = shared;
+    };
+  };
+}
+
 let passBreak = null;
 
 const SETTINGS = {
@@ -93,6 +109,7 @@ const SETTINGS = {
     },
   },
   flatProps: {label: 'Props in flat colour', prepare: flattenProps},
+  corners: {label: 'Props the old way', prepare: unshareCorners},
   shadows: {
     label: 'Shadows not redrawn',
     prepare: () => () => {
@@ -172,7 +189,7 @@ function finish() {
   const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / 2).toFixed(1)}`;
   showPanel(
     [
-      `Speed test 4 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
+      `Speed test 5 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
       `${renderer.domElement.width}x${renderer.domElement.height} · ` +
         `${state.graphicsPreset} · processor ` +
         `${cpuStart.toFixed(0)} then ${cpuProbe().toFixed(0)} ms`,

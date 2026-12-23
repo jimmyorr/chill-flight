@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {weldModel, weldShadow} from '../weld.js';
+import {originalModel, weldModel, weldShadow} from '../weld.js';
 
 const flat = {flatShading: true, userData: {flatCorners: true}};
 
@@ -42,6 +42,7 @@ for (let i = 0; i < normal.count; i++) {
   assert(Math.abs(length - 1) < 1e-5, 'normals stay unit length');
 }
 assert.equal(weldModel(cube, flat), model, 'made once');
+assert.equal(originalModel(model), cube);
 
 const shadow = weldShadow(cube);
 assert.equal(shadow.attributes.position.count, 8, 'shadows ignore colour');
