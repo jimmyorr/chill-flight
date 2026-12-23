@@ -518,17 +518,6 @@ terrainMaterial.onBeforeCompile = (shader) => {
     )
   );
 
-  // By day the lamps are off (see plainLand)
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      '#if ( NUM_POINT_LIGHTS > 0 )',
-      '#if !defined( DAY_LAND ) && ( NUM_POINT_LIGHTS > 0 )'
-    )
-    .replace(
-      '#if ( NUM_SPOT_LIGHTS > 0 )',
-      '#if !defined( DAY_LAND ) && ( NUM_SPOT_LIGHTS > 0 )'
-    );
-
   // Shade under trees and round buildings: they shut out the sky's light more
   // than the sun's, which casts its own shadows
   shader.fragmentShader = shader.fragmentShader.replace(

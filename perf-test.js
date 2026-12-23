@@ -83,6 +83,26 @@ function flattenProps() {
   return swapMaterials(swaps);
 }
 
+// Everything but the land without the code for lamps, which are off by day
+function propsByDay() {
+  const clones = new Map();
+  const swaps = [];
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!o.isMesh || !m?.isMeshStandardMaterial || m === terrainMaterial)
+      return;
+    if (!clones.has(m)) {
+      const clone = m.clone();
+      clone.defines = {...m.defines, BY_DAY: ''};
+      clone.onBeforeCompile = m.onBeforeCompile;
+      clone.customProgramCacheKey = m.customProgramCacheKey;
+      clones.set(m, clone);
+    }
+    swaps.push([o, m, clones.get(m)]);
+  });
+  return swapMaterials(swaps);
+}
+
 // Draws props with three corners of its own for every triangle (weld.js)
 function unshareCorners() {
   const swaps = [];
@@ -252,6 +272,7 @@ const SETTINGS = {
     },
   },
   flatProps: {label: 'Props in flat colour', prepare: flattenProps},
+  propsDay: {label: 'Props without lamps', prepare: propsByDay},
   corners: {label: 'Props the old way', prepare: unshareCorners},
   shadows: {
     label: 'Shadows not redrawn',
@@ -278,14 +299,26 @@ const SETTINGS = {
   },
   landDay: {
     label: 'Land, ordinary, by day',
-    prepare: () => changeLand('landDay', [], {PLAIN_LAND: '', DAY_LAND: ''}),
+    prepare: () => changeLand('landDay', [], {PLAIN_LAND: '', BY_DAY: ''}),
+  },
+  // What the game could do by day away from the special places
+  dayWorld: {
+    label: 'World, ordinary, by day',
+    prepare: () => {
+      const land = changeLand('landDay', [], {PLAIN_LAND: '', BY_DAY: ''});
+      const props = propsByDay();
+      return () => {
+        const undo = [land(), props()];
+        return () => undo.forEach((f) => f());
+      };
+    },
   },
   landShort: {
     label: 'Land, day, less texture',
     prepare: () =>
       changeLand('landShort', LAND_CHANGES.shortDetail, {
         PLAIN_LAND: '',
-        DAY_LAND: '',
+        BY_DAY: '',
       }),
   },
   landRock: {

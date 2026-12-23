@@ -1175,10 +1175,20 @@ export function withCloudShade(
 ) {
   return (
     `float cloudShade = cloudShadowAt(${pos});\n` +
-    chunk.replace(
-      'getDirectionalLightInfo( directionalLight, directLight );',
-      'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= cloudShade;'
-    )
+    chunk
+      .replace(
+        'getDirectionalLightInfo( directionalLight, directLight );',
+        'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= cloudShade;'
+      )
+      // A material with the define BY_DAY leaves out the lamps
+      .replace(
+        '#if ( NUM_POINT_LIGHTS > 0 )',
+        '#if !defined( BY_DAY ) && ( NUM_POINT_LIGHTS > 0 )'
+      )
+      .replace(
+        '#if ( NUM_SPOT_LIGHTS > 0 )',
+        '#if !defined( BY_DAY ) && ( NUM_SPOT_LIGHTS > 0 )'
+      )
   );
 }
 
@@ -1529,7 +1539,7 @@ export function addHeadlightPool(material, gain = 1) {
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        #ifndef DAY_LAND
+        #ifndef BY_DAY
         if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
           vec3 toLight = uHeadlightPos - vHeadlightWorld;
           float d = length(toLight);
