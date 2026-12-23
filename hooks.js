@@ -17,7 +17,7 @@ export const hooks = {
   minimap: null, // minimap.js: {toggle, isVisible}
   beforeRender: null, // terrain-chunks.js: (camera) => void, trims prop tiles to its view
   clearFarTerrain: null, // far-terrain.js: drops the distant terrain ring
-  perfTest: null, // perf-test.js: {skipFrame, drawTwice, endFrame} in ?perf=test
+  perfTest: null, // perf-test.js: {drawTwice, endFrame} in ?perf=test
   onChunkDispose: null, // breakables.js: (group) => void, clears chunk refs on chunk eviction
   syncGrassPreset: null, // grass.js: disposes tall grass mesh when low preset or VR clears chunks
   onResume: null, // zen.js: called when flight starts or the game unpauses

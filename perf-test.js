@@ -2,36 +2,57 @@
 // Finds what limits the frame rate on the phone in your hand. Comparing two
 // links by hand mixes in the place, the time of day, how warm the phone is
 // and how long the page has been open; this holds the view still and switches
-// one thing off at a time, with everything on in between (perf-test-logic.js).
-// Each frame is drawn twice: a phone that nearly reaches its screen's 60 fps
-// would otherwise show the same 60 for any saving, big or small. Use the link in the README, which pins the view.
+// one thing off at a time, a few times a second (perf-test-logic.js). Each
+// frame is drawn twice: a phone that nearly reaches its screen's 60 fps would
+// otherwise show the same 60 for any saving, big or small. Use the link in the
+// README, which pins the view.
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {dirLight, renderer} from './sky.js';
 import {chunks} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {performanceMonitor} from './game-performance.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {hooks} from './hooks.js';
-import {EVERYTHING_ON, summarizeRuns, testOrder} from './perf-test-logic.js';
+import {
+  seededRandom,
+  shuffledRound,
+  summarizeRounds,
+} from './perf-test-logic.js';
 
 const WARM_UP_MS = 6000; // after the last map chunk has loaded
-const SETTLE_MS = 700; // after each switch
-const MEASURE_MS = 2500;
-const AWAY_MS = 500; // a longer gap (another app) restarts the run
+const TEST_MS = 80000;
+const SETTLE_FRAMES = 4; // after each switch, while old frames finish
+const MEASURE_FRAMES = 10;
+const AWAY_MS = 1500; // a longer gap (another app) restarts the round
+
+// Each of these goes through the scene once, up front, and returns what
+// switches the setting off, which returns what switches it back on: switching
+// happens a few times a second, so it has to be quick
 
 /** Hides objects by layer, so nothing that manages `visible` shows them. */
 function hideObjects(matches) {
-  const hidden = [];
+  const found = [];
   scene.traverse((object) => {
     if (object === scene || object.isLight || !matches(object)) return;
-    hidden.push([object, object.layers.mask]);
-    object.layers.mask = 0;
+    found.push([object, object.layers.mask]);
   });
   return () => {
-    for (const [object, mask] of hidden) object.layers.mask = mask;
+    for (const [object] of found) object.layers.mask = 0;
+    return () => {
+      for (const [object, mask] of found) object.layers.mask = mask;
+    };
   };
 }
+
+/** Draws objects with other materials; `swaps` is [mesh, its own, other]. */
+const swapMaterials = (swaps) => () => {
+  for (const [mesh, , other] of swaps) mesh.material = other;
+  return () => {
+    for (const [mesh, own] of swaps) mesh.material = own;
+  };
+};
 
 function propObjects() {
   const props = new Set();
@@ -44,23 +65,19 @@ function propObjects() {
 // Draws the same shapes with no light, shadow, fog or sway worked out
 function flattenProps() {
   const flat = new THREE.MeshBasicMaterial({color: 0x4a7a3a});
-  const changed = [];
+  const swaps = [];
   const props = propObjects();
   scene.traverse((o) => {
     if (!o.isMesh || !(o.isInstancedMesh || props.has(o))) return;
-    changed.push([o, o.material]);
-    o.material = flat;
+    swaps.push([o, o.material, flat]);
   });
-  return () => {
-    for (const [o, material] of changed) o.material = material;
-    flat.dispose();
-  };
+  return swapMaterials(swaps);
 }
 
 // The same look, from shaders that could discard pixels but never do
 function discardableProps() {
   const twins = new Map();
-  const changed = [];
+  const swaps = [];
   for (const {mat, tiles} of globalInstancer.types.values()) {
     if (!twins.has(mat)) {
       const twin = mat.clone();
@@ -76,67 +93,60 @@ function discardableProps() {
       twins.set(mat, twin);
     }
     for (const mesh of tiles.values()) {
-      changed.push([mesh, mat]);
-      mesh.material = twins.get(mat);
+      swaps.push([mesh, mesh.material, twins.get(mat)]);
     }
   }
-  return () => {
-    for (const [mesh, mat] of changed) mesh.material = mat;
-    for (const twin of twins.values()) twin.dispose();
-  };
+  return swapMaterials(swaps);
 }
 
-let pageOnly = false;
 let passBreak = null;
 
-// Each switches something off and returns how to switch it back on
 const SETTINGS = {
+  // Into a quarter of the picture: resizing it would cost time of its own
   sharpness: {
     label: 'Half sharpness',
-    off() {
-      const ratio = renderer.getPixelRatio();
-      renderer.setPixelRatio(ratio / 2);
-      return () => renderer.setPixelRatio(ratio);
+    prepare: () => () => {
+      const {x: w, y: h} = renderer.getSize(new THREE.Vector2());
+      renderer.setViewport(0, 0, w / 2, h / 2);
+      return () => renderer.setViewport(0, 0, w, h);
     },
   },
   props: {
     label: 'No trees or buildings',
-    off() {
+    prepare() {
       const props = propObjects();
       return hideObjects((o) => o.isInstancedMesh || props.has(o));
     },
   },
-  flatProps: {
-    label: 'Props in flat colour',
-    off: flattenProps,
-  },
+  flatProps: {label: 'Props in flat colour', prepare: flattenProps},
   // Before Dec 22 2026 every prop's shader could discard pixels, for its fade
   // at the edge of the land (createMaterial): a minus here is what that cost
-  discard: {
-    label: 'Props with old fade',
-    off: discardableProps,
-  },
-  scene: {
-    label: 'Empty picture',
-    off: () => hideObjects(() => true),
-  },
-  page: {
-    label: 'Game stopped',
-    off() {
-      pageOnly = true;
-      return () => (pageOnly = false);
+  discard: {label: 'Props with old fade', prepare: discardableProps},
+  shadows: {
+    label: 'Shadows not redrawn',
+    prepare: () => () => {
+      performanceMonitor.shouldUpdateShadows = () => false;
+      return () => delete performanceMonitor.shouldUpdateShadows;
     },
   },
+  scene: {label: 'Empty picture', prepare: () => hideObjects(() => true)},
 };
 
-const order = testOrder(Object.keys(SETTINGS));
-const runs = [];
+const ids = Object.keys(SETTINGS);
+const random = seededRandom(1);
+const rounds = [];
+const switches = {};
 let panel = null;
 let restore = null;
-let step = -1; // -1 while loading and warming up
-let stepAt = 0;
+let order = null; // this round's bursts (null while loading and warming up)
+let step = 0;
+let current = null; // this round's results
+let practiced = false; // one round first, so every shader is compiled
+let frames = 0;
+let from = 0;
+let testAt = 0;
+let loadedAt = 0;
 let lastAt = 0;
-let sums = null;
 let done = false;
 let cpuStart = 0;
 
@@ -186,104 +196,92 @@ function browserName() {
 
 function finish() {
   done = true;
-  const result = summarizeRuns(runs);
-  const fps = (ms) => `${Math.round(1000 / ms)}`.padStart(3);
-  const lines = [
-    `Speed test · ${browserName()} · v${window.__APP_VERSION__ || 'dev'} ` +
-      `(${window.__COMMIT_HASH__ || 'dev'})`,
-    `${renderer.domElement.width}x${renderer.domElement.height} · ` +
-      `${state.graphicsPreset} · processor ` +
-      `${cpuStart.toFixed(0)} then ${cpuProbe().toFixed(0)} ms`,
-    '',
-    `${'Everything, twice'.padEnd(22)}${result.ms.toFixed(1)} ms  cpu ${result.cpu.toFixed(1)}`,
-    'Saved per frame, drawn once:',
-    ...result.settings
-      .filter(({id}) => id !== 'page')
-      .map(
-        ({id, saved}) =>
-          SETTINGS[id].label.padEnd(22) +
-          `${saved < 0 ? '-' : ' '}${Math.abs(saved / 2).toFixed(1)} ms`
-      ),
-    `Game stopped: ${fps(result.settings.find(({id}) => id === 'page').ms).trim()} fps`,
-    '',
-    `Start ${fps(result.first).trim()} fps, end ${fps(result.last).trim()}. ` +
-      `Under ${Math.max(0.1, result.noise / 2).toFixed(1)} ms is noise.`,
-    'Done. Please send a screenshot.',
-  ];
-  showPanel(lines.join('\n'));
-}
-
-function startRun(now) {
-  stepAt = now;
-  sums = {frames: 0, cpu: 0, from: 0};
-}
-
-function nextStep(now) {
-  restore?.();
-  restore = null;
-  step++;
-  if (step >= order.length) {
-    finish();
-    return;
-  }
-  const id = order[step];
-  const label = id === EVERYTHING_ON ? 'Everything on' : SETTINGS[id].label;
-  if (id !== EVERYTHING_ON) restore = SETTINGS[id].off();
-  const left = Math.ceil(
-    ((order.length - step) * (SETTLE_MS + MEASURE_MS)) / 1000
-  );
-  // Written once a run, so the panel itself costs nothing while measuring
+  const result = summarizeRounds(rounds, ids);
+  // Drawn twice, so half of it is what a frame costs
+  const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / 2).toFixed(1)}`;
   showPanel(
-    `Speed test ${step + 1} of ${order.length}, about ${left} s left\n` +
-      `${label}\nKeep the screen on and don't touch it`
+    [
+      `Speed test 4 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
+      `${renderer.domElement.width}x${renderer.domElement.height} · ` +
+        `${state.graphicsPreset} · processor ` +
+        `${cpuStart.toFixed(0)} then ${cpuProbe().toFixed(0)} ms`,
+      '',
+      `A frame takes ${ms(result.ms)} ms`,
+      `(${ms(result.first)} at the start, ${ms(result.last)} at the end)`,
+      'Saved by switching off:',
+      ...result.settings.map(
+        ({id, saved, error}) =>
+          `${SETTINGS[id].label.padEnd(22)}${ms(saved).padStart(5)} ` +
+          `± ${ms(error)} ms`
+      ),
+      '',
+      `${rounds.length} rounds. Done. Please send a screenshot.`,
+    ].join('\n')
   );
-  startRun(now);
 }
 
-/** Counts a frame; cpu is what the game itself spent on it, in ms. */
-function countFrame(now, cpu) {
+function startBurst() {
+  restore?.();
+  restore = switches[order[step]]?.() ?? null;
+  frames = 0;
+}
+
+function startRound(now) {
+  order = shuffledRound(ids, random);
+  step = 0;
+  current = new Map();
+  // Written once a round, before the frames that count
+  const left = Math.max(0, Math.ceil((testAt + TEST_MS - now) / 1000));
+  showPanel(
+    `Speed test, about ${left} s left\n` +
+      'It flickers while it switches things on and off.\n' +
+      "Keep the screen on and don't touch it"
+  );
+  startBurst();
+}
+
+function countFrame(now) {
   if (done) return;
   const gap = lastAt ? now - lastAt : 0;
   lastAt = now;
-  if (step < 0) {
+  if (!order) {
     const loading =
       state.isPaused || state.chunkQueue?.length > 0 || gap > AWAY_MS;
-    if (!stepAt || loading) stepAt = now;
+    if (!loadedAt || loading) loadedAt = now;
     if (!panel) showPanel('Speed test: loading the world');
-    if (now - stepAt < WARM_UP_MS) return;
+    if (now - loadedAt < WARM_UP_MS) return;
     cpuStart = cpuProbe();
-    nextStep(performance.now());
-    lastAt = 0;
+    for (const id of ids) switches[id] = SETTINGS[id].prepare();
+    testAt = now;
+    startRound(now);
     return;
   }
-  if (gap > AWAY_MS || state.isPaused) {
-    startRun(now);
+  if (practiced && (gap > AWAY_MS || state.isPaused)) {
+    startRound(now);
     return;
   }
-  if (now - stepAt < SETTLE_MS) return;
-  if (!sums.from) {
-    sums.from = now;
+  frames++;
+  if (frames === SETTLE_FRAMES) from = now;
+  if (frames < SETTLE_FRAMES + MEASURE_FRAMES) return;
+  current.set(order[step], (now - from) / MEASURE_FRAMES);
+  step++;
+  if (step < order.length) {
+    startBurst();
     return;
   }
-  sums.frames++;
-  sums.cpu += cpu;
-  const span = now - sums.from;
-  if (span < MEASURE_MS) return;
-  runs.push({
-    id: order[step],
-    ms: span / sums.frames,
-    cpu: sums.cpu / sums.frames,
-  });
-  nextStep(performance.now());
+  if (practiced) rounds.push(current);
+  else testAt = now;
+  practiced = true;
+  if (now - testAt > TEST_MS && rounds.length > 0) {
+    restore?.();
+    finish();
+    return;
+  }
+  startRound(now);
 }
 
 if (ChillFlightLogic.PERF_TEST && renderer && dirLight) {
   hooks.perfTest = {
-    /** Before a frame: true when the game should do nothing this time. */
-    skipFrame() {
-      if (pageOnly) countFrame(performance.now(), 0);
-      return pageOnly;
-    },
     /** Wraps the frame's drawing so it happens twice. */
     drawTwice: (draw) => () => {
       const shadows = renderer.shadowMap.needsUpdate;

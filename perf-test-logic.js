@@ -1,52 +1,63 @@
 // --- PHONE SPEED TEST: ORDER AND RESULTS ---
-// Pure logic for perf-test.js. A phone gets hotter, and so slower, while a
-// test runs, so every switched-off setting is measured between two runs with
-// everything on, and compared with the average of those two. Each is measured
-// twice, the second time in reverse order.
+// Pure logic for perf-test.js. A phone that gets hot runs at less than half
+// its speed within a minute, and in jumps, which hid every difference between
+// runs of a few seconds. So each setting is on for only a burst of frames at a
+// time, in rounds: every round has a burst of each in a new shuffled order,
+// and is compared only with the everything-on burst of the same round.
 
 export const EVERYTHING_ON = 'on';
 
-/** The runs, in order, for a list of settings to switch off. */
-export function testOrder(ids) {
-  const order = [EVERYTHING_ON];
-  for (const id of [...ids, ...[...ids].reverse()]) {
-    order.push(id, EVERYTHING_ON);
+/** The bursts of one round, shuffled; `random` returns 0 to 1. */
+export function shuffledRound(ids, random) {
+  const round = [EVERYTHING_ON, ...ids];
+  for (let i = round.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [round[i], round[j]] = [round[j], round[i]];
   }
-  return order;
+  return round;
 }
 
-const mean = (list) => list.reduce((sum, x) => sum + x, 0) / list.length;
+/** Seeded random numbers, so every phone gets the same order. */
+export function seededRandom(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function median(list) {
+  const sorted = [...list].sort((a, b) => a - b);
+  const half = sorted.length >> 1;
+  return sorted.length % 2
+    ? sorted[half]
+    : (sorted[half - 1] + sorted[half]) / 2;
+}
 
 /**
- * Takes the finished runs ({id, ms, cpu}: average ms per frame and of CPU
- * work) in testOrder. Returns, for each setting, its frame time and how many
- * ms a frame switching it off saved, plus how much the everything-on runs
- * wandered: a saving smaller than that is noise.
+ * Takes the finished rounds (each a Map of setting to ms per frame). Returns
+ * the everything-on frame time, at the start and end too, and for each
+ * setting the ms a frame it saved, give or take `error` (about 95% sure).
+ * Medians, so a round in which the phone changed speed doesn't count for much.
  */
-export function summarizeRuns(runs) {
-  const base = runs.filter((run) => run.id === EVERYTHING_ON);
-  const settings = new Map();
-  runs.forEach((run, i) => {
-    if (run.id === EVERYTHING_ON) return;
-    const saved = (runs[i - 1].ms + runs[i + 1].ms) / 2 - run.ms;
-    if (!settings.has(run.id)) settings.set(run.id, []);
-    settings.get(run.id).push({...run, saved});
-  });
-  let noise = 0;
-  for (let i = 1; i < base.length; i++) {
-    noise = Math.max(noise, Math.abs(base[i].ms - base[i - 1].ms) / 2);
-  }
+export function summarizeRounds(rounds, ids) {
+  const base = rounds.map((round) => round.get(EVERYTHING_ON));
+  const edge = Math.min(3, base.length);
   return {
-    ms: mean(base.map((run) => run.ms)),
-    cpu: mean(base.map((run) => run.cpu)),
-    first: base[0].ms,
-    last: base[base.length - 1].ms,
-    noise,
-    settings: [...settings].map(([id, list]) => ({
-      id,
-      ms: mean(list.map((run) => run.ms)),
-      cpu: mean(list.map((run) => run.cpu)),
-      saved: mean(list.map((run) => run.saved)),
-    })),
+    ms: median(base),
+    first: median(base.slice(0, edge)),
+    last: median(base.slice(-edge)),
+    settings: ids.map((id) => {
+      const saved = rounds.map((round, i) => base[i] - round.get(id));
+      const middle = median(saved);
+      const spread = 1.48 * median(saved.map((x) => Math.abs(x - middle)));
+      return {
+        id,
+        saved: middle,
+        error: (2 * 1.25 * spread) / Math.sqrt(saved.length),
+      };
+    }),
   };
 }
