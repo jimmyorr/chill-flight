@@ -180,6 +180,13 @@ const SETTINGS = {
       return () => (terrainTest.value = 0);
     },
   },
+  light: {
+    label: 'Land light simpler',
+    prepare: () => () => {
+      terrainTest.value = 3;
+      return () => (terrainTest.value = 0);
+    },
+  },
   sky: {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),

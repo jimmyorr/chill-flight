@@ -348,7 +348,38 @@ const _terrainNoiseTex = (() => {
   tex.needsUpdate = true;
   return tex;
 })();
-// ?perf=test: 1 works the noise out as before, 2 leaves the detail out
+// The sun on matte ground: three.js's rough diffuse light and highlight with
+// the parts that hardly show at this roughness as constants (light bounced
+// inside the surface, the Fresnel curve, exact self-shadowing)
+const GROUND_LIGHT_GLSL = `
+#include <lights_physical_pars_fragment>
+void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  #ifdef TERRAIN_TEST
+  if (uTerrainTest != 3.0) {
+    RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    return;
+  }
+  #endif
+  float NL = saturate(dot(geometryNormal, directLight.direction));
+  if (NL <= 0.0) return;
+  float NV = saturate(dot(geometryNormal, geometryViewDir));
+  vec3 light = NL * directLight.color;
+  float s = dot(directLight.direction, geometryViewDir) - NL * NV;
+  if (s > 0.0) s /= max(NL, NV);
+  vec3 rho = saturate(material.diffuseColor);
+  const float A = 0.8424; // for a diffuseRoughness of 0.65
+  reflectedLight.directDiffuse += light * 0.96 * rho * (RECIPROCAL_PI * A * (1.0 + 0.65 * s) + 0.034 * rho);
+  float NH = dot(geometryNormal, normalize(directLight.direction + geometryViewDir));
+  const float A2 = 0.4096; // roughness 0.8, to the fourth power
+  float d = NH * NH * (A2 - 1.0) + 1.0;
+  reflectedLight.directSpecular += light * (0.04 * A2 * RECIPROCAL_PI * 0.5)
+    / (d * d * max(mix(2.0 * NL * NV, NL + NV, 0.64), 1e-4));
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Ground
+`;
+// ?perf=test: 1 works the noise out as before, 2 leaves the detail out,
+// 3 lights the ground with GROUND_LIGHT_GLSL
 export const terrainTest = {value: 0};
 
 // Materials for terrain
@@ -467,12 +498,21 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform float uGroundShade;
     uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
+    ${ChillFlightLogic.PERF_TEST ? '#define TERRAIN_TEST' : ''}
+    uniform float uTerrainTest;
   ` +
     SKY_COLOR_GLSL +
     FOG_SKY_FRAGMENT_GLSL +
     CLOUD_SHADOW_GLSL +
     GROUND_FOG_GLSL +
     shader.fragmentShader;
+
+  if (terrainMaterial.diffuseRoughness > 0) {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_physical_pars_fragment>',
+      GROUND_LIGHT_GLSL
+    );
+  }
 
   // The sea floor under shallow see-through water shows the sun's shadows
   // through the water, which takes the same shadows on its surface: a plane
@@ -542,8 +582,6 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     'void main() {',
     `uniform highp sampler2D uTerrainNoiseTex;
-    ${ChillFlightLogic.PERF_TEST ? '#define TERRAIN_TEST' : ''}
-    uniform float uTerrainTest;
     float terrainHash(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
       p3 += dot(p3, p3.yzx + 33.33);
