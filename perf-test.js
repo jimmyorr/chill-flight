@@ -89,17 +89,16 @@ function flattenProps() {
   return swapMaterials(swaps);
 }
 
-// Everything but the land without the code for lamps, which are off by day
-function propsByDay() {
+// Props with three.js's own shading for lamps, as before withSimpleLamps
+function fullLamps() {
   const clones = new Map();
   const swaps = [];
   scene.traverse((o) => {
     const m = o.material;
-    if (!o.isMesh || !m?.isMeshStandardMaterial || m === terrainMaterial)
-      return;
+    if (!o.isInstancedMesh || !m?.isMeshStandardMaterial) return;
     if (!clones.has(m)) {
       const clone = m.clone();
-      clone.defines = {...m.defines, BY_DAY: ''};
+      clone.defines = {...m.defines, FULL_LAMPS: ''};
       clone.onBeforeCompile = m.onBeforeCompile;
       clone.customProgramCacheKey = m.customProgramCacheKey;
       clones.set(m, clone);
@@ -273,7 +272,7 @@ const SETTINGS = {
     },
   },
   flatProps: {label: 'Props in flat colour', prepare: flattenProps},
-  propsDay: {label: 'Props without lamps', prepare: propsByDay},
+  propLamps: {label: 'Props with full lamps', prepare: fullLamps},
   corners: {label: 'Props the old way', prepare: unshareCorners},
   shadows: {
     label: 'Shadows not redrawn',
