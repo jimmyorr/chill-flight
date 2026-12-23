@@ -72,3 +72,16 @@ check('a phone on the edge does not keep resizing', () => {
   const {resizes} = fly((m) => Math.max(16.7, 21 * m * m), 600);
   assert.ok(resizes <= 14, `${resizes} resizes in 10 minutes`);
 });
+
+check('short slow spells do not blur a phone limited by draw calls', () => {
+  // A Pixel: 1.5 s in every 8 slow while land loads in, pixels cost nothing
+  const spells = (m, t) => (t % 8 < 1.5 ? 24 : 15 + 0.5 * m * m);
+  const {scaler, sharp} = fly(spells, 300);
+  assert.equal(scaler.multiplier, 1);
+  assert.ok(sharp > 0.95, `sharp for ${sharp}`);
+});
+
+check('sharpness comes back between slow spells', () => {
+  const slowStart = (m, t) => (t < 30 ? 6 + 24 * m * m : t % 8 < 1.5 ? 24 : 15);
+  assert.equal(fly(slowStart, 200).scaler.multiplier, 1);
+});
