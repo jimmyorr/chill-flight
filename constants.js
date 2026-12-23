@@ -297,6 +297,23 @@ float towerAlphaAt(float dist, float h, float overcast) {
 `
   : '';
 
+// GLSL: the sun's hot core in the sky's color, narrow enough that fog adds it
+// per pixel. Needs nothing else.
+export const SUN_CORE_GLSL = `
+// Soft fade below the horizon so there's never a sharp cut across the sun
+float sunGlowFade(vec3 d) {
+  return smoothstep(-0.12, 0.04, d.y);
+}
+
+// Hot core: golden-amber at the horizon, brilliant white higher up
+vec3 sunCoreAt(vec3 d, vec3 sunDir) {
+  float horizonExtinction = smoothstep(-0.01, 0.12, sunDir.y);
+  vec3 coreColor = mix(vec3(1.0, 0.65, 0.25), vec3(1.0, 0.95, 0.8), horizonExtinction);
+  float coreStrength = mix(0.8, 2.5, horizonExtinction) * smoothstep(-0.01, 0.05, sunDir.y);
+  return coreColor * pow(max(0.0, dot(d, sunDir)), 512.0) * coreStrength * sunGlowFade(d);
+}
+`;
+
 // Shared by every material's injected directional-fog shader code; the game
 // loop updates the values each frame.
 // GLSL: the sky's color looking in direction d (normalized): the palette's
@@ -305,6 +322,7 @@ float towerAlphaAt(float dist, float h, float overcast) {
 // reflections all use this, so distant terrain fades into exactly the sky
 // behind it and the water mirrors the same sky.
 export const SKY_COLOR_GLSL = `
+${SUN_CORE_GLSL}
 // The sky's color along d is built from three parts, so that fog can compute
 // the smooth ones per vertex and only the sun's narrow hot core per pixel
 // (see FOG_SKY_VERTEX_GLSL): skyColorAt(d) = combineSky(skyBaseAt(d), skyGlowAt(d),
@@ -429,11 +447,6 @@ ${
   return col;
 }
 
-// Soft fade below the horizon so there's never a sharp cut across the sun
-float sunGlowFade(vec3 d) {
-  return smoothstep(-0.12, 0.04, d.y);
-}
-
 // The wide glow around the sun: scattering that warms the horizon during
 // twilight, and a warm halo around the disc.
 vec3 skyGlowAt(vec3 d, vec3 bottomCol, vec3 sunDir) {
@@ -456,14 +469,6 @@ vec3 skyGlowAt(vec3 d, vec3 bottomCol, vec3 sunDir) {
   return (ambientSunGlow + warmHalo) * sunGlowFade(d) * (1.0 - 0.6 * uStormSky);
 }
 
-// Hot core: golden-amber at the horizon, brilliant white higher up
-vec3 sunCoreAt(vec3 d, vec3 sunDir) {
-  float horizonExtinction = smoothstep(-0.01, 0.12, sunDir.y);
-  vec3 coreColor = mix(vec3(1.0, 0.65, 0.25), vec3(1.0, 0.95, 0.8), horizonExtinction);
-  float coreStrength = mix(0.8, 2.5, horizonExtinction) * smoothstep(-0.01, 0.05, sunDir.y);
-  return coreColor * pow(max(0.0, dot(d, sunDir)), 512.0) * coreStrength * sunGlowFade(d);
-}
-
 vec3 combineSky(vec3 base, vec3 glow, vec3 core) {
   // Soft highlight shoulder keeps wide atmospheric glow luminous without
   // clipping channels >= 253 outside the solar disc core (even above the cloud deck)
@@ -479,31 +484,47 @@ vec3 skyColorAt(vec3 d, vec3 topCol, vec3 bottomCol, vec3 sunDir, float coreAmou
 }
 `;
 
+// The sky's color without the sun's core, as a table (sky-table.js draws it
+// when the light changes). It depends only on how far a direction is from the
+// sun around the compass and on its height, so haze can look it up: working it
+// out from skyColorAt at every corner of every tree took an iPhone 2 ms a
+// frame. skyFromTable(d, sunDir) is skyColorAt(d, ..., 0.0). Half the sine of
+// the angle from the sun goes across, evenly near it; the square root of the
+// height goes up, finest at the horizon.
+export const SKY_TABLE_SIZE = [64, 65];
+export const SKY_TABLE_GLSL = `
+uniform sampler2D uSkyTable;
+vec3 skyFromTable(vec3 d, vec3 sunDir) {
+  vec2 sunH = dot(sunDir.xz, sunDir.xz) > 1e-6 ? normalize(sunDir.xz) : vec2(1.0, 0.0);
+  float across = dot(d.xz, sunH) / max(length(d.xz), 1e-4);
+  vec2 at = vec2(sqrt(max(0.5 - 0.5 * across, 0.0)),
+                 0.5 + 0.5 * sign(d.y) * sqrt(abs(d.y)));
+  const vec2 size = vec2(${SKY_TABLE_SIZE.map((n) => n.toFixed(1)).join(', ')});
+  return texture2D(uSkyTable, (at * (size - 1.0) + 0.5) / size).rgb;
+}
+`;
+
 // GLSL for fog toward the sky color, split between the stages: the smooth
 // parts of the sky color vary slowly across a surface, so large surfaces
-// (terrain, water, the distant ring) compute them per vertex, and only the
-// sun's narrow core per pixel. Needs SKY_COLOR_GLSL and uniforms uTopColor,
-// uBottomColor, uSunDirection in both stages.
+// (terrain, water, the distant ring) look them up per vertex, and only add the
+// sun's narrow core per pixel. Needs uniform uSunDirection in both stages,
+// SKY_TABLE_GLSL in the vertex shader and SUN_CORE_GLSL in the fragment shader.
 // Vertex: call fogSkyVertex(worldPosition) once the world position is known.
 export const FOG_SKY_VERTEX_GLSL = `
-varying vec3 vFogSkyBase;
-varying vec3 vFogSkyGlow;
+varying vec3 vFogSky;
 vec3 fogSkyDir(vec3 worldPos) {
   return normalize(normalize(worldPos - cameraPosition) + vec3(0.0, 33.0 / 10000.0, 0.0));
 }
 void fogSkyVertex(vec3 worldPos) {
-  vec3 d = fogSkyDir(worldPos);
-  vFogSkyBase = skyBaseAt(d, uTopColor, uBottomColor, uSunDirection);
-  vFogSkyGlow = skyGlowAt(d, uBottomColor, uSunDirection);
+  vFogSky = skyFromTable(fogSkyDir(worldPos), uSunDirection);
 }
 `;
 // Fragment: fogSkyColorAt(worldPosition) is the sky color the fog fades to.
 export const FOG_SKY_FRAGMENT_GLSL = `
-varying vec3 vFogSkyBase;
-varying vec3 vFogSkyGlow;
+varying vec3 vFogSky;
 vec3 fogSkyColorAt(vec3 worldPos) {
   vec3 d = normalize(normalize(worldPos - cameraPosition) + vec3(0.0, 33.0 / 10000.0, 0.0));
-  return combineSky(vFogSkyBase, vFogSkyGlow, sunCoreAt(d, uSunDirection));
+  return vFogSky + sunCoreAt(d, uSunDirection) * (vec3(1.0) - vFogSky);
 }
 `;
 
@@ -1096,6 +1117,7 @@ vec3 auroraAlong(vec3 camPos, vec3 dir, float tSec, float intensity, float jitte
 // terrain ring, and props through createMaterial) reads these; cloud-shadow.js
 // and game-loop.js set them each frame.
 export const atmosphereUniforms = {
+  uSkyTable: {value: null}, // SKY_TABLE_GLSL
   // The cumulus cover over a square of the cloud deck around the camera
   // (cloud-shadow.js), 0 clear to 1 solid cloud
   uCloudShadowTex: {value: null},
@@ -1283,8 +1305,6 @@ const PROP_HAZE_VARYINGS = `
 `;
 const PROP_HAZE_VERTEX_PARS = `
   uniform vec3 uSunDirection;
-  uniform vec3 uTopColor;
-  uniform vec3 uBottomColor;
   uniform float uNearEdgeFade;
   #ifdef FOG_EXP2
     uniform float fogDensity;
@@ -1293,7 +1313,8 @@ const PROP_HAZE_VERTEX_PARS = `
     uniform float fogFar;
   #endif
   ${PROP_HAZE_VARYINGS}
-  ${SKY_COLOR_GLSL}
+  ${SUN_CORE_GLSL}
+  ${SKY_TABLE_GLSL}
   ${CLOUD_SHADOW_GLSL}
   ${GROUND_FOG_GLSL}
 `;
@@ -1302,7 +1323,8 @@ const PROP_HAZE_VERTEX_MAIN = `
   #ifdef USE_FOG
   {
     vec3 skyDir = normalize(normalize(vWorldPosition - cameraPosition) + vec3(0.0, 33.0 / 10000.0, 0.0));
-    vec3 sky = skyColorAt(skyDir, uTopColor, uBottomColor, uSunDirection, 1.0);
+    vec3 sky = skyFromTable(skyDir, uSunDirection);
+    sky += sunCoreAt(skyDir, uSunDirection) * (1.0 - sky);
     #ifdef FOG_EXP2
       float haze = 1.0 - exp(-fogDensity * fogDensity * mvPosition.z * mvPosition.z);
     #else
@@ -1391,7 +1413,6 @@ export function createMaterial(params) {
     shader.uniforms.uSunDirection = terrainUniforms.uSunDirection;
     shader.uniforms.uTopColor = terrainUniforms.uTopColor;
     shader.uniforms.uBottomColor = terrainUniforms.uBottomColor;
-    shader.uniforms.uStormSky = terrainUniforms.uStormSky;
     shader.uniforms.uTripGround = terrainUniforms.uTripGround;
 
     shader.vertexShader =
@@ -1439,7 +1460,8 @@ export function createMaterial(params) {
       varying vec3 vWorldPosition;
       ${shader.instancing ? PROP_HAZE_VARYINGS : ''}
     ` +
-      SKY_COLOR_GLSL +
+      SUN_CORE_GLSL +
+      SKY_TABLE_GLSL +
       CLOUD_SHADOW_GLSL +
       GROUND_FOG_GLSL +
       shader.fragmentShader;
@@ -1513,7 +1535,8 @@ export function createMaterial(params) {
       `#ifdef USE_FOG
          vec3 viewDirFog = normalize(vWorldPosition - cameraPosition);
          vec3 skyDir = normalize(viewDirFog + vec3(0.0, 33.0 / 10000.0, 0.0));
-         vec3 fogSkyColor = skyColorAt(skyDir, uTopColor, uBottomColor, uSunDirection, 1.0);
+         vec3 fogSkyColor = skyFromTable(skyDir, uSunDirection);
+         fogSkyColor += sunCoreAt(skyDir, uSunDirection) * (1.0 - fogSkyColor);
          
          #ifdef FOG_EXP2
              float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
@@ -1813,7 +1836,7 @@ export function addRoadSnow(material) {
           // smoothly at grazing angles down the runway and highway
           float ndotv = clamp(dot(wetView, wetN), 0.0, 1.0);
           float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 5.0);
-          vec3 reflSky = skyColorAt(wetRefl, uTopColor, uBottomColor, uSunDirection, 0.0);
+          vec3 reflSky = skyFromTable(wetRefl, uSunDirection);
           // Subtle horizon lift at grazing angles so overcast and night puddles
           // mirror the visible sky deck rather than turning darker than asphalt
           reflSky = mix(reflSky, uBottomColor, 0.28 * (1.0 - ndotv));

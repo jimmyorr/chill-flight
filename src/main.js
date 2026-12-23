@@ -36,6 +36,7 @@ import '../terrain-worker-manager.js';
 import '../scene.js';
 import '../sky-uniforms.js';
 import '../sky.js';
+import '../sky-table.js';
 import '../outline-pass.js';
 import '../lens-flare.js';
 import '../biplane.js';

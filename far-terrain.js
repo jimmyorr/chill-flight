@@ -22,6 +22,7 @@ import {
   FOG_SKY_FRAGMENT_GLSL,
   FOG_SKY_VERTEX_GLSL,
   SKY_COLOR_GLSL,
+  SKY_TABLE_GLSL,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   terrainUniforms,
@@ -78,7 +79,7 @@ farMaterial.onBeforeCompile = (shader) => {
     varying vec3 vFarWorldPos;
   ` +
     TRIP_GROUND_VERTEX_GLSL +
-    SKY_COLOR_GLSL +
+    SKY_TABLE_GLSL +
     FOG_SKY_VERTEX_GLSL +
     shader.vertexShader;
   // Inside the draw distance the near chunks cover the ring: sink it well

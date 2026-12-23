@@ -27,6 +27,7 @@ import {
   terrainUniforms,
 } from './constants.js';
 import {isReversedDepth, renderer} from './sky.js';
+import {drawSkyTable} from './sky-table.js';
 import {state} from './state.js';
 
 const enabled = ART_POST;
@@ -386,6 +387,7 @@ function renderSmoothed(scene, camera, samples) {
 // Renders one frame of the game, with outlines when the art style has them
 // and (anime, ?blur=1) peripheral motion blur when driving at speed.
 export function renderFrame(scene, camera) {
+  drawSkyTable();
   hooks.beforeRender?.(camera);
   if (!renderer) return;
   if (!enabled || renderer.xr.isPresenting) {

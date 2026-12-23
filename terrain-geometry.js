@@ -86,6 +86,8 @@ import {
   FOG_SKY_VERTEX_GLSL,
   SETTLED_SNOW_GLSL,
   SKY_COLOR_GLSL,
+  SKY_TABLE_GLSL,
+  SUN_CORE_GLSL,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   addHeadlightPool,
@@ -432,7 +434,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
     varying vec3 vWorldPosition;
   ` +
     TRIP_GROUND_VERTEX_GLSL +
-    SKY_COLOR_GLSL +
+    SKY_TABLE_GLSL +
     FOG_SKY_VERTEX_GLSL +
     shader.vertexShader;
 
@@ -489,7 +491,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
   ` +
-    SKY_COLOR_GLSL +
+    SUN_CORE_GLSL +
     FOG_SKY_FRAGMENT_GLSL +
     CLOUD_SHADOW_GLSL +
     GROUND_FOG_GLSL +
@@ -1071,7 +1073,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         ${WATER_SWELL_GLSL}
     ` +
     TRIP_GROUND_VERTEX_GLSL +
-    SKY_COLOR_GLSL +
+    SKY_TABLE_GLSL +
     FOG_SKY_VERTEX_GLSL +
     shader.vertexShader;
 
