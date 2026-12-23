@@ -1,0 +1,10 @@
+# The phone lab (see README.md here). Deployed on its own, separately from the
+# game: `npx -y wrangler deploy` in this folder.
+name = "chill-flight-lab"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chill-flight-lab"
+database_id = "fc6d86e2-8bdd-4b89-94eb-531a1bfe3e56"

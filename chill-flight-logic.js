@@ -256,6 +256,15 @@ export const ChillFlightLogic = {};
   const PERF_HUD = getSwitchParam('perf') === true;
   // ?perf=test: a one-minute test of what limits this device (perf-test.js)
   const PERF_TEST = getParam('perf', null) === 'test';
+  // ?perf=fly: the frame rate of an ordinary flight (perf-fly.js)
+  const PERF_FLY = getParam('perf', null) === 'fly';
+  // ?perfSeconds=: how long either measures, and ?perfOnly=shadows,props: only
+  // these settings of ?perf=test, for more rounds of each
+  const PERF_SECONDS = Math.min(
+    240,
+    Math.max(5, parseFloat(getParam('perfSeconds', '')) || 80)
+  );
+  const PERF_ONLY = getParam('perfOnly', null);
   // Flying together (multiplayer.js): ?room= a room code to join (an invite
   // link), ?relay= a relay to use instead of the game's own (local testing)
   const ROOM_PARAM = getParam('room', null);
@@ -8362,6 +8371,9 @@ export const ChillFlightLogic = {};
   exports.VR_ONLY_PARAM = VR_ONLY_PARAM;
   exports.PERF_HUD = PERF_HUD;
   exports.PERF_TEST = PERF_TEST;
+  exports.PERF_FLY = PERF_FLY;
+  exports.PERF_SECONDS = PERF_SECONDS;
+  exports.PERF_ONLY = PERF_ONLY;
   exports.ROOM_PARAM = ROOM_PARAM;
   exports.RELAY_PARAM = RELAY_PARAM;
   exports.START_FIGHT = START_FIGHT;

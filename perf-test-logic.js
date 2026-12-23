@@ -61,3 +61,33 @@ export function summarizeRounds(rounds, ids) {
     }),
   };
 }
+
+/** An ordinary flight's frame times (ms between frames), summed up. */
+export function summarizeFlight(gaps) {
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const at = (share) =>
+    Math.round((sorted[Math.floor((sorted.length - 1) * share)] ?? 0) * 10) /
+    10;
+  const every10s = [];
+  let total = 0;
+  let ms = 0;
+  let frames = 0;
+  for (const gap of gaps) {
+    total += gap;
+    ms += gap;
+    frames++;
+    if (ms < 10000) continue;
+    every10s.push(Math.round((frames * 1000) / ms));
+    ms = frames = 0;
+  }
+  return {
+    frames: gaps.length,
+    fps: total ? Math.round((gaps.length * 10000) / total) / 10 : 0,
+    every10s,
+    median: at(0.5),
+    p95: at(0.95),
+    p99: at(0.99),
+    longest: Math.round(at(1)),
+    slow: gaps.filter((gap) => gap > 25).length, // missed a 60 fps screen's beat
+  };
+}

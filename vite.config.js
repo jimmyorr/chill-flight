@@ -169,6 +169,19 @@ export default defineConfig({
               children: `window.__APP_VERSION__ = ${JSON.stringify(version)};\nwindow.__COMMIT_HASH__ = ${JSON.stringify(commitHash)};\nwindow.__COMMIT_TIME__ = ${JSON.stringify(commitTime)};\nwindow.__IS_DIRTY__ = ${JSON.stringify(isDirty)};\nwindow.__IS_DEV__ = ${JSON.stringify(!isBuild)};`,
               injectTo: 'head-prepend',
             },
+            // Test builds report to the phone lab (lab/README.md)
+            ...(process.env.VITE_LAB === 'true'
+              ? [
+                  {
+                    tag: 'script',
+                    children: fs.readFileSync(
+                      new URL('./lab/in-game.js', import.meta.url),
+                      'utf-8'
+                    ),
+                    injectTo: 'head-prepend',
+                  },
+                ]
+              : []),
           ];
         },
       },

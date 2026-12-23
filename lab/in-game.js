@@ -1,0 +1,43 @@
+// Put into the page of test builds only (vite.config.js, VITE_LAB), ahead of
+// the game. In a run (?lab=<token>) it sends what ?perf=test or ?perf=fly
+// finds, or why there's nothing, and goes back to the lab's page.
+(() => {
+  const LAB = 'https://chill-flight-lab.jimmyorr.workers.dev';
+  const LIMIT_MS = 6 * 60 * 1000;
+  const token = new URLSearchParams(location.search).get('lab');
+  if (!token) return;
+  const errors = [];
+  let sent = false;
+  const post = (path, data) =>
+    fetch(LAB + path, {method: 'POST', body: JSON.stringify({token, ...data})});
+  const back = () => location.replace(LAB + '/');
+
+  async function send(result, picture = null) {
+    if (sent) return;
+    sent = true;
+    for (let i = 0; i < 5; i++) {
+      try {
+        const reply = await post('/finish', {
+          result: {...result, errors, phone: navigator.userAgent},
+          picture,
+        });
+        if (reply.ok) break;
+      } catch {
+        // No connection for a moment
+      }
+      await new Promise((done) => setTimeout(done, 3000 * (i + 1)));
+    }
+    back();
+  }
+
+  const note = (message) => errors.length < 10 && errors.push(String(message));
+  addEventListener('error', (e) => note(e.message || 'a file failed to load'));
+  addEventListener('unhandledrejection', (e) => note(e.reason));
+  setTimeout(() => send({failed: 'took too long'}), LIMIT_MS);
+  // A page that crashes is loaded again by the browser: the lab counts
+  post('/start')
+    .then((reply) => reply.json())
+    .then(({go}) => go || back())
+    .catch(() => {});
+  window.phoneLab = {send};
+})();

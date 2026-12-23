@@ -22,7 +22,7 @@ import {
 } from './perf-test-logic.js';
 
 const WARM_UP_MS = 6000; // after the last map chunk has loaded
-const TEST_MS = 80000;
+const TEST_MS = ChillFlightLogic.PERF_SECONDS * 1000;
 const SETTLE_FRAMES = 4; // after each switch, while old frames finish
 const MEASURE_FRAMES = 10;
 const AWAY_MS = 1500; // a longer gap (another app) restarts the round
@@ -120,7 +120,8 @@ const SETTINGS = {
   scene: {label: 'Empty picture', prepare: () => hideObjects(() => true)},
 };
 
-const ids = Object.keys(SETTINGS);
+const only = ChillFlightLogic.PERF_ONLY?.split(',');
+const ids = Object.keys(SETTINGS).filter((id) => !only || only.includes(id));
 const random = seededRandom(1);
 const rounds = [];
 const switches = {};
@@ -151,7 +152,7 @@ function cpuProbe() {
   return best;
 }
 
-function showPanel(text) {
+export function showPanel(text) {
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'perf-test';
@@ -182,9 +183,34 @@ function browserName() {
   return /Safari/.test(ua) ? 'Safari' : 'web view';
 }
 
+/** On a phone in the lab (lab/README.md), hands the numbers in. */
+export function sendResult(result) {
+  if (!window.phoneLab) return;
+  // Called just after the frame is drawn, while the canvas still holds it
+  const {width, height} = renderer.domElement;
+  const small = document.createElement('canvas');
+  small.width = 300;
+  small.height = Math.round((300 * height) / width);
+  small
+    .getContext('2d')
+    .drawImage(renderer.domElement, 0, 0, small.width, small.height);
+  window.phoneLab.send(
+    {
+      commit: window.__COMMIT_HASH__,
+      size: `${width}x${height}`,
+      preset: state.graphicsPreset,
+      ...result,
+    },
+    small.toDataURL('image/jpeg', 0.7)
+  );
+}
+
 function finish() {
   done = true;
   const result = summarizeRounds(rounds, ids);
+  const cpu = [cpuStart, cpuProbe()];
+  // Whole frames, drawn twice: the panel below halves them
+  sendResult({kind: 'test', rounds: rounds.length, cpu, ...result});
   // Drawn twice, so half of it is what a frame costs
   const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / 2).toFixed(1)}`;
   showPanel(
@@ -192,7 +218,7 @@ function finish() {
       `Speed test 5 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
       `${renderer.domElement.width}x${renderer.domElement.height} · ` +
         `${state.graphicsPreset} · processor ` +
-        `${cpuStart.toFixed(0)} then ${cpuProbe().toFixed(0)} ms`,
+        `${cpuStart.toFixed(0)} then ${cpu[1].toFixed(0)} ms`,
       '',
       `A frame takes ${ms(result.ms)} ms`,
       `(${ms(result.first)} at the start, ${ms(result.last)} at the end)`,

@@ -27,6 +27,7 @@ const ALLOWED = new Set([
   '__APP_VERSION__', // injected by vite.config.js
   '__COMMIT_HASH__',
   '__COMMIT_TIME__',
+  'phoneLab', // lab/in-game.js, in test builds only
   '__IS_DIRTY__',
   '__IS_DEV__',
   '__TAURI__', // desktop (Tauri) runtime

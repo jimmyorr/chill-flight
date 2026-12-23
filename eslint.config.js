@@ -29,8 +29,8 @@ export default [
     },
   },
   {
-    // The relay runs on Cloudflare Workers
-    files: ['relay/**/*.js'],
+    // The relay and the phone lab run on Cloudflare Workers
+    files: ['relay/**/*.js', 'lab/src/**/*.js'],
     languageOptions: {
       globals: {...globals.serviceworker, WebSocketPair: 'readonly'},
     },
