@@ -3,13 +3,16 @@
 // links by hand mixes in the place, the time of day, how warm the phone is
 // and how long the page has been open; this holds the view still and switches
 // one thing off at a time, with everything on in between (perf-test-logic.js).
-// Use the link in the README, which pins the view.
+// Each frame is drawn twice: a phone that nearly reaches its screen's 60 fps
+// would otherwise show the same 60 for any saving, big or small. Use the link in the README, which pins the view.
+import * as THREE from 'three';
 import {scene} from './scene.js';
 import {dirLight, renderer, skyUniforms} from './sky.js';
 import {chunks} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
+import {globalInstancer} from './terrain-chunks.js';
 import {hooks} from './hooks.js';
 import {EVERYTHING_ON, summarizeRuns, testOrder} from './perf-test-logic.js';
 
@@ -39,7 +42,35 @@ function propObjects() {
   return props;
 }
 
+/** The shared trees and buildings, the distant ones only or the close ones. */
+function propTiles(far) {
+  const tiles = new Set();
+  for (const {tiles: byKey} of globalInstancer.types.values()) {
+    for (const [key, mesh] of byKey) {
+      if (key.includes('|far') === far) tiles.add(mesh);
+    }
+  }
+  return tiles;
+}
+
+// Draws the same shapes with no light, shadow, fog or sway worked out
+function flattenProps() {
+  const flat = new THREE.MeshBasicMaterial({color: 0x4a7a3a});
+  const changed = [];
+  const props = propObjects();
+  scene.traverse((o) => {
+    if (!o.isMesh || !(o.isInstancedMesh || props.has(o))) return;
+    changed.push([o, o.material]);
+    o.material = flat;
+  });
+  return () => {
+    for (const [o, material] of changed) o.material = material;
+    flat.dispose();
+  };
+}
+
 let pageOnly = false;
+let passBreak = null;
 
 // Each switches something off and returns how to switch it back on
 const SETTINGS = {
@@ -73,12 +104,23 @@ const SETTINGS = {
       return hideObjects((o) => o.isInstancedMesh || props.has(o));
     },
   },
-  buttons: {
-    label: 'No top bar or buttons',
+  farProps: {
+    label: '- no distant ones',
     off() {
-      document.body.classList.add('zen');
-      return () => document.body.classList.remove('zen');
+      const tiles = propTiles(true);
+      return hideObjects((o) => tiles.has(o));
     },
+  },
+  nearProps: {
+    label: '- no close ones',
+    off() {
+      const tiles = propTiles(false);
+      return hideObjects((o) => tiles.has(o));
+    },
+  },
+  flatProps: {
+    label: '- in one flat colour',
+    off: flattenProps,
   },
   scene: {
     label: 'Empty picture',
@@ -159,16 +201,19 @@ function finish() {
       `${state.graphicsPreset} · processor ` +
       `${cpuStart.toFixed(0)} then ${cpuProbe().toFixed(0)} ms`,
     '',
-    `${'Everything on'.padEnd(22)}${fps(result.ms)} fps  cpu ${result.cpu.toFixed(1)}`,
-    ...result.settings.map(
-      ({id, ms, cpu, saved}) =>
-        `${SETTINGS[id].label.padEnd(22)}${fps(ms)} fps  ` +
-        `${saved < 0 ? '-' : '+'}${Math.abs(saved).toFixed(1)} ms` +
-        (id === 'page' ? '' : `  cpu ${cpu.toFixed(1)}`)
-    ),
+    `${'Everything, twice'.padEnd(22)}${result.ms.toFixed(1)} ms  cpu ${result.cpu.toFixed(1)}`,
+    'Saved per frame, drawn once:',
+    ...result.settings
+      .filter(({id}) => id !== 'page')
+      .map(
+        ({id, saved}) =>
+          SETTINGS[id].label.padEnd(22) +
+          `${saved < 0 ? '-' : ' '}${Math.abs(saved / 2).toFixed(1)} ms`
+      ),
+    `Game stopped: ${fps(result.settings.find(({id}) => id === 'page').ms).trim()} fps`,
     '',
     `Start ${fps(result.first).trim()} fps, end ${fps(result.last).trim()}. ` +
-      `Under ${Math.max(0.1, result.noise).toFixed(1)} ms is noise.`,
+      `Under ${Math.max(0.1, result.noise / 2).toFixed(1)} ms is noise.`,
     'Done. Please send a screenshot.',
   ];
   showPanel(lines.join('\n'));
@@ -244,6 +289,19 @@ if (ChillFlightLogic.PERF_TEST && renderer && dirLight) {
     skipFrame() {
       if (pageOnly) countFrame(performance.now(), 0);
       return pageOnly;
+    },
+    /** Wraps the frame's drawing so it happens twice. */
+    drawTwice: (draw) => () => {
+      const shadows = renderer.shadowMap.needsUpdate;
+      draw();
+      // Something small drawn elsewhere in between, or the phone's graphics
+      // chip skips the first picture, seeing it gets covered
+      passBreak ??= new THREE.WebGLRenderTarget(1, 1);
+      renderer.setRenderTarget(passBreak);
+      renderer.clear();
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.needsUpdate = shadows;
+      draw();
     },
     endFrame: countFrame,
   };
