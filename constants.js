@@ -1303,42 +1303,54 @@ const PROP_HAZE_VARYINGS = `
   varying float vThin; // how much of it is dithered away at the land's edge
   varying float vCloudShade;
 `;
-const PROP_HAZE_VERTEX_PARS = `
-  uniform vec3 uSunDirection;
-  uniform float uNearEdgeFade;
+// Vertex: hazeAt(worldPosition, depth, edge) is all the haze in front of a
+// corner, what it adds (rgb) and how much of the thing shows (a). `edge` is
+// how far the land's edge has faded it to the sky. Needs uSunDirection.
+export const HAZE_VERTEX_GLSL = `
+#ifdef USE_FOG
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
     uniform float fogNear;
     uniform float fogFar;
   #endif
-  ${PROP_HAZE_VARYINGS}
   ${SUN_CORE_GLSL}
   ${SKY_TABLE_GLSL}
-  ${CLOUD_SHADOW_GLSL}
   ${GROUND_FOG_GLSL}
+  vec4 hazeAt(vec3 p, float depth, float edge) {
+    vec3 d = normalize(normalize(p - cameraPosition) + vec3(0.0, 33.0 / 10000.0, 0.0));
+    vec3 sky = skyFromTable(d, uSunDirection);
+    sky += sunCoreAt(d, uSunDirection) * (1.0 - sky);
+    #ifdef FOG_EXP2
+      float haze = 1.0 - exp(-fogDensity * fogDensity * depth * depth);
+    #else
+      float haze = smoothstep(fogNear, fogFar, depth);
+    #endif
+    haze = max(haze, edge);
+    float mist = groundFogAlong(cameraPosition, p);
+    return vec4(mix(groundFogColor(sky, cameraPosition, p) * mist, sky, haze),
+      (1.0 - mist) * (1.0 - haze));
+  }
+#endif
+`;
+const PROP_HAZE_VERTEX_PARS = `
+  uniform vec3 uSunDirection;
+  uniform float uNearEdgeFade;
+  ${PROP_HAZE_VARYINGS}
+  ${CLOUD_SHADOW_GLSL}
+  ${HAZE_VERTEX_GLSL}
 `;
 const PROP_HAZE_VERTEX_MAIN = `
   vCloudShade = cloudShadowAt(vWorldPosition);
   #ifdef USE_FOG
   {
-    vec3 skyDir = normalize(normalize(vWorldPosition - cameraPosition) + vec3(0.0, 33.0 / 10000.0, 0.0));
-    vec3 sky = skyFromTable(skyDir, uSunDirection);
-    sky += sunCoreAt(skyDir, uSunDirection) * (1.0 - sky);
-    #ifdef FOG_EXP2
-      float haze = 1.0 - exp(-fogDensity * fogDensity * mvPosition.z * mvPosition.z);
-    #else
-      float haze = smoothstep(fogNear, fogFar, -mvPosition.z);
-    #endif
     vThin = 0.0;
+    float edge = 0.0;
     if (uRenderRadius > 0.0) {
-      float edge = smoothstep(0.9, 0.99, vDistanceXZ / uRenderRadius);
-      haze = max(haze, edge * uNearEdgeFade);
+      edge = smoothstep(0.9, 0.99, vDistanceXZ / uRenderRadius);
       vThin = edge * (1.0 - uNearEdgeFade);
     }
-    float mist = groundFogAlong(cameraPosition, vWorldPosition);
-    vHaze.rgb = mix(groundFogColor(sky, cameraPosition, vWorldPosition) * mist, sky, haze);
-    vHaze.a = (1.0 - mist) * (1.0 - haze);
+    vHaze = hazeAt(vWorldPosition, -mvPosition.z, edge * uNearEdgeFade);
   }
   #endif
 `;

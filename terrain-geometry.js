@@ -99,6 +99,7 @@ import {
   terrainUniforms,
   CLOUD_SHADOW_GLSL,
   GROUND_FOG_GLSL,
+  HAZE_VERTEX_GLSL,
   addAtmosphereUniforms,
   withCloudShade,
 } from './constants.js';
@@ -434,8 +435,18 @@ terrainMaterial.onBeforeCompile = (shader) => {
     varying vec3 vWorldPosition;
   ` +
     TRIP_GROUND_VERTEX_GLSL +
-    SKY_TABLE_GLSL +
-    FOG_SKY_VERTEX_GLSL +
+    `
+    #ifdef PLAIN_LAND
+      // Haze and cloud shade by corner, 37.5 units apart, not by pixel
+      varying vec4 vHaze;
+      varying float vCloudShade;
+      ${CLOUD_SHADOW_GLSL}
+      ${HAZE_VERTEX_GLSL}
+    #else
+      ${SKY_TABLE_GLSL}
+      ${FOG_SKY_VERTEX_GLSL}
+    #endif
+  ` +
     shader.vertexShader;
 
   // Toward the draw distance, ease the ground onto the distant terrain
@@ -461,7 +472,13 @@ terrainMaterial.onBeforeCompile = (shader) => {
      if (tripLift != 0.0) {
        gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, tripLift, 0.0, 0.0));
      }
-     #ifdef USE_FOG
+     #ifdef PLAIN_LAND
+       vCloudShade = cloudShadowAt(vWorldPosition);
+       #ifdef USE_FOG
+         vHaze = hazeAt(vWorldPosition, -mvPosition.z,
+           smoothstep(0.9, 0.99, vDistanceXZ / uRenderRadius) * uNearEdgeFade);
+       #endif
+     #elif defined(USE_FOG)
        fogSkyVertex(vWorldPosition + vec3(0.0, tripLift, 0.0));
      #endif`
   );
@@ -490,12 +507,17 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform float uGroundShade;
     uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
-  ` +
-    SUN_CORE_GLSL +
-    FOG_SKY_FRAGMENT_GLSL +
-    CLOUD_SHADOW_GLSL +
-    GROUND_FOG_GLSL +
-    shader.fragmentShader;
+    #ifdef PLAIN_LAND
+      varying vec4 vHaze;
+      varying float vCloudShade;
+      #define cloudShadowAt(p) vCloudShade
+    #else
+      ${SUN_CORE_GLSL}
+      ${FOG_SKY_FRAGMENT_GLSL}
+      ${CLOUD_SHADOW_GLSL}
+      ${GROUND_FOG_GLSL}
+    #endif
+  ` + shader.fragmentShader;
 
   if (terrainMaterial.diffuseRoughness > 0) {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -940,7 +962,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
        }
      }
      #endif
-     #ifdef USE_FOG
+     #if defined(USE_FOG) && defined(PLAIN_LAND)
+       gl_FragColor.rgb = gl_FragColor.rgb * vHaze.a + vHaze.rgb;
+     #elif defined(USE_FOG)
        vec3 fogSkyColor = fogSkyColorAt(vWorldPosition);
        
        #ifdef FOG_EXP2

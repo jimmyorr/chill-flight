@@ -142,7 +142,7 @@ const PROP_CUTS = {
     shader.vertexShader = cut(
       shader.vertexShader,
       'vCloudShade = cloudShadowAt(vWorldPosition);',
-      'vHaze.a = (1.0 - mist) * (1.0 - haze);\n  }\n  #endif',
+      'edge * uNearEdgeFade);\n  }\n  #endif',
       'vCloudShade = 1.0; vThin = 0.0; vHaze = vec4(0.0, 0.0, 0.0, 1.0);'
     );
   },
