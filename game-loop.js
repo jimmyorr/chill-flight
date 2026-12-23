@@ -3227,7 +3227,7 @@ function updateWeatherAndRendering(delta) {
   // (A knocked-over mushroom's trippy colours, only while drawing)
   applyTrip();
   const tRender0 = performance.now();
-  const draw = hooks.perfTest?.drawTwice(drawWorld) ?? drawWorld;
+  const draw = hooks.perfTest?.drawAgain(drawWorld) ?? drawWorld;
   withSceneMatrices(scene, renderer, draw);
   // Photo mode keeps the frame just drawn (photo-mode.js)
   hooks.afterRender?.();

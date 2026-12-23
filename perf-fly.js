@@ -121,7 +121,7 @@ function countFrame(now, cpu) {
 
 if (ChillFlightLogic.PERF_FLY && renderer) {
   hooks.perfTest = {
-    drawTwice: () => null,
+    drawAgain: () => null,
     endFrame: countFrame,
     oldWay: null,
   };

@@ -3,9 +3,9 @@
 // links by hand mixes in the place, the time of day, how warm the phone is
 // and how long the page has been open; this holds the view still and switches
 // one thing off at a time, a few times a second (perf-test-logic.js). Each
-// frame is drawn twice: a phone that nearly reaches its screen's 60 fps would
-// otherwise show the same 60 for any saving, big or small. Use the link in the
-// README, which pins the view.
+// frame is drawn at least twice, and more often on a faster phone: one that
+// reaches its screen's 60 fps would otherwise show the same 60 for any saving,
+// big or small. Use the link in the README, which pins the view.
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
@@ -16,6 +16,7 @@ import {performanceMonitor} from './game-performance.js';
 import {hooks} from './hooks.js';
 import {originalModel} from './weld.js';
 import {
+  EVERYTHING_ON,
   seededRandom,
   shuffledRound,
   summarizeRounds,
@@ -26,6 +27,8 @@ const TEST_MS = ChillFlightLogic.PERF_SECONDS * 1000;
 const SETTLE_FRAMES = 4; // after each switch, while old frames finish
 const MEASURE_FRAMES = 10;
 const AWAY_MS = 1500; // a longer gap (another app) restarts the round
+const BUSY_MS = 30; // draw each frame more often until it takes this long
+const MAX_DRAWS = 8;
 
 // Each of these goes through the scene once, up front, and returns what
 // switches the setting off, which returns what switches it back on: switching
@@ -181,6 +184,7 @@ let restore = null;
 let order = null; // this round's bursts (null while loading and warming up)
 let step = 0;
 let current = null; // this round's results
+let draws = 2; // of each frame
 let practiced = false; // one round first, so every shader is compiled
 let frames = 0;
 let from = 0;
@@ -260,13 +264,12 @@ function finish() {
   done = true;
   const result = summarizeRounds(rounds, ids);
   const cpu = [cpuStart, cpuProbe()];
-  // Whole frames, drawn twice: the panel below halves them
-  sendResult({kind: 'test', rounds: rounds.length, cpu, ...result});
-  // Drawn twice, so half of it is what a frame costs
-  const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / 2).toFixed(1)}`;
+  // Whole frames, drawn `draws` times: the panel below divides by that
+  sendResult({kind: 'test', rounds: rounds.length, draws, cpu, ...result});
+  const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / draws).toFixed(1)}`;
   showPanel(
     [
-      `Speed test 6 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
+      `Speed test 7 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
       `${renderer.domElement.width}x${renderer.domElement.height} · ` +
         `${state.graphicsPreset} · processor ` +
         `${cpuStart.toFixed(0)} then ${cpu[1].toFixed(0)} ms`,
@@ -334,9 +337,14 @@ function countFrame(now) {
     startBurst();
     return;
   }
-  if (practiced) rounds.push(current);
-  else testAt = now;
-  practiced = true;
+  if (practiced) {
+    rounds.push(current);
+  } else {
+    testAt = now;
+    const enough = current.get(EVERYTHING_ON) >= BUSY_MS || draws >= MAX_DRAWS;
+    if (enough) practiced = true;
+    else draws++;
+  }
   if (now - testAt > TEST_MS && rounds.length > 0) {
     restore?.();
     finish();
@@ -347,18 +355,20 @@ function countFrame(now) {
 
 if (ChillFlightLogic.PERF_TEST && renderer && dirLight) {
   hooks.perfTest = {
-    /** Wraps the frame's drawing so it happens twice. */
-    drawTwice: (draw) => () => {
+    /** Wraps the frame's drawing so it happens `draws` times. */
+    drawAgain: (draw) => () => {
       const shadows = renderer.shadowMap.needsUpdate;
       draw();
-      // Something small drawn elsewhere in between, or the phone's graphics
-      // chip skips the first picture, seeing it gets covered
       passBreak ??= new THREE.WebGLRenderTarget(1, 1);
-      renderer.setRenderTarget(passBreak);
-      renderer.clear();
-      renderer.setRenderTarget(null);
-      renderer.shadowMap.needsUpdate = shadows;
-      draw();
+      for (let i = 1; i < draws; i++) {
+        // Something small drawn elsewhere in between, or the phone's graphics
+        // chip skips the first picture, seeing it gets covered
+        renderer.setRenderTarget(passBreak);
+        renderer.clear();
+        renderer.setRenderTarget(null);
+        renderer.shadowMap.needsUpdate = shadows;
+        draw();
+      }
     },
     endFrame: countFrame,
   };
