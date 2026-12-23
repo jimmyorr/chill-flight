@@ -33,6 +33,31 @@ const _hidden = [];
 
 let reflTarget = null;
 
+// Higher than this over the water the mirror image is drawn every other frame:
+// the shader looks it up with the matrix it was drawn with, so it stays in
+// place, and the plane's own reflection, which moves, is far below. A turn of
+// more than REUSE_TURN (radians) redraws it, or its edge would come into view.
+const REUSE_HEIGHT = 150;
+const REUSE_TURN = 0.01;
+const _drawnFrom = new THREE.Quaternion();
+const _facing = new THREE.Quaternion();
+let drawnTier = null;
+let canReuse = false; // the last frame drew the mirror image
+
+function reuseLastMirror(camera, height, tier) {
+  camera.getWorldQuaternion(_facing);
+  const reuse =
+    canReuse &&
+    hooks.perfTest?.oldWay !== 'mirror' &&
+    tier === drawnTier &&
+    height > REUSE_HEIGHT &&
+    _facing.angleTo(_drawnFrom) < REUSE_TURN;
+  canReuse = !reuse;
+  if (!reuse) _drawnFrom.copy(_facing);
+  drawnTier = tier;
+  return reuse;
+}
+
 function ensureTarget(scale) {
   // Sized from the screen at its own pixel density (up to 2x), not the
   // drawing buffer: Mid draws at 0.75x and adaptive resolution can drop that
@@ -165,6 +190,7 @@ export function updateWaterReflection(scene, camera) {
   });
 
   if (!plan) {
+    canReuse = false;
     waterUniforms.uWaterReflAmt.value = 0;
     waterUniforms.uPlaneReflWake.value.set(0, 0, 0, 0);
     return;
@@ -190,7 +216,9 @@ export function updateWaterReflection(scene, camera) {
     playerRefl.calmAmt
   );
 
-  renderReflectionPass(scene, camera, plan.tier, playerRefl.hidePlayer);
+  if (!reuseLastMirror(camera, _camPos.y - WATER_LEVEL, plan.tier)) {
+    renderReflectionPass(scene, camera, plan.tier, playerRefl.hidePlayer);
+  }
   waterUniforms.uWaterReflAmt.value = plan.strength;
 }
 
