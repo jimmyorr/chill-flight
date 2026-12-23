@@ -111,6 +111,41 @@ function swapLand(material) {
   return swapMaterials(swaps);
 }
 
+// Parts of the land's shader to leave out, each as [what, by what] pairs
+const LAND_CHANGES = {
+  detail: [['terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);', '']],
+  mist: [['groundFogAlong(cameraPosition, vWorldPosition)', '0.0']],
+  rock: [['{\n        vec3 faceN = ', 'if (false) {\n        vec3 faceN = ']],
+  // Headlights, the volcano and the lighthouse, which are off by day
+  lamps: [
+    ['#if ( NUM_POINT_LIGHTS > 0 )', '#if 0 && ( NUM_POINT_LIGHTS > 0 )'],
+    ['#if ( NUM_SPOT_LIGHTS > 0 )', '#if 0 && ( NUM_SPOT_LIGHTS > 0 )'],
+  ],
+  // The sky's light without its faint highlight
+  sky: [
+    [
+      '#include <lights_fragment_end>',
+      'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert(material.diffuseColor);',
+    ],
+  ],
+  sun: [
+    [
+      'vec3 light = NL * directLight.color;',
+      `reflectedLight.directDiffuse += NL * directLight.color * RECIPROCAL_PI * material.diffuseColor;
+      return;
+      vec3 light = NL * directLight.color;`,
+    ],
+  ],
+  // Shade from clouds and under trees
+  shade: [
+    [
+      'float cloudShade = cloudShadowAt(vWorldPosition);',
+      'float cloudShade = 1.0;',
+    ],
+    ['if (uGroundShade > 0.0 &&', 'if (false &&'],
+  ],
+};
+
 // The land with parts of its shader changed: [what, by what] pairs
 function changeLand(name, ...changes) {
   const material = terrainMaterial.clone();
@@ -216,31 +251,36 @@ const SETTINGS = {
   land: {label: 'Land in flat colour', prepare: flattenLand},
   landDetail: {
     label: 'Land without texture',
-    prepare: () =>
-      changeLand('landDetail', [
-        'terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);',
-        '',
-      ]),
-  },
-  landWind: {
-    label: 'Land without gusts',
-    prepare: () => changeLand('landWind', ['#define GRASS_SHEEN', '']),
+    prepare: () => changeLand('landDetail', ...LAND_CHANGES.detail),
   },
   landMist: {
     label: 'Land without mist',
-    prepare: () =>
-      changeLand('landMist', [
-        'groundFogAlong(cameraPosition, vWorldPosition)',
-        '0.0',
-      ]),
+    prepare: () => changeLand('landMist', ...LAND_CHANGES.mist),
   },
   landRock: {
     label: 'Land, plain rock light',
+    prepare: () => changeLand('landRock', ...LAND_CHANGES.rock),
+  },
+  landLamps: {
+    label: 'Land without lamps',
+    prepare: () => changeLand('landLamps', ...LAND_CHANGES.lamps),
+  },
+  landSky: {
+    label: 'Land, plain sky light',
+    prepare: () => changeLand('landSky', ...LAND_CHANGES.sky),
+  },
+  landSun: {
+    label: 'Land, plain sunlight',
+    prepare: () => changeLand('landSun', ...LAND_CHANGES.sun),
+  },
+  landShade: {
+    label: 'Land without shade',
+    prepare: () => changeLand('landShade', ...LAND_CHANGES.shade),
+  },
+  landBare: {
+    label: 'Land without all these',
     prepare: () =>
-      changeLand('landRock', [
-        '{\n        vec3 faceN = ',
-        'if (false) {\n        vec3 faceN = ',
-      ]),
+      changeLand('landBare', ...Object.values(LAND_CHANGES).flat()),
   },
   // Compare these three with each other, not with everything on
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
