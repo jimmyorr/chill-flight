@@ -157,9 +157,9 @@ export function applyGraphicsPreset(preset) {
   // and Ultra at the screen's own, up to 2x. High is Mid's world drawn sharp,
   // Ultra adds the longest view and prop distances (laptops and desktops)
   const pixelRatio =
-    preset === 'high' || preset === 'ultra'
-      ? Math.min(window.devicePixelRatio, 2)
-      : Math.min(window.devicePixelRatio, 2) * 0.75;
+    ChillFlightLogic.DPR ??
+    Math.min(window.devicePixelRatio, 2) *
+      (preset === 'high' || preset === 'ultra' ? 1 : 0.75);
 
   // Store the preset's base pixel ratio so DRS can scale relative to it
   state._basePixelRatio = pixelRatio;
