@@ -151,6 +151,27 @@ const PROP_CUTS = {
   },
 };
 
+// Whether an object lies wholly outside the area the shadow map covers
+function isUnshaded(o) {
+  const {camera} = dirLight.shadow;
+  o.updateWorldMatrix(true, false);
+  if (!o.boundingSphere) {
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  }
+  const {center, radius} = o.boundingSphere ?? o.geometry.boundingSphere;
+  const at = center
+    .clone()
+    .applyMatrix4(o.matrixWorld)
+    .applyMatrix4(camera.matrixWorldInverse);
+  return Math.max(Math.abs(at.x), Math.abs(at.y)) > camera.right + radius;
+}
+
+const noShadowCode = (shader) => {
+  for (const part of ['vertexShader', 'fragmentShader']) {
+    shader[part] = `#undef USE_SHADOWMAP\n${shader[part]}`;
+  }
+};
+
 const propsWithout = (...parts) =>
   changeMaterials(parts.join(), (shader) => {
     for (const part of parts) PROP_CUTS[part](shader);
@@ -363,6 +384,28 @@ const SETTINGS = {
   propsShadow: {
     label: 'Props, no shadow on them',
     prepare: () => propsWithout('shadow'),
+  },
+  propsFar: {
+    label: 'Far props, no shadow code',
+    prepare: () =>
+      changeMaterials(
+        'propsFar',
+        noShadowCode,
+        (o) => isProp(o) && isUnshaded(o)
+      ),
+  },
+  propsNoShadow: {
+    label: 'Props, no shadow code',
+    prepare: () => changeMaterials('propsNoShadow', noShadowCode),
+  },
+  landFar: {
+    label: 'Far land, no shadow code',
+    prepare: () =>
+      changeMaterials(
+        'landFar',
+        noShadowCode,
+        (o) => isLand(o.material) && isUnshaded(o)
+      ),
   },
   propsHaze: {
     label: 'Props without haze',
