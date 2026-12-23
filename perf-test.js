@@ -13,7 +13,6 @@ import {chunks} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
-import {globalInstancer} from './terrain-chunks.js';
 import {hooks} from './hooks.js';
 import {
   seededRandom,
@@ -74,31 +73,6 @@ function flattenProps() {
   return swapMaterials(swaps);
 }
 
-// The same look, from shaders that could discard pixels but never do
-function discardableProps() {
-  const twins = new Map();
-  const swaps = [];
-  for (const {mat, tiles} of globalInstancer.types.values()) {
-    if (!twins.has(mat)) {
-      const twin = mat.clone();
-      twin.onBeforeCompile = (shader, r) => {
-        mat.onBeforeCompile(shader, r);
-        shader.fragmentShader = shader.fragmentShader.replace(
-          'void main() {',
-          'void main() {\nif (gl_FragCoord.x < -1.0) discard;'
-        );
-      };
-      const key = `discard:${mat.customProgramCacheKey()}`;
-      twin.customProgramCacheKey = () => key;
-      twins.set(mat, twin);
-    }
-    for (const mesh of tiles.values()) {
-      swaps.push([mesh, mesh.material, twins.get(mat)]);
-    }
-  }
-  return swapMaterials(swaps);
-}
-
 let passBreak = null;
 
 const SETTINGS = {
@@ -119,9 +93,6 @@ const SETTINGS = {
     },
   },
   flatProps: {label: 'Props in flat colour', prepare: flattenProps},
-  // Before Dec 22 2026 every prop's shader could discard pixels, for its fade
-  // at the edge of the land (createMaterial): a minus here is what that cost
-  discard: {label: 'Props with old fade', prepare: discardableProps},
   shadows: {
     label: 'Shadows not redrawn',
     prepare: () => () => {
