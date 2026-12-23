@@ -7,7 +7,6 @@
 // reaches its screen's 60 fps would otherwise show the same 60 for any saving,
 // big or small. Use the link in the README, which pins the view.
 import * as THREE from 'three';
-import {atmosphereUniforms} from './constants.js';
 import {scene} from './scene.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
 import {chunks, terrainMaterial} from './terrain-geometry.js';
@@ -167,27 +166,6 @@ const SETTINGS = {
   },
   lookups: {label: 'No shadows on things', prepare: ignoreShadows},
   land: {label: 'Land in flat colour', prepare: flattenLand},
-  oldLight: {
-    label: 'Lighting as before',
-    prepare: () => () => {
-      atmosphereUniforms.uLightTest.value = 1;
-      return () => (atmosphereUniforms.uLightTest.value = 0);
-    },
-  },
-  matte: {
-    label: 'Plain matte light',
-    prepare: () => () => {
-      atmosphereUniforms.uLightTest.value = 2;
-      return () => (atmosphereUniforms.uLightTest.value = 0);
-    },
-  },
-  oneTap: {
-    label: 'One shadow sample',
-    prepare: () => () => {
-      atmosphereUniforms.uLightTest.value = 3;
-      return () => (atmosphereUniforms.uLightTest.value = 0);
-    },
-  },
   sky: {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
