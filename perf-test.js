@@ -7,11 +7,10 @@
 // would otherwise show the same 60 for any saving, big or small. Use the link in the README, which pins the view.
 import * as THREE from 'three';
 import {scene} from './scene.js';
-import {dirLight, renderer, skyUniforms} from './sky.js';
+import {dirLight, renderer} from './sky.js';
 import {chunks} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {performanceMonitor} from './game-performance.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {hooks} from './hooks.js';
 import {EVERYTHING_ON, summarizeRuns, testOrder} from './perf-test-logic.js';
@@ -42,17 +41,6 @@ function propObjects() {
   return props;
 }
 
-/** The shared trees and buildings, the distant ones only or the close ones. */
-function propTiles(far) {
-  const tiles = new Set();
-  for (const {tiles: byKey} of globalInstancer.types.values()) {
-    for (const [key, mesh] of byKey) {
-      if (key.includes('|far') === far) tiles.add(mesh);
-    }
-  }
-  return tiles;
-}
-
 // Draws the same shapes with no light, shadow, fog or sway worked out
 function flattenProps() {
   const flat = new THREE.MeshBasicMaterial({color: 0x4a7a3a});
@@ -69,6 +57,35 @@ function flattenProps() {
   };
 }
 
+// The same look, from shaders that could discard pixels but never do
+function discardableProps() {
+  const twins = new Map();
+  const changed = [];
+  for (const {mat, tiles} of globalInstancer.types.values()) {
+    if (!twins.has(mat)) {
+      const twin = mat.clone();
+      twin.onBeforeCompile = (shader, r) => {
+        mat.onBeforeCompile(shader, r);
+        shader.fragmentShader = shader.fragmentShader.replace(
+          'void main() {',
+          'void main() {\nif (gl_FragCoord.x < -1.0) discard;'
+        );
+      };
+      const key = `discard:${mat.customProgramCacheKey()}`;
+      twin.customProgramCacheKey = () => key;
+      twins.set(mat, twin);
+    }
+    for (const mesh of tiles.values()) {
+      changed.push([mesh, mat]);
+      mesh.material = twins.get(mat);
+    }
+  }
+  return () => {
+    for (const [mesh, mat] of changed) mesh.material = mat;
+    for (const twin of twins.values()) twin.dispose();
+  };
+}
+
 let pageOnly = false;
 let passBreak = null;
 
@@ -82,21 +99,6 @@ const SETTINGS = {
       return () => renderer.setPixelRatio(ratio);
     },
   },
-  clouds: {
-    label: 'No clouds',
-    off() {
-      const shown = skyUniforms.uShowClouds.value;
-      skyUniforms.uShowClouds.value = false;
-      return () => (skyUniforms.uShowClouds.value = shown);
-    },
-  },
-  shadows: {
-    label: 'Shadows not redrawn',
-    off() {
-      performanceMonitor.shouldUpdateShadows = () => false;
-      return () => delete performanceMonitor.shouldUpdateShadows;
-    },
-  },
   props: {
     label: 'No trees or buildings',
     off() {
@@ -104,23 +106,15 @@ const SETTINGS = {
       return hideObjects((o) => o.isInstancedMesh || props.has(o));
     },
   },
-  farProps: {
-    label: '- no distant ones',
-    off() {
-      const tiles = propTiles(true);
-      return hideObjects((o) => tiles.has(o));
-    },
-  },
-  nearProps: {
-    label: '- no close ones',
-    off() {
-      const tiles = propTiles(false);
-      return hideObjects((o) => tiles.has(o));
-    },
-  },
   flatProps: {
-    label: '- in one flat colour',
+    label: 'Props in flat colour',
     off: flattenProps,
+  },
+  // Before Dec 22 2026 every prop's shader could discard pixels, for its fade
+  // at the edge of the land (createMaterial): a minus here is what that cost
+  discard: {
+    label: 'Props with old fade',
+    off: discardableProps,
   },
   scene: {
     label: 'Empty picture',
