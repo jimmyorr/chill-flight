@@ -69,12 +69,19 @@ async function measureView(browser, name) {
   const programs = () =>
     page.evaluate(async () => {
       const {renderer} = await window.gameModule('sky.js');
-      return renderer.info.programs.length;
+      return renderer.info.programs.map((p) => p.cacheKey);
     });
-  const programsAtStart = await programs();
+  const programsAtStart = new Set(await programs());
   await settleAuditView(page);
   const r = await measureRender(page);
   const programsNow = await programs();
+  // What identifies each late one: its defines and its material's own key
+  const lateShaders = programsNow
+    .filter((key) => !programsAtStart.has(key))
+    .map((key) => key.replace(/\s+/g, ' '))
+    .map((key) => `${key.slice(0, 80)} ... ${key.slice(-160)}`);
+  for (const key of lateShaders)
+    console.error(`late shader in ${name}: ${key}`);
   const instances = await page.evaluate(async () => {
     const tc = await window.gameModule('terrain-chunks.js');
     let n = 0;
@@ -105,8 +112,8 @@ async function measureView(browser, name) {
     reflCalls: r.tot.reflection?.calls ?? 0,
     reflTris: r.tot.reflection?.tris ?? 0,
     instances,
-    programs: programsNow,
-    lateCompiles: programsNow - programsAtStart,
+    programs: programsNow.length,
+    lateCompiles: lateShaders.length,
     heapMB: Math.round(usedSize / 1e5) / 10,
     chunks: r.chunks,
     byCat,

@@ -194,7 +194,11 @@ export function measureRender(page) {
     phase = 'cloudShadow';
     updateCloudShadows(camera.position);
     phase = 'reflection';
+    // From high up the mirror image is only drawn every other frame, so this
+    // one may be a frame without
     updateWaterReflection(scene, camera);
+    if (!Object.keys(acc.cats).some((k) => k.startsWith('reflection|')))
+      updateWaterReflection(scene, camera);
     phase = 'renderFrame';
     renderer.shadowMap.needsUpdate = true;
     renderFrame(scene, camera);
