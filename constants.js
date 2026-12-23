@@ -1114,6 +1114,7 @@ export const atmosphereUniforms = {
   // How much of that mist is the east alien land's haze, 0 to 1: grey-teal,
   // deeper (it climbs the basalt spires) and faintly glowing at night
   uGroundFogAlien: {value: 0},
+  uLightTest: {value: 0}, // ?perf=test
 };
 export function addAtmosphereUniforms(shader) {
   Object.assign(shader.uniforms, atmosphereUniforms);
@@ -1163,6 +1164,56 @@ float cloudShadowAt(vec3 p) {
     'lights_pars_begin',
     'light.direction = directionalLight.direction;\n\t\tlight.visible = true;',
     'light.direction = directionalLight.direction;\n\t\tlight.visible = directionalLight.color != vec3( 0.0 );'
+  );
+  // ?perf=test compares the lighting below with three.js's own (1)
+  const testing = ChillFlightLogic.PERF_TEST;
+  if (testing) chunks.common += '\nuniform float uLightTest;\n';
+  const when = testing ? 'if ( uLightTest == 0.0 ) ' : '';
+  // Faces turned away from the sun or moon get no light from it: don't look
+  // up their shadow or shade them. (The anime style lights a little past the
+  // edge.) The picture is the same.
+  if (!ART_PAINTED) {
+    patch(
+      'lights_fragment_begin',
+      'getDirectionalLightInfo( directionalLight, directLight );',
+      `getDirectionalLightInfo( directionalLight, directLight );
+		${when}if ( dot( geometryNormal, directLight.direction ) <= 0.0 ) {
+			directLight.color = vec3( 0.0 );
+			directLight.visible = false;
+		}`
+    );
+  }
+  // The highlights' self-shadowing, by Hammon's approximation: no square
+  // roots, and hardly a difference to see
+  patch(
+    'lights_physical_pars_fragment',
+    'float a2 = pow2( alpha );\n\tfloat gv = dotNL * sqrt(',
+    `${when}return 0.5 / max( mix( 2.0 * dotNL * dotNV, dotNL + dotNV, alpha ), EPSILON );
+	float a2 = pow2( alpha );\n\tfloat gv = dotNL * sqrt(`
+  );
+  // Shadow edges take five samples, turned by a random angle at each pixel:
+  // turn the pattern once, not sample by sample
+  patch(
+    'shadowmap_pars_fragment',
+    'float theta = float( sampleIndex ) * goldenAngle + phi;',
+    `${when}{
+				float angle = float( sampleIndex ) * goldenAngle;
+				return r * vec2(
+					cos( angle ) * shadowTurn.x - sin( angle ) * shadowTurn.y,
+					sin( angle ) * shadowTurn.x + cos( angle ) * shadowTurn.y
+				);
+			}
+			float theta = float( sampleIndex ) * goldenAngle + phi;`
+  );
+  patch(
+    'shadowmap_pars_fragment',
+    'vec2 vogelDiskSample( int sampleIndex',
+    'vec2 shadowTurn;\n\t\tvec2 vogelDiskSample( int sampleIndex'
+  );
+  patch(
+    'shadowmap_pars_fragment',
+    'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;',
+    'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;\n\t\t\t\tshadowTurn = vec2( cos( phi ), sin( phi ) );'
   );
 }
 
