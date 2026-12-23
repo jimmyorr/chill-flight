@@ -1180,43 +1180,15 @@ export function withCloudShade(
         'getDirectionalLightInfo( directionalLight, directLight );',
         'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= cloudShade;'
       )
-      // A material with the define BY_DAY leaves out the lamps, and
-      // SIMPLE_LAMPS is withSimpleLamps's
+      // A material with the define BY_DAY leaves out the lamps
       .replace(
         '#if ( NUM_POINT_LIGHTS > 0 )',
-        '#if !defined( BY_DAY ) && !defined( SIMPLE_LAMPS ) && ( NUM_POINT_LIGHTS > 0 )'
+        '#if !defined( BY_DAY ) && ( NUM_POINT_LIGHTS > 0 )'
       )
       .replace(
         '#if ( NUM_SPOT_LIGHTS > 0 )',
-        '#if !defined( BY_DAY ) && !defined( SIMPLE_LAMPS ) && ( NUM_SPOT_LIGHTS > 0 )'
+        '#if !defined( BY_DAY ) && ( NUM_SPOT_LIGHTS > 0 )'
       )
-  );
-}
-
-// The same, with the lamps (headlight, lighthouse, volcano) as plain light in
-// a short loop, not three.js's full shading written out for each. Lamps are
-// mostly off, but their code alone slows an iPhone's graphics chip. The
-// define FULL_LAMPS brings them back, to compare (perf-test.js)
-export function withSimpleLamps(chunk) {
-  return (
-    '#ifndef FULL_LAMPS\n#define SIMPLE_LAMPS\n#endif\n' +
-    chunk +
-    `
-#if defined( SIMPLE_LAMPS ) && NUM_SPOT_LIGHTS > 0
-  for (int lamp = 0; lamp < NUM_SPOT_LIGHTS; lamp++) {
-    if (spotLights[lamp].color != vec3(0.0)) {
-      vec3 toLamp = spotLights[lamp].position - geometryPosition;
-      float lampDist = length(toLamp);
-      toLamp /= lampDist;
-      float lampCone = smoothstep(spotLights[lamp].coneCos,
-        spotLights[lamp].penumbraCos, dot(toLamp, spotLights[lamp].direction));
-      reflectedLight.directDiffuse += material.diffuseColor * spotLights[lamp].color
-        * (RECIPROCAL_PI * lampCone * saturate(dot(geometryNormal, toLamp))
-        * getDistanceAttenuation(lampDist, spotLights[lamp].distance, spotLights[lamp].decay));
-    }
-  }
-#endif
-`
   );
 }
 
@@ -1414,8 +1386,7 @@ export function createMaterial(params) {
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_begin>',
-      // Trees, buildings and other crowds, which fill much of the picture
-      shader.instancing ? withSimpleLamps(withCloudShade()) : withCloudShade()
+      withCloudShade()
     );
 
     if (foliage) {
