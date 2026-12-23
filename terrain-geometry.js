@@ -2738,6 +2738,7 @@ export var icebergMat = createMaterial({
   metalness: 0.0,
   flatShading: true,
 });
+icebergMat.userData.flatCorners = false;
 const baseIcebergCompile = icebergMat.onBeforeCompile;
 icebergMat.customProgramCacheKey = () => 'iceberg-glacial-sss';
 icebergMat.onBeforeCompile = (shader, renderer) => {

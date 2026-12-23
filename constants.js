@@ -1319,6 +1319,9 @@ export function createMaterial(params) {
   }
 
   // Inject universal directional fog into all generated materials
+  // Its corners' normals don't show, so corners can be shared (weld.js). A
+  // shader added to it that reads them must set this to false
+  mat.userData.flatCorners = mat.flatShading === true;
   mat.onBeforeCompile = (shader) => {
     addAtmosphereUniforms(shader);
     shader.uniforms.uCameraPosXZ = terrainUniforms.uCameraPosXZ;
@@ -1566,37 +1569,22 @@ export function addSettlingSnow(material, amount = 0.9) {
   material.onBeforeCompile = function (shader, renderer) {
     base.call(this, shader, renderer);
     shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        'void main() {',
-        `uniform float uRoadSnow;
-        varying float vSettledSnow;
-        void main() {`
-      )
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-        vSettledSnow = 0.0;
-        if (uRoadSnow > 0.001) {
-          vec3 sn = normal;
-          #ifdef USE_INSTANCING
-            sn = mat3(instanceMatrix) * sn;
-          #endif
-          float snowUp = normalize(mat3(modelMatrix) * sn).y;
-          vSettledSnow = smoothstep(0.0, 1.0, uRoadSnow)
-                       * smoothstep(0.2, 0.7, snowUp) * ${amount.toFixed(2)};
-        }`
-      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         'void main() {',
-        `varying float vSettledSnow;
+        `uniform float uRoadSnow;
         void main() {`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, ${SETTLED_SNOW_GLSL}, vSettledSnow);`
+        if (uRoadSnow > 0.001) {
+          // Which way this triangle faces
+          float snowUp = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition))).y;
+          float settledSnow = smoothstep(0.0, 1.0, uRoadSnow)
+                            * smoothstep(0.2, 0.7, snowUp) * ${amount.toFixed(2)};
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${SETTLED_SNOW_GLSL}, settledSnow);
+        }`
       );
   };
   material.customProgramCacheKey = () => key;
@@ -1608,6 +1596,7 @@ export function addSettlingSnow(material, amount = 0.9) {
 // gather organic world-space puddles that mirror the sky and low sun, and
 // bury evenly under white snow when it snows
 export function addRoadSnow(material) {
+  material.userData.flatCorners = false;
   const base = material.onBeforeCompile;
   const key = 'roadSnowWet' + material.customProgramCacheKey();
   material.onBeforeCompile = function (shader, renderer) {
@@ -1784,6 +1773,7 @@ export function addRoadSurface(
   } = {}
 ) {
   if (ChillFlightLogic.TEXTURES === false) return material;
+  material.userData.flatCorners = false;
   const base = material.onBeforeCompile;
   const modeTag =
     (lanes ? 'L' : '') +

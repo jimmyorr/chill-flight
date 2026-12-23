@@ -277,6 +277,7 @@ import {
   showAll,
   trimToView,
 } from './view-trim.js';
+import {weldModel, weldShadow} from './weld.js';
 import {groundShadeChanged, groundShadeFell} from './ground-shade.js';
 import {SHADOW_SUN_DISTANCE, camera, dirLight, renderer} from './sky.js';
 import {planeGroup} from './airplane.js';
@@ -691,7 +692,12 @@ class GlobalInstanceManager {
   }
 
   _createShadowMesh(geo, mat, capacity, customDepthMaterial) {
-    const mesh = createTreeInstancedMesh(geo, mat, capacity, false);
+    const mesh = createTreeInstancedMesh(
+      customDepthMaterial ? geo : weldShadow(geo),
+      mat,
+      capacity,
+      false
+    );
     if (customDepthMaterial) mesh.customDepthMaterial = customDepthMaterial;
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -802,7 +808,9 @@ class GlobalInstanceManager {
       typeInfo.shadowShare = null;
       typeInfo.shadowGeo = shadowGeo;
       if (typeInfo.shadowMesh) {
-        typeInfo.shadowMesh.geometry = shadowGeo;
+        typeInfo.shadowMesh.geometry = typeInfo.customDepthMaterial
+          ? shadowGeo
+          : weldShadow(shadowGeo);
       }
     }
     this._configVersion++;
@@ -813,6 +821,8 @@ class GlobalInstanceManager {
     const typeInfo = this.types.get(type);
     typeInfo.customDepthMaterial = customDepthMaterial;
     if (typeInfo.shadowMesh) {
+      if (customDepthMaterial)
+        typeInfo.shadowMesh.geometry = typeInfo.shadowGeo;
       typeInfo.shadowMesh.customDepthMaterial = customDepthMaterial;
     }
     this._configVersion++;
@@ -842,8 +852,9 @@ class GlobalInstanceManager {
   }
 
   // Tile mesh for `type` with room for `count` instances, reused if possible.
-  _tileMesh(typeInfo, tileKey, count, geo, isFar = false) {
+  _tileMesh(typeInfo, tileKey, count, model, isFar = false) {
     const mat = this._tileMat(typeInfo, tileKey);
+    const geo = weldModel(model, typeInfo.mat);
     let mesh = typeInfo.tiles.get(tileKey);
     const curCap = mesh ? mesh.instanceMatrix.count : 0;
     const shouldGrow = !mesh || curCap < count;
