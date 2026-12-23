@@ -52,6 +52,9 @@ export function keepFullList(mesh, capacity, useColor) {
     count: 0,
     sphere: new THREE.Sphere(), // round all of them
     reach: 0, // how far one can stick out from its spot
+    size: 0, // the biggest one, across
+    from: null, // the nearest one's distance from here (scene-culling.js)
+    distance: 0,
     wedge: null, // what's drawn covers this much (null: not worked out)
     move: 0,
   };

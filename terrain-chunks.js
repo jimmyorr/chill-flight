@@ -545,6 +545,8 @@ function fitInstanceBounds(mesh) {
   sphere.center.addVectors(_fitMin, _fitMax).multiplyScalar(0.5);
   // (The margin is for what the shaders move: wind, turning sails, dancing)
   all.reach = (center.length() + radius) * Math.sqrt(scaleSq) * 1.1 + 10;
+  all.size = 2 * radius * Math.sqrt(scaleSq);
+  all.from = null;
   sphere.radius = _fitMin.distanceTo(_fitMax) / 2 + all.reach;
 }
 

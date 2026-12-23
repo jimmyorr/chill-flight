@@ -115,6 +115,7 @@ import {updateWaterReflection} from './water-reflection.js';
 import {
   hideFoggedProps,
   hideUnseenChunks,
+  hideUnseenTiles,
   showHidden,
   withSceneMatrices,
 } from './scene-culling.js';
@@ -3172,26 +3173,39 @@ function updateEnvironmentLighting(delta, now) {
   moonMesh.scale.setScalar(moonScale);
 }
 
-const _unseenChunks = [];
+const _unseen = [];
+const _unseenTiles = [];
 function drawWorld() {
-  updateWaterReflection(scene, camera);
-  if (!renderer.xr.isPresenting) {
-    hideUnseenChunks(
+  const flat = !renderer.xr.isPresenting; // a headset sees wider
+  if (flat) {
+    // Before the water's mirror image too, which looks the same way
+    hideUnseenTiles(
       camera,
-      _unseenChunks,
-      renderer.shadowMap.needsUpdate && dirLight.castShadow ? dirLight : null
-    );
-    hideFoggedProps(
-      camera,
-      scene.fog.density,
+      renderer.domElement.height,
+      state.dayFactor < 0.99, // lamps and windows may be lit
       globalInstancer.types,
-      _unseenChunks
+      _unseenTiles
     );
   }
   try {
+    updateWaterReflection(scene, camera);
+    if (flat) {
+      hideUnseenChunks(
+        camera,
+        _unseen,
+        renderer.shadowMap.needsUpdate && dirLight.castShadow ? dirLight : null
+      );
+      hideFoggedProps(
+        camera,
+        scene.fog.density,
+        globalInstancer.types,
+        _unseen
+      );
+    }
     renderFrame(scene, camera);
   } finally {
-    showHidden(_unseenChunks);
+    showHidden(_unseen);
+    showHidden(_unseenTiles);
   }
 }
 

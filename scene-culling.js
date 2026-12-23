@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {CHUNK_SIZE} from './constants.js';
 import {chunks} from './terrain-geometry.js';
+import {viewWedge} from './view-trim.js';
 
 // Objects that have been placed at least once: a hidden one can wait until
 // it's shown, but something shown mid-walk (a landmark's next level of
@@ -146,6 +147,74 @@ export function hideFoggedProps(camera, density, types, hidden) {
       // (Fog goes by depth into the view, not by distance)
       const depth = _toTile.subVectors(center, camera.position).dot(_viewDir);
       if (depth - radius < lost) continue;
+      mesh.visible = false;
+      hidden.push(mesh);
+    }
+  }
+}
+
+// Props smaller than this many pixels are left out: at that size a far-off
+// bucket or sheep is a speck, but each tile of them is a draw call
+const SPECK_PIXELS = 2;
+const MEASURE_AFTER = 60; // units flown before a tile's distance is redone
+const MEASURE_PER_FRAME = 12; // tiles at a time, to spread the work
+
+// How far the nearest prop in a tile is from `from`
+function nearestProp({matrices, count}, from) {
+  let nearest = Infinity;
+  for (let i = 0, o = 0; i < count; i++, o += 16) {
+    if (matrices[o + 15] === 0) continue; // hidden (hideInstance)
+    const x = matrices[o + 12] - from.x;
+    const y = matrices[o + 13] - from.y;
+    const z = matrices[o + 14] - from.z;
+    nearest = Math.min(nearest, x * x + y * y + z * z);
+  }
+  return Math.sqrt(nearest);
+}
+
+const _wedge = {x: 0, z: 0, yaw: 0, half: 0};
+
+// Hides the tiles of props (globalInstancer.types) that are off to the side
+// of the view, so three.js doesn't test each of them in every walk, and those
+// whose props would all be specks on a picture `height` pixels tall. Lit
+// lamps and windows stay, since their glow shows from any distance.
+export function hideUnseenTiles(camera, height, lit, types, hidden) {
+  const pixels = (camera.projectionMatrix.elements[5] * height) / 2;
+  let measures = MEASURE_PER_FRAME;
+  viewWedge(camera, _wedge);
+  const {x, z, yaw, half} = _wedge;
+  const sides = half < Math.PI / 2;
+  const ax = -Math.sin(yaw - half);
+  const az = Math.cos(yaw - half);
+  const bx = Math.sin(yaw + half);
+  const bz = -Math.cos(yaw + half);
+  for (const {tiles, mat} of types.values()) {
+    const glows = lit && mat.emissive?.getHex();
+    for (const mesh of tiles.values()) {
+      if (!mesh.visible) continue;
+      if (sides) {
+        const {center, radius} = mesh.boundingSphere;
+        const dx = center.x - x;
+        const dz = center.z - z;
+        if (dx * ax + dz * az < -radius || dx * bx + dz * bz < -radius) {
+          mesh.visible = false;
+          hidden.push(mesh);
+          continue;
+        }
+      }
+      if (glows) continue;
+      const {all} = mesh.userData;
+      const tooFar = (all.size * pixels) / SPECK_PIXELS;
+      // The nearest prop was `distance` away when the camera was at `from`,
+      // so it's at least that less what the camera has moved since
+      const moved = all.from ? all.from.distanceTo(camera.position) : Infinity;
+      if (!(all.distance - moved > tooFar)) {
+        if (moved < MEASURE_AFTER || all.distance + moved < tooFar) continue;
+        if (measures-- <= 0) continue;
+        all.from = (all.from ?? new THREE.Vector3()).copy(camera.position);
+        all.distance = nearestProp(all, camera.position);
+        if (all.distance <= tooFar) continue;
+      }
       mesh.visible = false;
       hidden.push(mesh);
     }
