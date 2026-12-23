@@ -1334,10 +1334,31 @@ export function createMaterial(params) {
       `
       uniform vec2 uCameraPosXZ;
       uniform float uRenderRadius;
+      uniform float uNearEdgeFade;
       varying float vDistanceXZ;
       varying vec3 vWorldPosition;
       ${TRIP_GROUND_VERTEX_GLSL}
     ` + shader.vertexShader;
+
+    // Where the far terrain carries the land on past the near land's edge
+    // (uNearEdgeFade 0), props there don't fade to the sky color like the
+    // ground: they shrink away, each at its own distance. Not by discarding
+    // pixels: a shader that can do that, even far from the edge, keeps a
+    // phone's graphics chip from skipping what's hidden behind other things.
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#ifdef USE_INSTANCING
+         if (uRenderRadius > 0.0) {
+           vec2 propXZ = (modelMatrix * instanceMatrix[3]).xz;
+           float edge = smoothstep(0.9, 0.99, length(propXZ - uCameraPosXZ) / uRenderRadius) * (1.0 - uNearEdgeFade);
+           if (edge > 0.0) {
+             float turn = 0.7 * fract(52.9829189 * fract(dot(floor(propXZ), vec2(0.06711056, 0.00583715))));
+             transformed *= 1.0 - smoothstep(turn, turn + 0.3, edge);
+           }
+         }
+       #endif
+       #include <project_vertex>`
+    );
 
     shader.vertexShader = shader.vertexShader.replace(
       `#include <worldpos_vertex>`,
@@ -1437,12 +1458,12 @@ export function createMaterial(params) {
          if (uRenderRadius > 0.0) {
              float distRatio = vDistanceXZ / uRenderRadius;
              float xzFogFactor = smoothstep(0.9, 0.99, distRatio);
-             // Where the far terrain carries the land on past this edge
-             // (uNearEdgeFade 0), the ground doesn't fade to the sky color,
-             // so props don't either: they thin out with a dither instead
              finalFogFactor = max(fogFactor, xzFogFactor * uNearEdgeFade);
+             #ifndef USE_INSTANCING
+             // Single things thin out with a dither instead of shrinking
              float thin = xzFogFactor * (1.0 - uNearEdgeFade);
              if (thin > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < thin) discard;
+             #endif
          }
          
          float mistHere = groundFogAlong(cameraPosition, vWorldPosition);
