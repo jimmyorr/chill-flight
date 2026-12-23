@@ -136,6 +136,24 @@ function clearGlass() {
   };
 }
 
+// Draws the picture into a texture that smooths edges with this many samples:
+// a canvas keeps its own setting for good, and two flights can't be compared
+// as the phone's heat makes a bigger difference
+const setTarget = renderer?.setRenderTarget.bind(renderer);
+function drawOffscreen(samples) {
+  const {x: w, y: h} = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const target = new THREE.WebGLRenderTarget(w, h, {samples});
+  return () => {
+    renderer.setRenderTarget = (to, ...rest) =>
+      setTarget(to ?? target, ...rest);
+    setTarget(target);
+    return () => {
+      renderer.setRenderTarget = setTarget;
+      setTarget(null);
+    };
+  };
+}
+
 let passBreak = null;
 
 const SETTINGS = {
@@ -166,6 +184,10 @@ const SETTINGS = {
   },
   lookups: {label: 'No shadows on things', prepare: ignoreShadows},
   land: {label: 'Land in flat colour', prepare: flattenLand},
+  // Compare these three with each other, not with everything on
+  smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
+  smooth2: {label: 'Edges, 2 samples', prepare: () => drawOffscreen(2)},
+  smooth4: {label: 'Edges, 4 samples', prepare: () => drawOffscreen(4)},
   sky: {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
