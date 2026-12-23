@@ -39,5 +39,13 @@
     .then((reply) => reply.json())
     .then(({go}) => go || back())
     .catch(() => {});
+  // Nobody touches the phone during a run: keep the screen on. (The lock is
+  // lost whenever the page is out of sight.)
+  const stayAwake = () =>
+    document.visibilityState === 'visible' &&
+    navigator.wakeLock?.request('screen').catch((e) => note(`awake: ${e}`));
+  if (!navigator.wakeLock) note('awake: not supported');
+  document.addEventListener('visibilitychange', stayAwake);
+  stayAwake();
   window.phoneLab = {send};
 })();
