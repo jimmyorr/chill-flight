@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
-import {chunks, terrainMaterial} from './terrain-geometry.js';
+import {chunks, terrainMaterial, terrainTest} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
@@ -166,6 +166,20 @@ const SETTINGS = {
   },
   lookups: {label: 'No shadows on things', prepare: ignoreShadows},
   land: {label: 'Land in flat colour', prepare: flattenLand},
+  oldNoise: {
+    label: 'Land noise as before',
+    prepare: () => () => {
+      terrainTest.value = 1;
+      return () => (terrainTest.value = 0);
+    },
+  },
+  detail: {
+    label: 'Land without detail',
+    prepare: () => () => {
+      terrainTest.value = 2;
+      return () => (terrainTest.value = 0);
+    },
+  },
   sky: {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),

@@ -324,6 +324,33 @@ export const groundShadeUniforms = {
   uGroundShadeMap: {value: null},
 };
 
+// The ground detail's noise: a grid of random values (the shader's
+// terrainHash), smoothed between by one texture read. Worked out from the
+// formula for every pixel, it was the costliest part of drawing the land.
+// Repeats after SIZE grid cells; the middle of the world matches the formula.
+const TERRAIN_NOISE_SIZE = 512;
+const _terrainNoiseTex = (() => {
+  const n = TERRAIN_NOISE_SIZE;
+  const data = new Uint8Array(n * n);
+  const fract = (x) => x - Math.floor(x);
+  for (let j = 0; j < n; j++) {
+    const y0 = fract((j < n / 2 ? j : j - n) * 0.1031);
+    for (let i = 0; i < n; i++) {
+      const x0 = fract((i < n / 2 ? i : i - n) * 0.1031);
+      const d = x0 * (y0 + 33.33) + y0 * (x0 + 33.33) + x0 * (x0 + 33.33);
+      const value = fract((x0 + d + y0 + d) * (x0 + d));
+      data[j * n + i] = Math.round(value * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, n, n, THREE.RedFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+})();
+// ?perf=test: 1 works the noise out as before, 2 leaves the detail out
+export const terrainTest = {value: 0};
+
 // Materials for terrain
 export var terrainMaterial = createMaterial({
   vertexColors: true,
@@ -367,6 +394,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.uTripGround = terrainUniforms.uTripGround;
   Object.assign(shader.uniforms, groundShadeUniforms);
   shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
+  shader.uniforms.uTerrainNoiseTex = {value: _terrainNoiseTex};
+  shader.uniforms.uTerrainTest = terrainTest;
   addAtmosphereUniforms(shader);
 
   shader.vertexShader =
@@ -512,7 +541,10 @@ terrainMaterial.onBeforeCompile = (shader) => {
 
   shader.fragmentShader = shader.fragmentShader.replace(
     'void main() {',
-    `float terrainHash(vec2 p) {
+    `uniform highp sampler2D uTerrainNoiseTex;
+    ${ChillFlightLogic.PERF_TEST ? '#define TERRAIN_TEST' : ''}
+    uniform float uTerrainTest;
+    float terrainHash(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
       p3 += dot(p3, p3.yzx + 33.33);
       return fract((p3.x + p3.y) * p3.z);
@@ -521,8 +553,12 @@ terrainMaterial.onBeforeCompile = (shader) => {
       vec2 i = floor(p);
       vec2 f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
+      #ifdef TERRAIN_TEST
+      if (uTerrainTest == 1.0)
       return mix(mix(terrainHash(i), terrainHash(i + vec2(1.0, 0.0)), f.x),
                  mix(terrainHash(i + vec2(0.0, 1.0)), terrainHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      #endif
+      return texture2D(uTerrainNoiseTex, (i + f + 0.5) / ${TERRAIN_NOISE_SIZE}.0).r;
     }
     float terrainFbm2(vec2 p) {
       float v = terrainNoise(p) * 0.62;
@@ -555,6 +591,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
     // and wind-sculpted snow, faded out with distance and clamped by screen-space
     // derivatives so distant terrain stays clean.
     void terrainSurfaceDetail(inout vec3 c, float snowW) {
+      #ifdef TERRAIN_TEST
+      if (uTerrainTest == 2.0) return;
+      #endif
       vec2 wp = vWorldPosition.xz;
       vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
       float upY = abs(faceN.y);
