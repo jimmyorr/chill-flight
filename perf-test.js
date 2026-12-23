@@ -9,7 +9,11 @@
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {dirLight, renderer, skyGroup} from './sky.js';
-import {chunks, terrainMaterial} from './terrain-geometry.js';
+import {
+  chunks,
+  plainTerrainMaterial,
+  terrainMaterial,
+} from './terrain-geometry.js';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
@@ -49,6 +53,8 @@ function hideObjects(matches) {
     };
   };
 }
+
+const isLand = (m) => m === terrainMaterial || m === plainTerrainMaterial;
 
 /** Draws objects with other materials; `swaps` is [mesh, its own, other]. */
 const swapMaterials = (swaps) => () => {
@@ -126,7 +132,7 @@ function flattenLand() {
 function swapLand(material) {
   const swaps = [];
   scene.traverse((o) => {
-    if (o.material === terrainMaterial) swaps.push([o, o.material, material]);
+    if (isLand(o.material)) swaps.push([o, o.material, material]);
   });
   return swapMaterials(swaps);
 }
@@ -148,11 +154,6 @@ const LAND_CHANGES = {
   ],
   mist: [['groundFogAlong(cameraPosition, vWorldPosition)', '0.0']],
   rock: [['{\n        vec3 faceN = ', 'if (false) {\n        vec3 faceN = ']],
-  // Headlights, the volcano and the lighthouse, which are off by day
-  lamps: [
-    ['&& ( NUM_POINT_LIGHTS > 0 )', '&& 0'],
-    ['&& ( NUM_SPOT_LIGHTS > 0 )', '&& 0'],
-  ],
   // The sky's light without its faint highlight
   sky: [
     [
@@ -179,9 +180,9 @@ const LAND_CHANGES = {
 };
 
 // The land with parts of its shader changed: [what, by what] pairs
-function changeLand(name, changes, defines) {
-  const material = terrainMaterial.clone();
-  Object.assign(material.defines, defines);
+function changeLand(name, changes) {
+  const material = plainTerrainMaterial.clone();
+  material.defines = {...plainTerrainMaterial.defines};
   material.onBeforeCompile = (shader, r) => {
     terrainMaterial.onBeforeCompile(shader, r);
     for (const [from, to] of changes) {
@@ -287,64 +288,20 @@ const SETTINGS = {
     label: 'Land without texture',
     prepare: () => changeLand('landDetail', LAND_CHANGES.detail),
   },
-  landMist: {
-    label: 'Land without mist',
-    prepare: () => changeLand('landMist', LAND_CHANGES.mist),
-  },
-  // Without the code for the desert, the alien lands, the volcano and the
-  // mushrooms, then without the lamps either, then with a shorter texture
-  landPlain: {
-    label: 'Land, ordinary places',
-    prepare: () => changeLand('landPlain', [], {PLAIN_LAND: ''}),
-  },
-  landDay: {
-    label: 'Land, ordinary, by day',
-    prepare: () => changeLand('landDay', [], {PLAIN_LAND: '', BY_DAY: ''}),
-  },
-  // What the game could do by day away from the special places
-  dayWorld: {
-    label: 'World, ordinary, by day',
-    prepare: () => {
-      const land = changeLand('landDay', [], {PLAIN_LAND: '', BY_DAY: ''});
-      const props = propsByDay();
-      return () => {
-        const undo = [land(), props()];
-        return () => undo.forEach((f) => f());
-      };
-    },
+  // With the code for the desert, the alien lands, the volcano, the mushroom
+  // trip and lamps everywhere, as it was before plainTerrainMaterial
+  landFull: {
+    label: 'Land with all its code',
+    prepare: () => swapLand(terrainMaterial),
   },
   landShort: {
-    label: 'Land, day, less texture',
-    prepare: () =>
-      changeLand('landShort', LAND_CHANGES.shortDetail, {
-        PLAIN_LAND: '',
-        BY_DAY: '',
-      }),
-  },
-  landRock: {
-    label: 'Land, plain rock light',
-    prepare: () => changeLand('landRock', LAND_CHANGES.rock),
-  },
-  landLamps: {
-    label: 'Land without lamps',
-    prepare: () => changeLand('landLamps', LAND_CHANGES.lamps),
-  },
-  landSky: {
-    label: 'Land, plain sky light',
-    prepare: () => changeLand('landSky', LAND_CHANGES.sky),
-  },
-  landSun: {
-    label: 'Land, plain sunlight',
-    prepare: () => changeLand('landSun', LAND_CHANGES.sun),
-  },
-  landShade: {
-    label: 'Land without shade',
-    prepare: () => changeLand('landShade', LAND_CHANGES.shade),
+    label: 'Land with less texture',
+    prepare: () => changeLand('landShort', LAND_CHANGES.shortDetail),
   },
   landBare: {
     label: 'Land without all these',
     prepare: () => {
-      const parts = 'detail mist rock lamps sky sun shade'.split(' ');
+      const parts = 'detail mist rock sky sun shade'.split(' ');
       return changeLand(
         'landBare',
         parts.flatMap((id) => LAND_CHANGES[id])

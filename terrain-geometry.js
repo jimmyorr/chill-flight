@@ -618,7 +618,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
       vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
       float upY = abs(faceN.y);
       float nonSnow = 1.0 - snowW;
-      float desertSand = smoothstep(0.06, 0.14, c.r - c.g) * smoothstep(0.06, 0.14, c.g - c.b) * smoothstep(0.45, 0.65, c.r);
+      float desertSand = smoothstep(0.06, 0.14, c.r - c.g) * smoothstep(0.06, 0.14, c.g - c.b) * smoothstep(0.45, 0.65, c.r)
+                       * smoothstep(7500.0, 9000.0, wp.y); // not on beaches elsewhere
       float nonDesert = (1.0 - smoothstep(7500.0, 12000.0, wp.y)) * (1.0 - desertSand);
       float green = smoothstep(0.015, 0.08, c.g - max(c.r, c.b));
       float foot = length(fwidth(wp));
@@ -961,6 +962,20 @@ terrainMaterial.onBeforeCompile = (shader) => {
 };
 
 addHeadlightPool(terrainMaterial);
+
+// The same land without the code for what most of it never shows: the
+// desert, the eastern alien lands, the volcano, the mushroom trip and lamps.
+// The code's sheer size slows an iPhone's graphics chip, even where it isn't
+// run. landMaterialAt (terrain-chunks.js) picks one of the two
+export const plainTerrainMaterial = terrainMaterial.clone();
+plainTerrainMaterial.defines = {
+  ...terrainMaterial.defines,
+  PLAIN_LAND: '',
+  BY_DAY: '',
+};
+plainTerrainMaterial.onBeforeCompile = terrainMaterial.onBeforeCompile;
+plainTerrainMaterial.customProgramCacheKey =
+  terrainMaterial.customProgramCacheKey;
 
 // The water's swell (GLSL), shared with the foam in particles.js so it
 // rides the same waves

@@ -222,6 +222,7 @@ import {
   streetlightPoleGeo,
   streetlightPoleMat,
   tallDeciduousGeos,
+  plainTerrainMaterial,
   terrainMaterial,
   treeLeavesBaseMat,
   treeLeavesGeo,
@@ -253,6 +254,7 @@ import {
   MOUNTAIN_LEVEL,
   WATER_LEVEL,
   createMaterial,
+  terrainUniforms,
   updateUrlParams,
 } from './constants.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -3810,9 +3812,13 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     }
   }
 
-  const mesh = new THREE.Mesh(geometry, terrainMaterial);
+  const mesh = new THREE.Mesh(
+    geometry,
+    landMaterialAt(worldOffsetX, worldOffsetZ)
+  );
   mesh.position.set(worldOffsetX, 0, worldOffsetZ);
   group.add(mesh);
+  group.userData.land = mesh;
 
   // 1.5 Generate Water Plane
   if (hasWater) {
@@ -5477,6 +5483,52 @@ function enableChunkInstanceCulling(group) {
     }
   });
 }
+
+// Whether the land may need the code for lamps and the mushroom trip
+let specialLight = false;
+
+// The land's material for the chunk with its middle at (x, z)
+function landMaterialAt(x, z) {
+  const half = CHUNK_SIZE / 2;
+  const plain =
+    !specialLight &&
+    x + half < 42000 && // the eastern alien lands' basalt
+    z + half < 7500 && // the desert
+    Math.hypot(x + 5000, z - 5000) > 1700; // the volcano's glow
+  return plain ? plainTerrainMaterial : terrainMaterial;
+}
+
+// Each frame: whether any lamp is lit
+export function updateLandMaterials(lampsLit) {
+  const {x: breathe, y: sheen} = terrainUniforms.uTripGround.value;
+  const special =
+    lampsLit ||
+    persistentLighthouseLight?.intensity > 0 ||
+    breathe > 0 ||
+    sheen > 0 ||
+    hooks.perfTest?.oldWay === 'land';
+  if (special === specialLight) return;
+  specialLight = special;
+  for (const chunk of chunks.values()) {
+    const {land} = chunk.userData;
+    if (land) land.material = landMaterialAt(land.position.x, land.position.z);
+  }
+}
+
+// For the loading screen's warm-up (hooks.warmUps): both, so neither compiles
+// in flight, at dusk or at the desert's edge
+hooks.warmUps.push(async (at) => {
+  const chunk = [...chunks.values()].find((c) => c.userData.land);
+  if (!chunk) return null;
+  const meshes = [terrainMaterial, plainTerrainMaterial].map((material) => {
+    const mesh = new THREE.Mesh(chunk.userData.land.geometry, material);
+    mesh.receiveShadow = true;
+    mesh.position.copy(at);
+    scene.add(mesh);
+    return mesh;
+  });
+  return () => scene.remove(...meshes);
+});
 
 function disposeChunkGroup(group, key, poolGeometries = true) {
   const instancedMeshesToRelease = [];

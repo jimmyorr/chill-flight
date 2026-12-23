@@ -122,6 +122,8 @@ import {
 import {
   activePlaneType,
   getMaxFlightSpeedMult,
+  headlight,
+  headlightGlow,
   planeGroup,
   planeHandling,
   poseGear,
@@ -196,7 +198,11 @@ import {
 } from './cloud-deck.js';
 import {updateCloudShadows} from './cloud-shadow.js';
 import {simplex} from './noise.js';
-import {globalInstancer, processChunkQueue} from './terrain-chunks.js';
+import {
+  globalInstancer,
+  processChunkQueue,
+  updateLandMaterials,
+} from './terrain-chunks.js';
 import {FAR_RADIUS, updateFarTerrain} from './far-terrain.js';
 import {hooks} from './hooks.js';
 import {ferrisGlowMat, portalVeilMat} from './building-models.js';
@@ -3187,6 +3193,7 @@ function drawWorld() {
       _unseenTiles
     );
   }
+  updateLandMaterials(headlight.intensity > 0 || headlightGlow.intensity > 0);
   try {
     updateWaterReflection(scene, camera);
     if (flat) {
