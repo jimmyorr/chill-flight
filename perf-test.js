@@ -150,6 +150,51 @@ function matteLight(shader) {
     .replace('#include <lights_fragment_end>', '');
 }
 
+// More to leave out of a prop's shader once its light is matte
+const cut = (code, from, to, by) => {
+  const start = code.indexOf(from);
+  const end = code.indexOf(to, start);
+  return start < 0 || end < 0
+    ? code
+    : code.slice(0, start) + by + code.slice(end + to.length);
+};
+const PROP_CUTS = {
+  // Phones can skip hidden surfaces only if no pixel is thrown away
+  solid(shader) {
+    shader.fragmentShader = cut(
+      shader.fragmentShader,
+      'if (vThin > 0.0',
+      'discard;',
+      ''
+    );
+  },
+  shadow(shader) {
+    shader.fragmentShader = cut(
+      shader.fragmentShader,
+      'if (receiveShadow) sun *=',
+      ';',
+      ''
+    );
+  },
+  haze(shader) {
+    shader.vertexShader = cut(
+      shader.vertexShader,
+      'vCloudShade = cloudShadowAt(vWorldPosition);',
+      'vHaze.a = (1.0 - mist) * (1.0 - haze);\n  }\n  #endif',
+      'vCloudShade = 1.0; vThin = 0.0; vHaze = vec4(0.0, 0.0, 0.0, 1.0);'
+    );
+  },
+};
+
+function matteWithout(...parts) {
+  const change = (shader) => {
+    matteLight(shader);
+    for (const part of parts) PROP_CUTS[part](shader);
+  };
+  Object.defineProperty(change, 'name', {value: parts.join()});
+  return propsByDay(change);
+}
+
 // Draws props with three corners of its own for every triangle (weld.js)
 function unshareCorners() {
   const swaps = [];
@@ -318,6 +363,23 @@ const SETTINGS = {
   propsMatte: {
     label: 'Props without shine',
     prepare: () => propsByDay(matteLight),
+  },
+  // Compare these with the row above
+  propsSolid: {
+    label: '... or edge dither',
+    prepare: () => matteWithout('solid'),
+  },
+  propsShadow: {
+    label: '... or shadow on them',
+    prepare: () => matteWithout('shadow'),
+  },
+  propsHaze: {
+    label: '... or haze',
+    prepare: () => matteWithout('haze'),
+  },
+  propsBare: {
+    label: '... or any of these',
+    prepare: () => matteWithout('solid', 'shadow', 'haze'),
   },
   corners: {label: 'Props the old way', prepare: unshareCorners},
   shadows: {
