@@ -293,17 +293,13 @@ birdChunks.add(strayBirds);
 
 // Trees and other world-wide props are instanced per type, in tiles of
 // TREE_TILE_CHUNKS x TREE_TILE_CHUNKS chunks so three.js can skip tiles outside
-// the view (one mesh per type for the whole world can't be culled). Bigger
-// tiles mean fewer draw calls but coarser culling.
+// the view. Only the props in view are drawn out of each (view-trim.js), so
+// big tiles cost no extra triangles and mean fewer draw calls.
 const TREE_TILE_CHUNKS = 4;
-// An upright phone sees so narrow a slice of the world that smaller tiles
-// pay off: a fifth fewer triangles for a few more draw calls
-const TREE_TILE_CHUNKS_UPRIGHT = 2;
-const UPRIGHT_ASPECT = 0.8; // width over height
-// Distant stand-ins (|far) have tiles of their own. (They were 8x8 chunks when
-// a tile was culled by its whole square; with fitInstanceBounds these are both
-// fewer draw calls and a third fewer triangles.)
-const FAR_TILE_CHUNKS = 4;
+// Distant stand-ins (|far) have tiles of their own, twice as wide. In VR
+// tiles are drawn whole, so smaller ones save triangles there.
+const FAR_TILE_CHUNKS = 8;
+const FAR_TILE_CHUNKS_VR = 4;
 
 // The tiles don't cast shadows: that would draw every tree within draw
 // distance (~10 km) into the shadow map. Instead a shadow-only mesh per type
@@ -663,7 +659,7 @@ class GlobalInstanceManager {
     ]);
     this._planeChunkZ = NaN;
     this._nextChunkId = 0;
-    this._tileSpan = TREE_TILE_CHUNKS;
+    this._farTileSpan = FAR_TILE_CHUNKS;
     this._configVersion = 0;
     this._maxNearBandRadius = 0;
     this._maxFarRadius = 0;
@@ -961,14 +957,16 @@ class GlobalInstanceManager {
         this._dirty = true;
       }
     }
-    const tileSpan =
-      camera.aspect < UPRIGHT_ASPECT && !renderer.xr.isPresenting
-        ? TREE_TILE_CHUNKS_UPRIGHT
-        : TREE_TILE_CHUNKS;
-    if (tileSpan !== this._tileSpan) {
-      // (The phone was turned: every tile covers a different square now)
+    const smallTiles = hooks.perfTest?.oldWay === 'tiles';
+    const farTileSpan =
+      renderer.xr.isPresenting || smallTiles
+        ? FAR_TILE_CHUNKS_VR
+        : FAR_TILE_CHUNKS;
+    const tileSpan = smallTiles ? 2 : TREE_TILE_CHUNKS;
+    if (farTileSpan !== this._farTileSpan) {
+      // (Entering or leaving VR: every far tile covers a different square now)
       this.clear();
-      this._tileSpan = tileSpan;
+      this._farTileSpan = farTileSpan;
     }
     const shadowsEnabled =
       Boolean(dirLight.castShadow) &&
@@ -1058,8 +1056,8 @@ class GlobalInstanceManager {
       const tileX = Math.floor(chunkX / tileSpan);
       const tileZ = Math.floor(chunkZ / tileSpan);
       const tileKey = tileX + ',' + tileZ;
-      const farTileX = Math.floor(chunkX / FAR_TILE_CHUNKS);
-      const farTileZ = Math.floor(chunkZ / FAR_TILE_CHUNKS);
+      const farTileX = Math.floor(chunkX / farTileSpan);
+      const farTileZ = Math.floor(chunkZ / farTileSpan);
       const farTileKey = farTileX + ',' + farTileZ;
       const chunkDistance = Math.max(
         Math.abs(chunkX - planeChunkX),
