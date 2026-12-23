@@ -107,7 +107,10 @@ function renderReflectionPass(scene, camera, tier, hidePlayer = false) {
   _hidden.length = 0;
   hideForPass(skyGroup);
   if (hidePlayer) {
-    hideForPass(planeGroup);
+    // Not planeGroup, which holds the headlight: with a light fewer than in the
+    // main picture, every material changed shaders twice a frame, and the
+    // shaders for that were compiled in the middle of a water landing
+    hideForPass(state.airplaneModel);
   }
   if (!tier.includeInstances) {
     hideForPass(globalInstancer.group);
