@@ -485,6 +485,7 @@ scene.add(dirLight.target);
 // Fade directional shadows out near the edge of the shadow map, so shadows
 // grow in gradually as terrain enters it instead of popping into existence.
 // Patches three.js's directional getShadow() (point light shadows untouched).
+export let slowShadowGlsl = ''; // for ?perf=test
 {
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
   const split = chunk.indexOf('float getPointShadow');
@@ -499,7 +500,30 @@ scene.add(dirLight.target);
   if (faded === head) {
     log.warn('Shadow edge fade not applied: three.js shadow shader changed');
   }
-  THREE.ShaderChunk.shadowmap_pars_fragment = faded + tail;
+  // three.js softens shadows with five lookups on a disk, turned by a random
+  // angle at every pixel, and works out a sine and a cosine for each. Turning
+  // five fixed points gives the same shadows for one of each.
+  const turned = faded
+    .replaceAll(
+      /float phi = interleavedGradientNoise\([^;]*;/g,
+      (phi) => `${phi}
+			vec2 turn = vec2( cos( phi ), sin( phi ) );
+			mat2 turned = mat2( turn.x, turn.y, - turn.y, turn.x );`
+    )
+    .replaceAll(/vogelDiskSample\( (\d), 5, phi \)/g, (_, i) => {
+      const angle = i * 2.399963229728653;
+      const far = Math.sqrt((Number(i) + 0.5) / 5);
+      const x = (Math.cos(angle) * far).toFixed(6);
+      const y = (Math.sin(angle) * far).toFixed(6);
+      return `( turned * vec2( ${x}, ${y} ) )`;
+    });
+  if (turned === faded) {
+    log.warn(
+      'Shorter soft shadows not applied: three.js shadow shader changed'
+    );
+  }
+  slowShadowGlsl = faded + tail;
+  THREE.ShaderChunk.shadowmap_pars_fragment = turned + tail;
 }
 
 export const moonLight = new THREE.DirectionalLight(0xbad2ff, 0.3 * Math.PI); // Cool moonlight

@@ -8,7 +8,7 @@
 // big or small. Use the link in the README, which pins the view.
 import * as THREE from 'three';
 import {scene} from './scene.js';
-import {dirLight, renderer, skyGroup} from './sky.js';
+import {dirLight, renderer, skyGroup, slowShadowGlsl} from './sky.js';
 import {
   chunks,
   plainTerrainMaterial,
@@ -90,13 +90,15 @@ function flattenProps() {
   return swapMaterials(swaps);
 }
 
-// Props with their materials changed by change(shader, material)
-function changeProps(name, change) {
+const isProp = (o) => o.isInstancedMesh && !isLand(o.material);
+
+// Objects with their materials changed by change(shader)
+function changeMaterials(name, change, matches = isProp) {
   const clones = new Map();
   const swaps = [];
   scene.traverse((o) => {
     const m = o.material;
-    if (!o.isInstancedMesh || !m?.isMeshStandardMaterial || isLand(m)) return;
+    if (!m?.isMeshStandardMaterial || !matches(o)) return;
     if (!clones.has(m)) {
       const clone = m.clone();
       clone.defines = {...m.defines};
@@ -150,7 +152,7 @@ const PROP_CUTS = {
 };
 
 const propsWithout = (...parts) =>
-  changeProps(parts.join(), (shader) => {
+  changeMaterials(parts.join(), (shader) => {
     for (const part of parts) PROP_CUTS[part](shader);
   });
 
@@ -352,7 +354,7 @@ const SETTINGS = {
   // With the code for lamps and shine, as at night
   propsFull: {
     label: 'Props with lamp code',
-    prepare: () => changeProps('full'),
+    prepare: () => changeMaterials('full'),
   },
   propsSolid: {
     label: 'Props, no edge dither',
@@ -379,6 +381,21 @@ const SETTINGS = {
     },
   },
   lookups: {label: 'No shadows on things', prepare: ignoreShadows},
+  // With three.js's own sums for soft shadows
+  lookupsOld: {
+    label: 'Shadows the old way',
+    prepare: () =>
+      changeMaterials(
+        'lookupsOld',
+        (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <shadowmap_pars_fragment>',
+            slowShadowGlsl
+          );
+        },
+        (o) => o.receiveShadow
+      ),
+  },
   land: {label: 'Land in flat colour', prepare: flattenLand},
   landDetail: {
     label: 'Land without texture',
