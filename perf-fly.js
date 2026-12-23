@@ -1,7 +1,7 @@
 // --- PHONE FLIGHT TEST (?perf=fly) ---
 // The frame rate of an ordinary flight, everything on, adaptive sharpness
 // too: what a player gets. ?perf=test (perf-test.js) finds the reasons.
-// ?perfSeconds= sets its length. ?perfOnly=mirror,birds also turns those
+// ?perfSeconds= sets its length. ?perfOnly=specks,mirror also turns those
 // savings off in turn, a few frames at a time (hooks.perfTest.oldWay, checked
 // where each is made), and shows what each one saves: between flights the
 // phone's own heat makes a bigger difference.
