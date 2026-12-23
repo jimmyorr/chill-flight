@@ -1272,6 +1272,57 @@ float tripGroundLiftAt(vec2 wpXZ, float distXZ) {
 }
 `;
 
+// Haze, mist and cloud shade on trees, buildings and other crowds (instanced
+// meshes), worked out for each corner, not each pixel: they hardly change
+// across one, and on an iPhone's graphics chip a shorter shader for pixels
+// runs faster. The same sums as in createMaterial's fog for other things.
+const PROP_HAZE_VARYINGS = `
+  varying vec4 vHaze; // what haze adds, and how much of the thing shows
+  varying float vThin; // how much of it is dithered away at the land's edge
+  varying float vCloudShade;
+`;
+const PROP_HAZE_VERTEX_PARS = `
+  uniform vec3 uSunDirection;
+  uniform vec3 uTopColor;
+  uniform vec3 uBottomColor;
+  uniform float uNearEdgeFade;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+  ${PROP_HAZE_VARYINGS}
+  ${SKY_COLOR_GLSL}
+  ${CLOUD_SHADOW_GLSL}
+  ${GROUND_FOG_GLSL}
+`;
+const PROP_HAZE_VERTEX_MAIN = `
+  vCloudShade = cloudShadowAt(vWorldPosition);
+  #ifdef USE_FOG
+  {
+    vec3 skyDir = normalize(normalize(vWorldPosition - cameraPosition) + vec3(0.0, 33.0 / 10000.0, 0.0));
+    vec3 sky = skyColorAt(skyDir, uTopColor, uBottomColor, uSunDirection, 1.0);
+    #ifdef FOG_EXP2
+      float haze = 1.0 - exp(-fogDensity * fogDensity * mvPosition.z * mvPosition.z);
+    #else
+      float haze = smoothstep(fogNear, fogFar, -mvPosition.z);
+    #endif
+    vThin = 0.0;
+    if (uRenderRadius > 0.0) {
+      float edge = smoothstep(0.9, 0.99, vDistanceXZ / uRenderRadius);
+      haze = max(haze, edge * uNearEdgeFade);
+      vThin = edge * (1.0 - uNearEdgeFade);
+    }
+    float mist = groundFogAlong(cameraPosition, vWorldPosition);
+    vHaze.rgb = mix(groundFogColor(sky, cameraPosition, vWorldPosition) * mist, sky, haze);
+    vHaze.a = (1.0 - mist) * (1.0 - haze);
+  }
+  #endif
+`;
+const THIN_DITHER_GLSL =
+  'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
+
 export function createMaterial(params) {
   // Make a copy of params to avoid mutating the original
   const newParams = {...params};
@@ -1367,8 +1418,15 @@ export function createMaterial(params) {
          if (tripLift != 0.0) {
            gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, tripLift, 0.0, 0.0));
          }
-       }`
+       }
+       ${shader.instancing ? PROP_HAZE_VERTEX_MAIN : ''}`
     );
+    if (shader.instancing) {
+      shader.vertexShader = shader.vertexShader.replace(
+        'void main() {',
+        `${PROP_HAZE_VERTEX_PARS}\nvoid main() {`
+      );
+    }
 
     shader.fragmentShader =
       `
@@ -1379,6 +1437,7 @@ export function createMaterial(params) {
       uniform float uNearEdgeFade;
       varying float vDistanceXZ;
       varying vec3 vWorldPosition;
+      ${shader.instancing ? PROP_HAZE_VARYINGS : ''}
     ` +
       SKY_COLOR_GLSL +
       CLOUD_SHADOW_GLSL +
@@ -1386,7 +1445,12 @@ export function createMaterial(params) {
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_begin>',
-      withCloudShade()
+      shader.instancing
+        ? withCloudShade().replace(
+            'cloudShadowAt(vWorldPosition)',
+            'vCloudShade'
+          )
+        : withCloudShade()
     );
 
     if (foliage) {
@@ -1433,6 +1497,17 @@ export function createMaterial(params) {
       );
     }
 
+    if (shader.instancing) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        `#include <fog_fragment>`,
+        `#ifdef USE_FOG
+           if (vThin > 0.0 && ${THIN_DITHER_GLSL} < vThin) discard;
+           gl_FragColor.rgb = gl_FragColor.rgb * vHaze.a + vHaze.rgb;
+         #endif`
+      );
+      return;
+    }
+
     shader.fragmentShader = shader.fragmentShader.replace(
       `#include <fog_fragment>`,
       `#ifdef USE_FOG
@@ -1455,7 +1530,7 @@ export function createMaterial(params) {
              // so props don't either: they thin out with a dither instead
              finalFogFactor = max(fogFactor, xzFogFactor * uNearEdgeFade);
              float thin = xzFogFactor * (1.0 - uNearEdgeFade);
-             if (thin > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < thin) discard;
+             if (thin > 0.0 && ${THIN_DITHER_GLSL} < thin) discard;
          }
          
          float mistHere = groundFogAlong(cameraPosition, vWorldPosition);
