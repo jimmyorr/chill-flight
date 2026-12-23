@@ -386,7 +386,7 @@ function showWebGLErrorNotice() {
 function initRenderer() {
   let r = null;
   const opts = {
-    antialias: !_isLowQuality,
+    antialias: !_isLowQuality && ChillFlightLogic.MSAA,
     alpha: false,
     powerPreference: 'high-performance',
     reversedDepthBuffer: true,

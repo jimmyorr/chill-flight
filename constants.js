@@ -1168,7 +1168,7 @@ float cloudShadowAt(vec3 p) {
   // ?perf=test compares the lighting below with three.js's own (1)
   const testing = ChillFlightLogic.PERF_TEST;
   if (testing) chunks.common += '\nuniform float uLightTest;\n';
-  const when = testing ? 'if ( uLightTest == 0.0 ) ' : '';
+  const when = testing ? 'if ( uLightTest != 1.0 ) ' : '';
   // Faces turned away from the sun or moon get no light from it: don't look
   // up their shadow or shade them. (The anime style lights a little past the
   // edge.) The picture is the same.
@@ -1191,6 +1191,24 @@ float cloudShadowAt(vec3 p) {
     `${when}return 0.5 / max( mix( 2.0 * dotNL * dotNV, dotNL + dotNV, alpha ), EPSILON );
 	float a2 = pow2( alpha );\n\tfloat gv = dotNL * sqrt(`
   );
+  if (testing) {
+    // 2: plain matte light, no highlights; 3: shadow edges take one sample
+    patch(
+      'lights_physical_pars_fragment',
+      'vec3 irradiance = dotNL * directLight.color;',
+      `vec3 irradiance = dotNL * directLight.color;
+	if ( uLightTest == 2.0 ) {
+		reflectedLight.directDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor;
+		return;
+	}`
+    );
+    patch(
+      'shadowmap_pars_fragment',
+      '\t\t\t\tfloat phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;',
+      `				if ( uLightTest == 3.0 ) return mix( 1.0, texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) ), shadowIntensity );
+				float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;`
+    );
+  }
   // Shadow edges take five samples, turned by a random angle at each pixel:
   // turn the pattern once, not sample by sample
   patch(

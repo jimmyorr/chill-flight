@@ -265,6 +265,8 @@ export const ChillFlightLogic = {};
     Math.max(5, parseFloat(getParam('perfSeconds', '')) || 80)
   );
   const PERF_ONLY = getParam('perfOnly', null);
+  // ?msaa=0 turns antialiasing off, to time it on a phone
+  const MSAA = getParam('msaa', null) !== '0';
   // Flying together (multiplayer.js): ?room= a room code to join (an invite
   // link), ?relay= a relay to use instead of the game's own (local testing)
   const ROOM_PARAM = getParam('room', null);
@@ -8374,6 +8376,7 @@ export const ChillFlightLogic = {};
   exports.PERF_FLY = PERF_FLY;
   exports.PERF_SECONDS = PERF_SECONDS;
   exports.PERF_ONLY = PERF_ONLY;
+  exports.MSAA = MSAA;
   exports.ROOM_PARAM = ROOM_PARAM;
   exports.RELAY_PARAM = RELAY_PARAM;
   exports.START_FIGHT = START_FIGHT;

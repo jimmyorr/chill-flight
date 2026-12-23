@@ -174,6 +174,20 @@ const SETTINGS = {
       return () => (atmosphereUniforms.uLightTest.value = 0);
     },
   },
+  matte: {
+    label: 'Plain matte light',
+    prepare: () => () => {
+      atmosphereUniforms.uLightTest.value = 2;
+      return () => (atmosphereUniforms.uLightTest.value = 0);
+    },
+  },
+  oneTap: {
+    label: 'One shadow sample',
+    prepare: () => () => {
+      atmosphereUniforms.uLightTest.value = 3;
+      return () => (atmosphereUniforms.uLightTest.value = 0);
+    },
+  },
   sky: {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
