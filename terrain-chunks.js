@@ -5617,12 +5617,25 @@ export function updateLandMaterials(lampsLit) {
   }
 }
 
-// For the loading screen's warm-up: the shaders those materials change over to.
-// The stand-ins' materials are kept, or their shaders would be thrown away
+// For the loading screen's warm-up: every prop's shader, as the first iceberg or
+// mushroom may come into view long after, and the ones those materials change
+// over to. The stand-ins' materials are kept, or their shaders would be thrown
+// away
 const dayStandIns = [];
 hooks.warmUps.push(async (at) => {
   const meshes = [];
+  const add = (geo, mat, useColor) => {
+    const mesh = createTreeInstancedMesh(weldModel(geo, mat), mat, 1, useColor);
+    mesh.receiveShadow = true;
+    mesh.position.copy(at);
+    scene.add(mesh);
+    meshes.push(mesh);
+  };
+  const added = new Set();
   for (const {mat, geo, useColor} of globalInstancer.types.values()) {
+    const key = `${mat.uuid}${useColor}`;
+    if (!added.has(key)) add(geo, mat, useColor);
+    added.add(key);
     if (!dayProps.has(mat) || dayStandIns.some((s) => s.of === mat)) continue;
     const other = mat.clone();
     other.onBeforeCompile = mat.onBeforeCompile;
@@ -5630,16 +5643,7 @@ hooks.warmUps.push(async (at) => {
     if ('BY_DAY' in mat.defines) delete other.defines.BY_DAY;
     else other.defines.BY_DAY = '';
     dayStandIns.push({of: mat, other});
-    const mesh = createTreeInstancedMesh(
-      weldModel(geo, mat),
-      other,
-      1,
-      useColor
-    );
-    mesh.receiveShadow = true;
-    mesh.position.copy(at);
-    scene.add(mesh);
-    meshes.push(mesh);
+    add(geo, other, useColor);
   }
   if (dayWater.size && !dayStandIns.some((s) => s.of === waterMaterial)) {
     const other = waterMaterial.clone();
