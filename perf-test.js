@@ -89,22 +89,22 @@ function flattenProps() {
   return swapMaterials(swaps);
 }
 
-// Everything but the land without the code for lamps, which are off by day
-function propsByDay(change = null) {
+// Props with their materials changed by change(shader, material)
+function changeProps(name, change) {
   const clones = new Map();
   const swaps = [];
   scene.traverse((o) => {
     const m = o.material;
-    if (!o.isMesh || !m?.isMeshStandardMaterial || isLand(m)) return;
+    if (!o.isInstancedMesh || !m?.isMeshStandardMaterial || isLand(m)) return;
     if (!clones.has(m)) {
       const clone = m.clone();
-      clone.defines = {...m.defines, BY_DAY: ''};
+      clone.defines = {...m.defines};
+      if (name === 'full') delete clone.defines.BY_DAY;
       clone.onBeforeCompile = (shader, r) => {
         m.onBeforeCompile(shader, r);
         change?.(shader);
       };
-      clone.customProgramCacheKey = () =>
-        `${m.customProgramCacheKey()} ${change?.name}`;
+      clone.customProgramCacheKey = () => `${m.customProgramCacheKey()}${name}`;
       clones.set(m, clone);
     }
     swaps.push([o, m, clones.get(m)]);
@@ -112,45 +112,7 @@ function propsByDay(change = null) {
   return swapMaterials(swaps);
 }
 
-// Only the sun, its shadows and the sky's light, on a surface with no shine
-const MATTE_LIGHT_GLSL = `
-  vec3 irradiance = ambientLightColor;
-  #if NUM_HEMI_LIGHTS > 0
-    irradiance += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor,
-      0.5 * dot(normal, hemisphereLights[0].direction) + 0.5);
-  #endif
-  #if NUM_DIR_LIGHTS > 0
-    vec3 sun = directionalLights[0].color * cloudShade *
-      saturate(dot(normal, directionalLights[0].direction));
-    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      DirectionalLightShadow s = directionalLightShadows[0];
-      if (receiveShadow) sun *= getShadow(directionalShadowMap[0], s.shadowMapSize,
-        s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[0]);
-    #endif
-    irradiance += sun;
-  #endif
-  reflectedLight.directDiffuse = irradiance * RECIPROCAL_PI *
-    diffuseColor.rgb * (1.0 - metalnessFactor);
-`;
-
-function matteLight(shader) {
-  const code = shader.fragmentShader;
-  const from = code.indexOf('float cloudShade');
-  const to = code.indexOf('#include <lights_fragment_maps>');
-  if (from < 0 || to < from) return; // not one of the game's own (createMaterial)
-  const shade = code.slice(from, code.indexOf('\n', from) + 1);
-  shader.fragmentShader = (
-    code.slice(0, from) +
-    shade +
-    MATTE_LIGHT_GLSL +
-    code.slice(to)
-  )
-    .replace('#include <lights_physical_fragment>', '')
-    .replace('#include <lights_fragment_maps>', '')
-    .replace('#include <lights_fragment_end>', '');
-}
-
-// More to leave out of a prop's shader once its light is matte
+// Parts of the props' shader to leave out
 const cut = (code, from, to, by) => {
   const start = code.indexOf(from);
   const end = code.indexOf(to, start);
@@ -171,7 +133,7 @@ const PROP_CUTS = {
   shadow(shader) {
     shader.fragmentShader = cut(
       shader.fragmentShader,
-      'if (receiveShadow) sun *=',
+      'if (receiveShadow) beam *=',
       ';',
       ''
     );
@@ -186,14 +148,10 @@ const PROP_CUTS = {
   },
 };
 
-function matteWithout(...parts) {
-  const change = (shader) => {
-    matteLight(shader);
+const propsWithout = (...parts) =>
+  changeProps(parts.join(), (shader) => {
     for (const part of parts) PROP_CUTS[part](shader);
-  };
-  Object.defineProperty(change, 'name', {value: parts.join()});
-  return propsByDay(change);
-}
+  });
 
 // Draws props with three corners of its own for every triangle (weld.js)
 function unshareCorners() {
@@ -359,27 +317,26 @@ const SETTINGS = {
     },
   },
   flatProps: {label: 'Props in flat colour', prepare: flattenProps},
-  propsDay: {label: 'Props without lamps', prepare: () => propsByDay()},
-  propsMatte: {
-    label: 'Props without shine',
-    prepare: () => propsByDay(matteLight),
+  // With the code for lamps and shine, as at night
+  propsFull: {
+    label: 'Props with lamp code',
+    prepare: () => changeProps('full'),
   },
-  // Compare these with the row above
   propsSolid: {
-    label: '... or edge dither',
-    prepare: () => matteWithout('solid'),
+    label: 'Props, no edge dither',
+    prepare: () => propsWithout('solid'),
   },
   propsShadow: {
-    label: '... or shadow on them',
-    prepare: () => matteWithout('shadow'),
+    label: 'Props, no shadow on them',
+    prepare: () => propsWithout('shadow'),
   },
   propsHaze: {
-    label: '... or haze',
-    prepare: () => matteWithout('haze'),
+    label: 'Props without haze',
+    prepare: () => propsWithout('haze'),
   },
   propsBare: {
-    label: '... or any of these',
-    prepare: () => matteWithout('solid', 'shadow', 'haze'),
+    label: 'Props without all these',
+    prepare: () => propsWithout('solid', 'shadow', 'haze'),
   },
   corners: {label: 'Props the old way', prepare: unshareCorners},
   shadows: {

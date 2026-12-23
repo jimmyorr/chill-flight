@@ -1342,6 +1342,54 @@ const PROP_HAZE_VERTEX_MAIN = `
   }
   #endif
 `;
+// The light on props while their material has the define BY_DAY: only the sun
+// and moon, their shadows and the sky's light, on a surface with no shine.
+// Without the code for lamps and shine an iPhone draws a frame about 1.5 ms
+// faster, and by day it looks the same. updatePropMaterials
+// (terrain-chunks.js) sets the define while no lamp is lit.
+const PROP_DAY_LIGHT_GLSL = `
+  vec3 irradiance = ambientLightColor;
+  #if NUM_HEMI_LIGHTS > 0
+    irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal);
+  #endif
+  #if NUM_DIR_LIGHTS > 0
+    vec3 beam;
+    #pragma unroll_loop_start
+    for (int i = 0; i < NUM_DIR_LIGHTS; i ++) {
+      beam = directionalLights[i].color
+        * saturate(dot(normal, directionalLights[i].direction));
+      #if defined(USE_SHADOWMAP) && (UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS)
+        if (receiveShadow) beam *= getShadow(directionalShadowMap[i],
+          directionalLightShadows[i].shadowMapSize,
+          directionalLightShadows[i].shadowIntensity,
+          directionalLightShadows[i].shadowBias,
+          directionalLightShadows[i].shadowRadius, vDirectionalShadowCoord[i]);
+      #endif
+      irradiance += beam * cloudShade;
+    }
+    #pragma unroll_loop_end
+  #endif
+  reflectedLight.directDiffuse = irradiance * RECIPROCAL_PI
+    * diffuseColor.rgb * (1.0 - metalnessFactor);
+`;
+const unlessByDay = (code) => `#ifndef BY_DAY\n${code}\n#endif`;
+// Puts both kinds of light in a prop's fragment shader
+function addPropLight(code) {
+  const shade = 'float cloudShade = vCloudShade;';
+  const full = withCloudShade().replace(
+    'float cloudShade = cloudShadowAt(vWorldPosition);',
+    ''
+  );
+  code = code.replace(
+    '#include <lights_fragment_begin>',
+    `${shade}\n#ifdef BY_DAY\n${PROP_DAY_LIGHT_GLSL}\n#else\n${full}\n#endif`
+  );
+  for (const part of ['physical_fragment', 'fragment_maps', 'fragment_end']) {
+    const include = `#include <lights_${part}>`;
+    code = code.replace(include, unlessByDay(include));
+  }
+  return code;
+}
 const THIN_DITHER_GLSL =
   'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
@@ -1465,15 +1513,12 @@ export function createMaterial(params) {
       CLOUD_SHADOW_GLSL +
       GROUND_FOG_GLSL +
       shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <lights_fragment_begin>',
-      shader.instancing
-        ? withCloudShade().replace(
-            'cloudShadowAt(vWorldPosition)',
-            'vCloudShade'
-          )
-        : withCloudShade()
-    );
+    shader.fragmentShader = shader.instancing
+      ? addPropLight(shader.fragmentShader)
+      : shader.fragmentShader.replace(
+          '#include <lights_fragment_begin>',
+          withCloudShade()
+        );
 
     if (foliage) {
       // A 3D noise splits each canopy into lit clumps with lavender gaps.

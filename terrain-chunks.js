@@ -258,6 +258,7 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {ART_PAINTED} from './art-style.js';
 import {boatMat, buildSmallBoatGeos} from './boat-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from './farm-models.js';
 import {buildSwampGeos, createSwampFarCanopy} from './swamp-models.js';
@@ -678,6 +679,16 @@ function instancedCapacity(count, maxInstances = Infinity) {
   return Math.max(count, Math.min(maxInstances, cap));
 }
 
+// Props' materials whose light is simpler while no lamp is lit
+// (PROP_DAY_LIGHT_GLSL in constants.js); they start out that way
+const dayProps = new Set();
+function addDayProp(mat) {
+  if (ART_PAINTED || !mat.isMeshStandardMaterial || mat.metalness > 0.4) return;
+  if (dayProps.has(mat)) return;
+  dayProps.add(mat);
+  mat.defines.BY_DAY = '';
+}
+
 class GlobalInstanceManager {
   constructor() {
     this.types = new Map();
@@ -770,6 +781,7 @@ class GlobalInstanceManager {
     // Shadow-only mesh is allocated lazily in rebuildAll() only when shadow
     // casters of this type exist and shadows are enabled, and disposed when
     // count drops to 0.
+    addDayProp(mat);
     this.types.set(type, {
       type,
       idx: this.types.size,
@@ -5507,6 +5519,8 @@ export function updateLandMaterials(lampsLit) {
     breathe > 0 ||
     sheen > 0 ||
     hooks.perfTest?.oldWay === 'land';
+  // (The volcano's glow points straight up, past any props)
+  updatePropMaterials(lampsLit || persistentLighthouseLight?.intensity > 0);
   if (special === specialLight) return;
   specialLight = special;
   for (const chunk of chunks.values()) {
@@ -5514,6 +5528,56 @@ export function updateLandMaterials(lampsLit) {
     if (land) land.material = landMaterialAt(land.position.x, land.position.z);
   }
 }
+
+// Changes the props' materials over, one a frame: the first time each takes a
+// moment to set up, though its shader has been compiled
+let propsLit = false;
+const propsToChange = [];
+function updatePropMaterials(lit) {
+  if (lit !== propsLit) {
+    propsLit = lit;
+    propsToChange.length = 0;
+    propsToChange.push(...dayProps);
+  }
+  while (propsToChange.length) {
+    const mat = propsToChange.pop();
+    if ('BY_DAY' in mat.defines === !propsLit) continue;
+    if (propsLit) delete mat.defines.BY_DAY;
+    else mat.defines.BY_DAY = '';
+    mat.needsUpdate = true;
+    return;
+  }
+}
+
+// For the loading screen's warm-up: the shaders the props change over to.
+// The stand-ins' materials are kept, or their shaders would be thrown away
+const propStandIns = [];
+hooks.warmUps.push(async (at) => {
+  const meshes = [];
+  for (const {mat, geo, useColor} of globalInstancer.types.values()) {
+    if (!dayProps.has(mat) || propStandIns.some((s) => s.of === mat)) continue;
+    const other = mat.clone();
+    other.onBeforeCompile = mat.onBeforeCompile;
+    other.customProgramCacheKey = () => mat.customProgramCacheKey();
+    if ('BY_DAY' in mat.defines) delete other.defines.BY_DAY;
+    else other.defines.BY_DAY = '';
+    propStandIns.push({of: mat, other});
+    const mesh = createTreeInstancedMesh(
+      weldModel(geo, mat),
+      other,
+      1,
+      useColor
+    );
+    mesh.receiveShadow = true;
+    mesh.position.copy(at);
+    scene.add(mesh);
+    meshes.push(mesh);
+  }
+  return () => {
+    scene.remove(...meshes);
+    for (const mesh of meshes) mesh.dispose();
+  };
+});
 
 // For the loading screen's warm-up (hooks.warmUps): both, so neither compiles
 // in flight, at dusk or at the desert's edge
