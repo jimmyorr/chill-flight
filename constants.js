@@ -1214,6 +1214,14 @@ export function withCloudShade(
   );
 }
 
+// Leaves the code for shadows falling on it out of a material with the define
+// UNSHADED. Goes in front of both of its shaders.
+export const UNSHADED_GLSL = `
+#ifdef UNSHADED
+  #undef USE_SHADOWMAP
+#endif
+`;
+
 // GLSL: low mist lying in the valleys and on the water, thick at the water
 // line and thinning with height (exponential height fog, integrated along
 // the view ray), so ridges and peaks stand clear of it. groundFogAlong(cam,

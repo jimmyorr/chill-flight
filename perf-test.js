@@ -13,6 +13,7 @@ import {
   chunks,
   plainTerrainMaterial,
   terrainMaterial,
+  unshadedTerrainMaterial,
   waterMaterial,
 } from './terrain-geometry.js';
 import {state} from './state.js';
@@ -55,7 +56,12 @@ function hideObjects(matches) {
   };
 }
 
-const isLand = (m) => m === terrainMaterial || m === plainTerrainMaterial;
+const landMaterials = [
+  terrainMaterial,
+  plainTerrainMaterial,
+  unshadedTerrainMaterial,
+];
+const isLand = (m) => landMaterials.includes(m);
 
 /** Draws objects with other materials; `swaps` is [mesh, its own, other]. */
 const swapMaterials = (swaps) => () => {
@@ -141,6 +147,24 @@ const PROP_CUTS = {
       ''
     );
   },
+  // One lookup into the shadow map, not five round a disk
+  soft(shader) {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        'void main() {',
+        `float oneShadow(sampler2DShadow map, vec4 at, float bias) {
+          vec2 edge = abs(at.xy * 2.0 - 1.0);
+          float fade = 1.0 - smoothstep(0.8, 1.0, max(edge.x, edge.y));
+          return mix(1.0, texture(map, at.xyz + vec3(0.0, 0.0, bias)), fade);
+        }
+        void main() {`
+      )
+      .replace(
+        /getShadow\(directionalShadowMap\[i\][^;]*;/,
+        `oneShadow(directionalShadowMap[i], vDirectionalShadowCoord[i],
+          directionalLightShadows[i].shadowBias);`
+      );
+  },
   haze(shader) {
     shader.vertexShader = cut(
       shader.vertexShader,
@@ -197,10 +221,12 @@ function flattenLand() {
   return swapLand(new THREE.MeshBasicMaterial({color: 0x5a7a4a}));
 }
 
-function swapLand(material) {
+function swapLand(material, from) {
   const swaps = [];
   scene.traverse((o) => {
-    if (isLand(o.material)) swaps.push([o, o.material, material]);
+    if (from ? o.material === from : isLand(o.material)) {
+      swaps.push([o, o.material, material]);
+    }
   });
   return swapMaterials(swaps);
 }
@@ -398,14 +424,13 @@ const SETTINGS = {
     label: 'Props, no shadow code',
     prepare: () => changeMaterials('propsNoShadow', noShadowCode),
   },
-  landFar: {
-    label: 'Far land, no shadow code',
-    prepare: () =>
-      changeMaterials(
-        'landFar',
-        noShadowCode,
-        (o) => isLand(o.material) && isUnshaded(o)
-      ),
+  landShadow: {
+    label: 'Far land with shadow code',
+    prepare: () => swapLand(plainTerrainMaterial, unshadedTerrainMaterial),
+  },
+  propsSoft: {
+    label: 'Props, one shadow lookup',
+    prepare: () => propsWithout('soft'),
   },
   propsHaze: {
     label: 'Props without haze',

@@ -223,6 +223,7 @@ import {
   streetlightPoleMat,
   tallDeciduousGeos,
   plainTerrainMaterial,
+  unshadedTerrainMaterial,
   terrainMaterial,
   treeLeavesBaseMat,
   treeLeavesGeo,
@@ -5546,6 +5547,37 @@ function enableChunkInstanceCulling(group) {
 // Whether the land may need the code for lamps and the mushroom trip
 let specialLight = false;
 
+// Whether everything in a sphere (in the world) is out of the shadow map's
+// reach, with room to spare: the map may move before the next check
+const SHADOW_REACH_MARGIN = 200;
+const _seenBySun = new THREE.Vector3();
+function isOutOfShadowMap(center, radius) {
+  const {matrixWorldInverse, right} = dirLight.shadow.camera;
+  _seenBySun.copy(center).applyMatrix4(matrixWorldInverse);
+  return (
+    Math.max(Math.abs(_seenBySun.x), Math.abs(_seenBySun.y)) >
+    right + radius + SHADOW_REACH_MARGIN
+  );
+}
+
+const _landMiddle = new THREE.Vector3();
+function updateLandMaterial(land) {
+  const {x, z} = land.position;
+  let material = landMaterialAt(x, z);
+  if (material === plainTerrainMaterial) {
+    if (!land.geometry.boundingSphere) land.geometry.computeBoundingSphere();
+    const {center, radius} = land.geometry.boundingSphere;
+    _landMiddle.addVectors(center, land.position);
+    if (isOutOfShadowMap(_landMiddle, radius)) {
+      material = unshadedTerrainMaterial;
+    }
+  }
+  // (?perf=test puts other materials on the land for a moment)
+  if (land.userData.picked === material) return;
+  land.userData.picked = material;
+  land.material = material;
+}
+
 // The land's material for the chunk with its middle at (x, z)
 function landMaterialAt(x, z) {
   const half = CHUNK_SIZE / 2;
@@ -5560,7 +5592,7 @@ function landMaterialAt(x, z) {
 // Each frame: whether any lamp is lit
 export function updateLandMaterials(lampsLit) {
   const {x: breathe, y: sheen} = terrainUniforms.uTripGround.value;
-  const special =
+  specialLight =
     lampsLit ||
     persistentLighthouseLight?.intensity > 0 ||
     breathe > 0 ||
@@ -5568,11 +5600,8 @@ export function updateLandMaterials(lampsLit) {
     hooks.perfTest?.oldWay === 'land';
   // (The volcano's glow points straight up, past any props)
   updateDayMaterials(lampsLit || persistentLighthouseLight?.intensity > 0);
-  if (special === specialLight) return;
-  specialLight = special;
   for (const chunk of chunks.values()) {
-    const {land} = chunk.userData;
-    if (land) land.material = landMaterialAt(land.position.x, land.position.z);
+    if (chunk.userData.land) updateLandMaterial(chunk.userData.land);
   }
 }
 
@@ -5618,12 +5647,16 @@ hooks.warmUps.push(async (at) => {
   };
 });
 
-// For the loading screen's warm-up (hooks.warmUps): both, so neither compiles
+// For the loading screen's warm-up (hooks.warmUps): all three, so none compiles
 // in flight, at dusk or at the desert's edge
 hooks.warmUps.push(async (at) => {
   const chunk = [...chunks.values()].find((c) => c.userData.land);
   if (!chunk) return null;
-  const meshes = [terrainMaterial, plainTerrainMaterial].map((material) => {
+  const meshes = [
+    terrainMaterial,
+    plainTerrainMaterial,
+    unshadedTerrainMaterial,
+  ].map((material) => {
     const mesh = new THREE.Mesh(chunk.userData.land.geometry, material);
     mesh.receiveShadow = true;
     mesh.position.copy(at);

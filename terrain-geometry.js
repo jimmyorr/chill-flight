@@ -87,6 +87,7 @@ import {
   SETTLED_SNOW_GLSL,
   SKY_TABLE_GLSL,
   SUN_CORE_GLSL,
+  UNSHADED_GLSL,
   addDayLight,
   unlessByDay,
   TRIP_GROUND_VERTEX_GLSL,
@@ -986,6 +987,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
      #endif
     `
   );
+
+  shader.vertexShader = UNSHADED_GLSL + shader.vertexShader;
+  shader.fragmentShader = UNSHADED_GLSL + shader.fragmentShader;
 };
 
 addHeadlightPool(terrainMaterial);
@@ -1002,6 +1006,16 @@ plainTerrainMaterial.defines = {
 };
 plainTerrainMaterial.onBeforeCompile = terrainMaterial.onBeforeCompile;
 plainTerrainMaterial.customProgramCacheKey =
+  terrainMaterial.customProgramCacheKey;
+
+// And plain land the shadow map doesn't reach: most of what's in view
+export const unshadedTerrainMaterial = plainTerrainMaterial.clone();
+unshadedTerrainMaterial.defines = {
+  ...plainTerrainMaterial.defines,
+  UNSHADED: '',
+};
+unshadedTerrainMaterial.onBeforeCompile = terrainMaterial.onBeforeCompile;
+unshadedTerrainMaterial.customProgramCacheKey =
   terrainMaterial.customProgramCacheKey;
 
 // The water's swell (GLSL), shared with the foam in particles.js so it
