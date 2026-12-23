@@ -14,6 +14,7 @@ import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {performanceMonitor} from './game-performance.js';
 import {hooks} from './hooks.js';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {originalModel} from './weld.js';
 import {
   EVERYTHING_ON,
@@ -139,15 +140,25 @@ function clearGlass() {
 // Draws the picture into a texture that smooths edges with this many samples:
 // a canvas keeps its own setting for good, and two flights can't be compared
 // as the phone's heat makes a bigger difference
+let showOffscreen = null; // without it the browser doesn't wait for the drawing
 const setTarget = renderer?.setRenderTarget.bind(renderer);
 function drawOffscreen(samples) {
   const {x: w, y: h} = renderer.getDrawingBufferSize(new THREE.Vector2());
   const target = new THREE.WebGLRenderTarget(w, h, {samples});
+  const quad = new FullScreenQuad(
+    new THREE.MeshBasicMaterial({map: target.texture})
+  );
   return () => {
+    showOffscreen = () => {
+      setTarget(null);
+      quad.render(renderer);
+      setTarget(target);
+    };
     renderer.setRenderTarget = (to, ...rest) =>
       setTarget(to ?? target, ...rest);
     setTarget(target);
     return () => {
+      showOffscreen = null;
       renderer.setRenderTarget = setTarget;
       setTarget(null);
     };
@@ -396,6 +407,7 @@ if (ChillFlightLogic.PERF_TEST && renderer && dirLight) {
         renderer.shadowMap.needsUpdate = shadows;
         draw();
       }
+      showOffscreen?.();
     },
     endFrame: countFrame,
   };
