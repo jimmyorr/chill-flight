@@ -1,0 +1,1 @@
+export{i as AppWeb}from"./vendor-BiRKycgu.js";

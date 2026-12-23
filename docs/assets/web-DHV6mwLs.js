@@ -1,1 +1,0 @@
-export{i as AppWeb}from"./vendor-0rvAkyKC.js";
