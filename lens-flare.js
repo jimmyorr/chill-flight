@@ -248,6 +248,29 @@ const _screen = new THREE.Vector3();
 const _corner = new THREE.Vector2();
 const _camPos = new THREE.Vector3();
 
+// Copies the 16x16 pixels at _corner. WebGL can't copy straight out of a
+// target with several samples a pixel, so those are averaged into the
+// target's own texture first
+function copyPixels(renderer, texture) {
+  const target = renderer.getRenderTarget();
+  const buffers = target?.samples ? renderer.properties.get(target) : null;
+  const multisampled = buffers?.__webglMultisampledFramebuffer;
+  if (!multisampled) {
+    renderer.copyFramebufferToTexture(texture, _corner);
+    return;
+  }
+  const gl = renderer.getContext();
+  const {x, y} = _corner;
+  const box = [x, y, x + 16, y + 16];
+  const resolved = buffers.__webglFramebuffer;
+  renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, multisampled);
+  renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolved);
+  gl.blitFramebuffer(...box, ...box, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, resolved);
+  renderer.copyFramebufferToTexture(texture, _corner);
+  renderer.state.bindFramebuffer(gl.FRAMEBUFFER, multisampled);
+}
+
 function createFlare() {
   const textures = makeTextures();
   let tempMap = new THREE.FramebufferTexture(16, 16);
@@ -341,7 +364,7 @@ function createFlare() {
       snappedY,
       _screen.z
     );
-    renderer.copyFramebufferToTexture(tempMap, _corner);
+    copyPixels(renderer, tempMap);
     renderer.renderBufferDirect(
       camera,
       null,
@@ -350,7 +373,7 @@ function createFlare() {
       testMesh,
       null
     );
-    renderer.copyFramebufferToTexture(occlusionMap, _corner);
+    copyPixels(renderer, occlusionMap);
     restoreMaterial.uniforms.map.value = tempMap;
     restoreMaterial.uniforms.scale.value.copy(testScale);
     restoreMaterial.uniforms.screenPosition.value.set(

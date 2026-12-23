@@ -16,6 +16,7 @@
 // smoothing on or off whatever the preset, for comparing.
 // The classic style (and VR) renders straight to the screen as before.
 import * as THREE from 'three';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {FXAAShader} from 'three/addons/shaders/FXAAShader.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {hooks} from './hooks.js';
@@ -341,13 +342,63 @@ function ensureFxaa() {
   }
 }
 
+// Draws the scene into a texture with this many samples a pixel, then copies
+// it to the screen: the browser's own smoothing always takes 4
+let smoothTarget = null;
+let copyQuad = null;
+function renderSmoothed(scene, camera, samples) {
+  renderer.getDrawingBufferSize(size);
+  if (!smoothTarget) {
+    smoothTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+      samples,
+      resolveDepthBuffer: false,
+    });
+    copyQuad = new FullScreenQuad(
+      new THREE.ShaderMaterial({
+        uniforms: {tDiffuse: {value: smoothTarget.texture}},
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0.0, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D tDiffuse;
+          varying vec2 vUv;
+          void main() {
+            gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false,
+      })
+    );
+  } else if (smoothTarget.width !== size.x || smoothTarget.height !== size.y) {
+    smoothTarget.setSize(size.x, size.y);
+  }
+  renderer.setRenderTarget(smoothTarget);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  copyQuad.render(renderer);
+}
+
 // Renders one frame of the game, with outlines when the art style has them
 // and (anime, ?blur=1) peripheral motion blur when driving at speed.
 export function renderFrame(scene, camera) {
   hooks.beforeRender?.(camera);
   if (!renderer) return;
   if (!enabled || renderer.xr.isPresenting) {
-    renderer.render(scene, camera);
+    if (
+      ChillFlightLogic.MSAA &&
+      state.graphicsPreset !== 'low' &&
+      !renderer.xr.isPresenting &&
+      !renderer.getRenderTarget()
+    ) {
+      renderSmoothed(scene, camera, ChillFlightLogic.MSAA);
+    } else {
+      renderer.render(scene, camera);
+    }
     return;
   }
   const blur =

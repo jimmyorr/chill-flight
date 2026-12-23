@@ -100,12 +100,31 @@ function unshareCorners() {
 
 // Draws the land's shapes in one colour
 function flattenLand() {
-  const flat = new THREE.MeshBasicMaterial({color: 0x5a7a4a});
+  return swapLand(new THREE.MeshBasicMaterial({color: 0x5a7a4a}));
+}
+
+function swapLand(material) {
   const swaps = [];
   scene.traverse((o) => {
-    if (o.material === terrainMaterial) swaps.push([o, o.material, flat]);
+    if (o.material === terrainMaterial) swaps.push([o, o.material, material]);
   });
   return swapMaterials(swaps);
+}
+
+// The land with parts of its shader changed: [what, by what] pairs
+function changeLand(name, ...changes) {
+  const material = terrainMaterial.clone();
+  material.onBeforeCompile = (shader, r) => {
+    terrainMaterial.onBeforeCompile(shader, r);
+    for (const [from, to] of changes) {
+      if (!shader.fragmentShader.includes(from)) {
+        throw new Error(`The land's shader has no "${from}"`);
+      }
+      shader.fragmentShader = shader.fragmentShader.replace(from, to);
+    }
+  };
+  material.customProgramCacheKey = () => name;
+  return swapLand(material);
 }
 
 // Shadows are still drawn, but no surface looks up whether it's in one
@@ -195,6 +214,34 @@ const SETTINGS = {
   },
   lookups: {label: 'No shadows on things', prepare: ignoreShadows},
   land: {label: 'Land in flat colour', prepare: flattenLand},
+  landDetail: {
+    label: 'Land without texture',
+    prepare: () =>
+      changeLand('landDetail', [
+        'terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);',
+        '',
+      ]),
+  },
+  landWind: {
+    label: 'Land without gusts',
+    prepare: () => changeLand('landWind', ['#define GRASS_SHEEN', '']),
+  },
+  landMist: {
+    label: 'Land without mist',
+    prepare: () =>
+      changeLand('landMist', [
+        'groundFogAlong(cameraPosition, vWorldPosition)',
+        '0.0',
+      ]),
+  },
+  landRock: {
+    label: 'Land, plain rock light',
+    prepare: () =>
+      changeLand('landRock', [
+        '{\n        vec3 faceN = ',
+        'if (false) {\n        vec3 faceN = ',
+      ]),
+  },
   // Compare these three with each other, not with everything on
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
   smooth2: {label: 'Edges, 2 samples', prepare: () => drawOffscreen(2)},

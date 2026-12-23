@@ -265,8 +265,10 @@ export const ChillFlightLogic = {};
     Math.max(5, parseFloat(getParam('perfSeconds', '')) || 80)
   );
   const PERF_ONLY = getParam('perfOnly', null);
-  // ?msaa=0 turns antialiasing off, to time it on a phone
-  const MSAA = getParam('msaa', null) !== '0';
+  // ?msaa=0 turns antialiasing off, and 2 or 4 smooths edges with that many
+  // samples in a texture (outline-pass.js) instead of leaving it to the
+  // browser, to time them on a phone. Null leaves it to the browser
+  const MSAA = getParam('msaa', null) && parseInt(getParam('msaa', null), 10);
   // ?dpr=1.75 draws that many pixels per CSS pixel, whatever the preset says
   const DPR = parseFloat(getParam('dpr', null)) || null;
   // Flying together (multiplayer.js): ?room= a room code to join (an invite

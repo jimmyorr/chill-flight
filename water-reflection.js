@@ -74,7 +74,7 @@ function ensureTarget(scale) {
       stencilBuffer: false,
       // Smooths the stair-stepped edges of mountains and the plane, which
       // the water magnifies several times (cheap on phone GPUs)
-      samples: ChillFlightLogic.MSAA ? 4 : 0,
+      samples: ChillFlightLogic.MSAA ?? 4,
     });
     reflTarget.texture.generateMipmaps = false;
   } else if (reflTarget.width !== w || reflTarget.height !== h) {
