@@ -300,6 +300,7 @@ const TREE_TILE_CHUNKS = 4;
 // tiles are drawn whole, so smaller ones save triangles there.
 const FAR_TILE_CHUNKS = 8;
 const FAR_TILE_CHUNKS_VR = 4;
+const REBUILD_WAIT_MS = 500;
 
 // Which tile a chunk is in. Every flight starts at chunk 0, so that's the
 // middle of a tile: at the corner of four, the start took a fifth more draws
@@ -399,11 +400,48 @@ const WALL_CLOSE_UP_RANGE = 250;
 const CLOSE_CELLS = 4;
 const CLOSE_CELL_SIZE = CHUNK_SIZE / CLOSE_CELLS;
 const ALL_CELLS = (1 << (CLOSE_CELLS * CLOSE_CELLS)) - 1;
+const CLOSE_UP_EARLY = 120;
+const CLOSE_UP_LATE = 400;
+
+// From (x, z), `oy` above the ground, to a cell of the chunk whose corner is
+// at (left, top)
+function cellDistance(cell, left, top, x, oy, z) {
+  const x0 = left + (cell % CLOSE_CELLS) * CLOSE_CELL_SIZE;
+  const z0 = top + Math.floor(cell / CLOSE_CELLS) * CLOSE_CELL_SIZE;
+  const ox = Math.max(x0 - x, x - x0 - CLOSE_CELL_SIZE, 0);
+  const oz = Math.max(z0 - z, z - z0 - CLOSE_CELL_SIZE, 0);
+  return Math.hypot(ox, oy, oz);
+}
+
+// Whether a cell within range is missing from `masks`, or one is long past
+function closeUpMasksOff(masks, range, x, y, z, cx, cz) {
+  let i = 0;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++, i++) {
+      const maxY = chunks.get(`${cx + dx},${cz + dz}`)?.userData?.maxY ?? 800;
+      const oy = Math.max(y - maxY, 0);
+      if (oy > range && masks[i] === 0) continue;
+      const left = (cx + dx - 0.5) * CHUNK_SIZE;
+      const top = (cz + dz - 0.5) * CHUNK_SIZE;
+      for (let cell = 0; cell < CLOSE_CELLS * CLOSE_CELLS; cell++) {
+        const d = cellDistance(cell, left, top, x, oy, z);
+        const close = (masks[i] >> cell) & 1;
+        if (close ? d > range + CLOSE_UP_LATE : d <= range) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Which cells of the nine chunks round (cx, cz) are within `range` of
 // (x, y, z) in 3D (measured above each chunk's maxY so flying high above the
 // clouds drops close-up prop models down to their base stand-ins), as one
 // number of bits per chunk. Returns whether any changed.
-function updateCloseUpMasks(masks, range, x, y, z, cx, cz) {
+// Each change rebuilds tiles, so they're redone only when a cell comes within
+// range that isn't in yet, or one falls CLOSE_UP_LATE behind; those about to
+// come within range (CLOSE_UP_EARLY) are then taken along.
+function updateCloseUpMasks(masks, range, x, y, z, cx, cz, moved) {
+  if (!moved && !closeUpMasksOff(masks, range, x, y, z, cx, cz)) return false;
   let changed = false;
   let i = 0;
   for (let dz = -1; dz <= 1; dz++) {
@@ -414,11 +452,8 @@ function updateCloseUpMasks(masks, range, x, y, z, cx, cz) {
       const top = (cz + dz - 0.5) * CHUNK_SIZE;
       let mask = 0;
       for (let cell = 0; cell < CLOSE_CELLS * CLOSE_CELLS; cell++) {
-        const x0 = left + (cell % CLOSE_CELLS) * CLOSE_CELL_SIZE;
-        const z0 = top + Math.floor(cell / CLOSE_CELLS) * CLOSE_CELL_SIZE;
-        const ox = Math.max(x0 - x, x - x0 - CLOSE_CELL_SIZE, 0);
-        const oz = Math.max(z0 - z, z - z0 - CLOSE_CELL_SIZE, 0);
-        if (Math.hypot(ox, oy, oz) <= range) mask |= 1 << cell;
+        const d = cellDistance(cell, left, top, x, oy, z);
+        if (d <= range + CLOSE_UP_EARLY) mask |= 1 << cell;
       }
       if (masks[i] !== mask) {
         masks[i] = mask;
@@ -660,6 +695,7 @@ class GlobalInstanceManager {
     // The props' tiles all sit at the world's origin (scene-culling.js)
     this.group.userData.staticMatrices = true;
     scene.add(this.group);
+    this._rebuildAt = 0;
     this._dirty = true;
     this._planeChunkX = NaN;
     // Range -> cells of the nine chunks round the plane within it (as bits)
@@ -697,6 +733,12 @@ class GlobalInstanceManager {
 
   requestRebuild() {
     this._dirty = true;
+  }
+
+  // For map chunks that come and go at the edge of the draw distance: every
+  // rebuild costs a few ms, so those within REBUILD_WAIT_MS share one
+  requestRebuildSoon() {
+    this._rebuildAt ||= performance.now() + REBUILD_WAIT_MS;
   }
 
   _createShadowMesh(geo, mat, capacity, customDepthMaterial) {
@@ -944,6 +986,7 @@ class GlobalInstanceManager {
       typeof window !== 'undefined' && state.isFreeCamera ? camera : planeGroup;
     const planeChunkX = Math.round(target.position.x / CHUNK_SIZE);
     const planeChunkZ = Math.round(target.position.z / CHUNK_SIZE);
+    let moved = false; // into another chunk
     if (
       planeChunkX !== this._planeChunkX ||
       planeChunkZ !== this._planeChunkZ
@@ -951,6 +994,7 @@ class GlobalInstanceManager {
       this._planeChunkX = planeChunkX;
       this._planeChunkZ = planeChunkZ;
       this._dirty = true;
+      moved = true;
     }
     for (const [range, masks] of this._closeMasks) {
       if (
@@ -961,7 +1005,8 @@ class GlobalInstanceManager {
           target.position.y,
           target.position.z,
           planeChunkX,
-          planeChunkZ
+          planeChunkZ,
+          moved
         )
       ) {
         this._dirty = true;
@@ -1009,8 +1054,12 @@ class GlobalInstanceManager {
     ) {
       this._dirty = true;
     }
+    if (this._rebuildAt && performance.now() >= this._rebuildAt) {
+      this._dirty = true;
+    }
     if (!this._dirty) return;
     this._dirty = false;
+    this._rebuildAt = 0;
     groundShadeChanged();
     this._shadowsUnseen.length = 0;
 
@@ -5788,9 +5837,7 @@ export function updateChunks() {
   );
   _hasPendingEvictions = moreRemain;
 
-  if (evicted > 0) {
-    globalInstancer.requestRebuild();
-  }
+  if (evicted > 0) globalInstancer.requestRebuildSoon();
 }
 
 // A queued chunk is ready to build once its worker result has arrived. It is
@@ -5802,6 +5849,13 @@ function isChunkReady(key) {
     workerChunkFailed.has(key) ||
     !terrainWorkerManager.isSupported
   );
+}
+
+// Whether a chunk is so far off that its props can turn up a moment late
+function isFarChunk({cx, cz}) {
+  if (state.isWarmingUp) return false;
+  const {x, z} = getChunkAnchor().position;
+  return Math.hypot(cx - x / CHUNK_SIZE, cz - z / CHUNK_SIZE) > 4;
 }
 
 // Builds ready chunks, highest priority first, until budgetMs is used up
@@ -5819,13 +5873,9 @@ export function processChunkQueue(budgetMs = 4) {
       MAX_FLIGHT_EVICTIONS_PER_FRAME
     );
     _hasPendingEvictions = moreRemain;
-    if (evicted > 0) {
-      globalInstancer.requestRebuild();
-    }
+    if (evicted > 0) globalInstancer.requestRebuildSoon();
   }
   if (state.chunkQueue.length === 0) return 1.0;
-
-  let generatedThisFrame = 0;
 
   while (state.chunkQueue.length > 0) {
     let itemIdx = -1;
@@ -5845,14 +5895,11 @@ export function processChunkQueue(budgetMs = 4) {
 
     if (!chunks.has(item.key)) {
       chunks.set(item.key, generateChunk(item.cx, item.cz, workerData));
-      generatedThisFrame++;
+      if (isFarChunk(item)) globalInstancer.requestRebuildSoon();
+      else globalInstancer.requestRebuild();
     }
 
     if (performance.now() - start >= budgetMs) break;
-  }
-
-  if (generatedThisFrame > 0) {
-    globalInstancer.requestRebuild();
   }
 
   return getChunkLoadingProgress();
