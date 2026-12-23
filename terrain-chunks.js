@@ -301,6 +301,10 @@ const TREE_TILE_CHUNKS = 4;
 const FAR_TILE_CHUNKS = 8;
 const FAR_TILE_CHUNKS_VR = 4;
 
+// Which tile a chunk is in. Every flight starts at chunk 0, so that's the
+// middle of a tile: at the corner of four, the start took a fifth more draws
+const tileAt = (chunk, span) => Math.floor(chunk / span + 0.5);
+
 // The tiles don't cast shadows: that would draw every tree within draw
 // distance (~10 km) into the shadow map. Instead a shadow-only mesh per type
 // holds just the chunks whose box touches the shadow camera's frustum. The
@@ -957,12 +961,10 @@ class GlobalInstanceManager {
         this._dirty = true;
       }
     }
-    const smallTiles = hooks.perfTest?.oldWay === 'tiles';
-    const farTileSpan =
-      renderer.xr.isPresenting || smallTiles
-        ? FAR_TILE_CHUNKS_VR
-        : FAR_TILE_CHUNKS;
-    const tileSpan = smallTiles ? 2 : TREE_TILE_CHUNKS;
+    const tileSpan = TREE_TILE_CHUNKS;
+    const farTileSpan = renderer.xr.isPresenting
+      ? FAR_TILE_CHUNKS_VR
+      : FAR_TILE_CHUNKS;
     if (farTileSpan !== this._farTileSpan) {
       // (Entering or leaving VR: every far tile covers a different square now)
       this.clear();
@@ -1053,11 +1055,11 @@ class GlobalInstanceManager {
       if (!instanceData) return;
       const id = (chunk.userData._instId ??= ++this._nextChunkId);
       const {chunkX, chunkZ} = chunk.userData;
-      const tileX = Math.floor(chunkX / tileSpan);
-      const tileZ = Math.floor(chunkZ / tileSpan);
+      const tileX = tileAt(chunkX, tileSpan);
+      const tileZ = tileAt(chunkZ, tileSpan);
       const tileKey = tileX + ',' + tileZ;
-      const farTileX = Math.floor(chunkX / farTileSpan);
-      const farTileZ = Math.floor(chunkZ / farTileSpan);
+      const farTileX = tileAt(chunkX, farTileSpan);
+      const farTileZ = tileAt(chunkZ, farTileSpan);
       const farTileKey = farTileX + ',' + farTileZ;
       const chunkDistance = Math.max(
         Math.abs(chunkX - planeChunkX),
