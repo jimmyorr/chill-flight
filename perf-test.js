@@ -170,7 +170,8 @@ const SETTINGS = {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
   },
-  glass: {label: 'No blurred glass', prepare: clearGlass},
+  // The browser blurs once a frame, however often the game draws it
+  glass: {label: 'No blurred glass', prepare: clearGlass, once: true},
   scene: {label: 'Empty picture', prepare: () => hideObjects(() => true)},
 };
 
@@ -265,8 +266,10 @@ function finish() {
   const result = summarizeRounds(rounds, ids);
   const cpu = [cpuStart, cpuProbe()];
   // Whole frames, drawn `draws` times: the panel below divides by that
+  // (all but `once` settings, such as glass)
   sendResult({kind: 'test', rounds: rounds.length, draws, cpu, ...result});
-  const ms = (x) => `${x < 0 ? '-' : ''}${Math.abs(x / draws).toFixed(1)}`;
+  const ms = (x, times = draws) =>
+    `${x < 0 ? '-' : ''}${Math.abs(x / times).toFixed(1)}`;
   showPanel(
     [
       `Speed test 7 · ${browserName()} · ${window.__COMMIT_HASH__ || 'dev'}`,
@@ -277,11 +280,13 @@ function finish() {
       `A frame takes ${ms(result.ms)} ms`,
       `(${ms(result.first)} at the start, ${ms(result.last)} at the end)`,
       'Saved by switching off:',
-      ...result.settings.map(
-        ({id, saved, error}) =>
-          `${SETTINGS[id].label.padEnd(22)}${ms(saved).padStart(5)} ` +
-          `± ${ms(error)} ms`
-      ),
+      ...result.settings.map(({id, saved, error}) => {
+        const times = SETTINGS[id].once ? 1 : draws;
+        return (
+          `${SETTINGS[id].label.padEnd(22)}${ms(saved, times).padStart(5)} ` +
+          `± ${ms(error, times)} ms`
+        );
+      }),
       '',
       `${rounds.length} rounds. Done. Please send a screenshot.`,
     ].join('\n')
