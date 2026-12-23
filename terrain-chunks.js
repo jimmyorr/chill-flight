@@ -329,10 +329,16 @@ const PROP_SHADOW_HEIGHT = 60; // the tallest usual props, trees and towers
 const _viewDir = new THREE.Vector3();
 const _lightDir = new THREE.Vector3();
 const _shadowPoint = new THREE.Vector3();
+// Sets the two directions shadowInView goes by
+export function aimShadowView() {
+  camera.getWorldDirection(_viewDir);
+  _lightDir.subVectors(dirLight.target.position, dirLight.position).normalize();
+}
+
 // Whether shadows of a chunk's props may fall within `margin` units of the
 // view, taken as a cone round the whole screen so rolling changes nothing.
-// `_viewDir` and `_lightDir` must be set.
-function shadowInView(chunk, margin) {
+// Call aimShadowView first.
+export function shadowInView(chunk, margin) {
   const {minY = 0, maxY = 800, chunkX, chunkZ} = chunk.userData;
   const slope =
     Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) *
@@ -993,10 +999,7 @@ class GlobalInstanceManager {
     // (VR sees wider than the camera's own field of view)
     const trimShadows = hasShadowCam && !renderer.xr.isPresenting;
     if (trimShadows) {
-      camera.getWorldDirection(_viewDir);
-      _lightDir
-        .subVectors(dirLight.target.position, dirLight.position)
-        .normalize();
+      aimShadowView();
     }
     if (
       !this._dirty &&

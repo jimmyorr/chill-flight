@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {CHUNK_SIZE} from './constants.js';
 import {chunks} from './terrain-geometry.js';
+import {aimShadowView, shadowInView} from './terrain-chunks.js';
 import {viewWedge} from './view-trim.js';
 
 // Objects that have been placed at least once: a hidden one can wait until
@@ -112,6 +113,7 @@ export function hideUnseenChunks(camera, hidden, shadowLight = null) {
     _shadowCam.lookAt(shadowLight.target.position);
     _shadowCam.updateMatrixWorld();
     frustumOf(_shadowCam, _shadowFrustum);
+    aimShadowView();
   }
   const half = CHUNK_SIZE / 2 + CHUNK_SPILL;
   for (const chunk of chunks.values()) {
@@ -121,7 +123,13 @@ export function hideUnseenChunks(camera, hidden, shadowLight = null) {
     _box.min.set(x - half, CHUNK_LOW, z - half);
     _box.max.set(x + half, CHUNK_HIGH, z + half);
     if (_viewFrustum.intersectsBox(_box)) continue;
-    if (shadowLight && _shadowFrustum.intersectsBox(_box)) continue;
+    if (
+      shadowLight &&
+      _shadowFrustum.intersectsBox(_box) &&
+      shadowInView(chunk, CHUNK_SPILL)
+    ) {
+      continue;
+    }
     chunk.visible = false;
     hidden.push(chunk);
   }
