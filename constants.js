@@ -1529,6 +1529,7 @@ export function addHeadlightPool(material, gain = 1) {
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
+        #ifndef DAY_LAND
         if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
           vec3 toLight = uHeadlightPos - vHeadlightWorld;
           float d = length(toLight);
@@ -1539,7 +1540,8 @@ export function addHeadlightPool(material, gain = 1) {
           float facing = dot(normal, (viewMatrix * vec4(toLight, 0.0)).xyz);
           float shade = clamp(0.55 + 0.45 * facing, 0.0, 1.0);
           reflectedLight.directDiffuse += diffuseColor.rgb * uHeadlightColor * (beam * reach * shade * ${gain.toFixed(2)});
-        }`
+        }
+        #endif`
       );
   };
   material.customProgramCacheKey = () => key;

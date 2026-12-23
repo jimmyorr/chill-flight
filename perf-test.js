@@ -114,12 +114,24 @@ function swapLand(material) {
 // Parts of the land's shader to leave out, each as [what, by what] pairs
 const LAND_CHANGES = {
   detail: [['terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);', '']],
+  shortDetail: [
+    [
+      'terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);',
+      `{
+        vec2 wp = vWorldPosition.xz;
+        float near = 1.0 - smoothstep(350.0, 1800.0, vDistanceXZ);
+        float patches = terrainNoise(wp * 0.028) - 0.5;
+        float hills = terrainNoise(wp * 0.0014 + vec2(3.7, 11.2)) - 0.5;
+        diffuseColor.rgb *= 1.0 + patches * 0.13 * near + hills * vec3(0.2, 0.08, -0.2);
+      }`,
+    ],
+  ],
   mist: [['groundFogAlong(cameraPosition, vWorldPosition)', '0.0']],
   rock: [['{\n        vec3 faceN = ', 'if (false) {\n        vec3 faceN = ']],
   // Headlights, the volcano and the lighthouse, which are off by day
   lamps: [
-    ['#if ( NUM_POINT_LIGHTS > 0 )', '#if 0 && ( NUM_POINT_LIGHTS > 0 )'],
-    ['#if ( NUM_SPOT_LIGHTS > 0 )', '#if 0 && ( NUM_SPOT_LIGHTS > 0 )'],
+    ['&& ( NUM_POINT_LIGHTS > 0 )', '&& 0'],
+    ['&& ( NUM_SPOT_LIGHTS > 0 )', '&& 0'],
   ],
   // The sky's light without its faint highlight
   sky: [
@@ -147,8 +159,9 @@ const LAND_CHANGES = {
 };
 
 // The land with parts of its shader changed: [what, by what] pairs
-function changeLand(name, ...changes) {
+function changeLand(name, changes, defines) {
   const material = terrainMaterial.clone();
+  Object.assign(material.defines, defines);
   material.onBeforeCompile = (shader, r) => {
     terrainMaterial.onBeforeCompile(shader, r);
     for (const [from, to] of changes) {
@@ -251,36 +264,59 @@ const SETTINGS = {
   land: {label: 'Land in flat colour', prepare: flattenLand},
   landDetail: {
     label: 'Land without texture',
-    prepare: () => changeLand('landDetail', ...LAND_CHANGES.detail),
+    prepare: () => changeLand('landDetail', LAND_CHANGES.detail),
   },
   landMist: {
     label: 'Land without mist',
-    prepare: () => changeLand('landMist', ...LAND_CHANGES.mist),
+    prepare: () => changeLand('landMist', LAND_CHANGES.mist),
+  },
+  // Without the code for the desert, the alien lands, the volcano and the
+  // mushrooms, then without the lamps either, then with a shorter texture
+  landPlain: {
+    label: 'Land, ordinary places',
+    prepare: () => changeLand('landPlain', [], {PLAIN_LAND: ''}),
+  },
+  landDay: {
+    label: 'Land, ordinary, by day',
+    prepare: () => changeLand('landDay', [], {PLAIN_LAND: '', DAY_LAND: ''}),
+  },
+  landShort: {
+    label: 'Land, day, less texture',
+    prepare: () =>
+      changeLand('landShort', LAND_CHANGES.shortDetail, {
+        PLAIN_LAND: '',
+        DAY_LAND: '',
+      }),
   },
   landRock: {
     label: 'Land, plain rock light',
-    prepare: () => changeLand('landRock', ...LAND_CHANGES.rock),
+    prepare: () => changeLand('landRock', LAND_CHANGES.rock),
   },
   landLamps: {
     label: 'Land without lamps',
-    prepare: () => changeLand('landLamps', ...LAND_CHANGES.lamps),
+    prepare: () => changeLand('landLamps', LAND_CHANGES.lamps),
   },
   landSky: {
     label: 'Land, plain sky light',
-    prepare: () => changeLand('landSky', ...LAND_CHANGES.sky),
+    prepare: () => changeLand('landSky', LAND_CHANGES.sky),
   },
   landSun: {
     label: 'Land, plain sunlight',
-    prepare: () => changeLand('landSun', ...LAND_CHANGES.sun),
+    prepare: () => changeLand('landSun', LAND_CHANGES.sun),
   },
   landShade: {
     label: 'Land without shade',
-    prepare: () => changeLand('landShade', ...LAND_CHANGES.shade),
+    prepare: () => changeLand('landShade', LAND_CHANGES.shade),
   },
   landBare: {
     label: 'Land without all these',
-    prepare: () =>
-      changeLand('landBare', ...Object.values(LAND_CHANGES).flat()),
+    prepare: () => {
+      const parts = 'detail mist rock lamps sky sun shade'.split(' ');
+      return changeLand(
+        'landBare',
+        parts.flatMap((id) => LAND_CHANGES[id])
+      );
+    },
   },
   // Compare these three with each other, not with everything on
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},

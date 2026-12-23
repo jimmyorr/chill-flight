@@ -518,6 +518,17 @@ terrainMaterial.onBeforeCompile = (shader) => {
     )
   );
 
+  // By day the lamps are off (see plainLand)
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#if ( NUM_POINT_LIGHTS > 0 )',
+      '#if !defined( DAY_LAND ) && ( NUM_POINT_LIGHTS > 0 )'
+    )
+    .replace(
+      '#if ( NUM_SPOT_LIGHTS > 0 )',
+      '#if !defined( DAY_LAND ) && ( NUM_SPOT_LIGHTS > 0 )'
+    );
+
   // Shade under trees and round buildings: they shut out the sky's light more
   // than the sun's, which casts its own shadows
   shader.fragmentShader = shader.fragmentShader.replace(
@@ -586,6 +597,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       p = mat2(0.8, -0.6, 0.6, 0.8) * p * 2.07 + vec2(17.3, 9.1);
       return v + terrainNoise(p) * 0.38;
     }
+    #ifndef PLAIN_LAND
     float terrainPlaya(vec2 p) {
       vec2 ip = floor(p);
       vec2 fp = fract(p);
@@ -608,6 +620,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       }
       return sqrt(d2) - sqrt(d1);
     }
+    #endif
     // Surface detail for temperate ground, desert landforms, steep rock cliffs,
     // and wind-sculpted snow, faded out with distance and clamped by screen-space
     // derivatives so distant terrain stays clean.
@@ -655,6 +668,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       // Desert detail across landforms & ~3 km regions (excludes snow, green
       // vegetation, and neutral grey roadbeds)
       float desertAmt = (1.0 - nonDesert) * nonSnow * (1.0 - green) * smoothstep(0.04, 0.10, c.r - c.b);
+      #ifndef PLAIN_LAND
       float desertMidFade = (1.0 - smoothstep(1500.0, 3600.0, vDistanceXZ)) * desertAmt;
       if (desertMidFade > 0.004) {
         float gRatio = c.g / max(c.r, 1e-3);
@@ -712,13 +726,14 @@ terrainMaterial.onBeforeCompile = (shader) => {
         }
       }
 
+      #endif
+
       // Steep non-desert rock cliffs (Falls, Volcano basalt, alpine crags,
       // coastal headlands, alien walls): subtle weathered crags, shifting to
       // vertical columnar basalt flutes inside East Alien (X > 42000).
       float nonDesertRock = (1.0 - smoothstep(0.58, 0.84, upY)) * nonSnow * (1.0 - green) * (1.0 - desertAmt);
       float rockFade = (1.0 - smoothstep(1400.0, 3800.0, vDistanceXZ)) * nonDesertRock;
       if (rockFade > 0.005) {
-        float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
         float cragAA = 1.0 - smoothstep(2.0, 7.5, max(foot, yFoot));
         // Along the wall: world x or z, whichever the face runs closer to
         // (following the face itself sparkles far from the world's middle)
@@ -727,6 +742,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
         float crag = (terrainFbm2(wallUV * 0.022 + vec2(3.1, 13.7)) - 0.5) * cragAA;
         vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.55 * crag, 0.0, 1.0));
         float rockMod = crag * 0.14;
+        #ifndef PLAIN_LAND
+        float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
         if (eastAlien > 0.005) {
           float colAA = 1.0 - smoothstep(1.8, 7.2, foot);
           float jointAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
@@ -753,6 +770,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
           rockTint = mix(rockTint, basaltTint, eastAlien);
           rockMod = mix(rockMod, basaltMod, eastAlien);
         }
+        #endif
         c = mix(c, c * rockTint, rockFade * 0.74);
         c *= 1.0 + rockMod * rockFade;
       }
@@ -878,6 +896,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     `#include <fog_fragment>`,
     `
+     #ifndef PLAIN_LAND
      // Volcano caldera twilight & night ember glow around (-5000, 5000):
      // upward magma bounce inside the crater throat, warm rim halo along the
      // summit crest, and glowing radial volcanic fissures at dusk and night.
@@ -928,6 +947,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
          gl_FragColor.rgb = mix(gl_FragColor.rgb, vivid, clamp(amt * 0.8, 0.0, 0.92));
        }
      }
+     #endif
      #ifdef USE_FOG
        vec3 fogSkyColor = fogSkyColorAt(vWorldPosition);
        
