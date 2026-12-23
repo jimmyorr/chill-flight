@@ -91,6 +91,27 @@ for (let i = 0; i < 3; i++) await post('/start', {token: tokenOf(run)});
 assert.equal((await post('/start', {token: tokenOf(run)})).go, false);
 console.log('ok - runs go out one at a time and come back once');
 
+// Two phones work side by side, each on its own runs
+const ask = (phone) => post('/next', {key: 'secret', phone});
+const queueFor = (phone, name) =>
+  db
+    .prepare('INSERT INTO runs (phone, name, url) VALUES (?, ?, ?)')
+    .run(phone, name, game);
+db.exec("UPDATE runs SET state = 'done'");
+queueFor('android', 'for android');
+queueFor('iphone', 'for iphone');
+const iphoneRun = await ask('iPhone');
+assert.equal(iphoneRun.name, 'for iphone');
+assert.equal((await ask('Linux; Android 10')).name, 'for android');
+assert.equal((await post('/start', {token: tokenOf(iphoneRun)})).go, true);
+assert.equal((await ask('Linux; Android 10')).name, 'for android');
+assert.equal(
+  (await post('/finish', {token: tokenOf(iphoneRun), result: {}})).saved,
+  true
+);
+assert.equal((await ask('iPhone')).url, undefined, 'leaves the other its run');
+console.log('ok - two phones work side by side');
+
 const steady = summarizeFlight(new Array(1300).fill(1000 / 60));
 assert.equal(steady.fps, 60);
 assert.equal(steady.every10s.length, 2);

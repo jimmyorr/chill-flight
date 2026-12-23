@@ -26,38 +26,48 @@ export function runUrl(address, token) {
   return url.href;
 }
 
+/** One phone of each kind can be at work at a time. */
+export const phoneKind = (browser) =>
+  /iPhone|iPad/.test(browser) ? 'iphone' : 'android';
+
 async function next(db, {key, phone}) {
+  const kind = phoneKind(String(phone));
   const saved = await db
     .prepare("SELECT value FROM settings WHERE name = 'key'")
     .first();
   if (!saved || key !== saved.value) return reply({error: 'key'}, 403);
   await db
-    .prepare("INSERT OR REPLACE INTO settings VALUES ('seen', ?)")
-    .bind(`${new Date().toISOString()} ${String(phone).slice(0, 300)}`)
+    .prepare('INSERT OR REPLACE INTO settings VALUES (?, ?)')
+    .bind(
+      `seen ${kind}`,
+      `${new Date().toISOString()} ${String(phone).slice(0, 300)}`
+    )
     .run();
-  // The phone is back on this page, so whatever was running has stopped
+  // This phone is back on this page, so whatever was running has stopped
   await db
     .prepare(
       `UPDATE runs SET token = NULL,
          state = CASE WHEN loads >= ? THEN 'failed' ELSE 'queued' END
-       WHERE state = 'running'`
+       WHERE state = 'running' AND phone = ?`
     )
-    .bind(MAX_LOADS)
+    .bind(MAX_LOADS, kind)
     .run();
   const run = await db
     .prepare(
-      "SELECT id, name, url, rest FROM runs WHERE state = 'queued' ORDER BY id"
+      `SELECT id, name, url, rest FROM runs
+       WHERE state = 'queued' AND (phone IS NULL OR phone = ?) ORDER BY id`
     )
+    .bind(kind)
     .first();
   if (!run) return reply({});
   const token = crypto.randomUUID();
   const url = runUrl(run.url, token);
   await db
     .prepare(
-      `UPDATE runs SET state = ?, token = ?, started = CURRENT_TIMESTAMP
+      `UPDATE runs SET state = ?, token = ?, phone = ?, started = CURRENT_TIMESTAMP
        WHERE id = ?`
     )
-    .bind(url ? 'running' : 'failed', token, run.id)
+    .bind(url ? 'running' : 'failed', token, kind, run.id)
     .run();
   return reply(url ? {name: run.name, rest: run.rest, url} : {});
 }
