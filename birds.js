@@ -48,6 +48,11 @@ const FLOOR_FAR_INTERVAL = 0.6;
 // Birds out of view and not near the plane take a step this often (in seconds,
 // under stepBirdState's 0.1 s limit) instead of every frame, and aren't drawn
 const UNSEEN_STEP = 0.08;
+// Resident birds well out of view (this far past its edge) move even less
+// often. Those steps are capped at 0.1 s too, so they live in slow motion
+// till they're nearly in view. Migrating geese keep time with their flock.
+const IDLE_STEP = 0.4;
+const IDLE_MARGIN = 400;
 // Initial instance capacity per species rig (doubles automatically on demand)
 const INITIAL_RIG_CAPACITY = 128;
 
@@ -359,7 +364,15 @@ export function updateBirds(delta, elapsed, camPos) {
         (viewRadius > 0 &&
           birdDistSq - ahead * ahead < viewRadius * viewRadius);
       const step = delta + (data.unseenTime || 0);
-      if (!inView && !_env.checkAircraft && step < UNSEEN_STEP) {
+      const idleRadius = viewRadius + IDLE_MARGIN;
+      const idle =
+        hooks.perfTest?.oldWay !== 'birds' &&
+        !inView &&
+        !isMigratoryGoose &&
+        (idleRadius < 0 ||
+          birdDistSq - ahead * ahead > idleRadius * idleRadius);
+      const wait = idle ? IDLE_STEP : UNSEEN_STEP;
+      if (!inView && !_env.checkAircraft && step < wait) {
         data.unseenTime = step;
         data.visible = false;
         continue;
