@@ -1658,7 +1658,10 @@ waterMaterial.onBeforeCompile = function (shader) {
                            * smoothstep(8.0, 9.5, softDepth)
                            * strokeDay * (1.0 - stormSea * 0.42);
           vec2 sp = vec2(dot(wp, crestDir) / 22.0, dot(wp, swellDir) / 3.0 - uTime * 0.15);
-          float crest = smoothstep(0.35, 0.9, sin(phase));
+          // (in loose drifts with calm water between, not an even pattern)
+          float drift = sin(dot(wp, vec2(0.0061, 0.0023)) + 2.0 * sin(wp.y * 0.0034))
+                      + sin(dot(wp, vec2(-0.0027, 0.0074)) + 2.0 * sin(wp.x * 0.0029));
+          float crest = smoothstep(0.35, 0.9, sin(phase)) * smoothstep(-0.3, 0.9, drift);
           float lightStroke = smoothstep(0.66, 0.71, noise(sp)) * crest * strokeFade;
           float strokeLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.15);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.88, 0.94, 1.0) * strokeLight, lightStroke * 0.45);
