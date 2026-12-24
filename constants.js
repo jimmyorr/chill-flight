@@ -355,6 +355,9 @@ ${
   // warm horizon: the clear skies of a Ghibli film)
   vec3 animeTop = clamp(mix(vec3(animeTopLum), topCol, 1.9) * 0.78, 0.0, 1.0);
   animeTop = mix(animeTop, animeTop * vec3(0.8, 1.04, 1.0), 0.6);
+  // (some days' palettes are a flat steel blue: each leans halfway to cerulean,
+  // keeping its own brightness)
+  animeTop = mix(animeTop, vec3(0.42, 1.0, 1.72) * dot(animeTop, vec3(0.299, 0.587, 0.114)), 0.5);
   topCol = mix(topCol, animeTop, animeDay);
   float animeBottomLum = dot(bottomCol, vec3(0.299, 0.587, 0.114));
   vec3 animeBottom = clamp(mix(vec3(animeBottomLum), bottomCol, 1.15), 0.0, 1.0);
@@ -1676,7 +1679,11 @@ export function createMaterial(params) {
               ff.z);
             n = mix(n, 0.5, smoothstep(1000.0, 1600.0, vDistanceXZ));
           }
-          diffuseColor.rgb *= mix(vec3(0.66, 0.66, 0.82), vec3(1.08), smoothstep(0.3, 0.7, n));
+          // Sunlit clumps are much lighter and a little yellower than the
+          // shaded gaps, dark leaves most of all (blossom is light already)
+          float leaf = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          vec3 sunlit = vec3(1.08, 1.02, 0.8) * mix(2.7, 1.06, smoothstep(0.15, 0.65, leaf));
+          diffuseColor.rgb *= mix(vec3(0.95, 1.0, 1.02), sunlit, smoothstep(0.34, 0.66, n));
         }`
       );
     }
