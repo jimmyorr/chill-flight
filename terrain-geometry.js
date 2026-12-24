@@ -857,14 +857,20 @@ terrainMaterial.onBeforeCompile = (shader) => {
                   * (1.0 - shore) * fade;
         c = mix(c, c * vec3(0.76, 0.86, 1.05), dry);
         c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(1.1, 1.03, 0.86) + 0.04, beach * 0.6);
+        // Pale mauve ground by the water (swamp islets) goes to dry reed
+        // instead of candy pink
+        float mauve = smoothstep(-0.02, 0.02, c.r - c.g) * (1.0 - smoothstep(0.12, 0.2, c.r - c.g))
+                    * (1.0 - smoothstep(0.02, 0.1, c.g - c.b)) * shore;
+        c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(0.96, 0.98, 0.72), mauve);
         // Cliffs read as painted rock: the grass and sand colors that smear
         // down a steep face from its brink and foot turn to a warm stone
         // (rock keeps a little of its own hue, so red canyon walls stay red),
         // in tall brush strokes running down the face
         float cliff = (1.0 - smoothstep(0.5, 0.7, landFace.y))
                     * (1.0 - smoothstep(0.55, 0.8, min(c.r, min(c.g, c.b))))
-                    // (the alien lands' purple rock stays purple)
-                    * (1.0 - 0.8 * smoothstep(0.015, 0.06, c.b - c.g));
+                    // (dark rock stays as it is: the volcano's charcoal, the
+                    // alien lands' purple basalt)
+                    * smoothstep(0.24, 0.42, dot(c, vec3(0.299, 0.587, 0.114)));
         if (cliff > 0.01) {
           // (along the wall: world x or z, whichever it runs closer to,
           // wrapped to the noise's own repeat; big coordinates sparkle)
