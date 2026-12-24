@@ -508,6 +508,15 @@ const SETTINGS = {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
   },
+  skyFull: {
+    label: 'Sky with night code',
+    prepare: () => () => {
+      hooks.perfTest.sky = 'full';
+      return () => {
+        hooks.perfTest.sky = null;
+      };
+    },
+  },
   // The browser blurs once a frame, however often the game draws it
   glass: {label: 'No blurred glass', prepare: clearGlass, once: true},
   scene: {label: 'Empty picture', prepare: () => hideObjects(() => true)},

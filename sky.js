@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {log} from './logger.js';
-import {ART_PAINTED, ART_POST} from './art-style.js';
+import {ART_CLOUDS, ART_PAINTED, ART_POST} from './art-style.js';
+import {hooks} from './hooks.js';
 import {
   AURORA_GLSL,
   CLOUD_GLSL,
@@ -286,20 +287,25 @@ export function updateSkyPalette(clockNow) {
 // given), then stays for the visit
 updateSkyPalette(ChillFlightLogic.START_CLOCK ?? Date.now());
 
-const skyMat = new THREE.ShaderMaterial({
-  vertexShader: skyVertexShader,
-  fragmentShader:
-    SKY_COLOR_GLSL +
-    CLOUD_GLSL +
-    AURORA_GLSL +
-    'uniform float uMilkyWay;\n' +
-    TOWER_GLSL +
-    skyFragmentShader,
-  uniforms: skyUniforms,
-  side: THREE.BackSide,
-  depthWrite: false, // Don't block stars/celestials
-  fog: false,
-});
+const skyMaterial = (...names) =>
+  new THREE.ShaderMaterial({
+    defines: Object.fromEntries(names.map((name) => [name, ''])),
+    vertexShader: skyVertexShader,
+    fragmentShader:
+      SKY_COLOR_GLSL +
+      CLOUD_GLSL +
+      AURORA_GLSL +
+      'uniform float uMilkyWay;\n' +
+      TOWER_GLSL +
+      skyFragmentShader,
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false, // Don't block stars/celestials
+    fog: false,
+  });
+const nightSky = skyMaterial(); // everything
+const daySky = skyMaterial('DAY_SKY');
+const fairSky = ART_CLOUDS ? skyMaterial('DAY_SKY', 'FAIR_SKY') : daySky;
 
 scene.fog.color.set(selectedPalette.bottom);
 
@@ -549,12 +555,39 @@ scene.add(skyGroup);
 
 // Skysphere (Backdrop)
 const skySphereGeo = new THREE.SphereGeometry(25000, 32, 12);
-const skySphereMesh = new THREE.Mesh(skySphereGeo, skyMat);
+const skySphereMesh = new THREE.Mesh(skySphereGeo, fairSky);
 // Drawn after every solid object: the world covers 55-60% of the screen, so
 // drawing the costly sky shader first wasted those pixels. The vertex shader
 // pins it to the far plane so the depth test hides it behind the world.
 skySphereMesh.renderOrder = 1000;
 skyGroup.add(skySphereMesh);
+
+/** Before each drawing: the shortest shader that has all that shows now. */
+export function pickSky() {
+  const u = skyUniforms;
+  const isDay =
+    hooks.perfTest?.sky !== 'full' &&
+    u.sunDirection.value.y > -0.02 &&
+    u.uMoonBright.value <= 0.001 &&
+    u.uMilkyWay.value <= 0.001 &&
+    u.uAuroraIntensity.value <= 0.001 &&
+    u.uFarStorm.value.w <= 0.001 &&
+    u.uFlash.value.w <= 0.001 &&
+    u.uFireworkPos.value.w <= 0.001;
+  // (The bank fades in from a density of 0.38)
+  const isFair = u.uCloudDensity.value <= 0.38;
+  skySphereMesh.material = isDay ? (isFair ? fairSky : daySky) : nightSky;
+}
+
+// For the loading screen's warm-up, so none compiles at dusk or in a storm
+hooks.warmUps.push(async () => {
+  const others = [...new Set([nightSky, daySky, fairSky])].map(
+    (material) => new THREE.Mesh(skySphereGeo, material)
+  );
+  for (const mesh of others) mesh.renderOrder = skySphereMesh.renderOrder;
+  skyGroup.add(...others);
+  return () => skyGroup.remove(...others);
+});
 
 // --- CELESTIAL SHADERS ---
 

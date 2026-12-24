@@ -26,7 +26,7 @@ import {
   atmosphereUniforms,
   terrainUniforms,
 } from './constants.js';
-import {isReversedDepth, renderer} from './sky.js';
+import {isReversedDepth, pickSky, renderer} from './sky.js';
 import {drawSkyTable} from './sky-table.js';
 import {state} from './state.js';
 
@@ -456,6 +456,7 @@ function renderSmoothed(scene, camera, samples) {
 // and (anime, ?blur=1) peripheral motion blur when driving at speed.
 export function renderFrame(scene, camera) {
   drawSkyTable();
+  pickSky();
   hooks.beforeRender?.(camera);
   if (!renderer) return;
   if (

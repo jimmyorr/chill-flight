@@ -1,3 +1,7 @@
+    // Most of a phone held upright is sky, and on an iPhone even code that isn't
+    // run takes time, so sky.js picks a version without what doesn't show:
+    // DAY_SKY leaves out the night's lights, lightning and fireworks, and
+    // FAIR_SKY anime's overcast bank along the horizon.
     uniform vec3 topColor;
     uniform vec3 bottomColor;
     uniform vec3 sunDirection;
@@ -40,16 +44,19 @@
         vec3 effectiveBottom = bottomColor;
         vec3 col = skyColorAt(dir, topColor, bottomColor, sunDirection, 1.0);
 
+#ifndef DAY_SKY
         // Moonlit nights: a soft halo around the moon, fading into the sky.
         float moonAlign = max(dot(dir, uMoonDir), 0.0);
         col += vec3(0.5, 0.58, 0.75) * uMoonBright
              * (pow(moonAlign, 60.0) * 0.3 + pow(moonAlign, 8.0) * 0.06);
+#endif
         
         // The Milky Way: a river of tiny stars across clear night skies,
         // in its own sky coordinates (lon along it, lat across) so nothing
         // stretches. How many stars a patch of sky has follows the band,
         // its clumps, a denser warmer core and a darker rift, so it reads
         // as starlight, not haze, with only a faint glow behind.
+#ifndef DAY_SKY
         if (uMilkyWay > 0.001 && h > -0.05) {
             vec3 gp = normalize(vec3(0.42, 0.5, 0.76));
             float lat = dot(dir, gp);
@@ -82,6 +89,7 @@
             vec3 tint = mix(vec3(0.6, 0.66, 1.0), vec3(1.0, 0.86, 0.75), core * body);
             col += (tint * dens * 0.05 + mix(vec3(0.85, 0.9, 1.0), tint, 0.4) * stars * 0.4) * fade;
         }
+#endif
 
         // Interleaved gradient noise: jitters the volumetric aurora raymarch and
         // breaks up 8-bit night sky banding at the end of the shader.
@@ -90,18 +98,22 @@
         // --- AURORA BOREALIS ---
         // Volumetric folded curtains in the upper atmosphere, drawn behind the
         // cloud layers so night clouds silhouette cleanly in front of them.
+#ifndef DAY_SKY
         if (uAuroraIntensity > 0.001 && h > 0.005) {
             vec3 aurora = auroraAlong(uCameraPos, dir, uTime, uAuroraIntensity, dither, 52);
             col += aurora * (vec3(1.0) - col * 0.35);
         }
+#endif
 
         // A storm far past the horizon flickering: a soft glow low in the sky
         // toward it, drawn before the clouds so they stand dark against it
+#ifndef DAY_SKY
         if (uFarStorm.w > 0.001) {
             float az = max(dot(normalize(dir.xz + vec2(1e-5)), uFarStorm.xz), 0.0);
             float band = exp(-max(h, 0.0) / uFarStorm.y) * smoothstep(-0.05, 0.0, h);
             col += vec3(0.72, 0.7, 0.95) * uFarStorm.w * pow(az, 24.0) * band * 0.7;
         }
+#endif
 
         // --- PROCEDURAL CLOUDS: cirrus, mackerel sky and cumulus layers ---
         // The cirrus and mackerel sky are high clouds, on their own planes
@@ -246,7 +258,11 @@
                 if (alphaLow > 0.0) {
                     // Blend cloud light direction from sun to moon after sunset so
                     // night clouds cast directional shadows and silver rims from the moon.
+#ifdef DAY_SKY
+                    const float nightMix = 0.0;
+#else
                     float nightMix = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
+#endif
                     vec2 moonDir2D = length(uMoonDir.xz) > 0.001 ? normalize(uMoonDir.xz) : sunDir2D;
                     vec2 lightDir2D = normalize(mix(sunDir2D, moonDir2D, nightMix));
                     float cosSun = dot(dir, sunDirection);
@@ -301,6 +317,7 @@
                     float rimAmt = max(sunRim * litEdgeLow * 1.15, phaseRim * silverMask * 0.80);
                     cloudColorLow = addCloudSunRim(cloudColorLow, bottomColor, sunDirection.y, rimAmt);
                     // Moonlit silver lining around cloud edges near the moon at night
+#ifndef DAY_SKY
                     if (nightMix > 0.01 && uMoonBright > 0.01) {
                         float moonVis = smoothstep(0.01, 0.12, uMoonBright) * (0.42 + 0.58 * uMoonBright);
                         float nearMoonRim = pow(max(cosMoon, 0.0), 10.0) * 0.72 + cloudPhaseDual(cosMoon) * 0.55;
@@ -308,12 +325,15 @@
                         float moonRimAmt = clamp(nearMoonRim * nightMix * moonVis * moonEdge * 0.85, 0.0, 0.78);
                         cloudColorLow = mix(cloudColorLow, max(cloudColorLow, vec3(0.80, 0.88, 1.0)), moonRimAmt);
                     }
+#endif
                     // Sheet lightning illuminates storm cloud billows and edges from within
+#ifndef DAY_SKY
                     if (uFlash.w > 0.001) {
                         float fAlign = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
                         float fEdge = 0.35 + 0.65 * max(thinEdge, litEdgeLow);
                         cloudColorLow += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlign * fEdge * 0.55;
                     }
+#endif
                     col = mix(col, cloudColorLow, alphaLow * 0.92);
                 }
             }
@@ -325,7 +345,11 @@
                 float alphaLow = cumulusAlpha(hit, storm, h);
                 if (alphaLow > 0.0) {
                     // Lit by the sun by day and the moon by night
+#ifdef DAY_SKY
+                    const float nightMix = 0.0;
+#else
                     float nightMix = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
+#endif
                     vec3 light = normalize(mix(sunDirection, uMoonDir, nightMix) + vec3(0.0, 0.1, 0.0));
                     float rise = max(light.y, 0.12) * 0.5 / CUMULUS_TALL;
                     float cosLight = dot(dir, light);
@@ -371,17 +395,21 @@
                     float phaseRim = cloudPhaseDual(dot(dir, sunDirection)) * sunFade * stormDimming;
                     cloudColorLow = addCloudSunRim(cloudColorLow, bottomColor, sunDirection.y,
                                                    max(sunRim, phaseRim * 0.85) * lining);
+#ifndef DAY_SKY
                     if (nightMix > 0.01 && uMoonBright > 0.01) {
                         float moonVis = smoothstep(0.01, 0.12, uMoonBright) * (0.42 + 0.58 * uMoonBright);
                         float nearMoon = pow(max(cosLight, 0.0), 10.0) * 0.72 + cloudPhaseDual(cosLight) * 0.55;
                         cloudColorLow = mix(cloudColorLow, max(cloudColorLow, vec3(0.80, 0.88, 1.0)),
                                             clamp(nearMoon * nightMix * moonVis * lining * 0.85, 0.0, 0.78));
                     }
+#endif
                     // Lightning lights the billows and edges from within
+#ifndef DAY_SKY
                     if (uFlash.w > 0.001) {
                         float fAlign = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
                         cloudColorLow += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlign * (0.35 + 0.65 * lining) * 0.55;
                     }
+#endif
                     // Far clouds sink into the haze. Under a storm it's thick, so the
                     // deck dissolves into the fog below it instead of ending in a line
                     float haze = mix((1.0 - exp(-t / 55000.0)) * 0.8, 1.0 - exp(-t * t / 1.6e8), storm);
@@ -392,7 +420,7 @@
 #endif
         }
 
-#ifdef ANIME_SKY
+#if defined(ANIME_SKY) && !defined(FAIR_SKY)
         // --- HORIZON CUMULUS CLOUDS ---
         // Rendered on a cylindrical band hugging the horizon
         if (uShowClouds && h > -0.05 && h < 0.30) {
@@ -465,7 +493,11 @@
                 float duskAmtH = duskCloudLight(dir, sunDirH, stormDimming, sunDirection, topColor, bottomColor, brightEdgeColor, shadowColor);
                 
                 // Dynamic volumetric shadowing toward sun (or moon at night)
+#ifdef DAY_SKY
+                const float nightMixH = 0.0;
+#else
                 float nightMixH = 1.0 - smoothstep(-0.18, -0.02, sunDirection.y);
+#endif
                 vec3 activeLightH = normalize(mix(sunDirection, uMoonDir, nightMixH));
                 float cosMoonH = dot(dir, uMoonDir);
                 float cosLightH = mix(cosSunH, cosMoonH, nightMixH);
@@ -512,16 +544,20 @@
                 float sunRimHorizon = max(pow(sunIntensity, 16.0) * litEdgeHorizon * stormDimming * 1.1,
                                           phaseRimH * silverMaskH * 0.68);
                 cloudColorHorizon = addCloudSunRim(cloudColorHorizon, bottomColor, sunDirection.y, sunRimHorizon);
+#ifndef DAY_SKY
                 if (nightMixH > 0.01 && uMoonBright > 0.01) {
                     float moonVisH = smoothstep(0.01, 0.12, uMoonBright) * (0.42 + 0.58 * uMoonBright);
                     float nearMoonRimH = pow(max(cosMoonH, 0.0), 10.0) * 0.72 + cloudPhaseDual(cosMoonH) * 0.55;
                     float moonRimH = clamp(nearMoonRimH * nightMixH * moonVisH * silverMaskH * 0.78, 0.0, 0.74);
                     cloudColorHorizon = mix(cloudColorHorizon, max(cloudColorHorizon, vec3(0.80, 0.88, 1.0)), moonRimH);
                 }
+#endif
+#ifndef DAY_SKY
                 if (uFlash.w > 0.001) {
                     float fAlignH = pow(max(dot(dir, uFlash.xyz), 0.0), 3.5);
                     cloudColorHorizon += vec3(0.68, 0.78, 1.0) * uFlash.w * fAlignH * (0.35 + 0.65 * thinH) * 0.48;
                 }
+#endif
                 
                 // Blend them beautifully into the sky
                 col = mix(col, cloudColorHorizon, alphaHorizon);
@@ -586,18 +622,22 @@
         // --- LIGHTNING ---
         // A flash lights the sky and clouds around the strike, and the rest
         // of the sky a little
+#ifndef DAY_SKY
         if (uFlash.w > 0.001) {
             float fa = max(dot(dir, uFlash.xyz), 0.0);
             col += vec3(0.72, 0.78, 1.0) * uFlash.w
                  * (pow(fa, 6.0) * 0.32 + pow(fa, 1.5) * 0.08 + 0.03);
         }
+#endif
 
+#ifndef DAY_SKY
         if (uFireworkPos.w > 0.001) {
             vec3 fwDir = normalize(uFireworkPos.xyz - uCameraPos);
             float fwDot = max(dot(dir, fwDir), 0.0);
             col += uFireworkColor * uFireworkPos.w
                  * (pow(fwDot, 36.0) * 0.42 + pow(fwDot, 5.0) * 0.07);
         }
+#endif
 
         // A faint fixed dither (interleaved gradient noise computed above,
         // about one step of 255) keeps dark night gradients from banding
