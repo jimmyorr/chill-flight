@@ -836,13 +836,17 @@ terrainMaterial.onBeforeCompile = (shader) => {
         vec3 cool = c * vec3(0.72, 0.9, 0.94);
         c = mix(c, mix(cool, warm, smoothstep(0.25, 0.75, wash)), green * 0.85);
         c *= mix(1.0, mix(0.8, 1.04, terrainNoise(wp / 180.0 + 31.7)), green);
+        // Sand and bare earth drift between ochre and umber in the same broad
+        // washes, or a desert is one flat sheet of orange
+        float earth = smoothstep(0.08, 0.2, c.r - c.b) * (1.0 - green) * fade;
+        c = mix(c, c * mix(vec3(0.84, 0.91, 1.0), vec3(0.95, 1.05, 1.02), smoothstep(0.3, 0.7, wash)), earth);
         // Beaches pale toward warm ivory instead of glowing orange in sun
         float shore = 1.0 - smoothstep(${(WATER_LEVEL + 6).toFixed(1)}, ${(WATER_LEVEL + 22).toFixed(1)}, vWorldPosition.y);
         float beach = smoothstep(0.08, 0.2, c.r - c.b) * smoothstep(0.0, 0.06, c.g - c.b) * (1.0 - green) * shore;
         // Dry, yellow meadows calm to a soft gold-green instead of glowing
         // lemon in sun (not sand or plowed earth, which are redder)
         float dry = smoothstep(0.1, 0.25, min(c.r, c.g) - c.b) * (1.0 - smoothstep(0.04, 0.12, c.r - c.g))
-                  * (1.0 - green) * (1.0 - shore) * fade;
+                  * (1.0 - shore) * fade;
         c = mix(c, c * vec3(0.76, 0.86, 1.05), dry);
         c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(1.1, 1.03, 0.86) + 0.04, beach * 0.6);
         // Cliffs read as painted rock: the grass and sand colors that smear
