@@ -156,10 +156,14 @@ export function updateFlightPhysics(delta, nowTime) {
     groundCushion = GROUND_CUSHION;
   }
   // --- FLIGHT PHYSICS & SPEED ---
-  let terrainHeight = getElevation(
+  // The ground as drawn, not the elevation it's built from (getElevation):
+  // between the mesh's corners that can stand over 100 m above the
+  // triangles in the mountains, and the plane bumped into unseen peaks
+  let terrainHeight = sampleGround(
     planeGroup.position.x,
-    planeGroup.position.z
-  );
+    planeGroup.position.z,
+    _ground
+  ).height;
   let isWater = terrainHeight <= WATER_LEVEL + 0.1;
   onRoad =
     sampleRoad(planeGroup.position.x, planeGroup.position.z, _road) &&

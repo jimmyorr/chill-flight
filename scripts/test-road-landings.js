@@ -13,6 +13,8 @@
  * - a bounce: the wheels leaving the ground more than MAX_BOUNCES times
  * - not ending up stopped on its wheels
  * - a warp from the ground not arriving at the height it was sent to
+ * - bumping into air: a level flight low over the mountains being lifted or
+ *   stopped while well clear of the ground as drawn
  *
  * Usage: npm run dev, then npm run test:road-landings
  * (PLANES=jet,biplane to pick planes; CHROME_PATH as for scripts/shot.js)
@@ -50,7 +52,9 @@ for (const plane of PLANES) {
       await window.gameModule('flight-physics.js');
     const {sampleRoad, updateChunks} =
       await window.gameModule('terrain-chunks.js');
-    const {getElevation} = await window.gameModule('terrain-geometry.js');
+    const {getElevation, sampleGround} = await window.gameModule(
+      'terrain-geometry.js'
+    );
     const {hooks} = await window.gameModule('hooks.js');
     const {ChillFlightLogic: L} = await window.gameModule(
       'chill-flight-logic.js'
@@ -157,7 +161,46 @@ for (const plane of PLANES) {
     hooks.movePlane(tx, sentTo, tz, undefined, 0.6);
     updateFlightPhysics(1 / 60, 1000);
     const warp = {parked, drop: +(sentTo - p.y).toFixed(1)};
-    return {landings: out, warp};
+
+    // Level flights 25 units over the highest drawn ground on their way, at
+    // each preset's grid: nothing there to touch. The elevation the mesh is
+    // built from stands far above its triangles in places, unseen.
+    const ground = {height: 0, slopeX: 0, slopeZ: 0};
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const segments = state.SEGMENTS;
+    const bumps = [];
+    for (const grid of [20, 30, 50]) {
+      state.SEGMENTS = grid;
+      for (let flights = 0; flights < 60;) {
+        const x = (random() - 0.5) * 24000;
+        const z = (random() - 0.5) * 24000;
+        const yaw = random() * Math.PI * 2;
+        if (getElevation(x, z) < 300) continue;
+        flights++;
+        let top = 0;
+        for (let d = 0; d <= 520; d++) {
+          sampleGround(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, ground);
+          top = Math.max(top, ground.height);
+        }
+        p.set(x, top + 25, z);
+        planeGroup.rotation.set(0, yaw, 0);
+        state._nextYaw = yaw;
+        state.flightSpeedMultiplier = state.targetFlightSpeed = 1;
+        state.verticalVelocity = 0;
+        for (let f = 0; f < 240; f++) {
+          const y = p.y;
+          updateFlightPhysics(1 / 60, f * 16);
+          if (Math.hypot(p.x - x, p.z - z) > 500) break;
+          if (state.isOnGround || p.y > y + 0.01) {
+            bumps.push(`${grid}: X = ${p.x.toFixed(0)}, Z = ${p.z.toFixed(0)}`);
+            break;
+          }
+        }
+      }
+    }
+    state.SEGMENTS = segments;
+    return {landings: out, warp, bumps};
   });
   console.log(`${plane}:`);
   for (const r of results.landings) {
@@ -174,6 +217,11 @@ for (const plane of PLANES) {
     `${plane} warps from the ground to where it was sent`,
     results.warp.parked && Math.abs(results.warp.drop) < 2,
     `parked ${results.warp.parked}, ${results.warp.drop} units short`
+  );
+  check(
+    `${plane} flies clear over the mountains`,
+    results.bumps.length === 0,
+    `${results.bumps.length} of 180 flights bumped into air (${results.bumps.slice(0, 3).join('; ')})`
   );
   // Not counting resources that couldn't be fetched (offline, say)
   const errors = page.errors.filter((e) => !e.includes('Failed to load'));
