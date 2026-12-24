@@ -10,6 +10,8 @@
 //                       the first time the player sees that view)
 //   instances           instances re-uploaded on every chunk load or unload
 //                       (globalInstancer.rebuildAll: a big cause of stutter)
+//   takeoff             shapes sent to the graphics chip in the first frames of
+//                       a flight, rather than while loading (a stutter)
 //   heapMB              JS heap after a forced garbage collection
 // Usage: node scripts/perf-track.js --log <dir>   (dev server on 5173)
 //   <dir>/perf-log.jsonl  one line per run, appended
@@ -24,6 +26,8 @@ import {auditQuery, settleAuditView} from './views.js';
 import {measureRender} from './render-audit.js';
 
 const DEFAULT_VIEWS = ['land', 'forest', 'swamp', 'sunset'];
+const TAKEOFF_FRAMES = 25;
+const TAKEOFF_LIMIT = 20; // that many more than last time
 // Rise over the previous entry that counts as a jump
 const LIMITS = {
   calls: 0.1,
@@ -120,6 +124,27 @@ async function measureView(browser, name) {
   };
 }
 
+// The shapes a flight's first frames send to the graphics chip: whatever the
+// loading screen's warm-up (game-ui.js) missed
+async function measureTakeoff(browser) {
+  const page = await openGame(
+    browser,
+    `start=1&autopilot=1&hints=0&seed=20260928&weather=clear&clouds=0.2&tod=0.52&timeSpeed=0&xmas=off&preset=${preset}`,
+    {width: W, height: H, scale: 1, waitForReady: false}
+  );
+  const shapes = await page.evaluate(async (frames) => {
+    const {state} = await window.gameModule('state.js');
+    const {renderer} = await window.gameModule('sky.js');
+    while (state.isPaused || !state.warmUpMs)
+      await new Promise((done) => setTimeout(done, 5));
+    for (let i = 0; i < frames; i++)
+      await new Promise((done) => requestAnimationFrame(done));
+    return renderer.info.memory.geometries - state.warmUpMs.shapes;
+  }, TAKEOFF_FRAMES);
+  await page.close();
+  return shapes;
+}
+
 const logFile = path.join(logDir, 'perf-log.jsonl');
 fs.mkdirSync(logDir, {recursive: true});
 const history = fs.existsSync(logFile)
@@ -140,6 +165,7 @@ const entry = {
   views: {},
 };
 for (const name of views) entry.views[name] = await measureView(browser, name);
+entry.takeoff = await measureTakeoff(browser);
 await browser.close();
 
 // Compare with the previous entry
@@ -167,6 +193,17 @@ for (const [name, v] of Object.entries(entry.views)) {
   }
 }
 
+if (entry.takeoff - (prev?.takeoff ?? Infinity) > TAKEOFF_LIMIT) {
+  jumps.push({
+    name: 'takeoff',
+    m: 'shapes sent',
+    from: prev.takeoff,
+    to: entry.takeoff,
+    rise: pct(entry.takeoff, prev.takeoff),
+    movers: '',
+  });
+}
+
 fs.appendFileSync(logFile, JSON.stringify(entry) + '\n');
 history.push(entry);
 
@@ -186,6 +223,7 @@ for (const [name, v] of Object.entries(entry.views)) {
   });
   md += `| ${name} | ${cells.join(' | ')} |\n`;
 }
+md += `\nShapes sent to the graphics chip in the first ${TAKEOFF_FRAMES} frames after takeoff: ${entry.takeoff}${prev?.takeoff === undefined ? '' : ` (was ${prev.takeoff})`}\n`;
 md += `\n## History (main pass triangles / draw calls / heap MB per view)\n\n`;
 md += `| Date | Commit | ${views.join(' | ')} |\n|${'---|'.repeat(views.length + 2)}\n`;
 for (const e of [...history].reverse()) {

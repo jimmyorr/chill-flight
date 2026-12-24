@@ -961,6 +961,7 @@ if (overlay && renderer) {
       rest: Math.round(tCompiled - tEarly),
       draw: Math.round(tShaders - tCompiled),
       shaders: renderer.info.programs.length,
+      shapes: renderer.info.memory.geometries,
     };
     log.info(
       `Warm-up: shaders ${Math.round(tShaders - t0)} ms (${Math.round(tEarly - t0)} ms waiting for the early ${early}, ${renderer.info.programs.length} in all), sound and map ${Math.round(performance.now() - tShaders)} ms`

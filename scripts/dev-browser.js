@@ -435,7 +435,13 @@ export async function warpGame(
 export async function openGame(
   browser,
   query,
-  {width = 1600, height = 900, scale = 1, settleMs = 150} = {}
+  {
+    width = 1600,
+    height = 900,
+    scale = 1,
+    settleMs = 150,
+    waitForReady = true,
+  } = {}
 ) {
   const page = await browser.newPage();
   page.errors = [];
@@ -473,7 +479,7 @@ export async function openGame(
   });
   await page.goto(gameUrl(query), {waitUntil: 'load', timeout: 90000});
   page._loadedQuery = query;
-  await waitForWorldReady(page, {settleMs, timeoutMs: 60000});
+  if (waitForReady) await waitForWorldReady(page, {settleMs, timeoutMs: 60000});
   return page;
 }
 
