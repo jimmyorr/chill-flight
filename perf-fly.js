@@ -57,7 +57,6 @@ function noteEarly(now, gap, cpu) {
       cpu: Math.round(cpu),
       // shaders, shapes, pictures
       more: has.map((count, i) => count - known[i]).join(' '),
-      late: hooks.lateShaders.length,
       chunks: state.chunkQueue?.length ?? 0,
     });
   }

@@ -54,7 +54,6 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {hooks} from './hooks.js';
-import {setUpLateShaders} from './late-shaders.js';
 import {getChunkLoadingProgress, globalInstancer} from './terrain-chunks.js';
 import {warmWaterReflection} from './water-reflection.js';
 import {warmCloudShadows} from './cloud-shadow.js';
@@ -706,7 +705,6 @@ if (overlay && renderer) {
   let mutedOnTitle = false;
 
   state.dismissLoadingScreen = (instant = false) => {
-    setUpLateShaders();
     const reducedMotion = Boolean(
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     );

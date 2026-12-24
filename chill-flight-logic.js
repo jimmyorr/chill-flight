@@ -268,8 +268,6 @@ export const ChillFlightLogic = {};
   // ?cold=1 changes every shader a little, or a phone that has flown this build
   // before takes them from its cache and the loading time means nothing
   const COLD = getSwitchParam('cold') === true;
-  // ?late=0 sets every shader up on the loading screen (late-shaders.js)
-  const LATE_SHADERS = getSwitchParam('late') !== false;
   // ?msaa=0 turns antialiasing off, and 2 or 4 smooths edges with that many
   // samples in a texture (outline-pass.js) instead of leaving it to the
   // browser, to time them on a phone. Null leaves it to the browser
@@ -8384,7 +8382,6 @@ export const ChillFlightLogic = {};
   exports.PERF_TEST = PERF_TEST;
   exports.PERF_FLY = PERF_FLY;
   exports.COLD = COLD;
-  exports.LATE_SHADERS = LATE_SHADERS;
   exports.PERF_SECONDS = PERF_SECONDS;
   exports.PERF_ONLY = PERF_ONLY;
   exports.MSAA = MSAA;

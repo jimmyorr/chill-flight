@@ -682,33 +682,29 @@ function instancedCapacity(count, maxInstances = Infinity) {
   return Math.max(count, Math.min(maxInstances, cap));
 }
 
-// Materials with shorter shader code by day (the define BY_DAY, see
-// dayLight in constants.js), which is how they start out: props while no
-// lamp is lit, and water while there is no northern light, firework or whitecap
-// on it either. updateDayMaterials changes them over, one a frame each: the
-// first time each takes a moment to set up, though its shader has been compiled
-const dayProps = new Set();
+// Materials with shorter shader code (the define BY_DAY, see dayLight in
+// constants.js): props always, which take the lamps' light by corner, and water
+// while there is no lamp, northern light, firework or whitecap on it.
+// updateWaterMaterials changes water over, one material a frame: the first time
+// each takes a moment to set up, though its shader has been compiled
 const dayWater = new Set([waterMaterial]);
 if (waterMaterial.isMeshStandardMaterial) waterMaterial.defines.BY_DAY = '';
 else dayWater.clear();
-const toChange = new Map([
-  [dayProps, {byDay: true, queue: []}],
-  [dayWater, {byDay: true, queue: []}],
-]);
-const lateMaterials = new Set();
-function changeOver(materials, byDay) {
-  const change = toChange.get(materials);
-  if (byDay !== change.byDay) {
-    change.byDay = byDay;
-    change.queue = [...materials];
+let waterByDay = true;
+let waterToChange = [];
+function updateWaterMaterials(lampsLit) {
+  const byDay =
+    !lampsLit &&
+    skyUniforms.uAuroraIntensity.value <= 0.001 &&
+    skyUniforms.uFireworkPos.value.w <= 0.001 &&
+    waterUniforms.uWhitecaps.value <= 0.01;
+  if (byDay !== waterByDay) {
+    waterByDay = byDay;
+    waterToChange = [...dayWater];
   }
-  while (change.queue.length) {
-    const mat = change.queue.shift();
+  while (waterToChange.length) {
+    const mat = waterToChange.shift();
     if ('BY_DAY' in mat.defines === byDay) continue;
-    if (lateMaterials.has(materials === dayWater ? waterMaterial : mat)) {
-      change.queue.push(mat); // its other shader isn't set up yet
-      return;
-    }
     setByDay(mat, byDay);
     return;
   }
@@ -718,21 +714,10 @@ function setByDay(mat, byDay) {
   else delete mat.defines.BY_DAY;
   mat.needsUpdate = true;
 }
-function updateDayMaterials(lampsLit) {
-  changeOver(dayProps, !lampsLit);
-  changeOver(
-    dayWater,
-    !lampsLit &&
-      skyUniforms.uAuroraIntensity.value <= 0.001 &&
-      skyUniforms.uFireworkPos.value.w <= 0.001 &&
-      waterUniforms.uWhitecaps.value <= 0.01
-  );
-}
-function addDayProp(mat) {
-  if (!mat.isMeshStandardMaterial || mat.metalness > 0.4) return;
-  if (dayProps.has(mat)) return;
-  dayProps.add(mat);
-  mat.defines.BY_DAY = '';
+function shortenPropLight(mat) {
+  if (mat.isMeshStandardMaterial && mat.metalness <= 0.4) {
+    mat.defines.BY_DAY = '';
+  }
 }
 
 class GlobalInstanceManager {
@@ -827,7 +812,7 @@ class GlobalInstanceManager {
     // Shadow-only mesh is allocated lazily in rebuildAll() only when shadow
     // casters of this type exist and shadows are enabled, and disposed when
     // count drops to 0.
-    addDayProp(mat);
+    shortenPropLight(mat);
     // Anime smooths its materials, but nearly every prop's model has flat faces
     // anyway: drawn as flat, they can share corners (weld.js), a fifth as many
     if (mat.userData.flatCorners && !mat.userData.roundCorners) {
@@ -3094,9 +3079,8 @@ function attachWaterDepthTexture(
       uDepthGridSize: {value: n},
     };
   }
-  const {byDay} = toChange.get(dayWater);
-  if (dayWater.has(mat) && 'BY_DAY' in mat.defines !== byDay) {
-    setByDay(mat, byDay);
+  if (dayWater.has(mat) && 'BY_DAY' in mat.defines !== waterByDay) {
+    setByDay(mat, waterByDay);
   }
   mat.userData.depthUniforms.uDepthTex.value = tex;
   mat.userData.depthUniforms.uDepthGridSize.value = n;
@@ -5626,72 +5610,37 @@ export function updateLandMaterials(lampsLit) {
   lighthouseLamp = persistentLighthouseLight?.intensity > 0;
   specialLight = breathe > 0 || sheen > 0 || hooks.perfTest?.oldWay === 'land';
   // (The volcano's glow points straight up, past any props)
-  updateDayMaterials(planeLamp || lighthouseLamp);
+  updateWaterMaterials(planeLamp || lighthouseLamp);
   for (const chunk of chunks.values()) {
     if (chunk.userData.land) updateLandMaterial(chunk.userData.land);
   }
 }
 
 // For the loading screen's warm-up: every prop's shader, as the first iceberg or
-// mushroom may come into view long after, and the ones those materials change
-// over to. The stand-ins' materials are kept, or their shaders would be thrown
-// away
-const dayStandIns = [];
+// mushroom may come into view long after, and the one water changes over to. The
+// stand-in's material is kept, or its shader would be thrown away
+let otherWater = null;
 hooks.warmUps.push(async (at) => {
   const meshes = [];
-  const add = (geo, mat, useColor) => {
-    const mesh = createTreeInstancedMesh(weldModel(geo, mat), mat, 1, useColor);
+  const add = (mesh) => {
     mesh.receiveShadow = true;
     mesh.position.copy(at);
     scene.add(mesh);
     meshes.push(mesh);
   };
-  // The other version of each only shows once a lamp, northern light, firework or
-  // whitecap does, so unless one does already it waits (late-shaders.js)
-  const isLate = ChillFlightLogic.LATE_SHADERS && toChange.get(dayProps).byDay;
-  const makeLater = (mat, object) => {
-    lateMaterials.add(mat);
-    hooks.lateShaders.push({
-      object,
-      onReady: () => lateMaterials.delete(mat),
-    });
-  };
   const added = new Set();
   for (const {mat, geo, useColor} of globalInstancer.types.values()) {
     const key = `${mat.uuid}${useColor}`;
-    if (!added.has(key)) add(geo, mat, useColor);
+    if (added.has(key)) continue;
     added.add(key);
-    if (!dayProps.has(mat) || dayStandIns.some((s) => s.of === mat)) continue;
-    const other = mat.clone();
-    other.onBeforeCompile = mat.onBeforeCompile;
-    other.customProgramCacheKey = () => mat.customProgramCacheKey();
-    if ('BY_DAY' in mat.defines) delete other.defines.BY_DAY;
-    else other.defines.BY_DAY = '';
-    dayStandIns.push({of: mat, other});
-    if (isLate) {
-      const model = weldModel(geo, other);
-      const mesh = createTreeInstancedMesh(model, other, 1, useColor);
-      mesh.receiveShadow = true;
-      makeLater(mat, mesh);
-    } else {
-      add(geo, other, useColor);
-    }
+    add(createTreeInstancedMesh(weldModel(geo, mat), mat, 1, useColor));
   }
-  if (dayWater.size && !dayStandIns.some((s) => s.of === waterMaterial)) {
-    const other = waterMaterial.clone();
-    other.onBeforeCompile = waterMaterial.onBeforeCompile;
-    if ('BY_DAY' in waterMaterial.defines) delete other.defines.BY_DAY;
-    else other.defines.BY_DAY = '';
-    dayStandIns.push({of: waterMaterial, other});
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), other);
-    mesh.receiveShadow = true;
-    if (isLate && toChange.get(dayWater).byDay) {
-      makeLater(waterMaterial, mesh);
-    } else {
-      mesh.position.copy(at);
-      scene.add(mesh);
-      meshes.push(mesh);
-    }
+  if (dayWater.size && !otherWater) {
+    otherWater = waterMaterial.clone();
+    otherWater.onBeforeCompile = waterMaterial.onBeforeCompile;
+    if ('BY_DAY' in waterMaterial.defines) delete otherWater.defines.BY_DAY;
+    else otherWater.defines.BY_DAY = '';
+    add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), otherWater));
   }
   return () => {
     scene.remove(...meshes);

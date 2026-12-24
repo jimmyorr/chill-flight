@@ -1366,6 +1366,49 @@ export const HAZE_VERTEX_GLSL = `
   }
 #endif
 `;
+// Props take the lamps' light (the headlight, a lighthouse) by corner: vLamp
+// points to the lamp and is as long as it's bright there. So one short shader
+// does for day and night, lamps lit or not.
+const PROP_LAMP_VARYING = `
+  #if defined(BY_DAY) && NUM_SPOT_LIGHTS > 0
+    varying vec3 vLamp;
+  #endif
+`;
+const PROP_LAMP_VERTEX_PARS = `
+  ${PROP_LAMP_VARYING}
+  #if defined(BY_DAY) && NUM_SPOT_LIGHTS > 0
+    struct SpotLight {
+      vec3 position;
+      vec3 direction;
+      vec3 color;
+      float distance;
+      float decay;
+      float coneCos;
+      float penumbraCos;
+    };
+    uniform SpotLight spotLights[NUM_SPOT_LIGHTS];
+    vec3 lampFrom(SpotLight lamp, vec3 p) {
+      if (lamp.color.r <= 0.0) return vec3(0.0);
+      vec3 toLamp = lamp.position - p;
+      float d = length(toLamp);
+      toLamp /= max(d, 0.001);
+      float fade = clamp(1.0 - pow(d / lamp.distance, 4.0), 0.0, 1.0);
+      return toLamp * lamp.color.r * fade * fade
+        * smoothstep(lamp.coneCos, lamp.penumbraCos, dot(toLamp, lamp.direction))
+        / max(pow(d, lamp.decay), 0.01);
+    }
+  #endif
+`;
+const PROP_LAMP_VERTEX_MAIN = `
+  #if defined(BY_DAY) && NUM_SPOT_LIGHTS > 0
+    vLamp = vec3(0.0);
+    #pragma unroll_loop_start
+    for (int i = 0; i < NUM_SPOT_LIGHTS; i ++) {
+      vLamp += lampFrom(spotLights[i], mvPosition.xyz);
+    }
+    #pragma unroll_loop_end
+  #endif
+`;
 const PROP_HAZE_VERTEX_PARS = `
   uniform vec3 uSunDirection;
   uniform float uNearEdgeFade;
@@ -1434,12 +1477,24 @@ export const ONE_SHADOW_GLSL = `mix(texture(directionalShadowMap[i],
           smoothstep(0.8, 1.0, max(abs(vDirectionalShadowCoord[i].x * 2.0 - 1.0),
             abs(vDirectionalShadowCoord[i].y * 2.0 - 1.0))))`;
 // The light on props and water while their material has the define BY_DAY: only
-// the sun and moon, their shadows and the sky's light. Without the code for
-// lamps and shine an iPhone draws a frame about 1.5 ms faster, and by day it
+// the sun and moon, their shadows and the sky's light, and on props the lamps by
+// corner. Without the full code for lamps and shine an iPhone draws a frame about 1.5 ms faster, and by day it
 // looks the same; water is smoother, so it keeps a short version of the shine.
-// updateDayMaterials (terrain-chunks.js) sets the define while no lamp is lit.
+// Props always have the define; updateDayMaterials (terrain-chunks.js) takes it
+// off water while a lamp is lit.
 // Anime's props take its three soft steps and lavender shade (art-style.js; the
 // 0.95 is what their faint shine takes from the light).
+// The color of the plane's headlight (a lighthouse's is close)
+const LAMP_COLOR_GLSL = 'vec3(1.0, 0.64, 0.37)';
+const lampLight = (stepped) => `
+  #if NUM_SPOT_LIGHTS > 0
+    float lampBright = length(vLamp);
+    if (lampBright > 0.0001) {
+      irradiance += ${LAMP_COLOR_GLSL} * lampBright
+        * ${stepped ? '0.95 * ANIME_SUN * animeStep' : 'saturate'}(dot(normal, vLamp) / lampBright);
+    }
+  #endif
+`;
 const dayLight = (shine, stepped = ART_PAINTED && !shine) => `
   #ifdef USE_REVERSED_DEPTH_BUFFER
     #define TOWARD_SUN(z) -(z)
@@ -1465,6 +1520,7 @@ ${shine ? SKY_SHINE_GLSL : ''}
 ${shine ? SUN_SHINE_GLSL : ''}    }
     #pragma unroll_loop_end
   #endif
+${shine ? '' : lampLight(stepped)}
   reflectedLight.directDiffuse = irradiance * RECIPROCAL_PI
     * diffuseColor.rgb * (1.0 - metalnessFactor);
 `;
@@ -1617,12 +1673,12 @@ export function createMaterial(params) {
            gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, tripLift, 0.0, 0.0));
          }
        }
-       ${shader.instancing ? PROP_HAZE_VERTEX_MAIN : ''}`
+       ${shader.instancing ? PROP_HAZE_VERTEX_MAIN + PROP_LAMP_VERTEX_MAIN : ''}`
     );
     if (shader.instancing) {
       shader.vertexShader = shader.vertexShader.replace(
         'void main() {',
-        `${PROP_HAZE_VERTEX_PARS}\nvoid main() {`
+        `${PROP_HAZE_VERTEX_PARS}\n${PROP_LAMP_VERTEX_PARS}\nvoid main() {`
       );
     }
 
@@ -1635,7 +1691,7 @@ export function createMaterial(params) {
       uniform float uNearEdgeFade;
       varying float vDistanceXZ;
       varying vec3 vWorldPosition;
-      ${shader.instancing ? PROP_HAZE_VARYINGS : ''}
+      ${shader.instancing ? PROP_HAZE_VARYINGS + PROP_LAMP_VARYING : '#undef BY_DAY'}
     ` +
       SUN_CORE_GLSL +
       SKY_TABLE_GLSL +

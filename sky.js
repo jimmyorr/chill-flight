@@ -596,37 +596,17 @@ export function pickSky() {
     u.uFireworkPos.value.w <= 0.001;
   // (The bank fades in from a density of 0.38)
   const isFair = u.uCloudDensity.value <= 0.38;
-  const wanted = isDay ? (isFair ? fairSky : daySky) : nightSky;
-  // (the night's has everything in it, so it can stand in for the others)
-  skySphereMesh.material = !lateSkies.has(wanted)
-    ? wanted
-    : [nightSky, daySky, fairSky].find((sky) => !lateSkies.has(sky));
+  skySphereMesh.material = isDay ? (isFair ? fairSky : daySky) : nightSky;
 }
-const lateSkies = new Set(); // not set up yet
 
-// All set up ahead, so none compiles at dusk or in a storm: the one that shows
-// first while loading, the others soon after
+// For the loading screen's warm-up, so none compiles at dusk or in a storm
 hooks.warmUps.push(async () => {
-  pickSky();
-  const others = [...new Set([nightSky, daySky, fairSky])].filter(
-    (material) => material !== skySphereMesh.material
-  );
-  if (ChillFlightLogic.LATE_SHADERS) {
-    for (const material of others) {
-      lateSkies.add(material);
-      hooks.lateShaders.push({
-        object: new THREE.Mesh(skySphereGeo, material),
-        onReady: () => lateSkies.delete(material),
-      });
-    }
-    return null;
-  }
-  const meshes = others.map(
+  const others = [...new Set([nightSky, daySky, fairSky])].map(
     (material) => new THREE.Mesh(skySphereGeo, material)
   );
-  for (const mesh of meshes) mesh.renderOrder = skySphereMesh.renderOrder;
-  skyGroup.add(...meshes);
-  return () => skyGroup.remove(...meshes);
+  for (const mesh of others) mesh.renderOrder = skySphereMesh.renderOrder;
+  skyGroup.add(...others);
+  return () => skyGroup.remove(...others);
 });
 
 // --- CELESTIAL SHADERS ---
