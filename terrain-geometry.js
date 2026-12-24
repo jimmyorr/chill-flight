@@ -862,6 +862,10 @@ terrainMaterial.onBeforeCompile = (shader) => {
         float mauve = smoothstep(-0.02, 0.02, c.r - c.g) * (1.0 - smoothstep(0.12, 0.2, c.r - c.g))
                     * (1.0 - smoothstep(0.02, 0.1, c.g - c.b)) * shore;
         c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(0.96, 0.98, 0.72), mauve);
+        // Pale sand sits a little darker, so its washes and shadows show in
+        // full sun instead of clipping to white
+        float pale = smoothstep(0.6, 0.85, dot(c, vec3(0.299, 0.587, 0.114)));
+        c *= 1.0 - 0.18 * pale * max(beach, earth);
         // Cliffs read as painted rock: the grass and sand colors that smear
         // down a steep face from its brink and foot turn to a warm stone
         // (rock keeps a little of its own hue, so red canyon walls stay red),
