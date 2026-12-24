@@ -476,6 +476,7 @@ function buildMesh(preset) {
     side: THREE.DoubleSide,
   });
   material.flatShading = false;
+  material.defines = {...material.defines, GRASS_BLADES: ''};
   material.onBeforeCompile = (shader, renderer) => {
     // The terrain's own lighting, fog and colour treatment (snow exposure,
     // the anime style's painted greens), so the grass matches the ground
