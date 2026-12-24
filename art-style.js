@@ -93,7 +93,10 @@ if (ART_PAINTED) {
     // wing from half lit to lit within a few degrees of bank, and the lit
     // edge sits where a level wing faces a sun ~20 deg up
     float animeStep(float d) {
-    #ifdef ANIME_SOFT_LIGHT
+    // (water, ANIME_PLAIN_LIGHT, isn't stepped or tinted)
+    #if defined(ANIME_PLAIN_LIGHT)
+      return saturate(d);
+    #elif defined(ANIME_SOFT_LIGHT)
       return 0.35 * smoothstep(-0.2, 0.2, d) + 0.65 * smoothstep(0.05, 0.75, d);
     #else
       return 0.35 * smoothstep(-0.05, 0.05, d) + 0.65 * smoothstep(0.32, 0.42, d);
@@ -129,10 +132,12 @@ if (ART_PAINTED) {
   patch('lights_physical_pars_fragment', dotNL, stepped);
   patch('lights_lambert_pars_fragment', dotNL, stepped);
   THREE.ShaderChunk.lights_fragment_end += `
+    #ifndef ANIME_PLAIN_LIGHT
     reflectedLight.indirectDiffuse *= animeShade(diffuseColor.rgb);
     reflectedLight.directDiffuse *= ANIME_SUN;
     reflectedLight.directSpecular *= ANIME_SHINE;
     reflectedLight.indirectSpecular *= ANIME_SHINE;
+    #endif
   `;
   // No near-black surfaces: dark colors lift toward lavender grey, strongly
   // colored ones partly toward their own hue (or the eastern lands' deep

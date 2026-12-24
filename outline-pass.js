@@ -35,7 +35,8 @@ const enabled = ART_POST;
 const params = ChillFlightLogic.urlParams;
 const outlines = ART_POST && params.get('outline') !== '0';
 const brushParam = params.get('brush');
-const brush = ART_STYLE === 'anime' && brushParam !== '0';
+const brush =
+  ART_STYLE === 'anime' && brushParam !== '0' && brushParam !== 'false';
 const haze = ART_POST && params.get('haze') !== '0';
 const forza = params.get('forza') === '1' || params.get('forza') === 'true';
 const blurParam = params.get('blur');
@@ -311,8 +312,9 @@ const finishMaterial = (...steps) =>
         if (glowAmt > 0.0) {
           vec3 glow = vec3(0.0);
           for (int i = 0; i < 4; i++) {
-            vec2 to = vec2(i < 2 ? 5.0 : -5.0, (i & 1) == 0 ? 3.3 : -3.3);
-            vec3 s = texture2D(tColor, uv + (i < 2 ? to : to.yx) * uTexel).rgb;
+            // Four turns of a quarter, so it spreads evenly
+            vec2 to = (i & 1) == 0 ? vec2(5.0, 3.3) : vec2(-3.3, 5.0);
+            vec3 s = texture2D(tColor, uv + (i < 2 ? to : -to) * uTexel).rgb;
             glow += s * max(luma(s) - 0.84, 0.0);
           }
           color += (glow / 4.0) * vec3(1.0, 0.92, 0.8) * 1.15 * glowAmt * (vec3(1.0) - color);
@@ -553,15 +555,13 @@ export function renderFrame(scene, camera) {
   const fxaa =
     test !== 'jagged' &&
     (fxaaParam ? fxaaParam !== '0' : state.graphicsPreset !== 'low');
-  if (!fxaa) {
-    renderer.render(quad, quadCamera);
-    return;
+  if (fxaa) {
+    ensureFxaa();
+    fxaaQuad.material =
+      fxaaMaterials[fine || test === 'fullFxaa' ? 'full' : 'short'];
+    renderer.setRenderTarget(inkTarget);
   }
-  ensureFxaa();
-  fxaaQuad.material =
-    fxaaMaterials[fine || test === 'fullFxaa' ? 'full' : 'short'];
-  renderer.setRenderTarget(inkTarget);
-  if (warming) {
+  if (warming && !brushed) {
     const {material} = quad;
     for (quad.material of [plainFinish, mistyFinish]) {
       renderer.render(quad, quadCamera);
@@ -569,6 +569,7 @@ export function renderFrame(scene, camera) {
     quad.material = material;
   }
   renderer.render(quad, quadCamera);
+  if (!fxaa) return;
   renderer.setRenderTarget(null);
   const f = fxaaQuad.material.uniforms;
   f.tDiffuse.value = inkTarget.texture;

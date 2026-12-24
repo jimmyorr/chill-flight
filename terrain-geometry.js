@@ -1228,6 +1228,9 @@ waterMaterial.onBeforeCompile = function (shader) {
 
   shader.fragmentShader =
     `
+        // By day its short light (addDayLight) has no steps or tint in the anime
+        // style, so the full one mustn't either, or it changes as they swap
+        #define ANIME_PLAIN_LIGHT
         varying vec2 vDepthUV;
         varying vec2 vFlow;
         varying float vSwamp;

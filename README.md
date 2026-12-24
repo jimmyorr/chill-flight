@@ -663,7 +663,8 @@ The game supports various URL query parameters for deep linking to specific loca
 - **`lang`**: `en`, `en-US` (English with imperial units), `zh` or `zh-CN` (Simplified Chinese), `zh-TW` (Traditional), `ja`, `ko`, `es`, `pt` or `pt-BR`, `de`, `fr`, `it`, `pl`, `tr`, `uk` (`ua` also works), or `id` (`in` also works), overriding the language chosen in Settings and the device's (see [Language](#language)).
 - **`style`**: `anime`, or `lowpoly` for the low-poly look (`low-poly` and `classic` also work), overriding the art style chosen in Settings (see [Art style](#art-style)).
 - **`outline`**: With the anime style, set to `0` to turn off the ink outlines.
-- **`brush`**, **`haze`**: With the anime style, set to `0` to turn off the brushstroke (Kuwahara) filter or the aerial-perspective haze, for comparing.
+- **`brush`**: With the anime style, `1` turns on the brushstroke (Kuwahara) filter, which only High and Ultra have otherwise, and `0` turns it off.
+- **`haze`**: With the anime style, set to `0` to turn off the aerial-perspective haze, for comparing.
 - **`forza`**: Set to `1` to enable all Forza-inspired buggy driving visuals (`blur` and `speedCam`; any individual parameter can still be set to `0` to turn it off).
 - **`blur`**, **`speedCam`**: Individual opt-in flags (`1` on, `0` off) for the buggy's radial peripheral motion blur at speed (anime style only: low poly has no post pass to add it to) and low-slung chase camera whose view widens to `80°`. `driftCam=0` turns off the drift camera, which is on by default.
 - **`fxaa`**: With the anime style, `1` or `0` turns FXAA edge smoothing on or off whatever the graphics preset (by default it's on for every preset but low).
