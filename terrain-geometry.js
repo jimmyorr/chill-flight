@@ -846,7 +846,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
         float beach = smoothstep(0.08, 0.2, c.r - c.b) * smoothstep(0.0, 0.06, c.g - c.b) * (1.0 - green) * shore;
         // Sand and bare earth drift between ochre and umber in the same broad
         // washes, or a desert is one flat sheet of orange
-        float earth = smoothstep(0.08, 0.2, c.r - c.b) * (1.0 - green) * (1.0 - shore) * fade;
+        float earth = smoothstep(0.08, 0.2, c.r - c.b) * (1.0 - green) * (1.0 - beach) * fade;
         c = mix(c, c * mix(vec3(0.84, 0.91, 1.0), vec3(0.95, 1.05, 1.02), smoothstep(0.3, 0.7, wash)), earth);
         // (and toward dusty cream and clay: pure orange blows out in sun)
         float earthLuma = dot(c, vec3(0.299, 0.587, 0.114));
