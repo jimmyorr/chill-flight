@@ -823,9 +823,13 @@ terrainMaterial.onBeforeCompile = (shader) => {
         // (deep, rich greens with darker values, not lime: sun-warmed
         // yellow-greens and shaded blue-greens)
         vec3 warm = c * vec3(1.03, 1.03, 0.78);
-        vec3 cool = c * vec3(0.66, 0.88, 1.0);
+        vec3 cool = c * vec3(0.72, 0.9, 0.94);
         c = mix(c, mix(cool, warm, smoothstep(0.25, 0.75, wash)), green * 0.85);
         c *= mix(1.0, mix(0.8, 1.04, terrainNoise(wp / 180.0 + 31.7)), green);
+        // Beaches pale toward warm ivory instead of glowing orange in sun
+        float beach = smoothstep(0.08, 0.2, c.r - c.b) * smoothstep(0.0, 0.06, c.g - c.b) * (1.0 - green)
+                    * (1.0 - smoothstep(${(WATER_LEVEL + 6).toFixed(1)}, ${(WATER_LEVEL + 22).toFixed(1)}, vWorldPosition.y));
+        c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(1.1, 1.03, 0.86) + 0.04, beach * 0.6);
         // Cliffs read as painted rock: the grass and sand colors that smear
         // down a steep face from its brink and foot turn to a warm stone
         // (rock keeps a little of its own hue, so red canyon walls stay red),
