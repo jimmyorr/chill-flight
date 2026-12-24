@@ -858,9 +858,12 @@ terrainMaterial.onBeforeCompile = (shader) => {
         c = mix(c, c * vec3(0.76, 0.86, 1.05), dry);
         c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(1.1, 1.03, 0.86) + 0.04, beach * 0.6);
         // Pale mauve ground by the water (swamp islets) goes to dry reed
-        // instead of candy pink
+        // instead of candy pink. Only round the swamp: snowy shores and the
+        // alien coasts' purple rock are just as mauve
+        float bayou = smoothstep(-20000.0, -19000.0, wp.x) * (1.0 - smoothstep(1200.0, 2200.0, wp.x))
+                    * smoothstep(6000.0, 6600.0, wp.y) * (1.0 - smoothstep(10800.0, 11800.0, wp.y));
         float mauve = smoothstep(-0.02, 0.02, c.r - c.g) * (1.0 - smoothstep(0.12, 0.2, c.r - c.g))
-                    * (1.0 - smoothstep(0.02, 0.1, c.g - c.b)) * shore;
+                    * (1.0 - smoothstep(0.02, 0.1, c.g - c.b)) * shore * bayou;
         c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(0.96, 0.98, 0.72), mauve);
         // Pale sand sits a little darker, so its washes and shadows show in
         // full sun instead of clipping to white
