@@ -1413,7 +1413,9 @@ export const ONE_SHADOW_GLSL = `mix(texture(directionalShadowMap[i],
 // lamps and shine an iPhone draws a frame about 1.5 ms faster, and by day it
 // looks the same; water is smoother, so it keeps a short version of the shine.
 // updateDayMaterials (terrain-chunks.js) sets the define while no lamp is lit.
-const dayLight = (shine) => `
+// Anime's props take its three soft steps and lavender shade (art-style.js; the
+// 0.95 is what their faint shine takes from the light).
+const dayLight = (shine, stepped = ART_PAINTED && !shine) => `
   #ifdef USE_REVERSED_DEPTH_BUFFER
     #define TOWARD_SUN(z) -(z)
   #else
@@ -1423,13 +1425,14 @@ const dayLight = (shine) => `
   #if NUM_HEMI_LIGHTS > 0
     irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal);
   #endif
+${stepped ? 'irradiance *= 0.95 * animeShade(diffuseColor.rgb);' : ''}
 ${shine ? SKY_SHINE_GLSL : ''}
   #if NUM_DIR_LIGHTS > 0
     vec3 beam;
     #pragma unroll_loop_start
     for (int i = 0; i < NUM_DIR_LIGHTS; i ++) {
       beam = directionalLights[i].color
-        * saturate(dot(normal, directionalLights[i].direction));
+        * ${stepped ? '0.95 * ANIME_SUN * animeStep' : 'saturate'}(dot(normal, directionalLights[i].direction));
       #if defined(USE_SHADOWMAP) && (UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS)
         if (receiveShadow) beam *= ${shine ? SOFT_SHADOW_GLSL : ONE_SHADOW_GLSL};
       #endif
@@ -1463,6 +1466,30 @@ ${full}
   }
   return code;
 }
+// The ground detail's noise: a grid of random values (the shader's
+// terrainHash), smoothed between by one texture read. Worked out from the
+// formula for every pixel, it was the costliest part of drawing the land.
+// Repeats after SIZE grid cells; the middle of the world matches the formula.
+export const TERRAIN_NOISE_SIZE = 512;
+export const terrainNoiseTex = (() => {
+  const n = TERRAIN_NOISE_SIZE;
+  const data = new Uint8Array(n * n);
+  const fract = (x) => x - Math.floor(x);
+  for (let j = 0; j < n; j++) {
+    const y0 = fract((j < n / 2 ? j : j - n) * 0.1031);
+    for (let i = 0; i < n; i++) {
+      const x0 = fract((i < n / 2 ? i : i - n) * 0.1031);
+      const d = x0 * (y0 + 33.33) + y0 * (x0 + 33.33) + x0 * (x0 + 33.33);
+      const value = fract((x0 + d + y0 + d) * (x0 + d));
+      data[j * n + i] = Math.round(value * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, n, n, THREE.RedFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+})();
 const THIN_DITHER_GLSL =
   'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
@@ -1594,6 +1621,7 @@ export function createMaterial(params) {
         );
 
     if (foliage) {
+      shader.uniforms.uTerrainNoiseTex = {value: terrainNoiseTex};
       // A 3D noise splits each canopy into lit clumps with lavender gaps.
       // It's anchored to each tree (its unswayed shape, offset per tree), so
       // it moves with the leaves in the wind and differs from tree to tree.
@@ -1613,24 +1641,27 @@ export function createMaterial(params) {
       shader.fragmentShader = shader.fragmentShader.replace(
         'void main() {',
         `varying vec3 vFoliagePos;
+        uniform highp sampler2D uTerrainNoiseTex;
         void main() {`
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         {
-          vec3 fp = vFoliagePos / 3.0;
-          vec3 fi = floor(fp);
-          vec3 ff = fract(fp);
-          ff = ff * ff * (3.0 - 2.0 * ff);
-          float n = 0.0;
-          for (int k = 0; k < 8; k++) {
-            vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
-            vec3 h = fract((fi + o) * vec3(0.1031, 0.1030, 0.0973));
-            h += dot(h, h.yxz + 33.33);
-            float r = fract((h.x + h.y) * h.z);
-            vec3 w = mix(1.0 - ff, ff, o);
-            n += r * w.x * w.y * w.z;
+          // Clumps blur into their average before they'd shimmer far away
+          float n = 0.5;
+          if (vDistanceXZ < 1600.0) {
+            vec3 fp = vFoliagePos / 3.0;
+            vec3 fi = floor(fp);
+            vec3 ff = fract(fp);
+            ff = ff * ff * (3.0 - 2.0 * ff);
+            // Two slices of a flat noise texture, one on top of the other
+            vec2 at = fi.xy + ff.xy + 0.5 + fi.z * vec2(37.0, 17.0);
+            n = mix(
+              texture2D(uTerrainNoiseTex, at / ${TERRAIN_NOISE_SIZE}.0).r,
+              texture2D(uTerrainNoiseTex, (at + vec2(37.0, 17.0)) / ${TERRAIN_NOISE_SIZE}.0).r,
+              ff.z);
+            n = mix(n, 0.5, smoothstep(1000.0, 1600.0, vDistanceXZ));
           }
           diffuseColor.rgb *= mix(vec3(0.66, 0.66, 0.82), vec3(1.08), smoothstep(0.3, 0.7, n));
         }`

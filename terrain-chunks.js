@@ -260,7 +260,6 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {ART_PAINTED} from './art-style.js';
 import {skyUniforms} from './sky-uniforms.js';
 import {boatMat, buildSmallBoatGeos} from './boat-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from './farm-models.js';
@@ -724,7 +723,7 @@ function updateDayMaterials(lampsLit) {
   );
 }
 function addDayProp(mat) {
-  if (ART_PAINTED || !mat.isMeshStandardMaterial || mat.metalness > 0.4) return;
+  if (!mat.isMeshStandardMaterial || mat.metalness > 0.4) return;
   if (dayProps.has(mat)) return;
   dayProps.add(mat);
   mat.defines.BY_DAY = '';

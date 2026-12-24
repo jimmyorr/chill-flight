@@ -385,8 +385,16 @@ function showWebGLErrorNotice() {
 
 function initRenderer() {
   let r = null;
+  // In the anime style the screen only takes a finished picture, so smoothing
+  // edges there does nothing but cost time. Only a headset's own picture has
+  // any use for it, so it stays on wherever there may be one
+  const agent = navigator.userAgent;
+  const mayHaveHeadset =
+    'xr' in navigator &&
+    (!/Android/.test(agent) || /OculusBrowser|Quest|Pico/.test(agent));
+  const paintsLast = ART_POST && !mayHaveHeadset;
   const opts = {
-    antialias: !_isLowQuality && ChillFlightLogic.MSAA === null,
+    antialias: !_isLowQuality && ChillFlightLogic.MSAA === null && !paintsLast,
     alpha: false,
     powerPreference: 'high-performance',
     reversedDepthBuffer: true,

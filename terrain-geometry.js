@@ -90,6 +90,7 @@ import {
   UNSHADED_GLSL,
   addDayLight,
   unlessByDay,
+  TERRAIN_NOISE_SIZE,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   addHeadlightPool,
@@ -98,6 +99,7 @@ import {
   addSettlingSnow,
   addRoadSurface,
   createMaterial,
+  terrainNoiseTex,
   terrainUniforms,
   CLOUD_SHADOW_GLSL,
   GROUND_FOG_GLSL,
@@ -329,30 +331,6 @@ export const groundShadeUniforms = {
   uGroundShadeMap: {value: null},
 };
 
-// The ground detail's noise: a grid of random values (the shader's
-// terrainHash), smoothed between by one texture read. Worked out from the
-// formula for every pixel, it was the costliest part of drawing the land.
-// Repeats after SIZE grid cells; the middle of the world matches the formula.
-const TERRAIN_NOISE_SIZE = 512;
-const _terrainNoiseTex = (() => {
-  const n = TERRAIN_NOISE_SIZE;
-  const data = new Uint8Array(n * n);
-  const fract = (x) => x - Math.floor(x);
-  for (let j = 0; j < n; j++) {
-    const y0 = fract((j < n / 2 ? j : j - n) * 0.1031);
-    for (let i = 0; i < n; i++) {
-      const x0 = fract((i < n / 2 ? i : i - n) * 0.1031);
-      const d = x0 * (y0 + 33.33) + y0 * (x0 + 33.33) + x0 * (x0 + 33.33);
-      const value = fract((x0 + d + y0 + d) * (x0 + d));
-      data[j * n + i] = Math.round(value * 255);
-    }
-  }
-  const tex = new THREE.DataTexture(data, n, n, THREE.RedFormat);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.minFilter = tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-})();
 // The sun on matte ground: three.js's rough diffuse light and highlight with
 // the parts that hardly show at this roughness as constants (light bounced
 // inside the surface, the Fresnel curve, exact self-shadowing)
@@ -376,6 +354,24 @@ void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometry
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Ground
+`;
+
+// Anime's land is matte: the sun in its three soft steps and the sky's light,
+// without the faint shine, which costs more than all the rest
+const ANIME_GROUND_LIGHT_GLSL = `
+#include <lights_physical_pars_fragment>
+void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  reflectedLight.directDiffuse += 0.95 * animeStep(dot(geometryNormal, directLight.direction))
+    * directLight.color * BRDF_Lambert(material.diffuseColor);
+}
+void RE_IndirectDiffuse_Ground(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  reflectedLight.indirectDiffuse += 0.95 * irradiance * BRDF_Lambert(material.diffuseColor);
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Ground
+#undef RE_IndirectDiffuse
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Ground
+#undef RE_IndirectSpecular
 `;
 
 // Materials for terrain
@@ -421,7 +417,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.uTripGround = terrainUniforms.uTripGround;
   Object.assign(shader.uniforms, groundShadeUniforms);
   shader.uniforms.uRoadSnow = roadSnowUniforms.uRoadSnow;
-  shader.uniforms.uTerrainNoiseTex = {value: _terrainNoiseTex};
+  shader.uniforms.uTerrainNoiseTex = {value: terrainNoiseTex};
   addAtmosphereUniforms(shader);
 
   shader.vertexShader =
@@ -521,10 +517,10 @@ terrainMaterial.onBeforeCompile = (shader) => {
     #endif
   ` + shader.fragmentShader;
 
-  if (terrainMaterial.diffuseRoughness > 0) {
+  if (ART_PAINTED || terrainMaterial.diffuseRoughness > 0) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_physical_pars_fragment>',
-      GROUND_LIGHT_GLSL
+      ART_PAINTED ? ANIME_GROUND_LIGHT_GLSL : GROUND_LIGHT_GLSL
     );
   }
 

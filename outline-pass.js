@@ -2,7 +2,7 @@
 // The art styles' finish: the scene renders into an offscreen target with a
 // depth texture, then one full-screen pass
 // - (anime) softens distant detail into daubs of paint (a Kuwahara filter,
-//   faded in with distance so nearby things stay crisp; not on low),
+//   faded in with distance so nearby things stay crisp; on high and ultra),
 // - darkens pixels on the near side of depth breaks into ink outlines
 //   (silhouettes, ridges against what's behind), a little bolder close to
 //   the camera, so the plane reads like a drawn character. Breaks are found
@@ -12,7 +12,7 @@
 //   of light or paint in the middle distance,
 // - fades distant land into the horizon's color (?haze=0 turns it off),
 // - and (anime) lets bright pixels glow softly into their neighbors.
-// ?brush=0 turns off the Kuwahara filter, and ?fxaa=1 or ?fxaa=0 turns edge
+// ?brush=1 or ?brush=0 turns the Kuwahara filter on or off, and ?fxaa=1 or ?fxaa=0 turns edge
 // smoothing on or off whatever the preset, for comparing.
 // The classic style (and VR) renders straight to the screen as before.
 import * as THREE from 'three';
@@ -33,7 +33,8 @@ import {state} from './state.js';
 const enabled = ART_POST;
 const params = ChillFlightLogic.urlParams;
 const outlines = ART_POST && params.get('outline') !== '0';
-const brush = ART_POST && params.get('brush') !== '0';
+const brushParam = params.get('brush');
+const brush = ART_STYLE === 'anime' && brushParam !== '0';
 const haze = ART_POST && params.get('haze') !== '0';
 const forza = params.get('forza') === '1' || params.get('forza') === 'true';
 const blurParam = params.get('blur');
@@ -63,11 +64,7 @@ const outlineMaterial = new THREE.ShaderMaterial({
     uNear: {value: 1},
     uFar: {value: 30000},
     uFogDensity: {value: 0},
-    uPixelRatio: {value: 1},
     uBlur: {value: 0},
-    uOutline: {value: outlines},
-    uKuwahara: {value: false},
-    uHaze: {value: haze},
     uHorizonColor: terrainUniforms.uBottomColor,
     uSunDirection: terrainUniforms.uSunDirection,
     // For the valley mist, which the ink fades into like the surfaces
@@ -84,6 +81,12 @@ const outlineMaterial = new THREE.ShaderMaterial({
     HAZE_STRENGTH: '0.35',
     // ANIME: the art style's own steps
     [ART_STYLE.toUpperCase()]: '',
+    // Steps left out of the code when they're off, not skipped as it runs: on
+    // an iPhone the size of a shader costs time by itself. (BRUSH, the
+    // Kuwahara filter, comes and goes with the preset: see renderFrame.)
+    ...(outlines && {INK: ''}),
+    ...(haze && {HAZE: ''}),
+    ...(motionBlur && {BLUR: ''}),
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -104,17 +107,14 @@ const outlineMaterial = new THREE.ShaderMaterial({
     uniform float uNear;
     uniform float uFar;
     uniform float uFogDensity;
-    uniform float uPixelRatio;
     uniform float uBlur;
-    uniform bool uOutline;
-    uniform bool uKuwahara;
-    uniform bool uHaze;
     uniform vec3 uHorizonColor;
     uniform vec3 uCamPos;
     uniform mat4 uCamWorld;
     uniform mat4 uInvProj;
     varying vec2 vUv;
 
+    #ifdef BRUSH
     // Kuwahara: the mean of whichever of the four quadrants around the pixel
     // varies least, which flattens detail into daubs but keeps edges
     vec3 kuwahara(vec2 uv) {
@@ -152,6 +152,7 @@ const outlineMaterial = new THREE.ShaderMaterial({
       }
       return bestMean;
     }
+    #endif
 
     // 1 / view distance, from the depth buffer of a perspective camera
     float invDepth(vec2 uv) {
@@ -176,18 +177,19 @@ const outlineMaterial = new THREE.ShaderMaterial({
       bool sky = c <= 1.0 / (uFar * 0.99);
       vec4 base = texture2D(tColor, uv);
       vec3 color = base.rgb;
-    #ifdef ANIME
+    #ifdef BRUSH
       // Brushwork fades in with distance: nearby trees, houses and roads stay
       // crisp, distant land softens into daubs like a painted backdrop (only
       // partway, so far hills keep their shapes)
       float brushAmt = smoothstep(600.0, 4000.0, dist) * 0.55;
-      if (uKuwahara && brushAmt > 0.0) color = mix(color, kuwahara(uv), brushAmt);
+      if (brushAmt > 0.0) color = mix(color, kuwahara(uv), brushAmt);
     #endif
       // Peripheral motion blur when driving at speed: streaks the outer road
       // and nearby roadside radially away from the vanishing point ahead,
       // leaving the buggy in the lower-middle, the road ahead and the sky
       // sharp
       float blurAmt = 0.0;
+    #ifdef BLUR
       if (uBlur > 0.0 && !sky) {
         vec2 p = (uv - vec2(0.5, 0.36)) * vec2(1.45, 0.95);
         float periph = smoothstep(0.32, 0.72, length(p));
@@ -212,12 +214,14 @@ const outlineMaterial = new THREE.ShaderMaterial({
           color = acc / wSum;
         }
       }
+    #endif
+    #ifdef INK
       // (The sky has no edges to ink: skip its neighbor reads)
-      if (uOutline && !sky) {
+      if (!sky) {
       // Close to the camera (the plane, nearby buildings) lines get a little
       // bolder
       float near = 1.0 - smoothstep(60.0, 400.0, dist);
-      nb *= 1.0 + 0.75 * near;
+      nb *= 1.0 + 0.3 * near;
       float l = invDepth(uv - vec2(nb.x, 0.0));
       float r = invDepth(uv + vec2(nb.x, 0.0));
       float d = invDepth(uv - vec2(0.0, nb.y));
@@ -244,12 +248,14 @@ const outlineMaterial = new THREE.ShaderMaterial({
         // distance (sunlit faces against shadowed ones, snow against rock).
         // Not on water or tall grass (which zero the target's alpha), or
         // their glints and blades turn to scribble.
-        vec2 tx = vec2(uTexel.x, 0.0);
-        vec2 ty = vec2(0.0, uTexel.y);
-        float gx = luma(texture2D(tColor, uv + tx).rgb) - luma(texture2D(tColor, uv - tx).rgb);
-        float gy = luma(texture2D(tColor, uv + ty).rgb) - luma(texture2D(tColor, uv - ty).rgb);
-        float colorEdge = smoothstep(0.1, 0.22, length(vec2(gx, gy)))
-                        * smoothstep(250.0, 600.0, dist) * (1.0 - smoothstep(2500.0, 5000.0, dist));
+        float colorEdge = smoothstep(250.0, 600.0, dist) * (1.0 - smoothstep(2500.0, 5000.0, dist)) * base.a;
+        if (colorEdge > 0.0) {
+          vec2 tx = vec2(uTexel.x, 0.0);
+          vec2 ty = vec2(0.0, uTexel.y);
+          float gx = luma(texture2D(tColor, uv + tx).rgb) - luma(texture2D(tColor, uv - tx).rgb);
+          float gy = luma(texture2D(tColor, uv + ty).rgb) - luma(texture2D(tColor, uv - ty).rgb);
+          colorEdge *= smoothstep(0.1, 0.22, length(vec2(gx, gy)));
+        }
         // (thinning a little toward the horizon, where the ridges crowd)
         float ridge = smoothstep(0.02, 0.06, bulge / c) * (1.0 - fog)
                     * mix(1.0, 0.5, smoothstep(6000.0, 14000.0, dist));
@@ -271,13 +277,16 @@ const outlineMaterial = new THREE.ShaderMaterial({
       edge *= 1.0 - 0.75 * blurAmt;
       color = mix(color, ink, edge);
       }
+    #endif
+    #ifdef HAZE
       // Aerial perspective: distant land fades into soft layers of the
       // horizon's color, nudged toward lavender (not the sky itself, whose
       // depth is the far plane)
-      if (uHaze && !sky) {
+      if (!sky) {
         vec3 haze = mix(uHorizonColor, vec3(0.78, 0.8, 0.95) * dot(uHorizonColor, vec3(0.333)) * 1.1, 0.3);
         color = mix(color, haze, smoothstep(1200.0, 11000.0, dist) * HAZE_STRENGTH);
       }
+    #endif
     #ifdef ANIME
       {
         // Soft glow: the brightest parts (sunlit cloud tops, white paint,
@@ -288,13 +297,12 @@ const outlineMaterial = new THREE.ShaderMaterial({
         float glowAmt = 1.0 - smoothstep(0.7, 0.9, max(luma(color), peak * 0.92));
         if (glowAmt > 0.0) {
           vec3 glow = vec3(0.0);
-          for (int i = 0; i < 8; i++) {
-            float a = float(i) * 0.785398;
-            vec3 s = texture2D(tColor, uv + vec2(cos(a), sin(a)) * 6.0 * uTexel).rgb;
-            float excess = max(luma(s) - 0.84, 0.0);
-            glow += s * excess;
+          for (int i = 0; i < 4; i++) {
+            vec2 to = vec2(i < 2 ? 5.0 : -5.0, (i & 1) == 0 ? 3.3 : -3.3);
+            vec3 s = texture2D(tColor, uv + (i < 2 ? to : to.yx) * uTexel).rgb;
+            glow += s * max(luma(s) - 0.84, 0.0);
           }
-          color += (glow / 8.0) * vec3(1.0, 0.92, 0.8) * 1.15 * glowAmt * (vec3(1.0) - color);
+          color += (glow / 4.0) * vec3(1.0, 0.92, 0.8) * 1.15 * glowAmt * (vec3(1.0) - color);
         }
       }
     #endif
@@ -304,6 +312,14 @@ const outlineMaterial = new THREE.ShaderMaterial({
   depthTest: false,
   depthWrite: false,
 });
+
+function setBrush(on) {
+  const {defines} = outlineMaterial;
+  if ('BRUSH' in defines === on) return;
+  if (on) defines.BRUSH = '';
+  else delete defines.BRUSH;
+  outlineMaterial.needsUpdate = true;
+}
 
 function ensureTarget() {
   if (!renderer) return;
@@ -327,17 +343,66 @@ function ensureTarget() {
   }
 }
 
+// Edge smoothing in nine reads (the short version of FXAA made for consoles),
+// for mid, which most phones run; high and ultra take three.js's fuller one
+const shortFxaa = {
+  uniforms: {
+    tDiffuse: {value: null},
+    resolution: {value: new THREE.Vector2()},
+  },
+  vertexShader: FXAAShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 resolution; // of one pixel
+    varying vec2 vUv;
+    vec3 at(vec2 offset) {
+      return texture2D(tDiffuse, vUv + offset * resolution).rgb;
+    }
+    void main() {
+      const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+      vec3 middle = at(vec2(0.0));
+      float nw = dot(at(vec2(-1.0, 1.0)), LUMA);
+      float ne = dot(at(vec2(1.0, 1.0)), LUMA);
+      float sw = dot(at(vec2(-1.0, -1.0)), LUMA);
+      float se = dot(at(vec2(1.0, -1.0)), LUMA);
+      float m = dot(middle, LUMA);
+      float low = min(m, min(min(nw, ne), min(sw, se)));
+      float high = max(m, max(max(nw, ne), max(sw, se)));
+      if (high - low > max(0.04, high * 0.125)) {
+        // Along the edge
+        vec2 dir = vec2(sw + se - nw - ne, ne + se - nw - sw);
+        float least = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + least), -8.0, 8.0);
+        vec3 near = 0.5 * (at(dir * (1.0 / 3.0 - 0.5)) + at(dir * (2.0 / 3.0 - 0.5)));
+        vec3 wide = near * 0.5 + 0.25 * (at(dir * -0.5) + at(dir * 0.5));
+        float l = dot(wide, LUMA);
+        middle = l < low || l > high ? near : wide;
+      }
+      gl_FragColor = vec4(middle, 1.0);
+    }
+  `,
+};
+const fxaaMaterial = (shader) =>
+  new THREE.ShaderMaterial({
+    ...shader,
+    uniforms: THREE.UniformsUtils.clone(shader.uniforms),
+    depthTest: false,
+    depthWrite: false,
+  });
+let fxaaMaterials = null;
+
 function ensureFxaa() {
   if (!inkTarget) {
-    inkTarget = new THREE.WebGLRenderTarget(size.x, size.y);
+    fxaaMaterials = {
+      short: fxaaMaterial(shortFxaa),
+      full: fxaaMaterial(FXAAShader),
+    };
+    inkTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+      depthBuffer: false,
+    });
     fxaaQuad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
-      new THREE.ShaderMaterial({
-        ...FXAAShader,
-        uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms),
-        depthTest: false,
-        depthWrite: false,
-      })
+      fxaaMaterials.short
     );
     fxaaQuad.frustumCulled = false;
   }
@@ -417,12 +482,12 @@ export function renderFrame(scene, camera) {
   // One CSS pixel wide
   const px = renderer.getPixelRatio();
   u.uTexel.value.set(px / size.x, px / size.y);
-  u.uPixelRatio.value = px;
   u.uBlur.value = blur;
-  // The brushstroke filter costs ~1.5 ms a frame on an M1 MacBook Air at mid;
-  // the low preset (for slow devices) skips it
-  u.uKuwahara.value =
-    ART_STYLE === 'anime' && brush && state.graphicsPreset !== 'low';
+  const fine =
+    state.graphicsPreset === 'high' || state.graphicsPreset === 'ultra';
+  // The brushstroke filter costs ~1.5 ms a frame on an M1 MacBook Air at mid,
+  // and on a phone's small screen it only blurs the distance
+  setBrush(brushParam ? brush : brush && fine);
   u.uFogDensity.value = scene.fog ? scene.fog.density || 0 : 0;
   u.uNear.value = camera.near;
   u.uFar.value = camera.far;
@@ -436,6 +501,7 @@ export function renderFrame(scene, camera) {
     return;
   }
   ensureFxaa();
+  fxaaQuad.material = fxaaMaterials[fine ? 'full' : 'short'];
   renderer.setRenderTarget(inkTarget);
   renderer.render(quad, quadCamera);
   renderer.setRenderTarget(null);

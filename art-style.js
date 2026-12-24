@@ -99,6 +99,15 @@ if (ART_PAINTED) {
       return 0.35 * smoothstep(-0.05, 0.05, d) + 0.65 * smoothstep(0.32, 0.42, d);
     #endif
     }
+    // Brighter lavender light in the shade, warmer sun, fewer plastic
+    // highlights. On near-white surfaces (snow) the shade is a cool blue
+    // instead, or snow turns candy pink.
+    #define ANIME_SUN vec3(1.05, 1.0, 0.92)
+    #define ANIME_SHINE 0.15
+    vec3 animeShade(vec3 c) {
+      float white = smoothstep(0.45, 0.6, min(c.r, min(c.g, c.b)));
+      return mix(vec3(0.86, 0.8, 1.12), vec3(0.9, 0.95, 1.05), white) * 1.4;
+    }
     // A little more saturation, with blacks lifted toward lavender
     vec3 animeGrade(vec3 c) {
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -113,16 +122,11 @@ if (ART_PAINTED) {
     'float dotNL = animeStep( dot( geometryNormal, directLight.direction ) );';
   patch('lights_physical_pars_fragment', dotNL, stepped);
   patch('lights_lambert_pars_fragment', dotNL, stepped);
-  // Brighter lavender shadows, warmer light, fewer plastic highlights. On
-  // near-white surfaces (snow) the shade is a cool blue instead, or snow
-  // turns candy pink.
   THREE.ShaderChunk.lights_fragment_end += `
-    float animeWhite = smoothstep(0.45, 0.6,
-      min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
-    reflectedLight.indirectDiffuse *= mix(vec3(0.86, 0.8, 1.12), vec3(0.9, 0.95, 1.05), animeWhite) * 1.4;
-    reflectedLight.directDiffuse *= vec3(1.05, 1.0, 0.92);
-    reflectedLight.directSpecular *= 0.15;
-    reflectedLight.indirectSpecular *= 0.15;
+    reflectedLight.indirectDiffuse *= animeShade(diffuseColor.rgb);
+    reflectedLight.directDiffuse *= ANIME_SUN;
+    reflectedLight.directSpecular *= ANIME_SHINE;
+    reflectedLight.indirectSpecular *= ANIME_SHINE;
   `;
   // No near-black surfaces: dark colors lift toward lavender grey, strongly
   // colored ones partly toward their own hue (or the eastern lands' deep
