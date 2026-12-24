@@ -218,10 +218,10 @@ const outlineMaterial = new THREE.ShaderMaterial({
     #ifdef INK
       // (The sky has no edges to ink: skip its neighbor reads)
       if (!sky) {
-      // Close to the camera (the plane, nearby buildings) lines get a little
-      // bolder
+      // Close to the camera (the plane, nearby buildings): fine lines, one
+      // CSS pixel, like a character drawn over a painted backdrop (wider
+      // ones read heavy on a phone)
       float near = 1.0 - smoothstep(60.0, 400.0, dist);
-      nb *= 1.0 + 0.3 * near;
       float l = invDepth(uv - vec2(nb.x, 0.0));
       float r = invDepth(uv + vec2(nb.x, 0.0));
       float d = invDepth(uv - vec2(0.0, nb.y));
@@ -239,7 +239,8 @@ const outlineMaterial = new THREE.ShaderMaterial({
       float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
       edge *= (1.0 - fog) * (1.0 - fog) * base.a;
       // Ink: the surface's own color darkened, leaning toward indigo close up
-      vec3 ink = mix(color * vec3(0.32, 0.27, 0.36), vec3(0.16, 0.13, 0.24), 0.4 * near);
+      // (a little lighter close up, a warm dark rather than near black)
+      vec3 ink = mix(color * vec3(0.32, 0.27, 0.36), color * vec3(0.4, 0.34, 0.4) + vec3(0.06, 0.04, 0.08), near);
       {
         // Land and mountains get bolder ink, like a comic: every ridge
         // against what's behind it inked out to the haze, in a dark indigo
