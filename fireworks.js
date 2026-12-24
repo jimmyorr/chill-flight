@@ -87,6 +87,7 @@ const material = new THREE.ShaderMaterial({
   depthWrite: false,
   depthTest: true,
   side: THREE.DoubleSide,
+  forceSinglePass: true,
   blending: THREE.AdditiveBlending,
   fog: false,
   vertexShader: /* glsl */ `

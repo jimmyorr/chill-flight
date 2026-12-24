@@ -165,6 +165,7 @@ export const portalVeilMat = createMaterial({
   opacity: 0.22,
   depthWrite: false,
   side: THREE.DoubleSide,
+  forceSinglePass: true,
   roughness: 0.2,
 });
 {

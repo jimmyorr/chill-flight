@@ -1003,6 +1003,7 @@ const rainbowMat = new THREE.ShaderMaterial({
   depthTest: true,
   fog: false,
   side: THREE.DoubleSide,
+  forceSinglePass: true,
 });
 
 export const rainbowMesh = new THREE.Mesh(rainbowGeo, rainbowMat);

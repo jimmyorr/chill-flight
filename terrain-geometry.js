@@ -4580,6 +4580,7 @@ export var lighthouseBeamMat = new THREE.MeshBasicMaterial({
   opacity: LIGHTHOUSE_BEAM_OPACITY_MAX,
   blending: THREE.AdditiveBlending,
   side: THREE.DoubleSide,
+  forceSinglePass: true,
   depthWrite: false,
 });
 // Keep the art-style post pass's water alpha (0) intact when drawn over water

@@ -375,6 +375,7 @@ function buildPrecipitation(count, makeVelocity, look) {
     depthWrite: false,
     // The quad's winding follows the streak's direction on screen
     side: THREE.DoubleSide,
+    forceSinglePass: true,
   });
   material.opacity = 0;
   const mesh = new THREE.Mesh(geometry, material);

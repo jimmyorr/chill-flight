@@ -93,6 +93,7 @@ const material = new THREE.ShaderMaterial({
   depthWrite: false,
   // Flat particles face down as built
   side: THREE.DoubleSide,
+  forceSinglePass: true,
   vertexShader: /* glsl */ `
     attribute vec3 aStart;
     attribute vec4 aVel;
