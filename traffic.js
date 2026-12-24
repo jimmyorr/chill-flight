@@ -166,18 +166,22 @@ function disposePlane(group) {
 
 // For the loading screen's warm-up (hooks.warmUps): one plane of each type
 // by the player's plane, nav lights showing, so their shaders (and shadows')
-// compile then rather than when the first plane flies into view
+// compile then rather than when the first plane flies into view. They're kept
+// as the first spares
 hooks.warmUps.push(async () => {
   if (!enabled) return null;
-  const groups = TRAFFIC_TYPES.map((type) => {
-    const group = buildPlane({type, livery: 0});
+  const ready = TRAFFIC_TYPES.map((type) => {
+    const livery = Math.floor(
+      Math.random() * ChillFlightLogic.PLANE_COLORS.length
+    );
+    const group = buildPlane({type, livery});
     group.position.copy(planeGroup.position);
-    return group;
+    return {type, livery, group};
   });
   const opacities = Object.values(navMats).map((m) => m.opacity);
   for (const m of Object.values(navMats)) m.opacity = 1;
   return () => {
-    for (const g of groups) disposePlane(g);
+    for (const p of ready) retirePlane(p);
     Object.values(navMats).forEach((m, i) => (m.opacity = opacities[i]));
   };
 });
