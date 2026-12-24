@@ -2480,6 +2480,8 @@ function updateShadowSnapping() {
 const _goldenSkyLight = new THREE.Color(0xffc98a);
 const _dayHemiSky = new THREE.Color(0xcce0fc);
 const _duskHemiSky = new THREE.Color(0x9eb8d8);
+// Anime's moonlit blue: meadows go teal at night instead of olive brown
+const _animeNightLight = new THREE.Color(0x86acff);
 const _nightHemiSky = new THREE.Color(0xb8cbe8);
 const _dayHemiGround = new THREE.Color(0x465878);
 const _duskHemiGround = new THREE.Color(0x34415a);
@@ -2727,7 +2729,8 @@ function updateEnvironmentLighting(delta, now) {
     moonFactor * 0.4 * (1.0 - overcast) * phaseIntensity * Math.PI;
 
   // --- APPLY SKY & FOG ---
-  _uncloudedSkyColor.setHex(0x0a0c20);
+  // (anime nights are a luminous deep blue, never black)
+  _uncloudedSkyColor.setHex(ART_PAINTED ? 0x102250 : 0x0a0c20);
 
   if (state.dayFactor > 0.0) {
     const dawnDuskFactor = skyWarmth(state.sunY);
@@ -2768,7 +2771,11 @@ function updateEnvironmentLighting(delta, now) {
   const goldenWarmth = lightWarmth * (1.0 - nightBlend);
   dirLight.color.copy(_dayLightColor).lerp(sunsetLightCol, goldenWarmth);
   if (ART_PAINTED) {
-    hemiLight.color.setHex(0xffffff).lerp(_goldenSkyLight, goldenWarmth * 0.5);
+    hemiLight.color
+      .setHex(0xffffff)
+      .lerp(_goldenSkyLight, goldenWarmth * 0.5)
+      .lerp(_animeNightLight, nightBlend * (1 - overcast * 0.5));
+    hemiLight.intensity *= 1 + 0.25 * nightBlend;
   } else {
     dirLight.intensity *= 1.0 + 0.35 * goldenWarmth;
     hemiLight.color
@@ -2801,7 +2808,7 @@ function updateEnvironmentLighting(delta, now) {
   // frame's horizon color rather than lagging a frame behind on warps
   skyUniforms.topColor.value.copy(_finalSkyColor);
   const nightHorizonScale = THREE.MathUtils.lerp(
-    0.8,
+    ART_PAINTED ? 1.45 : 0.8,
     1.0,
     THREE.MathUtils.smoothstep(state.dayFactor, 0, 0.125)
   );
