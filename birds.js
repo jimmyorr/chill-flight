@@ -86,26 +86,32 @@ const _rigBuckets = BIRD_RIG_LIST.map((rig) => {
 });
 
 // For the loading screen's warm-up (hooks.warmUps): all bird buckets start
-// hidden with count 0, so temporarily show a single instance by the plane to
-// compile birdVertexColorMat's instanced vertex-color shader before flight.
+// hidden with count 0, so temporarily show a single instance of each by the
+// plane, to compile their shader and send their shapes before flight.
 const _warmMatrix = new THREE.Matrix4();
 hooks.warmUps.push(async (at) => {
-  const mesh = _rigBuckets[0]?.bodyMesh;
-  if (!mesh) return null;
-  const prevCount = mesh.count;
-  const prevVisible = mesh.visible;
   _warmMatrix.makeTranslation(at.x, at.y, at.z);
-  mesh.setMatrixAt(0, _warmMatrix);
-  mesh.count = Math.max(1, prevCount);
-  mesh.visible = true;
-  mesh.instanceMatrix.clearUpdateRanges();
-  mesh.instanceMatrix.addUpdateRange(0, 16);
-  mesh.instanceMatrix.needsUpdate = true;
-  return () => {
-    mesh.count = prevCount;
-    mesh.visible = prevVisible;
-    mesh.instanceMatrix.needsUpdate = true;
-  };
+  const undos = _rigBuckets
+    .flatMap(({bodyMesh, wingRMesh, wingLMesh}) => [
+      bodyMesh,
+      wingRMesh,
+      wingLMesh,
+    ])
+    .map((mesh) => {
+      const {count, visible} = mesh;
+      mesh.setMatrixAt(0, _warmMatrix);
+      mesh.count = Math.max(1, count);
+      mesh.visible = true;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, 16);
+      mesh.instanceMatrix.needsUpdate = true;
+      return () => {
+        mesh.count = count;
+        mesh.visible = visible;
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+    });
+  return () => undos.forEach((undo) => undo());
 });
 
 function growRigBucket(bucket) {
