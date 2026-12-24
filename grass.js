@@ -243,12 +243,9 @@ const VERTEX_MAIN = `
   vec3 groundCol = ground.yzw;
   float loaded = step(0.01, groundCol.r + groundCol.g + groundCol.b);
 
-  // Grass on green ground, wheat on golden wheat and barley fields, plus
-  // explicit farmland corn, tulip and wildflower weights from uField
-  float gOverR = groundCol.g / max(groundCol.r, 1e-3);
-  float rgbWheat = smoothstep(0.22, 0.32, min(groundCol.r, groundCol.g) - groundCol.b)
-                 * smoothstep(0.75, 0.82, gOverR) * smoothstep(1.16, 1.1, gOverR);
-  float wheat = max(cWheat, rgbWheat * (1.0 - cTulip));
+  // Grass on green ground; crops only where uField has a field of them (not
+  // by color: dry sand is as golden as wheat, so it grew on beaches)
+  float wheat = cWheat;
   float grass = smoothstep(0.015, 0.06, groundCol.g - max(groundCol.r, groundCol.b))
               * smoothstep(0.08, 0.14, groundCol.g - groundCol.b)
               * (1.0 - wheat) * (1.0 - isCorn) * (1.0 - isTulip);
