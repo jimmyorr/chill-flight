@@ -252,6 +252,37 @@ function waterWithAll() {
   });
 }
 
+// The water with parts of its shader changed: [what, by what] pairs
+function changeWater(name, changes) {
+  return swapWater((own) => {
+    const changed = own.clone();
+    changed.userData = own.userData;
+    changed.onBeforeCompile = (shader, r) => {
+      own.onBeforeCompile.call(changed, shader, r);
+      for (const [from, to] of changes) {
+        if (!shader.fragmentShader.includes(from)) {
+          throw new Error(`The water's shader has no "${from}"`);
+        }
+        shader.fragmentShader = shader.fragmentShader.replace(from, to);
+      }
+    };
+    changed.customProgramCacheKey = () =>
+      `${own.customProgramCacheKey()}${name}`;
+    return changed;
+  });
+}
+const WATER_CHANGES = {
+  clouds: [['if (uShowClouds && skyFresnel', 'if (false && skyFresnel']],
+  glints: [['if (glintFade > 0.001)', 'if (false)']],
+  reefs: [['if (reefAmount > 0.004)', 'if (false)']],
+  foam: [['if (vWaterDepth > 0.0 && swampWater', 'if (false && swampWater']],
+};
+const waterWithout = (...parts) =>
+  changeWater(
+    parts.join(),
+    parts.flatMap((id) => WATER_CHANGES[id])
+  );
+
 // Parts of the land's shader to leave out, each as [what, by what] pairs
 const LAND_CHANGES = {
   detail: [['terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);', '']],
@@ -492,6 +523,14 @@ const SETTINGS = {
     prepare: () => hideObjects((o) => isWater(o.material)),
   },
   waterFull: {label: 'Water with all its code', prepare: waterWithAll},
+  waterClouds: {
+    label: 'No clouds in water',
+    prepare: () => waterWithout('clouds'),
+  },
+  waterBare: {
+    label: 'Water without details',
+    prepare: () => waterWithout(...Object.keys(WATER_CHANGES)),
+  },
   // Compare these three with each other, not with everything on
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
   smooth2: {label: 'Edges, 2 samples', prepare: () => drawOffscreen(2)},
