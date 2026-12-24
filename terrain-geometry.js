@@ -491,7 +491,10 @@ terrainMaterial.onBeforeCompile = (shader) => {
   }
 
   shader.fragmentShader =
+    (ART_PAINTED ? '#define ANIME_TERRAIN\n' : '') +
     `
+    // The way the drawn triangle faces (up), set first thing in main
+    vec3 landFace;
     uniform float uRenderRadius;
     uniform float uNearEdgeFade;
     varying float vDistanceXZ;
@@ -515,7 +518,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
       ${CLOUD_SHADOW_GLSL}
       ${GROUND_FOG_GLSL}
     #endif
-  ` + shader.fragmentShader;
+  ` +
+    shader.fragmentShader;
 
   if (ART_PAINTED || terrainMaterial.diffuseRoughness > 0) {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -558,12 +562,13 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     `#include <color_fragment>`,
     `#include <color_fragment>
+     landFace = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
+     if (landFace.y < 0.0) landFace = -landFace;
      // Snow settling on the ground as it does on the roads, from a little
      // south of the plane on northward (it always snows more to the north)
      if (uRoadSnow > 0.001) {
-       vec3 settledN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
        float settled = smoothstep(0.0, 1.0, uRoadSnow)
-                     * smoothstep(0.35, 0.8, abs(settledN.y))
+                     * smoothstep(0.35, 0.8, landFace.y)
                      * smoothstep(${(WATER_LEVEL + 1).toFixed(1)}, ${(WATER_LEVEL + 5).toFixed(1)}, vWorldPosition.y)
                      * (1.0 - smoothstep(1500.0, 5000.0, vWorldPosition.z - cameraPosition.z))
                      * (1.0 - smoothstep(6000.0, 9500.0, vDistanceXZ));
@@ -637,8 +642,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
     // derivatives so distant terrain stays clean.
     void terrainSurfaceDetail(inout vec3 c, float snowW) {
       vec2 wp = vWorldPosition.xz;
-      vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
-      float upY = abs(faceN.y);
+      vec3 faceN = landFace;
+      float upY = faceN.y;
       float nonSnow = 1.0 - snowW;
       float desertSand = smoothstep(0.06, 0.14, c.r - c.g) * smoothstep(0.06, 0.14, c.g - c.b) * smoothstep(0.45, 0.65, c.r)
                        * smoothstep(7500.0, 9000.0, wp.y); // not on beaches elsewhere
@@ -740,6 +745,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
 
       #endif
 
+      // (Anime paints ordinary cliffs its own way, in animeTerrainColor, and
+      // keeps its snow plain)
+      #if !defined(ANIME_TERRAIN) || !defined(PLAIN_LAND)
       // Steep non-desert rock cliffs (Falls, Volcano basalt, alpine crags,
       // coastal headlands, alien walls): subtle weathered crags, shifting to
       // vertical columnar basalt flutes inside East Alien (X > 42000).
@@ -786,7 +794,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
         c = mix(c, c * rockTint, rockFade * 0.74);
         c *= 1.0 + rockMod * rockFade;
       }
+      #endif
 
+      #ifndef ANIME_TERRAIN
       // Wind-sculpted snow sastrugi & frost grain across alpine snowfields and
       // the frozen north: breaks up flat white sheets with crisp drift texture
       float snowFade = snowW * (1.0 - smoothstep(1100.0, 3200.0, vDistanceXZ)) * smoothstep(0.42, 0.78, upY);
@@ -802,6 +812,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
         c = mix(c, c * snowTint, snowFade * 0.85);
         c *= 1.0 + (sastrugi * 0.095 + frost * 0.05) * snowFade;
       }
+      #endif
     }
     void main() {`
   );
@@ -810,8 +821,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
   if (ART_PAINTED) {
     shader.fragmentShader = shader.fragmentShader.replace(
       'void main() {',
-      `#define ANIME_TERRAIN
-      // Greens drift between warm yellow-green and cool blue-green in broad
+      `// Greens drift between warm yellow-green and cool blue-green in broad
       // washes, with smaller lighter and darker patches like uneven paint.
       // Only vegetation (green-dominant colors) changes, and the variation
       // fades out with distance before the distant terrain ring.
@@ -834,13 +844,12 @@ terrainMaterial.onBeforeCompile = (shader) => {
         // down a steep face from its brink and foot turn to a warm stone
         // (rock keeps a little of its own hue, so red canyon walls stay red),
         // in tall brush strokes running down the face
-        vec3 cliffN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
-        float cliff = (1.0 - smoothstep(0.5, 0.7, abs(cliffN.y)))
+        float cliff = (1.0 - smoothstep(0.5, 0.7, landFace.y))
                     * (1.0 - smoothstep(0.55, 0.8, min(c.r, min(c.g, c.b))));
         if (cliff > 0.01) {
           // (along the wall: world x or z, whichever it runs closer to,
           // wrapped to the noise's own repeat; big coordinates sparkle)
-          float alongWall = abs(cliffN.x) > abs(cliffN.z) ? wp.y : wp.x;
+          float alongWall = abs(landFace.x) > abs(landFace.z) ? wp.y : wp.x;
           float stroke = terrainNoise(vec2(mod(alongWall, ${TERRAIN_NOISE_SIZE * 9}.0) / 9.0,
                                            mod(vWorldPosition.y, ${TERRAIN_NOISE_SIZE * 80}.0) / 80.0));
           float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -859,8 +868,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
       {
-        vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
-        if (faceN.y < 0.0) faceN = -faceN;
+        vec3 faceN = landFace;
         // Bare rock only: steep, and neither vegetation (green-dominant)
         // nor snow (near-white)
         vec3 albedo = diffuseColor.rgb;
@@ -883,8 +891,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
       {
-        vec3 faceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
-        if (faceN.y < 0.0) faceN = -faceN;
+        vec3 faceN = landFace;
         vec3 albedo = diffuseColor.rgb;
         float green = smoothstep(0.02, 0.10, albedo.g - max(albedo.r, albedo.b));
         float white = smoothstep(0.55, 0.82, min(albedo.r, min(albedo.g, albedo.b)));
@@ -943,10 +950,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
          float emberNight = 1.0 - smoothstep(-0.08, 0.22, uSunDirection.y);
          if (emberNight > 0.005) {
            float vDist = sqrt(vDistSq);
-           vec3 vFaceN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
-           if (vFaceN.y < 0.0) vFaceN = -vFaceN;
            vec3 toCrater = normalize(vec3(-vd.x, 0.0, -vd.y) + vec3(1e-4, 0.0, 0.0));
-           float inward = smoothstep(-0.15, 0.65, dot(toCrater, vFaceN));
+           float inward = smoothstep(-0.15, 0.65, dot(toCrater, landFace));
            float throatGlow = smoothstep(280.0, 55.0, vDist) * (0.42 + 0.58 * inward);
            float rimHalo = smoothstep(420.0, 130.0, vDist) * smoothstep(1380.0, 1820.0, vWorldPosition.y) * 0.52;
            float ang = atan(vd.y, vd.x);
