@@ -64,7 +64,7 @@ const uniforms = {
   uFar: {value: 30000},
   uFogDensity: {value: 0},
   uBlur: {value: 0},
-  uHorizonColor: terrainUniforms.uBottomColor,
+  uHaze: {value: new THREE.Color()},
   uSunDirection: terrainUniforms.uSunDirection,
   // For the valley mist, which the ink fades into like the surfaces
   uGroundFog: atmosphereUniforms.uGroundFog,
@@ -109,7 +109,7 @@ const finishMaterial = (...steps) =>
     uniform float uFar;
     uniform float uFogDensity;
     uniform float uBlur;
-    uniform vec3 uHorizonColor;
+    uniform vec3 uHaze;
     uniform vec3 uCamPos;
     uniform mat4 uCamWorld;
     uniform mat4 uInvProj;
@@ -292,8 +292,7 @@ const finishMaterial = (...steps) =>
       // horizon's color, nudged toward lavender (not the sky itself, whose
       // depth is the far plane)
       if (!sky) {
-        vec3 haze = mix(uHorizonColor, vec3(0.78, 0.8, 0.95) * dot(uHorizonColor, vec3(0.333)) * 1.1, 0.3);
-        color = mix(color, haze, smoothstep(1200.0, 11000.0, dist) * HAZE_STRENGTH);
+        color = mix(color, uHaze, smoothstep(1200.0, 11000.0, dist) * HAZE_STRENGTH);
       }
     #endif
     #ifdef ANIME
@@ -467,6 +466,28 @@ function renderSmoothed(scene, camera, samples) {
 
 // Renders one frame of the game, with outlines when the art style has them
 // and (anime, ?blur=1) peripheral motion blur when driving at speed.
+const _lavender = new THREE.Color();
+const _forward = new THREE.Vector3();
+// The color distant land fades to: the horizon's, nudged toward lavender.
+// Around sunrise and sunset the horizon is warm only on the sun's side, so
+// looking the other way it turns to dusk blue, or far islands go brown there
+function updateHaze(camera) {
+  const horizon = terrainUniforms.uBottomColor.value;
+  const sun = terrainUniforms.uSunDirection.value;
+  const {smoothstep} = THREE.MathUtils;
+  const light = (horizon.r + horizon.g + horizon.b) / 3;
+  const out = uniforms.uHaze.value.copy(horizon);
+  out.lerp(_lavender.setRGB(0.86 * light, 0.88 * light, 1.05 * light), 0.3);
+  const low = 1 - smoothstep(Math.abs(sun.y), 0.12, 0.34);
+  if (low <= 0) return;
+  camera.getWorldDirection(_forward);
+  const across = Math.hypot(_forward.x, _forward.z) * Math.hypot(sun.x, sun.z);
+  const toward =
+    across > 1e-4 ? (_forward.x * sun.x + _forward.z * sun.z) / across : 1;
+  const away = low * (1 - smoothstep(toward, -0.5, 0.7));
+  out.lerp(_lavender.setRGB(0.62 * light, 0.74 * light, 1.1 * light), away);
+}
+
 export function renderFrame(scene, camera) {
   drawSkyTable();
   pickSky();
@@ -516,6 +537,7 @@ export function renderFrame(scene, camera) {
     : blur > 0 || u.uGroundFog.value > 0.001
       ? mistyFinish
       : plainFinish;
+  if (haze) updateHaze(camera);
   u.uFogDensity.value = scene.fog ? scene.fog.density || 0 : 0;
   u.uNear.value = camera.near;
   u.uFar.value = camera.far;
