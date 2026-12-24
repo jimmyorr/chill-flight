@@ -58,7 +58,7 @@ ticker.port1.onmessage = () => {
   tickAt = now;
   if (!done && now - (earlyFrom || now) < EARLY_MS) ticker.port2.postMessage(0);
 };
-function noteEarly(now, gap, cpu) {
+function noteEarly(now, gap, cpu, drawing, land) {
   const {programs, memory} = renderer.info;
   const has = [programs.length, memory.geometries, memory.textures];
   if (!earlyFrom) {
@@ -69,6 +69,8 @@ function noteEarly(now, gap, cpu) {
       at: Math.round(now - earlyFrom),
       ms: Math.round(gap),
       cpu: Math.round(cpu),
+      drawing: Math.round(drawing),
+      land: Math.round(land),
       blocked: Math.round(blocked),
       // shaders, shapes, pictures
       more: has.map((count, i) => count - known[i]).join(' '),
@@ -146,11 +148,11 @@ function finish() {
   );
 }
 
-function countFrame(now, cpu) {
+function countFrame(now, cpu, drawing, land) {
   if (done) return;
   const gap = lastAt ? now - lastAt : 0;
   lastAt = now;
-  if (!state.isPaused) noteEarly(now, gap, cpu);
+  if (!state.isPaused) noteEarly(now, gap, cpu, drawing, land);
   if (!readyAt) {
     const loading = state.isPaused || state.chunkQueue?.length > 0;
     if (!loadedAt || loading) loadedAt = now;

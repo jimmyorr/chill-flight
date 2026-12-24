@@ -302,8 +302,9 @@ birdChunks.add(strayBirds);
 // the view. Only the props in view are drawn out of each (view-trim.js), so
 // big tiles cost no extra triangles and mean fewer draw calls.
 const TREE_TILE_CHUNKS = 4;
-// Distant stand-ins (|far) have tiles of their own, twice as wide. In VR
-// tiles are drawn whole, so smaller ones save triangles there.
+// Distant stand-ins (|far) have tiles of their own, twice as wide and each
+// covering whole ones of the others. In VR tiles are drawn whole, so smaller
+// ones save triangles there.
 const FAR_TILE_CHUNKS = 8;
 const FAR_TILE_CHUNKS_VR = 4;
 const REBUILD_WAIT_MS = 500;
@@ -741,6 +742,7 @@ class GlobalInstanceManager {
     scene.add(this.group);
     this._rebuildAt = 0;
     this._dirty = true;
+    this._isCatchingUp = false; // tiles left for the next frames
     this._planeChunkX = NaN;
     // Range -> cells of the nine chunks round the plane within it (as bits)
     this._closeMasks = new Map([
@@ -1037,6 +1039,14 @@ class GlobalInstanceManager {
     const planeChunkX = Math.round(target.position.x / CHUNK_SIZE);
     const planeChunkZ = Math.round(target.position.z / CHUNK_SIZE);
     let moved = false; // into another chunk
+    const allAtOnce =
+      state.isPaused ||
+      state.isWarmingUp ||
+      state.fastChunkDrain ||
+      !(
+        Math.abs(planeChunkX - this._planeChunkX) <= 1 &&
+        Math.abs(planeChunkZ - this._planeChunkZ) <= 1
+      );
     if (
       planeChunkX !== this._planeChunkX ||
       planeChunkZ !== this._planeChunkZ
@@ -1110,7 +1120,7 @@ class GlobalInstanceManager {
     if (!this._dirty) return;
     this._dirty = false;
     this._rebuildAt = 0;
-    groundShadeChanged();
+    if (!this._isCatchingUp) groundShadeChanged();
     this._shadowsUnseen.length = 0;
 
     if (hasShadowCam) {
@@ -1160,8 +1170,8 @@ class GlobalInstanceManager {
       const tileX = tileAt(chunkX, tileSpan);
       const tileZ = tileAt(chunkZ, tileSpan);
       const tileKey = tileX + ',' + tileZ;
-      const farTileX = tileAt(chunkX, farTileSpan);
-      const farTileZ = tileAt(chunkZ, farTileSpan);
+      const farTileX = Math.floor((tileX * tileSpan) / farTileSpan);
+      const farTileZ = Math.floor((tileZ * tileSpan) / farTileSpan);
       const farTileKey = farTileX + ',' + farTileZ;
       const chunkDistance = Math.max(
         Math.abs(chunkX - planeChunkX),
@@ -1181,7 +1191,7 @@ class GlobalInstanceManager {
 
       let entry = tileChunks.get(tileKey);
       if (!entry) {
-        entry = {list: [], sig: sigPrefix};
+        entry = {list: [], sig: sigPrefix, farTileKey};
         tileChunks.set(tileKey, entry);
       }
       entry.list.push({chunk, chunkDistance, ringIndex, id});
@@ -1189,11 +1199,12 @@ class GlobalInstanceManager {
 
       let farEntry = farTileChunks.get(farTileKey);
       if (!farEntry) {
-        farEntry = {list: [], sig: sigPrefix};
+        farEntry = {list: [], sig: sigPrefix, chunkDistance: Infinity};
         farTileChunks.set(farTileKey, farEntry);
       }
       farEntry.list.push({chunk, chunkDistance, id});
       farEntry.sig += `${id}:${farBand},`;
+      farEntry.chunkDistance = Math.min(farEntry.chunkDistance, chunkDistance);
 
       let castsShadows = false;
       if (shadowsEnabled) {
@@ -1256,21 +1267,46 @@ class GlobalInstanceManager {
       }
     }
 
-    const dirtyTiles = new Set();
-    for (const [tileKey, entry] of tileChunks) {
-      if (this._tileSigs.get(tileKey) !== entry.sig) {
-        this._tileSigs.set(tileKey, entry.sig);
-        dirtyTiles.add(tileKey);
+    // In flight, one far tile a frame with the near ones it covers (so props that
+    // change over from one to the other are never missing), nearest first, and
+    // then the shadows: crossing into another chunk changes nearly every tile,
+    // which made one long frame
+    const isNew =
+      (sigs) =>
+      ([key, entry]) =>
+        sigs.get(key) !== entry.sig;
+    let newTiles = [...tileChunks].filter(isNew(this._tileSigs));
+    let newFarTiles = [...farTileChunks].filter(isNew(this._farTileSigs));
+    let shadowDirty = shadowSig !== this._shadowSig;
+    this._isCatchingUp = false;
+    if (!allAtOnce && (newTiles.length || newFarTiles.length)) {
+      const waiting = new Set([
+        ...newTiles.map(([, entry]) => entry.farTileKey),
+        ...newFarTiles.map(([key]) => key),
+      ]);
+      let next = null;
+      for (const key of waiting) {
+        const {chunkDistance} = farTileChunks.get(key);
+        if (!next || chunkDistance < farTileChunks.get(next).chunkDistance) {
+          next = key;
+        }
       }
+      newTiles = newTiles.filter(([, entry]) => entry.farTileKey === next);
+      newFarTiles = newFarTiles.filter(([key]) => key === next);
+      this._isCatchingUp = waiting.size > 1 || shadowDirty;
+      this._dirty = this._isCatchingUp;
+      shadowDirty = false;
+    }
+    const dirtyTiles = new Set();
+    for (const [tileKey, entry] of newTiles) {
+      this._tileSigs.set(tileKey, entry.sig);
+      dirtyTiles.add(tileKey);
     }
     const dirtyFarTiles = new Set();
-    for (const [farKey, farEntry] of farTileChunks) {
-      if (this._farTileSigs.get(farKey) !== farEntry.sig) {
-        this._farTileSigs.set(farKey, farEntry.sig);
-        dirtyFarTiles.add(farKey);
-      }
+    for (const [farKey, farEntry] of newFarTiles) {
+      this._farTileSigs.set(farKey, farEntry.sig);
+      dirtyFarTiles.add(farKey);
     }
-    const shadowDirty = shadowSig !== this._shadowSig;
     if (shadowDirty) {
       this._shadowSig = shadowSig;
     }

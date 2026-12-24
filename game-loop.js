@@ -845,7 +845,12 @@ function performFrame(timestamp) {
       renderCpuMs,
       afterChunksTime - frameStartTime
     );
-    hooks.perfTest?.endFrame(t, t - frameStartTime);
+    hooks.perfTest?.endFrame(
+      t,
+      t - frameStartTime,
+      renderCpuMs,
+      afterChunksTime - frameStartTime
+    );
   }
 }
 
