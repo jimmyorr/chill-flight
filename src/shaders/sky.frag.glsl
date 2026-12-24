@@ -544,9 +544,24 @@
             // bright band along the tops and sunward sides of the whole
             // outline (shading each puff separately would notch the inside)
             float best = towerDistance(dir, uTime, vec2(0.0));
+            // Lumpy, cauliflower outlines instead of smooth round puffs: near
+            // a tower the outline is looked up a little off, by noise that
+            // drifts with it, in rounded lobes with sharp creases between
+            // (|2n - 1|). Moving the lookup, not the distance, keeps the
+            // steep sides from shooting up into spikes. (48 slices x 8/3 =
+            // 128 noise cells round the horizon, so the lumps wrap without
+            // a seam.)
+            vec2 lumpOff = vec2(0.0);
+            if (best < 0.6) {
+                vec2 lumpAt = vec2((atan(dir.x, dir.z) / 6.2831853 + 0.5) * TOWER_SLICES + uTime * TOWER_DRIFT,
+                                   (h - uTowerHorizon) / TOWER_SLICE_W) * (8.0 / 3.0);
+                float billow = abs(noise(lumpAt) * 2.0 - 1.0) * 0.7 + abs(noise(lumpAt * 2.3 + 17.0) * 2.0 - 1.0) * 0.3;
+                lumpOff = vec2((noise(lumpAt * 0.5 + 31.0) - 0.5) * 0.5, 0.14 - billow * 0.36);
+                best = towerDistance(dir, uTime, lumpOff);
+            }
             float towerAlpha = towerAlphaAt(best, h, uCloudDensity);
             if (towerAlpha > 0.0) {
-                float bestToward = towerDistance(dir, uTime, lightDir * 0.7);
+                float bestToward = towerDistance(dir, uTime, lumpOff + lightDir * 0.9);
                 float stormDimming = 1.0 - uCloudDensity * 0.6;
                 float sunProximity = pow(sunIntensity, 3.0) * stormDimming;
                 vec3 baseBright = mix(vec3(0.95, 0.96, 0.98), vec3(0.72, 0.75, 0.80), uCloudDensity * 0.6);
@@ -557,7 +572,11 @@
                 vec3 brightEdgeColor = mix(baseBright, cloudSunWarmTint(bottomColor, sunDirection.y), sunProximity * 0.65);
                 duskCloudLight(dir, sunAz, stormDimming, sunDirection, topColor, bottomColor, brightEdgeColor, shadowColor);
                 float lit = smoothstep(-0.03, 0.03, bestToward);
-                vec3 towerColor = mix(shadowColor * vec3(0.86, 0.91, 1.08), brightEdgeColor, mix(0.6, 1.0, lit));
+                // Two tones like a painted backdrop: brilliant sunlit tops,
+                // soft blue-grey bodies that deepen toward their bases
+                float towerBase = 1.0 - smoothstep(0.0, 0.14, h - uTowerHorizon);
+                vec3 towerColor = mix(shadowColor * vec3(0.9, 0.95, 1.1), brightEdgeColor, mix(0.42, 1.0, lit));
+                towerColor = mix(towerColor, shadowColor * vec3(0.85, 0.9, 1.08), towerBase * (1.0 - lit) * 0.6);
                 towerColor = addCloudSunRim(towerColor, bottomColor, sunDirection.y, pow(sunIntensity, 16.0) * stormDimming * lit * 0.9);
                 col = mix(col, towerColor, towerAlpha * 0.96);
             }
