@@ -83,7 +83,7 @@ const outlineMaterial = new THREE.ShaderMaterial({
     [ART_STYLE.toUpperCase()]: '',
     // Steps left out of the code when they're off, not skipped as it runs: on
     // an iPhone the size of a shader costs time by itself. (BRUSH, the
-    // Kuwahara filter, comes and goes with the preset: see renderFrame.)
+    // Kuwahara filter, is in brushedMaterial only.)
     ...(outlines && {INK: ''}),
     ...(haze && {HAZE: ''}),
     ...(motionBlur && {BLUR: ''}),
@@ -313,13 +313,15 @@ const outlineMaterial = new THREE.ShaderMaterial({
   depthWrite: false,
 });
 
-function setBrush(on) {
-  const {defines} = outlineMaterial;
-  if ('BRUSH' in defines === on) return;
-  if (on) defines.BRUSH = '';
-  else delete defines.BRUSH;
-  outlineMaterial.needsUpdate = true;
-}
+// The same with the Kuwahara filter (clone() would copy the uniforms)
+const brushedMaterial = new THREE.ShaderMaterial({
+  uniforms: outlineMaterial.uniforms,
+  defines: {...outlineMaterial.defines, BRUSH: ''},
+  vertexShader: outlineMaterial.vertexShader,
+  fragmentShader: outlineMaterial.fragmentShader,
+  depthTest: false,
+  depthWrite: false,
+});
 
 function ensureTarget() {
   if (!renderer) return;
@@ -455,7 +457,11 @@ export function renderFrame(scene, camera) {
   drawSkyTable();
   hooks.beforeRender?.(camera);
   if (!renderer) return;
-  if (!enabled || renderer.xr.isPresenting) {
+  if (
+    !enabled ||
+    renderer.xr.isPresenting ||
+    hooks.perfTest?.finish === 'none'
+  ) {
     if (
       ChillFlightLogic.MSAA &&
       state.graphicsPreset !== 'low' &&
@@ -487,7 +493,10 @@ export function renderFrame(scene, camera) {
     state.graphicsPreset === 'high' || state.graphicsPreset === 'ultra';
   // The brushstroke filter costs ~1.5 ms a frame on an M1 MacBook Air at mid,
   // and on a phone's small screen it only blurs the distance
-  setBrush(brushParam ? brush : brush && fine);
+  // (?perf=test leaves out or adds steps in turn)
+  const test = hooks.perfTest?.finish;
+  const brushed = (brush && (brushParam || fine)) || test === 'brush';
+  quad.material = brushed ? brushedMaterial : outlineMaterial;
   u.uFogDensity.value = scene.fog ? scene.fog.density || 0 : 0;
   u.uNear.value = camera.near;
   u.uFar.value = camera.far;
@@ -495,13 +504,16 @@ export function renderFrame(scene, camera) {
   u.uCamWorld.value.copy(camera.matrixWorld);
   u.uInvProj.value.copy(camera.projectionMatrixInverse);
   // Mid too, intentionally (see inkTarget above)
-  const fxaa = fxaaParam ? fxaaParam !== '0' : state.graphicsPreset !== 'low';
+  const fxaa =
+    test !== 'jagged' &&
+    (fxaaParam ? fxaaParam !== '0' : state.graphicsPreset !== 'low');
   if (!fxaa) {
     renderer.render(quad, quadCamera);
     return;
   }
   ensureFxaa();
-  fxaaQuad.material = fxaaMaterials[fine ? 'full' : 'short'];
+  fxaaQuad.material =
+    fxaaMaterials[fine || test === 'fullFxaa' ? 'full' : 'short'];
   renderer.setRenderTarget(inkTarget);
   renderer.render(quad, quadCamera);
   renderer.setRenderTarget(null);

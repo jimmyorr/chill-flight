@@ -368,6 +368,13 @@ function drawOffscreen(samples) {
   };
 }
 
+const finishWith = (steps) => () => {
+  hooks.perfTest.finish = steps;
+  return () => {
+    hooks.perfTest.finish = null;
+  };
+};
+
 let passBreak = null;
 
 const SETTINGS = {
@@ -489,6 +496,14 @@ const SETTINGS = {
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
   smooth2: {label: 'Edges, 2 samples', prepare: () => drawOffscreen(2)},
   smooth4: {label: 'Edges, 4 samples', prepare: () => drawOffscreen(4)},
+  // The anime style's full-screen steps (outline-pass.js)
+  finishNone: {label: 'Straight to screen', prepare: () => finishWith('none')},
+  finishJagged: {label: 'Anime, no FXAA', prepare: () => finishWith('jagged')},
+  finishFxaa: {
+    label: 'Anime, full FXAA',
+    prepare: () => finishWith('fullFxaa'),
+  },
+  finishBrush: {label: 'Anime, brush', prepare: () => finishWith('brush')},
   sky: {
     label: 'No sky or clouds',
     prepare: () => hideObjects((o) => isWithin(o, skyGroup)),
