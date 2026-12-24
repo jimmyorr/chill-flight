@@ -2,7 +2,8 @@
 // own, each with its triangle's normal, so a phone works out a spot shared by
 // six triangles six times. Flat shading takes its normals from the triangle
 // being drawn, not from the corners, so these copies store each spot once:
-// about a fifth of the corners for a tree, and the same picture.
+// about a fifth of the corners for a tree, and the same picture. Anime's leaves
+// are smooth, so there the shared corners' averaged normals round off a crown.
 import * as THREE from 'three';
 
 const _models = new WeakMap();
@@ -84,10 +85,9 @@ const canWeld = ({attributes, morphAttributes}) =>
 
 /** The model to draw `geometry` with in `material` (createMaterial's). */
 export function weldModel(geometry, material) {
-  const {flatCorners} = material.userData;
-  if (!flatCorners || !material.flatShading || !canWeld(geometry)) {
-    return geometry;
-  }
+  const {flatCorners, roundCorners} = material.userData;
+  const shares = flatCorners && (material.flatShading || roundCorners);
+  if (!shares || !canWeld(geometry)) return geometry;
   let welded = _models.get(geometry);
   if (!welded) {
     const names = Object.keys(geometry.attributes);

@@ -1563,7 +1563,9 @@ export function createMaterial(params) {
   // Inject universal directional fog into all generated materials
   // Its corners' normals don't show, so corners can be shared (weld.js). A
   // shader added to it that reads them must set this to false
-  mat.userData.flatCorners = mat.flatShading === true;
+  mat.userData.flatCorners = params.flatShading === true;
+  // Anime's leaves: corners are shared too, and round off the crown (weld.js)
+  mat.userData.roundCorners = Boolean(foliage);
   mat.onBeforeCompile = (shader) => {
     addAtmosphereUniforms(shader);
     shader.uniforms.uCameraPosXZ = terrainUniforms.uCameraPosXZ;

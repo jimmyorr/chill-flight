@@ -822,6 +822,11 @@ class GlobalInstanceManager {
     // casters of this type exist and shadows are enabled, and disposed when
     // count drops to 0.
     addDayProp(mat);
+    // Anime smooths its materials, but nearly every prop's model has flat faces
+    // anyway: drawn as flat, they can share corners (weld.js), a fifth as many
+    if (mat.userData.flatCorners && !mat.userData.roundCorners) {
+      mat.flatShading = true;
+    }
     this.types.set(type, {
       type,
       idx: this.types.size,
