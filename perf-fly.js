@@ -46,21 +46,38 @@ const EARLY_LONG_MS = 40;
 const early = [];
 let earlyFrom = 0;
 let known = null;
+// Between frames, a message sent round and round shows whether the page itself
+// was busy: the longest it was kept waiting. If it wasn't, a long frame waited
+// for the graphics chip or its driver
+let tickAt = 0;
+let blocked = 0;
+const ticker = new MessageChannel();
+ticker.port1.onmessage = () => {
+  const now = performance.now();
+  if (tickAt) blocked = Math.max(blocked, now - tickAt);
+  tickAt = now;
+  if (!done && now - (earlyFrom || now) < EARLY_MS) ticker.port2.postMessage(0);
+};
 function noteEarly(now, gap, cpu) {
   const {programs, memory} = renderer.info;
   const has = [programs.length, memory.geometries, memory.textures];
-  if (!earlyFrom) earlyFrom = now;
-  else if (gap > EARLY_LONG_MS && now - earlyFrom < EARLY_MS) {
+  if (!earlyFrom) {
+    earlyFrom = now;
+    ticker.port2.postMessage(0);
+  } else if (gap > EARLY_LONG_MS && now - earlyFrom < EARLY_MS) {
     early.push({
       at: Math.round(now - earlyFrom),
       ms: Math.round(gap),
       cpu: Math.round(cpu),
+      blocked: Math.round(blocked),
       // shaders, shapes, pictures
       more: has.map((count, i) => count - known[i]).join(' '),
       chunks: state.chunkQueue?.length ?? 0,
     });
   }
   known = has;
+  blocked = 0;
+  tickAt = performance.now();
 }
 
 // Goes through the rounds of bursts, a frame at a time
