@@ -820,10 +820,12 @@ terrainMaterial.onBeforeCompile = (shader) => {
         float fade = 1.0 - smoothstep(3000.0, 7000.0, vDistanceXZ);
         float green = smoothstep(0.02, 0.1, c.g - max(c.r, c.b)) * fade;
         float wash = terrainNoise(wp / 900.0) * 0.65 + terrainNoise(wp / 330.0 + 7.3) * 0.35;
-        vec3 warm = c * vec3(1.2, 1.1, 0.68);
-        vec3 cool = c * vec3(0.8, 0.97, 1.15);
+        // (deep, rich greens with darker values, not lime: sun-warmed
+        // yellow-greens and shaded blue-greens)
+        vec3 warm = c * vec3(1.03, 1.03, 0.78);
+        vec3 cool = c * vec3(0.66, 0.88, 1.0);
         c = mix(c, mix(cool, warm, smoothstep(0.25, 0.75, wash)), green * 0.85);
-        c *= mix(1.0, mix(0.88, 1.1, terrainNoise(wp / 180.0 + 31.7)), green);
+        c *= mix(1.0, mix(0.8, 1.04, terrainNoise(wp / 180.0 + 31.7)), green);
       }
       void main() {`
     );
