@@ -826,6 +826,24 @@ terrainMaterial.onBeforeCompile = (shader) => {
         vec3 cool = c * vec3(0.66, 0.88, 1.0);
         c = mix(c, mix(cool, warm, smoothstep(0.25, 0.75, wash)), green * 0.85);
         c *= mix(1.0, mix(0.8, 1.04, terrainNoise(wp / 180.0 + 31.7)), green);
+        // Cliffs read as painted rock: the grass and sand colors that smear
+        // down a steep face from its brink and foot turn to a warm stone
+        // (rock keeps a little of its own hue, so red canyon walls stay red),
+        // in tall brush strokes running down the face
+        vec3 cliffN = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
+        float cliff = (1.0 - smoothstep(0.5, 0.7, abs(cliffN.y)))
+                    * (1.0 - smoothstep(0.55, 0.8, min(c.r, min(c.g, c.b))));
+        if (cliff > 0.01) {
+          // (along the wall: world x or z, whichever it runs closer to,
+          // wrapped to the noise's own repeat; big coordinates sparkle)
+          float alongWall = abs(cliffN.x) > abs(cliffN.z) ? wp.y : wp.x;
+          float stroke = terrainNoise(vec2(mod(alongWall, ${TERRAIN_NOISE_SIZE * 9}.0) / 9.0,
+                                           mod(vWorldPosition.y, ${TERRAIN_NOISE_SIZE * 80}.0) / 80.0));
+          float l = dot(c, vec3(0.299, 0.587, 0.114));
+          float keepHue = mix(0.45, 0.1, smoothstep(0.0, 0.08, c.g - max(c.r, c.b)));
+          vec3 stone = mix(vec3(l) * vec3(1.08, 0.99, 0.86), c, keepHue) * (0.86 + 0.28 * stroke);
+          c = mix(c, stone, cliff * 0.9);
+        }
       }
       void main() {`
     );
