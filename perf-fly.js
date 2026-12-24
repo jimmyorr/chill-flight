@@ -58,6 +58,48 @@ ticker.port1.onmessage = () => {
   tickAt = now;
   if (!done && now - (earlyFrom || now) < EARLY_MS) ticker.port2.postMessage(0);
 };
+// ?perfCalls=1 times each WebGL call too (which slows every frame a little): a
+// long frame's slowest one, and where in the game it was made. On a phone the
+// driver may still be preparing something then
+let slowest = null;
+const CALL_LONG_MS = 8;
+// And what else ran in long frames, where the browser tells (Chrome)
+const scripts = [];
+function watchScripts() {
+  if (
+    !PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')
+  )
+    return;
+  new PerformanceObserver((list) => {
+    for (const frame of list.getEntries()) {
+      if (!earlyFrom || frame.startTime - earlyFrom > EARLY_MS) continue;
+      for (const script of frame.scripts) {
+        if (script.duration < EARLY_LONG_MS) continue;
+        scripts.push({
+          at: Math.round(script.startTime - earlyFrom),
+          ms: Math.round(script.duration),
+          by: `${script.invoker} ${script.sourceFunctionName}`,
+        });
+      }
+    }
+  }).observe({type: 'long-animation-frame'});
+}
+function timeCalls(gl) {
+  for (const name in gl) {
+    if (typeof gl[name] !== 'function') continue;
+    const call = gl[name];
+    gl[name] = function (...args) {
+      const from = performance.now();
+      const result = call.apply(gl, args);
+      const ms = performance.now() - from;
+      if (ms > CALL_LONG_MS && !(slowest?.ms > ms)) {
+        const stack = new Error().stack.split('\n').slice(2, 9);
+        slowest = {name, ms: Math.round(ms), args: args.length, stack};
+      }
+      return result;
+    };
+  }
+}
 function noteEarly(now, gap, cpu, drawing, land) {
   const {programs, memory} = renderer.info;
   const has = [programs.length, memory.geometries, memory.textures];
@@ -75,9 +117,11 @@ function noteEarly(now, gap, cpu, drawing, land) {
       // shaders, shapes, pictures
       more: has.map((count, i) => count - known[i]).join(' '),
       chunks: state.chunkQueue?.length ?? 0,
+      ...(slowest && {slowest}),
     });
   }
   known = has;
+  slowest = null;
   blocked = 0;
   tickAt = performance.now();
 }
@@ -132,6 +176,7 @@ function finish() {
     saves,
     rounds: rounds.ms.length,
     early,
+    ...(scripts.length && {scripts}),
     warmUp: state.warmUpMs,
     report: buildPerfReport(),
   });
@@ -166,6 +211,10 @@ function countFrame(now, cpu, drawing, land) {
 }
 
 if (ChillFlightLogic.PERF_FLY && renderer) {
+  if (ChillFlightLogic.PERF_CALLS) {
+    timeCalls(renderer.getContext());
+    watchScripts();
+  }
   hooks.perfTest = {
     drawAgain: () => null,
     endFrame: countFrame,
