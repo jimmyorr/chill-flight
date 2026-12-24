@@ -109,6 +109,9 @@ if (ART_PAINTED) {
       float white = smoothstep(0.45, 0.6, min(c.r, min(c.g, c.b)));
       vec3 shade = mix(vec3(0.86, 0.8, 1.12), vec3(0.84, 0.96, 1.09), white);
       float green = smoothstep(0.02, 0.14, c.g - max(c.r, c.b));
+      // (wood and dark earth keep their warmth, or tree trunks go purple)
+      float brown = smoothstep(0.06, 0.2, c.r - c.b) * (1.0 - smoothstep(0.45, 0.65, c.r));
+      shade = mix(shade, vec3(1.0, 0.86, 0.86), brown * 0.8);
       return mix(shade, vec3(0.79, 0.91, 0.91), green) * 1.4;
     }
     // A little more saturation, with blacks lifted toward lavender
