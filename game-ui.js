@@ -864,6 +864,28 @@ if (overlay && renderer) {
     }
     return undos;
   };
+  const drawAllRound = () => {
+    const {fov, aspect} = camera;
+    const {order} = camera.rotation;
+    const facing = camera.quaternion.clone();
+    camera.fov = 100;
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    try {
+      for (let quarter = 0; quarter < 4; quarter++) {
+        camera.rotation.set(-0.15, (quarter * Math.PI) / 2, 0, 'YXZ');
+        camera.updateMatrixWorld();
+        renderFrame(scene, camera);
+      }
+    } finally {
+      camera.rotation.order = order;
+      camera.quaternion.copy(facing);
+      camera.fov = fov;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+    }
+  };
   const warmUp = async () => {
     const t0 = performance.now();
     await earlyCompile;
@@ -901,6 +923,14 @@ if (overlay && renderer) {
       } finally {
         for (const undo of undos) undo();
         undos = [];
+      }
+      // The land and props all round, a quarter at a time: whatever isn't drawn
+      // here is sent to the graphics chip when it first comes into view, and
+      // most of it did as the camera swung round at takeoff
+      try {
+        drawAllRound();
+      } catch (e) {
+        log.warn('Warm-up of the view all round failed', e);
       }
       // Allocate the planar water reflection FBO and run one inverted pass
       // after the shadow map exists (on mid, the boot orbit camera sits above
