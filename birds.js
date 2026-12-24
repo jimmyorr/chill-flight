@@ -45,7 +45,7 @@ const CHUNK_THREAT_RADIUS_SQ = 1150 * 1150;
 // farther ones every FLOOR_FAR_INTERVAL s (birds-logic.js keeps them above it)
 const FLOOR_NEAR_DIST_SQ = 1500 * 1500;
 const FLOOR_FAR_INTERVAL = 0.6;
-// Birds out of view and not near the plane take a step this often (in seconds,
+// Birds out of view take a step this often (in seconds,
 // under stepBirdState's 0.1 s limit) instead of every frame, and aren't drawn
 const UNSEEN_STEP = 0.08;
 // Initial instance capacity per species rig (doubles automatically on demand)
@@ -359,7 +359,7 @@ export function updateBirds(delta, elapsed, camPos) {
         (viewRadius > 0 &&
           birdDistSq - ahead * ahead < viewRadius * viewRadius);
       const step = delta + (data.unseenTime || 0);
-      if (!inView && !_env.checkAircraft && step < UNSEEN_STEP) {
+      if (!inView && step < UNSEEN_STEP) {
         data.unseenTime = step;
         data.visible = false;
         continue;
