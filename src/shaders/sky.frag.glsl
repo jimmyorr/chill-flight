@@ -271,7 +271,10 @@
                     // the camera, as the deck is overhead) and toward the light.
                     // Where that leaves the cloud, this is its bright top; under
                     // thick cloud it's the shaded belly
-                    vec2 upward = -dir.xz / max(length(dir.xz), 1e-3);
+                    // (straight overhead there's no up, only the light; from
+                    // above the deck, up the picture is away from the camera)
+                    float acrossSky = length(dir.xz);
+                    vec2 upward = -sign(h) * dir.xz / max(acrossSky, 1e-3) * smoothstep(0.05, 0.3, acrossSky);
                     vec2 stepUp = (upward + lightDir2D * 0.6) * mix(0.3, 0.16, smoothstep(0.1, 0.6, abs(h)));
                     vec2 qUp = q + stepUp;
                     float above = fbmMacro(qUp) + (abs(noise(qUp * 3.2 + 5.3) * 2.0 - 1.0) - 0.4) * 0.11;
