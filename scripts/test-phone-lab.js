@@ -110,6 +110,9 @@ assert.equal(
   true
 );
 assert.equal((await ask('iPhone')).url, undefined, 'leaves the other its run');
+queueFor('mac', 'for mac');
+assert.equal((await ask('iPhone')).url, undefined, "leaves the Mac's run");
+assert.equal((await ask('Macintosh; Intel Mac OS X')).name, 'for mac');
 console.log('ok - two phones work side by side');
 
 const steady = summarizeFlight(new Array(1300).fill(1000 / 60));

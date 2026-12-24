@@ -26,9 +26,13 @@ export function runUrl(address, token) {
   return url.href;
 }
 
-/** One phone of each kind can be at work at a time. */
+/** One device of each kind can be at work at a time. */
 export const phoneKind = (browser) =>
-  /iPhone|iPad/.test(browser) ? 'iphone' : 'android';
+  /iPhone|iPad/.test(browser)
+    ? 'iphone'
+    : /Macintosh/.test(browser)
+      ? 'mac'
+      : 'android';
 
 async function next(db, {key, phone}) {
   const kind = phoneKind(String(phone));
