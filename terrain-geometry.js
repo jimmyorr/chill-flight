@@ -1588,6 +1588,10 @@ waterMaterial.onBeforeCompile = function (shader) {
 
         float pathFresnel = 0.02 + 0.98 * pow(1.0 - max(dot(viewDir, halfVector), 0.0), 5.0);
         float glitter = (Dm * G * pathFresnel / (4.0 * max(viewDir.y, 0.06))) * sparkle * mix(0.24, 0.18, uGlitterWarm);
+        #ifdef ANIME_WATER
+          // (a gentle shimmer: at full strength it's confetti on calm lakes)
+          glitter *= 0.5;
+        #endif
         // Low sun: rich gold-amber path; night moon: cool luminous silver ribbon.
         float lowSun = (1.0 - smoothstep(0.04, 0.35, uSpecularDir.y)) * uGlitterWarm;
         vec3 glitterTint = mix(vec3(0.86, 0.93, 1.0), mix(vec3(1.0), vec3(1.0, 0.70, 0.34), lowSun), uGlitterWarm);
