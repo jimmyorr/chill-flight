@@ -101,12 +101,15 @@ if (ART_PAINTED) {
     }
     // Brighter lavender light in the shade, warmer sun, fewer plastic
     // highlights. On near-white surfaces (snow) the shade is a cool blue
-    // instead, or snow turns candy pink.
+    // instead, or snow turns candy pink, and on greenery a blue-green, or
+    // meadows and leaves fade to grey.
     #define ANIME_SUN vec3(1.05, 1.0, 0.92)
     #define ANIME_SHINE 0.15
     vec3 animeShade(vec3 c) {
       float white = smoothstep(0.45, 0.6, min(c.r, min(c.g, c.b)));
-      return mix(vec3(0.86, 0.8, 1.12), vec3(0.9, 0.95, 1.05), white) * 1.4;
+      vec3 shade = mix(vec3(0.86, 0.8, 1.12), vec3(0.9, 0.95, 1.05), white);
+      float green = smoothstep(0.02, 0.14, c.g - max(c.r, c.b));
+      return mix(shade, vec3(0.79, 0.91, 0.91), green) * 1.4;
     }
     // A little more saturation, with blacks lifted toward lavender
     vec3 animeGrade(vec3 c) {
