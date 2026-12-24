@@ -107,7 +107,7 @@ if (ART_PAINTED) {
     #define ANIME_SHINE 0.15
     vec3 animeShade(vec3 c) {
       float white = smoothstep(0.45, 0.6, min(c.r, min(c.g, c.b)));
-      vec3 shade = mix(vec3(0.86, 0.8, 1.12), vec3(0.9, 0.95, 1.05), white);
+      vec3 shade = mix(vec3(0.86, 0.8, 1.12), vec3(0.84, 0.96, 1.09), white);
       float green = smoothstep(0.02, 0.14, c.g - max(c.r, c.b));
       return mix(shade, vec3(0.79, 0.91, 0.91), green) * 1.4;
     }
