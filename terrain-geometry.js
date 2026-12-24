@@ -848,6 +848,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
         // washes, or a desert is one flat sheet of orange
         float earth = smoothstep(0.08, 0.2, c.r - c.b) * (1.0 - green) * (1.0 - shore) * fade;
         c = mix(c, c * mix(vec3(0.84, 0.91, 1.0), vec3(0.95, 1.05, 1.02), smoothstep(0.3, 0.7, wash)), earth);
+        // (and toward dusty cream and clay: pure orange blows out in sun)
+        float earthLuma = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(c, earthLuma * mix(vec3(1.12, 0.9, 0.55), vec3(1.05, 0.97, 0.56), smoothstep(0.3, 0.7, wash)), earth * 0.7);
         // Dry, yellow meadows calm to a soft gold-green instead of glowing
         // lemon in sun (not sand or plowed earth, which are redder)
         float dry = smoothstep(0.1, 0.25, min(c.r, c.g) - c.b) * (1.0 - smoothstep(0.04, 0.12, c.r - c.g))
