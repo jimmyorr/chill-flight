@@ -119,11 +119,14 @@ async function longFrameStacks() {
   const {frames, stacks, samples} = await profiler.stop();
   const count = {};
   for (const {timestamp, stackId} of samples) {
-    if (stackId === undefined) continue;
     const seen = longFrames.some(
       ([from, to]) => timestamp >= from && timestamp <= to
     );
     if (!seen) continue;
+    if (stackId === undefined) {
+      count.nothing = (count.nothing ?? 0) + 1;
+      continue;
+    }
     const path = [];
     for (let id = stackId; id !== undefined; id = stacks[id].parentId)
       path.unshift(frames[stacks[id].frameId].name || '?');
@@ -136,8 +139,9 @@ async function longFrameStacks() {
 }
 
 // The browser clears the whole memory up now and then, which can stop the page.
-// To tell, an object kept long enough to count as an old one (young ones are
-// cleared up all the time) and then let go: once it's gone, that just happened
+// To tell, an object kept long enough to count as an old one and then let go:
+// once it's gone, that just happened. Young objects are cleared up all the
+// time, which one never kept shows
 const CANARY_MS = 1500;
 let canary = null;
 let clearUps = 0; // in the whole flight
@@ -151,10 +155,19 @@ function wasClearedUp(now) {
   }
   return gone;
 }
+let young = null;
+let youngClearUps = 0;
+function wasYoungClearedUp() {
+  const gone = young !== null && !young.deref();
+  if (young === null || gone) young = new WeakRef({});
+  return gone;
+}
 function noteEarly(now, gap, cpu, drawing, land) {
   const {programs, memory} = renderer.info;
   const clearedUp = wasClearedUp(now);
   if (clearedUp && earlyFrom) clearUps++;
+  const youngClearedUp = wasYoungClearedUp();
+  if (youngClearedUp && earlyFrom) youngClearUps++;
   const has = [programs.length, memory.geometries, memory.textures];
   if (!earlyFrom) {
     earlyFrom = now;
@@ -172,6 +185,7 @@ function noteEarly(now, gap, cpu, drawing, land) {
       chunks: state.chunkQueue?.length ?? 0,
       ...(slowest && {slowest}),
       ...(clearedUp && {clearedUp}),
+      ...(youngClearedUp && {youngClearedUp}),
     });
   }
   known = has;
@@ -261,6 +275,7 @@ async function finish() {
     rounds: rounds.ms.length,
     early,
     clearUps,
+    youngClearUps,
     ...(stacks && {stacks}),
     ...(minutes.length && {minutes}),
     ...(scripts.length && {scripts}),
