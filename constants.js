@@ -351,10 +351,16 @@ ${
   // and the deep blue reaching further down, so white clouds stand out
   float animeDay = smoothstep(0.05, 0.3, sunDir.y);
   float animeTopLum = dot(topCol, vec3(0.299, 0.587, 0.114));
-  topCol = mix(topCol, clamp(mix(vec3(animeTopLum), topCol, 2.2) * 0.72, 0.0, 1.0), animeDay);
+  // (a cerulean zenith, nudged from violet toward cyan, over a pale, faintly
+  // warm horizon: the clear skies of a Ghibli film)
+  vec3 animeTop = clamp(mix(vec3(animeTopLum), topCol, 1.9) * 0.78, 0.0, 1.0);
+  animeTop = mix(animeTop, animeTop * vec3(0.8, 1.04, 1.0), 0.6);
+  topCol = mix(topCol, animeTop, animeDay);
   float animeBottomLum = dot(bottomCol, vec3(0.299, 0.587, 0.114));
-  bottomCol = mix(bottomCol, clamp(mix(vec3(animeBottomLum), bottomCol, 1.3), 0.0, 1.0), animeDay);
-  h = h > 0.0 ? pow(h, mix(1.0, 0.4, animeDay)) : h;
+  vec3 animeBottom = clamp(mix(vec3(animeBottomLum), bottomCol, 1.15), 0.0, 1.0);
+  animeBottom = mix(animeBottom, vec3(0.93, 0.95, 0.92) * max(animeBottomLum, 0.6), 0.22);
+  bottomCol = mix(bottomCol, animeBottom, animeDay);
+  h = h > 0.0 ? pow(h, mix(1.0, 0.6, animeDay)) : h;
 `
     : ''
 }
