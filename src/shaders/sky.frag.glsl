@@ -589,9 +589,9 @@
             }
             float towerAlpha = towerAlphaAt(best, h, uCloudDensity);
             if (towerAlpha > 0.0) {
-                // (the lumps count for more here, so each heap has its own
-                // bright crown over a shaded body)
-                float bestToward = towerDistance(dir, uTime, lumpOff * vec2(1.0, 1.5) + lightDir * 0.42);
+                // (a short step, so each heap has a bright crown over a
+                // shaded body)
+                float bestToward = towerDistance(dir, uTime, lumpOff * 0.8 + lightDir * 0.42);
                 float stormDimming = 1.0 - uCloudDensity * 0.6;
                 float sunProximity = pow(sunIntensity, 3.0) * stormDimming;
                 vec3 baseBright = mix(vec3(0.95, 0.96, 0.98), vec3(0.72, 0.75, 0.80), uCloudDensity * 0.6);
