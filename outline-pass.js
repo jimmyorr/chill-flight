@@ -240,6 +240,10 @@ const finishMaterial = (...steps) =>
       float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
       edge *= (1.0 - fog) * (1.0 - fog) * base.a;
       // Ink: the surface's own color darkened, leaning toward indigo close up
+      // Greenery is inked in a deep green of its own and lightly close by, as
+      // foliage in a painted background is, not in black
+      float leafy = smoothstep(0.02, 0.1, color.g - max(color.r, color.b));
+      edge *= 1.0 - 0.45 * leafy * near;
       // (a little lighter close up, a warm dark rather than near black)
       vec3 ink = mix(color * vec3(0.32, 0.27, 0.36), color * vec3(0.4, 0.34, 0.4) + vec3(0.06, 0.04, 0.08), near);
       {
@@ -263,7 +267,8 @@ const finishMaterial = (...steps) =>
                     * mix(1.0, 0.5, smoothstep(6000.0, 14000.0, dist));
         float land = smoothstep(150.0, 400.0, dist) * base.a;
         float landEdge = max(ridge, colorEdge * 0.7) * land;
-        vec3 landInk = mix(vec3(0.13, 0.11, 0.19), color * vec3(0.3, 0.26, 0.36), 0.35);
+        // (trees and grassy ridges in their own deep green, see leafy)
+        vec3 landInk = mix(vec3(0.13, 0.11, 0.19), color * vec3(0.3, 0.3, 0.38), mix(0.35, 0.85, leafy));
         ink = mix(ink, landInk, landEdge);
         edge = max(edge, landEdge);
       }
