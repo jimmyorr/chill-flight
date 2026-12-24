@@ -3,8 +3,9 @@
 // finds, or why there's nothing, and goes back to the lab's page.
 (() => {
   const LAB = 'https://chill-flight-lab.jimmyorr.workers.dev';
-  const LIMIT_MS = 6 * 60 * 1000;
-  const token = new URLSearchParams(location.search).get('lab');
+  const params = new URLSearchParams(location.search);
+  const token = params.get('lab');
+  const LIMIT_MS = 6 * 60 * 1000 + (+params.get('perfSeconds') || 0) * 1000;
   if (!token) return;
   const errors = [];
   let sent = false;

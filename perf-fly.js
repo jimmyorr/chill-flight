@@ -5,6 +5,7 @@
 // savings off in turn, a few frames at a time (hooks.perfTest.oldWay, checked
 // where each is made), and shows what each one saves: between flights the
 // phone's own heat makes a bigger difference.
+import {planeGroup} from './airplane.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {hooks} from './hooks.js';
 import {buildPerfReport} from './perf-hud.js';
@@ -184,6 +185,35 @@ function savings() {
   );
 }
 
+// A line a minute, to show what builds up in a long flight
+const minutes = [];
+let minute = null;
+function countMinute(now, gap, cpu, drawing, land) {
+  if (!minute) minute = {from: now, frames: 0, slow: 0, worst: null};
+  minute.frames++;
+  if (gap > 25) minute.slow++;
+  if (!(minute.worst?.ms > gap)) {
+    minute.worst = {ms: gap, cpu, drawing, land};
+    for (const key in minute.worst)
+      minute.worst[key] = Math.round(minute.worst[key]);
+  }
+  if (now - minute.from < 60000) return;
+  const {programs, memory} = renderer.info;
+  const {x, z} = planeGroup.position;
+  minutes.push({
+    fps: Math.round((minute.frames * 10000) / (now - minute.from)) / 10,
+    slow: minute.slow,
+    worst: minute.worst,
+    shaders: programs.length,
+    shapes: memory.geometries,
+    pictures: memory.textures,
+    heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6),
+    clearUps,
+    at: `${Math.round(x)},${Math.round(z)}`,
+  });
+  minute = null;
+}
+
 function finish() {
   done = true;
   const flight = summarizeFlight(gaps);
@@ -196,6 +226,7 @@ function finish() {
     rounds: rounds.ms.length,
     early,
     clearUps,
+    ...(minutes.length && {minutes}),
     ...(scripts.length && {scripts}),
     warmUp: state.warmUpMs,
     report: buildPerfReport(),
@@ -225,7 +256,10 @@ function countFrame(now, cpu, drawing, land) {
     if (now - loadedAt >= WARM_UP_MS || now - firstAt >= LOAD_MS) readyAt = now;
     return;
   }
-  if (gap < AWAY_MS && !state.isPaused) gaps.push(gap);
+  if (gap < AWAY_MS && !state.isPaused) {
+    gaps.push(gap);
+    countMinute(now, gap, cpu, drawing, land);
+  }
   if (ids.length) compare(state.isPaused ? Infinity : gap, cpu);
   if (now - readyAt > ChillFlightLogic.PERF_SECONDS * 1000) finish();
 }

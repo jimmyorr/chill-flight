@@ -261,7 +261,7 @@ export const ChillFlightLogic = {};
   // ?perfSeconds=: how long either measures, and ?perfOnly=shadows,props: only
   // these settings of ?perf=test, for more rounds of each
   const PERF_SECONDS = Math.min(
-    240,
+    1800,
     Math.max(5, parseFloat(getParam('perfSeconds', '')) || 80)
   );
   const PERF_ONLY = getParam('perfOnly', null);
