@@ -286,6 +286,36 @@ float towerDistance(vec3 dir, float time, vec2 offset) {
              (profile.b - y) / sqrt(1.0 + profile.a * profile.a));
 }
 
+// Lumpy, cauliflower outlines instead of smooth round puffs: near a tower the
+// outline is looked up a little off, by noise that drifts with it, in rounded
+// lobes with sharp creases between (|2n - 1|). Moving the lookup, not the
+// distance, keeps the steep sides from shooting up into spikes.
+vec2 towerLumpsAt(vec2 at) {
+  at *= 8.0 / 3.0;
+  float billow = abs(noise(at) * 2.0 - 1.0) * 0.7
+               + abs(noise(at * 2.3 + 17.0) * 2.0 - 1.0) * 0.3;
+  return vec2((noise(at * 0.5 + 31.0) - 0.5) * 0.5, 0.14 - billow * 0.36);
+}
+// The distance to the towers' lumpy outline; lumps is how far off it was
+// looked up. Needs CLOUD_GLSL (noise).
+float lumpyTowerDistance(vec3 dir, float time, out vec2 lumps) {
+  lumps = vec2(0.0);
+  float dist = towerDistance(dir, time, lumps);
+  if (dist < 0.6) {
+    float x = (atan(dir.x, dir.z) / 6.2831853 + 0.5) * TOWER_SLICES;
+    vec2 at = vec2(x + time * TOWER_DRIFT, (dir.y - uTowerHorizon) / TOWER_SLICE_W);
+    lumps = towerLumpsAt(at);
+    // The noise doesn't repeat once round the horizon, so the last slice
+    // before the angle wraps (due north) blends into the first one's lumps
+    float wrap = smoothstep(TOWER_SLICES - 1.0, TOWER_SLICES, x);
+    if (wrap > 0.0) {
+      lumps = mix(lumps, towerLumpsAt(at - vec2(TOWER_SLICES, 0.0)), wrap);
+    }
+    dist = towerDistance(dir, time, lumps);
+  }
+  return dist;
+}
+
 // How opaque the towers are at a distance dist from their outline, at
 // height h: bases dissolve into the horizon haze, and the towers fade out as
 // the sky turns overcast (they'd be hidden behind the deck)

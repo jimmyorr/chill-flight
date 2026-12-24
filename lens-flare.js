@@ -159,7 +159,8 @@ const testMaterial = new THREE.ShaderMaterial({
         }
 #endif
 #ifdef ANIME_TOWERS
-        float towerDist = towerDistance(sunDirection, uTime, vec2(0.0));
+        vec2 lumps;
+        float towerDist = lumpyTowerDistance(sunDirection, uTime, lumps);
         clouds = max(clouds, towerAlphaAt(towerDist, sunDirection.y, uCloudDensity) * 0.96);
 #endif
       }

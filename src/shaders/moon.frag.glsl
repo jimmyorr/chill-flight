@@ -189,7 +189,8 @@
         #ifdef ANIME_TOWERS
         // ...and behind the anime style's towering horizon clouds
         if (uShowClouds) {
-            float towerDist = towerDistance(skyDir, uSkyTime, vec2(0.0));
+            vec2 lumps;
+            float towerDist = lumpyTowerDistance(skyDir, uSkyTime, lumps);
             cloudCover = max(cloudCover, towerAlphaAt(towerDist, skyDir.y, uCloudDensity) * 0.96);
         }
         #endif

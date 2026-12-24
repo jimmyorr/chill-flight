@@ -571,22 +571,8 @@
             // A point is lit when a step toward the light leaves the cloud: a
             // bright band along the tops and sunward sides of the whole
             // outline (shading each puff separately would notch the inside)
-            float best = towerDistance(dir, uTime, vec2(0.0));
-            // Lumpy, cauliflower outlines instead of smooth round puffs: near
-            // a tower the outline is looked up a little off, by noise that
-            // drifts with it, in rounded lobes with sharp creases between
-            // (|2n - 1|). Moving the lookup, not the distance, keeps the
-            // steep sides from shooting up into spikes. (48 slices x 8/3 =
-            // 128 noise cells round the horizon, so the lumps wrap without
-            // a seam.)
-            vec2 lumpOff = vec2(0.0);
-            if (best < 0.6) {
-                vec2 lumpAt = vec2((atan(dir.x, dir.z) / 6.2831853 + 0.5) * TOWER_SLICES + uTime * TOWER_DRIFT,
-                                   (h - uTowerHorizon) / TOWER_SLICE_W) * (8.0 / 3.0);
-                float billow = abs(noise(lumpAt) * 2.0 - 1.0) * 0.7 + abs(noise(lumpAt * 2.3 + 17.0) * 2.0 - 1.0) * 0.3;
-                lumpOff = vec2((noise(lumpAt * 0.5 + 31.0) - 0.5) * 0.5, 0.14 - billow * 0.36);
-                best = towerDistance(dir, uTime, lumpOff);
-            }
+            vec2 lumpOff;
+            float best = lumpyTowerDistance(dir, uTime, lumpOff);
             float towerAlpha = towerAlphaAt(best, h, uCloudDensity);
             if (towerAlpha > 0.0) {
                 // (a short step, so each heap has a bright crown over a
