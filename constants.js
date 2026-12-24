@@ -1677,13 +1677,21 @@ export function createMaterial(params) {
               texture2D(uTerrainNoiseTex, at / ${TERRAIN_NOISE_SIZE}.0).r,
               texture2D(uTerrainNoiseTex, (at + vec2(37.0, 17.0)) / ${TERRAIN_NOISE_SIZE}.0).r,
               ff.z);
+            // Up close, the clumps' edges break into dabs of leaves, so a
+            // crown isn't a smooth balloon
+            if (vDistanceXZ < 700.0) {
+              vec2 dab = vFoliagePos.xy * vec2(1.5, 1.9) + vFoliagePos.z * vec2(1.3, 0.6);
+              n += (texture2D(uTerrainNoiseTex, dab / ${TERRAIN_NOISE_SIZE}.0).r - 0.5) * 0.5
+                * (1.0 - smoothstep(350.0, 700.0, vDistanceXZ));
+            }
             n = mix(n, 0.5, smoothstep(1000.0, 1600.0, vDistanceXZ));
           }
           // Sunlit clumps are much lighter and a little yellower than the
           // shaded gaps, dark leaves most of all (blossom is light already)
           float leaf = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
           vec3 sunlit = vec3(1.08, 1.02, 0.8) * mix(2.7, 1.06, smoothstep(0.15, 0.65, leaf));
-          diffuseColor.rgb *= mix(vec3(0.95, 1.0, 1.02), sunlit, smoothstep(0.34, 0.66, n));
+          vec3 gaps = vec3(0.95, 1.0, 1.02) * mix(1.0, 0.8, smoothstep(0.15, 0.65, leaf));
+          diffuseColor.rgb *= mix(gaps, sunlit, smoothstep(0.34, 0.66, n));
         }`
       );
     }
