@@ -128,7 +128,7 @@
         
         if (uShowClouds && (seesDeck || h > 0.0)) {
             float t = distToPlane / h;
-            vec2 cloudUV = (uCameraPos.xz + dir.xz * t) / cloudHeight;
+            vec2 cloudUV = (uCameraPos.xz + dir.xz * (distToPlane / deckRise(h))) / cloudHeight;
             vec2 sunDir2D = length(sunDirection.xz) > 0.001 ? normalize(sunDirection.xz) : vec2(1.0, 0.0);
             
             // Dim direct sun slightly in overcast conditions, but keep plenty of ambient scatter

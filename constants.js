@@ -634,6 +634,17 @@ vec2 windAligned(vec2 uv) {
   return vec2(dot(uv, CLOUD_WIND), dot(uv, vec2(-CLOUD_WIND.y, CLOUD_WIND.x)));
 }
 
+// The cumulus deck is a flat plane, so far clouds squash into thin streaks.
+// Anime's low sky looks a little higher up it than it should, which leaves
+// distant clouds the depth of painted heaps (h = dir.y; same overhead)
+float deckRise(float h) {
+#ifdef ANIME_SKY
+  return h > 0.0 ? h + 0.08 * (1.0 - smoothstep(0.0, 0.5, h)) : h;
+#else
+  return h;
+#endif
+}
+
 // Puffy cumulus: fbm with its coordinates warped by a coarser noise, so the
 // edges curl into billows, and (with detail > 0) finer noise breaking up the
 // edges. Returns the density; q is the warped position, for lighting.
@@ -987,7 +998,7 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
   float aCumulus = 0.0;
   float dist = cloudHeight - p.y;
   if (uCloudTypes.x > 0.0 && dist > 0.0) {
-    vec2 cloudUV = (p.xz + dir.xz * (dist / dir.y)) / cloudHeight;
+    vec2 cloudUV = (p.xz + dir.xz * (dist / deckRise(dir.y))) / cloudHeight;
     vec2 q;
     float edgeStart = CUMULUS_EDGE - densityOffset - uCloudCover;
 #ifdef ANIME_SKY

@@ -95,7 +95,7 @@
 
             if (seesDeck && uCloudTypes.x > 0.0) {
                 #ifdef ANIME_SKY
-                float t = distToPlane / h;
+                float t = distToPlane / deckRise(h);
                 vec2 cloudUV = (uCameraPos.xz + dir.xz * t) / cloudHeight;
                 vec2 uvLow = (cloudUV + CLOUD_WIND * uSkyTime * 0.034) * 2.0;
                 vec2 q;
