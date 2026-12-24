@@ -1491,6 +1491,8 @@ ${full}
   }
   return code;
 }
+// Written by anime's leaves where everything else solid writes 1
+export const LEAF_ALPHA = 0.6;
 // The ground detail's noise: a grid of random values (the shader's
 // terrainHash), smoothed between by one texture read. Worked out from the
 // formula for every pixel, it was the costliest part of drawing the land.
@@ -1704,6 +1706,13 @@ export function createMaterial(params) {
           vec3 gaps = vec3(0.95, 1.0, 1.02) * mix(1.0, 0.8, smoothstep(0.15, 0.65, leaf));
           diffuseColor.rgb *= mix(gaps, sunlit, smoothstep(0.34, 0.66, n));
         }`
+      );
+      // Marks leaves for the ink (outline-pass.js): outlined, but without lines
+      // between their light and dark clumps, which turned small trees black
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        gl_FragColor.a = ${LEAF_ALPHA};`
       );
     }
 

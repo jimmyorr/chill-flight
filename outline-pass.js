@@ -23,6 +23,7 @@ import {hooks} from './hooks.js';
 import {ART_POST, ART_STYLE} from './art-style.js';
 import {
   GROUND_FOG_GLSL,
+  LEAF_ALPHA,
   atmosphereUniforms,
   terrainUniforms,
 } from './constants.js';
@@ -84,6 +85,7 @@ const finishMaterial = (...steps) =>
       // How far toward the horizon's color distant land fades (aerial
       // perspective)
       HAZE_STRENGTH: '0.35',
+      LEAF_ALPHA,
       // ANIME: the art style's own steps
       [ART_STYLE.toUpperCase()]: '',
       ...(outlines && {INK: ''}),
@@ -238,7 +240,9 @@ const finishMaterial = (...steps) =>
       // Water and tall grass zero the target's alpha so their ripples and
       // blades stay uninked.
       float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
-      edge *= (1.0 - fog) * (1.0 - fog) * base.a;
+      // (Leaves write LEAF_ALPHA)
+      float inkable = min(base.a / LEAF_ALPHA, 1.0);
+      edge *= (1.0 - fog) * (1.0 - fog) * inkable;
       // Ink: the surface's own color darkened, leaning toward indigo close up
       // Greenery is inked in a deep green of its own and lightly close by, as
       // foliage in a painted background is, not in black
@@ -254,7 +258,8 @@ const finishMaterial = (...steps) =>
         // distance (sunlit faces against shadowed ones, snow against rock).
         // Not on water or tall grass (which zero the target's alpha), or
         // their glints and blades turn to scribble.
-        float colorEdge = smoothstep(250.0, 600.0, dist) * (1.0 - smoothstep(2500.0, 5000.0, dist)) * base.a;
+        float colorEdge = smoothstep(250.0, 600.0, dist) * (1.0 - smoothstep(2500.0, 5000.0, dist))
+                        * smoothstep(LEAF_ALPHA, 0.95, base.a);
         if (colorEdge > 0.0) {
           vec2 tx = vec2(uTexel.x, 0.0);
           vec2 ty = vec2(0.0, uTexel.y);
@@ -265,7 +270,7 @@ const finishMaterial = (...steps) =>
         // (thinning a little toward the horizon, where the ridges crowd)
         float ridge = smoothstep(0.02, 0.06, bulge / c) * (1.0 - fog)
                     * mix(1.0, 0.5, smoothstep(6000.0, 14000.0, dist));
-        float land = smoothstep(150.0, 400.0, dist) * base.a;
+        float land = smoothstep(150.0, 400.0, dist) * inkable;
         float landEdge = max(ridge, colorEdge * 0.7) * land;
         // (trees and grassy ridges in their own deep green, see leafy)
         vec3 landInk = mix(vec3(0.13, 0.11, 0.19), color * vec3(0.3, 0.3, 0.38), mix(0.35, 0.85, leafy));

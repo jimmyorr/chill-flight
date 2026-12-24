@@ -260,6 +260,7 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {ART_PAINTED} from './art-style.js';
 import {skyUniforms} from './sky-uniforms.js';
 import {boatMat, buildSmallBoatGeos} from './boat-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from './farm-models.js';
@@ -2459,11 +2460,15 @@ breakwaterRockGeos.forEach((geo, i) =>
     nearRadius: TOWER_FAR_CHUNK_RADIUS,
   })
 );
+// The nearer trees' leaves shade each other, which the simple shapes don't, so
+// those are darker by as much, or trees darken in a step as you come closer
+// (measured in screenshots; anime lightens leaves by how dark they are)
+const gray = (share) => [share, share, share];
+const FAR_LEAVES = gray(ART_PAINTED ? 0.87 : 1);
+const FAR_PINE = gray(ART_PAINTED ? 0.5 : 1);
 const sharedFarCanopyGeo = fillVertexColor(
   new THREE.IcosahedronGeometry(6, 0).translate(0, 12, 0),
-  1,
-  1,
-  1
+  ...FAR_LEAVES
 );
 // Three-sided: a trunk is 2 pixels wide on a phone where these start
 const sharedFarTrunkGeo = new THREE.CylinderGeometry(
@@ -2557,6 +2562,7 @@ const screenSized = {screenSized: true};
     new THREE.ConeGeometry(1, 2, 6, 1, true),
     treeLeavesGeo
   );
+  fillVertexColor(pineFar, ...FAR_PINE);
   globalInstancer.setFarGeometry('pineLeaves', pineFar, screenSized);
   globalInstancer.setShadowGeometry('pineLeaves', pineFar);
   shareFarTrunk('pineTrunk', treeTrunkGeo, treeTrunkMat);
