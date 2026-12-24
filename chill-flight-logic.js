@@ -267,6 +267,9 @@ export const ChillFlightLogic = {};
   const PERF_ONLY = getParam('perfOnly', null);
   // ?perfCalls=1: ?perf=fly also finds which call held a long frame up
   const PERF_CALLS = getSwitchParam('perfCalls') === true;
+  // ?perfStacks=1: and what the game was doing in them (Chrome, on the phone
+  // lab's builds only)
+  const PERF_STACKS = getSwitchParam('perfStacks') === true;
   // ?cold=1 changes every shader a little, or a phone that has flown this build
   // before takes them from its cache and the loading time means nothing
   const COLD = getSwitchParam('cold') === true;
@@ -8387,6 +8390,7 @@ export const ChillFlightLogic = {};
   exports.PERF_SECONDS = PERF_SECONDS;
   exports.PERF_ONLY = PERF_ONLY;
   exports.PERF_CALLS = PERF_CALLS;
+  exports.PERF_STACKS = PERF_STACKS;
   exports.MSAA = MSAA;
   exports.DPR = DPR;
   exports.ROOM_PARAM = ROOM_PARAM;

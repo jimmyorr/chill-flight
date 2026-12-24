@@ -107,6 +107,8 @@ export default defineConfig({
   build: {
     outDir: 'docs',
     emptyOutDir: true,
+    // Test builds (lab.yml) keep the functions' names, for ?perfStacks=1
+    minify: process.env.VITE_LAB ? false : undefined,
     // Main game code is ~1.9 MB minified; three, 3D models, and vendor stay split
     chunkSizeWarningLimit: 2200,
     rollupOptions: {
@@ -115,6 +117,9 @@ export default defineConfig({
         // Debug pages (debug/) are dev-only and not part of the build.
       },
       output: {
+        ...(process.env.VITE_LAB && {
+          minify: {compress: true, mangle: false, codegen: true},
+        }),
         // Keep three.js, parametric 3D models, and vendor packages in their own
         // chunks so returning players keep them cached across releases and
         // interrupted loads on spotty connections preserve finished chunks

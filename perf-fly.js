@@ -101,6 +101,40 @@ function timeCalls(gl) {
     };
   }
 }
+// ?perfStacks=1 has the browser look every 10 ms at which function is running,
+// and tells the ones running in long frames. (Needs a header only the phone
+// lab's builds are served with)
+let profiler = null;
+const longFrames = []; // [from, to]
+function watchStacks() {
+  if (typeof Profiler === 'undefined') return;
+  try {
+    profiler = new Profiler({sampleInterval: 10, maxBufferSize: 20000});
+  } catch {
+    // Served without the header
+  }
+}
+async function longFrameStacks() {
+  if (!profiler) return null;
+  const {frames, stacks, samples} = await profiler.stop();
+  const count = {};
+  for (const {timestamp, stackId} of samples) {
+    if (stackId === undefined) continue;
+    const seen = longFrames.some(
+      ([from, to]) => timestamp >= from && timestamp <= to
+    );
+    if (!seen) continue;
+    const path = [];
+    for (let id = stackId; id !== undefined; id = stacks[id].parentId)
+      path.unshift(frames[stacks[id].frameId].name || '?');
+    const key = path.slice(-7).join(' > ');
+    count[key] = (count[key] ?? 0) + 1;
+  }
+  return Object.entries(count)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 60);
+}
+
 // The browser clears the whole memory up now and then, which can stop the page.
 // To tell, an object kept long enough to count as an old one (young ones are
 // cleared up all the time) and then let go: once it's gone, that just happened
@@ -214,8 +248,9 @@ function countMinute(now, gap, cpu, drawing, land) {
   minute = null;
 }
 
-function finish() {
+async function finish() {
   done = true;
+  const stacks = await longFrameStacks();
   const flight = summarizeFlight(gaps);
   const saves = savings();
   hooks.perfTest.oldWay = null;
@@ -226,6 +261,7 @@ function finish() {
     rounds: rounds.ms.length,
     early,
     clearUps,
+    ...(stacks && {stacks}),
     ...(minutes.length && {minutes}),
     ...(scripts.length && {scripts}),
     warmUp: state.warmUpMs,
@@ -256,6 +292,8 @@ function countFrame(now, cpu, drawing, land) {
     if (now - loadedAt >= WARM_UP_MS || now - firstAt >= LOAD_MS) readyAt = now;
     return;
   }
+  if (profiler && gap > EARLY_LONG_MS && !state.isPaused)
+    longFrames.push([now - gap, now]);
   if (gap < AWAY_MS && !state.isPaused) {
     gaps.push(gap);
     countMinute(now, gap, cpu, drawing, land);
@@ -269,6 +307,7 @@ if (ChillFlightLogic.PERF_FLY && renderer) {
     timeCalls(renderer.getContext());
     watchScripts();
   }
+  if (ChillFlightLogic.PERF_STACKS) watchStacks();
   hooks.perfTest = {
     drawAgain: () => null,
     endFrame: countFrame,

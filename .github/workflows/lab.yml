@@ -36,7 +36,10 @@ jobs:
         env:
           VITE_PREVIEW: 'true'
           VITE_LAB: 'true'
-        run: npx vite build --outDir dist
+        # The header lets ?perfStacks=1 (perf-fly.js) see what the game is doing
+        run: |
+          npx vite build --outDir dist
+          printf '/*\n  Document-Policy: js-profiling\n' >> dist/_headers
 
       - name: Deploy to Cloudflare Pages
         env:
