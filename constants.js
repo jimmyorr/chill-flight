@@ -644,6 +644,11 @@ float cumulusShape(vec2 uv, float detail, out vec2 q) {
                 fbmMacro(uv * 0.6 + vec2(8.3, 1.9))) - 0.48;
   q = uv + w * 0.9;
   float n = fbm(q);
+#ifdef ANIME_SKY
+  // Billows: rounded lobes with sharp creases between (|2n - 1| of a finer
+  // noise), so the edges heap up like cauliflower, as cumulus are painted
+  n += (abs(noise(q * 3.2 + 5.3) * 2.0 - 1.0) - 0.4) * 0.11;
+#endif
   if (detail > 0.0) n += (noise(q * 9.0) - 0.5) * 0.12 * detail;
   return n;
 }
