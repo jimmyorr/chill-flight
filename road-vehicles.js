@@ -7,6 +7,7 @@
 // geometry). The GT3 and skate team tour van took 130 to 175 ms each and
 // were dropped. Front toward +z, wheels on y = 0, real-world metres.
 import * as THREE from 'three';
+import {softenAnimeLight} from './art-style.js';
 import {createMaterial} from './constants.js';
 import {POLYFORK_SCALE} from './boat-models.js';
 import * as compactHatchback from './third-party/polyfork/compact-hatchback-386417.mjs';
@@ -55,6 +56,8 @@ export function buildRoadVehicle(kind, colorway) {
     if (/^wheel-(fl|fr|rl|rr)$/.test(o.name)) wheels.push(o.name);
     if (/^steer-(fl|fr)$/.test(o.name)) steers.push(o.name);
   });
+  // Like the player's (airplane.js), so the buggy finds its shader ready
+  softenAnimeLight(asset);
   const box = new THREE.Box3().setFromObject(asset);
   return {asset, wheels, steers, box, kind, colorway};
 }
