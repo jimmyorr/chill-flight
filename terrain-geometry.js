@@ -862,7 +862,9 @@ terrainMaterial.onBeforeCompile = (shader) => {
         // (rock keeps a little of its own hue, so red canyon walls stay red),
         // in tall brush strokes running down the face
         float cliff = (1.0 - smoothstep(0.5, 0.7, landFace.y))
-                    * (1.0 - smoothstep(0.55, 0.8, min(c.r, min(c.g, c.b))));
+                    * (1.0 - smoothstep(0.55, 0.8, min(c.r, min(c.g, c.b))))
+                    // (the alien lands' purple rock stays purple)
+                    * (1.0 - 0.8 * smoothstep(0.015, 0.06, c.b - c.g));
         if (cliff > 0.01) {
           // (along the wall: world x or z, whichever it runs closer to,
           // wrapped to the noise's own repeat; big coordinates sparkle)
