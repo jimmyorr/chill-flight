@@ -12,7 +12,7 @@ description: >-
 
 ## Default: the Release workflow
 
-Releases normally run from GitHub Actions: the user runs **Release** on `main` from the Actions tab (`.github/workflows/release.yml`, documented in the README's "Release from GitHub Actions" section). It runs `npm test`, bumps the version, builds `docs/`, writes missing release notes with Gemini, commits "Release vX.Y.Z", tags, pushes, deploys web, uploads to TestFlight and the Play internal track, and submits to the stores. When asked to cut a release, point the user to the workflow; to choose the notes yourself, write the `RELEASE_NOTES.md` entry for the next version (rules below) and ask to commit it before they run the workflow.
+Releases normally run from GitHub Actions: the user runs **Release** on `main` from the Actions tab (`.github/workflows/release.yml`, documented in the README's "Release from GitHub Actions" section). It runs `npm test`, bumps the version, builds `docs/`, writes missing release notes with Gemini, commits "Release vX.Y.Z", tags, pushes, deploys web, uploads to TestFlight and the Play internal track, and submits to the stores. When asked to cut a release, point the user to the workflow; to choose the notes yourself, write and commit the `RELEASE_NOTES.md` entry for the next version (rules below) before they run the workflow.
 
 ## Fallback: local macOS release
 
@@ -45,7 +45,7 @@ If the user asks only to generate or update release notes without cutting a buil
 
 1. Review commit history since the last version bump.
 2. Prepend the entry to [RELEASE_NOTES.md](../../../RELEASE_NOTES.md) following the rules below.
-3. Run `npm run format && npm run test:emdash`, stage `RELEASE_NOTES.md`, and ask for permission to commit.
+3. Run `npm run format && npm run test:emdash`, then commit and push `RELEASE_NOTES.md`.
 
 ## `RELEASE_NOTES.md` formatting rules
 
