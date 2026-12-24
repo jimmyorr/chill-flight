@@ -100,8 +100,26 @@ function timeCalls(gl) {
     };
   }
 }
+// The browser clears the whole memory up now and then, which can stop the page.
+// To tell, an object kept long enough to count as an old one (young ones are
+// cleared up all the time) and then let go: once it's gone, that just happened
+const CANARY_MS = 1500;
+let canary = null;
+let clearUps = 0; // in the whole flight
+function wasClearedUp(now) {
+  const gone = canary !== null && !canary.kept && !canary.ref.deref();
+  if (canary === null || gone) {
+    const kept = {};
+    canary = {kept, ref: new WeakRef(kept), from: now};
+  } else if (now - canary.from > CANARY_MS) {
+    canary.kept = null;
+  }
+  return gone;
+}
 function noteEarly(now, gap, cpu, drawing, land) {
   const {programs, memory} = renderer.info;
+  const clearedUp = wasClearedUp(now);
+  if (clearedUp && earlyFrom) clearUps++;
   const has = [programs.length, memory.geometries, memory.textures];
   if (!earlyFrom) {
     earlyFrom = now;
@@ -118,6 +136,7 @@ function noteEarly(now, gap, cpu, drawing, land) {
       more: has.map((count, i) => count - known[i]).join(' '),
       chunks: state.chunkQueue?.length ?? 0,
       ...(slowest && {slowest}),
+      ...(clearedUp && {clearedUp}),
     });
   }
   known = has;
@@ -176,6 +195,7 @@ function finish() {
     saves,
     rounds: rounds.ms.length,
     early,
+    clearUps,
     ...(scripts.length && {scripts}),
     warmUp: state.warmUpMs,
     report: buildPerfReport(),
