@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {log} from './logger.js';
-import {ART_POST} from './art-style.js';
+import {ART_PAINTED, ART_POST} from './art-style.js';
 import {
   AURORA_GLSL,
   CLOUD_GLSL,
@@ -514,7 +514,10 @@ export let slowShadowGlsl = ''; // for ?perf=test
   const turned = faded
     .replaceAll(
       /float phi = interleavedGradientNoise\([^;]*;/g,
-      (phi) => `${phi}
+      // Anime turns them all the same way: the per-pixel turn left a grain
+      // of dots in the shade on slopes the sun grazes, magnified on phones
+      // drawing at reduced sharpness, and painted shade is clean
+      (phi) => `${ART_PAINTED ? 'float phi = 0.0;' : phi}
 			vec2 turn = vec2( cos( phi ), sin( phi ) );
 			mat2 turned = mat2( turn.x, turn.y, - turn.y, turn.x );`
     )
