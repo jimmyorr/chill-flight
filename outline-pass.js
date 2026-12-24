@@ -56,51 +56,52 @@ let fxaaQuad = null;
 const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const size = new THREE.Vector2();
 
-const outlineMaterial = new THREE.ShaderMaterial({
-  uniforms: {
-    tColor: {value: null},
-    tDepth: {value: null},
-    uTexel: {value: new THREE.Vector2()},
-    uNear: {value: 1},
-    uFar: {value: 30000},
-    uFogDensity: {value: 0},
-    uBlur: {value: 0},
-    uHorizonColor: terrainUniforms.uBottomColor,
-    uSunDirection: terrainUniforms.uSunDirection,
-    // For the valley mist, which the ink fades into like the surfaces
-    uGroundFog: atmosphereUniforms.uGroundFog,
-    uGroundFogShape: atmosphereUniforms.uGroundFogShape,
-    uGroundFogAlien: atmosphereUniforms.uGroundFogAlien,
-    uCamPos: {value: new THREE.Vector3()},
-    uCamWorld: {value: new THREE.Matrix4()},
-    uInvProj: {value: new THREE.Matrix4()},
-  },
-  defines: {
-    // How far toward the horizon's color distant land fades (aerial
-    // perspective)
-    HAZE_STRENGTH: '0.35',
-    // ANIME: the art style's own steps
-    [ART_STYLE.toUpperCase()]: '',
-    // Steps left out of the code when they're off, not skipped as it runs: on
-    // an iPhone the size of a shader costs time by itself. (BRUSH, the
-    // Kuwahara filter, is in brushedMaterial only.)
-    ...(outlines && {INK: ''}),
-    ...(haze && {HAZE: ''}),
-    ...(motionBlur && {BLUR: ''}),
-  },
-  vertexShader: /* glsl */ `
+const uniforms = {
+  tColor: {value: null},
+  tDepth: {value: null},
+  uTexel: {value: new THREE.Vector2()},
+  uNear: {value: 1},
+  uFar: {value: 30000},
+  uFogDensity: {value: 0},
+  uBlur: {value: 0},
+  uHorizonColor: terrainUniforms.uBottomColor,
+  uSunDirection: terrainUniforms.uSunDirection,
+  // For the valley mist, which the ink fades into like the surfaces
+  uGroundFog: atmosphereUniforms.uGroundFog,
+  uGroundFogShape: atmosphereUniforms.uGroundFogShape,
+  uGroundFogAlien: atmosphereUniforms.uGroundFogAlien,
+  uCamPos: {value: new THREE.Vector3()},
+  uCamWorld: {value: new THREE.Matrix4()},
+  uInvProj: {value: new THREE.Matrix4()},
+};
+// With only the steps that show now in its code, not skipped as it runs: on an
+// iPhone the size of a shader costs time by itself. BRUSH is the Kuwahara
+// filter, MIST has the ink fade into valley mist, and BLUR is the buggy's.
+const finishMaterial = (...steps) =>
+  new THREE.ShaderMaterial({
+    uniforms,
+    defines: {
+      // How far toward the horizon's color distant land fades (aerial
+      // perspective)
+      HAZE_STRENGTH: '0.35',
+      // ANIME: the art style's own steps
+      [ART_STYLE.toUpperCase()]: '',
+      ...(outlines && {INK: ''}),
+      ...(haze && {HAZE: ''}),
+      ...Object.fromEntries(steps.map((step) => [step, ''])),
+    },
+    vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() {
       vUv = uv;
       gl_Position = vec4(position.xy, 0.0, 1.0);
     }
   `,
-  fragmentShader:
-    /* glsl */ `
+    fragmentShader: /* glsl */ `
     uniform vec3 uSunDirection;
-    ` +
-    GROUND_FOG_GLSL +
-    /* glsl */ `
+    #ifdef MIST
+    ${GROUND_FOG_GLSL}
+    #endif
     uniform sampler2D tColor;
     uniform sampler2D tDepth;
     uniform vec2 uTexel;
@@ -266,6 +267,7 @@ const outlineMaterial = new THREE.ShaderMaterial({
         ink = mix(ink, landInk, landEdge);
         edge = max(edge, landEdge);
       }
+    #ifdef MIST
       // Lines fade into the valley mist too
       if (uGroundFog > 0.0) {
         vec4 ray = uInvProj * vec4(uv * 2.0 - 1.0, 0.5, 1.0);
@@ -275,6 +277,7 @@ const outlineMaterial = new THREE.ShaderMaterial({
         float mist = groundFogAlong(uCamPos, wp);
         edge *= (1.0 - mist) * (1.0 - mist);
       }
+    #endif
       edge *= 1.0 - 0.75 * blurAmt;
       color = mix(color, ink, edge);
       }
@@ -310,18 +313,23 @@ const outlineMaterial = new THREE.ShaderMaterial({
       gl_FragColor = vec4(color, 1.0);
     }
   `,
-  depthTest: false,
-  depthWrite: false,
-});
+    depthTest: false,
+    depthWrite: false,
+  });
 
-// The same with the Kuwahara filter (clone() would copy the uniforms)
-const brushedMaterial = new THREE.ShaderMaterial({
-  uniforms: outlineMaterial.uniforms,
-  defines: {...outlineMaterial.defines, BRUSH: ''},
-  vertexShader: outlineMaterial.vertexShader,
-  fragmentShader: outlineMaterial.fragmentShader,
-  depthTest: false,
-  depthWrite: false,
+const plainFinish = finishMaterial();
+const more = motionBlur ? ['MIST', 'BLUR'] : ['MIST'];
+const mistyFinish = finishMaterial(...more);
+const brushedFinish = finishMaterial('BRUSH', ...more);
+
+// Set for one frame by the loading screen's warm-up, which then draws both, so
+// neither compiles in flight
+let warming = false;
+hooks.warmUps.push(async () => {
+  warming = true;
+  return () => {
+    warming = false;
+  };
 });
 
 function ensureTarget() {
@@ -338,7 +346,7 @@ function ensureTarget() {
         isReversedDepth ? THREE.FloatType : THREE.UnsignedIntType
       ),
     });
-    quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outlineMaterial);
+    quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), plainFinish);
     quad.frustumCulled = false;
   } else if (target.width !== size.x || target.height !== size.y) {
     target.setSize(size.x, size.y);
@@ -484,7 +492,7 @@ export function renderFrame(scene, camera) {
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
-  const u = outlineMaterial.uniforms;
+  const u = uniforms;
   u.tColor.value = target.texture;
   u.tDepth.value = target.depthTexture;
   // One CSS pixel wide
@@ -498,7 +506,11 @@ export function renderFrame(scene, camera) {
   // (?perf=test leaves out or adds steps in turn)
   const test = hooks.perfTest?.finish;
   const brushed = (brush && (brushParam || fine)) || test === 'brush';
-  quad.material = brushed ? brushedMaterial : outlineMaterial;
+  quad.material = brushed
+    ? brushedFinish
+    : blur > 0 || u.uGroundFog.value > 0.001
+      ? mistyFinish
+      : plainFinish;
   u.uFogDensity.value = scene.fog ? scene.fog.density || 0 : 0;
   u.uNear.value = camera.near;
   u.uFar.value = camera.far;
@@ -517,6 +529,13 @@ export function renderFrame(scene, camera) {
   fxaaQuad.material =
     fxaaMaterials[fine || test === 'fullFxaa' ? 'full' : 'short'];
   renderer.setRenderTarget(inkTarget);
+  if (warming) {
+    const {material} = quad;
+    for (quad.material of [plainFinish, mistyFinish]) {
+      renderer.render(quad, quadCamera);
+    }
+    quad.material = material;
+  }
   renderer.render(quad, quadCamera);
   renderer.setRenderTarget(null);
   const f = fxaaQuad.material.uniforms;
