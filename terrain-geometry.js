@@ -884,6 +884,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
           float alongWall = abs(landFace.x) > abs(landFace.z) ? wp.y : wp.x;
           float stroke = terrainNoise(vec2(mod(alongWall, ${TERRAIN_NOISE_SIZE * 9}.0) / 9.0,
                                            mod(vWorldPosition.y, ${TERRAIN_NOISE_SIZE * 80}.0) / 80.0));
+          // (far off, strokes this fine would shimmer)
+          stroke = mix(stroke, 0.5, smoothstep(1500.0, 4000.0, vDistanceXZ));
           float l = dot(c, vec3(0.299, 0.587, 0.114));
           float keepHue = mix(0.45, 0.1, smoothstep(0.0, 0.08, c.g - max(c.r, c.b)));
           vec3 stone = mix(vec3(l) * vec3(1.08, 0.99, 0.86), c, keepHue) * (0.86 + 0.28 * stroke);
