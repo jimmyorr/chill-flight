@@ -45,6 +45,8 @@ function fallMaterial(
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // Both sides in one go: one shader each, not two, and drawn once
+    forceSinglePass: true,
   });
   mat.userData.noShadow = true;
   const uCrestColor = crestColor ? {value: new THREE.Color(crestColor)} : null;

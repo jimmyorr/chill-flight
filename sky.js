@@ -424,7 +424,27 @@ function initRenderer() {
       log.warn('WebGL 2 context creation failed:', err);
     }
   }
+  if (r && ChillFlightLogic.COLD) keepOutOfCache(r.getContext());
   return r;
+}
+
+// (?cold=1: a change too small to see, different every time)
+function keepOutOfCache(gl) {
+  const shift = (Math.random() * 1e-6).toExponential(9);
+  const {shaderSource} = gl;
+  gl.shaderSource = (shader, code) => {
+    const end = code.lastIndexOf('}');
+    const into = code.includes('gl_Position')
+      ? 'gl_Position.x'
+      : code.includes('gl_FragColor')
+        ? 'gl_FragColor.r'
+        : null;
+    shaderSource.call(
+      gl,
+      shader,
+      into && end > 0 ? `${code.slice(0, end)}${into} += ${shift};\n}` : code
+    );
+  };
 }
 
 export const renderer = initRenderer();
@@ -576,17 +596,37 @@ export function pickSky() {
     u.uFireworkPos.value.w <= 0.001;
   // (The bank fades in from a density of 0.38)
   const isFair = u.uCloudDensity.value <= 0.38;
-  skySphereMesh.material = isDay ? (isFair ? fairSky : daySky) : nightSky;
+  const wanted = isDay ? (isFair ? fairSky : daySky) : nightSky;
+  // (the night's has everything in it, so it can stand in for the others)
+  skySphereMesh.material = !lateSkies.has(wanted)
+    ? wanted
+    : [nightSky, daySky, fairSky].find((sky) => !lateSkies.has(sky));
 }
+const lateSkies = new Set(); // not set up yet
 
-// For the loading screen's warm-up, so none compiles at dusk or in a storm
+// All set up ahead, so none compiles at dusk or in a storm: the one that shows
+// first while loading, the others soon after
 hooks.warmUps.push(async () => {
-  const others = [...new Set([nightSky, daySky, fairSky])].map(
+  pickSky();
+  const others = [...new Set([nightSky, daySky, fairSky])].filter(
+    (material) => material !== skySphereMesh.material
+  );
+  if (ChillFlightLogic.LATE_SHADERS) {
+    for (const material of others) {
+      lateSkies.add(material);
+      hooks.lateShaders.push({
+        object: new THREE.Mesh(skySphereGeo, material),
+        onReady: () => lateSkies.delete(material),
+      });
+    }
+    return null;
+  }
+  const meshes = others.map(
     (material) => new THREE.Mesh(skySphereGeo, material)
   );
-  for (const mesh of others) mesh.renderOrder = skySphereMesh.renderOrder;
-  skyGroup.add(...others);
-  return () => skyGroup.remove(...others);
+  for (const mesh of meshes) mesh.renderOrder = skySphereMesh.renderOrder;
+  skyGroup.add(...meshes);
+  return () => skyGroup.remove(...meshes);
 });
 
 // --- CELESTIAL SHADERS ---

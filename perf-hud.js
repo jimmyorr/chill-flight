@@ -208,6 +208,10 @@ export function buildPerfReport() {
               : '') +
             ')'
           : '') +
+        (state.warmUpMs
+          ? ` · ${state.warmUpMs.shaders} shaders, ms: ` +
+            `${state.warmUpMs.early} + ${state.warmUpMs.rest} + ${state.warmUpMs.draw}`
+          : '') +
         ` · ${s.resourceCount} reqs`
       : `${s.resourceCount} reqs`;
   lines.push(

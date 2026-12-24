@@ -39,6 +39,31 @@ let loadedAt = 0;
 let lastAt = 0;
 let done = false;
 
+// The first seconds' long frames, which the averages below leave out: when, how
+// long, how much of it was the game's own work, and what was new in it
+const EARLY_MS = 25000;
+const EARLY_LONG_MS = 40;
+const early = [];
+let earlyFrom = 0;
+let known = null;
+function noteEarly(now, gap, cpu) {
+  const {programs, memory} = renderer.info;
+  const has = [programs.length, memory.geometries, memory.textures];
+  if (!earlyFrom) earlyFrom = now;
+  else if (gap > EARLY_LONG_MS && now - earlyFrom < EARLY_MS) {
+    early.push({
+      at: Math.round(now - earlyFrom),
+      ms: Math.round(gap),
+      cpu: Math.round(cpu),
+      // shaders, shapes, pictures
+      more: has.map((count, i) => count - known[i]).join(' '),
+      late: hooks.lateShaders.length,
+      chunks: state.chunkQueue?.length ?? 0,
+    });
+  }
+  known = has;
+}
+
 // Goes through the rounds of bursts, a frame at a time
 function compare(gap, cpu) {
   if (!(gap < AWAY_MS) || !order.length) {
@@ -88,6 +113,8 @@ function finish() {
     ...flight,
     saves,
     rounds: rounds.ms.length,
+    early,
+    warmUp: state.warmUpMs,
     report: buildPerfReport(),
   });
   showPanel(
@@ -107,6 +134,7 @@ function countFrame(now, cpu) {
   if (done) return;
   const gap = lastAt ? now - lastAt : 0;
   lastAt = now;
+  if (!state.isPaused) noteEarly(now, gap, cpu);
   if (!readyAt) {
     const loading = state.isPaused || state.chunkQueue?.length > 0;
     if (!loadedAt || loading) loadedAt = now;

@@ -54,6 +54,7 @@ import {
   updateUrlParams,
 } from './constants.js';
 import {hooks} from './hooks.js';
+import {setUpLateShaders} from './late-shaders.js';
 import {getChunkLoadingProgress, globalInstancer} from './terrain-chunks.js';
 import {warmWaterReflection} from './water-reflection.js';
 import {warmCloudShadows} from './cloud-shadow.js';
@@ -705,6 +706,7 @@ if (overlay && renderer) {
   let mutedOnTitle = false;
 
   state.dismissLoadingScreen = (instant = false) => {
+    setUpLateShaders();
     const reducedMotion = Boolean(
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     );
@@ -871,10 +873,12 @@ if (overlay && renderer) {
     const early = renderer.info.programs.length;
     state.isWarmingUp = true;
     let undos = [];
+    let tCompiled;
     try {
       undos = await setUpWarmUps();
       // Anything the later chunks added, and those
       await compileAll();
+      tCompiled = performance.now();
       // One frame drawn with them, shadows included: compileAll doesn't reach
       // the shadow pass's shaders, or the flare's (drawn inside its own
       // onBeforeRender). Snap the sun's shadow box to the plane (and keep it
@@ -924,6 +928,12 @@ if (overlay && renderer) {
     // the warm-up delta doesn't carry into the opening flight window.
     await new Promise((r) => requestAnimationFrame(r));
     performanceMonitor.reset();
+    state.warmUpMs = {
+      early: Math.round(tEarly - t0),
+      rest: Math.round(tCompiled - tEarly),
+      draw: Math.round(tShaders - tCompiled),
+      shaders: renderer.info.programs.length,
+    };
     log.info(
       `Warm-up: shaders ${Math.round(tShaders - t0)} ms (${Math.round(tEarly - t0)} ms waiting for the early ${early}, ${renderer.info.programs.length} in all), sound and map ${Math.round(performance.now() - tShaders)} ms`
     );

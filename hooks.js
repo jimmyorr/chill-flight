@@ -45,4 +45,9 @@ export const hooks = {
   // cars, other planes, the lens flare) by the plane (at, a Vector3) for one
   // drawn frame, so its shaders compile on the loading screen, not mid-flight
   warmUps: [],
+  // Shaders nothing needs yet (lamps' light on props, the night sky), set up one
+  // at a time in the first moments of flight (late-shaders.js), as each takes an
+  // iPhone about a quarter of a second of loading screen: {object, onReady}.
+  // Whatever waits for one goes on with what it has until onReady
+  lateShaders: [],
 };

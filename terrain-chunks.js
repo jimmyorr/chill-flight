@@ -695,6 +695,7 @@ const toChange = new Map([
   [dayProps, {byDay: true, queue: []}],
   [dayWater, {byDay: true, queue: []}],
 ]);
+const lateMaterials = new Set();
 function changeOver(materials, byDay) {
   const change = toChange.get(materials);
   if (byDay !== change.byDay) {
@@ -704,6 +705,10 @@ function changeOver(materials, byDay) {
   while (change.queue.length) {
     const mat = change.queue.shift();
     if ('BY_DAY' in mat.defines === byDay) continue;
+    if (lateMaterials.has(materials === dayWater ? waterMaterial : mat)) {
+      change.queue.push(mat); // its other shader isn't set up yet
+      return;
+    }
     setByDay(mat, byDay);
     return;
   }
@@ -5641,6 +5646,16 @@ hooks.warmUps.push(async (at) => {
     scene.add(mesh);
     meshes.push(mesh);
   };
+  // The other version of each only shows once a lamp, northern light, firework or
+  // whitecap does, so unless one does already it waits (late-shaders.js)
+  const isLate = ChillFlightLogic.LATE_SHADERS && toChange.get(dayProps).byDay;
+  const makeLater = (mat, object) => {
+    lateMaterials.add(mat);
+    hooks.lateShaders.push({
+      object,
+      onReady: () => lateMaterials.delete(mat),
+    });
+  };
   const added = new Set();
   for (const {mat, geo, useColor} of globalInstancer.types.values()) {
     const key = `${mat.uuid}${useColor}`;
@@ -5653,7 +5668,14 @@ hooks.warmUps.push(async (at) => {
     if ('BY_DAY' in mat.defines) delete other.defines.BY_DAY;
     else other.defines.BY_DAY = '';
     dayStandIns.push({of: mat, other});
-    add(geo, other, useColor);
+    if (isLate) {
+      const model = weldModel(geo, other);
+      const mesh = createTreeInstancedMesh(model, other, 1, useColor);
+      mesh.receiveShadow = true;
+      makeLater(mat, mesh);
+    } else {
+      add(geo, other, useColor);
+    }
   }
   if (dayWater.size && !dayStandIns.some((s) => s.of === waterMaterial)) {
     const other = waterMaterial.clone();
@@ -5663,9 +5685,13 @@ hooks.warmUps.push(async (at) => {
     dayStandIns.push({of: waterMaterial, other});
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), other);
     mesh.receiveShadow = true;
-    mesh.position.copy(at);
-    scene.add(mesh);
-    meshes.push(mesh);
+    if (isLate && toChange.get(dayWater).byDay) {
+      makeLater(waterMaterial, mesh);
+    } else {
+      mesh.position.copy(at);
+      scene.add(mesh);
+      meshes.push(mesh);
+    }
   }
   return () => {
     scene.remove(...meshes);
