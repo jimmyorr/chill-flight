@@ -458,11 +458,6 @@ if (state.firstFlightActive) {
   state.timeOfDay = currentWarpedProgressFirst * Math.PI * 2;
 }
 
-// Initial chunk generation
-updateChunks();
-
-_lastChunkUpdatePos.copy(planeGroup.position);
-
 initLighthouse();
 
 // Optimization: Pre-allocate reusable objects for the animate loop to prevent GC stutter
@@ -688,3 +683,11 @@ export const _skyBottomCol = new THREE.Color();
 export const _warmHorizonColor = new THREE.Color();
 
 initDebugUI();
+
+// Initial chunk generation: only now is the plane (or free camera) where the
+// link puts it. Loaded round the usual start instead, the land there had to be
+// built in the first seconds of flight, which stuttered
+updateChunks();
+_lastChunkUpdatePos.copy(
+  state.isFreeCamera ? camera.position : planeGroup.position
+);
