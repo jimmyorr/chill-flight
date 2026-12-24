@@ -1,5 +1,11 @@
 # Release notes
 
+## [1.4.0](https://v1-4-0.chill-flight.pages.dev)
+
+- **Visuals:** Painted cumulus clouds, cerulean skies, warm stone cliffs, richer greens, golden deserts, and luminous moonlit nights in the anime style.
+- **Performance:** Faster initial loading, smoother takeoffs on phones, and stutter-free flight across long distances.
+- **World & flight:** Planes now glide cleanly over land without bumping unseen peaks, and wheat no longer grows on sandy beaches.
+
 ## [1.3.9](https://v1-3-9.chill-flight.pages.dev)
 
 - **Performance:** Much smoother flying on phones, higher frame rates on 90 Hz screens, and no more freeze when landing on water.
