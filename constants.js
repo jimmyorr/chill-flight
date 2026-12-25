@@ -1050,30 +1050,7 @@ vec4 cloudsAlong(vec3 p, vec3 dir, float cloudHeight, float density, float time,
              * horizonFade * 0.92 * uCloudTypes.x;
   }
 
-  float aHorizon = 0.0;
-#ifdef ANIME_SKY
-  if (uCloudTypes.x > 0.0 && dir.y < 0.30 && p.y < cloudHeight + 300.0) {
-    float driftTime = time * 0.001;
-    float angle = atan(dir.x, dir.z);
-    float w = smoothstep(3.14159 - 0.05, 3.14159, abs(angle));
-    vec2 uvScale = vec2(5.0, 15.0);
-    vec2 hUV1 = vec2(angle, dir.y) * uvScale + vec2(driftTime, driftTime * 0.2);
-    float nH = fbm(hUV1);
-    if (w > 0.0) {
-      float angle2 = angle > 0.0 ? angle - 3.14159 : angle + 3.14159;
-      nH = mix(nH, fbm(vec2(angle2, dir.y) * uvScale + vec2(driftTime, driftTime * 0.2)), w);
-    }
-    float vFade = (1.0 - smoothstep(0.15, 0.30, dir.y)) * smoothstep(0.0, 0.04, dir.y);
-    float shapeT = 0.34 - (density - 0.5) * 0.4 - uCloudCover * 0.8
-                 + (1.0 - uCloudTypes.x) * 0.22 + dir.y * 1.5;
-    float hEdge = 0.07;
-    aHorizon = smoothstep(shapeT, shapeT + hEdge, nH) * vFade * uCloudTypes.x
-             * (1.0 - smoothstep(0.0, 300.0, p.y - cloudHeight));
-    aHorizon *= smoothstep(0.38, 0.68, density);
-  }
-#endif
-
-  float alpha = 1.0 - (1.0 - aCirrus) * (1.0 - aMackerel) * (1.0 - aCumulus) * (1.0 - aHorizon);
+  float alpha = 1.0 - (1.0 - aCirrus) * (1.0 - aMackerel) * (1.0 - aCumulus);
   if (alpha <= 0.0) return vec4(0.0);
 
   float stormDimming = 1.0 - density * 0.6;
@@ -1593,15 +1570,18 @@ ${shine ? '' : lampLight(stepped)}
 `;
 export const unlessByDay = (code) => `#ifndef BY_DAY\n${code}\n#endif`;
 // Puts both kinds of light in a fragment shader; `shade` is GLSL for the share
-// of sunlight that gets through the clouds, `shine` keeps the shine by day
-export function addDayLight(code, shade, shine = false) {
+// of sunlight that gets through the clouds, `shine` keeps the shine by day.
+// `always`: the short light only, BY_DAY or not
+export function addDayLight(code, shade, shine = false, always = false) {
   const full = withCloudShade().replace(
     'float cloudShade = cloudShadowAt(vWorldPosition);',
     ''
   );
   code = code.replace(
     '#include <lights_fragment_begin>',
-    `float cloudShade = ${shade};
+    always
+      ? `float cloudShade = ${shade};\n${dayLight(shine)}`
+      : `float cloudShade = ${shade};
 #ifdef BY_DAY
 ${dayLight(shine)}
 #else
@@ -1610,7 +1590,7 @@ ${full}
   );
   for (const part of ['physical_fragment', 'fragment_maps', 'fragment_end']) {
     const include = `#include <lights_${part}>`;
-    code = code.replace(include, unlessByDay(include));
+    code = code.replace(include, always ? '' : unlessByDay(include));
   }
   return code;
 }

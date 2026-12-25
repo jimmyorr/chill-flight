@@ -95,6 +95,7 @@ import {
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   addHeadlightPool,
+  headlightPoolUniforms,
   addRoadSnow,
   roadSnowUniforms,
   addSettlingSnow,
@@ -1148,6 +1149,7 @@ waterMaterial.onBeforeCompile = function (shader) {
   shader.uniforms.uGlitterWarm = waterUniforms.uGlitterWarm;
   shader.uniforms.uWhitecaps = waterUniforms.uWhitecaps;
   shader.uniforms.uWaterReflTex = waterUniforms.uWaterReflTex;
+  Object.assign(shader.uniforms, headlightPoolUniforms);
   shader.uniforms.uWaterReflMatrix = waterUniforms.uWaterReflMatrix;
   shader.uniforms.uWaterReflAmt = waterUniforms.uWaterReflAmt;
   shader.uniforms.uPlaneReflWake = waterUniforms.uPlaneReflWake;
@@ -1287,6 +1289,11 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform mat4 uWaterReflMatrix;
         uniform float uWaterReflAmt;
         uniform vec4 uPlaneReflWake;
+        uniform vec3 uHeadlightPos;
+        uniform vec3 uHeadlightDir;
+        uniform vec3 uHeadlightColor;
+        uniform vec2 uHeadlightCone;
+        uniform vec2 uHeadlightRange;
     ` +
     HAZE_SUN_GLSL +
     SKY_TABLE_GLSL +
@@ -1327,7 +1334,7 @@ waterMaterial.onBeforeCompile = function (shader) {
           return smoothstep(0.68, 0.8, s / 6.0);
         }
     ` +
-    addDayLight(shader.fragmentShader, '1.0', true);
+    addDayLight(shader.fragmentShader, '1.0', true, ART_PAINTED);
 
   // Inject sky reflection, depth color, the sun's glitter path and foam.
   // Runs before the fog (the fog_fragment marker is kept for the fog
@@ -1349,6 +1356,18 @@ waterMaterial.onBeforeCompile = function (shader) {
         // the foam is), so the shallows don't vanish and leave the foam line
         // floating on what looks like dry sand.
         gl_FragColor.a = max(gl_FragColor.a, smoothstep(0.05, 1.2, vWaterDepth) * 0.45);
+
+        #if defined(ANIME_WATER) && !defined(BY_DAY)
+        // The headlight's pool (addHeadlightPool in constants.js), the only
+        // lamp on anime's water: the full code for lamps is long
+        {
+          vec3 toLamp = uHeadlightPos - vWorldPosition;
+          float d = length(toLamp);
+          float beam = smoothstep(uHeadlightCone.x, uHeadlightCone.y, dot(-toLamp / max(d, 1e-3), uHeadlightDir));
+          gl_FragColor.rgb += vColor.rgb * uHeadlightColor
+            * (0.5 * beam * (1.0 - smoothstep(uHeadlightRange.x, uHeadlightRange.y, d)));
+        }
+        #endif
 
         // Deep water (open ocean is ~10 units deep) is opaque and deeper blue;
         // the shallows stay clear turquoise.
@@ -1466,6 +1485,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         // Under a cloud the water body is duller, SSS dims, and the sun's path goes out
         float waterCloudShade = cloudShadowAt(vWorldPosition);
 
+        #ifndef ANIME_WATER
         // Backlit wave-crest subsurface scattering glow (after web-ocean):
         // sunlight transmitted through thin upper swell crests adds a jewel-like
         // turquoise-emerald glow to the water body underneath the sky reflection.
@@ -1480,6 +1500,7 @@ waterMaterial.onBeforeCompile = function (shader) {
                             smoothstep(0.05, 0.35, uSunDirection.y));
           gl_FragColor.rgb += sssCol * uSunColor * sssK * 1.25 * waterCloudShade;
         }
+        #endif
 
         // Sky reflection (Fresnel): looking down you see the water's color;
         // toward the horizon it mirrors the sky, so the sea takes on the
@@ -1619,10 +1640,13 @@ waterMaterial.onBeforeCompile = function (shader) {
         if (glintFade > 0.001) {
           float gt = uTime * 2.3;
           float glint;
+          #ifndef ANIME_WATER
           if (flowAmt > 0.02) {
             glint = mix(waterGlint(vWorldPosition.xz - flowOff1, gt, n, halfVector),
                         waterGlint(vWorldPosition.xz - flowOff0, gt, n, halfVector), flowW0);
-          } else {
+          } else
+          #endif
+          {
             glint = waterGlint(vWorldPosition.xz, gt, n, halfVector);
           }
           sparkle = mix(1.0, 0.45 + glint * (7.5 + 3.5 * gust), glintFade);
@@ -1645,6 +1669,21 @@ waterMaterial.onBeforeCompile = function (shader) {
         // break into foaming crests and trailing windrow streaks over a subtle
         // submerged bubble halo, dimmed naturally at night.
 #ifndef BY_DAY
+        #ifdef ANIME_WATER
+        // (flat dabs of foam that come and go)
+        if (uWhitecaps > 0.01 && vDistanceXZ < 4500.0) {
+          vec2 wp = vWorldPosition.xz - windDir * (uTime * 2.2);
+          float capN = noise(wp * 0.05) * 0.45 + noise(wp * 0.22) * 0.55;
+          float life = fract(uTime / 12.0 + noise(wp * 0.008 + 17.3) * 3.0);
+          float bloom = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.2, 0.95, life));
+          float capEdge = 0.83 - uWhitecaps * 0.11 + (1.0 - bloom) * 0.10;
+          float cap = smoothstep(capEdge, capEdge + 0.05, capN) * bloom * openSea
+                    * (1.0 - smoothstep(1400.0, 4500.0, vDistanceXZ));
+          float dayFoam = max(smoothstep(-0.14, 0.12, uSunDirection.y), 0.18 + uMoonBright * 0.42);
+          float capLight = clamp(dot(waterLit, vec3(0.333)) / max(dot(vColor.rgb, vec3(0.333)), 0.05), 0.0, 1.15) * dayFoam;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.88, 0.93, 0.98) * capLight, cap * 0.62);
+        }
+        #else
         if (uWhitecaps > 0.01 && vDistanceXZ < 4500.0) {
           vec2 wp = vWorldPosition.xz - windDir * (uTime * 2.2);
           float foamDetailAA = 1.0 - smoothstep(1.2, 4.8, footprint);
@@ -1674,6 +1713,7 @@ waterMaterial.onBeforeCompile = function (shader) {
           gl_FragColor.rgb += vec3(0.07, 0.24, 0.28) * capLight * subBubbles * 0.26;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.88, 0.93, 0.98) * capLight, cap * 0.72);
         }
+        #endif
 
 #endif
         // River current: flecks of foam drifting downstream, faded out
