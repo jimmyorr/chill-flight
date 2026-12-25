@@ -517,6 +517,10 @@ const SETTINGS = {
       );
     },
   },
+  grass: {
+    label: 'No tall grass',
+    prepare: () => hideObjects((o) => o.name === 'tallGrass'),
+  },
   water: {label: 'Water in flat colour', prepare: flattenWater},
   waterNone: {
     label: 'No water',

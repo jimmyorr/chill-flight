@@ -55,6 +55,7 @@ import {archGeometry} from '../arches.js';
 import {buildBalloonPreview} from '../balloons.js';
 import {buildHotAirPreview} from '../hot-air-model.js';
 import {stationGeometry, trainModels} from '../rail-models.js';
+import {carriageRoom} from '../ride-models.js';
 import {ferryModel, glassGeometry, landingModel} from '../ferry-models.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
 import {airshipModel} from '../airship-models.js';
@@ -1409,6 +1410,16 @@ function viewModel(type, e, colorSeed = 0) {
           engine,
           carriage,
           new THREE.Mesh(stationGeometry(), boatMat)
+        );
+        break;
+      }
+      case 'train_room': {
+        // The dining car you ride in, seen in through its roof
+        previewGroup.add(
+          new THREE.Mesh(
+            carriageRoom(),
+            new THREE.MeshBasicMaterial({vertexColors: true})
+          )
         );
         break;
       }

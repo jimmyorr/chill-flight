@@ -201,6 +201,9 @@ let beamHaze;
 let lampMat; // The cars' headlights', but lit with or without cars about
 let shadows;
 let steam;
+// The carriage you ride in (train-ride.js), drawn from inside instead
+const RIDE = 2;
+const _gone = new THREE.Matrix4().makeScale(0, 0, 0);
 const chimney = new THREE.Vector3();
 // Boxes that cast its shadow: [car (0 the engine), width, height, length, y, z]
 const BOXES = [
@@ -372,8 +375,9 @@ function placeTrain() {
     );
     car.matrix.compose(_p.copy(car), _q.setFromEuler(_e), _one);
     if (car.coach) {
-      coaches.setMatrixAt(coach, car.matrix);
-      windows.setMatrixAt(coach, car.matrix);
+      const drawn = state.riding && k === RIDE ? _gone : car.matrix;
+      coaches.setMatrixAt(coach, drawn);
+      windows.setMatrixAt(coach, drawn);
       coach++;
       _m.makeScale(9.5, 11, car.length).setPosition(0, 6.5, 0);
       box.setMatrixAt(n++, _m.premultiply(car.matrix));
@@ -495,6 +499,9 @@ export function forEachTrainPart(x, z, fn) {
   }
 }
 
+/** The carriage you can ride in: {x, y, z, matrix}. */
+export const rideCar = () => cars[RIDE];
+
 // Near you as you set out, a little way ahead up the line
 function setOut(at) {
   if (standAt !== null) {
@@ -568,7 +575,8 @@ export function updateTrain(delta) {
   // Heard from where you are
   const near = chimney.distanceTo(at);
   const loud = 1 - near / HEAR;
-  if (state.isFreeCamera || standAt !== null || loud <= 0) return;
+  if (standAt !== null || loud <= 0) return;
+  if (state.isFreeCamera && !state.riding) return;
   sinceChuff += train.speed * delta;
   if (sinceChuff > CHUFF) {
     sinceChuff %= CHUFF;

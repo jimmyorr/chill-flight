@@ -174,6 +174,7 @@ import {updateWhales} from './whales.js';
 import {updateDolphins} from './dolphins.js';
 import {updateHotAirBalloons} from './hot-air-balloons.js';
 import {updateTrain} from './train.js';
+import {updateTrainRide} from './train-ride.js';
 import {updateFerry} from './ferry.js';
 import {updateCableCar} from './cable-car.js';
 import {updateAirship} from './airship.js';
@@ -625,7 +626,7 @@ function performFrame(timestamp) {
   // The buggy drives in place of the flight model and physics
   const driving = activePlaneType === 'buggy';
   // In photo mode (photo-mode.js) the vehicle holds still
-  if (!replaying && !state.photoMode) {
+  if (!replaying && !state.photoMode && !state.riding) {
     if (driving) {
       applyShiftThrottle(delta, nowTime);
       if (
@@ -716,7 +717,7 @@ function performFrame(timestamp) {
   state.wasDoingFullBarrelRoll = state.isDoingFullBarrelRoll;
   state.wasDoingImmelmann = state.isDoingImmelmann;
 
-  if (!replaying && !state.photoMode) {
+  if (!replaying && !state.photoMode && !state.riding) {
     if (!driving && !state.isCrashed) updateFlightPhysics(delta, nowTime);
     // Wingtips and the nose push off steep walls (and forget them in a crash)
     updateWallScrape(delta);
@@ -828,7 +829,8 @@ function performFrame(timestamp) {
   updateWhales(delta);
   updateDolphins(delta);
   updateHotAirBalloons(delta);
-  updateTrain(delta);
+  if (!state.riding) updateTrain(delta); // (else with the camera)
+  updateTrainRide();
   updateFerry(delta);
   updateCableCar(delta);
   updateAirship(delta);

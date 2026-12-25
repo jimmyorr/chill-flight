@@ -9,8 +9,10 @@
  * over, a worker given the line makes the same ground, and the train runs
  * from station to station and back.
  */
+import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
+import {RIDER, ROOM, carriageRoom} from '../ride-models.js';
 import {generateChunkData} from '../terrain-gen.js';
 import {
   RAIL,
@@ -252,6 +254,33 @@ check(ChillFlightLogic.railLine() === line, 'found once, then kept');
   check(
     turned === 1 && t.facing === t.dir,
     'and turns its engine round only while nobody sees'
+  );
+}
+
+// The carriage you ride in (ride-models.js): closed all round but for its
+// windows, with nothing between your eyes and the view
+{
+  const g = carriageRoom();
+  const {position: p, color: c} = g.attributes;
+  let fine = p.count > 1000;
+  for (const v of p.array) if (!Number.isFinite(v)) fine = false;
+  for (const v of c.array) if (!(v >= 0 && v <= 1.01)) fine = false;
+  check(fine, `the carriage's room is built (${p.count / 3} triangles)`);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  const {x, y, z} = RIDER;
+  const eye = new THREE.Vector3(x, ROOM.FLOOR + y, z);
+  const hit = (dx, dy, dz) =>
+    new THREE.Raycaster(
+      eye,
+      new THREE.Vector3(dx, dy, dz).normalize()
+    ).intersectObject(mesh).length > 0;
+  check(
+    !hit(1, 0, 0.5) && !hit(1, 0.1, 1) && !hit(1, -0.2, 0.8),
+    'the seat looks out of its window'
+  );
+  check(
+    hit(0, 1, 0) && hit(0, -1, 0) && hit(0.05, 0, 1) && hit(-0.05, 0, -1),
+    'with a ceiling, a floor and an end each way'
   );
 }
 

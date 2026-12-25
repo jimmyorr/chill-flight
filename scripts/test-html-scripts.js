@@ -367,10 +367,12 @@ for (const htmlFile of htmlFiles) {
       zenFadingMatches.every((m) => m[1].includes('#game-board')),
     'Every body.zen-fading :is(...) list in style.css must include #game-board'
   );
-  const photoMatch = styleCss.match(/body\.photo-mode\s+:is\(([^)]*)\)/);
+  const photoMatch = styleCss.match(
+    /body:is\(\.photo-mode, \.train-ride\)\s+:is\(([^)]*)\)/
+  );
   assert(
     photoMatch && photoMatch[1].includes('#game-board'),
-    'body.photo-mode :is(...) in style.css must include #game-board'
+    'The photo mode and train ride hide list in style.css must include #game-board'
   );
 
   // Regression guard (Issue 10): no duplicate .fly-game:last-child:nth-child(odd) rule

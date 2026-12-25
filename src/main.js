@@ -169,6 +169,8 @@ import '../logbook-screen.js';
 import '../journal-screen.js';
 import '../photo-logic.js';
 import '../photo-mode.js';
+import '../ride-models.js';
+import '../train-ride.js';
 import '../tap-help.js';
 import '../prop-spin-logic.js';
 import '../multiplayer-logic.js';

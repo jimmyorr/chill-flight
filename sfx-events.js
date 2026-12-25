@@ -36,6 +36,7 @@ export const SFX_EVENTS = [
   {key: 'balloon', label: 'Balloon pops'},
   {key: 'burner', label: 'Hot air balloon burner'},
   {key: 'chuff', label: 'Steam train chuff'},
+  {key: 'railClack', label: 'Riding over rail joints'},
   {key: 'trainWhistle', label: 'Steam train whistle'},
   {key: 'ferryHorn', label: 'Ferry horn'},
   {key: 'bump', label: 'Bumping into other planes'},
@@ -490,6 +491,29 @@ export function playChuff(loud = 1, force = false) {
     attack: 0.01,
     decay: 0.12,
   });
+}
+
+// Its wheels over a joint in the rails, from inside: two soft knocks for one
+// bogie and two for the next
+export function playRailClack(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('railClack')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1);
+  if (s < 0.02) return;
+  for (const [at, k] of [
+    [0, 1],
+    [0.1, 0.8],
+    [0.36, 0.7],
+    [0.46, 0.55],
+  ]) {
+    noiseBurst(ctx.currentTime + at, {
+      type: 'lowpass',
+      freq: 260,
+      freqEnd: 110,
+      gain: 0.1 * s * k,
+      attack: 0.006,
+      decay: 0.07,
+    });
+  }
 }
 
 // Its whistle: a chord of three pipes, a short note and a long one, with
@@ -2208,6 +2232,7 @@ export const SFX_EVENT_PLAYERS = {
   },
   burner: () => playBurner(0.9, true),
   chuff: () => playChuff(0.9, true),
+  railClack: () => playRailClack(0.9, true),
   trainWhistle: () => playTrainWhistle(0.9, true),
   ferryHorn: () => playFerryHorn(0.9, true),
   siren: () => playPoliceYelp(true),

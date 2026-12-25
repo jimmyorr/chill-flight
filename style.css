@@ -6203,8 +6203,9 @@ label.pause-row[data-pressed='true'] {
   display: block;
 }
 
-/* Photo mode (photo-mode.js): the HUD hides as in zen, the toasts stay */
-body.photo-mode
+/* Photo mode (photo-mode.js) and riding the train (train-ride.js): the HUD
+   hides as in zen, the toasts stay */
+body:is(.photo-mode, .train-ride)
   :is(
     #ui-layer,
     #cockpit-ui,
@@ -6226,7 +6227,8 @@ body.photo-mode
   visibility: hidden !important;
   opacity: 0 !important;
 }
-#photo-mode {
+#photo-mode,
+#train-ride {
   position: fixed;
   inset: 0;
   z-index: 900;
@@ -6240,8 +6242,75 @@ body.photo-mode
     -apple-system,
     sans-serif;
 }
-#photo-mode[hidden] {
+#photo-mode[hidden],
+#train-ride[hidden] {
   display: none;
+}
+#train-ride {
+  z-index: 139; /* under the pause menu */
+  cursor: grab;
+}
+#train-ride:active {
+  cursor: grabbing;
+}
+.ride-swap {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(20, 26, 34, 0.45);
+  color: #fff;
+  cursor: pointer;
+}
+.ride-swap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Offered while you're near the train */
+#ride-offer {
+  position: fixed;
+  z-index: 139;
+  left: 50%;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 118px);
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--surface-floating);
+  border: 1px solid var(--border-control);
+  box-shadow: var(--floating-shadow);
+  color: var(--text-primary);
+  font:
+    600 14px Inter,
+    -apple-system,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#ride-offer[hidden] {
+  display: none;
+}
+#ride-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 890;
+  background: #14100d;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.42s ease;
+}
+#ride-fade.shut {
+  opacity: 1;
 }
 /* A viewfinder: four corner brackets */
 .photo-frame {

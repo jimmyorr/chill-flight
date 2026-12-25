@@ -48,6 +48,7 @@ import {
   sampleFarmlandCrop,
 } from './terrain-gen.js';
 import {ART_POST} from './art-style.js';
+import {RAIL, railNear} from './rail-logic.js';
 import {drawTrample, trample} from './tire-tracks.js';
 
 // Field radius and blade spacing (world units, ~0.5 m) by preset; tufts of
@@ -58,6 +59,11 @@ const FIELD = {
   ultra: {radius: 130, spacing: 1.2},
 };
 const BLADES_PER_TUFT = 3;
+// This much of it from the train (train-ride.js): seen from so low the blades
+// fill much of the screen, and it streams past too fast to miss any
+const THIN = 0.5;
+// The railway's verges, kept clear this far from the middle of the track
+const VERGE = 9;
 // Terrain vertices around the field centre in the ground grid
 const GRID = 12;
 // Road clearance mask covering the grass field (plus margin so camera turns
@@ -442,6 +448,15 @@ function buildMesh(preset) {
       tufts[k + 2] = rand();
     }
   }
+  // Shuffled, so drawing only the first so many thins it evenly (THIN)
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    for (let k = 0; k < 3; k++) {
+      const a = tufts[i * 3 + k];
+      tufts[i * 3 + k] = tufts[j * 3 + k];
+      tufts[j * 3 + k] = a;
+    }
+  }
   // One tuft: three blades of five vertices (three triangles), each blade's
   // index in z
   const pos = [];
@@ -466,6 +481,7 @@ function buildMesh(preset) {
   );
   geometry.setAttribute('aTuft', new THREE.InstancedBufferAttribute(tufts, 3));
   geometry.instanceCount = count;
+  geometry.userData.tufts = count;
 
   const material = createMaterial({
     vertexColors: true,
@@ -729,6 +745,17 @@ function updateRoads(cx, cz) {
     if (!ends?.built) continue;
     consider(r.minX, r.z, r.maxX, r.z, ChillFlightLogic.ACCESS_ROAD_WIDTH + 2);
   }
+  const rail = ChillFlightLogic.railLine();
+  const near = rail && railNear(rail, cx, cz, reach);
+  if (near) {
+    const span = Math.ceil(reach / RAIL.STEP);
+    const mid = Math.round(near.f);
+    const last = Math.min(rail.n - 1, mid + span);
+    for (let i = Math.max(1, mid - span); i <= last; i++) {
+      if (rail.kinds[i] === 'bridge' || rail.kinds[i] === 'tunnel') continue;
+      consider(rail.x[i - 1], rail.z[i - 1], rail.x[i], rail.z[i], VERGE);
+    }
+  }
   // Town streets, between the blocks of houses, and the towns' civic plazas
   forEachTownStreetNear(cx, cz, reach, _elevParams, (x0, z0, x1, z1, hw) =>
     consider(x0, z0, x1, z1, hw + 2.5)
@@ -883,6 +910,10 @@ export function updateGrass(delta) {
     return;
   }
   updatePush(delta);
+  const {geometry} = mesh;
+  geometry.instanceCount = Math.round(
+    geometry.userData.tufts * (state.riding ? THIN : 1)
+  );
 
   // The field reaches further ahead of the camera than behind it
   camera.getWorldDirection(_fwd);
