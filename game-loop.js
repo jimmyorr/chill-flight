@@ -2783,7 +2783,8 @@ function updateEnvironmentLighting(delta, now) {
       .setHex(0xffffff)
       .lerp(_goldenSkyLight, goldenWarmth * 0.5)
       .lerp(_animeNightLight, nightBlend * (1 - overcast * 0.5));
-    hemiLight.intensity *= 1 + 0.25 * nightBlend;
+    // (at a low sun too, or the shaded side of a cliff goes almost black)
+    hemiLight.intensity *= 1 + 0.25 * nightBlend + 0.35 * goldenWarmth;
   } else {
     dirLight.intensity *= 1.0 + 0.35 * goldenWarmth;
     hemiLight.color
