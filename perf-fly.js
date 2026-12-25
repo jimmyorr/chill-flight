@@ -17,6 +17,7 @@ import {
   summarizeRounds,
 } from './perf-test-logic.js';
 import {showPanel, sendResult} from './perf-test.js';
+import {shaderTimes} from './perf-shaders.js';
 import {renderer} from './sky.js';
 import {state} from './state.js';
 
@@ -280,6 +281,7 @@ async function finish() {
     ...(minutes.length && {minutes}),
     ...(scripts.length && {scripts}),
     warmUp: state.warmUpMs,
+    shaders: ChillFlightLogic.PERF_SHADERS ? shaderTimes() : undefined,
     report: buildPerfReport(),
   });
   showPanel(

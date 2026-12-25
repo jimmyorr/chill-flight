@@ -273,6 +273,8 @@ export const ChillFlightLogic = {};
   // ?perfStacks=1: and what the game was doing in them (Chrome, on the phone
   // lab's builds only)
   const PERF_STACKS = getSwitchParam('perfStacks') === true;
+  // ?perfShaders=1: and how long each shader took to set up (perf-shaders.js)
+  const PERF_SHADERS = getSwitchParam('perfShaders') === true;
   // ?cold=1 changes every shader a little, or a phone that has flown this build
   // before takes them from its cache and the loading time means nothing
   const COLD = getSwitchParam('cold') === true;
@@ -8391,6 +8393,7 @@ export const ChillFlightLogic = {};
   exports.PERF_TEST = PERF_TEST;
   exports.PERF_FLY = PERF_FLY;
   exports.COLD = COLD;
+  exports.PERF_SHADERS = PERF_SHADERS;
   exports.PERF_SECONDS = PERF_SECONDS;
   exports.PERF_ONLY = PERF_ONLY;
   exports.PERF_CALLS = PERF_CALLS;

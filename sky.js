@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {log} from './logger.js';
 import {ART_CLOUDS, ART_PAINTED, ART_POST} from './art-style.js';
+import {timeShaders} from './perf-shaders.js';
 import {hooks} from './hooks.js';
 import {
   AURORA_GLSL,
@@ -425,6 +426,7 @@ function initRenderer() {
     }
   }
   if (r && ChillFlightLogic.COLD) keepOutOfCache(r.getContext());
+  if (r && ChillFlightLogic.PERF_SHADERS) timeShaders(r.getContext());
   return r;
 }
 

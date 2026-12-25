@@ -35,6 +35,7 @@ import '../terrain-gen.js';
 import '../terrain-worker-manager.js';
 import '../scene.js';
 import '../sky-uniforms.js';
+import '../perf-shaders.js';
 import '../sky.js';
 import '../sky-table.js';
 import '../outline-pass.js';
