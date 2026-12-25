@@ -5780,6 +5780,36 @@ export function updateBreakables(delta) {
   uploadPools();
 }
 
+/** Calls fn(x, z, radius, base, top) for each prop standing within `reach`
+ *  of (x, z), for skiing into (ski.js). */
+export function forEachPropNear(x, z, reach, fn) {
+  const cell = (v) => Math.floor(v / CELL);
+  const chunk = (v) => Math.round(v / CHUNK_SIZE);
+  const spill = reach + CHUNK_SPILL;
+  for (let cx = chunk(x - spill); cx <= chunk(x + spill); cx++) {
+    for (let cz = chunk(z - spill); cz <= chunk(z + spill); cz++) {
+      const group = chunks.get(`${cx},${cz}`);
+      const index = group?.userData.breakables && chunkIndex(group);
+      if (!index) continue;
+      for (let gx = cell(x - reach); gx <= cell(x + reach); gx++) {
+        for (let gz = cell(z - reach); gz <= cell(z + reach); gz++) {
+          for (const i of index.cells.get(gx * 100003 + gz) ?? []) {
+            if (index.broken.has(i)) continue;
+            if (propKind(group.userData, i) === BREAKABLE.CRITTER) continue;
+            fn(
+              index.cx[i],
+              index.cz[i],
+              index.radius[i],
+              index.base[i],
+              index.top[i]
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
 /** For tests & visual verification: breaks the nearest unbroken prop matching
  * `typePattern` (string or RegExp) within `maxDist` of (x, z), returning its
  * location and first part type, or null if none found. */

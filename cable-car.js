@@ -88,7 +88,7 @@ let middle;
 let gates;
 let skiers;
 let spray;
-const people = []; // {down, speed, off, swing, wave, phase}
+const people = []; // {down, speed, off, swing, wave, phase, aside, way}
 if (cableLine) {
   const line = cableLine;
   middle = new THREE.Vector3(
@@ -149,6 +149,8 @@ if (cableLine) {
       swing: racer ? RUN.SWING : 6 + roll(4) * 8,
       wave: racer ? RUN.GATES * 2 : 62 + roll(5) * 60,
       phase: racer ? 0 : roll(6) * 6,
+      aside: 0, // out of your way (stepAside)
+      way: 0, // and to which side
     });
     skiers.setColorAt(i, color.set(JACKETS[Math.floor(roll(7) * 8)]));
   }
@@ -185,6 +187,30 @@ export function forEachCablePart(x, z, fn) {
   });
 }
 
+// They keep out of your way when you're skiing too (ski.js), as you come past
+let you = null; // {x, z, ...}
+export function clearTheWay(skier) {
+  you = skier;
+}
+const ROOM = 15; // units to each side
+function stepAside(p, x, z, delta) {
+  let want = 0;
+  if (you) {
+    const line = cableLine;
+    const dx = x - you.x;
+    const dz = z - you.z;
+    const along = dx * line.dx + dz * line.dz;
+    const across = dz * line.dx - dx * line.dz;
+    // (sooner for those below you, who you're coming up to)
+    if (along > -75 && along < 30 && Math.abs(across - p.aside) < ROOM + 4) {
+      if (!p.way) p.way = across < 0 ? -1 : 1;
+      want = p.way * Math.max(0, ROOM - p.way * (across - p.aside));
+    }
+  }
+  if (!want && Math.abs(p.aside) < 0.5) p.way = 0;
+  p.aside += (want - p.aside) * (1 - Math.exp(-delta * (want ? 5 : 0.8)));
+}
+
 // The skiers, each carving from side to side as they come down
 const _next = {};
 const _ski = new THREE.Matrix4();
@@ -197,8 +223,9 @@ function updateSkiers(delta) {
     const turn = (d) =>
       ((d - RUN.GATE0) / p.wave) * Math.PI * 2 + p.phase - Math.PI / 2;
     const at = (d, out) =>
-      runAt(line, d, p.off + Math.sin(turn(d)) * p.swing, out);
+      runAt(line, d, p.off + p.aside + Math.sin(turn(d)) * p.swing, out);
     at(p.down, _at);
+    stepAside(p, _at.x, _at.z, delta);
     at(p.down + 3, _next);
     const y = drawnGroundHeight(_at.x, _at.z);
     const y2 = drawnGroundHeight(_next.x, _next.z);
@@ -215,7 +242,7 @@ function updateSkiers(delta) {
     _m.compose(_p.set(_at.x, y + 0.1, _at.z), _q, _s.setScalar(size));
     skiers.setMatrixAt(i, _m);
     // Snow off the skis' tails
-    const puff = Math.max(0, Math.abs(hard) - 0.4) * 4.5 * size;
+    const puff = Math.max(0, Math.abs(hard) - 0.4) * 3 * size;
     _ski.copy(_m);
     for (let k = 0; k < PUFFS; k++) {
       // (each swelling and falling behind in its own time)

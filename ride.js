@@ -1,5 +1,6 @@
 // --- RIDES ---
-// What riding the train (train-ride.js) and the ferry (ferry-ride.js) share: getting on
+// What riding the train (train-ride.js) or the ferry (ferry-ride.js) and
+// skiing (ski.js) share: getting on
 // and off behind a dark curtain, while your own vehicle waits out of sight
 // and the world loads round the camera, as in the debug free camera.
 // A ride is {kind, camera(delta) (moves the camera), stepOff()}.

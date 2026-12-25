@@ -38,6 +38,7 @@ export const SFX_EVENTS = [
   {key: 'chuff', label: 'Steam train chuff'},
   {key: 'railClack', label: 'Riding over rail joints'},
   {key: 'trainWhistle', label: 'Steam train whistle'},
+  {key: 'ski', label: 'Skis on snow and the wind'},
   {key: 'ferryHorn', label: 'Ferry horn'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
@@ -516,7 +517,30 @@ export function playRailClack(loud = 1, force = false) {
   }
 }
 
-// Its whistle: a chord of three pipes, a short note and a long one, with
+/** Landing on skis, or going over in the snow. */
+export function playSnowThump(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('ski')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1);
+  if (s < 0.05) return;
+  noiseBurst(ctx.currentTime, {
+    type: 'lowpass',
+    freq: 420,
+    freqEnd: 120,
+    gain: 0.4 * s,
+    attack: 0.008,
+    decay: 0.2,
+  });
+  noiseBurst(ctx.currentTime + 0.02, {
+    type: 'bandpass',
+    freq: 1900,
+    freqEnd: 900,
+    gain: 0.12 * s,
+    attack: 0.03,
+    decay: 0.35,
+  });
+}
+
+// The train's whistle: a chord of three pipes, a short note and a long one, with
 // breath in it
 export function playTrainWhistle(loud = 1, force = false) {
   if ((!force && !isSfxEventEnabled('trainWhistle')) || !ready(force)) return;
@@ -2235,6 +2259,7 @@ export const SFX_EVENT_PLAYERS = {
   railClack: () => playRailClack(0.9, true),
   trainWhistle: () => playTrainWhistle(0.9, true),
   ferryHorn: () => playFerryHorn(0.9, true),
+  ski: () => playSnowThump(0.9, true),
   siren: () => playPoliceYelp(true),
   combat: () => {
     playGunShot(false, true);
@@ -2525,9 +2550,17 @@ export function updateSfxEvents(delta, rain = 0) {
   setLoop(loops.taxi.filter.frequency, 120 + taxiRoll * 260);
 
   // Surface-aware tyre slide sound while the buggy drifts or brakes hard
-  const slide = buggy && onGround ? state.buggySlide || 0 : 0;
-  const crunch = isSfxEventEnabled('taxi') ? slide : 0;
-  const surf = state.buggyTelemetry?.surface || 'dirt';
+  // (or the edges of your skis, ski.js)
+  const skis = state.riding === 'ski' && !paused ? state.skiNoise : null;
+  const slide = buggy && onGround && !skis ? state.buggySlide || 0 : 0;
+  const crunch = skis
+    ? isSfxEventEnabled('ski')
+      ? skis.edge
+      : 0
+    : isSfxEventEnabled('taxi')
+      ? slide
+      : 0;
+  const surf = skis ? 'ice' : state.buggyTelemetry?.surface || 'dirt';
   const isSmoothSurf =
     surf === 'tarmac' || surf === 'wet_tarmac' || surf === 'ice';
   // Loose gravel/dirt has stone flutter; tarmac/ice sounds smoother & brighter
@@ -2566,9 +2599,11 @@ export function updateSfxEvents(delta, rain = 0) {
   const airborne = !onGround && !onWater && !state.isFreeCamera;
   const falling = preview.fall
     ? 0.8
-    : airborne && speed * 150 < planeHandling().stallKts
-      ? THREE.MathUtils.clamp(fallRate / 120, 0, 1)
-      : 0;
+    : skis
+      ? skis.wind * (isSfxEventEnabled('ski') ? 0.5 : 0)
+      : airborne && speed * 150 < planeHandling().stallKts
+        ? THREE.MathUtils.clamp(fallRate / 120, 0, 1)
+        : 0;
   setLoop(
     loops.fall.gain.gain,
     isSfxEventEnabled('fall') || preview.fall ? 0.45 * falling : 0,

@@ -1010,6 +1010,11 @@ export default {
   'Step off the train': 'Turun dari kereta',
   'Ride the ferry': 'Naik feri',
   'Leave the ferry': 'Turun dari feri',
+  Ski: 'Main ski',
+  'Drag left and right to steer, push up to go faster':
+    'Geser ke kiri dan kanan untuk berbelok, dorong ke atas agar lebih cepat',
+  'Ski again': 'Ski lagi',
+  'Back to flying': 'Kembali terbang',
   'Swap seats': 'Pindah tempat duduk',
   'Drag to look around': 'Geser untuk melihat sekeliling',
   'Leave photo mode': 'Keluar dari mode foto',

@@ -1005,6 +1005,11 @@ export default {
   'Step off the train': 'Trenden in',
   'Ride the ferry': 'Vapura bin',
   'Leave the ferry': 'Vapurdan in',
+  Ski: 'Kayak yap',
+  'Drag left and right to steer, push up to go faster':
+    'Dönmek için sağa sola sürükle, hızlanmak için yukarı it',
+  'Ski again': 'Tekrar kay',
+  'Back to flying': 'Uçuşa dön',
   'Swap seats': 'Yer değiştir',
   'Drag to look around': 'Etrafa bakmak için sürükle',
   'Leave photo mode': 'Fotoğraf modundan çık',

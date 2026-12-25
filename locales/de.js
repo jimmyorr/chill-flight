@@ -1009,6 +1009,11 @@ export default {
   'Step off the train': 'Aus dem Zug steigen',
   'Ride the ferry': 'Mit der Fähre fahren',
   'Leave the ferry': 'Fähre verlassen',
+  Ski: 'Skifahren',
+  'Drag left and right to steer, push up to go faster':
+    'Zieh nach links und rechts zum Lenken, nach oben für mehr Tempo',
+  'Ski again': 'Noch einmal',
+  'Back to flying': 'Zurück zum Fliegen',
   'Swap seats': 'Platz wechseln',
   'Drag to look around': 'Ziehen, um dich umzusehen',
   'Leave photo mode': 'Fotomodus verlassen',

@@ -969,6 +969,11 @@ export default {
   'Step off the train': '기차에서 내리기',
   'Ride the ferry': '페리 타기',
   'Leave the ferry': '페리에서 내리기',
+  Ski: '스키 타기',
+  'Drag left and right to steer, push up to go faster':
+    '좌우로 끌어 방향을 바꾸고, 위로 밀면 더 빨라져요',
+  'Ski again': '다시 타기',
+  'Back to flying': '비행으로 돌아가기',
   'Swap seats': '자리 바꾸기',
   'Drag to look around': '드래그해서 둘러보세요',
   'Leave photo mode': '사진 모드 나가기',

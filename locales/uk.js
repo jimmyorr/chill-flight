@@ -998,6 +998,11 @@ export default {
   'Step off the train': 'Зійти з потяга',
   'Ride the ferry': 'Покататися на поромі',
   'Leave the ferry': 'Зійти з порома',
+  Ski: 'Кататися на лижах',
+  'Drag left and right to steer, push up to go faster':
+    'Тягни ліворуч і праворуч, щоб повертати, вгору, щоб їхати швидше',
+  'Ski again': 'З’їхати ще раз',
+  'Back to flying': 'Повернутися до польоту',
   'Swap seats': 'Змінити місце',
   'Drag to look around': 'Потягни, щоб озирнутися',
   'Leave photo mode': 'Вийти з фоторежиму',

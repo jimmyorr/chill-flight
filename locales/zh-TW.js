@@ -945,6 +945,11 @@ export default {
   'Step off the train': '下火車',
   'Ride the ferry': '搭乘渡輪',
   'Leave the ferry': '離開渡輪',
+  Ski: '滑雪',
+  'Drag left and right to steer, push up to go faster':
+    '左右拖曳轉彎，向上推加速',
+  'Ski again': '再滑一次',
+  'Back to flying': '返回飛行',
   'Swap seats': '換座位',
   'Drag to look around': '拖曳以環顧四周',
   'Leave photo mode': '退出拍照模式',

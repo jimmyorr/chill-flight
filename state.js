@@ -342,8 +342,10 @@ export const state = {
   isFreeCamera: false,
   // Photo mode (photo-mode.js): the vehicle holds still, the camera's free
   photoMode: false,
-  // On a ride (ride.js), 'train' or 'ferry': so does it, and the camera goes along
+  // On a ride (ride.js), 'train', 'ferry' or 'ski': so does it, and the camera goes along
   riding: false,
+  // How loud your skis are (ski.js): {edge, wind}, 0 to 1
+  skiNoise: null,
   // Scripted post-warp chunk drain & instant sky/fog snap (dev-browser.js)
   fastChunkDrain: false,
   snapEnvironment: false,

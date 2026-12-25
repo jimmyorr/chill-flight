@@ -279,7 +279,7 @@ export function updateFlightCamera(delta, nowTime) {
     setChaseViewShift(0, 0);
   }
   if (hooks.rideCamera?.(delta)) {
-    // On a ride (ride.js), so does that
+    // Riding the train or skiing (ride.js), so does that
     state.peripheralBlur = 0;
   } else if (hooks.photoCamera?.(delta)) {
     // Photo mode (photo-mode.js) moves the camera itself

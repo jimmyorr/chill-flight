@@ -431,6 +431,100 @@ let lastPlaneType = null;
 let sinceTouchdown = Infinity;
 let settleTime = 0;
 
+/** A pair of skis' tracks (ski.js), a ribbon each. */
+export const skiRibbons = () => [newRibbon(), newRibbon()];
+const skiMark = {strength: 0, tint: SNOW_TINT, life: TRACK_LIFE};
+/**
+ * Draws a ski's track on to (x, z), `half` units to each side of there along
+ * the unit vector (rx, rz) to its right; strength 0 lifts it off the snow.
+ */
+export function laySkiTrack(r, x, z, rx, rz, half, strength) {
+  if (!ChillFlightLogic.TIRE_TRACKS) return;
+  _contact.set(x, 0, z);
+  const far = r.valid ? Math.hypot(x - r.point.x, z - r.point.z) : Infinity;
+  if (far < SPACING * 1.4) return;
+  _left.set(x - rx * half, 0, z - rz * half);
+  _right.set(x + rx * half, 0, z + rz * half);
+  onGround(_left);
+  onGround(_right);
+  skiMark.strength = strength;
+  if (far > BREAK_DISTANCE || (strength <= 0 && r.strength <= 0)) {
+    r.left.copy(_left);
+    r.right.copy(_right);
+    r.strength = strength;
+    r.tint.copy(SNOW_TINT);
+    r.life = TRACK_LIFE;
+    r.valid = true;
+  } else {
+    laySegment(r, _left, _right, skiMark);
+  }
+  r.point.copy(_contact);
+}
+
+// --- A SOFT SHADOW ---
+// Under something too small for the shadow map (the skier), in the tracks'
+// own shader: a disc lying on the ground, darkest in the middle.
+const DISC = {RINGS: [0.45, 0.75, 1], SIDES: 14, DARK: [1, 0.72, 0]};
+const SHADE = new THREE.Color(0.42, 0.47, 0.62);
+
+/** A disc's mesh, for laySoftShadow. */
+export function softShadow() {
+  const count = 1 + DISC.RINGS.length * DISC.SIDES;
+  const g = new THREE.BufferGeometry();
+  const attribute = (size) =>
+    new THREE.BufferAttribute(new Float32Array(count * size), size).setUsage(
+      THREE.DynamicDrawUsage
+    );
+  g.setAttribute('position', attribute(3));
+  g.setAttribute('aInfo', attribute(4));
+  const shades = attribute(3);
+  for (let i = 0; i < count; i++) SHADE.toArray(shades.array, i * 3);
+  g.setAttribute('aTint', shades);
+  const at = (ring, k) => 1 + ring * DISC.SIDES + (k % DISC.SIDES);
+  const faces = [];
+  for (let k = 0; k < DISC.SIDES; k++) {
+    faces.push(0, at(0, k), at(0, k + 1));
+    for (let r = 1; r < DISC.RINGS.length; r++) {
+      faces.push(at(r - 1, k), at(r, k), at(r, k + 1));
+      faces.push(at(r - 1, k), at(r, k + 1), at(r - 1, k + 1));
+    }
+  }
+  g.setIndex(faces);
+  const disc = new THREE.Mesh(g, material);
+  disc.frustumCulled = false;
+  disc.renderOrder = 1;
+  disc.visible = false;
+  disc.userData.skipWaterReflection = true;
+  scene.add(disc);
+  return disc;
+}
+
+/** Lays it round (x, z), `long` units each way along the unit vector
+ *  (dx, dz) and `wide` across it, `dark` 0 to 1. */
+export function laySoftShadow(disc, x, z, dx, dz, long, wide, dark) {
+  const {position, aInfo} = disc.geometry.attributes;
+  const now = uniforms.uTime.value;
+  const put = (i, u, v, shade) => {
+    _contact.set(x + dx * u - dz * v, 0, z + dz * u + dx * v);
+    onGround(_contact);
+    position.setXYZ(i, _contact.x, _contact.y, _contact.z);
+    aInfo.setXYZW(i, now, 10, dark * shade, 0);
+  };
+  put(0, 0, 0, 1);
+  DISC.RINGS.forEach((r, ring) => {
+    for (let k = 0; k < DISC.SIDES; k++) {
+      const a = (k / DISC.SIDES) * Math.PI * 2;
+      put(
+        1 + ring * DISC.SIDES + k,
+        Math.cos(a) * r * long,
+        Math.sin(a) * r * wide,
+        DISC.DARK[ring]
+      );
+    }
+  });
+  position.needsUpdate = aInfo.needsUpdate = true;
+}
+
 /** Per frame: lays the wheels' marks and moves the marks' clock. */
 export function updateTireTracks(delta) {
   if (!ChillFlightLogic.TIRE_TRACKS || state.isPaused || delta <= 0) return;

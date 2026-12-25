@@ -1316,6 +1316,22 @@ export function propPuffs(
   }
 }
 
+// Snow thrown up by skis (ski.js): one soft puff leaving (x, y, z) at v,
+// `size` units across as it settles
+const SNOW = new THREE.Color(0.97, 0.985, 1);
+export function snowPuff(x, y, z, v, size, life) {
+  spawn(
+    _p.set(x, y, z),
+    v,
+    -20,
+    life,
+    size * 0.35,
+    size,
+    SNOW,
+    rand(0.55, 0.85)
+  );
+}
+
 // Leaves, petals or needles shaken off a tree (breakables.js): `count` of
 // them in `color` (give or take a shade), from within `spread` of (x, z) and
 // y up to y + height, popped out from the trunk at up to `pop` units/s and

@@ -63,6 +63,15 @@ import {
   landingModel,
 } from '../ferry-models.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
+import {
+  LIMB_COUNT,
+  limbColor,
+  limbModel,
+  poseSkier,
+  skiModel,
+  skierBody,
+  skierHead,
+} from '../ski-models.js';
 import {airshipModel} from '../airship-models.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
 import {buildXmasGeos, xmasGlowMat} from '../xmas-models.js';
@@ -368,6 +377,27 @@ function lodModesFor(type) {
 }
 
 window.currentLod = 'near';
+// You on skis (ski.js), mid turn
+function posedSkier(x, y, z) {
+  const mesh = (geo, count) => new THREE.InstancedMesh(geo, boatMat, count);
+  const parts = {
+    body: mesh(skierBody(), 1),
+    head: mesh(skierHead(), 1),
+    skis: mesh(skiModel(), 2),
+    limbs: mesh(limbModel(), LIMB_COUNT),
+  };
+  const color = new THREE.Color();
+  for (let i = 0; i < LIMB_COUNT; i++) {
+    parts.limbs.setColorAt(i, color.set(limbColor(i)));
+  }
+  const pose = {lean: 0.4, crouch: 0.3, tuck: 0, spread: 0, steer: 0.5};
+  poseSkier(parts, new THREE.Matrix4(), {...pose, sway: 0});
+  const group = new THREE.Group();
+  group.add(...Object.values(parts));
+  group.position.set(x, y, z);
+  return group;
+}
+
 function cycleLod() {
   const modes = lodModesFor(window.currentModelType);
   if (!modes) return;
@@ -1463,7 +1493,7 @@ function viewModel(type, e, colorSeed = 0) {
         body.position.set(0, 24, 60);
         const skier = new THREE.Mesh(skierModel(), boatMat);
         skier.position.set(20, 4, 60);
-        previewGroup.add(body, skier);
+        previewGroup.add(body, skier, posedSkier(-20, 4, 60));
         break;
       }
       case 'airship': {

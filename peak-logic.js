@@ -131,10 +131,20 @@ export function peakBare(x, y, z, steep, simplex) {
   if (steep < 0.4) return 0;
   const r = Math.hypot(x - PEAK.X, z - PEAK.Z);
   if (r > PEAK.RADIUS) return 0;
+  // (never on the ridge you ski down)
+  const dx = x - PEAK.X;
+  const dz = z - PEAK.Z;
+  const cos = Math.cos(PEAK.FACING);
+  const sin = Math.sin(PEAK.FACING);
+  const ridge =
+    smooth((dx * cos + dz * sin - 700) / 300) *
+    (1 - smooth((Math.abs(dz * cos - dx * sin) - 260) / 160));
   const bands =
     simplex.noise2D((x + z) * 0.0016, y * 0.0065) * 0.11 +
     simplex.noise2D(x * 0.004 + 13, z * 0.004) * 0.06;
   return (
-    smooth((steep + bands - 0.595) / 0.09) * smooth((PEAK.RADIUS - r) / 700)
+    smooth((steep + bands - 0.595) / 0.09) *
+    smooth((PEAK.RADIUS - r) / 700) *
+    (1 - ridge)
   );
 }

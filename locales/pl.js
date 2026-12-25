@@ -999,6 +999,11 @@ export default {
   'Step off the train': 'Wysiądź z pociągu',
   'Ride the ferry': 'Popłyń promem',
   'Leave the ferry': 'Zejdź z promu',
+  Ski: 'Jedź na nartach',
+  'Drag left and right to steer, push up to go faster':
+    'Przeciągaj w lewo i prawo, aby skręcać, w górę, aby przyspieszyć',
+  'Ski again': 'Zjedź jeszcze raz',
+  'Back to flying': 'Wróć do latania',
   'Swap seats': 'Zmień miejsce',
   'Drag to look around': 'Przeciągnij, aby się rozejrzeć',
   'Leave photo mode': 'Wyjdź z trybu zdjęć',

@@ -982,6 +982,11 @@ export default {
   'Step off the train': '汽車を降りる',
   'Ride the ferry': 'フェリーに乗る',
   'Leave the ferry': 'フェリーを降りる',
+  Ski: 'スキーをする',
+  'Drag left and right to steer, push up to go faster':
+    '左右にドラッグで曲がり、上に押すと速くなります',
+  'Ski again': 'もう一度滑る',
+  'Back to flying': '飛行に戻る',
   'Swap seats': '席を替わる',
   'Drag to look around': 'ドラッグで見回す',
   'Leave photo mode': 'フォトモードを終了',
