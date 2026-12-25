@@ -59,6 +59,7 @@ for (const seed of SEEDS) {
   let bend = 0;
   let road = Infinity;
   let airfield = false;
+  let volcano = Infinity;
   let north = true;
   const a = {};
   const b = {};
@@ -70,6 +71,7 @@ for (const seed of SEEDS) {
     road = Math.min(road, ChillFlightLogic.roadDistance(line.x[i], line.z[i]));
     if (ChillFlightLogic.isOnAirport(line.x[i], line.z[i], 40)) airfield = true;
     if (line.z[i] >= line.z[i - 1]) north = false;
+    volcano = Math.min(volcano, Math.hypot(line.x[i] + 5000, line.z[i] - 5000));
   }
   check(
     line.length > 15000 && north,
@@ -81,6 +83,11 @@ for (const seed of SEEDS) {
     `no sharp bends (${Math.round(RAIL.STEP / bend)} units at the tightest)`
   );
   check(road > 60 && !airfield, 'clear of the highways and airfields');
+  // (the train's headlight is the volcano's light, borrowed: train.js)
+  check(
+    volcano > 5200,
+    `far from the volcano (${(volcano / 1000).toFixed(1)} km)`
+  );
   const ends = [
     ...line.kinds.slice(0, RAIL.STATION_ROOM),
     ...line.kinds.slice(-RAIL.STATION_ROOM),

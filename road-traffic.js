@@ -93,7 +93,7 @@ let hasLastCenter = false;
 // and its premultiplied canvas turns the faint dithered edge of a glow into
 // texels of strong, random colour once un-premultiplied for WebGL. Stretched
 // over a headlight pool on the road they showed as coloured polka dots.
-function alphaTexture(w, h, alphaAt) {
+export function alphaTexture(w, h, alphaAt) {
   const data = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {

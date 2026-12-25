@@ -1859,6 +1859,34 @@ const volcanoGlow = new THREE.SpotLight(0xff4500, 0, 3000, Math.PI / 6, 0.5, 1);
 scene.add(volcanoGlow);
 scene.add(volcanoGlow.target);
 
+// The steam train's headlight is this same light: the railway keeps over
+// 5 km from the volcano, so nobody is ever near both, and a light of its own
+// would make every lit shader longer. While it's lent, the volcano's place waits here
+let volcanoAt = null; // {x, y, z} while the volcano's chunk is loaded
+let volcanoGlowLent = false;
+function placeVolcanoGlow() {
+  if (volcanoGlowLent) return;
+  volcanoGlow.color.set(0xff4500);
+  volcanoGlow.distance = 3000;
+  volcanoGlow.angle = Math.PI / 6;
+  volcanoGlow.penumbra = 0.5;
+  volcanoGlow.decay = 1;
+  volcanoGlow.intensity = volcanoAt ? VOLCANO_GLOW : 0;
+  if (!volcanoAt) return;
+  volcanoGlow.position.copy(volcanoAt);
+  volcanoGlow.target.position.set(volcanoAt.x, 2000, volcanoAt.z);
+}
+/** The volcano's light, to be set up and moved as the borrower likes. */
+export function borrowVolcanoGlow() {
+  volcanoGlowLent = true;
+  return volcanoGlow;
+}
+/** Gives it back to the volcano. */
+export function returnVolcanoGlow() {
+  volcanoGlowLent = false;
+  placeVolcanoGlow();
+}
+
 // Register Tree types
 globalInstancer.registerType('pineTrunk', treeTrunkGeo, treeTrunkMat);
 globalInstancer.registerType(
@@ -3899,10 +3927,8 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
 
         // Spot light pointing up to cast a glow on the crater walls, placed
         // slightly above the lava surface to avoid being buried
-        volcanoGlow.position.set(vX, lavaY + 10, vZ);
-        volcanoGlow.target.position.set(vX, 2000, vZ);
-        volcanoGlow.target.updateMatrixWorld();
-        volcanoGlow.intensity = VOLCANO_GLOW;
+        volcanoAt = {x: vX, y: lavaY + 10, z: vZ};
+        placeVolcanoGlow();
         group.userData.volcanoGlow = true;
       }
     }
@@ -5581,7 +5607,7 @@ function enableChunkInstanceCulling(group) {
 }
 
 // Whether all land needs the full code (for the mushroom trip), and whether the
-// plane's and the lighthouse's lamps are lit
+// plane's and the lighthouse's lamps are lit (volcanoGlowLent: the train's)
 let specialLight = false;
 let planeLamp = false;
 let lighthouseLamp = false;
@@ -5592,6 +5618,10 @@ const reaches = (lamp, lampX, lampZ, x, z) =>
 function isNearLamp(x, z) {
   const {x: planeX, z: planeZ} = planeGroup.position;
   if (planeLamp && reaches(headlight, planeX, planeZ, x, z)) return true;
+  if (volcanoGlowLent) {
+    const {position} = volcanoGlow;
+    if (reaches(volcanoGlow, position.x, position.z, x, z)) return true;
+  }
   if (!lighthouseLamp) return false;
   const lamp = persistentLighthouseLight;
   return reaches(lamp, lamp.position.x, lamp.position.z, x, z);
@@ -5646,7 +5676,8 @@ export function updateLandMaterials(lampsLit) {
   planeLamp = lampsLit;
   lighthouseLamp = persistentLighthouseLight?.intensity > 0;
   specialLight = breathe > 0 || sheen > 0 || hooks.perfTest?.oldWay === 'land';
-  // (The volcano's glow points straight up, past any props)
+  // (The volcano's glow points straight up, past any props, and the train's
+  // headlight lies along its track, so the water does without them)
   updateWaterMaterials(planeLamp || lighthouseLamp);
   for (const chunk of chunks.values()) {
     if (chunk.userData.land) updateLandMaterial(chunk.userData.land);
@@ -5797,7 +5828,8 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
   group.userData.roadSegments = null;
   group.userData.waterfallStreamSegments = null;
   if (group.userData.volcanoGlow) {
-    volcanoGlow.intensity = 0;
+    volcanoAt = null;
+    placeVolcanoGlow();
     group.userData.volcanoGlow = false;
   }
 

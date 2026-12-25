@@ -17,11 +17,19 @@ import {hooks} from './hooks.js';
 import {createMaterial, terrainUniforms} from './constants.js';
 import {camera} from './sky.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
-import {houseWindowGlow, houseWindowMat} from './terrain-geometry.js';
-import {globalInstancer} from './terrain-chunks.js';
+import {
+  houseWindowGlow,
+  houseWindowMat,
+  lighthouseBeamMat,
+} from './terrain-geometry.js';
+import {
+  borrowVolcanoGlow,
+  globalInstancer,
+  returnVolcanoGlow,
+} from './terrain-chunks.js';
 import {planeGroup} from './airplane.js';
 import {boatMat} from './boat-models.js';
-import {headMat} from './road-traffic.js';
+import {alphaTexture, headMat} from './road-traffic.js';
 import {playChuff, playTrainWhistle} from './sfx-events.js';
 import {RAIL, TRAIN, makeTrain, railAt, stepTrain} from './rail-logic.js';
 import {
@@ -55,6 +63,32 @@ const CHUFF = 17;
 const PUFF = 11;
 const PUFFS = 48;
 const PUFF_LIFE = 8.2;
+
+// Its headlight's beam: as bright as this, this far, this wide (radians from
+// its middle), aimed at the track this far ahead. It fades out with the
+// train between these distances from the camera
+const BEAM = {
+  BRIGHT: 3.8,
+  REACH: 700,
+  WIDTH: 0.3,
+  AIM: 170,
+  SEEN: [2000, 2600],
+  // How strongly it shows in the air, and that shaft's size
+  HAZE: 0.42,
+  HAZE_WIDTH: 60,
+  HAZE_LENGTH: 300,
+};
+
+// The shaft of light in the air, widening and fading from the lamp (at the
+// bottom row), soft at its sides
+const beamTexture = () =>
+  alphaTexture(64, 128, (x, y) => {
+    const t = 1 - y / 128;
+    const side = Math.abs(x - 32) / 32 / (0.06 + 0.9 * t);
+    if (side >= 1) return 0;
+    const soft = 1 - side * side;
+    return soft * soft * Math.pow(1 - t, 1.6);
+  });
 
 const line =
   ChillFlightLogic.SHOW_OBJECTS !== false ? ChillFlightLogic.railLine() : null;
@@ -163,6 +197,8 @@ let engine;
 let coaches;
 let windows;
 let lamp;
+let beamHaze;
+let lampMat; // The cars' headlights', but lit with or without cars about
 let shadows;
 let steam;
 const chimney = new THREE.Vector3();
@@ -216,10 +252,29 @@ if (running) {
   );
   steam.name = 'train-steam';
   steam.receiveShadow = false;
-  lamp = new THREE.Sprite(headMat);
+  lamp = new THREE.Sprite((lampMat = headMat.clone()));
   lamp.scale.set(0.022, 0.022, 1);
   lamp.visible = false;
   scene.add(lamp);
+  // (blended as the lighthouses' beams, to go over the sea)
+  const hazeMat = lighthouseBeamMat.clone();
+  hazeMat.vertexColors = false;
+  hazeMat.side = THREE.FrontSide;
+  hazeMat.map = beamTexture();
+  hazeMat.color.set(0xffdca8);
+  beamHaze = new THREE.Mesh(
+    new THREE.PlaneGeometry(BEAM.HAZE_WIDTH, BEAM.HAZE_LENGTH)
+      .rotateX(Math.PI / 2)
+      .translate(0, 0, BEAM.HAZE_LENGTH / 2),
+    hazeMat
+  );
+  beamHaze.name = 'train-beam';
+  beamHaze.renderOrder = 2;
+  beamHaze.matrixAutoUpdate = false;
+  beamHaze.userData.rail = true;
+  beamHaze.userData.skipWaterReflection = true;
+  beamHaze.visible = false;
+  scene.add(beamHaze);
   for (const c of models.cars) {
     cars.push({...c, x: 0, y: 0, z: 0, matrix: new THREE.Matrix4()});
   }
@@ -250,6 +305,48 @@ if (line) {
       inView = false;
     };
   });
+}
+
+// Its headlight lights up the land, trees and track ahead: a real light, the
+// volcano's (terrain-chunks.js says why), borrowed while you're near by night
+let beam = null;
+const _along = new THREE.Vector3();
+const _across = new THREE.Vector3();
+function updateBeam(far) {
+  const bright =
+    BEAM.BRIGHT *
+    lampMat.opacity *
+    (1 - THREE.MathUtils.smoothstep(far, ...BEAM.SEEN));
+  if (bright < 0.01) {
+    if (beam) returnVolcanoGlow();
+    beam = null;
+    beamHaze.visible = false;
+    return;
+  }
+  if (!beam) {
+    beam = borrowVolcanoGlow();
+    beam.color.set(0xffe9c4);
+    beam.distance = BEAM.REACH;
+    beam.angle = BEAM.WIDTH;
+    beam.penumbra = 0.9;
+    beam.decay = 0;
+  }
+  beam.intensity = bright;
+  beam.position.copy(lamp.position);
+  const e = cars[0].matrix.elements;
+  beam.target.position
+    .set(cars[0].x, cars[0].y, cars[0].z)
+    .addScaledVector(_p.set(e[8], e[9], e[10]), BEAM.AIM);
+  // The shaft of light in the air: flat, turned about its length to face you
+  _along.subVectors(beam.target.position, lamp.position).normalize();
+  _across
+    .crossVectors(_along, _p.subVectors(camera.position, lamp.position))
+    .normalize();
+  beamHaze.visible = true;
+  beamHaze.matrix
+    .makeBasis(_across, _p.crossVectors(_along, _across), _along)
+    .setPosition(lamp.position);
+  beamHaze.material.opacity = (BEAM.HAZE * bright) / BEAM.BRIGHT;
 }
 
 // Puts each car on the line, its two bogies on the track
@@ -444,6 +541,7 @@ export function updateTrain(delta) {
     lamp.visible = false;
     steam.visible = false;
     if (see) trailBehind();
+    else updateBeam(Infinity);
   }
   if (!see) return;
   shadows.visible = far < SHADOWS_NEAR + train.length;
@@ -455,9 +553,11 @@ export function updateTrain(delta) {
     trailBehind();
     updateSteam(0);
   }
-  // Its lamp, on with the cars' headlights, and its windows with whichever
-  // of the houses' are lit the brightest
-  lamp.visible = headMat.opacity > 0;
+  // Its lamp, on at night as the cars' headlights are, and its windows with
+  // whichever of the houses' are lit the brightest
+  lampMat.opacity = 1 - THREE.MathUtils.smoothstep(state.dayFactor, 0.3, 0.8);
+  lamp.visible = lampMat.opacity > 0.001;
+  updateBeam(far);
   const glow = houseWindowGlow.value;
   const pool = glow.indexOf(Math.max(...glow)) / (glow.length - 1);
   if (windows.instanceColor.getX(0) !== pool) {
