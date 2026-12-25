@@ -168,8 +168,10 @@ function disposePlane(group) {
 // by the player's plane, nav lights showing, so their shaders (and shadows')
 // compile then rather than when the first plane flies into view. They're kept
 // as the first spares
+let setOut = false;
 hooks.warmUps.push(async () => {
-  if (!enabled) return null;
+  if (!enabled || setOut) return null;
+  setOut = true;
   const ready = TRAFFIC_TYPES.map((type) => {
     const livery = Math.floor(
       Math.random() * ChillFlightLogic.PLANE_COLORS.length

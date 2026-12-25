@@ -512,8 +512,8 @@ function drawSilhouette() {
 
 // For the loading screen's warm-up (hooks.warmUps): one silhouette and the
 // surface decal on every preset, so their shaders compile during load
-hooks.warmUps.push(async () => {
-  if (!renderer) return null;
+hooks.warmUps.push(async (at, early) => {
+  if (!renderer || early) return null; // It draws
   prepareModel();
   shadowCam.position.copy(planeGroup.position).add(_yAxis);
   shadowCam.lookAt(planeGroup.position);

@@ -844,6 +844,9 @@ if (overlay && renderer) {
   const loadedShare = () => getChunkLoadingProgress?.() ?? 1;
   const compileWhileLoading = async () => {
     while (loadedShare() < 1) {
+      if (!setOutEarly && loadedShare() >= 0.25) {
+        setOutEarly = await setUpWarmUps(true);
+      }
       await compileAll();
       await new Promise((r) => setTimeout(r, 200));
     }
@@ -851,15 +854,16 @@ if (overlay && renderer) {
   let compiling = null;
   let compileFrom = 0;
   let earlyWarmUps = null;
+  let setOutEarly = null; // How to put away what was set out early
   // Things that only appear later in flight (road cars, other planes, the
-  // lens flare) set out by the plane strictly for the final warm-up pass
-  // (hooks.warmUps), while CPU-only prep (hooks.earlyWarmUps) runs alongside
-  // the early terrain compile so temporary props never appear mid-load
-  const setUpWarmUps = async () => {
+  // lens flare) set out by the plane (hooks.warmUps): once while the terrain
+  // loads, so their shaders are prepared meanwhile, and again for the final
+  // warm-up pass, as the game may have hidden some of them since
+  const setUpWarmUps = async (early = false) => {
     const undos = [];
     for (const warm of hooks.warmUps) {
       try {
-        const undo = await warm(planeGroup.position);
+        const undo = await warm(planeGroup.position, early);
         if (undo) undos.push(undo);
       } catch (e) {
         log.warn('Warm-up step failed', e);
@@ -898,7 +902,8 @@ if (overlay && renderer) {
     let undos = [];
     let tCompiled;
     try {
-      undos = await setUpWarmUps();
+      // (put away in the opposite order)
+      undos = [...(await setUpWarmUps()), ...(setOutEarly ?? [])];
       // Anything the later chunks added, and those
       await compileAll();
       tCompiled = performance.now();

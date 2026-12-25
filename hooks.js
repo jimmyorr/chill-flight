@@ -40,8 +40,10 @@ export const hooks = {
   onSheetSnap: null, // haptics.js: called when a dragged bottom sheet snaps back open
   // Background CPU prep steps started at 25% terrain load without touching scene
   earlyWarmUps: [],
-  // Loading screen warm-up steps (game-ui.js): each async (at) => undo or
-  // null. Each sets out something that only appears later in flight (road
+  // Loading screen warm-up steps (game-ui.js): each async (at, early) => undo
+  // or null. They run twice, `early` while the terrain still loads (nothing may
+  // be drawn then) and then for good; what an early one set out stays out until
+  // the end. Each sets out something that only appears later in flight (road
   // cars, other planes, the lens flare) by the plane (at, a Vector3) for one
   // drawn frame, so its shaders compile on the loading screen, not mid-flight
   warmUps: [],

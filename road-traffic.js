@@ -321,8 +321,10 @@ const buildAllVehiclesAsync = async () => {
   }
 };
 hooks.earlyWarmUps.push(buildAllVehiclesAsync);
+let setOut = false;
 hooks.warmUps.push(async () => {
-  if (!trafficEnabled() || !state._enableObjects) return null;
+  if (setOut || !trafficEnabled() || !state._enableObjects) return null;
+  setOut = true;
   await buildAllVehiclesAsync();
   const group = buildCar({livery: 0});
   group.position.copy(planeGroup.position);

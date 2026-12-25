@@ -552,8 +552,8 @@ export function updateTireTracks(delta) {
 }
 
 if (ChillFlightLogic.TIRE_TRACKS) {
-  hooks.warmUps.push(async () => {
-    if (renderer) {
+  hooks.warmUps.push(async (at, early) => {
+    if (renderer && !early) {
       const target = renderer.getRenderTarget();
       const clearAlpha = renderer.getClearAlpha();
       renderer.getClearColor(_clear);
