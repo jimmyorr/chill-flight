@@ -425,8 +425,23 @@ export function awningLining() {
   return b.geometry(false);
 }
 
-/** What's on the open deck, for when you're sitting there. */
-export function ferryDeck() {
+// The benches: [x, z, which way they face along z], and the awning's shade
+const BENCHES = [
+  [-3.4, 38.2, 1],
+  [5.2, 38.2, 1],
+  [3.2, -42.2, -1],
+  [-4.6, -42.2, -1],
+];
+const BENCH_HALF = 3.1;
+const AWNING = {X: 9, Z: [-57, -33], SHADE: 0.85};
+const underAwning = (x, z) =>
+  Math.abs(x) < AWNING.X && z > AWNING.Z[0] && z < AWNING.Z[1];
+
+/** What's on the open deck, for when you're sitting there. Its shade is
+ *  painted on: the sun's shadows are far too coarse for anything this small
+ *  (2 units a dot, and 5 off), and flickered on it. `light` brightens it, for
+ *  the dimmer light of low poly. */
+export function ferryDeck(light = 1) {
   const b = new Builder();
   const Y = 16;
   // Planks, over the plain deck
@@ -435,15 +450,32 @@ export function ferryDeck() {
     for (let i = 0; i < 28; i++) {
       const x = -11.2 + i * each;
       const hex = [0x9c8f70, 0x948768, 0xa39677][(i * 7) % 3];
-      box(b, x + 0.05, x + each - 0.05, Y, Y + 0.12, z0, z1, hex);
+      const mid = x + each / 2;
+      const under = BENCHES.filter(([at]) => Math.abs(mid - at) < BENCH_HALF)
+        .map(([, z, way]) => [z - way * 1.3, z + way * 0.9])
+        .map(([p, q]) => [Math.min(p, q), Math.max(p, q)]);
+      const cuts = [z0, z1, ...AWNING.Z, ...under.flat()]
+        .filter((z) => z >= z0 && z <= z1)
+        .sort((p, q) => p - q);
+      for (let k = 1; k < cuts.length; k++) {
+        const [from, to] = [cuts[k - 1], cuts[k]];
+        const start = b.col.length;
+        box(b, x + 0.05, x + each - 0.05, Y, Y + 0.12, from, to, hex);
+        const z = (from + to) / 2;
+        const shade =
+          (under.some(([p, q]) => z > p && z < q) ? 0.62 : 1) *
+          (underAwning(mid, z) ? AWNING.SHADE : 1);
+        for (let c = start; c < b.col.length; c++) b.col[c] *= shade;
+      }
     }
     box(b, -11.2, 11.2, Y, Y + 0.05, z0, z1, 0x4d4335);
   };
   planks(33, 46);
   planks(-58, -30);
+  const planked = b.pos.length;
   // A slatted bench on iron legs, facing +z or -z, its middle at (x, z)
   const bench = (x, z, way) => {
-    const w = 3.1;
+    const w = BENCH_HALF;
     for (const d of [-0.75, -0.1, 0.55]) {
       const at = z + d * way;
       box(b, x - w, x + w, Y + 1.75, Y + 1.95, at - 0.28, at + 0.28, WOOD);
@@ -475,11 +507,8 @@ export function ferryDeck() {
     post(b, x + 0.35, z - 0.2, Y + 2.45, Y + 3.15, 0.24, 0.24, 0xffd98a, 6);
     post(b, x + 0.35, z - 0.2, Y + 3.15, Y + 3.45, 0.3, 0.1, DARK, 6);
   };
-  bench(-3.4, 38.2, 1);
-  bench(5.2, 38.2, 1);
+  for (const at of BENCHES) bench(...at);
   table(...TABLES[0]);
-  bench(3.2, -42.2, -1);
-  bench(-4.6, -42.2, -1);
   table(...TABLES[1]);
   // Lifebuoys on the rail, white with red bands
   const ring = (x, y, z) => {
@@ -548,6 +577,11 @@ export function ferryDeck() {
       }
     }
   }
+  for (let i = planked; i < b.pos.length; i += 3) {
+    if (!underAwning(b.pos[i], b.pos[i + 2])) continue;
+    for (let k = 0; k < 3; k++) b.col[i + k] *= AWNING.SHADE;
+  }
+  b.col = b.col.map((c) => Math.min(1, c * light));
   return b.geometry();
 }
 

@@ -83,6 +83,12 @@ const glassMesh = (geo) => {
   return mesh;
 };
 
+/** The sun's shadows on the ship: off while you're aboard, where they're too
+ *  coarse to look at (ferryDeck). */
+export function shadeFerry(on) {
+  for (const mesh of [body, glass, wheels]) mesh.receiveShadow = on;
+}
+
 // --- THE LANDINGS ---
 const landings = (course?.landings ?? []).map((l) => {
   const {body, glass} = landingModel(l.length);

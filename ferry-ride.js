@@ -13,8 +13,9 @@ import {getElevation} from './terrain-geometry.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
+import {ART_POST} from './art-style.js';
 import {boatMat} from './boat-models.js';
-import {ferry, updateFerry} from './ferry.js';
+import {ferry, shadeFerry, updateFerry} from './ferry.js';
 import {FERRY_SEATS, awningLining, ferryDeck} from './ferry-models.js';
 import {seatView, tall} from './seat-view.js';
 import {
@@ -47,10 +48,9 @@ const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (ferry) {
   // The deck's planks, benches and so on, too fine to be seen from outside
-  deck = new THREE.InstancedMesh(ferryDeck(), boatMat, 1);
+  deck = new THREE.InstancedMesh(ferryDeck(ART_POST ? 1 : 1.4), boatMat, 1);
   deck.name = 'ferry-deck';
   deck.matrixAutoUpdate = false;
-  deck.receiveShadow = true;
   deck.visible = false;
   deck.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 92);
   deck.userData.rail = true; // (drawn once while loading: train.js)
@@ -93,6 +93,7 @@ function board() {
     getOn({kind: 'ferry', camera: rideAlong, stepOff}, leftIt);
     sit(0);
     deck.visible = lining.visible = true;
+    shadeFerry(false);
     view.open(t('Leave the ferry'));
     log.info('[Ferry] Aboard');
   });
@@ -101,6 +102,7 @@ function board() {
 function leftIt() {
   aboard = false;
   deck.visible = lining.visible = false;
+  shadeFerry(true);
   view.close();
   log.info('[Ferry] Off');
 }
