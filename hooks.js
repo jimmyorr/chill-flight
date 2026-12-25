@@ -23,8 +23,8 @@ export const hooks = {
   onResume: null, // zen.js: called when flight starts or the game unpauses
   onJobProgress: null, // journal-screen.js: called by jobs.js when progress changes
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there
-  leaveTrain: null, // train-ride.js: steps off the train, if you're riding it
-  rideCamera: null, // train-ride.js: (delta) => whether you're riding the train
+  leaveRide: null, // ride.js: off the train or ferry, if you're on one
+  rideCamera: null, // ride.js: (delta) => whether you're on a ride
   parkBuggy: null, // buggy.js: sets the buggy down where it is, stopped
   syncSmokeUI: null, // game-ui.js: updates the smoke button when forced on/off
   inGameMode: null, // multiplayer.js: () => whether tag, race or fight is on

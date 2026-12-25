@@ -56,7 +56,12 @@ import {buildBalloonPreview} from '../balloons.js';
 import {buildHotAirPreview} from '../hot-air-model.js';
 import {stationGeometry, trainModels} from '../rail-models.js';
 import {carriageRoom} from '../ride-models.js';
-import {ferryModel, glassGeometry, landingModel} from '../ferry-models.js';
+import {
+  ferryDeck,
+  ferryModel,
+  glassGeometry,
+  landingModel,
+} from '../ferry-models.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
 import {airshipModel} from '../airship-models.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
@@ -1434,6 +1439,7 @@ function viewModel(type, e, colorSeed = 0) {
         pier.position.x = 70;
         previewGroup.add(
           new THREE.Mesh(ferry.body, boatMat),
+          new THREE.Mesh(ferryDeck(), boatMat),
           new THREE.Mesh(ferry.glass, houseWindowMat),
           pier
         );

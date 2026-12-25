@@ -1000,6 +1000,8 @@ export default {
   'Take its photo': 'Scattagli una foto',
   'Ride the train': 'Sali sul treno',
   'Step off the train': 'Scendi dal treno',
+  'Ride the ferry': 'Sali sul traghetto',
+  'Leave the ferry': 'Lascia il traghetto',
   'Swap seats': 'Cambia posto',
   'Drag to look around': 'Trascina per guardarti intorno',
   'Leave photo mode': 'Esci dalla modalità foto',

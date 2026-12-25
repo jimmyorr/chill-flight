@@ -980,6 +980,8 @@ export default {
   'Take its photo': '写真を撮ろう',
   'Ride the train': '汽車に乗る',
   'Step off the train': '汽車を降りる',
+  'Ride the ferry': 'フェリーに乗る',
+  'Leave the ferry': 'フェリーを降りる',
   'Swap seats': '席を替わる',
   'Drag to look around': 'ドラッグで見回す',
   'Leave photo mode': 'フォトモードを終了',

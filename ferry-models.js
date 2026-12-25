@@ -218,18 +218,28 @@ export function bulbs(b, g, from, to, sag) {
     bulb(g, p[0], p[1] - 0.5, p[2]);
   }
 }
-export function bulb(g, x, y, z, r = 0.85) {
+export function bulb(g, x, y, z, r = 0.7) {
   const c = [x, y, z];
-  const ring = [
-    [x + r, y, z],
-    [x, y, z + r],
-    [x - r, y, z],
-    [x, y, z - r],
-  ];
-  for (let k = 0; k < 4; k++) {
-    for (const s of [-1, 1]) {
-      const tip = [x, y + s * r * 1.2, z];
-      g.quad(ring[k], ring[(k + 1) % 4], tip, tip, 0xffffff, c);
+  const at = (row, k) => {
+    const up = ((row - 1.5) * Math.PI) / 3;
+    const a = (k / 6) * Math.PI * 2;
+    const out = Math.cos(up) * r;
+    return [
+      x + Math.cos(a) * out,
+      y + Math.sin(up) * r * 1.15,
+      z + Math.sin(a) * out,
+    ];
+  };
+  for (let row = 0; row < 3; row++) {
+    for (let k = 0; k < 6; k++) {
+      g.quad(
+        at(row, k),
+        at(row, k + 1),
+        at(row + 1, k + 1),
+        at(row + 1, k),
+        0xffffff,
+        c
+      );
     }
   }
 }
@@ -357,6 +367,188 @@ export function ferryModel() {
     w.model(blade.geometry(false), m);
   }
   return {body: b.geometry(), glass: glassGeometry(g), wheel: w.geometry()};
+}
+
+/** Where you can sit on deck (ferry-ride.js), each {x, y, z, yaw (0 to the
+ *  bow), pitch}: at the bow, and under the awning at the stern. */
+export const FERRY_SEATS = [
+  {x: -3.4, y: 20.4, z: 38.6, yaw: -0.16, pitch: 0.02},
+  {x: 3.2, y: 20.4, z: -42.6, yaw: Math.PI - 0.16, pitch: -0.02},
+];
+
+// The tables by the seats: [x, z], a lantern on each
+const TABLES = [
+  [-5.3, 42.9],
+  [5.2, -46.9],
+];
+
+/** The awning from beneath, with the sun coming through it, and the lanterns'
+ *  glass (their light is painted on: ferry-ride.js). */
+export function awningLining() {
+  const b = new Builder();
+  const at = (x, z) => [x, 21.95, z];
+  for (let i = 0; i < 6; i++) {
+    const z = -57 + i * 4;
+    const hex = i % 2 ? 0xf0e4c8 : 0xc4665a;
+    for (const [x0, x1] of [
+      [-9, 0],
+      [0, 9],
+    ]) {
+      const from = [0, 30, z];
+      b.quad(at(x0, z), at(x1, z), at(x1, z + 4), at(x0, z + 4), hex, from);
+    }
+  }
+  // A scalloped edge, hanging
+  for (let k = 0; k < 12; k++) {
+    const x = -9 + k * 1.5;
+    const hex = k % 2 ? 0xf0e4c8 : 0xc4665a;
+    for (const toward of [false, true]) {
+      b.quad(
+        [x, 22.3, -57.05],
+        [x + 1.5, 22.3, -57.05],
+        [x + 1.1, 21.1, -57.05],
+        [x + 0.4, 21.1, -57.05],
+        hex,
+        [x, 21, 0],
+        toward
+      );
+    }
+  }
+  // (brighter than white, so they glow in the dimmer light after dark)
+  const from = b.col.length;
+  for (const [x, z] of TABLES) {
+    post(b, x + 0.35, z - 0.2, 18.45, 19.15, 0.26, 0.26, 0xffffff, 6);
+  }
+  for (let i = from; i < b.col.length; i += 3) {
+    b.col.splice(i, 3, 2.5, 1.9, 0.95);
+  }
+  return b.geometry(false);
+}
+
+/** What's on the open deck, for when you're sitting there. */
+export function ferryDeck() {
+  const b = new Builder();
+  const Y = 16;
+  // Planks, over the plain deck
+  const planks = (z0, z1) => {
+    const each = 0.8;
+    for (let i = 0; i < 28; i++) {
+      const x = -11.2 + i * each;
+      const hex = [0x9c8f70, 0x948768, 0xa39677][(i * 7) % 3];
+      box(b, x + 0.05, x + each - 0.05, Y, Y + 0.12, z0, z1, hex);
+    }
+    box(b, -11.2, 11.2, Y, Y + 0.05, z0, z1, 0x4d4335);
+  };
+  planks(33, 46);
+  planks(-58, -30);
+  // A slatted bench on iron legs, facing +z or -z, its middle at (x, z)
+  const bench = (x, z, way) => {
+    const w = 3.1;
+    for (const d of [-0.75, -0.1, 0.55]) {
+      const at = z + d * way;
+      box(b, x - w, x + w, Y + 1.75, Y + 1.95, at - 0.28, at + 0.28, WOOD);
+    }
+    for (const up of [2.5, 3.25]) {
+      const at = z - way * (1.1 + (up - 2.5) * 0.22);
+      const y = Y + up;
+      box(b, x - w, x + w, y, y + 0.55, at - 0.1, at + 0.1, WOOD);
+    }
+    for (const s of [-1, 1]) {
+      const at = x + s * (w - 0.45);
+      const back = z - way * 1.0;
+      box(b, at - 0.12, at + 0.12, Y, Y + 3.7, back - 0.12, back + 0.12, GREEN);
+      const front = z + way * 0.7;
+      const y = Y + 1.75;
+      box(b, at - 0.12, at + 0.12, Y, y, front - 0.12, front + 0.12, GREEN);
+      const [z0, z1] = [Math.min(back, front), Math.max(back, front)];
+      box(b, at - 0.12, at + 0.12, Y + 2.6, Y + 2.8, z0, z1, GREEN);
+    }
+  };
+  // A little table with a mug and a storm lantern
+  const table = (x, z) => {
+    post(b, x, z, Y, Y + 0.7, 0.75, 0.2, GREEN, 6);
+    post(b, x, z, Y + 0.7, Y + 2.1, 0.16, 0.16, GREEN, 6);
+    post(b, x, z, Y + 2.1, Y + 2.3, 0.95, 0.95, WOOD, 14);
+    post(b, x - 0.35, z + 0.3, Y + 2.3, Y + 2.85, 0.24, 0.26, RED, 8);
+    post(b, x - 0.35, z + 0.3, Y + 2.8, Y + 2.86, 0.19, 0.19, 0x4a2f20, 8);
+    post(b, x + 0.35, z - 0.2, Y + 2.3, Y + 2.45, 0.3, 0.3, DARK, 6);
+    post(b, x + 0.35, z - 0.2, Y + 2.45, Y + 3.15, 0.24, 0.24, 0xffd98a, 6);
+    post(b, x + 0.35, z - 0.2, Y + 3.15, Y + 3.45, 0.3, 0.1, DARK, 6);
+  };
+  bench(-3.4, 38.2, 1);
+  bench(5.2, 38.2, 1);
+  table(...TABLES[0]);
+  bench(3.2, -42.2, -1);
+  bench(-4.6, -42.2, -1);
+  table(...TABLES[1]);
+  // Lifebuoys on the rail, white with red bands
+  const ring = (x, y, z) => {
+    const n = 16;
+    const m = 6;
+    const at = (i, k) => {
+      const a = (i / n) * Math.PI * 2;
+      const c = (k / m) * Math.PI * 2;
+      const r = 1.05 + Math.cos(c) * 0.27;
+      return [x + Math.cos(a) * r, y + Math.sin(a) * r, z + Math.sin(c) * 0.24];
+    };
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * Math.PI * 2;
+      const mid = [x + Math.cos(a) * 1.05, y + Math.sin(a) * 1.05, z];
+      const hex = i % 4 === 0 ? RED : WHITE;
+      for (let k = 0; k < m; k++) {
+        b.quad(
+          at(i, k),
+          at(i + 1, k),
+          at(i + 1, k + 1),
+          at(i, k + 1),
+          hex,
+          mid
+        );
+      }
+    }
+  };
+  ring(6.6, Y + 1.7, 45.1);
+  ring(-6.8, Y + 1.7, -57);
+  // A coil of rope and a chest by the bow rail
+  for (let k = 0; k < 3; k++) {
+    post(
+      b,
+      8.6,
+      41.5,
+      Y + k * 0.35,
+      Y + k * 0.35 + 0.33,
+      1.2,
+      1.2,
+      0xcbb383,
+      10
+    );
+  }
+  box(b, -10, -7, Y, Y + 1.7, 42, 44, GREEN);
+  box(b, -10.1, -6.9, Y + 1.7, Y + 1.95, 41.9, 44.1, WOOD);
+  // The ensign at the stern, on the breeze
+  post(b, 6.4, -57.4, Y, Y + 9, 0.16, 0.1, WOOD, 6);
+  const wave = (k) => Math.sin(k * 1.5) * 0.35 * (k / 5);
+  for (let k = 0; k < 5; k++) {
+    for (const [lo, hi, hex] of [
+      [5.4, 6.4, RED],
+      [6.4, 7.5, WHITE],
+      [7.5, 8.6, 0x2b4a7a],
+    ]) {
+      const sag = (j) => Y - j * 0.12;
+      for (const toward of [false, true]) {
+        b.quad(
+          [6.4 + wave(k), sag(k) + lo, -57.5 - k * 0.8],
+          [6.4 + wave(k + 1), sag(k + 1) + lo, -58.3 - k * 0.8],
+          [6.4 + wave(k + 1), sag(k + 1) + hi, -58.3 - k * 0.8],
+          [6.4 + wave(k), sag(k) + hi, -57.5 - k * 0.8],
+          hex,
+          [0, Y, -58],
+          toward
+        );
+      }
+    }
+  }
+  return b.geometry();
 }
 
 /** Boxes that cast the ship's shadow: [width, height, length, y, z]. */

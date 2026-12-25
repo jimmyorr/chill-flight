@@ -967,6 +967,8 @@ export default {
   'Take its photo': '사진을 찍어 보세요',
   'Ride the train': '기차 타기',
   'Step off the train': '기차에서 내리기',
+  'Ride the ferry': '페리 타기',
+  'Leave the ferry': '페리에서 내리기',
   'Swap seats': '자리 바꾸기',
   'Drag to look around': '드래그해서 둘러보세요',
   'Leave photo mode': '사진 모드 나가기',

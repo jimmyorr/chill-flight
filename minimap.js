@@ -1572,7 +1572,7 @@ import {uiImpactHaptic} from './haptics.js';
   // multiplier) when given; also flying to a friend (multiplayer.js) or
   // through an alien portal wormhole (`keepAttitude` preserves pitch & roll).
   function movePlane(x, y, z, yaw, speed, keepAttitude = false) {
-    hooks.leaveTrain?.();
+    hooks.leaveRide?.();
     const from = planeGroup.position.clone();
     const turn = yaw === undefined ? 0 : yaw - planeGroup.rotation.y;
     planeGroup.position.set(x, y, z);

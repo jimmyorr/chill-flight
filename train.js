@@ -375,7 +375,7 @@ function placeTrain() {
     );
     car.matrix.compose(_p.copy(car), _q.setFromEuler(_e), _one);
     if (car.coach) {
-      const drawn = state.riding && k === RIDE ? _gone : car.matrix;
+      const drawn = state.riding === 'train' && k === RIDE ? _gone : car.matrix;
       coaches.setMatrixAt(coach, drawn);
       windows.setMatrixAt(coach, drawn);
       coach++;
@@ -576,7 +576,7 @@ export function updateTrain(delta) {
   const near = chimney.distanceTo(at);
   const loud = 1 - near / HEAR;
   if (standAt !== null || loud <= 0) return;
-  if (state.isFreeCamera && !state.riding) return;
+  if (state.isFreeCamera && state.riding !== 'train') return;
   sinceChuff += train.speed * delta;
   if (sinceChuff > CHUFF) {
     sinceChuff %= CHUFF;

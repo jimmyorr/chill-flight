@@ -368,7 +368,7 @@ for (const htmlFile of htmlFiles) {
     'Every body.zen-fading :is(...) list in style.css must include #game-board'
   );
   const photoMatch = styleCss.match(
-    /body:is\(\.photo-mode, \.train-ride\)\s+:is\(([^)]*)\)/
+    /body:is\(\.photo-mode, \.riding\)\s+:is\(([^)]*)\)/
   );
   assert(
     photoMatch && photoMatch[1].includes('#game-board'),

@@ -6203,9 +6203,9 @@ label.pause-row[data-pressed='true'] {
   display: block;
 }
 
-/* Photo mode (photo-mode.js) and riding the train (train-ride.js): the HUD
-   hides as in zen, the toasts stay */
-body:is(.photo-mode, .train-ride)
+/* Photo mode (photo-mode.js) and rides (ride.js): the HUD hides as in zen,
+   the toasts stay */
+body:is(.photo-mode, .riding)
   :is(
     #ui-layer,
     #cockpit-ui,
@@ -6228,7 +6228,7 @@ body:is(.photo-mode, .train-ride)
   opacity: 0 !important;
 }
 #photo-mode,
-#train-ride {
+.seat-view {
   position: fixed;
   inset: 0;
   z-index: 900;
@@ -6243,14 +6243,14 @@ body:is(.photo-mode, .train-ride)
     sans-serif;
 }
 #photo-mode[hidden],
-#train-ride[hidden] {
+.seat-view[hidden] {
   display: none;
 }
-#train-ride {
+.seat-view {
   z-index: 139; /* under the pause menu */
   cursor: grab;
 }
-#train-ride:active {
+.seat-view:active {
   cursor: grabbing;
 }
 .ride-swap {
@@ -6276,8 +6276,8 @@ body:is(.photo-mode, .train-ride)
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* Offered while you're near the train */
-#ride-offer {
+/* Offered while you're near the train or the ferry */
+.ride-offer {
   position: fixed;
   z-index: 139;
   left: 50%;
@@ -6297,7 +6297,7 @@ body:is(.photo-mode, .train-ride)
   white-space: nowrap;
   cursor: pointer;
 }
-#ride-offer[hidden] {
+.ride-offer[hidden] {
   display: none;
 }
 #ride-fade {

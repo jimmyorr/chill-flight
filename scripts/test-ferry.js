@@ -12,6 +12,7 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {generateChunkData} from '../terrain-gen.js';
 import {FERRY, ferryAt, makeFerry, stepFerry} from '../ferry-logic.js';
+import {FERRY_SEATS, awningLining, ferryDeck} from '../ferry-models.js';
 
 let failed = false;
 function check(ok, what) {
@@ -168,6 +169,29 @@ for (const fps of [60, 20]) {
   check(
     jump < FERRY.SPEED * 1.2 && jolt < 20,
     `smoothly, at ${fps} fps (${jump.toFixed(0)} units/s, ${jolt.toFixed(1)})`
+  );
+}
+
+{
+  // Sitting on deck (ferry-ride.js): your eyes clear of all that's there
+  const nearest = [Infinity, Infinity];
+  for (const geo of [ferryDeck(), awningLining()]) {
+    const at = geo.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      FERRY_SEATS.forEach((seat, k) => {
+        const far = Math.hypot(
+          at.getX(i) - seat.x,
+          at.getY(i) - seat.y,
+          at.getZ(i) - seat.z
+        );
+        nearest[k] = Math.min(nearest[k], far);
+      });
+    }
+    check(at.count / 3 < 4000, `${at.count / 3} triangles on deck`);
+  }
+  check(
+    Math.min(...nearest) > 0.6,
+    `room to sit (${nearest.map((n) => n.toFixed(1)).join(', ')} units)`
   );
 }
 

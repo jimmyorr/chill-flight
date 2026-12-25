@@ -943,6 +943,8 @@ export default {
   'Take its photo': '拍張照片吧',
   'Ride the train': '搭乘火車',
   'Step off the train': '下火車',
+  'Ride the ferry': '搭乘渡輪',
+  'Leave the ferry': '離開渡輪',
   'Swap seats': '換座位',
   'Drag to look around': '拖曳以環顧四周',
   'Leave photo mode': '退出拍照模式',

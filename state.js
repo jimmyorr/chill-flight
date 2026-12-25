@@ -342,7 +342,7 @@ export const state = {
   isFreeCamera: false,
   // Photo mode (photo-mode.js): the vehicle holds still, the camera's free
   photoMode: false,
-  // Riding the train (train-ride.js): so does it, and the camera's aboard
+  // On a ride (ride.js), 'train' or 'ferry': so does it, and the camera goes along
   riding: false,
   // Scripted post-warp chunk drain & instant sky/fog snap (dev-browser.js)
   fastChunkDrain: false,

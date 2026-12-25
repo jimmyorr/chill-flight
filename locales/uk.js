@@ -996,6 +996,8 @@ export default {
   'Take its photo': 'Сфотографуй це',
   'Ride the train': 'Сісти на потяг',
   'Step off the train': 'Зійти з потяга',
+  'Ride the ferry': 'Покататися на поромі',
+  'Leave the ferry': 'Зійти з порома',
   'Swap seats': 'Змінити місце',
   'Drag to look around': 'Потягни, щоб озирнутися',
   'Leave photo mode': 'Вийти з фоторежиму',

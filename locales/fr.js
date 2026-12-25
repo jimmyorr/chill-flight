@@ -1002,6 +1002,8 @@ export default {
   'Take its photo': 'Prends-le en photo',
   'Ride the train': 'Monter dans le train',
   'Step off the train': 'Descendre du train',
+  'Ride the ferry': 'Monter à bord du ferry',
+  'Leave the ferry': 'Quitter le ferry',
   'Swap seats': 'Changer de place',
   'Drag to look around': 'Glisse pour regarder autour de toi',
   'Leave photo mode': 'Quitter le mode photo',

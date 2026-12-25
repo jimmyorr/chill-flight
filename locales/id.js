@@ -1008,6 +1008,8 @@ export default {
   'Take its photo': 'Ambil fotonya',
   'Ride the train': 'Naik kereta',
   'Step off the train': 'Turun dari kereta',
+  'Ride the ferry': 'Naik feri',
+  'Leave the ferry': 'Turun dari feri',
   'Swap seats': 'Pindah tempat duduk',
   'Drag to look around': 'Geser untuk melihat sekeliling',
   'Leave photo mode': 'Keluar dari mode foto',

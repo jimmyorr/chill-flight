@@ -1003,6 +1003,8 @@ export default {
   'Take its photo': 'Fotoğrafını çek',
   'Ride the train': 'Trene bin',
   'Step off the train': 'Trenden in',
+  'Ride the ferry': 'Vapura bin',
+  'Leave the ferry': 'Vapurdan in',
   'Swap seats': 'Yer değiştir',
   'Drag to look around': 'Etrafa bakmak için sürükle',
   'Leave photo mode': 'Fotoğraf modundan çık',
