@@ -131,6 +131,58 @@ if (ART_PAINTED) {
     'float dotNL = animeStep( dot( geometryNormal, directLight.direction ) );';
   patch('lights_physical_pars_fragment', dotNL, stepped);
   patch('lights_lambert_pars_fragment', dotNL, stepped);
+  // Everything but water is matte: the sun in its three soft steps and the
+  // sky's light, without the shine, of which this style would keep only
+  // ANIME_SHINE (the 0.95 is what it takes from the light). Its code took a
+  // phone longer to set up than all the rest, in each of some 40 shaders
+  THREE.ShaderChunk.lights_physical_pars_fragment = `
+    #ifdef ANIME_PLAIN_LIGHT
+    ${THREE.ShaderChunk.lights_physical_pars_fragment}
+    #else
+    struct PhysicalMaterial {
+      vec3 diffuseColor;
+    };
+    void RE_Direct_Matte(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+      reflectedLight.directDiffuse += 0.95 * animeStep(dot(geometryNormal, directLight.direction))
+        * directLight.color * BRDF_Lambert(material.diffuseColor);
+    }
+    void RE_IndirectDiffuse_Matte(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+      reflectedLight.indirectDiffuse += 0.95 * irradiance * BRDF_Lambert(material.diffuseColor);
+    }
+    #define MATTE_LIGHT
+    #define RE_Direct RE_Direct_Matte
+    #define RE_IndirectDiffuse RE_IndirectDiffuse_Matte
+    #endif
+  `;
+  THREE.ShaderChunk.lights_physical_fragment = `
+    #ifdef ANIME_PLAIN_LIGHT
+    ${THREE.ShaderChunk.lights_physical_fragment}
+    #else
+    PhysicalMaterial material;
+    material.diffuseColor = diffuseColor.rgb * (1.0 - metalnessFactor);
+    #endif
+  `;
+  patch(
+    'lights_fragment_begin',
+    '#ifdef STANDARD',
+    '#if defined( STANDARD ) && !defined( MATTE_LIGHT )'
+  );
+  // The lamps in one loop each, where three.js repeats the code for every lamp
+  for (const lamp of ['POINT', 'SPOT']) {
+    const start = `#if ( NUM_${lamp}_LIGHTS > 0 ) && defined( RE_Direct )`;
+    const name = lamp === 'POINT' ? 'Point' : 'Spot';
+    patch(
+      'lights_fragment_begin',
+      start,
+      `#if ( NUM_${lamp}_LIGHTS > 0 ) && defined( MATTE_LIGHT ) && !defined( BY_DAY )
+      for (int i = 0; i < NUM_${lamp}_LIGHTS; i++) {
+        get${name}LightInfo(${name.toLowerCase()}Lights[i], geometryPosition, directLight);
+        RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
+      #endif
+      ${start} && !defined( MATTE_LIGHT )`
+    );
+  }
   THREE.ShaderChunk.lights_fragment_end += `
     #ifndef ANIME_PLAIN_LIGHT
     reflectedLight.indirectDiffuse *= animeShade(diffuseColor.rgb);

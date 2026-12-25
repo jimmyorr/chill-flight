@@ -356,24 +356,6 @@ void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometry
 #define RE_Direct RE_Direct_Ground
 `;
 
-// Anime's land is matte: the sun in its three soft steps and the sky's light,
-// without the faint shine, which costs more than all the rest
-const ANIME_GROUND_LIGHT_GLSL = `
-#include <lights_physical_pars_fragment>
-void RE_Direct_Ground(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-  reflectedLight.directDiffuse += 0.95 * animeStep(dot(geometryNormal, directLight.direction))
-    * directLight.color * BRDF_Lambert(material.diffuseColor);
-}
-void RE_IndirectDiffuse_Ground(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-  reflectedLight.indirectDiffuse += 0.95 * irradiance * BRDF_Lambert(material.diffuseColor);
-}
-#undef RE_Direct
-#define RE_Direct RE_Direct_Ground
-#undef RE_IndirectDiffuse
-#define RE_IndirectDiffuse RE_IndirectDiffuse_Ground
-#undef RE_IndirectSpecular
-`;
-
 // Materials for terrain
 export var terrainMaterial = createMaterial({
   vertexColors: true,
@@ -521,10 +503,11 @@ terrainMaterial.onBeforeCompile = (shader) => {
   ` +
     shader.fragmentShader;
 
-  if (ART_PAINTED || terrainMaterial.diffuseRoughness > 0) {
+  // (anime's matte light is in art-style.js)
+  if (!ART_PAINTED && terrainMaterial.diffuseRoughness > 0) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_physical_pars_fragment>',
-      ART_PAINTED ? ANIME_GROUND_LIGHT_GLSL : GROUND_LIGHT_GLSL
+      GROUND_LIGHT_GLSL
     );
   }
 
