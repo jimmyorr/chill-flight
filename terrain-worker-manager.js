@@ -68,6 +68,8 @@ export class TerrainWorkerManager {
     this.timedOutJobs = 0;
     // The custom heightmap the workers generate from (see setCustomMap)
     this.customMap = null;
+    // The coast railway's line, found here for all of them (see setRail)
+    this.rail = null;
     this.isSupported =
       createWorker !== createTerrainWorker ||
       (typeof window !== 'undefined' && window.Worker !== undefined);
@@ -92,6 +94,7 @@ export class TerrainWorkerManager {
       if (this.customMap) {
         worker.postMessage({type: 'customMap', customMap: this.customMap});
       }
+      if (this.rail) worker.postMessage({type: 'rail', rail: this.rail});
       this.workers.push(worker);
       this.idleWorkers.push(worker);
     } catch (err) {
@@ -224,6 +227,13 @@ export class TerrainWorkerManager {
     for (const worker of this.workers) {
       worker.postMessage({type: 'customMap', customMap});
     }
+  }
+
+  // The coast railway (ChillFlightLogic.railToGive), sent the same way
+  setRail(rail) {
+    if (!rail || rail === this.rail) return;
+    this.rail = rail;
+    for (const worker of this.workers) worker.postMessage({type: 'rail', rail});
   }
 
   requestChunk(chunkX, chunkZ, options = {}) {

@@ -147,6 +147,13 @@ export class MapTiles {
         worker.postMessage({type: 'customMap', customMap});
       }
     }
+    const rail = ChillFlightLogic.railToGive();
+    if (rail && rail !== this.sentRail) {
+      this.sentRail = rail;
+      for (const worker of this.workers) {
+        worker.postMessage({type: 'rail', rail});
+      }
+    }
     if (this.workers.length === 0) {
       this.pumpMainThread();
       return;

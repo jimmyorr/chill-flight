@@ -12,6 +12,7 @@ import {
   flareAt,
   heightsFromTriangles,
   portalArch,
+  railSolid,
   solidFromHeights,
   solidPost,
 } from './arches-logic.js';
@@ -19,6 +20,7 @@ import {dragonSkeletonGeo, portalGeos} from './building-models.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {CHUNK_SIZE, WATER_LEVEL} from './constants.js';
 import {simplex} from './noise.js';
+import {stationGeometry, stationPlace, stationPoints} from './rail-models.js';
 import {scene} from './scene.js';
 import {state} from './state.js';
 import {terrainMaterial} from './terrain-geometry.js';
@@ -370,6 +372,21 @@ function giantOakTrunk() {
   );
 }
 if (ChillFlightLogic.SHOW_OBJECTS !== false) arches.push(giantOakTrunk());
+
+// The coast railway's viaducts and track (train.js draws them)
+if (ChillFlightLogic.SHOW_OBJECTS !== false) {
+  const line = ChillFlightLogic.railLine();
+  if (line) {
+    arches.push(railSolid(line));
+    // and its stations
+    const {position} = stationGeometry().attributes;
+    const grid = heightsFromTriangles(position.array, null, ARCH.STEP);
+    for (const f of stationPoints(line)) {
+      const {x, y, z, yaw} = stationPlace(line, f);
+      arches.push(...solidFromHeights('station', x, z, yaw, y, grid));
+    }
+  }
+}
 
 // The dragon skeleton (pyramids.js) is too big to knock over too: solid,
 // built from its bones' heights seen from above, so the plane glances off

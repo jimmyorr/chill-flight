@@ -3174,6 +3174,7 @@ function chunkGenParams(chunkX, chunkZ) {
 function queueWorkerChunk(cx, cz, key, priority = 0) {
   if (workerChunkRequests.has(key) || workerChunkResults.has(key)) return;
 
+  terrainWorkerManager.setRail(ChillFlightLogic.railToGive());
   const req = terrainWorkerManager
     .requestChunk(cx, cz, {...chunkGenParams(cx, cz), priority})
     .then((result) => {

@@ -11,6 +11,11 @@ self.onmessage = function (e) {
     ChillFlightLogic.customMap = e.data.customMap;
     return;
   }
+  // The coast railway's line, found on the main thread
+  if (e.data.type === 'rail') {
+    ChillFlightLogic.giveRailLine(e.data.rail);
+    return;
+  }
   const {id, chunkX, chunkZ} = e.data;
   try {
     const {result, transferables} = generateChunkData(e.data);

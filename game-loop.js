@@ -173,6 +173,7 @@ import {updateTireTracks} from './tire-tracks.js';
 import {updateWhales} from './whales.js';
 import {updateDolphins} from './dolphins.js';
 import {updateHotAirBalloons} from './hot-air-balloons.js';
+import {updateTrain} from './train.js';
 import {updateGrass} from './grass.js';
 import {updateTreeWash} from './tree-wash.js';
 import {updateFireflies} from './fireflies.js';
@@ -823,6 +824,7 @@ function performFrame(timestamp) {
   updateWhales(delta);
   updateDolphins(delta);
   updateHotAirBalloons(delta);
+  updateTrain(delta);
   updateGrass(delta);
   updateTreeWash(delta);
   updateFireflies();

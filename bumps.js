@@ -17,6 +17,7 @@ import {pushBuggy, slowBuggy} from './buggy.js';
 import {forEachTrafficPlane} from './traffic.js';
 import {HOT_AIR} from './hot-air-logic.js';
 import {forEachHotAirBalloon, shoveHotAirBalloon} from './hot-air-balloons.js';
+import {forEachTrainPart} from './train.js';
 import {forEachRoadCar} from './road-traffic.js';
 import {bumpRoadCar} from './road-traffic-logic.js';
 import {forEachBumpable} from './multiplayer.js';
@@ -42,6 +43,8 @@ const HEAR_RANGE = 700;
 // many times harder than bumping a plane, and shoves the balloon this fast
 const BOUNCE = 3;
 const BALLOON_SHOVE = 22;
+// The steam train's carriages, as balls along them (units)
+const TRAIN_RADIUS = 7;
 const PUFF = new THREE.Color(0.85, 0.85, 0.85);
 
 // Where each thing was last frame, by key
@@ -123,6 +126,10 @@ function bodies() {
       0,
       shoved
     ).balloon = 1;
+  });
+  // The steam train: far too heavy to move
+  forEachTrainPart(me.x, me.z, (key, x, y, z) => {
+    add(key, x, y, z, TRAIN_RADIUS, 0, () => {}).car = true;
   });
   // The cars on the roads: knocked sideways out of their lane, easing back
   forEachRoadCar((c) => {

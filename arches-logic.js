@@ -20,6 +20,7 @@
 // wingtips and the nose (archGround, archCeiling). Units are world units
 // (1 = 0.51 m).
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {RAIL, archUnder, railAt, railNear, viaductSpans} from './rail-logic.js';
 
 export const ARCH = {
   // Below the underside by this much at most (units)
@@ -119,6 +120,9 @@ export function flareAt(arch, top, y) {
  * outward direction (nx, nz).
  */
 export function solidAt(arch, x, z, out, y = Infinity) {
+  // One of many (the railway's viaducts): the piece that's there, if any
+  if (arch.pick) arch = arch.pick(x, z);
+  if (!arch) return false;
   const dx = x - arch.x;
   const dz = z - arch.z;
   if (dx * dx + dz * dz > arch.reach * arch.reach) return false;
@@ -759,6 +763,73 @@ export function solidPost(kind, x, z, angle, half, top) {
     p.depth = half;
     p.round = 0;
   });
+}
+
+/**
+ * The coast railway (rail-logic.js) as one entry for the arches' list: its
+ * viaducts, an arch from pier to pier each, open to fly under, and its track
+ * on the ground, a low bank to drive along.
+ */
+export function railSolid(line) {
+  const {HALF, PIER} = RAIL;
+  const pieces = new Map();
+  const spanAt = new Int32Array(line.n).fill(-1);
+  const spans = viaductSpans(line);
+  spans.forEach((s, k) => {
+    for (let i = Math.floor(s.f0); i <= Math.min(line.n - 1, s.f1); i++) {
+      spanAt[i] = k;
+    }
+  });
+  const piece = (kind, f0, f1, profile) => {
+    const a = railAt(line, f0, {});
+    const b = railAt(line, f1, {});
+    const half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
+    return makeArch(
+      kind,
+      (a.x + b.x) / 2,
+      (a.z + b.z) / 2,
+      Math.atan2(b.z - a.z, b.x - a.x),
+      -half,
+      half,
+      (u, p) => {
+        const t = Math.min(1, (u + half) / (2 * half));
+        const y = a.y + (b.y - a.y) * t;
+        p.round = 0;
+        profile(p, y, u / (half - PIER / 2));
+      }
+    );
+  };
+  const build = (key) => {
+    if (key < 0) {
+      const f = -key - 1;
+      return piece('railway', f, f + 1, (p, y) => {
+        p.under = SOLID;
+        p.top = y - 0.9;
+        p.depth = 7;
+      });
+    }
+    const s = spans[key];
+    return piece('viaduct', s.f0, s.f1, (p, y, u) => {
+      p.under = Math.abs(u) >= 1 ? SOLID : y + archUnder(s.rise, u);
+      p.top = y - 0.9;
+      p.depth = HALF;
+    });
+  };
+  return {
+    kind: 'railway',
+    pick(x, z) {
+      const near = railNear(line, x, z, HALF + 1);
+      if (!near || near.kind === 'tunnel') return null;
+      const i = Math.min(line.n - 2, Math.floor(near.f));
+      let key = spanAt[i];
+      // (a span's last point is the next one's first)
+      if (key >= 0 && near.f > spans[key].f1) key = spanAt[i + 1];
+      if (key >= 0 && near.f < spans[key].f0) key = Math.max(0, key - 1);
+      if (key < 0) key = -i - 1;
+      if (!pieces.has(key)) pieces.set(key, build(key));
+      return pieces.get(key);
+    },
+  };
 }
 
 // --- SOLID HULLS ---

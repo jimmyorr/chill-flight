@@ -35,6 +35,8 @@ export const SFX_EVENTS = [
   {key: 'race', label: 'Race countdown and rings'},
   {key: 'balloon', label: 'Balloon pops'},
   {key: 'burner', label: 'Hot air balloon burner'},
+  {key: 'chuff', label: 'Steam train chuff'},
+  {key: 'trainWhistle', label: 'Steam train whistle'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
   {key: 'portal', label: 'Portal wormhole'},
@@ -461,6 +463,68 @@ export function playBurner(loud = 1, force = false) {
     attack: 0.18,
     decay: 1.9,
   });
+}
+
+// The steam train (train.js) working: one soft beat of its exhaust. loud is
+// 0..1 (how near it is)
+export function playChuff(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('chuff')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1) ** 1.6;
+  if (s < 0.02) return;
+  const t = ctx.currentTime;
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 620,
+    freqEnd: 300,
+    q: 0.6,
+    gain: 0.16 * s,
+    attack: 0.012,
+    decay: 0.13,
+  });
+  noiseBurst(t, {
+    type: 'lowpass',
+    freq: 190,
+    freqEnd: 90,
+    gain: 0.2 * s,
+    attack: 0.01,
+    decay: 0.12,
+  });
+}
+
+// Its whistle: a chord of three pipes, a short note and a long one, with
+// breath in it
+export function playTrainWhistle(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('trainWhistle')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1) ** 1.3;
+  if (s < 0.02) return;
+  for (const [at, decay] of [
+    [0, 0.35],
+    [0.5, 1.5],
+  ]) {
+    const t = ctx.currentTime + at;
+    for (const [freq, gain] of [
+      [440, 0.05],
+      [523.25, 0.045],
+      [659.25, 0.035],
+    ]) {
+      tone(t, {
+        type: 'triangle',
+        freq: freq * 0.97,
+        freqEnd: freq,
+        gain: gain * s,
+        attack: 0.07,
+        decay,
+      });
+    }
+    noiseBurst(t, {
+      type: 'bandpass',
+      freq: 1500,
+      q: 1.2,
+      gain: 0.035 * s,
+      attack: 0.05,
+      decay,
+    });
+  }
 }
 
 // One of this player's balloons stolen (balloons.js): two soft notes
@@ -2112,6 +2176,8 @@ export const SFX_EVENT_PLAYERS = {
     }
   },
   burner: () => playBurner(0.9, true),
+  chuff: () => playChuff(0.9, true),
+  trainWhistle: () => playTrainWhistle(0.9, true),
   siren: () => playPoliceYelp(true),
   combat: () => {
     playGunShot(false, true);

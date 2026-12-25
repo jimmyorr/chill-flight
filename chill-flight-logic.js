@@ -2,6 +2,7 @@
 // Pure, side-effect-free functions extracted for testability.
 // ES module shared by the game, the terrain worker, and Node tests.
 
+import {carveRail, railNear, traceRail} from './rail-logic.js';
 export const ChillFlightLogic = {};
 
 (function (exports) {
@@ -3885,6 +3886,75 @@ export const ChillFlightLogic = {};
     return null;
   }
 
+  // --- THE COAST RAILWAY (rail-logic.js) ---
+  // This world's line, found once: the workers are given the main thread's
+  // (giveRailLine), so they needn't look for it as well
+  const RAIL_CONSTANTS = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
+  const RAIL_OPTIONS = {ignoreRoads: true};
+  const rail = {line: null, seed: null, continent: null, epoch: null};
+  let tracingRail = false;
+  function railLine() {
+    if (tracingRail || coastRoadsOff > 0 || !roadNoise || exports.customMap) {
+      return null;
+    }
+    const epoch = noiseEpoch(roadNoise);
+    if (
+      rail.seed === exports.WORLD_SEED &&
+      rail.continent === exports.CONTINENT &&
+      (rail.epoch === epoch || rail.epoch === null)
+    ) {
+      return rail.line;
+    }
+    tracingRail = true;
+    try {
+      rail.line = traceRail(
+        (x, z) =>
+          getElevation(
+            x,
+            z,
+            roadNoise,
+            RAIL_CONSTANTS,
+            undefined,
+            RAIL_OPTIONS
+          ),
+        (z) => getRoadCenterX(z, 0),
+        RAIL_CONSTANTS.WATER_LEVEL
+      );
+      rail.seed = exports.WORLD_SEED;
+      rail.continent = exports.CONTINENT;
+      rail.epoch = epoch;
+    } finally {
+      tracingRail = false;
+    }
+    return rail.line;
+  }
+  exports.giveRailLine = function (given) {
+    rail.line = given.line;
+    rail.seed = given.seed;
+    rail.continent = given.continent;
+    rail.epoch = null; // whatever this thread's noise is on
+  };
+  let railGift = null;
+  /** What to send a worker for giveRailLine: the same object until the world
+   *  changes, or null with no line. */
+  exports.railToGive = function () {
+    const line = railLine();
+    if (!line) return null;
+    if (railGift?.line !== line) {
+      railGift = {line, seed: rail.seed, continent: rail.continent};
+    }
+    return railGift;
+  };
+  exports.railLine = railLine;
+  // How far (x, z) is from the track, up to 150 (that in tunnels)
+  function railDistance(x, z) {
+    if (x < -5000 || x > 6500 || z < -16700 || z > 2300) return 150;
+    const line = railLine();
+    const p = line && railNear(line, x, z, 150);
+    return p && p.kind !== 'tunnel' ? p.dist : 150;
+  }
+  exports.railDistance = railDistance;
+
   function getElevation(x, z, simplex, constants, lerp, options = {}) {
     const WATER_LEVEL = constants.WATER_LEVEL || 40;
 
@@ -5438,6 +5508,20 @@ export const ChillFlightLogic = {};
     // The market towns' level civic plazas and Midway fairground green
     if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       n = applyTownPlazaBed(n, origX, origZ, simplex, constants, _lerp);
+    }
+
+    // The coast railway's cuttings and embankments
+    if (
+      !options.forRoad &&
+      !options.ignoreRoads &&
+      !options.ignoreAirports &&
+      origX > -5000 &&
+      origX < 6500 &&
+      origZ > -16700 &&
+      origZ < 2300
+    ) {
+      const rail = railLine();
+      if (rail) n = carveRail(rail, n, origX, origZ);
     }
 
     return n;
@@ -8071,6 +8155,12 @@ export const ChillFlightLogic = {};
   // for keeping things off the road. The roads turn up to about 70° off
   // their axis (a slope of 2.5), so 400 along the axis is always past that.
   function highwayDistance(x, z) {
+    // The coast railway too, as wide as a highway from its middle less a bit
+    return Math.min(roadDistance(x, z), railDistance(x, z) + 12);
+  }
+
+  // The same for the highways alone
+  function roadDistance(x, z) {
     let dist = 150;
     const n = Math.round((x - ROAD_BASE_X) / ROAD_SPACING);
     // The neighbouring highways too: one can swing past the halfway line
@@ -8106,6 +8196,19 @@ export const ChillFlightLogic = {};
   // [minX, maxX] x [minZ, maxZ] can have highwayDistance(x, z) < 150.
   function boxNearHighway(minX, maxX, minZ, maxZ) {
     if (!roadNoise) return false;
+    const rail = railLine();
+    if (rail && maxZ > -16700 && minZ < 2300) {
+      for (let i = 0; i < rail.n; i += 4) {
+        if (
+          rail.x[i] > minX - 300 &&
+          rail.x[i] < maxX + 300 &&
+          rail.z[i] > minZ - 300 &&
+          rail.z[i] < maxZ + 300
+        ) {
+          return true;
+        }
+      }
+    }
     const mStart = Math.max(
       0,
       Math.round((maxX - ROAD_BASE_X) / ROAD_SPACING) - 1
@@ -8300,6 +8403,7 @@ export const ChillFlightLogic = {};
   exports.airportDistance = airportDistance;
   exports.getRoadFactor = getRoadFactor;
   exports.highwayDistance = highwayDistance;
+  exports.roadDistance = roadDistance;
   exports.boxNearHighway = boxNearHighway;
   exports.boxNearSlipRoad = boxNearSlipRoad;
   exports.highwayHeight = highwayHeight;

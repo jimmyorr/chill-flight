@@ -3,6 +3,7 @@
 // hillshade from map-palette.js. The in-game map's tile workers
 // (map-worker.js, or the main thread if workers can't run) and the map
 // export page (debug/debug-export-map.html) draw with it.
+import {railXAt} from './rail-logic.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {SimplexNoise} from './noise.js';
 import {mapColor, shadeMapPixel} from './map-palette.js';
@@ -101,10 +102,23 @@ export function renderMapRows({
 // zoomed out. A highway runs where ChillFlightLogic.highwayRunsAt says, as
 // terrain-chunks.js builds it.
 const ROAD_COLOR = [64, 64, 68];
+// The coast railway, thinner than the roads and fainter through its tunnels
+const RAIL_COLOR = [96, 48, 42];
+const RAIL_HALF = 7;
 
 // Blends the road colour into pixels from x = left to right (world units)
 // on one row
-function paintSpan(pixels, row, width, x0, upp, left, right, alpha) {
+function paintSpan(
+  pixels,
+  row,
+  width,
+  x0,
+  upp,
+  left,
+  right,
+  alpha,
+  color = ROAD_COLOR
+) {
   const c0 = Math.max(0, Math.floor((left - x0) / upp));
   const c1 = Math.min(width - 1, Math.floor((right - x0) / upp));
   for (let c = c0; c <= c1; c++) {
@@ -117,7 +131,7 @@ function paintSpan(pixels, row, width, x0, upp, left, right, alpha) {
     const a = alpha * cover;
     const out = (row * width + c) * 4;
     for (let i = 0; i < 3; i++) {
-      pixels[out + i] += (ROAD_COLOR[i] - pixels[out + i]) * a;
+      pixels[out + i] += (color[i] - pixels[out + i]) * a;
     }
   }
 }
@@ -180,10 +194,30 @@ function drawRoads(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd) {
   for (let n = 0; n <= ChillFlightLogic.ROAD_LAST; n++) northSouth.push(n);
   const eastSpan = ChillFlightLogic.eastRoadSpan();
   if (eastSpan) northSouth.push(ChillFlightLogic.ROAD_EAST);
+  const rail = ChillFlightLogic.railLine();
+  const railHalf = Math.max(upp * 0.6, RAIL_HALF);
+  const railAlpha = Math.min(1, (RAIL_HALF / railHalf) ** 0.5 + 0.3);
   for (let r = rowStart; r < rowEnd; r++) {
     const row = r - rowStart;
     const zTop = z0 + r * upp;
     const zMid = zTop + upp / 2;
+    if (rail && zTop < rail.z0 && zTop + upp > rail.z1) {
+      const a = railXAt(rail, zTop);
+      const b = railXAt(rail, zTop + upp);
+      const slope = (b.x - a.x) / upp;
+      const half = railHalf * Math.sqrt(1 + slope * slope);
+      paintSpan(
+        pixels,
+        row,
+        width,
+        x0,
+        upp,
+        Math.min(a.x, b.x) - half,
+        Math.max(a.x, b.x) + half,
+        railAlpha * (a.kind === 'tunnel' ? 0.3 : 1),
+        RAIL_COLOR
+      );
+    }
     for (const n of northSouth) {
       const east = n === ChillFlightLogic.ROAD_EAST;
       if (east && (zMid < eastSpan[0] || zMid > eastSpan[1])) continue;

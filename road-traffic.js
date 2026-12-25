@@ -138,7 +138,8 @@ const glowMat = (color, additive = true) =>
   });
 // Headlights are shared (they're on together at night); tail lights are
 // each car's own, since each brakes on its own
-const headMat = glowMat(0xfff1c8);
+// (and the steam train's lamp, train.js)
+export const headMat = glowMat(0xfff1c8);
 const HEAD_SIZE = 0.016;
 const TAIL_SIZE = 0.009;
 const BRAKE_SIZE = 0.015;

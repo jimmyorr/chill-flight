@@ -3307,11 +3307,16 @@ function coarseGridHeights(
   return out;
 }
 
+// Whether (x, z) is at least `r` (up to 150) from the coast railway's track
+const RAIL_CLEAR = 50;
+const offRail = (x, z, r) => ChillFlightLogic.railDistance(x, z) >= r;
+
 // A rock breakwater for a chunk, or null: tries spots on the beach (in a
 // fixed hashed order) near a harbour anchor, runs out toward the deepest
 // water, and keeps the first whose whole curving length lies over shallow
 // open sea. Returns its rubble segments (local x/z, waterline y, rotY,
 // stretch, variant) and the beacon at the end.
+// (out past the railway's viaducts, or not at all: RAIL_CLEAR)
 function findBreakwater(
   chunkX,
   chunkZ,
@@ -3387,6 +3392,7 @@ function findBreakwater(
       if (k > segs / 2) a += (bend * 2) / segs;
       const d = elev(x, z);
       if (k > 2 && (d > wl - 0.5 || d < wl - BREAKWATER_MAX_DEPTH)) ok = false;
+      if (!offRail(x, z, RAIL_CLEAR)) ok = false;
       // Open water to both sides past the beach (not up an inlet)
       if (k === Math.round(segs / 2) || k === segs) {
         for (const side of [-1, 1]) {
@@ -3637,6 +3643,7 @@ function findMarina(
     // Clear of the piers, breakwaters and the like
     const [cx, cz] = at(0, walkEnd / 2);
     const clear = walkEnd / 2 + MARINA_FINGER_LENGTH + 20;
+    if (!offRail(cx, cz, Math.min(150, clear + 15))) continue;
     const clx = cx - worldOffsetX;
     const clz = cz - worldOffsetZ;
     if (
@@ -4656,7 +4663,8 @@ export function generateChunkData({
                 eN <= shipFloor &&
                 eS <= shipFloor &&
                 eE <= shipFloor &&
-                eW <= shipFloor
+                eW <= shipFloor &&
+                offRail(worldX, worldZ, 90)
               ) {
                 pirateShipPositions.push({
                   x: localX,
@@ -4669,7 +4677,7 @@ export function generateChunkData({
             }
           } else if (rng() < 0.0005 * densityScale) {
             const rotY = rng() * Math.PI * 2;
-            if (swampFactor < 0.2) {
+            if (swampFactor < 0.2 && offRail(worldX, worldZ, RAIL_CLEAR)) {
               sailboatPositions.push({
                 x: localX,
                 y: WATER_LEVEL,
@@ -4677,7 +4685,7 @@ export function generateChunkData({
                 rotY,
               });
             }
-          } else if (snowFactor > 0.5) {
+          } else if (snowFactor > 0.5 && offRail(worldX, worldZ, 70)) {
             if (rng() < 0.0005 * densityScale) {
               icebergPositions.push({
                 x: localX,
@@ -4758,7 +4766,7 @@ export function generateChunkData({
                 elevParams,
                 gridSpacing
               );
-              if (boat) {
+              if (boat && offRail(worldX, worldZ, RAIL_CLEAR)) {
                 smallBoatPositions.push({
                   type: boat.type,
                   rotY: boat.rotY,
@@ -6000,7 +6008,9 @@ export function generateChunkData({
                 wet(30, 35) &&
                 wet(60, -50) &&
                 wet(60, 50);
-              if (!open) angleToWater = -1;
+              if (!open || !offRail(worldX + dx * 25, worldZ + dz * 25, 70)) {
+                angleToWater = -1;
+              }
               // About a third of the piers turn off to one side at the end
               // (an L, building-models.js buildPierGeo) where there's open
               // water under the arm and past it
@@ -6940,7 +6950,8 @@ export function generateChunkData({
       snowFactor < 0.5 &&
       swampFactor < 0.2 &&
       height < WATER_LEVEL - BUOY_MIN_DEPTH &&
-      height > WATER_LEVEL - BUOY_MAX_DEPTH
+      height > WATER_LEVEL - BUOY_MAX_DEPTH &&
+      offRail(worldX, worldZ, 30)
     ) {
       const gx = Math.round(worldX / gridSpacing);
       const gz = Math.round(worldZ / gridSpacing);

@@ -54,6 +54,7 @@ import {basaltGate, canyonBridge, seaArch} from '../arches-logic.js';
 import {archGeometry} from '../arches.js';
 import {buildBalloonPreview} from '../balloons.js';
 import {buildHotAirPreview} from '../hot-air-model.js';
+import {stationGeometry, trainModels} from '../rail-models.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
 import {buildXmasGeos, xmasGlowMat} from '../xmas-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from '../farm-models.js';
@@ -203,6 +204,7 @@ import {
   graniteFarGeo,
   graniteGeo,
   graniteMat,
+  houseWindowMat,
   rockGeo,
   rockMat,
   sculptedPineGeos,
@@ -1391,6 +1393,22 @@ function viewModel(type, e, colorSeed = 0) {
         // The hot air balloons (hot-air-model.js), every paint and pattern
         previewGroup.add(buildHotAirPreview());
         break;
+      case 'steam_train': {
+        // The railway's models (rail-models.js), one carriage of the train's
+        const models = trainModels();
+        const [front, coach] = models.cars;
+        const engine = new THREE.Mesh(models.engine, boatMat);
+        engine.position.z = coach.length / 2;
+        const carriage = new THREE.Mesh(models.coach, boatMat);
+        carriage.add(new THREE.Mesh(models.glass, houseWindowMat));
+        carriage.position.z = -front.length / 2 - 2;
+        previewGroup.add(
+          engine,
+          carriage,
+          new THREE.Mesh(stationGeometry(), boatMat)
+        );
+        break;
+      }
       case 'dolphin': {
         // Drawn at the game's scale (dolphins.js)
         const {group} = createDolphinModel();
