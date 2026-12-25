@@ -3228,14 +3228,15 @@ export var houseWindowMat = createMaterial({
         `#include <begin_vertex>
         vTrimMask = aTrimMask;
         vTrimColor = aTrimColor;
-        vGlassUv = aGlassUv;
-        vWindowGlow = uHouseWindowGlow[0];`
+        vGlassUv = aGlassUv;`
       )
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
         #ifdef USE_INSTANCING_COLOR
         vWindowGlow = uHouseWindowGlow[int(instanceColor.r * ${(HOUSE_WINDOW_POOLS - 1).toFixed(1)} + 0.5)];
+        #else
+        vWindowGlow = uHouseWindowGlow[0];
         #endif`
       );
     shader.fragmentShader = shader.fragmentShader
