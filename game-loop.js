@@ -185,6 +185,7 @@ import {updateTreeWash} from './tree-wash.js';
 import {updateFireflies} from './fireflies.js';
 import {updateFireworks} from './fireworks.js';
 import {updateLanterns} from './lanterns.js';
+import {updateWatch} from './watch.js';
 import {updateMultiplayer} from './multiplayer.js';
 import {updateFight} from './fight.js';
 import {updateBreakables} from './breakables.js';
@@ -843,6 +844,7 @@ function performFrame(timestamp) {
   updateFireflies();
   updateFireworks(delta);
   updateLanterns(delta);
+  updateWatch(delta);
   // --- SHADOW TEXEL SNAPPING (View-Space) ---
   updateShadowSnapping();
   // Smoothly interpolate sky shader palettes

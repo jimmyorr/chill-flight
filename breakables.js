@@ -5781,7 +5781,8 @@ export function updateBreakables(delta) {
 }
 
 /** Calls fn(x, z, radius, base, top) for each prop standing within `reach`
- *  of (x, z), for skiing into (ski.js). */
+ *  of (x, z), for skiing into (ski.js) or a
+ *  clear view (watch.js). */
 export function forEachPropNear(x, z, reach, fn) {
   const cell = (v) => Math.floor(v / CELL);
   const chunk = (v) => Math.round(v / CHUNK_SIZE);

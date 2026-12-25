@@ -1013,6 +1013,8 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Zieh nach links und rechts zum Lenken, nach oben für mehr Tempo',
   'Ski again': 'Noch einmal',
+  'Watch the fireworks': 'Feuerwerk ansehen',
+  'Watch the lanterns': 'Laternen ansehen',
   'Back to flying': 'Zurück zum Fliegen',
   'Swap seats': 'Platz wechseln',
   'Drag to look around': 'Ziehen, um dich umzusehen',

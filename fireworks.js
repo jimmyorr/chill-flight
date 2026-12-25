@@ -587,9 +587,14 @@ function stepSingleShow(show, age, seed) {
   }
 }
 
+let up = false;
+/** Whether a show is on, somewhere. */
+export const fireworksUp = () => up;
+
 export function updateFireworks(delta) {
   const mode = currentMode();
   if (mode === FIREWORK_MODES.OFF && !manualShow) {
+    up = false;
     if (mesh.visible || glowLevel > 0) {
       mesh.visible = false;
       clearGlow();
@@ -599,6 +604,7 @@ export function updateFireworks(delta) {
 
   if (state.isPaused || delta <= 0) return;
 
+  up = false;
   simTime += delta;
   uniforms.uTime.value = simTime;
 
@@ -614,6 +620,7 @@ export function updateFireworks(delta) {
   const seed = ChillFlightLogic.WORLD_SEED | 0;
 
   if (manualShow && allowed) {
+    up = true;
     manualAge += delta;
     stepSingleShow(manualShow, manualAge, seed);
     if (manualAge >= manualShow.duration) {
@@ -636,6 +643,7 @@ export function updateFireworks(delta) {
     }
 
     if (inWindow && scheduledShows.length > 0) {
+      up = true;
       const logKey = `${nc.nightIndex}:${mode}`;
       if (logKey !== loggedNightKey) {
         loggedNightKey = logKey;

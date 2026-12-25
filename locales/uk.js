@@ -1002,6 +1002,8 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Тягни ліворуч і праворуч, щоб повертати, вгору, щоб їхати швидше',
   'Ski again': 'З’їхати ще раз',
+  'Watch the fireworks': 'Дивитися феєрверк',
+  'Watch the lanterns': 'Дивитися на ліхтарики',
   'Back to flying': 'Повернутися до польоту',
   'Swap seats': 'Змінити місце',
   'Drag to look around': 'Потягни, щоб озирнутися',

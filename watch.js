@@ -1,0 +1,294 @@
+// --- WATCHING THE NIGHT'S EVENT ---
+// Fly near tonight's fireworks (fireworks.js) or lantern festival
+// (lanterns.js) and a button offers a bench on a little lookout, a short way
+// off with a clear view over it (viewpoint-logic.js finds the spot). As on
+// the train and the ferry, drag to look about; the other button goes to a
+// second spot round the other side.
+// On hold for now, so it's off: ?bench=1 turns it on, and ?watch=1 also starts
+// there.
+import * as THREE from 'three';
+import {ChillFlightLogic} from './chill-flight-logic.js';
+import {scene} from './scene.js';
+import {camera} from './sky.js';
+import {WATER_LEVEL} from './constants.js';
+import {planeGroup} from './airplane.js';
+import {getElevation} from './terrain-geometry.js';
+import {drawnGroundHeight} from './terrain-chunks.js';
+import {forEachPropNear} from './breakables.js';
+import {t} from './i18n.js';
+import {log} from './logger.js';
+import {uiImpactHaptic} from './haptics.js';
+import {
+  activeFireworkShow,
+  fireworksUp,
+  tonightFireworkVenues,
+} from './fireworks.js';
+import {lanternSite, lanternsUp} from './lanterns.js';
+import {viewSpots} from './viewpoint-logic.js';
+import {LOOKOUT, lookoutModel} from './lookout-model.js';
+import {seatView, tall} from './seat-view.js';
+import {
+  backToVehicle,
+  behindCurtain,
+  bringVehicle,
+  canRide,
+  getOff,
+  getOn,
+  isFading,
+  offerButton,
+  setFov,
+} from './ride.js';
+
+// The offer shows this near the place (units), and goes this far
+const OFFER = 2600;
+const FORGET = 3000;
+const FOV = {WIDE: 62, TALL: 76};
+// How far up over the place you look at first (units): the fireworks burst
+// higher than the lanterns start
+const OVER = {fireworks: 165, lanterns: 85};
+
+let seated = false;
+let place = null; // {kind, x, y, z, name}
+let spots = [];
+let spot = 0;
+let lookout = null;
+const _q = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _p = new THREE.Vector3();
+const _one = new THREE.Vector3(1, 1, 1);
+
+const params = new URLSearchParams(window.location.search);
+const startThere = params.get('watch') === '1';
+const running =
+  (startThere || params.get('bench') === '1') &&
+  ChillFlightLogic.SHOW_OBJECTS !== false;
+if (running) {
+  // (its light is painted on, as in the train's room, train-ride.js)
+  lookout = new THREE.Mesh(
+    lookoutModel(),
+    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
+  );
+  lookout.name = 'lookout';
+  lookout.matrixAutoUpdate = false;
+  lookout.visible = false;
+  lookout.userData.rail = true; // (drawn once while loading: train.js)
+  lookout.userData.skipWaterReflection = true;
+  scene.add(lookout);
+}
+
+// What's on now, if anything: {kind, x, y, z, name}
+const now = {kind: '', x: 0, y: 0, z: 0, name: ''};
+function onNow() {
+  let kind = null;
+  let site = null;
+  if (fireworksUp()) {
+    kind = 'fireworks';
+    // (or one set off by hand, in tests)
+    site =
+      nearest(tonightFireworkVenues().venues) ?? activeFireworkShow()?.site;
+  } else if (lanternsUp()) {
+    kind = 'lanterns';
+    site = lanternSite();
+  }
+  if (!site) return null;
+  const {x, z, name} = site;
+  return Object.assign(now, {kind, x, z, name, y: site.y ?? WATER_LEVEL});
+}
+function nearest(venues) {
+  const at = planeGroup.position;
+  let best = null;
+  let least = Infinity;
+  for (const v of venues) {
+    const d = Math.hypot(v.x - at.x, v.z - at.z);
+    if (d < least) [best, least] = [v, d];
+  }
+  return best;
+}
+
+const offer = offerButton(() => sitDown());
+const view = seatView({
+  pitch: [-0.8, 1.2],
+  leave: () => getUp(),
+  swap() {
+    uiImpactHaptic('LIGHT');
+    behindCurtain(() => settle(spot + 1), landReady);
+  },
+});
+
+// To a spot, facing the place
+function settle(which) {
+  spot = which % spots.length;
+  const at = spots[spot];
+  at.yaw = Math.atan2(place.x - at.x, place.z - at.z);
+  const far = Math.hypot(place.x - at.x, place.z - at.z);
+  view.face(0, Math.atan2(place.y + OVER[place.kind] - at.y, far) * 0.75);
+  at.ready = false;
+}
+
+// How much stands between you and the view. Something tall off to the side
+// frames it, so only what's near the middle counts.
+const SIGHT = 180;
+function blocked(at) {
+  let n = 0;
+  const sin = Math.sin(at.yaw);
+  const cos = Math.cos(at.yaw);
+  const eye = at.y + 4;
+  forEachPropNear(
+    at.x + (sin * SIGHT) / 2,
+    at.z + (cos * SIGHT) / 2,
+    SIGHT / 2,
+    (px, pz, r, base, top) => {
+      const ahead = (px - at.x) * sin + (pz - at.z) * cos;
+      const aside = Math.abs((px - at.x) * cos - (pz - at.z) * sin);
+      if (ahead < 5 || aside > 8 + r + ahead * 0.14) return;
+      n += Math.max(0, Math.min(1, ((top - eye) / ahead) * 5));
+    }
+  );
+  forEachPropNear(at.x, at.z, 9, () => (n += 3));
+  return n;
+}
+
+// The curtain waits for the land there; then, if trees are in the way, a few
+// steps to the side or nearer may be better
+const landReady = () => {
+  const at = spots[spot];
+  if (!seated || !at) return true;
+  if (drawnGroundHeight(at.x, at.z) === getElevation(at.x, at.z)) return false;
+  if (at.ready) return true;
+  const side = Math.cos(at.yaw);
+  const across = -Math.sin(at.yaw);
+  let best = null;
+  for (const ahead of [0, 40, 80, 120]) {
+    for (const step of [0, 24, -24, 48, -48, 72, -72, 96, -96]) {
+      const x = at.x + side * step - across * ahead;
+      const z = at.z + across * step + side * ahead;
+      const y = getElevation(x, z);
+      if (y < WATER_LEVEL + 3 || Math.abs(y - at.y) > 9) continue;
+      const moved = Math.hypot(step, ahead);
+      const worse = blocked({...at, x, z, y}) + moved / 120;
+      if (!best || worse < best.worse) best = {x, z, y, worse};
+    }
+  }
+  if (best) Object.assign(at, {x: best.x, z: best.z});
+  // Its floor clears the ground all round, and the tall grass
+  let y = -Infinity;
+  for (const [dx, dz] of LOOKOUT.CORNERS) {
+    const x = at.x + side * dx + Math.sin(at.yaw) * dz;
+    const z = at.z + across * dx + Math.cos(at.yaw) * dz;
+    y = Math.max(y, drawnGroundHeight(x, z));
+  }
+  at.y = y + 2.4;
+  at.ready = true;
+  return true;
+};
+
+function sitDown() {
+  const on = onNow();
+  if (!running || !on || !canRide()) return;
+  offer.show(false);
+  uiImpactHaptic('LIGHT');
+  behindCurtain(() => {
+    if (!canRide()) return;
+    place = {...on};
+    spots = viewSpots(
+      place,
+      getElevation,
+      (x, z) =>
+        ChillFlightLogic.roadDistance(x, z) < 45 ||
+        ChillFlightLogic.railDistance(x, z) < 45 ||
+        ChillFlightLogic.isOnAirport(x, z, 40),
+      WATER_LEVEL
+    );
+    if (!spots.length) return;
+    seated = true;
+    getOn({kind: 'watch', camera: watch, stepOff: getUp}, gotUp);
+    settle(0);
+    lookout.visible = true;
+    view.open(t('Back to flying'));
+    log.info(
+      `[Watch] ${place.kind}, ${place.name}: X = ${spots[0].x | 0}, Z = ${spots[0].z | 0}`
+    );
+  }, landReady);
+}
+
+function gotUp() {
+  seated = false;
+  lookout.visible = false;
+  view.close();
+  log.info('[Watch] Off again');
+}
+
+function getUp() {
+  if (!seated) return;
+  behindCurtain(() => {
+    if (!seated) return;
+    const at = spots[spot];
+    getOff();
+    // Over the bench, towards what you were watching, clear of the land
+    const dx = Math.sin(at.yaw);
+    const dz = Math.cos(at.yaw);
+    let y = -Infinity;
+    for (let d = 0; d <= 1500; d += 75) {
+      y = Math.max(y, getElevation(at.x + dx * d, at.z + dz * d));
+    }
+    backToVehicle({
+      x: at.x,
+      y: Math.max(y, WATER_LEVEL) + 90,
+      z: at.z,
+      yaw: Math.atan2(-dx, -dz),
+    });
+  });
+}
+
+let asked = false;
+let look = 0;
+
+/** Shows or hides the offer; called once per frame while flying. */
+export function updateWatch(delta) {
+  if (!running || seated) return;
+  // (a few times a second is plenty)
+  look -= delta;
+  if (look > 0) return;
+  look = 0.25;
+  const on = onNow();
+  if (!on) {
+    offer.show(false);
+    return;
+  }
+  const can = canRide() && !isFading();
+  if (startThere && can && !asked) {
+    asked = true;
+    sitDown();
+    return;
+  }
+  const {x, z} = planeGroup.position;
+  const far = Math.hypot(on.x - x, on.z - z);
+  offer.show(
+    can && far < (offer.shown ? FORGET : OFFER),
+    on.kind === 'fireworks' ? t('Watch the fireworks') : t('Watch the lanterns')
+  );
+}
+
+let time = 0;
+function watch(delta) {
+  time += delta;
+  view.update(delta);
+  const at = spots[spot];
+  _q.setFromEuler(_e.set(0, at.yaw, 0));
+  lookout.matrix.compose(_p.set(at.x, at.y, at.z), _q, _one);
+  lookout.matrixWorldNeedsUpdate = true;
+  const breath = Math.sin(time * 1.3) * 0.02;
+  camera.position
+    .set(LOOKOUT.EYE.x, LOOKOUT.EYE.y + breath, LOOKOUT.EYE.z)
+    .applyMatrix4(lookout.matrix);
+  // (the camera looks along -z, the lookout along +z)
+  _e.set(view.pitch, Math.PI + view.yaw, 0);
+  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+  setFov(tall() ? FOV.TALL : FOV.WIDE);
+  bringVehicle(at.x, at.y, at.z, at.yaw + Math.PI);
+}
+
+/** Whether you're watching (for tests and scripts), and where from. */
+export const isWatching = () => seated;
+export const __watch = {view, spots: () => spots, place: () => place};

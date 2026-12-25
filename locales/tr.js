@@ -1009,6 +1009,8 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Dönmek için sağa sola sürükle, hızlanmak için yukarı it',
   'Ski again': 'Tekrar kay',
+  'Watch the fireworks': 'Havai fişekleri izle',
+  'Watch the lanterns': 'Fenerleri izle',
   'Back to flying': 'Uçuşa dön',
   'Swap seats': 'Yer değiştir',
   'Drag to look around': 'Etrafa bakmak için sürükle',

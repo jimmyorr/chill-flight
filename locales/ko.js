@@ -973,6 +973,8 @@ export default {
   'Drag left and right to steer, push up to go faster':
     '좌우로 끌어 방향을 바꾸고, 위로 밀면 더 빨라져요',
   'Ski again': '다시 타기',
+  'Watch the fireworks': '불꽃놀이 보기',
+  'Watch the lanterns': '풍등 보기',
   'Back to flying': '비행으로 돌아가기',
   'Swap seats': '자리 바꾸기',
   'Drag to look around': '드래그해서 둘러보세요',

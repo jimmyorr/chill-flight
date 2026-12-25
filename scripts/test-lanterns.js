@@ -12,8 +12,12 @@ import {
   DAY_CYCLE_MS,
   FIREWORK_MODES,
   nightClockState,
+  buildFireworkVenues,
   scheduledVenuesForNight,
 } from '../fireworks-logic.js';
+import {ChillFlightLogic} from '../chill-flight-logic.js';
+import {simplex} from '../noise.js';
+import {VIEW_SPOT, viewSpots} from '../viewpoint-logic.js';
 import {nightKind} from '../night-calendar.js';
 import {
   LANTERNS,
@@ -123,6 +127,48 @@ check(
     start > -5.5 * hour && start < -4 * hour && LANTERNS.END < 4 * hour,
     'from dusk to the small hours'
   );
+}
+
+{
+  // Where you watch from (watch.js)
+  const WATER = 40;
+  const CONSTANTS = {WATER_LEVEL: WATER, MOUNTAIN_LEVEL: 180};
+  const height = (x, z) =>
+    ChillFlightLogic.getElevation(x, z, simplex, CONSTANTS);
+  const few = [];
+  const hidden = [];
+  for (const seed of [20261225, 42, 20270115]) {
+    ChillFlightLogic.WORLD_SEED = seed;
+    simplex.seed(seed);
+    const real = buildFireworkVenues(seed, {
+      waterLevel: WATER,
+      getElev: height,
+      highwayCrossing: ChillFlightLogic.highwayCrossing,
+      fallsX: ChillFlightLogic.FALLS_X,
+      fallsLipZ: ChillFlightLogic.FALLS_LIP_Z,
+      xmasSite: ChillFlightLogic.xmasVillageSite(simplex, CONSTANTS),
+    });
+    for (const place of real) {
+      const road = (x, z) => ChillFlightLogic.roadDistance(x, z) < 45;
+      const spots = viewSpots(place, height, road, WATER);
+      if (spots.length < 2) few.push(`${seed} ${place.name}`);
+      for (const s of spots) {
+        // (to the top of what's on there, from sitting height)
+        for (let t = 0.05; t < 1; t += 0.02) {
+          const x = s.x + (place.x - s.x) * t;
+          const z = s.z + (place.z - s.z) * t;
+          const eye = s.y + VIEW_SPOT.EYE;
+          if (height(x, z) > eye + (place.y + 60 - eye) * t) {
+            hidden.push(`${seed} ${place.name}`);
+            break;
+          }
+        }
+        if (s.y < WATER + 3 || road(s.x, s.z)) hidden.push('wet or on a road');
+      }
+    }
+  }
+  check(few.length === 0, `two places to watch each from, at least ${few}`);
+  check(hidden.length === 0, `with nothing in between ${hidden}`);
 }
 
 if (failed) process.exit(1);

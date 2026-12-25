@@ -1014,6 +1014,8 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Geser ke kiri dan kanan untuk berbelok, dorong ke atas agar lebih cepat',
   'Ski again': 'Ski lagi',
+  'Watch the fireworks': 'Tonton kembang api',
+  'Watch the lanterns': 'Tonton lentera',
   'Back to flying': 'Kembali terbang',
   'Swap seats': 'Pindah tempat duduk',
   'Drag to look around': 'Geser untuk melihat sekeliling',

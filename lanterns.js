@@ -195,9 +195,14 @@ const _was = new THREE.Vector3();
 const _move = new THREE.Vector3();
 const _box = new THREE.Box3();
 
+let up = false;
+/** Whether any are up, somewhere. */
+export const lanternsUp = () => up;
+
 /** Called once per frame while flying (not while paused). */
 export function updateLanterns(delta) {
   if (!mesh || state.isPaused || delta <= 0) return;
+  up = false;
   mesh.visible = glow.visible = false;
   const {venue} = tonight();
   if (!venue) return;
@@ -211,6 +216,7 @@ export function updateLanterns(delta) {
   if (age < 0 || age > LANTERNS.END - LANTERNS.START) return;
   const eye = camera.position;
   const far = Math.hypot(venue.x - eye.x, venue.z - eye.z);
+  up = precipitation.rain <= 0.16 || Boolean(night.lanterns);
   if (far > FAR) return;
   if (!night.lanterns) {
     // Not in the rain. (Once they're up, they stay up)
