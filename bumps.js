@@ -19,6 +19,7 @@ import {HOT_AIR} from './hot-air-logic.js';
 import {forEachHotAirBalloon, shoveHotAirBalloon} from './hot-air-balloons.js';
 import {forEachFerryPart} from './ferry.js';
 import {forEachCablePart} from './cable-car.js';
+import {forEachAirshipPart} from './airship.js';
 import {forEachTrainPart} from './train.js';
 import {forEachRoadCar} from './road-traffic.js';
 import {bumpRoadCar} from './road-traffic-logic.js';
@@ -139,6 +140,10 @@ function bodies() {
   });
   // The cable car's cabins and towers
   forEachCablePart(me.x, me.z, (key, x, y, z, radius) => {
+    add(key, x, y, z, radius, 0, () => {}).car = true;
+  });
+  // The airship
+  forEachAirshipPart(me.x, me.z, (key, x, y, z, radius) => {
     add(key, x, y, z, radius, 0, () => {}).car = true;
   });
   // The cars on the roads: knocked sideways out of their lane, easing back

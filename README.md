@@ -309,6 +309,7 @@ The world is populated with dynamic, procedural wildlife that adds life to the e
 - **Cable car and skiers:** Red cabins go round on a rope from a valley station up to a lodge on the great peak's shoulder. Each day's world gets its own line: the best straight way down from the lodge to level ground, with as few towers as keep the rope clear, found once and handed to the terrain workers with the railway. The cabins, stations and terrace bulbs light up after dark. 34 skiers carve down the ridge beside it, seven of them through a slalom course, throwing up snow in the turns; they're one draw call. Cabins, towers, stations and lodge are solid (`cable-logic.js`, `cable-models.js`, `cable-car.js`, `npm run test:cable`).
 - **Lantern festival:** One clear night in three, 280 paper lanterns are let go around midnight over one of the fireworks' eight venues, and drift up and away on the wind. The whole sky of them is one draw call, everyone sees the same ones, and a plane's wash pushes them aside (`lantern-logic.js`, `lanterns.js`, `npm run test:lanterns`).
 - **Night calendar:** Fireworks, lanterns and night balloons each get one night in three, so they're never in the sky together, and no balloon sets out near the night's event (`night-calendar.js`). On holidays the fireworks have every night.
+- **Airship:** A big, slow airship goes round the sights (the lighthouse, the falls, the great peak, the volcano, the canyon and the bays) in about half an hour, over whatever land lies ahead. It keeps to the world clock, so everyone sees it in the same place, and its cabin and lamps are lit after dark (`airship-logic.js`, `airship-models.js`, `airship.js`, `npm run test:airship`).
 - **Penguins:** Animated waddling penguins inhabit the icy terrain and floating icebergs of the deep north. About half the ice floes also have a grey seal or two lying on them (`SEAL_FLOE_CHANCE` in `terrain-gen.js`) that slip into the water as you come, like the penguins.
 
 ## Planes
@@ -750,6 +751,8 @@ The game supports various URL query parameters for deep linking to specific loca
 - **`ferryAt`**: Stands the ferry this far round its course, from 0 (at the mainland landing) to 1, for example `ferryAt=0.25`.
 - **`cable`**: Set to `0` to leave the cable car and skiers out.
 - **`lanterns`**: Set to `1` to hold the lantern festival every night, at the nearest of its places, or `0` for none.
+- **`airship`**: Set to `0` to leave the airship out.
+- **`airshipAt`**: Stands the airship this far round its tour, from 0 to 1, for example `airshipAt=0.25`.
 - **`fireworks`**: Set to `1` (`on` / `true`) to light up all eight firework venues every night for this visit (plus a local show ahead if you're far from every venue), or `0` (`off` / `false`) to disable night fireworks even on holidays.
 - **`room`**: A room code to join on load (what an invite link carries, with `seed`). See [Flying together](#flying-together).
 - **`relay`**: Use another relay for flying together, e.g. `relay=ws://localhost:8787` for one running locally with `npm run relay:dev` (or `npx -y wrangler dev` in `relay/`).
