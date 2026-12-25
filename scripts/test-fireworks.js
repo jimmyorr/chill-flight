@@ -125,19 +125,21 @@ function check(name, cond, detail = '') {
     venues.length === 8 && clearOfRunways
   );
 
-  // Check 32 consecutive nights aligned to 4 full 8-night epochs (96..127)
+  // Check 96 consecutive nights: the fireworks' 32 of them (one in three:
+  // night-calendar.js) are 4 full epochs of 8 venues
   const counts = {};
   let prevId = null;
-  let allSingle = true;
+  let oneInThree = true;
   let anyBackToBack = false;
-  for (let night = 96; night < 128; night++) {
+  for (let night = 96; night < 192; night++) {
     const tonight = scheduledVenuesForNight(
       venues,
       20261121,
       night,
       FIREWORK_MODES.SCHEDULED
     );
-    if (tonight.length !== 1) allSingle = false;
+    if (tonight.length !== (night % 3 === 0 ? 1 : 0)) oneInThree = false;
+    if (tonight.length === 0) continue;
     const id = tonight[0].venue.id;
     counts[id] = (counts[id] || 0) + 1;
     if (id === prevId) anyBackToBack = true;
@@ -145,8 +147,8 @@ function check(name, cond, detail = '') {
   }
   const everyVenueFourTimes = venues.every((v) => counts[v.id] === 4);
   check(
-    'Nightly shuffle-bag guarantees 1 show every night, visits every venue equally, and never repeats back-to-back',
-    allSingle && everyVenueFourTimes && !anyBackToBack,
+    'One show every third night, visiting every venue equally and never twice running',
+    oneInThree && everyVenueFourTimes && !anyBackToBack,
     `counts=${JSON.stringify(counts)}, backToBack=${anyBackToBack}`
   );
 

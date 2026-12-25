@@ -1,6 +1,7 @@
 // --- NIGHT FIREWORKS ---
 // Deterministic world-scheduled night fireworks (#23):
-// - Every night on the shared world clock (`state.worldClockNow`), one of the
+// - One night in three on the shared world clock (`state.worldClockNow`; the
+//   lantern festival and the balloons have the others), one of the
 //   world's ~8 curated market towns, harbors, and overlooks hosts an ~82-second
 //   fireworks festival (rotating through all venues via a seeded shuffle-bag so
 //   every player in a multiplayer room sees the exact same town light up at the

@@ -21,6 +21,8 @@ import {camera} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {precipitation} from './weather-manager.js';
 import {playBurner} from './sfx-events.js';
+import {nightKind} from './night-calendar.js';
+import {nightClockState} from './fireworks-logic.js';
 import {
   HOT_AIR,
   findField,
@@ -90,7 +92,17 @@ const _box = new THREE.Box3();
 const ground = (x, z) => Math.max(WATER_LEVEL, getElevation(x, z));
 const field = (x, z) =>
   goodField(x, z, getElevation, WATER_LEVEL) &&
-  ChillFlightLogic.alienAt(x, z, simplex) < 0.05;
+  ChillFlightLogic.alienAt(x, z, simplex) < 0.05 &&
+  // (nor where there'll be fireworks or lanterns tonight)
+  (FORCED || !hooks.nearNightEvent?.(x, z));
+
+// By night they fly only when it's their turn, not the fireworks' or the
+// lanterns' (night-calendar.js)
+function inTurn(kind) {
+  if (kind !== 'night') return true;
+  const {nightIndex} = nightClockState(state.worldClockNow || Date.now());
+  return nightKind(nightIndex) === 'balloons';
+}
 
 function setOut(at) {
   const kind = hourKind(state.sunY);
@@ -181,7 +193,8 @@ export function updateHotAirBalloons(delta) {
     // Not in rain, snow or a storm, nor in the middle of a game
     const calm =
       FORCED ||
-      (precipitation.rain < 0.05 &&
+      (inTurn(kind) &&
+        precipitation.rain < 0.05 &&
         precipitation.snow < 0.05 &&
         terrainUniforms.uStormSky.value < 0.3 &&
         !hooks.inGameMode?.());

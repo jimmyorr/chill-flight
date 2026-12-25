@@ -1,11 +1,13 @@
 // --- FIREWORKS LOGIC ---
 // Pure, deterministic world-scheduled night fireworks logic:
 // - Curated roster of ~8 deterministic towns, harbors, and overlooks per seed
-// - Fair nightly shuffle-bag schedule keyed to `(WORLD_SEED, nightIndex)` on
-//   the shared world clock (1 guaranteed venue every night, all venues on
-//   Dec 31 / Jan 1 / Jul 4 or `?fireworks=1`, zero back-to-back repeats)
+// - Fair shuffle-bag schedule keyed to `(WORLD_SEED, nightIndex)` on the
+//   shared world clock (one venue on one night in three, by
+//   night-calendar.js; all venues on Dec 31 / Jan 1 / Jul 4 or
+//   `?fireworks=1`; zero back-to-back repeats)
 // - Noon-anchored night clock so midnight sits seamlessly mid-show
 // - Exact drag+gravity mortar ballistics and allocation-free star generators
+import {nightKind, nightTurn} from './night-calendar.js';
 
 const TAU = Math.PI * 2;
 
@@ -209,9 +211,25 @@ function shuffledIndices(count, seedKey) {
   return arr;
 }
 
+// Which of `count` places has turn `turn`: each once in every `count` turns,
+// never the same one twice running
+export function shuffledTurn(count, seed, turn, salt) {
+  if (count === 1) return 0;
+  const epoch = Math.floor(turn / count);
+  const slot = ((turn % count) + count) % count;
+  const perm = shuffledIndices(count, mixHash(seed, epoch, salt));
+  const prevPerm = shuffledIndices(count, mixHash(seed, epoch - 1, salt));
+  if (perm[0] === prevPerm[count - 1]) {
+    const tmp = perm[0];
+    perm[0] = perm[1];
+    perm[1] = tmp;
+  }
+  return perm[slot];
+}
+
 // Picks tonight's active firework venue(s) deterministically from `(seed, nightIndex)`:
-// - SCHEDULED: 1 guaranteed venue every night via seeded N-night permutation
-//   (every venue gets a turn once per N nights, never repeating across epoch seams)
+// - SCHEDULED: 1 venue on the fireworks' own nights, one in three
+//   (night-calendar.js), each venue once in every N of them
 // - HOLIDAY / FORCED: every venue in the world puts on a staggered show!
 export function scheduledVenuesForNight(venues, seed, nightIndex, mode) {
   if (!venues || venues.length === 0 || mode === FIREWORK_MODES.OFF) return [];
@@ -222,18 +240,9 @@ export function scheduledVenuesForNight(venues, seed, nightIndex, mode) {
       timeOffset: ((idx * 1.7) % 6.0) - 2.0,
     }));
   }
-  if (n === 1) return [{venue: venues[0], timeOffset: 0}];
-
-  const epoch = Math.floor(nightIndex / n);
-  const slot = ((nightIndex % n) + n) % n;
-  const perm = shuffledIndices(n, mixHash(seed, epoch, 0x517cc1b7));
-  const prevPerm = shuffledIndices(n, mixHash(seed, epoch - 1, 0x517cc1b7));
-  if (perm[0] === prevPerm[n - 1]) {
-    const tmp = perm[0];
-    perm[0] = perm[1];
-    perm[1] = tmp;
-  }
-  return [{venue: venues[perm[slot]], timeOffset: 0}];
+  if (nightKind(nightIndex) !== 'fireworks') return [];
+  const pick = shuffledTurn(n, seed, nightTurn(nightIndex), 0x517cc1b7);
+  return [{venue: venues[pick], timeOffset: 0}];
 }
 
 // Exact analytical launch velocity `v0` so a shell under exponential air drag

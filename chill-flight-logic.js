@@ -230,6 +230,8 @@ export const ChillFlightLogic = {};
   const HOT_AIR_PARAM = getSwitchParam('hotair');
   // ?fireworks=0/1: night fireworks off or forced on for this visit (fireworks.js)
   const FIREWORKS_PARAM = getSwitchParam('fireworks');
+  // ?lanterns=1 or 0, the same for the lantern festival (lanterns.js)
+  const LANTERNS_PARAM = getSwitchParam('lanterns');
   // ?hints=0: no tap-move hints in the sky this visit, whatever the setting
   // (tap-help.js); scripted runs (smoke tests, promos) pass it
   const HINTS_PARAM = getSwitchParam('hints');
@@ -8597,6 +8599,7 @@ export const ChillFlightLogic = {};
   exports.TRAFFIC_PARAM = TRAFFIC_PARAM;
   exports.HOT_AIR_PARAM = HOT_AIR_PARAM;
   exports.FIREWORKS_PARAM = FIREWORKS_PARAM;
+  exports.LANTERNS_PARAM = LANTERNS_PARAM;
   exports.WEIGHTED_ROLL_PARAM = WEIGHTED_ROLL_PARAM;
   exports.FULL_STICK_PARAM = FULL_STICK_PARAM;
   exports.STICK_RADIUS_PARAM = STICK_RADIUS_PARAM;
