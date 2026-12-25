@@ -15,6 +15,7 @@ import {
   WINDMILL_ROT_Y,
 } from './terrain-gen.js';
 import {ART_PAINTED, ART_POST} from './art-style.js';
+import {fillVertexColor} from './low-poly.js';
 import {RAMP, rampProfile} from './ramp-logic.js';
 import {assembleBird, getBirdPropParts} from './bird-models.js';
 import * as polyforkLighthouse from './third-party/polyfork/old-lighthouse-48ca6c.mjs';
@@ -2778,9 +2779,11 @@ function createBushGeometry() {
   geom.setIndex(idx);
   return geom;
 }
-export var bushGeo = createBushGeometry();
+// (White corners, so it can share the trees' leaf shader)
+export var bushGeo = fillVertexColor(createBushGeometry(), 1, 1, 1);
 export var bushBaseMat = createMaterial({
   color: 0xffffff,
+  vertexColors: true,
   flatShading: true,
   foliage: true,
 }); // For instance coloring
@@ -4034,15 +4037,21 @@ export const windUniforms = {uWindStrength: {value: 1}};
 export const WIND_DIR_GLSL = `normalize(vec3(${WIND_DIR_X.toFixed(1)}, 0.0, ${WIND_DIR_Z.toFixed(1)}))`;
 export {WINDMILL_ROT_Y};
 
+// How a crown bends: from what height up, and by how much a unit above it (the
+// numbers are uniforms, so trees and bushes share a shader)
 function addWindSway(material, {bendStart, bendPerUnit}) {
   const base = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     shader.uniforms.uTime = animationUniforms.uTime;
     shader.uniforms.uWindStrength = windUniforms.uWindStrength;
+    shader.uniforms.uWindBend = {
+      value: new THREE.Vector2(bendStart, bendPerUnit),
+    };
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       `#include <common>
+       uniform vec2 uWindBend;
        uniform float uTime;
        uniform float uWindStrength;`
     );
@@ -4060,7 +4069,7 @@ function addWindSway(material, {bendStart, bendPerUnit}) {
        float gust = 0.55 + 0.45 * sin(uTime * 0.31 + treePos.x * 0.0021 + treePos.y * 0.0013);
        float sway = (0.6 + sin(uTime * 1.25 + swayPhase) + 0.3 * sin(uTime * 2.7 + swayPhase * 1.7))
                   * gust * uWindStrength;
-       float bend = max(transformed.y - ${bendStart.toFixed(1)}, 0.0) * ${bendPerUnit.toFixed(4)};
+       float bend = max(transformed.y - uWindBend.x, 0.0) * uWindBend.y;
        // World-space offset, in this instance's space (rotation and uniform scale).
        vec3 swayWorld = ${WIND_DIR_GLSL} * sway * bend;
        transformed += transpose(treeBasis) * swayWorld / max(dot(treeBasis[0], treeBasis[0]), 1e-4);`
@@ -4089,11 +4098,15 @@ function addPropWash(material, {bendStart, bendPerUnit, push}) {
     base(shader, renderer);
     shader.uniforms.uTime = animationUniforms.uTime;
     shader.uniforms.uWash = washUniforms.uWash;
+    shader.uniforms.uWashBend = {
+      value: new THREE.Vector2(bendStart, bendPerUnit * push),
+    };
     const needsTime = !/uniform float uTime;/.test(shader.vertexShader);
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       `#include <common>
        uniform vec4 uWash;
+       uniform vec2 uWashBend;
        ${needsTime ? 'uniform float uTime;' : ''}`
     );
     shader.vertexShader = shader.vertexShader.replace(
@@ -4116,7 +4129,7 @@ function addPropWash(material, {bendStart, bendPerUnit, push}) {
            vec2 washPush = washDv / max(washD, 10.0) * s;
            float washPhase = dot(instanceMatrix[3].xz, vec2(0.031, 0.023));
            washPush += vec2(-washPush.y, washPush.x) * sin(uTime * 13.0 + washPhase) * 0.3;
-           float washBend = max(transformed.y - ${bendStart.toFixed(1)}, 0.0) * ${(bendPerUnit * push).toFixed(4)}
+           float washBend = max(transformed.y - uWashBend.x, 0.0) * uWashBend.y
                           * (1.0 + 0.25 * sin(uTime * 9.0 + washPhase * 2.0));
            vec3 washWorld = vec3(washPush.x, -0.3 * s, washPush.y) * washBend;
            transformed += transpose(washBasis) * washWorld / max(dot(washBasis[0], washBasis[0]), 1e-4);
@@ -4128,6 +4141,7 @@ function addPropWash(material, {bendStart, bendPerUnit, push}) {
   material.customProgramCacheKey = () => key + 'propWash';
 }
 addPropWash(treeLeavesBaseMat, {bendStart: 4, bendPerUnit: 0.08, push: 3.2});
+addWindSway(bushBaseMat, {bendStart: 0, bendPerUnit: 0.05});
 addPropWash(bushBaseMat, {bendStart: 0, bendPerUnit: 0.25, push: 3.2});
 
 // While a mushroom trip is on (mushroom-trip.js), the mushrooms near the
