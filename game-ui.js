@@ -819,13 +819,9 @@ if (overlay && renderer) {
   // - generates the sound effects' noise loops
   // - starts drawing the map around the plane (minimap.js)
   // Compiles every shader in the scene, then waits for each to link. It
-  // runs first once some terrain is in (most materials appear with the first
-  // chunks), overlapping the rest of the terrain loading, then again at the
-  // end for anything new. No frames meanwhile: the screen is covered, and
-  // drawing them would only compete with the compiling
+  // runs over and over while the terrain loads (compileWhileLoading), so what
+  // each chunk brings is under way at once, then at the end for anything new
   const compileAll = async () => {
-    const wasWarming = state.isWarmingUp;
-    state.isWarmingUp = true;
     try {
       if (renderer.extensions.has('KHR_parallel_shader_compile')) {
         await renderer.compileAsync(scene, camera);
@@ -843,11 +839,18 @@ if (overlay && renderer) {
       }
     } catch (e) {
       log.warn('Shader warm-up failed', e);
-    } finally {
-      state.isWarmingUp = wasWarming;
     }
   };
-  let earlyCompile = null;
+  const loadedShare = () => getChunkLoadingProgress?.() ?? 1;
+  const compileWhileLoading = async () => {
+    while (loadedShare() < 1) {
+      await compileAll();
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  };
+  let compiling = null;
+  let compileFrom = 0;
+  let earlyWarmUps = null;
   // Things that only appear later in flight (road cars, other planes, the
   // lens flare) set out by the plane strictly for the final warm-up pass
   // (hooks.warmUps), while CPU-only prep (hooks.earlyWarmUps) runs alongside
@@ -888,7 +891,7 @@ if (overlay && renderer) {
   };
   const warmUp = async () => {
     const t0 = performance.now();
-    await earlyCompile;
+    await Promise.all([compiling, earlyWarmUps]);
     const tEarly = performance.now();
     const early = renderer.info.programs.length;
     state.isWarmingUp = true;
@@ -957,6 +960,8 @@ if (overlay && renderer) {
     await new Promise((r) => requestAnimationFrame(r));
     performanceMonitor.reset();
     state.warmUpMs = {
+      from: Math.round(compileFrom), // since the page opened, as is land
+      land: Math.round(t0),
       early: Math.round(tEarly - t0),
       rest: Math.round(tCompiled - tEarly),
       draw: Math.round(tShaders - tCompiled),
@@ -976,6 +981,9 @@ if (overlay && renderer) {
     if (stuckEl) stuckEl.hidden = true;
     progressContainer.classList.remove('hidden');
     progressContainer.classList.add('visible');
+    // No frames until all is ready: the screen is covered, and the first one
+    // held the page up while it set up every shader it needed, one by one
+    state.isLoadingUnseen = true;
 
     const msgEl = document.getElementById('splash-loading-msg');
     const messages = [
@@ -989,12 +997,7 @@ if (overlay && renderer) {
     if (msgEl) msgEl.textContent = messages[messageIndex];
 
     const loadInterval = setInterval(() => {
-      let progress;
-      if (getChunkLoadingProgress) {
-        progress = getChunkLoadingProgress();
-      } else {
-        progress = 1.0; // Fallback
-      }
+      const progress = loadedShare();
 
       // Terrain fills the bar to 90%, the warm-up the rest
       progressBar.style.width = `${progress * 90}%`;
@@ -1010,18 +1013,22 @@ if (overlay && renderer) {
         }
       }
 
-      if (progress >= 0.25 && !earlyCompile) {
-        earlyCompile = Promise.all([
-          compileAll(),
-          ...hooks.earlyWarmUps.map((fn) =>
+      if (!compiling) {
+        compileFrom = performance.now();
+        compiling = compileWhileLoading();
+      }
+      if (progress >= 0.25 && !earlyWarmUps) {
+        earlyWarmUps = Promise.all(
+          hooks.earlyWarmUps.map((fn) =>
             fn().catch((e) => log.warn('Early warm-up step failed', e))
-          ),
-        ]);
+          )
+        );
       }
 
       if (progress >= 1.0) {
         clearInterval(loadInterval);
         warmUp().then(() => {
+          state.isLoadingUnseen = false;
           progressBar.style.width = '100%';
           if (msgEl) msgEl.textContent = messages[3];
           onLoaded();

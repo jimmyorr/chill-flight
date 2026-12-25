@@ -593,6 +593,7 @@ function performFrame(timestamp) {
       loadingOverlay.style.display !== 'none' &&
       !state.isIntroTransitionActive &&
       !state.isWarmingUp &&
+      !state.isLoadingUnseen &&
       !state.vrSplashSkipRender
     ) {
       // As in flight (with the art style's outline pass), so its shaders

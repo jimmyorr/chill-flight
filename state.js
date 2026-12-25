@@ -285,6 +285,7 @@ export const state = {
   isIntroTransitionActive: false,
   // The loading screen's shader warm-up is running (game-ui.js)
   isWarmingUp: false,
+  isLoadingUnseen: false, // the loading screen covers the first load: no frames
   introTransitionStartTime: 0,
   freeCamDeltaX: 0,
   freeCamDeltaY: 0,
