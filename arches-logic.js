@@ -464,7 +464,7 @@ function* findSeaArches(E, simplex, water, rand) {
         }
       }
     }
-    if (!through) continue;
+    if (!through || ChillFlightLogic.ferryDistance(x, z) < 150) continue;
     const desert = desertAt(x, z, simplex);
     const arch = seaArch(x, z, best.dir, water, rand, {
       W,

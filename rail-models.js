@@ -32,7 +32,7 @@ const _color = new THREE.Color();
 
 // Collects painted faces. Each is wound to look away from a point behind it
 // (`from`), or toward it (`toward`: the insides of arches and tunnels).
-class Builder {
+export class Builder {
   constructor() {
     this.pos = [];
     this.col = [];

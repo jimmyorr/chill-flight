@@ -1120,7 +1120,7 @@ function nearPlane(x, z, range) {
 
 // Foam spreading in a V behind the boats as they drift and patrol, laid as
 // they move (flight-camera.js works out where they are)
-function boatWake(boats, scale) {
+export function boatWake(boats, scale) {
   if (!boats) return;
   for (const b of boats) {
     if (b.worldX === undefined || b.sunk || b.hidden) continue;
