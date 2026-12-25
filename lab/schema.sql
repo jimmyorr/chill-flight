@@ -14,5 +14,8 @@ CREATE TABLE IF NOT EXISTS runs (
   result TEXT,                  -- JSON
   picture TEXT                  -- a small JPEG data URL of the last frame
 );
+-- The phones ask for the next run every 10 seconds: without this, each time
+-- reads every row, and the free plan limits rows read a day
+CREATE INDEX IF NOT EXISTS runs_state ON runs (state, phone);
 -- key: what the phone's link must carry; seen iphone, android or mac: when each last asked
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT);
