@@ -402,7 +402,15 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.uTerrainNoiseTex = {value: terrainNoiseTex};
   addAtmosphereUniforms(shader);
 
+  // In the anime style all land takes its haze by corner, plain or not: it's
+  // painted flatter, and the shorter code gets a phone flying sooner
+  const cornerHaze = `
+    #if ${ART_PAINTED ? 1 : 0} || defined(PLAIN_LAND)
+      #define CORNER_HAZE
+    #endif
+  `;
   shader.vertexShader =
+    cornerHaze +
     `
     uniform vec2 uCameraPosXZ;
     uniform float uRenderRadius;
@@ -416,7 +424,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
   ` +
     TRIP_GROUND_VERTEX_GLSL +
     `
-    #ifdef PLAIN_LAND
+    #ifdef CORNER_HAZE
       // Haze and cloud shade by corner, 37.5 units apart, not by pixel
       varying vec4 vHaze;
       varying float vCloudShade;
@@ -452,7 +460,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
      if (tripLift != 0.0) {
        gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, tripLift, 0.0, 0.0));
      }
-     #ifdef PLAIN_LAND
+     #ifdef CORNER_HAZE
        vCloudShade = cloudShadowAt(vWorldPosition);
        #ifdef USE_FOG
          vHaze = hazeAt(vWorldPosition, -mvPosition.z,
@@ -474,6 +482,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
 
   shader.fragmentShader =
     (ART_PAINTED ? '#define ANIME_TERRAIN\n' : '') +
+    cornerHaze +
     `
     // The way the drawn triangle faces (up), set first thing in main
     vec3 landFace;
@@ -490,7 +499,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform float uGroundShade;
     uniform sampler2D uGroundShadeMap;
     varying vec3 vWorldPosition;
-    #ifdef PLAIN_LAND
+    #ifdef CORNER_HAZE
       varying vec4 vHaze;
       varying float vCloudShade;
       #define cloudShadowAt(p) vCloudShade
@@ -601,7 +610,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       p = mat2(0.8, -0.6, 0.6, 0.8) * p * 2.07 + vec2(17.3, 9.1);
       return v + terrainNoise(p) * 0.38;
     }
-    #ifndef PLAIN_LAND
+    #if !defined(PLAIN_LAND) && !defined(ANIME_TERRAIN)
     float terrainPlaya(vec2 p) {
       vec2 ip = floor(p);
       vec2 fp = fract(p);
@@ -641,7 +650,10 @@ terrainMaterial.onBeforeCompile = (shader) => {
       float yFoot = length(vec2(dFdx(vWorldPosition.y), dFdy(vWorldPosition.y)));
 
       // Close-range temperate ground mottling (soil, rock & meadow patches)
-      float groundFade = (1.0 - smoothstep(350.0, 1800.0, vDistanceXZ)) * smoothstep(0.55, 0.80, upY) * nonSnow * nonDesert;
+      float groundFade = (1.0 - smoothstep(350.0, 1800.0, vDistanceXZ)) * smoothstep(0.55, 0.80, upY) * nonSnow;
+      #ifndef ANIME_TERRAIN
+        groundFade *= nonDesert;
+      #endif
       if (groundFade > 0.005) {
         float fineAA = 1.0 - smoothstep(0.8, 3.2, foot);
         float medPatch = terrainNoise(wp * 0.028) * 0.6 + terrainNoise(wp * 0.095 + 5.7) * 0.4 - 0.5;
@@ -673,7 +685,19 @@ terrainMaterial.onBeforeCompile = (shader) => {
       // Desert detail across landforms & ~3 km regions (excludes snow, green
       // vegetation, and neutral grey roadbeds)
       float desertAmt = (1.0 - nonDesert) * nonSnow * (1.0 - green) * smoothstep(0.04, 0.10, c.r - c.b);
-      #ifndef PLAIN_LAND
+      #if defined(ANIME_TERRAIN) && !defined(PLAIN_LAND)
+      // (anime's desert: broad warm and cool washes, and the red walls' layers)
+      float desertFade = (1.0 - smoothstep(1500.0, 3600.0, vDistanceXZ)) * desertAmt;
+      if (desertFade > 0.004) {
+        float broad = (terrainFbm2(wp * 0.011 + 3.1) - 0.5) * (1.0 - smoothstep(8.0, 26.0, foot));
+        c *= mix(vec3(1.0), mix(vec3(0.92, 0.948, 1.012), vec3(1.08, 1.038, 0.945), smoothstep(-0.27, 0.27, broad)), desertFade * 0.8);
+        float looseSand = smoothstep(0.30, 0.42, c.g / max(c.r, 1e-3)) * smoothstep(0.58, 0.82, upY);
+        float slopeRock = (1.0 - looseSand) * (1.0 - 0.78 * smoothstep(0.78, 0.95, upY));
+        float strataY = vWorldPosition.y * 0.14 + broad * 3.0;
+        float strata = (sin(strataY) * 0.68 + sin(strataY * 2.6 + 1.1) * 0.32) * (1.0 - smoothstep(2.5, 8.5, yFoot));
+        c *= mix(vec3(1.0), mix(vec3(0.915, 0.94, 0.98), vec3(1.085, 1.045, 0.97), 0.5 + 0.5 * strata), slopeRock * desertFade * 0.78);
+      }
+      #elif !defined(PLAIN_LAND)
       float desertMidFade = (1.0 - smoothstep(1500.0, 3600.0, vDistanceXZ)) * desertAmt;
       if (desertMidFade > 0.004) {
         float gRatio = c.g / max(c.r, 1e-3);
@@ -741,38 +765,35 @@ terrainMaterial.onBeforeCompile = (shader) => {
       // vertical columnar basalt flutes inside East Alien (X > 42000).
       float nonDesertRock = (1.0 - smoothstep(0.58, 0.84, upY)) * nonSnow * (1.0 - green) * (1.0 - desertAmt);
       float rockFade = (1.0 - smoothstep(1400.0, 3800.0, vDistanceXZ)) * nonDesertRock;
+      #ifdef ANIME_TERRAIN
+        rockFade *= smoothstep(42000.0, 50000.0, wp.x);
+      #endif
       if (rockFade > 0.005) {
         float cragAA = 1.0 - smoothstep(2.0, 7.5, max(foot, yFoot));
         // Along the wall: world x or z, whichever the face runs closer to
         // (following the face itself sparkles far from the world's middle)
         float alongWall = abs(faceN.x) > abs(faceN.z) ? wp.y : wp.x;
+        #ifdef ANIME_TERRAIN
+        vec3 rockTint = vec3(1.0);
+        float rockMod = 0.0;
+        #else
         vec2 wallUV = vec2(alongWall, vWorldPosition.y);
         float crag = (terrainFbm2(wallUV * 0.022 + vec2(3.1, 13.7)) - 0.5) * cragAA;
         vec3 rockTint = mix(vec3(0.88, 0.93, 1.05), vec3(1.10, 1.04, 0.94), clamp(0.5 + 0.55 * crag, 0.0, 1.0));
         float rockMod = crag * 0.14;
+        #endif
         #ifndef PLAIN_LAND
         float eastAlien = smoothstep(42000.0, 50000.0, wp.x);
         if (eastAlien > 0.005) {
           float colAA = 1.0 - smoothstep(1.8, 7.2, foot);
           float jointAA = 1.0 - smoothstep(2.4, 8.5, yFoot);
-          vec2 absN = abs(faceN.xz);
-          float wZWall = smoothstep(0.30, 0.70, absN.x / max(absN.x + absN.y, 1e-4));
-          vec2 lwp = mod(wp, 1024.0);
-          float phaseX = lwp.x * 0.22 + sin(lwp.x * 0.045) * 0.35;
-          float phaseZ = lwp.y * 0.22 + sin(lwp.y * 0.045) * 0.35;
-          float idX = floor(phaseX / 3.14159);
-          float idZ = floor(phaseZ / 3.14159);
-          float fluteX = abs(sin(phaseX));
-          float fluteZ = abs(sin(phaseZ));
-          float grooveX = 1.0 - smoothstep(0.06, 0.28, fluteX);
-          float grooveZ = 1.0 - smoothstep(0.06, 0.28, fluteZ);
-          float faceX = smoothstep(0.24, 0.90, fluteX) * (0.54 + 0.46 * terrainHash(vec2(idX, 7.3)));
-          float faceZ = smoothstep(0.24, 0.90, fluteZ) * (0.54 + 0.46 * terrainHash(vec2(idZ, 13.9)));
-          float jointX = 1.0 - smoothstep(0.04, 0.16, abs(sin(vWorldPosition.y * 0.15 + terrainHash(vec2(idX, 19.1)) * 2.4)));
-          float jointZ = 1.0 - smoothstep(0.04, 0.16, abs(sin(vWorldPosition.y * 0.15 + terrainHash(vec2(idZ, 23.7)) * 2.4)));
-          float colFace = mix(faceX, faceZ, wZWall);
-          float groove = mix(grooveX, grooveZ, wZWall);
-          float joint = mix(jointX, jointZ, wZWall);
+          float along = mod(alongWall, 1024.0);
+          float phase = along * 0.22 + sin(along * 0.045) * 0.35;
+          float column = floor(phase / 3.14159);
+          float flute = abs(sin(phase));
+          float groove = 1.0 - smoothstep(0.06, 0.28, flute);
+          float colFace = smoothstep(0.24, 0.90, flute) * (0.54 + 0.46 * terrainHash(vec2(column, 7.3)));
+          float joint = 1.0 - smoothstep(0.04, 0.16, abs(sin(vWorldPosition.y * 0.15 + terrainHash(vec2(column, 19.1)) * 2.4)));
           vec3 basaltTint = mix(vec3(0.72, 0.86, 1.05), vec3(0.95, 1.08, 1.15), colFace);
           float basaltMod = (colFace - 0.42) * 0.24 * colAA - (groove * 0.26 * colAA + joint * 0.11 * jointAA);
           rockTint = mix(rockTint, basaltTint, eastAlien);
@@ -852,6 +873,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
         // full sun instead of clipping to white
         float pale = smoothstep(0.6, 0.85, dot(c, vec3(0.299, 0.587, 0.114)));
         c *= 1.0 - 0.18 * pale * max(beach, earth);
+        #ifndef GRASS_BLADES
         // Cliffs read as painted rock: the grass and sand colors that smear
         // down a steep face from its brink and foot turn to a warm stone
         // (rock keeps a little of its own hue, so red canyon walls stay red),
@@ -874,6 +896,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
           vec3 stone = mix(vec3(l) * vec3(1.08, 0.99, 0.86), c, keepHue) * (0.86 + 0.28 * stroke);
           c = mix(c, stone, cliff * 0.9);
         }
+        #endif
       }
       void main() {`
     );
@@ -884,6 +907,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
+      #ifndef GRASS_BLADES
       {
         vec3 faceN = landFace;
         // Bare rock only: steep, and neither vegetation (green-dominant)
@@ -897,7 +921,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
         float sky = 0.7 + 0.45 * smoothstep(-0.2, 0.8, faceN.y * 0.6 + sunFace * 0.4);
         reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.1, 1.02, 0.88) * lit, rock);
         reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.92, 0.94, 1.1) * sky, rock);
-      }`
+      }
+      #endif`
     );
   } else {
     // Low-poly style: keep shadowed volcanic/alpine cliffs sculpted with cool
@@ -956,7 +981,8 @@ terrainMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     `#include <fog_fragment>`,
     `
-     #ifndef PLAIN_LAND
+     #if !defined(PLAIN_LAND) || defined(GRASS_BLADES)
+     #ifndef GRASS_BLADES
      // Volcano caldera twilight & night ember glow around (-5000, 5000):
      // upward magma bounce inside the crater throat, warm rim halo along the
      // summit crest, and glowing radial volcanic fissures at dusk and night.
@@ -982,6 +1008,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
          }
        }
      }
+     #endif
      // Mushroom-trip iridescent breeze sheen (mushroom-trip.js): lazy, soft
      // seafoam / orchid / warm-gold gusts drifting slowly across dry land
      if (uTripGround.y > 0.001 && vDistanceXZ < 8500.0) {
@@ -1006,7 +1033,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
        }
      }
      #endif
-     #if defined(USE_FOG) && defined(PLAIN_LAND)
+     #if defined(USE_FOG) && defined(CORNER_HAZE)
        gl_FragColor.rgb = gl_FragColor.rgb * vHaze.a + vHaze.rgb;
      #elif defined(USE_FOG)
        vec3 fogSkyColor = fogSkyColorAt(vWorldPosition);
