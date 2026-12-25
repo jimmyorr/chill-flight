@@ -22,7 +22,7 @@ import {
   FOG_SKY_FRAGMENT_GLSL,
   FOG_SKY_VERTEX_GLSL,
   SKY_TABLE_GLSL,
-  SUN_CORE_GLSL,
+  HAZE_SUN_GLSL,
   TRIP_GROUND_VERTEX_GLSL,
   WATER_LEVEL,
   terrainUniforms,
@@ -117,7 +117,7 @@ farMaterial.onBeforeCompile = (shader) => {
     varying float vDistanceXZ;
     varying vec3 vFarWorldPos;
   ` +
-    SUN_CORE_GLSL +
+    HAZE_SUN_GLSL +
     SKY_TABLE_GLSL +
     FAR_SEA_GLSL +
     FOG_SKY_FRAGMENT_GLSL +

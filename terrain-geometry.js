@@ -87,7 +87,7 @@ import {
   FOG_SKY_VERTEX_GLSL,
   SETTLED_SNOW_GLSL,
   SKY_TABLE_GLSL,
-  SUN_CORE_GLSL,
+  HAZE_SUN_GLSL,
   UNSHADED_GLSL,
   addDayLight,
   unlessByDay,
@@ -505,7 +505,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
       varying float vCloudShade;
       #define cloudShadowAt(p) vCloudShade
     #else
-      ${SUN_CORE_GLSL}
+      ${HAZE_SUN_GLSL}
       ${FOG_SKY_FRAGMENT_GLSL}
       ${CLOUD_SHADOW_GLSL}
       ${GROUND_FOG_GLSL}
@@ -1288,7 +1288,7 @@ waterMaterial.onBeforeCompile = function (shader) {
         uniform float uWaterReflAmt;
         uniform vec4 uPlaneReflWake;
     ` +
-    SUN_CORE_GLSL +
+    HAZE_SUN_GLSL +
     SKY_TABLE_GLSL +
     FAR_SEA_GLSL +
     FOG_SKY_FRAGMENT_GLSL +

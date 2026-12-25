@@ -543,11 +543,20 @@ vec3 skyFromTable(vec3 d, vec3 sunDir) {
 }
 `;
 
+// GLSL: SUN_CORE_GLSL's sunCoreAt for haze on lit surfaces, with the sun's
+// color and strength worked out once a frame (updateHaze)
+export const HAZE_SUN_GLSL = `
+uniform vec3 uHazeSun;
+vec3 sunCoreAt(vec3 d, vec3 sunDir) {
+  return uHazeSun * (pow(max(0.0, dot(d, sunDir)), 512.0) * smoothstep(-0.12, 0.04, d.y));
+}
+`;
+
 // GLSL for fog toward the sky color, split between the stages: the smooth
 // parts of the sky color vary slowly across a surface, so large surfaces
 // (terrain, water, the distant ring) look them up per vertex, and only add the
 // sun's narrow core per pixel. Needs uniform uSunDirection in both stages,
-// SKY_TABLE_GLSL in the vertex shader and SUN_CORE_GLSL in the fragment shader.
+// SKY_TABLE_GLSL in the vertex shader and HAZE_SUN_GLSL in the fragment shader.
 // Vertex: call fogSkyVertex(worldPosition) once the world position is known.
 export const FOG_SKY_VERTEX_GLSL = `
 varying vec3 vFogSky;
@@ -1183,15 +1192,48 @@ export const atmosphereUniforms = {
   uCloudShadow: {value: 0},
   // The cumulus deck's height
   uShadowDeck: {value: 3000},
-  // How much low mist lies in the valleys, 0 to 1 (morning and after rain)
-  uGroundFog: {value: 0},
-  // The mist's density at the water line and how fast it thins with height
-  // (its scale height, in units)
-  uGroundFogShape: {value: new THREE.Vector2(0.0025, 100)},
-  // How much of that mist is the east alien land's haze, 0 to 1: grey-teal,
-  // deeper (it climbs the basalt spires) and faintly glowing at night
-  uGroundFogAlien: {value: 0},
+  // The mist and the sun in the haze, as updateHaze works them out once a
+  // frame, so the sums aren't in every shader. The mist's density at the water
+  // line and how fast it thins with height (its scale height, in units)
+  uGroundFogShape: {value: new THREE.Vector2(0, 100)},
+  // The mist's color, the share of the haze's color it keeps (w), and what
+  // it gains toward a low sun
+  uGroundFogColor: {value: new THREE.Vector4(1, 1, 1, 0)},
+  uGroundFogSun: {value: new THREE.Vector3()},
+  // The sun's narrow core in the haze (sunCoreAt)
+  uHazeSun: {value: new THREE.Vector3()},
 };
+// How much low mist lies in the valleys, 0 to 1 (morning and after rain), and
+// how much of that is the east alien land's haze: grey-teal, deeper (it climbs
+// the basalt spires) and faintly glowing at night
+export const groundMist = {amount: 0, alien: 0};
+
+const _mist = new THREE.Vector3();
+const _teal = new THREE.Vector3();
+const _dayTeal = new THREE.Vector3(0.58, 0.78, 0.8);
+export function updateHaze(sunY) {
+  const {smoothstep, lerp} = THREE.MathUtils;
+  const u = atmosphereUniforms;
+  const {amount, alien} = groundMist;
+  u.uGroundFogShape.value.set(0.0025 * amount, lerp(100, 220, alien));
+  const day = smoothstep(sunY, -0.05, 0.1);
+  const lowSun = 1 - smoothstep(sunY, 0.1, 0.4);
+  // Whiter than the haze by day
+  const lit = 0.45 * day * lerp(0.35, 1, day) * (1 - alien);
+  _mist.set(0.92, 0.94, 0.98).multiplyScalar(lit);
+  // Alien haze: grey-teal by day, a dim teal glow by night
+  const tealShare = lerp(0.75, 0.55, day);
+  _teal.set(0.16, 0.36, 0.38).lerp(_dayTeal, day);
+  _mist.addScaledVector(_teal, tealShare * alien);
+  const keep = (1 - 0.45 * day) * (1 - alien) + (1 - tealShare) * alien;
+  u.uGroundFogColor.value.set(_mist.x, _mist.y, _mist.z, keep);
+  u.uGroundFogSun.value.set(0.08, -0.08, -0.3).multiplyScalar(lit * lowSun);
+  // As in SUN_CORE_GLSL: golden-amber at the horizon, white higher up
+  const up = smoothstep(sunY, -0.01, 0.12);
+  u.uHazeSun.value
+    .set(1, lerp(0.65, 0.95, up), lerp(0.25, 0.8, up))
+    .multiplyScalar(lerp(0.8, 2.5, up) * smoothstep(sunY, -0.01, 0.05));
+}
 export function addAtmosphereUniforms(shader) {
   Object.assign(shader.uniforms, atmosphereUniforms);
 }
@@ -1284,13 +1326,12 @@ export const UNSHADED_GLSL = `
 // lit colour (whiter than the haze, warm toward a low sun). Needs
 // uSunDirection.
 export const GROUND_FOG_GLSL = `
-uniform float uGroundFog;
 uniform vec2 uGroundFogShape;
-uniform float uGroundFogAlien;
+uniform vec4 uGroundFogColor;
+uniform vec3 uGroundFogSun;
 float groundFogAlong(vec3 cam, vec3 p) {
-  if (uGroundFog <= 0.0) return 0.0;
-  float DENSITY = uGroundFogShape.x;
-  float HEIGHT = mix(uGroundFogShape.y, 220.0, uGroundFogAlien);
+  if (uGroundFogShape.x <= 0.0) return 0.0;
+  float HEIGHT = uGroundFogShape.y;
   float y0 = max(cam.y - ${WATER_LEVEL.toFixed(1)}, 0.0);
   float y1 = max(p.y - ${WATER_LEVEL.toFixed(1)}, 0.0);
   float dy = y1 - y0;
@@ -1303,20 +1344,11 @@ float groundFogAlong(vec3 cam, vec3 p) {
   // Clear for the first 150 units, so the plane and what's right below
   // it never sink into a white-out
   float L = max(length(p - cam) - 150.0, 0.0);
-  return 1.0 - exp(-uGroundFog * DENSITY * banks * L * mean);
+  return 1.0 - exp(-uGroundFogShape.x * banks * L * mean);
 }
 vec3 groundFogColor(vec3 fogColor, vec3 cam, vec3 p) {
-  vec3 v = normalize(p - cam);
-  float toSun = pow(max(dot(v, uSunDirection), 0.0), 4.0);
-  float lowSun = 1.0 - smoothstep(0.1, 0.4, uSunDirection.y);
-  float day = smoothstep(-0.05, 0.1, uSunDirection.y);
-  vec3 lit = mix(vec3(0.92, 0.94, 0.98), vec3(1.0, 0.86, 0.68), toSun * lowSun);
-  vec3 earth = mix(fogColor, lit * mix(0.35, 1.0, day), 0.45 * day);
-  if (uGroundFogAlien <= 0.0) return earth;
-  // Alien haze: grey-teal by day, a dim teal glow by night
-  vec3 teal = mix(vec3(0.16, 0.36, 0.38), vec3(0.58, 0.78, 0.80), day);
-  vec3 alien = mix(fogColor, teal, mix(0.75, 0.55, day));
-  return mix(earth, alien, uGroundFogAlien);
+  float toSun = pow(max(dot(normalize(p - cam), uSunDirection), 0.0), 4.0);
+  return fogColor * uGroundFogColor.w + uGroundFogColor.rgb + uGroundFogSun * toSun;
 }
 `;
 
@@ -1377,7 +1409,7 @@ export const HAZE_VERTEX_GLSL = `
     uniform float fogNear;
     uniform float fogFar;
   #endif
-  ${SUN_CORE_GLSL}
+  ${HAZE_SUN_GLSL}
   ${SKY_TABLE_GLSL}
   ${GROUND_FOG_GLSL}
   vec4 hazeAt(vec3 p, float depth, float edge) {
@@ -1522,7 +1554,7 @@ export const ONE_SHADOW_GLSL = `mix(texture(directionalShadowMap[i],
 // The color of the plane's headlight (a lighthouse's is close)
 const LAMP_COLOR_GLSL = 'vec3(1.0, 0.64, 0.37)';
 const lampLight = (stepped) => `
-  #if NUM_SPOT_LIGHTS > 0
+  #if NUM_SPOT_LIGHTS > 0 && !defined(NO_LAMPS)
     float lampBright = length(vLamp);
     if (lampBright > 0.0001) {
       irradiance += ${LAMP_COLOR_GLSL} * lampBright
@@ -1737,19 +1769,31 @@ export function createMaterial(params) {
       varying float vDistanceXZ;
       varying vec3 vWorldPosition;
       ${byCorner && ART_PAINTED ? ALWAYS_BY_DAY : ''}
-      ${byCorner ? PROP_HAZE_VARYINGS + PROP_LAMP_VARYING : '#undef BY_DAY'}
+      ${
+        byCorner
+          ? PROP_HAZE_VARYINGS + PROP_LAMP_VARYING
+          : ART_PAINTED
+            ? ALWAYS_BY_DAY + '#define NO_LAMPS'
+            : '#undef BY_DAY'
+      }
     ` +
-      SUN_CORE_GLSL +
+      HAZE_SUN_GLSL +
       SKY_TABLE_GLSL +
       CLOUD_SHADOW_GLSL +
       GROUND_FOG_GLSL +
       shader.fragmentShader;
-    shader.fragmentShader = byCorner
-      ? addDayLight(shader.fragmentShader, 'vCloudShade')
-      : shader.fragmentShader.replace(
-          '#include <lights_fragment_begin>',
-          withCloudShade()
-        );
+    // (Roads in the anime style have the short light too, without lamps: the
+    // headlight has its own pool of light on them)
+    shader.fragmentShader =
+      byCorner || ART_PAINTED
+        ? addDayLight(
+            shader.fragmentShader,
+            byCorner ? 'vCloudShade' : 'cloudShadowAt(vWorldPosition)'
+          )
+        : shader.fragmentShader.replace(
+            '#include <lights_fragment_begin>',
+            withCloudShade()
+          );
 
     if (foliage) {
       shader.uniforms.uTerrainNoiseTex = {value: terrainNoiseTex};
@@ -1906,10 +1950,11 @@ export function addHeadlightPool(material, gain = 1) {
   material.userData.longFaces = true;
   const base = material.onBeforeCompile;
   // Keyed by the material's own shader source, which the wrapper hides
-  const key = `headlightPool${gain}` + material.customProgramCacheKey();
+  const key = 'headlightPool' + material.customProgramCacheKey();
   material.onBeforeCompile = function (shader, renderer) {
     base.call(this, shader, renderer);
     Object.assign(shader.uniforms, headlightPoolUniforms);
+    shader.uniforms.uHeadlightGain = {value: gain};
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'varying vec3 vHeadlightWorld;\nvoid main() {')
       .replace(
@@ -1931,13 +1976,14 @@ export function addHeadlightPool(material, gain = 1) {
         uniform vec3 uHeadlightColor;
         uniform vec2 uHeadlightCone;
         uniform vec2 uHeadlightRange;
+        uniform float uHeadlightGain;
         varying vec3 vHeadlightWorld;
         void main() {`
       )
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        #ifndef BY_DAY
+        #if !defined(BY_DAY) || defined(NO_LAMPS)
         if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
           vec3 toLight = uHeadlightPos - vHeadlightWorld;
           float d = length(toLight);
@@ -1947,7 +1993,7 @@ export function addHeadlightPool(material, gain = 1) {
           // Slopes facing the lamp a little brighter, flat ground still lit
           float facing = dot(normal, (viewMatrix * vec4(toLight, 0.0)).xyz);
           float shade = clamp(0.55 + 0.45 * facing, 0.0, 1.0);
-          reflectedLight.directDiffuse += diffuseColor.rgb * uHeadlightColor * (beam * reach * shade * ${gain.toFixed(2)});
+          reflectedLight.directDiffuse += diffuseColor.rgb * uHeadlightColor * (beam * reach * shade * uHeadlightGain);
         }
         #endif`
       );
@@ -2029,7 +2075,10 @@ export function addRoadSnow(material) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         'void main() {',
-        `uniform float uRoadSnow;
+        // (SHORT_WET: without the puddles' wavy edges and the rings of drops in
+        // them, which hardly show from a plane)
+        `${ART_PAINTED ? '#define SHORT_WET' : ''}
+        uniform float uRoadSnow;
         uniform vec3 uRoadSnowColor;
         uniform float uRoadWet;
         uniform float uRoadRain;
@@ -2070,12 +2119,16 @@ export function addRoadSnow(material) {
                              * (1.0 - smoothstep(450.0, 1400.0, vDistanceXZ));
               if (puddleAA > 0.001) {
                 vec2 pwp = vWorldPosition.xz;
+                #ifdef SHORT_WET
+                vec2 qwp = pwp;
+                #else
                 // Gentle domain warp breaks up grid-like blobby spots into irregular pools
                 vec2 warp = vec2(
                   roadWetNoise(pwp * 0.055 + vec2(4.2, -7.8)),
                   roadWetNoise(pwp * 0.055 + vec2(-11.4, 3.1))
                 ) - 0.5;
                 vec2 qwp = pwp + warp * 9.0;
+                #endif
                 float pn = roadWetNoise(qwp * 0.075) * 0.54
                          + roadWetNoise(qwp * 0.19 + vec2(17.3, -9.1)) * 0.30
                          + roadWetNoise(qwp * 0.43 + vec2(-6.7, 23.4)) * 0.16;
@@ -2111,6 +2164,7 @@ export function addRoadSnow(material) {
         if (roadWetAmt > 0.001) {
           vec3 wetView = normalize(cameraPosition - vWorldPosition);
           vec3 wetN = vec3(0.0, 1.0, 0.0);
+          #ifndef SHORT_WET
           if (uRoadRain > 0.02 && roadPuddleAmt > 0.05 && vDistanceXZ < 220.0) {
             float dropFade = (1.0 - smoothstep(70.0, 220.0, vDistanceXZ))
                            * (1.0 - smoothstep(0.15, 0.5, length(fwidth(vWorldPosition.xz))))
@@ -2129,6 +2183,7 @@ export function addRoadSnow(material) {
               wetN = normalize(vec3(rDir.x * ring * 0.14 * dropFade, 1.0, rDir.y * ring * 0.14 * dropFade));
             }
           }
+          #endif
           vec3 wetRefl = reflect(-wetView, wetN);
           wetRefl.y = max(wetRefl.y * 0.78, 0.02);
           wetRefl = normalize(wetRefl);
@@ -2161,6 +2216,77 @@ export function addRoadSnow(material) {
                               * (0.12 + 0.88 * fresnel);
             gl_FragColor.rgb = mix(gl_FragColor.rgb, glintCol, clamp(glintWeight, 0.0, 0.72));
           }
+        }`
+      );
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
+// The anime style's runways, access roads, aprons and runway markings: one
+// shader for all four, told apart by uniforms, as each one more is a longer
+// first load. paving: the seams' spacing, 1 for seams both ways, half the
+// strip's width (its edge is darker), and how much touchdown rubber it has.
+// grain: how worn it is.
+export function addAirfieldSurface(material, {paving, grain = 1}) {
+  material.userData.longFaces = true;
+  material.userData.flatCorners = false;
+  const base = material.onBeforeCompile;
+  const key = 'airfield' + material.customProgramCacheKey();
+  material.onBeforeCompile = function (shader, renderer) {
+    base.call(this, shader, renderer);
+    shader.uniforms.uPaving = {value: new THREE.Vector4(...paving)};
+    shader.uniforms.uPavingGrain = {value: grain};
+    shader.uniforms.uTerrainNoiseTex = {value: terrainNoiseTex};
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        'void main() {',
+        `varying vec2 vPaving;
+        varying float vPavingUp;
+        void main() {`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vPaving = position.xz;
+        vPavingUp = normal.y;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        'void main() {',
+        `uniform vec4 uPaving;
+        uniform float uPavingGrain;
+        uniform highp sampler2D uTerrainNoiseTex;
+        varying vec2 vPaving;
+        varying float vPavingUp;
+        float pavingNoise(vec2 p) {
+          return texture2D(uTerrainNoiseTex, p / ${TERRAIN_NOISE_SIZE}.0).r - 0.5;
+        }
+        void main() {`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float top = smoothstep(0.5, 0.85, vPavingUp);
+          float near = (1.0 - smoothstep(180.0, 1000.0, vDistanceXZ)) * top;
+          float foot = length(fwidth(vPaving));
+          float patchAA = 1.0 - smoothstep(2.5, 10.0, foot);
+          float grainAA = 1.0 - smoothstep(0.35, 1.5, foot);
+          float worn = pavingNoise(vPaving * 0.09) * 0.2 * patchAA * near
+                     + pavingNoise(vPaving * 1.35 + 5.3) * 0.12 * grainAA * near;
+          vec2 toSeam = abs(fract(vPaving / uPaving.x + 0.5) - 0.5) * uPaving.x;
+          float seam = 1.0 - smoothstep(0.0, 0.5, uPaving.y > 0.5 ? min(toSeam.x, toSeam.y) : toSeam.x);
+          float across = abs(vPaving.y);
+          float edge = smoothstep(uPaving.z - 1.0, uPaving.z, across);
+          // Touchdown rubber round the aiming bars, trailing toward the middle
+          float aim = abs(vPaving.x) - ${(ChillFlightLogic.RUNWAY_LENGTH / 2 - 110).toFixed(1)};
+          float rubber = uPaving.w
+            * smoothstep(-95.0, -8.0, aim) * (1.0 - smoothstep(15.0, 48.0, aim))
+            * (1.0 - smoothstep(5.0, 11.0, across))
+            * (0.8 + pavingNoise(vPaving * vec2(0.045, 1.8)))
+            * (1.0 - smoothstep(900.0, 2600.0, vDistanceXZ)) * top;
+          diffuseColor.rgb *= 1.0 + uPavingGrain * (worn - (0.14 * edge + (0.09 + 0.06 * uPaving.y) * seam * patchAA) * near - 0.32 * rubber);
         }`
       );
   };

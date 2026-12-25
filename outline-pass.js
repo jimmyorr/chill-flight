@@ -25,6 +25,7 @@ import {
   GROUND_FOG_GLSL,
   LEAF_ALPHA,
   atmosphereUniforms,
+  groundMist,
   terrainUniforms,
 } from './constants.js';
 import {isReversedDepth, pickSky, renderer} from './sky.js';
@@ -69,9 +70,7 @@ const uniforms = {
   uHaze: {value: new THREE.Color()},
   uSunDirection: terrainUniforms.uSunDirection,
   // For the valley mist, which the ink fades into like the surfaces
-  uGroundFog: atmosphereUniforms.uGroundFog,
   uGroundFogShape: atmosphereUniforms.uGroundFogShape,
-  uGroundFogAlien: atmosphereUniforms.uGroundFogAlien,
   uCamPos: {value: new THREE.Vector3()},
   uCamWorld: {value: new THREE.Matrix4()},
   uInvProj: {value: new THREE.Matrix4()},
@@ -280,7 +279,7 @@ const finishMaterial = (...steps) =>
       }
     #ifdef MIST
       // Lines fade into the valley mist too
-      if (uGroundFog > 0.0) {
+      if (uGroundFogShape.x > 0.0) {
         vec4 ray = uInvProj * vec4(uv * 2.0 - 1.0, 0.5, 1.0);
         vec3 viewRay = ray.xyz / ray.w;
         viewRay /= -viewRay.z;
@@ -541,7 +540,7 @@ export function renderFrame(scene, camera) {
   const brushed = (brush && (brushParam || fine)) || test === 'brush';
   quad.material = brushed
     ? brushedFinish
-    : blur > 0 || u.uGroundFog.value > 0.001
+    : blur > 0 || groundMist.amount > 0.001
       ? mistyFinish
       : plainFinish;
   if (haze) updateHaze(camera);

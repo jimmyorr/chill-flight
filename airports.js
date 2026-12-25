@@ -6,8 +6,10 @@
 // props.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {ART_PAINTED} from './art-style.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {
+  addAirfieldSurface,
   addHeadlightPool,
   addRoadSnow,
   addRoadSurface,
@@ -40,54 +42,42 @@ import {
 // ({type: 'obj', object, role}), drawn by a copy of it when it falls.
 export const standaloneProps = [];
 
-const runwayMat = addRoadSnow(
-  addHeadlightPool(
-    addRoadSurface(
-      createMaterial({
-        color: 0x4f5155,
-        flatShading: true,
-        diffuseRoughness: 0.6,
-      }),
-      {
-        runway: true,
-      }
-    ),
-    2.2
-  )
+// surface: addRoadSurface's kind; paving: the same for addAirfieldSurface, the
+// anime style's one shader for all of them
+function pavedMaterial(color, surface, paving, gain) {
+  const material = createMaterial({
+    color,
+    flatShading: true,
+    diffuseRoughness: 0.6,
+  });
+  if (ART_PAINTED) addAirfieldSurface(material, {paving});
+  else addRoadSurface(material, surface);
+  return addRoadSnow(addHeadlightPool(material, gain));
+}
+const runwayMat = pavedMaterial(
+  0x4f5155,
+  {runway: true},
+  [25, 0, 17.9, 1],
+  2.2
 );
-const asphaltMat = addRoadSnow(
-  addHeadlightPool(
-    addRoadSurface(
-      createMaterial({
-        color: 0x4f5155,
-        flatShading: true,
-        diffuseRoughness: 0.6,
-      }),
-      {
-        accessRoad: true,
-      }
-    ),
-    2.2
-  )
+const asphaltMat = pavedMaterial(
+  0x4f5155,
+  {accessRoad: true},
+  [25, 0, 9.9, 0],
+  2.2
 );
-const concreteMat = addRoadSnow(
-  addHeadlightPool(
-    addRoadSurface(
-      createMaterial({
-        color: 0x9a9890,
-        flatShading: true,
-        diffuseRoughness: 0.6,
-      }),
-      {
-        concrete: true,
-      }
-    ),
-    1.8
-  )
+const concreteMat = pavedMaterial(
+  0x9a9890,
+  {concrete: true},
+  [10, 1, 1e4, 0],
+  1.8
 );
-const markingMat = addRoadSnow(
-  createMaterial({color: 0xf2f0e6, flatShading: true})
-);
+const markingMat = createMaterial({color: 0xf2f0e6, flatShading: true});
+if (ART_PAINTED) {
+  addAirfieldSurface(markingMat, {paving: [25, 0, 1e4, 0], grain: 0});
+  addHeadlightPool(markingMat, 1.2);
+}
+addRoadSnow(markingMat);
 
 function box(w, h, d, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d);

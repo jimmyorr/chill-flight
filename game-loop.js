@@ -104,7 +104,8 @@ import {
   CHUNK_SIZE,
   TURN_SPEED,
   WATER_LEVEL,
-  atmosphereUniforms,
+  groundMist,
+  updateHaze,
   displaySpeed,
   getCachedElement,
   moonlightUniforms,
@@ -2973,20 +2974,12 @@ function updateEnvironmentLighting(delta, now) {
       )
     : 0;
   const mistLerp = 1 - Math.pow(1 - 0.01, delta * 60);
-  atmosphereUniforms.uGroundFog.value = state.snapEnvironment
+  groundMist.amount = state.snapEnvironment
     ? targetMist
-    : THREE.MathUtils.lerp(
-        atmosphereUniforms.uGroundFog.value,
-        targetMist,
-        mistLerp
-      );
-  atmosphereUniforms.uGroundFogAlien.value = state.snapEnvironment
+    : THREE.MathUtils.lerp(groundMist.amount, targetMist, mistLerp);
+  groundMist.alien = state.snapEnvironment
     ? _mistAlien
-    : THREE.MathUtils.lerp(
-        atmosphereUniforms.uGroundFogAlien.value,
-        _mistAlien,
-        mistLerp
-      );
+    : THREE.MathUtils.lerp(groundMist.alien, _mistAlien, mistLerp);
   // Low-lying bayou mist when flying or driving low over the swamp
   const swampMist =
     ChillFlightLogic.swampFactorAt(
@@ -3064,6 +3057,7 @@ function updateEnvironmentLighting(delta, now) {
     terrainUniforms.uCameraPosXZ.value.set(_camWorld.x, _camWorld.z);
     terrainUniforms.uRenderRadius.value = state.RENDER_DISTANCE * CHUNK_SIZE;
     terrainUniforms.uSunDirection.value.copy(_tempVec);
+    updateHaze(_tempVec.y);
     // Brightest light on flat ground (hemisphere + sun); scale snow so it
     // tops out just under white instead of clipping, shifting it slightly
     // cool as it dims so it doesn't read beige under the warm sun.
