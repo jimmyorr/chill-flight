@@ -34,6 +34,7 @@ export const SFX_EVENTS = [
   {key: 'smash', label: 'Knocking trees and houses over'},
   {key: 'race', label: 'Race countdown and rings'},
   {key: 'balloon', label: 'Balloon pops'},
+  {key: 'burner', label: 'Hot air balloon burner'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
   {key: 'portal', label: 'Portal wormhole'},
@@ -433,6 +434,32 @@ export function playFollowChime(combo = 1, points = 3, force = false) {
     gain: gain * 0.25,
     attack: 0.005,
     decay: 0.25,
+  });
+}
+
+// A hot air balloon's burner (hot-air-balloons.js): a soft roar of gas with
+// a low flutter under it. loud is 0..1 (how near it is)
+export function playBurner(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('burner')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1) ** 1.5;
+  if (s < 0.02) return;
+  const t = ctx.currentTime;
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 520,
+    freqEnd: 340,
+    q: 0.5,
+    gain: 0.3 * s,
+    attack: 0.12,
+    decay: 1.7,
+  });
+  noiseBurst(t, {
+    type: 'lowpass',
+    freq: 170,
+    freqEnd: 110,
+    gain: 0.45 * s,
+    attack: 0.18,
+    decay: 1.9,
   });
 }
 
@@ -2084,6 +2111,7 @@ export const SFX_EVENT_PLAYERS = {
       setTimeout(() => playBalloonPop(i, i === 3, true), i * 320);
     }
   },
+  burner: () => playBurner(0.9, true),
   siren: () => playPoliceYelp(true),
   combat: () => {
     playGunShot(false, true);

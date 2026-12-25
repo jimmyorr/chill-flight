@@ -221,6 +221,9 @@ export const ChillFlightLogic = {};
     getSwitchParam('adaptive') !== false && getParam('perf', null) !== 'test';
   // ?traffic=0/1: other planes off or on for this visit (traffic.js)
   const TRAFFIC_PARAM = getSwitchParam('traffic');
+  // ?hotair=0/1: no hot air balloons, or some straight ahead whatever the hour
+  // and weather (hot-air-balloons.js)
+  const HOT_AIR_PARAM = getSwitchParam('hotair');
   // ?fireworks=0/1: night fireworks off or forced on for this visit (fireworks.js)
   const FIREWORKS_PARAM = getSwitchParam('fireworks');
   // ?hints=0: no tap-move hints in the sky this visit, whatever the setting
@@ -8376,6 +8379,7 @@ export const ChillFlightLogic = {};
   exports.START_BENCHMARK = START_BENCHMARK;
   exports.ADAPTIVE_QUALITY = ADAPTIVE_QUALITY;
   exports.TRAFFIC_PARAM = TRAFFIC_PARAM;
+  exports.HOT_AIR_PARAM = HOT_AIR_PARAM;
   exports.FIREWORKS_PARAM = FIREWORKS_PARAM;
   exports.WEIGHTED_ROLL_PARAM = WEIGHTED_ROLL_PARAM;
   exports.FULL_STICK_PARAM = FULL_STICK_PARAM;

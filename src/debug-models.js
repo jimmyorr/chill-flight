@@ -53,6 +53,7 @@ import {
 import {basaltGate, canyonBridge, seaArch} from '../arches-logic.js';
 import {archGeometry} from '../arches.js';
 import {buildBalloonPreview} from '../balloons.js';
+import {buildHotAirPreview} from '../hot-air-model.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
 import {buildXmasGeos, xmasGlowMat} from '../xmas-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from '../farm-models.js';
@@ -1386,6 +1387,10 @@ function viewModel(type, e, colorSeed = 0) {
         previewGroup.add(buildBalloonPreview());
         break;
       }
+      case 'hot_air_balloon':
+        // The hot air balloons (hot-air-model.js), every paint and pattern
+        previewGroup.add(buildHotAirPreview());
+        break;
       case 'dolphin': {
         // Drawn at the game's scale (dolphins.js)
         const {group} = createDolphinModel();

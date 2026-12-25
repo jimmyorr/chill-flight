@@ -15,6 +15,8 @@ import {getCameraWorldPosition} from './sky.js';
 import {activePlaneType, planeGroup} from './airplane.js';
 import {pushBuggy, slowBuggy} from './buggy.js';
 import {forEachTrafficPlane} from './traffic.js';
+import {HOT_AIR} from './hot-air-logic.js';
+import {forEachHotAirBalloon, shoveHotAirBalloon} from './hot-air-balloons.js';
 import {forEachRoadCar} from './road-traffic.js';
 import {bumpRoadCar} from './road-traffic-logic.js';
 import {forEachBumpable} from './multiplayer.js';
@@ -36,6 +38,10 @@ const BUGGY_CENTER = 2;
 const SHAKE = 1;
 // Bumps further off than this are heard more faintly, out to here (units)
 const HEAR_RANGE = 700;
+// Hot air balloons are springy: flying into the cloth throws you clear this
+// many times harder than bumping a plane, and shoves the balloon this fast
+const BOUNCE = 3;
+const BALLOON_SHOVE = 22;
 const PUFF = new THREE.Color(0.85, 0.85, 0.85);
 
 // Where each thing was last frame, by key
@@ -53,7 +59,8 @@ let clock = 0;
 
 // Something that can bump this frame: {key, a (last frame), b (now), r,
 // heading, hit(push, roll), car} with hit null for a friend's plane (their own
-// game pushes them) and car set for a buggy on the roads (road-traffic.js)
+// game pushes them), car set for a buggy on the roads (road-traffic.js) and
+// balloon for a hot air balloon's cloth or basket (how springy it is)
 function bodies() {
   const out = [];
   const add = (key, x, y, z, r, heading, hit) => {
@@ -75,7 +82,7 @@ function bodies() {
       p.z,
       bumpRadius(buggy ? 'buggy' : 'plane'),
       Math.atan2(-_fwd.x, -_fwd.z),
-      (push, roll) => bumpMe(push, roll, buggy)
+      (push, roll, spring) => bumpMe(push, roll, buggy, spring)
     );
   }
   forEachBumpable((id, pos, buggy, bot) => {
@@ -101,6 +108,22 @@ function bodies() {
       (push, roll) => shove(p, push, roll, false)
     );
   });
+  // Hot air balloons near this player: the cloth, and the basket under it
+  const me = planeGroup.position;
+  forEachHotAirBalloon(me.x, me.z, (b) => {
+    b.bumpKey ??= `hotair~${Math.random().toString(36).slice(2)}`;
+    const shoved = (push) => shoveHotAirBalloon(b, push, BALLOON_SHOVE);
+    add(b.bumpKey, b.x, b.y, b.z, HOT_AIR.RADIUS, 0, shoved).balloon = BOUNCE;
+    add(
+      `${b.bumpKey}~basket`,
+      b.x,
+      b.y - HOT_AIR.BASKET,
+      b.z,
+      HOT_AIR.BASKET_RADIUS,
+      0,
+      shoved
+    ).balloon = 1;
+  });
   // The cars on the roads: knocked sideways out of their lane, easing back
   forEachRoadCar((c) => {
     c.bumpKey ??= `car~${Math.random().toString(36).slice(2)}`;
@@ -118,14 +141,14 @@ function bodies() {
 }
 
 // This player's plane or buggy bumped: pushed along `push`
-function bumpMe(push, roll, buggy) {
+function bumpMe(push, roll, buggy, spring = 1) {
   if (buggy) {
     pushBuggy(push.x * BUMP.PUSH, push.z * BUMP.PUSH);
     slowBuggy(BUMP.KEEP);
   } else {
-    myPush.x += push.x * BUMP.PUSH;
-    myPush.y += push.y * BUMP.PUSH;
-    myPush.z += push.z * BUMP.PUSH;
+    myPush.x += push.x * BUMP.PUSH * spring;
+    myPush.y += push.y * BUMP.PUSH * spring;
+    myPush.z += push.z * BUMP.PUSH * spring;
     state.flightSpeedMultiplier *= BUMP.KEEP;
     state.bumpRoll = roll;
   }
@@ -158,14 +181,14 @@ function bump(p, q) {
     _other.y = q.b.y;
     _other.z = q.b.z;
     pushAway(p.b, _other, p.heading, _push);
-    p.hit(_push, bumpRoll(_push, p.heading));
+    p.hit(_push, bumpRoll(_push, p.heading), q.balloon);
   }
   if (q.hit) {
     _other.x = p.b.x;
     _other.y = p.b.y;
     _other.z = p.b.z;
     pushAway(q.b, _other, q.heading, _push);
-    q.hit(_push, bumpRoll(_push, q.heading));
+    q.hit(_push, bumpRoll(_push, q.heading), p.balloon);
   }
   propPuffs(x, y - 2, z, 4, 4, PUFF, 8, 5, 2);
   // A balloon battle's steal from behind (multiplayer.js)
@@ -204,6 +227,7 @@ export function updateBumps(delta) {
       if (!p.hit && !q.hit) continue;
       // Cars pass through each other where highways cross
       if (p.car && q.car) continue;
+      if (p.balloon && q.balloon) continue;
       if (!touched(p.a, p.b, p.r, q.a, q.b, q.r)) continue;
       const key = pairKey(p.key, q.key);
       if ((ghosts.get(key) ?? -Infinity) > clock) continue;

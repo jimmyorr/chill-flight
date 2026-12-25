@@ -1,0 +1,264 @@
+// --- HOT AIR BALLOONS ---
+// Now and then a flight of hot air balloons drifts by on the wind, most of
+// all round sunrise and sunset (hot-air-logic.js has the flight maths,
+// hot-air-model.js the look). Their burners roar now and then to hold their
+// height over the land, and light the cloth from inside after dark. Fly
+// close and one lights its burner in greeting while a passenger waves; the
+// wash of a plane going by sets it swinging, and flying into the cloth
+// bounces you off (bumps.js). They're scenery, so each screen has its own.
+// Zen keeps them; ?traffic=0 hides them, unless ?hotair=1 asks for some.
+// (The balloons of the balloon battle are in balloons.js.)
+import * as THREE from 'three';
+import {ChillFlightLogic} from './chill-flight-logic.js';
+import {state} from './state.js';
+import {scene} from './scene.js';
+import {hooks} from './hooks.js';
+import {WATER_LEVEL, terrainUniforms} from './constants.js';
+import {simplex} from './noise.js';
+import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
+import {getElevation} from './terrain-geometry.js';
+import {camera} from './sky.js';
+import {planeGroup} from './airplane.js';
+import {precipitation} from './weather-manager.js';
+import {playBurner} from './sfx-events.js';
+import {
+  HOT_AIR,
+  findField,
+  flightSize,
+  goodField,
+  hourKind,
+  isBalloonGone,
+  lightBurner,
+  nextWait,
+  rock,
+  stragglers,
+  spawnFlight,
+  stepBalloon,
+} from './hot-air-logic.js';
+import {
+  HOT_AIR_PATTERNS,
+  createHotAirMesh,
+  hotAirUniforms,
+  setHotAirBalloon,
+  showHotAirBalloons,
+} from './hot-air-model.js';
+
+const FORCED = ChillFlightLogic.HOT_AIR_PARAM === true;
+const enabled =
+  ChillFlightLogic.HOT_AIR_PARAM ?? ChillFlightLogic.TRAFFIC_PARAM !== false;
+// Seconds a balloon takes to grow into view, far off in the haze
+const GROW = 6;
+// A jump further than this in a frame is a warp: look round afresh
+const WARP = 1500;
+// Nearer than this the crew greets you, the burner's heard, and a plane's
+// wash rocks the balloon
+const GREET = 330;
+const HEAR = 700;
+const WASH = 130;
+// Tries again this soon after finding nowhere to set out from
+const RETRY = 4;
+
+const wind = {x: WIND_DIR_X, z: WIND_DIR_Z};
+{
+  const len = Math.hypot(wind.x, wind.z) || 1;
+  wind.x /= len;
+  wind.z /= len;
+}
+// ?hotair=1 shows the same balloons each time, for screenshots
+const rng = FORCED ? ChillFlightLogic.mulberry32(20261225) : Math.random;
+
+const mesh = createHotAirMesh(HOT_AIR.MAX);
+mesh.boundingSphere = new THREE.Sphere();
+
+// (left out altogether when off: the loading screen compiles hidden things too)
+if (enabled) scene.add(mesh);
+
+const balloons = [];
+let wait = 0;
+let first = true;
+const last = new THREE.Vector3();
+let hasLast = false;
+const velocity = new THREE.Vector3();
+const _look = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _box = new THREE.Box3();
+
+const ground = (x, z) => Math.max(WATER_LEVEL, getElevation(x, z));
+const field = (x, z) =>
+  goodField(x, z, getElevation, WATER_LEVEL) &&
+  ChillFlightLogic.alienAt(x, z, simplex) < 0.05;
+
+function setOut(at) {
+  const kind = hourKind(state.sunY);
+  if (state.isFreeCamera) camera.getWorldDirection(_look);
+  else _look.set(0, 0, -1).applyQuaternion(planeGroup.quaternion);
+  const site = findField(
+    rng,
+    {x: at.x, z: at.z, vx: velocity.x, vz: velocity.z},
+    wind,
+    field,
+    {first, heading: _look}
+  );
+  // (only the first look round is close by: later ones grow from the haze)
+  const close = first;
+  first = false;
+  if (!site) {
+    wait = RETRY;
+    return;
+  }
+  const count = Math.min(
+    HOT_AIR.MAX - balloons.length,
+    FORCED ? HOT_AIR.GOLDEN[1] : flightSize(rng, kind)
+  );
+  const height = at.y - ground(at.x, at.z);
+  const flight = spawnFlight(
+    rng,
+    site.x,
+    site.z,
+    count,
+    ground,
+    height,
+    HOT_AIR_PATTERNS
+  );
+  // The first are there already as you take off
+  if (close) for (const b of flight) b.age = GROW;
+  balloons.push(...flight);
+  wait = nextWait(rng, kind);
+}
+
+/** Each balloon in reach of (x, z), for bumps (bumps.js): fn(balloon). */
+export function forEachHotAirBalloon(x, z, fn) {
+  for (const b of balloons) {
+    if (Math.abs(b.x - x) < 300 && Math.abs(b.z - z) < 300) fn(b);
+  }
+}
+
+/** Shoves a balloon along `push` (units/s), and sets it swinging. */
+export function shoveHotAirBalloon(b, push, speed) {
+  b.push = {
+    x: push.x * speed,
+    y: push.y * speed * 0.5,
+    z: push.z * speed,
+  };
+  rock(b, push.x * 0.35, push.z * 0.35);
+}
+
+/** How many are flying now. */
+export function hotAirCount() {
+  return balloons.length;
+}
+
+/** Called once per frame while flying (not while paused). */
+export function updateHotAirBalloons(delta) {
+  if (!enabled || state.isPaused || delta <= 0) return;
+  const at = state.isFreeCamera ? camera.position : planeGroup.position;
+  if (hasLast) {
+    velocity.subVectors(at, last).divideScalar(delta);
+    if (at.distanceToSquared(last) > WARP * WARP) {
+      // Somewhere else altogether: leave these behind, unless they're here too
+      velocity.set(0, 0, 0);
+      if (!balloons.some((b) => !isFar(b, at))) {
+        balloons.length = 0;
+        first = true;
+        wait = 0;
+      }
+    }
+  }
+  last.copy(at);
+  hasLast = true;
+
+  for (let i = balloons.length - 1; i >= 0; i--) {
+    if (isBalloonGone(balloons[i], at.x, at.z)) balloons.splice(i, 1);
+  }
+  const kind = hourKind(state.sunY);
+  if (balloons.length <= stragglers(kind)) {
+    if (kind === 'golden') wait = Math.min(wait, HOT_AIR.WAIT_GOLDEN[1]);
+    wait -= delta;
+    // Not in rain, snow or a storm, nor in the middle of a game
+    const calm =
+      FORCED ||
+      (precipitation.rain < 0.05 &&
+        precipitation.snow < 0.05 &&
+        terrainUniforms.uStormSky.value < 0.3 &&
+        !hooks.inGameMode?.());
+    if (wait <= 0 && calm) setOut(at);
+  }
+
+  const u = hotAirUniforms;
+  u.uHotAirTime.value = (u.uHotAirTime.value + delta) % 3600;
+  u.uHotAirNight.value =
+    1 - THREE.MathUtils.smoothstep(state.sunY, -0.12, 0.12);
+  u.uHotAirSun.value =
+    THREE.MathUtils.smoothstep(state.sunY, -0.04, 0.08) *
+    (1 - terrainUniforms.uStormSky.value);
+
+  _box.makeEmpty();
+  const speed = velocity.length();
+  balloons.forEach((b, i) => {
+    const lit = stepBalloon(b, delta, wind, ground, rng);
+    const d = _p.set(b.x, b.y, b.z).distanceTo(at);
+    if (!state.isFreeCamera) {
+      if (d < GREET && !b.greeted) {
+        b.greeted = true;
+        b.waving = 9;
+        lightBurner(b, 2.2);
+        playBurner(1 - d / HEAR);
+      } else if (lit && d < HEAR) {
+        playBurner(1 - d / HEAR);
+      }
+      if (d > GREET * 3) b.greeted = false;
+      if (d < WASH && speed > 60) {
+        const push = ((1 - d / WASH) * delta * speed) / 260;
+        rock(b, ((b.x - at.x) / d) * push, ((b.z - at.z) / d) * push);
+      }
+    }
+    b.waving = Math.max(0, (b.waving || 0) - delta);
+
+    const size = THREE.MathUtils.smoothstep(b.age, 0, GROW);
+    _e.set(b.leanX, b.heading, b.leanZ, 'XZY');
+    _m.compose(_p, _q.setFromEuler(_e), _s.setScalar(Math.max(1e-4, size)));
+    setHotAirBalloon(mesh, i, _m, {
+      paint: b.paint,
+      pattern: b.pattern,
+      flame: b.flame,
+      wave: Math.min(1, b.waving * 2),
+      phase: b.phase,
+    });
+    _box.expandByPoint(_p);
+  });
+  // One draw call for them all, and none while they're out of view
+  if (balloons.length) {
+    _box.getBoundingSphere(mesh.boundingSphere);
+    mesh.boundingSphere.radius += 60;
+  }
+  showHotAirBalloons(mesh, balloons.length);
+}
+
+function isFar(b, at) {
+  return Math.hypot(b.x - at.x, b.z - at.z) > 4000;
+}
+
+// For the loading screen's warm-up (hooks.warmUps): one by the plane, too
+// small to see, so the shader compiles then and not as the first drift in
+if (enabled) {
+  hooks.warmUps.push(async (at) => {
+    _m.makeScale(1e-4, 1e-4, 1e-4).setPosition(at);
+    setHotAirBalloon(mesh, 0, _m, {
+      paint: 0,
+      pattern: 0,
+      flame: 0,
+      wave: 0,
+      phase: 0,
+    });
+    showHotAirBalloons(mesh, 1);
+    mesh.frustumCulled = false;
+    return () => {
+      mesh.frustumCulled = true;
+      showHotAirBalloons(mesh, 0);
+    };
+  });
+}

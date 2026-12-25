@@ -171,6 +171,7 @@ import {updatePackage} from './package-flare.js';
 import {updateTireTracks} from './tire-tracks.js';
 import {updateWhales} from './whales.js';
 import {updateDolphins} from './dolphins.js';
+import {updateHotAirBalloons} from './hot-air-balloons.js';
 import {updateGrass} from './grass.js';
 import {updateTreeWash} from './tree-wash.js';
 import {updateFireflies} from './fireflies.js';
@@ -819,6 +820,7 @@ function performFrame(timestamp) {
   updateTireTracks(delta);
   updateWhales(delta);
   updateDolphins(delta);
+  updateHotAirBalloons(delta);
   updateGrass(delta);
   updateTreeWash(delta);
   updateFireflies();
