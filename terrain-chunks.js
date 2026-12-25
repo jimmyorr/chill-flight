@@ -3303,7 +3303,7 @@ function gradedDeckY(n, wa) {
   const at = (a) => {
     const sample = roadHeightAt(n, a);
     const y = Math.max(sample.rawY, sample.actualTerrainH + 1.0);
-    if (!isBridgeSample(sample)) return y;
+    if (n === 0 || !isBridgeSample(sample)) return y;
     const back = findAbutment(n, a, -step);
     const ahead = findAbutment(n, a, step);
     const t = (back.extra + 1) / (back.extra + ahead.extra + 2);
@@ -4353,7 +4353,8 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
         // 1. Identify elevated bridge spans over water / deep canyons
         const isBridgeSegment = new Uint8Array(rawSamples.length);
         for (let i = 0; i < rawSamples.length; i++) {
-          isBridgeSegment[i] = isBridgeSample(rawSamples[i]) ? 1 : 0;
+          // (highway 0's deck is planned along its whole length already)
+          isBridgeSegment[i] = n !== 0 && isBridgeSample(rawSamples[i]) ? 1 : 0;
         }
 
         // Ground highway segments follow rawY directly to sit flush with the carved canyon floor

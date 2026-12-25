@@ -11,6 +11,7 @@ import '../storage-polyfill.js';
 import '../logger.js';
 import '../network.js';
 import '../i18n.js';
+import '../road-course.js';
 import '../rail-logic.js';
 import '../chill-flight-logic.js';
 import '../promo-script.js';

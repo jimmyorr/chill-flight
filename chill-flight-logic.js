@@ -2,6 +2,7 @@
 // Pure, side-effect-free functions extracted for testability.
 // ES module shared by the game, the terrain worker, and Node tests.
 
+import {COURSE, courseAt, courseD, traceCourse} from './road-course.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
 export const ChillFlightLogic = {};
 
@@ -3127,7 +3128,19 @@ export const ChillFlightLogic = {};
       lerp
     );
 
-    const roadY = highwayHeight(centerNaturalH, WATER_LEVEL);
+    const line = n === 0 ? roadCourse() : null;
+    const roadY = line
+      ? highwayY(_roadXZ.x, _roadXZ.z, simplex, constants, lerp)
+      : highwayHeight(centerNaturalH, WATER_LEVEL);
+
+    // Banked up to the deck where that's just over the ground
+    if (line && h < roadY - 2.5 && distToRoad < 150) {
+      const fill = courseAt(line, 'fill', along);
+      if (fill) {
+        const bank = roadY - 2.5 - Math.max(0, distToRoad - 48) * 0.45;
+        if (bank > h) h += (bank - h) * fill;
+      }
+    }
 
     // Dynamically scale wall width based on depth of the cut to maintain a smooth slope
     const canyonDepth = Math.max(0, centerNaturalH - roadY);
@@ -3221,6 +3234,7 @@ export const ChillFlightLogic = {};
     _findingPyramids = true;
     // Chosen without the coast roads, which keep clear of them instead
     // (coastRawZ)
+    roadCourse(); // (before anything that keeps clear of it)
     coastRoadsOff++;
     // The first good site, or failing that the driest (on its own island,
     // in a world with little desert)
@@ -3387,6 +3401,7 @@ export const ChillFlightLogic = {};
     }
     const water = constants.WATER_LEVEL || 40;
     _findingDragon = true;
+    roadCourse(); // (before anything that keeps clear of it)
     coastRoadsOff++;
     let site = null;
     let bestScore = Infinity;
@@ -3522,6 +3537,7 @@ export const ChillFlightLogic = {};
     const c = Math.cos(a.angle);
     const sn = Math.sin(a.angle);
     _findingXmas = true;
+    roadCourse(); // (before anything that keeps clear of it)
     coastRoadsOff++;
     let site = null;
     let bestSpread = Infinity;
@@ -3679,6 +3695,7 @@ export const ChillFlightLogic = {};
     const water = constants.WATER_LEVEL || 40;
     const salt = getBasaltSalt(simplex);
     _findingPortals = true;
+    roadCourse(); // (before anything that keeps clear of it)
     coastRoadsOff++;
     let east = null;
     let west = null;
@@ -3956,6 +3973,7 @@ export const ChillFlightLogic = {};
   exports.railDistance = railDistance;
 
   function getElevation(x, z, simplex, constants, lerp, options = {}) {
+    roadCourse();
     const WATER_LEVEL = constants.WATER_LEVEL || 40;
 
     const getProceduralTerrainType = (latIndex, terrainFrequency) =>
@@ -5947,9 +5965,72 @@ export const ChillFlightLogic = {};
     return sweep + detail + wobble;
   }
 
-  function getRoadCenterX(z, n = 0) {
+  // The highway nearest the start (n = 0) goes its own way over the land
+  // (road-course.js), traced once per world
+  const course = {line: null, seed: null, continent: null, epoch: null};
+  let tracingCourse = false;
+  const COURSE_CONSTANTS = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
+  const COURSE_OPTIONS = {ignoreRoads: true, forRoad: true};
+  function roadCourse() {
+    if (tracingCourse || !roadNoise || exports.customMap) return null;
+    const epoch = noiseEpoch(roadNoise);
+    if (
+      course.seed === exports.WORLD_SEED &&
+      course.continent === exports.CONTINENT &&
+      course.epoch === epoch
+    ) {
+      return course.line;
+    }
+    tracingCourse = true;
+    coastRoadsOff++;
+    try {
+      course.line = traceCourse({
+        centre: (z, d) => getRoadCenterX(z, 0, d),
+        height: (x, z) =>
+          getElevation(
+            x,
+            z,
+            roadNoise,
+            COURSE_CONSTANTS,
+            undefined,
+            COURSE_OPTIONS
+          ),
+        // On its curve where the cross-country highway meets it, and only
+        // ever east of it round the volcano
+        limit: (z) => {
+          const free = smoothRamp(Math.abs(z - ROAD_EW_BASE_Z), 3500, 7000);
+          const most = COURSE.SWAY * free;
+          return [Math.abs(z - 5000) < 4500 ? 0 : -most, most];
+        },
+        avoid: (x, z) => (isOnAirport(x, z, 900) ? 20 : 0),
+        water: COURSE_CONSTANTS.WATER_LEVEL,
+      });
+      course.seed = exports.WORLD_SEED;
+      course.continent = exports.CONTINENT;
+      course.epoch = epoch;
+    } finally {
+      tracingCourse = false;
+      coastRoadsOff--;
+    }
+    return course.line;
+  }
+  exports.roadCourse = roadCourse;
+  // Its deck's height at z, or null where it has no course of its own
+  function courseY(z) {
+    const line = roadCourse();
+    return line && courseAt(line, 'y', z);
+  }
+
+  function getRoadCenterX(z, n = 0, d = undefined) {
     if (n === ROAD_EAST) return eastRoadX(z);
-    const x = ROAD_BASE_X + n * ROAD_SPACING + getRoadSweepOffset(z, n);
+    let x = ROAD_BASE_X + n * ROAD_SPACING + getRoadSweepOffset(z, n);
+    if (n === 0) {
+      if (d === undefined) {
+        const line = roadCourse();
+        d = line ? courseD(line, z) : 0;
+      }
+      x += d;
+    }
     // Past an airport's access road, the highway runs straight north-south
     // through the road's end, bending back to its own course further out
     for (let i = 0; i < ACCESS_ROADS.length; i++) {
@@ -6065,7 +6146,9 @@ export const ChillFlightLogic = {};
     ) {
       return eastLine;
     }
-    if (tracingEast || !roadNoise) return null;
+    // (highway 0's course first, as the line keeps clear of it)
+    if (tracingEast || tracingCourse || !roadNoise) return null;
+    roadCourse();
     tracingEast = true;
     try {
       eastLine = traceEastCoast(roadNoise);
@@ -7026,10 +7109,26 @@ export const ChillFlightLogic = {};
   // A highway's deck height at (x, z) on its line (highwayHeight over
   // highwayLand)
   function highwayY(x, z, simplex, constants, lerp) {
-    return highwayHeight(
+    // On and beside highway 0, that one's own deck
+    let own = null;
+    let k = 0;
+    if (z < COURSE.Z0 && z > COURSE.Z1 && x < 3000 && x > -14000) {
+      const off = Math.abs(x - getRoadCenterX(z, 0));
+      if (off < 600) {
+        own = courseY(z);
+        if (own !== null) {
+          k = 1 - smoothRamp(off, 90, 600);
+          k *= 1 - smoothRamp(z, COURSE.Z0 - 1500, COURSE.Z0);
+          k *= smoothRamp(z, COURSE.Z1, COURSE.Z1 + 1500);
+          if (k === 1) return own;
+        }
+      }
+    }
+    const y = highwayHeight(
       highwayLand(x, z, simplex, constants, lerp),
       constants.WATER_LEVEL || 40
     );
+    return k > 0 ? y + (own - y) * k : y;
   }
 
   // --- AIRPORT ACCESS ROADS ---
@@ -7589,6 +7688,7 @@ export const ChillFlightLogic = {};
     const hadRoadNoise = roadNoise;
     if (!roadNoise) roadNoise = simplex;
     _findingTowns = true;
+    roadCourse(); // (before anything that keeps clear of it)
     coastRoadsOff++;
     const byRoad = new Map();
     const list = [];
@@ -7961,6 +8061,7 @@ export const ChillFlightLogic = {};
     const hadRoadNoise = roadNoise;
     if (!roadNoise) roadNoise = simplex;
     _findingTownPlazas = true;
+    roadCourse(); // (before anything that keeps clear of it)
     coastRoadsOff++;
     const list = [];
     const byTown = new Map();
