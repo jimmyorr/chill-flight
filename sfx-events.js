@@ -37,6 +37,7 @@ export const SFX_EVENTS = [
   {key: 'burner', label: 'Hot air balloon burner'},
   {key: 'chuff', label: 'Steam train chuff'},
   {key: 'trainWhistle', label: 'Steam train whistle'},
+  {key: 'ferryHorn', label: 'Ferry horn'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
   {key: 'portal', label: 'Portal wormhole'},
@@ -525,6 +526,36 @@ export function playTrainWhistle(loud = 1, force = false) {
       decay,
     });
   }
+}
+
+// The ferry's horn as it comes in or puts out: one long low chord, breathy
+export function playFerryHorn(loud = 1, force = false) {
+  if ((!force && !isSfxEventEnabled('ferryHorn')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1) ** 1.3;
+  if (s < 0.02) return;
+  const t = ctx.currentTime;
+  for (const [freq, gain] of [
+    [146.83, 0.075],
+    [185, 0.05],
+    [220, 0.035],
+  ]) {
+    tone(t, {
+      type: 'triangle',
+      freq: freq * 0.96,
+      freqEnd: freq,
+      gain: gain * s,
+      attack: 0.16,
+      decay: 2.3,
+    });
+  }
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 520,
+    q: 0.8,
+    gain: 0.03 * s,
+    attack: 0.12,
+    decay: 1.9,
+  });
 }
 
 // One of this player's balloons stolen (balloons.js): two soft notes
@@ -2178,6 +2209,7 @@ export const SFX_EVENT_PLAYERS = {
   burner: () => playBurner(0.9, true),
   chuff: () => playChuff(0.9, true),
   trainWhistle: () => playTrainWhistle(0.9, true),
+  ferryHorn: () => playFerryHorn(0.9, true),
   siren: () => playPoliceYelp(true),
   combat: () => {
     playGunShot(false, true);

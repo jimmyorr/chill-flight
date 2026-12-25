@@ -21,6 +21,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {CHUNK_SIZE, WATER_LEVEL} from './constants.js';
 import {simplex} from './noise.js';
 import {stationGeometry, stationPlace, stationPoints} from './rail-models.js';
+import {landingModel} from './ferry-models.js';
 import {scene} from './scene.js';
 import {state} from './state.js';
 import {terrainMaterial} from './terrain-geometry.js';
@@ -385,6 +386,18 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
       const {x, y, z, yaw} = stationPlace(line, f);
       arches.push(...solidFromHeights('station', x, z, yaw, y, grid));
     }
+  }
+}
+
+// The ferry's landings (ferry-models.js), to land by, bump into or drive out on
+if (ChillFlightLogic.SHOW_OBJECTS !== false) {
+  for (const l of ChillFlightLogic.ferryCourse()?.landings ?? []) {
+    const {position} = landingModel(l.length).body.attributes;
+    const grid = heightsFromTriangles(position.array, null, ARCH.STEP);
+    const yaw = Math.atan2(l.dx, l.dz);
+    arches.push(
+      ...solidFromHeights('landing', l.x, l.z, yaw, WATER_LEVEL, grid)
+    );
   }
 }
 

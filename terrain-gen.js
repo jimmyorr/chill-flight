@@ -3309,7 +3309,9 @@ function coarseGridHeights(
 
 // Whether (x, z) is at least `r` (up to 150) from the coast railway's track
 const RAIL_CLEAR = 50;
-const offRail = (x, z, r) => ChillFlightLogic.railDistance(x, z) >= r;
+const offRail = (x, z, r) =>
+  ChillFlightLogic.railDistance(x, z) >= r &&
+  ChillFlightLogic.ferryDistance(x, z) >= Math.min(150, r + 15);
 
 // A rock breakwater for a chunk, or null: tries spots on the beach (in a
 // fixed hashed order) near a harbour anchor, runs out toward the deepest

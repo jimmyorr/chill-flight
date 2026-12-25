@@ -2,6 +2,7 @@
 // Pure, side-effect-free functions extracted for testability.
 // ES module shared by the game, the terrain worker, and Node tests.
 
+import {FERRY, ferryNear, traceFerry} from './ferry-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
 export const ChillFlightLogic = {};
 
@@ -3933,6 +3934,8 @@ export const ChillFlightLogic = {};
     rail.seed = given.seed;
     rail.continent = given.continent;
     rail.epoch = null; // whatever this thread's noise is on
+    ferry.line = given.line;
+    ferry.course = given.ferry;
   };
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
@@ -3941,11 +3944,50 @@ export const ChillFlightLogic = {};
     const line = railLine();
     if (!line) return null;
     if (railGift?.line !== line) {
-      railGift = {line, seed: rail.seed, continent: rail.continent};
+      railGift = {
+        line,
+        seed: rail.seed,
+        continent: rail.continent,
+        ferry: ferryCourse(),
+      };
     }
     return railGift;
   };
   exports.railLine = railLine;
+
+  // --- THE FERRY (ferry-logic.js) ---
+  // This world's course, found once the railway is (null with neither), and
+  // given to the workers with it
+  const ferry = {line: null, course: null};
+  function ferryCourse() {
+    const line = railLine();
+    if (!line || ferry.line === line) return line && ferry.course;
+    const {HOME_Z0, HOME_Z1} = FERRY;
+    // The old rock arch in the sea there (landmarks.js)
+    const archZ = mulberry32(exports.WORLD_SEED)() * 10000 - 5000;
+    ferry.course = null;
+    ferry.line = line;
+    ferry.course = traceFerry(
+      (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+      (x, z) =>
+        (archZ > HOME_Z0 - 900 &&
+          archZ < HOME_Z1 + 900 &&
+          Math.hypot(x - 3000, z - archZ) < 280) ||
+        isOnAirport(x, z, 60) ||
+        railDistance(x, z) < 100 ||
+        roadDistance(x, z) < 130,
+      RAIL_CONSTANTS.WATER_LEVEL
+    );
+    return ferry.course;
+  }
+  exports.ferryCourse = ferryCourse;
+  // How far (x, z) is from where the ferry goes and its landings, up to 150
+  exports.ferryDistance = function (x, z) {
+    if (x < FERRY.X0 || x > FERRY.X1 || z < FERRY.Z0 || z > FERRY.Z1)
+      return 150;
+    const course = ferryCourse();
+    return course ? ferryNear(course, x, z, 150) : 150;
+  };
   // How far (x, z) is from the track, up to 150 (that in tunnels)
   function railDistance(x, z) {
     if (x < -5000 || x > 6500 || z < -16700 || z > 2300) return 150;

@@ -17,6 +17,7 @@ import {pushBuggy, slowBuggy} from './buggy.js';
 import {forEachTrafficPlane} from './traffic.js';
 import {HOT_AIR} from './hot-air-logic.js';
 import {forEachHotAirBalloon, shoveHotAirBalloon} from './hot-air-balloons.js';
+import {forEachFerryPart} from './ferry.js';
 import {forEachTrainPart} from './train.js';
 import {forEachRoadCar} from './road-traffic.js';
 import {bumpRoadCar} from './road-traffic-logic.js';
@@ -130,6 +131,10 @@ function bodies() {
   // The steam train: far too heavy to move
   forEachTrainPart(me.x, me.z, (key, x, y, z) => {
     add(key, x, y, z, TRAIN_RADIUS, 0, () => {}).car = true;
+  });
+  // The ferry, likewise
+  forEachFerryPart(me.x, me.z, (key, x, y, z, radius) => {
+    add(key, x, y, z, radius, 0, () => {}).car = true;
   });
   // The cars on the roads: knocked sideways out of their lane, easing back
   forEachRoadCar((c) => {
