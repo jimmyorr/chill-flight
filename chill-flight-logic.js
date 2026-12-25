@@ -3,6 +3,8 @@
 // ES module shared by the game, the terrain worker, and Node tests.
 
 import {FERRY, ferryNear, traceFerry} from './ferry-logic.js';
+import {PEAK, peakSnow, raisePeak} from './peak-logic.js';
+import {CABLE, cableNear, traceCable} from './cable-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
 export const ChillFlightLogic = {};
 
@@ -1162,7 +1164,10 @@ export const ChillFlightLogic = {};
   }
   // How far (degrees) the snow line is pushed south at (x, z)
   function snowWobble(x, z, simplex) {
-    return regionWobble(x, z, simplex, 1) * 0.9 * climateFade(x);
+    // (and round the great peak it's snowy however far south: peak-logic.js)
+    return (
+      regionWobble(x, z, simplex, 1) * 0.9 * climateFade(x) + peakSnow(x, z)
+    );
   }
   // How far (degrees) the desert is pushed north at (x, z)
   function desertShift(x, z, simplex) {
@@ -3936,6 +3941,8 @@ export const ChillFlightLogic = {};
     rail.epoch = null; // whatever this thread's noise is on
     ferry.line = given.line;
     ferry.course = given.ferry;
+    cable.line = given.line;
+    cable.way = given.cable;
   };
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
@@ -3949,6 +3956,7 @@ export const ChillFlightLogic = {};
         seed: rail.seed,
         continent: rail.continent,
         ferry: ferryCourse(),
+        cable: cableLine(),
       };
     }
     return railGift;
@@ -3988,6 +3996,35 @@ export const ChillFlightLogic = {};
     const course = ferryCourse();
     return course ? ferryNear(course, x, z, 150) : 150;
   };
+
+  // --- THE CABLE CAR (cable-logic.js) ---
+  // This world's line up a mountain, found and given to the workers the same
+  // way (null with none)
+  const cable = {line: null, way: null};
+  function cableLine() {
+    const line = railLine();
+    if (!line || cable.line === line) return line && cable.way;
+    cable.way = null;
+    cable.line = line;
+    cable.way = traceCable(
+      (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+      (x, z, r) =>
+        roadDistance(x, z) < Math.min(150, r + 20) ||
+        isOnAirport(x, z, r + 400),
+      RAIL_CONSTANTS.WATER_LEVEL
+    );
+    return cable.way;
+  }
+  exports.cableLine = cableLine;
+  // How far (x, z) is from the strip kept clear under the ropes and round
+  // the stations, up to 150
+  function cableDistance(x, z) {
+    if (Math.hypot(x - PEAK.X, z - PEAK.Z) > CABLE.LONGEST + 1000) return 150;
+    const line = cableLine();
+    return line ? cableNear(line, x, z, 150) : 150;
+  }
+  exports.cableDistance = cableDistance;
+
   // How far (x, z) is from the track, up to 150 (that in tunnels)
   function railDistance(x, z) {
     if (x < -5000 || x > 6500 || z < -16700 || z > 2300) return 150;
@@ -5058,6 +5095,10 @@ export const ChillFlightLogic = {};
       }
     }
 
+    // --- THE GREAT PEAK (peak-logic.js) ---
+    // After the rivers, so none cuts through it: they end at its foot
+    n = raisePeak(n, origX, origZ, simplex);
+
     // --- HIGHWAY TRENCH CARVING LOGIC ---
     // GEOGRAPHIC GUARD: the north-south highways only exist on the West
     // Coast (X < 0), and the cross-country one only between ROAD_EW_WEST and
@@ -5947,6 +5988,7 @@ export const ChillFlightLogic = {};
     roadNoise = noise;
   };
 
+  const PEAK_AVOID = 5600; // units north and south of the great peak
   function getRoadSweepOffset(z, n = 0) {
     // --- VOLCANO AVOIDANCE (CONTINUOUS DOMAIN WARPING) ---
     // The volcano is located exactly at X = -5000, Z = 5000.
@@ -5973,6 +6015,17 @@ export const ChillFlightLogic = {};
 
         // Suppress medium wobbles near the volcano so they don't accidentally swing the road back in
         detailAmplitude = (1 - avoidFactor) * 500 + avoidFactor * 100;
+      }
+    }
+
+    // The great peak (peak-logic.js) stands between highways 0 and 1: they
+    // swing wide of it to either side the same way
+    if (n === 0 || n === 1) {
+      const t = 1 - Math.abs(z - PEAK.Z) / PEAK_AVOID;
+      if (t > 0) {
+        const avoid = smoothRamp(t, 0, 0.5);
+        baseSweep += ((n === 0 ? 0.6 : -0.9) - baseSweep) * avoid;
+        detailAmplitude += (150 - detailAmplitude) * avoid;
       }
     }
 
@@ -8198,7 +8251,12 @@ export const ChillFlightLogic = {};
   // their axis (a slope of 2.5), so 400 along the axis is always past that.
   function highwayDistance(x, z) {
     // The coast railway too, as wide as a highway from its middle less a bit
-    return Math.min(roadDistance(x, z), railDistance(x, z) + 12);
+    // (and the cable car's strip, narrower still)
+    return Math.min(
+      roadDistance(x, z),
+      railDistance(x, z) + 12,
+      cableDistance(x, z) + 16
+    );
   }
 
   // The same for the highways alone
@@ -8250,6 +8308,16 @@ export const ChillFlightLogic = {};
           return true;
         }
       }
+    }
+    const way = cableLine();
+    if (
+      way &&
+      maxX > Math.min(way.x0, way.x1) - 200 &&
+      minX < Math.max(way.x0, way.x1) + 200 &&
+      maxZ > Math.min(way.z0, way.z1) - 200 &&
+      minZ < Math.max(way.z0, way.z1) + 200
+    ) {
+      return true;
     }
     const mStart = Math.max(
       0,

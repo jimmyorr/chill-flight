@@ -1683,20 +1683,20 @@ console.log(
 // They used to be kept from then on without the coast roads' slip roads,
 // while the terrain workers had them and filled the ground up to them,
 // burying the coast road where it crosses a north-south highway (seed
-// 20261121, south coast road over highway 1 near x -15850, z -13450).
+// 20261121, south coast road over highway 1 near x -17300, z -12850).
 {
   useSeed(20261121);
   const constants = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
   ChillFlightLogic.getElevation(
-    -15850,
-    -13450,
+    -17300,
+    -12850,
     simplex,
     constants,
     (a, b, t) => a + (b - a) * t
   );
   const near = ChillFlightLogic.slipRoads(simplex, constants).filter(
     (s) =>
-      s.minX < -15500 && s.maxX > -16300 && s.minZ < -13000 && s.maxZ > -13900
+      s.minX < -16800 && s.maxX > -17800 && s.minZ < -12300 && s.maxZ > -13400
   );
   if (near.length !== 4) {
     console.error(

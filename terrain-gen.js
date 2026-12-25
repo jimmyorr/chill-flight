@@ -15,6 +15,7 @@ import {
 } from './xmas-village-logic.js';
 import {generateChunkBirds} from './birds-logic.js';
 import {RAMP} from './ramp-logic.js';
+import {peakBare} from './peak-logic.js';
 
 function hue2rgb(p, q, t) {
   let tempT = t;
@@ -148,6 +149,7 @@ const _colorSnowShade = new Color(0xc8d4e0); // cool drift shadow
 const _colorSandShade = new Color(0xd08850); // warm hollow
 const _colorMountainTint = new Color(0x7f8c8d);
 const _colorAlpineRockDark = new Color(0x424a54);
+const _colorPeakRock = new Color();
 const _colorAlpineRockLight = new Color(0x9ba2a8);
 const _colorScree = new Color(0x736960);
 const _colorAlpineMeadow = new Color(0x9aa95c);
@@ -4868,6 +4870,16 @@ export function generateChunkData({
             ? _colorDesertMountainRock
             : _colorMountainTint;
           _tempColorObj.lerp(rockBase, 1.0 - snowT);
+        }
+        const bare = peakBare(worldX, height, worldZ, slopeFactor, simplex);
+        if (bare > 0) {
+          _colorPeakRock
+            .copy(_colorMountainTint)
+            .lerp(
+              _colorAlpineRockDark,
+              0.45 + 0.35 * Math.sin(height * 0.021 + worldX * 0.002)
+            );
+          _tempColorObj.lerp(_colorPeakRock, bare * 0.9);
         }
       } else if (height > (isDesertMountain ? 550 : rockLine) || isSheerCliff) {
         if (isDesertMountain) {

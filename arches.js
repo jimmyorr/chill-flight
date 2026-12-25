@@ -22,6 +22,7 @@ import {CHUNK_SIZE, WATER_LEVEL} from './constants.js';
 import {simplex} from './noise.js';
 import {stationGeometry, stationPlace, stationPoints} from './rail-models.js';
 import {landingModel} from './ferry-models.js';
+import {stationModel} from './cable-models.js';
 import {scene} from './scene.js';
 import {state} from './state.js';
 import {terrainMaterial} from './terrain-geometry.js';
@@ -397,6 +398,25 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
     const yaw = Math.atan2(l.dx, l.dz);
     arches.push(
       ...solidFromHeights('landing', l.x, l.z, yaw, WATER_LEVEL, grid)
+    );
+  }
+}
+
+// The cable car's stations and its lodge (cable-models.js)
+if (ChillFlightLogic.SHOW_OBJECTS !== false) {
+  const line = ChillFlightLogic.cableLine();
+  for (const top of line ? [false, true] : []) {
+    const {position} = stationModel(top).body.geometry().attributes;
+    const grid = heightsFromTriangles(position.array, null, ARCH.STEP);
+    arches.push(
+      ...solidFromHeights(
+        'station',
+        top ? line.x1 : line.x0,
+        top ? line.z1 : line.z0,
+        line.yaw + (top ? Math.PI : 0),
+        top ? line.y1 : line.y0,
+        grid
+      )
     );
   }
 }
