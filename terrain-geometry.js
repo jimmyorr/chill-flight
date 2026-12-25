@@ -657,13 +657,24 @@ terrainMaterial.onBeforeCompile = (shader) => {
       #endif
       if (groundFade > 0.005) {
         float fineAA = 1.0 - smoothstep(0.8, 3.2, foot);
-        float medPatch = terrainNoise(wp * 0.028) * 0.6 + terrainNoise(wp * 0.095 + 5.7) * 0.4 - 0.5;
+        #ifdef ANIME_TERRAIN
+          // Brush strokes: long one way, short across
+          vec2 brush = mat2(0.8, -0.6, 0.6, 0.8) * wp;
+          float medPatch = terrainNoise(brush * vec2(0.011, 0.04)) * 0.6 + terrainNoise(brush * vec2(0.04, 0.13) + 5.7) * 0.4 - 0.5;
+        #else
+          float medPatch = terrainNoise(wp * 0.028) * 0.6 + terrainNoise(wp * 0.095 + 5.7) * 0.4 - 0.5;
+        #endif
         float fineGrain = (terrainNoise(wp * 0.32 + 13.4) - 0.5) * fineAA;
         #ifndef ANIME_TERRAIN
           vec3 meadowTint = mix(vec3(0.93, 0.98, 1.04), vec3(1.07, 1.03, 0.91), smoothstep(-0.25, 0.25, medPatch));
           c = mix(c, c * meadowTint, green * groundFade * 0.45);
         #endif
-        float modAmt = medPatch * 0.13 + fineGrain * 0.10;
+        #ifdef ANIME_TERRAIN
+          // (bolder, or a big bare slope is one flat green)
+          float modAmt = medPatch * 0.34 + fineGrain * 0.12;
+        #else
+          float modAmt = medPatch * 0.13 + fineGrain * 0.10;
+        #endif
         c *= 1.0 + modAmt * groundFade;
       }
 
@@ -845,7 +856,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
         vec3 warm = c * vec3(1.03, 1.03, 0.78);
         vec3 cool = c * vec3(0.72, 0.9, 0.94);
         c = mix(c, mix(cool, warm, smoothstep(0.25, 0.75, wash)), green * 0.85);
-        c *= mix(1.0, mix(0.8, 1.04, terrainNoise(wp / 180.0 + 31.7)), green);
+        c *= mix(1.0, mix(0.74, 1.08, terrainNoise(wp / 180.0 + 31.7)), green);
         // Beaches pale toward warm ivory instead of glowing orange in sun
         float shore = 1.0 - smoothstep(${(WATER_LEVEL + 6).toFixed(1)}, ${(WATER_LEVEL + 22).toFixed(1)}, vWorldPosition.y);
         float beach = smoothstep(0.08, 0.2, c.r - c.b) * smoothstep(0.0, 0.06, c.g - c.b) * (1.0 - green) * shore;
