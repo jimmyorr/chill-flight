@@ -55,6 +55,9 @@ import {archGeometry} from '../arches.js';
 import {buildBalloonPreview} from '../balloons.js';
 import {buildHotAirPreview} from '../hot-air-model.js';
 import {stationGeometry, trainModels} from '../rail-models.js';
+import {ferryModel, glassGeometry, landingModel} from '../ferry-models.js';
+import {cabinModel, skierModel, stationModel} from '../cable-models.js';
+import {airshipModel} from '../airship-models.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
 import {buildXmasGeos, xmasGlowMat} from '../xmas-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from '../farm-models.js';
@@ -1406,6 +1409,51 @@ function viewModel(type, e, colorSeed = 0) {
           engine,
           carriage,
           new THREE.Mesh(stationGeometry(), boatMat)
+        );
+        break;
+      }
+      case 'ferry': {
+        const ferry = ferryModel();
+        const landing = landingModel(60);
+        const pier = new THREE.Group();
+        pier.add(
+          new THREE.Mesh(landing.body, boatMat),
+          new THREE.Mesh(landing.glass, houseWindowMat)
+        );
+        pier.position.x = 70;
+        previewGroup.add(
+          new THREE.Mesh(ferry.body, boatMat),
+          new THREE.Mesh(ferry.glass, houseWindowMat),
+          pier
+        );
+        break;
+      }
+      case 'cable_car': {
+        // The valley and the lodge stations, a cabin and a skier
+        for (const top of [false, true]) {
+          const station = stationModel(top);
+          const group = new THREE.Group();
+          group.add(
+            new THREE.Mesh(station.body.geometry(), boatMat),
+            new THREE.Mesh(glassGeometry(station.glass), houseWindowMat)
+          );
+          group.position.x = top ? 70 : -70;
+          previewGroup.add(group);
+        }
+        const cabin = cabinModel();
+        const body = new THREE.Mesh(cabin.body, boatMat);
+        body.add(new THREE.Mesh(cabin.glass, houseWindowMat));
+        body.position.set(0, 24, 60);
+        const skier = new THREE.Mesh(skierModel(), boatMat);
+        skier.position.set(20, 4, 60);
+        previewGroup.add(body, skier);
+        break;
+      }
+      case 'airship': {
+        const ship = airshipModel();
+        previewGroup.add(
+          new THREE.Mesh(ship.body, boatMat),
+          new THREE.Mesh(ship.glass, houseWindowMat)
         );
         break;
       }
