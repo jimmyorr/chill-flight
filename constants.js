@@ -1828,8 +1828,10 @@ export function createMaterial(params) {
           // Sunlit clumps are much lighter and a little yellower than the
           // shaded gaps, dark leaves most of all (blossom is light already)
           float leaf = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-          vec3 sunlit = vec3(1.08, 1.02, 0.8) * mix(2.7, 1.06, smoothstep(0.15, 0.65, leaf));
-          vec3 gaps = vec3(0.95, 1.0, 1.02) * mix(1.0, 0.8, smoothstep(0.15, 0.65, leaf));
+          // (never a pure, neon green)
+          diffuseColor.rgb += (leaf - diffuseColor.rgb) * vec3(0.22, 0.0, 0.08);
+          vec3 sunlit = vec3(1.08, 1.02, 0.8) * mix(2.15, 1.06, smoothstep(0.15, 0.65, leaf));
+          vec3 gaps = vec3(0.95, 1.0, 1.02) * mix(1.45, 0.8, smoothstep(0.15, 0.65, leaf));
           diffuseColor.rgb *= mix(gaps, sunlit, smoothstep(0.34, 0.66, n));
         }`
       );
