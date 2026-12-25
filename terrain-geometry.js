@@ -2012,27 +2012,10 @@ export var treeLeavesBaseMat = createMaterial({
 export var deadTreeMat = createMaterial({color: 0x8d6e63, flatShading: true});
 
 // Rock geometries and materials
-export var rockGeo = new THREE.DodecahedronGeometry(3, 0); // Base flat shaded rock
-export var rockMat = createMaterial({
-  color: 0x888888,
-  flatShading: true,
-  diffuseRoughness: 0.65,
-});
-export var snowRockMat = createMaterial({
-  color: 0xdddddd,
-  flatShading: true,
-  diffuseRoughness: 0.65,
-});
-export var desertRockMat = createMaterial({
-  color: 0xd2b48c,
-  flatShading: true,
-  diffuseRoughness: 0.65,
-});
-
 // Big rounded granite boulders on beaches, in the shallows and out on the
 // lowlands: a lumpy, weathered ball of radius about 1 with a flattish base
 // sunk into the ground (its base is 0.35 below its origin)
-function graniteBoulderGeometry(detail) {
+function graniteBoulderGeometry(detail, base = -0.35) {
   const geo = new THREE.IcosahedronGeometry(1, detail);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
@@ -2046,17 +2029,41 @@ function graniteBoulderGeometry(detail) {
           Math.round(v.z * 1000) * 0.037719
       ) * 43758.5453;
     v.multiplyScalar(0.86 + 0.26 * (h - Math.floor(h)));
-    if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.25;
+    if (v.y < base) v.y = base + (v.y - base) * 0.25;
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
   return geo;
 }
+// Anime's rocks are lumpy and shaded round; sharing corners, they have fewer
+// than the flat-faced one
+export var rockGeo = ART_PAINTED
+  ? graniteBoulderGeometry(1, -0.7).scale(3, 3, 3)
+  : new THREE.DodecahedronGeometry(3, 0); // Base flat shaded rock
+export var rockMat = createMaterial({
+  color: 0x888888,
+  flatShading: true,
+  rounded: true,
+  diffuseRoughness: 0.65,
+});
+export var snowRockMat = createMaterial({
+  color: 0xdddddd,
+  flatShading: true,
+  rounded: true,
+  diffuseRoughness: 0.65,
+});
+export var desertRockMat = createMaterial({
+  color: 0xd2b48c,
+  flatShading: true,
+  rounded: true,
+  diffuseRoughness: 0.65,
+});
 export var graniteGeo = graniteBoulderGeometry(1); // 80 triangles
 export var graniteFarGeo = graniteBoulderGeometry(0); // 20 triangles
 export var graniteMat = createMaterial({
   color: 0x9c8b77,
   flatShading: true,
+  rounded: true,
   diffuseRoughness: 0.65,
 });
 

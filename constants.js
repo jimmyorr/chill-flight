@@ -1618,6 +1618,9 @@ export function createMaterial(params) {
   // foliage: in the anime style, leaves get clumps of light and shadow
   const foliage = newParams.foliage && ART_PAINTED;
   delete newParams.foliage;
+  // rounded: in the anime style, corners shade smoothly across the faces
+  const rounded = newParams.rounded && ART_PAINTED;
+  delete newParams.rounded;
 
   // EON rough diffuse BRDF (MeshPhysicalMaterial.diffuseRoughness): active in
   // classic mode only so anime's stepped cel-shading stays untouched.
@@ -1672,7 +1675,7 @@ export function createMaterial(params) {
   // shader added to it that reads them must set this to false
   mat.userData.flatCorners = params.flatShading === true;
   // Anime's leaves: corners are shared too, and round off the crown (weld.js)
-  mat.userData.roundCorners = Boolean(foliage);
+  mat.userData.roundCorners = Boolean(foliage || rounded);
   mat.onBeforeCompile = (shader) => {
     // Haze, cloud shade and lamps worked out by corner: on crowds, and in the
     // anime style on everything but roads and runways, whose faces are too long
