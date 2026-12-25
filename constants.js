@@ -1439,6 +1439,11 @@ const PROP_LAMP_VERTEX_MAIN = `
     #pragma unroll_loop_end
   #endif
 `;
+const ALWAYS_BY_DAY = `
+  #ifndef BY_DAY
+    #define BY_DAY
+  #endif
+`;
 const PROP_HAZE_VERTEX_PARS = `
   uniform vec3 uSunDirection;
   uniform float uNearEdgeFade;
@@ -1669,6 +1674,12 @@ export function createMaterial(params) {
   // Anime's leaves: corners are shared too, and round off the crown (weld.js)
   mat.userData.roundCorners = Boolean(foliage);
   mat.onBeforeCompile = (shader) => {
+    // Haze, cloud shade and lamps worked out by corner: on crowds, and in the
+    // anime style on everything but roads and runways, whose faces are too long
+    // for it. It's a third less code, and a phone's first load is mostly
+    // spent preparing such code
+    const byCorner =
+      shader.instancing || (ART_PAINTED && !mat.userData.longFaces);
     addAtmosphereUniforms(shader);
     shader.uniforms.uCameraPosXZ = terrainUniforms.uCameraPosXZ;
     shader.uniforms.uRenderRadius = terrainUniforms.uRenderRadius;
@@ -1703,12 +1714,13 @@ export function createMaterial(params) {
            gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, tripLift, 0.0, 0.0));
          }
        }
-       ${shader.instancing ? PROP_HAZE_VERTEX_MAIN + PROP_LAMP_VERTEX_MAIN : ''}`
+       ${byCorner ? PROP_HAZE_VERTEX_MAIN + PROP_LAMP_VERTEX_MAIN : ''}`
     );
-    if (shader.instancing) {
+    if (byCorner) {
       shader.vertexShader = shader.vertexShader.replace(
         'void main() {',
-        `${PROP_HAZE_VERTEX_PARS}\n${PROP_LAMP_VERTEX_PARS}\nvoid main() {`
+        `${ART_PAINTED ? ALWAYS_BY_DAY : ''}
+        ${PROP_HAZE_VERTEX_PARS}\n${PROP_LAMP_VERTEX_PARS}\nvoid main() {`
       );
     }
 
@@ -1721,14 +1733,15 @@ export function createMaterial(params) {
       uniform float uNearEdgeFade;
       varying float vDistanceXZ;
       varying vec3 vWorldPosition;
-      ${shader.instancing ? PROP_HAZE_VARYINGS + PROP_LAMP_VARYING : '#undef BY_DAY'}
+      ${byCorner && ART_PAINTED ? ALWAYS_BY_DAY : ''}
+      ${byCorner ? PROP_HAZE_VARYINGS + PROP_LAMP_VARYING : '#undef BY_DAY'}
     ` +
       SUN_CORE_GLSL +
       SKY_TABLE_GLSL +
       CLOUD_SHADOW_GLSL +
       GROUND_FOG_GLSL +
       shader.fragmentShader;
-    shader.fragmentShader = shader.instancing
+    shader.fragmentShader = byCorner
       ? addDayLight(shader.fragmentShader, 'vCloudShade')
       : shader.fragmentShader.replace(
           '#include <lights_fragment_begin>',
@@ -1802,7 +1815,7 @@ export function createMaterial(params) {
       );
     }
 
-    if (shader.instancing) {
+    if (byCorner) {
       shader.fragmentShader = shader.fragmentShader.replace(
         `#include <fog_fragment>`,
         `#ifdef USE_FOG
@@ -1887,6 +1900,7 @@ export const headlightPoolUniforms = {
 // headlight pool above. `gain` brightens it on dark surfaces such as
 // asphalt, which would otherwise barely show it.
 export function addHeadlightPool(material, gain = 1) {
+  material.userData.longFaces = true;
   const base = material.onBeforeCompile;
   // Keyed by the material's own shader source, which the wrapper hides
   const key = `headlightPool${gain}` + material.customProgramCacheKey();
@@ -1989,6 +2003,7 @@ export function addSettlingSnow(material, amount = 0.9) {
 // gather organic world-space puddles that mirror the sky and low sun, and
 // bury evenly under white snow when it snows
 export function addRoadSnow(material) {
+  material.userData.longFaces = true;
   material.userData.flatCorners = false;
   const base = material.onBeforeCompile;
   const key = 'roadSnowWet' + material.customProgramCacheKey();
@@ -2165,6 +2180,7 @@ export function addRoadSurface(
     structure = false,
   } = {}
 ) {
+  material.userData.longFaces = true;
   if (ChillFlightLogic.TEXTURES === false) return material;
   material.userData.flatCorners = false;
   const base = material.onBeforeCompile;
