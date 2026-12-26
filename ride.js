@@ -8,7 +8,13 @@ import * as THREE from 'three';
 import {state} from './state.js';
 import {camera} from './sky.js';
 import {hooks} from './hooks.js';
-import {activePlaneType, planeGroup, planeHandling} from './airplane.js';
+import {
+  activePlaneType,
+  planeGroup,
+  planeHandling,
+  headlight,
+  headlightGlow,
+} from './airplane.js';
 import {updateChunks} from './terrain-chunks.js';
 
 // The fade as you get on and off (ms), and the longest it waits for the land
@@ -76,7 +82,10 @@ export function getOn(next, onLeft) {
     yaw: planeGroup.rotation.y,
     speed: state.flightSpeedMultiplier,
     fov: camera.fov,
+    lamps: [headlight.intensity, headlightGlow.intensity],
   };
+  // (it comes along out of sight, and would light the land from up there)
+  headlight.intensity = headlightGlow.intensity = 0;
   state.riding = ride.kind;
   state.isFreeCamera = true;
   state.airplaneModel.visible = false;
@@ -92,6 +101,7 @@ export function getOff() {
   state.isFreeCamera = false;
   if (state.airplaneModel) state.airplaneModel.visible = true;
   document.body.classList.remove('riding');
+  [headlight.intensity, headlightGlow.intensity] = before.lamps;
   camera.fov = before.fov;
   camera.updateProjectionMatrix();
   left();

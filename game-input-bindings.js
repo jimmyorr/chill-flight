@@ -61,6 +61,7 @@ inputManager.onCameraToggle = () => {
 };
 export const hdgtSub = document.getElementById('mobile-hdgt-sub');
 inputManager.onHeadlightToggle = () => {
+  if (state.riding) return; // (off until you're back in the plane: ride.js)
   if (headlight.intensity === 0) {
     headlight.intensity = HEADLIGHT_INTENSITY;
     headlightGlow.intensity = HEADLIGHT_GLOW_INTENSITY;
