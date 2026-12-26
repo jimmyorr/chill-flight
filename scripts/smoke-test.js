@@ -950,10 +950,12 @@ async function exerciseControls(page, tag, onDebugEnabled) {
   );
   const placeNow = () =>
     page.evaluate(async () => {
-      // (the module the page already has, as Vite serves it)
+      // (the module the page already has, as Vite serves it: a production
+      // build has no modules of its own to ask)
       const url = performance
         .getEntriesByType('resource')
-        .find((e) => new URL(e.name).pathname === '/airplane.js').name;
+        .find((e) => new URL(e.name).pathname === '/airplane.js')?.name;
+      if (!url) return null;
       const {planeGroup} = await import(url);
       const {x, z} = planeGroup.position;
       return {x, z, riding: document.body.classList.contains('riding')};
@@ -979,10 +981,9 @@ async function exerciseControls(page, tag, onDebugEnabled) {
   );
   await aboard(null);
   const cameBackTo = await placeNow();
-  const strayed = Math.hypot(
-    cameBackTo.x - setOutFrom.x,
-    cameBackTo.z - setOutFrom.z
-  );
+  const strayed = setOutFrom
+    ? Math.hypot(cameBackTo.x - setOutFrom.x, cameBackTo.z - setOutFrom.z)
+    : 0;
   if (strayed > 1500) {
     fail(`the rides ended ${strayed.toFixed(0)} units from its start`);
   }
