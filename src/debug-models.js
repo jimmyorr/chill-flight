@@ -63,6 +63,7 @@ import {
   landingModel,
 } from '../ferry-models.js';
 import {liftRoom} from '../lift-models.js';
+import {lampModel, torchModel} from '../ski-lights.js';
 import {lookoutModel} from '../lookout-model.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
 import {
@@ -1496,6 +1497,19 @@ function viewModel(type, e, colorSeed = 0) {
         const skier = new THREE.Mesh(skierModel(), boatMat);
         skier.position.set(20, 4, 60);
         previewGroup.add(body, skier, posedSkier(-20, 4, 60));
+        break;
+      }
+      case 'ski-lights': {
+        const bright = new THREE.MeshBasicMaterial({vertexColors: true});
+        const lamp = lampModel();
+        const body = new THREE.Mesh(skierModel(), boatMat);
+        body.position.x = 12;
+        body.add(new THREE.Mesh(torchModel(), bright));
+        previewGroup.add(
+          new THREE.Mesh(lamp.post, boatMat),
+          new THREE.Mesh(lamp.bulb, bright),
+          body
+        );
         break;
       }
       case 'lift': {

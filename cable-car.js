@@ -4,8 +4,9 @@
 // finds it; cable-models.js has the models). The ropes, towers and stations
 // are one mesh, the cabins another, and all their windows and bulbs, lit
 // after dark, two more. Skiers carve down the ridge beside it from the lodge,
-// a few of them through the slalom gates, throwing up snow in the turns. It's
-// scenery, so each screen has its own cabins.
+// a few of them through the slalom gates, throwing up snow in the turns. After
+// dark they stay in, the run's lamps come on (ski-lights.js), and a line of
+// skiers comes down with torches. It's scenery, so each screen has its own.
 // ?cable=0 leaves it out.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -31,6 +32,7 @@ import {
 } from './cable-models.js';
 import {puffGeometry} from './rail-models.js';
 import {snowOn} from './ski-snow.js';
+import {lightsOn} from './ski-lights.js';
 
 const params = new URLSearchParams(window.location.search);
 // Units from the camera: its shadows
@@ -39,6 +41,16 @@ const SHADOWS_NEAR = 1300;
 const SKIERS_NEAR = 2600;
 const SKIERS = 34;
 const RACERS = 7; // of them, on the slalom course
+// After dark, a line of them one behind another, all along the same track
+const TORCHES = {
+  COUNT: 14,
+  APART: 19, // units
+  SPEED: 21,
+  OFF: -14, // from the run's middle, clear of the gates
+  SWING: 20,
+  WAVE: 300,
+};
+const EVERYONE = SKIERS + TORCHES.COUNT;
 const PUFFS = 3; // of snow behind each
 const BIG = 1.35; // drawn a little large, as the game's buggies are
 const JACKETS = [
@@ -54,6 +66,9 @@ export const cableLine =
 
 /** The snow on its ski run: jumps, and the ground with them (ski-snow.js). */
 export const runSnow = cableLine && snowOn(cableLine);
+/** And its lamps and torches (ski-lights.js). */
+export const runLights =
+  cableLine && lightsOn(cableLine, runSnow.ground, TORCHES.COUNT);
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -123,7 +138,7 @@ if (cableLine) {
   boxes.forEach((matrix, i) => shadows.setMatrixAt(line.cabins + i, matrix));
   gates = instances(gatesModel(line, getElevation), boatMat, 1);
   gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
-  skiers = instances(skierModel(), boatMat, SKIERS);
+  skiers = instances(skierModel(), boatMat, EVERYONE);
   skiers.name = 'skiers';
   spray = instances(
     puffGeometry(),
@@ -134,17 +149,27 @@ if (cableLine) {
       emissiveIntensity: 0.3,
       flatShading: false,
     }),
-    SKIERS * PUFFS
+    EVERYONE * PUFFS
   );
   spray.receiveShadow = false;
   const color = new THREE.Color();
-  for (let i = 0; i < SKIERS; i++) {
+  for (let i = 0; i < EVERYONE; i++) {
     const roll = (k) => {
       const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
       return v - Math.floor(v);
     };
+    skiers.setColorAt(i, color.set(JACKETS[Math.floor(roll(7) * 8)]));
+    if (i >= SKIERS) {
+      const {SPEED, OFF, SWING, WAVE} = TORCHES;
+      people.push({
+        ...{torch: i - SKIERS, down: 0, speed: SPEED, off: OFF, swing: SWING},
+        ...{wave: WAVE, phase: 0, aside: 0, way: 0, out: false},
+      });
+      continue;
+    }
     const racer = i < RACERS;
     people.push({
+      out: true, // on the run, not waiting for the morning
       down:
         ((i + roll(1) * 0.7) / (racer ? RACERS : SKIERS - RACERS)) *
         runLength(line),
@@ -156,7 +181,6 @@ if (cableLine) {
       aside: 0, // out of your way (stepAside)
       way: 0, // and to which side
     });
-    skiers.setColorAt(i, color.set(JACKETS[Math.floor(roll(7) * 8)]));
   }
   for (const mesh of [skiers, spray]) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -218,11 +242,41 @@ function stepAside(p, x, z, delta) {
 // The skiers, each carving from side to side as they come down
 const _next = {};
 const _ski = new THREE.Matrix4();
-function updateSkiers(delta) {
+const holders = Array.from({length: TORCHES.COUNT}, () => new THREE.Matrix4());
+let started = false;
+let lead = -1; // How far down the first torch is, less than 0 with none out
+function updateSkiers(delta, dark) {
   const line = cableLine;
   const length = runLength(line);
+  const night = dark > 0.6;
+  const {COUNT, APART, SPEED} = TORCHES;
+  if (!started) {
+    started = true;
+    // (well on their way, if it's night already)
+    if (night) lead = length * 0.45;
+    for (const p of people) p.out = p.torch === undefined && !night;
+  }
+  if (lead >= 0) lead += SPEED * delta;
+  if (lead > length + COUNT * APART + 60) lead = -1;
+  if (lead < 0 && night) lead = 0;
   people.forEach((p, i) => {
-    p.down = (p.down + p.speed * delta) % length;
+    if (p.torch === undefined) {
+      p.down += p.speed * delta;
+      if (p.down > length) {
+        p.down -= length;
+        p.out = !night;
+      }
+    } else {
+      p.down = lead - p.torch * APART;
+      p.out = lead >= 0 && p.down > 0 && p.down < length;
+    }
+    if (!p.out) {
+      _m.makeScale(0, 0, 0);
+      skiers.setMatrixAt(i, _m);
+      if (p.torch !== undefined) holders[p.torch].copy(_m);
+      for (let k = 0; k < PUFFS; k++) spray.setMatrixAt(i * PUFFS + k, _m);
+      return;
+    }
     // (a racer's furthest to each side at each gate)
     const turn = (d) =>
       ((d - RUN.GATE0) / p.wave) * Math.PI * 2 + p.phase - Math.PI / 2;
@@ -245,6 +299,7 @@ function updateSkiers(delta) {
     const size = _at.end * BIG;
     _m.compose(_p.set(_at.x, y + 0.1, _at.z), _q, _s.setScalar(size));
     skiers.setMatrixAt(i, _m);
+    if (p.torch !== undefined) holders[p.torch].copy(_m);
     // Snow off the skis' tails
     const puff = Math.max(0, Math.abs(hard) - 0.4) * 3 * size;
     _ski.copy(_m);
@@ -302,13 +357,16 @@ export function updateCableCar(delta) {
   for (const mesh of [...still, cabins, panes]) mesh.visible = see;
   shadows.visible = see && far < SHADOWS_NEAR;
   const skiing = see && far < SKIERS_NEAR;
+  const dark = 1 - THREE.MathUtils.smoothstep(state.dayFactor, 0.3, 0.8);
   for (const mesh of [gates, skiers, spray, ...runSnow.meshes]) {
     mesh.visible = skiing;
   }
   if (skiing) {
-    runSnow.update(delta);
-    updateSkiers(delta);
+    runSnow.update();
+    updateSkiers(delta, dark);
   }
+  if (see) runLights.update(delta, dark, skiing, lead >= 0 && holders);
+  else for (const mesh of runLights.meshes) mesh.visible = false;
   if (!see) return;
   const lit = houseWindowGlow.value;
   const pool = lit.indexOf(Math.max(...lit)) / (lit.length - 1);

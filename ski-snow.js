@@ -22,7 +22,6 @@ const ALONG = [
 ];
 const ACROSS = [-1.03, -0.86, -0.68, -0.4, 0, 0.4, 0.68, 0.86, 1.03];
 const EACH = ALONG.length * ACROSS.length;
-const LOOK = 0.4; // seconds between looks at whether the land has changed
 
 function pennant() {
   const b = new Builder();
@@ -103,29 +102,28 @@ export function snowOn(line) {
   }
 
   const m = new THREE.Matrix4();
-  let look = 0;
-  let last = NaN;
+  let next = 0;
+  const last = []; // the heights each was laid at, added up
   // On to the land as it's drawn, which gets finer as you come nearer
-  function lay() {
+  function layOne(j) {
     let sum = 0;
-    for (let k = 0; k < count; k++) {
+    for (let k = j * EACH; k < (j + 1) * EACH; k++) {
       const y = drawnGroundHeight(position.getX(k), position.getZ(k));
       position.setY(k, y + rise[k]);
       sum += y;
     }
-    if (sum === last) return;
-    last = sum;
+    if (sum === last[j]) return;
+    last[j] = sum;
     position.needsUpdate = true;
     g.computeVertexNormals();
-    jumps.forEach((jump, j) => {
-      for (const side of [0, 1]) {
-        const off = jump.off + (side ? 1 : -1) * (JUMP.HALF + 1);
-        runAt(line, jump.down, off, at);
-        m.makeRotationY(line.yaw + (side ? 0.5 : -0.5) + Math.PI / 2);
-        m.setPosition(at.x, drawnGroundHeight(at.x, at.z), at.z);
-        flags.setMatrixAt(j * 2 + side, m);
-      }
-    });
+    const jump = jumps[j];
+    for (const side of [0, 1]) {
+      const off = jump.off + (side ? 1 : -1) * (JUMP.HALF + 1);
+      runAt(line, jump.down, off, at);
+      m.makeRotationY(line.yaw + (side ? 0.5 : -0.5) + Math.PI / 2);
+      m.setPosition(at.x, drawnGroundHeight(at.x, at.z), at.z);
+      flags.setMatrixAt(j * 2 + side, m);
+    }
     flags.instanceMatrix.needsUpdate = true;
   }
 
@@ -134,13 +132,14 @@ export function snowOn(line) {
   return {
     meshes,
     ground: (x, z) => drawnGroundHeight(x, z) + add(x, z),
-    /** Called each frame while it's in sight. */
-    update(delta) {
-      look -= delta;
-      if (look > 0) return;
-      look = LOOK;
-      lay();
+    /** Called each frame while it's in sight: a jump each time. */
+    update() {
+      if (!jumps.length) return;
+      layOne(next);
+      next = (next + 1) % jumps.length;
     },
-    lay,
+    lay() {
+      jumps.forEach((jump, j) => layOne(j));
+    },
   };
 }

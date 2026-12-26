@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
-import {GLADE, gladeTrees} from '../cable-logic.js';
+import {GLADE, gladeTrees, runLamps} from '../cable-logic.js';
 import {JUMP, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
 import {
@@ -113,6 +113,11 @@ function ski(course, how, trees, most = 150) {
   };
 }
 
+const nearest = (some, others) =>
+  Math.min(
+    ...some.flatMap((a) => others.map((b) => Math.hypot(a.x - b.x, a.z - b.z)))
+  );
+
 console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
 const all = [];
@@ -149,11 +154,20 @@ for (const seed of SEEDS) {
     },
     gladeTrees(line)
   );
+  const lamps = runLamps(line);
+  const fromLamp = nearest(lamps, gladeTrees(line));
+  const towerFromLamp = nearest(
+    lamps,
+    line.rope
+      .filter((at) => at.height)
+      .map(({s}) => ({x: line.x0 + line.dx * s, z: line.z0 + line.dz * s}))
+  );
   const jumping = overJumps(0);
   const flying = overJumps(1);
   all.push({
     ...{course, free, tucked, turning, hard},
     ...{glade, jumps, jumping, flying, wood},
+    ...{fromLamp, towerFromLamp},
   });
 }
 const every = (fn) => all.every(fn);
@@ -196,6 +210,10 @@ check(
 check(
   every((w) => !w.jumping.falls && !w.flying.falls),
   'and nobody falls landing them'
+);
+check(
+  every((w) => w.fromLamp > 5 && w.towerFromLamp > 12),
+  'the lamps stand clear of the trees and towers'
 );
 check(
   all.filter((w) => w.glade).length > all.length / 2 &&

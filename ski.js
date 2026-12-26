@@ -22,7 +22,7 @@ import {
 } from './tire-tracks.js';
 import {snowPuff} from './particles.js';
 import {boatMat} from './boat-models.js';
-import {cableLine, clearTheWay, runSnow} from './cable-car.js';
+import {cableLine, clearTheWay, runLights, runSnow} from './cable-car.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from './ski-logic.js';
 import {
   LIMB_COUNT,
@@ -450,6 +450,7 @@ function hitThings() {
       bumpInto(line.x0 + line.dx * at.s, line.z0 + line.dz * at.s, 4);
     }
   }
+  for (const lamp of runLights.lamps) bumpInto(lamp.x, lamp.z, 0.6);
   bumpInto(line.x0, line.z0, 26);
   bumpInto(line.x1, line.z1, 34);
 }

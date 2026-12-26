@@ -275,6 +275,24 @@ export function runAt(line, down, off, out = {}) {
 }
 export const runLength = (line) => line.length - RUN.TOP - RUN.END;
 
+// The run's lamps: the first, how far apart, to one side and then the other,
+// and how far from its middle
+const LAMPS = {FIRST: 50, APART: 84, OUT: RUN.WIDTH + 5};
+/** Where they stand: [{x, z, down}]. */
+export function runLamps(line) {
+  const lamps = [];
+  for (
+    let down = LAMPS.FIRST;
+    down < runLength(line) - 20;
+    down += LAMPS.APART
+  ) {
+    const side = lamps.length % 2 ? 1 : -1;
+    const {x, z} = runAt(line, down, side * LAMPS.OUT);
+    lamps.push({x, z, down});
+  }
+  return lamps;
+}
+
 /** How far down the run (x, z) is, and how far to the left of its middle:
  *  {down, off}. */
 export function runCoords(line, x, z, out = {}) {

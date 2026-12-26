@@ -145,6 +145,7 @@ import '../train.js';
 import '../ferry.js';
 import '../ski-jumps.js';
 import '../ski-snow.js';
+import '../ski-lights.js';
 import '../cable-car.js';
 import '../airship.js';
 import '../game-gyro.js';
