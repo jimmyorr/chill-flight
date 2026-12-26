@@ -21,6 +21,7 @@ import {
   stepRace,
 } from '../racers-logic.js';
 import {trackModel} from '../track-models.js';
+import {generateChunkData} from '../terrain-gen.js';
 
 let failed = false;
 function check(ok, what) {
@@ -109,6 +110,43 @@ for (let day = 0; day < 17; day++) {
   check(
     !buried.length,
     `the ground stays under it (${[...new Set(buried)].join(', ') || 'all'})`
+  );
+}
+{
+  // Nothing stands on it: every building, tree and rock around each track
+  const CHUNK = 1500;
+  const found = new Set();
+  for (const seed of SEEDS) {
+    const track = world(seed);
+    // (the middle of each: a wall's or a house's half width further out)
+    const reach = 44;
+    const chunk = (v) => Math.round(v / CHUNK);
+    for (let cx = chunk(track.minX); cx <= chunk(track.maxX); cx++) {
+      for (let cz = chunk(track.minZ); cz <= chunk(track.maxZ); cz++) {
+        const {result} = generateChunkData({
+          chunkX: cx,
+          chunkZ: cz,
+          chunkSize: CHUNK,
+          segments: 30,
+          elevParams,
+          worldSeed: seed,
+          enableObjects: true,
+        });
+        for (const [type, {matrices, count}] of Object.entries(
+          result.instanceData
+        )) {
+          for (let i = 0; i < count; i++) {
+            const x = matrices[i * 16 + 12];
+            const z = matrices[i * 16 + 14];
+            if (onTrack(track, x, z, reach)) found.add(`${type} ${seed}`);
+          }
+        }
+      }
+    }
+  }
+  check(
+    !found.size,
+    `nothing stands on it (${[...found].join(', ') || 'clear'})`
   );
 }
 {

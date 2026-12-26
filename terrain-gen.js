@@ -1356,6 +1356,10 @@ function collectChunkStoneWalls({
 // buildings and smaller props stand (keepOffRoads in generateChunkData)
 const ROAD_TREE_CLEAR = 18;
 const ROAD_BUILDING_CLEAR = 15;
+// From the middle of the race track, past its tyre walls and grandstand:
+// buildings and trees, and smaller props
+const RACE_TRACK_CLEAR = 84;
+const RACE_TRACK_PROP_CLEAR = 52;
 const ROAD_PROP_CLEAR = 8;
 // And how far from the pyramids' bases any prop stands
 const PYRAMID_PROP_CLEAR = 30;
@@ -8200,6 +8204,8 @@ export function generateChunkData({
         !ChillFlightLogic.isOnSlipRoad(wx, wz, margin, simplex, elevParams));
     const keepOffRoads = (arr, margin) => {
       if (!anyRoadNear || arr.length === 0) return;
+      const trackRoom =
+        margin < ROAD_BUILDING_CLEAR ? RACE_TRACK_PROP_CLEAR : RACE_TRACK_CLEAR;
       let kept = 0;
       for (const p of arr) {
         const x = worldOffsetX + p.x;
@@ -8208,10 +8214,12 @@ export function generateChunkData({
           p.x0 === undefined ||
           (pointOffRoads(worldOffsetX + p.x0, worldOffsetZ + p.z0, margin) &&
             pointOffRoads(worldOffsetX + p.x1, worldOffsetZ + p.z1, margin));
+        // (a village by the highway stands closer to it)
         if (
-          p.roadVillage ||
-          p.glade ||
-          (pointOffRoads(x, z, margin) && endsOk)
+          (p.roadVillage ||
+            p.glade ||
+            (pointOffRoads(x, z, margin) && endsOk)) &&
+          (!hasHighway || ChillFlightLogic.raceTrackDistance(x, z) >= trackRoom)
         ) {
           arr[kept++] = p;
         }
@@ -8306,10 +8314,27 @@ export function generateChunkData({
       twoStoryHousePositions,
       chimneySmokePositions,
       strawHutPositions,
-      barnPositions,
       windmillPositions,
       iceHutPositions,
     ].forEach((arr) => keepOffRoads(arr, ROAD_BUILDING_CLEAR));
+    // (a barn's silo stands beside it)
+    [barnPositions, monasteryPositions, castleRuinsPositions].forEach((arr) =>
+      keepOffRoads(arr, ROAD_BUILDING_CLEAR + BARN_SILO_X)
+    );
+    keepOffRoads(tractorPositions, ROAD_TREE_CLEAR);
+    // Landmarks have looked out for the highways already, but some take the
+    // place of a house since
+    if (hasHighway) {
+      let kept = 0;
+      for (const p of landmarkPositions) {
+        const x = worldOffsetX + p.x;
+        const z = worldOffsetZ + p.z;
+        if (ChillFlightLogic.raceTrackDistance(x, z) >= RACE_TRACK_CLEAR) {
+          landmarkPositions[kept++] = p;
+        }
+      }
+      landmarkPositions.length = kept;
+    }
 
     // Buoys only mark harbour approaches: on the sea (open water well out,
     // not a river or lake) and near a pier, a house or the lighthouse, so
