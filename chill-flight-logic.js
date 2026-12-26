@@ -3985,6 +3985,7 @@ export const ChillFlightLogic = {};
     return rail.world;
   }
   exports.giveRailLine = function (given) {
+    takeWorldFacts(given);
     rail.line = given.line;
     rail.seed = given.seed;
     rail.continent = given.continent;
@@ -3995,6 +3996,70 @@ export const ChillFlightLogic = {};
     cable.world = rail.world;
     cable.ways = given.cables;
   };
+  // What else is worked out once for each world and takes a while: the coast
+  // roads, the airfields' heights, the landmarks' places, the slip roads.
+  // Without these every worker found them all again before its first chunk,
+  // which took as long as a third of the land
+  function worldFacts() {
+    const s = roadNoise;
+    const c = RAIL_CONSTANTS;
+    for (let i = 0; i < AIRPORTS.length; i++) airportFieldHeight(i, s, c);
+    for (let i = 0; i < ACCESS_ROADS.length; i++) accessRoadEnds(i, s, c);
+    portalSites(s, c);
+    townPlazaSites(s, c);
+    const roads = slipRoads(s, c);
+    const sites = [];
+    for (const cache of WORLD_SITES) sites.push(cache.get(s) ?? null);
+    return {
+      sites,
+      eastLine: eastRoadLine(),
+      coastLines: COAST_ROADS.map((n) => [n, coastRoadLine(n)]),
+      routeLand,
+      routeOn,
+      highwayLand: _highwayLand,
+      slipRoads: roads,
+    };
+  }
+  function takeWorldFacts({seed, continent, facts}) {
+    if (!facts || !roadNoise?.seed) return;
+    exports.WORLD_SEED = seed;
+    exports.CONTINENT = continent;
+    if (roadNoise.currentSeed !== seed) roadNoise.seed(seed);
+    const epoch = noiseEpoch(roadNoise);
+    WORLD_SITES.forEach((cache, i) => {
+      if (facts.sites[i]) cache.set(roadNoise, {...facts.sites[i], epoch});
+    });
+    eastLine = facts.eastLine;
+    eastLineSeed = seed;
+    eastLineContinent = continent;
+    eastLineNoise = roadNoise;
+    eastLineEpoch = epoch;
+    coastLines.clear();
+    for (const [n, line] of facts.coastLines) {
+      coastLines.set(n, {seed, continent, noise: roadNoise, epoch, line});
+    }
+    const refill = (map, from) => {
+      if (map === from) return;
+      map.clear();
+      for (const [k, v] of from) map.set(k, v);
+    };
+    refill(routeLand, facts.routeLand);
+    refill(routeOn, facts.routeOn);
+    routeSeed = seed;
+    routeContinent = continent;
+    routeSimplex = roadNoise;
+    routeEpoch = epoch;
+    refill(_highwayLand, facts.highwayLand);
+    _highwayLandSimplex = roadNoise;
+    _highwayLandEpoch = epoch;
+    _highwayLandSeed = seed;
+    _highwayLandContinent = continent;
+    _slipRoads = facts.slipRoads;
+    _slipRoadsSimplex = roadNoise;
+    _slipRoadsEpoch = epoch;
+    _slipRoadsSeed = seed;
+    _slipRoadsContinent = continent;
+  }
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
    *  changes, or null on a map of its own. */
@@ -4009,6 +4074,7 @@ export const ChillFlightLogic = {};
         continent: rail.continent,
         ferry: ferryCourse(),
         cables: cableLines(),
+        facts: worldFacts(),
       };
     }
     return railGift;
@@ -7958,6 +8024,17 @@ export const ChillFlightLogic = {};
   const _townPlazaCache = new WeakMap();
   const _plazaHit = {bed: 0, base: 0, r: Infinity, clear: Infinity};
   let _findingTownPlazas = false;
+  // The WeakMaps that keep one entry for each world (see worldFacts)
+  const WORLD_SITES = [
+    _airportHeights,
+    _accessRoadEnds,
+    _pyramidSites,
+    _dragonSites,
+    _xmasSites,
+    _portalSites,
+    _townSites,
+    _townPlazaCache,
+  ];
 
   function findSingleTownPlaza(town, spec, simplex, consts, water, lerp) {
     const townSlips = [];
