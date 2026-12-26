@@ -1080,6 +1080,38 @@ export const ChillFlightLogic = {};
     return s.seedEpoch !== undefined ? s.seedEpoch : s.noise2D(0.123, 0.456);
   }
 
+  // Small answers getElevation needs again and again, kept for the noise and
+  // world they were worked out for: each latitude's terrain type, each
+  // tributary's place, and the highways' sweep at the last few places along
+  // each (a chunk's rows and columns ask for the same ones over and over)
+  const SWEEP_SLOTS = 128;
+  const SWEEP_ROADS = 16;
+  const _memo = {
+    simplex: null,
+    epoch: null,
+    seed: null,
+    types: new Map(),
+    tributaries: new Map(),
+    sweepAt: new Float64Array(SWEEP_SLOTS * SWEEP_ROADS).fill(NaN),
+    sweep: new Float64Array(SWEEP_SLOTS * SWEEP_ROADS),
+  };
+  function memoFor(simplex) {
+    const epoch = noiseEpoch(simplex);
+    if (
+      _memo.simplex !== simplex ||
+      _memo.epoch !== epoch ||
+      _memo.seed !== exports.WORLD_SEED
+    ) {
+      _memo.simplex = simplex;
+      _memo.epoch = epoch;
+      _memo.seed = exports.WORLD_SEED;
+      _memo.types.clear();
+      _memo.tributaries.clear();
+      _memo.sweepAt.fill(NaN);
+    }
+    return _memo;
+  }
+
   let _lastBasaltSaltSimplex = null;
   let _lastBasaltSaltEpoch = -1;
   let _lastBasaltSalt = 0;
@@ -1198,27 +1230,35 @@ export const ChillFlightLogic = {};
   // How far (degrees) the snow line is pushed south at (x, z)
   function snowWobble(x, z, simplex) {
     // (and round the great peak it's snowy however far south: peak-logic.js)
+    const fade = climateFade(x);
     return (
-      regionWobble(x, z, simplex, 1) * 0.9 * climateFade(x) + peaksSnow(x, z)
+      (fade > 0 ? regionWobble(x, z, simplex, 1) * 0.9 * fade : 0) +
+      peaksSnow(x, z)
     );
   }
   // How far (degrees) the desert is pushed north at (x, z)
   function desertShift(x, z, simplex) {
-    return regionWobble(x, z, simplex, 2) * 0.9 * climateFade(x);
+    const fade = climateFade(x);
+    return fade > 0 ? regionWobble(x, z, simplex, 2) * 0.9 * fade : 0;
   }
   // How far (units) the main continent's east coast (around 0 longitude) is
   // pushed east at latitude z; it holds still in the heartland
   function eastCoastShift(z, simplex) {
-    return regionWobble(0, z, simplex, 3) * 6000 * heartlandFade(0, z);
+    const fade = heartlandFade(0, z);
+    return fade > 0 ? regionWobble(0, z, simplex, 3) * 6000 * fade : 0;
   }
   // Where the western alien land begins: a longitude (units, negative)
   // around 10 West that wanders with latitude
   function westAlienEdge(z, simplex) {
     return -(10 + regionWobble(-50000, z, simplex, 4) * 1.4) * 5000;
   }
+  // Neither alien land comes nearer than this, however its edge wanders, so
+  // nearer in there's no need to work out where that is
+  const ALIEN_FROM = 38000;
   // How alien (x, z) is, 0 to 1: rising over 15000 units past where the
   // eastern land (eastLandLon) or the western alien land begins
   function alienAt(x, z, simplex) {
+    if (Math.abs(x) < ALIEN_FROM) return 0;
     const past =
       x > 0
         ? x - eastLandLon(-z / 5000, simplex) * 5000
@@ -1486,6 +1526,18 @@ export const ChillFlightLogic = {};
     // The first ranges north and south (1 North, 1 South) are always there,
     // so every flight meets mountains early (#76). Later ones vary by seed.
     if (latIndex === 1 || latIndex === -1) return 'mountain';
+    if (terrainFrequency !== 0.8) {
+      return seededTerrainType(latIndex, simplex, terrainFrequency);
+    }
+    const {types} = memoFor(simplex);
+    let type = types.get(latIndex);
+    if (type === undefined) {
+      type = seededTerrainType(latIndex, simplex, terrainFrequency);
+      types.set(latIndex, type);
+    }
+    return type;
+  }
+  function seededTerrainType(latIndex, simplex, terrainFrequency) {
     // Use a non-zero Y coordinate so we don't sample along an axis (which can be 0)
     // Multiply by 1.5 to stretch the Simplex noise output closer to the [-1.0, 1.0] range
     const tNoise = simplex.noise2D(latIndex * terrainFrequency, 1234.5) * 1.5;
@@ -1501,6 +1553,31 @@ export const ChillFlightLogic = {};
   // signed distance across it at any warped point, and `downstream` which
   // way its water runs (see getRiverFlow). Shared by getElevation's carving
   // and the flow.
+  const TRIBUTARY_SPACING = 7000;
+  // The tributary at spot k along latitude l's river: which side it's on,
+  // where (baseX) and at what z it joins, and how long it is; or null
+  function tributaryAt(k, l, simplex) {
+    const {tributaries} = memoFor(simplex);
+    const key = k * 1000 + l;
+    let spot = tributaries.get(key);
+    if (spot !== undefined) return spot;
+    spot = null;
+    const presence = simplex.noise2D(k * 0.731 + l * 17.3, 911.1);
+    if (Math.abs(presence) >= 0.15) {
+      const baseX =
+        k * TRIBUTARY_SPACING +
+        simplex.noise2D(k * 0.577 + l * 7.9, 222.2) * 2000;
+      spot = {
+        side: presence > 0 ? 1 : -1,
+        baseX,
+        length:
+          2500 + (simplex.noise2D(k * 0.419 + l * 3.3, 333.3) + 1) * 1250,
+        riverZ: getRiverCenterZ(baseX, 0, simplex, l),
+      };
+    }
+    tributaries.set(key, spot);
+    return spot;
+  }
   function riverChannelAt(
     x,
     z,
@@ -1513,8 +1590,6 @@ export const ChillFlightLogic = {};
     const latScale = 5000;
     const currentLat = Math.round(z / latScale);
     const _lerp = (a, b, t) => a + (b - a) * t;
-    const getProceduralTerrainType = (latIndex, freq) =>
-      proceduralTerrainType(latIndex, simplex, freq);
     let maxRiverFactor = 0;
     let maxTributaryFactor = 0;
     // The strongest river and tributary, for getRiverFlow
@@ -1529,7 +1604,7 @@ export const ChillFlightLogic = {};
 
     // Check adjacent latitudes to find any nearby rivers (since they meander up to 5000 units)
     for (let l = currentLat - 1; l <= currentLat + 1; l++) {
-      const type = getProceduralTerrainType(l, terrainFrequency);
+      const type = proceduralTerrainType(l, simplex, terrainFrequency);
       if (type === 'major_river' || type === 'minor_river') {
         if (rNx === undefined) {
           const rAngle = (x / MAP_WIDTH) * Math.PI * 2;
@@ -1567,20 +1642,13 @@ export const ChillFlightLogic = {};
         // 2.5 to 5 km, meandering and narrowing toward their source. Only
         // inland: near the sea they would braid the estuary.
         if (estuary < 0.3) {
-          const tribSpacing = 7000;
-          const k0 = Math.round(x / tribSpacing);
-          const k1 = x > k0 * tribSpacing ? k0 + 1 : k0 - 1;
+          const k0 = Math.round(x / TRIBUTARY_SPACING);
+          const k1 = x > k0 * TRIBUTARY_SPACING ? k0 + 1 : k0 - 1;
           for (const k of [k0, k1]) {
-            const presence = simplex.noise2D(k * 0.731 + l * 17.3, 911.1);
-            if (Math.abs(presence) < 0.15) continue; // some spots have none
-            const side = presence > 0 ? 1 : -1;
-            const baseX =
-              k * tribSpacing +
-              simplex.noise2D(k * 0.577 + l * 7.9, 222.2) * 2000;
-            const length =
-              2500 + (simplex.noise2D(k * 0.419 + l * 3.3, 333.3) + 1) * 1250;
-            const along =
-              (z - exports.getRiverCenterZ(baseX, z, simplex, l)) * side;
+            const spot = tributaryAt(k, l, simplex);
+            if (!spot) continue; // some spots have none
+            const {side, baseX, length} = spot;
+            const along = (z - spot.riverZ) * side;
             if (along < 0 || along > length) continue;
             const t = along / length;
             const centerX =
@@ -4185,9 +4253,6 @@ export const ChillFlightLogic = {};
   function getElevation(x, z, simplex, constants, lerp, options = {}) {
     const WATER_LEVEL = constants.WATER_LEVEL || 40;
 
-    const getProceduralTerrainType = (latIndex, terrainFrequency) =>
-      proceduralTerrainType(latIndex, simplex, terrainFrequency);
-
     const {MAP_WORLD_SIZE = 5000} = constants;
     const _lerp =
       lerp ||
@@ -4880,7 +4945,7 @@ export const ChillFlightLogic = {};
 
     // Check center latitude and adjacent ones to handle meander overlap
     for (let l = currentLat - 1; l <= currentLat + 1; l++) {
-      if (getProceduralTerrainType(l, terrainFrequency) !== 'mountain')
+      if (proceduralTerrainType(l, simplex, terrainFrequency) !== 'mountain')
         continue;
 
       const xStart = -2500;
@@ -5305,7 +5370,8 @@ export const ChillFlightLogic = {};
     // Basalt honeycomb columns on swirling, domain-warped islands. It rises
     // out of the island sea along the outline's eastLand line (which
     // wanders, with bays and capes), out to the outline's east coast.
-    const eastEdge = eastLandLon(-z / 5000, simplex) * 5000;
+    const eastEdge =
+      x > ALIEN_FROM ? eastLandLon(-z / 5000, simplex) * 5000 : Infinity;
     if (x > eastEdge) {
       const extremeFactor = Math.min(1.0, (x - eastEdge) / EAST_LAND_RISE);
       const ef = extremeFactor * extremeFactor * (3 - 2 * extremeFactor);
@@ -5325,7 +5391,11 @@ export const ChillFlightLogic = {};
     // continent's west coast
     // (Not for a highway's own samples, forRoad: it follows the land under
     // the spires, which are kept off it)
-    else if (!options.forRoad && x < westAlienEdge(z, simplex)) {
+    else if (
+      !options.forRoad &&
+      x < -ALIEN_FROM &&
+      x < westAlienEdge(z, simplex)
+    ) {
       const extremeFactor = Math.min(
         1.0,
         (westAlienEdge(z, simplex) - x) / 15000
@@ -6139,6 +6209,17 @@ export const ChillFlightLogic = {};
 
   const PEAK_AVOID = 5600; // units north and south of a great peak
   function getRoadSweepOffset(z, n = 0) {
+    const {sweepAt, sweep} = memoFor(roadNoise);
+    const slot =
+      (n % SWEEP_ROADS) * SWEEP_SLOTS +
+      (Math.floor(z * 0.04) & (SWEEP_SLOTS - 1));
+    if (sweepAt[slot] !== z) {
+      sweep[slot] = roadSweepAt(z, n);
+      sweepAt[slot] = z;
+    }
+    return sweep[slot];
+  }
+  function roadSweepAt(z, n) {
     // --- VOLCANO AVOIDANCE (CONTINUOUS DOMAIN WARPING) ---
     // The volcano is located exactly at X = -5000, Z = 5000.
     // Instead of a radial repulsion field (which creates a massive teleportation discontinuity if the road crosses X=-5000),
