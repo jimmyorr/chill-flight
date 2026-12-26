@@ -660,6 +660,7 @@ export default {
   Canyon: 'Schlucht',
   Pyramids: 'Pyramiden',
   Skeleton: 'Skelett',
+  'Great Peak': 'Großer Gipfel',
   'Christmas village': 'Weihnachtsdorf',
   'East portal': 'Ostportal',
   'West portal': 'Westportal',

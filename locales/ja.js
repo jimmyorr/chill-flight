@@ -645,6 +645,7 @@ export default {
   Canyon: '峡谷',
   Pyramids: 'ピラミッド',
   Skeleton: '骸骨',
+  'Great Peak': 'グレートピーク',
   'Christmas village': 'クリスマス村',
   'East portal': '東のポータル',
   'West portal': '西のポータル',

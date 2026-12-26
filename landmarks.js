@@ -12,6 +12,7 @@ const pyramids = ChillFlightLogic.pyramidSite(simplex, {WATER_LEVEL: 40});
 const dragon = ChillFlightLogic.dragonSite(simplex, {WATER_LEVEL: 40});
 const portals = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL: 40});
 const towns = ChillFlightLogic.townSites(simplex, {WATER_LEVEL: 40});
+const cable = ChillFlightLogic.cableLine();
 // The Christmas village beside Spruce Field, only in the season
 const xmasVillage = ChillFlightLogic.XMAS
   ? ChillFlightLogic.xmasVillageSite(simplex, {WATER_LEVEL: 40})
@@ -65,6 +66,20 @@ export const LANDMARKS = [
     color: LANDMARK_COLOR,
     symbol: '⩔',
   },
+  // The great snowy mountain with a cable car and a ski run (peak-logic.js):
+  // where the cable car leaves from
+  ...(cable
+    ? [
+        {
+          name: 'Great Peak',
+          x: cable.x0,
+          z: cable.z0,
+          lodge: {x: cable.x1, y: cable.y1, z: cable.z1},
+          color: LANDMARK_COLOR,
+          symbol: '⩓',
+        },
+      ]
+    : []),
   ...(pyramids
     ? [
         {
@@ -171,6 +186,8 @@ export const APPROACH_SPEED = 0.6;
 // the highest ground between
 export const VIEW_DISTANCE = 3000;
 export const VIEW_CLEARANCE = 300;
+// and this far from a great mountain's lodge
+export const LODGE_DISTANCE = 2600;
 // Warping to a plain spot arrives this high above it
 export const WARP_HEIGHT = 400;
 
@@ -219,6 +236,21 @@ export function arrivalAt(place, fromX, fromZ, groundAt) {
       z,
       yaw: Math.atan2(-dx, -dz),
       speed: APPROACH_SPEED,
+    };
+  }
+  if (place.lodge) {
+    // Out from the mountain level with its lodge, over the cable car
+    const {lodge} = place;
+    const dx = place.x - lodge.x;
+    const dz = place.z - lodge.z;
+    const len = Math.hypot(dx, dz);
+    const x = lodge.x + (dx / len) * LODGE_DISTANCE;
+    const z = lodge.z + (dz / len) * LODGE_DISTANCE;
+    return {
+      x,
+      y: Math.max(lodge.y + 60, groundAt(x, z) + VIEW_CLEARANCE),
+      z,
+      yaw: Math.atan2(dx, dz),
     };
   }
   if (place.portalYaw !== undefined) {
@@ -273,6 +305,7 @@ export const BUGGY_VIEW = {
   'Rock Arch': 300,
   Falls: 800,
   Canyon: 250,
+  'Great Peak': 240,
   ...Object.fromEntries(ChillFlightLogic.TOWN_NAMES.map((name) => [name, 480])),
 };
 // Landmarks seen best from one side, whichever way it's coming from (x, z

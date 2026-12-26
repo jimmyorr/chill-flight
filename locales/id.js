@@ -660,6 +660,7 @@ export default {
   Canyon: 'Ngarai',
   Pyramids: 'Piramida',
   Skeleton: 'Kerangka Raksasa',
+  'Great Peak': 'Puncak Agung',
   'Christmas village': 'Desa Natal',
   'East portal': 'Portal timur',
   'West portal': 'Portal barat',

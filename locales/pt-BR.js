@@ -657,6 +657,7 @@ export default {
   Canyon: 'Cânion',
   Pyramids: 'Pirâmides',
   Skeleton: 'Esqueleto',
+  'Great Peak': 'Grande Pico',
   'Christmas village': 'Vila de Natal',
   'East portal': 'Portal leste',
   'West portal': 'Portal oeste',

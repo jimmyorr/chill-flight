@@ -657,6 +657,7 @@ export default {
   Canyon: 'Каньйон',
   Pyramids: 'Піраміди',
   Skeleton: 'Скелет',
+  'Great Peak': 'Велика Вершина',
   'Christmas village': 'Різдвяне селище',
   'East portal': 'Східний портал',
   'West portal': 'Західний портал',

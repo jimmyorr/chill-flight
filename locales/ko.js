@@ -634,6 +634,7 @@ export default {
   Canyon: '협곡',
   Pyramids: '피라미드',
   Skeleton: '해골',
+  'Great Peak': '그레이트 피크',
   'Christmas village': '크리스마스 마을',
   'East portal': '동쪽 포털',
   'West portal': '서쪽 포털',

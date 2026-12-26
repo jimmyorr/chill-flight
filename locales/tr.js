@@ -659,6 +659,7 @@ export default {
   Canyon: 'Kanyon',
   Pyramids: 'Piramitler',
   Skeleton: 'İskelet',
+  'Great Peak': 'Büyük Zirve',
   'Christmas village': 'Noel köyü',
   'East portal': 'Doğu geçidi',
   'West portal': 'Batı geçidi',
