@@ -167,16 +167,6 @@
               Together<span id="fly-tab-dot" class="fly-tab-dot" hidden></span>
             </button>
           </div>
-          <!-- How to fly, the tap moves, and a Try for each (tap-help.js) -->
-          <button
-            type="button"
-            id="help-btn"
-            class="achievements-close-btn pause-close-btn pause-help-btn"
-            title="Help"
-            aria-label="Help"
-          >
-            ?
-          </button>
           <button
             type="button"
             id="resume-btn"
@@ -1017,11 +1007,14 @@
           >
         </div>
         <div class="pause-footer">
-          Chill Flight &bull; <span class="version-tag"></span
-          ><span id="about-app-store-container">
-            &bull;
+          <!-- How to fly, the tap moves, and a Try for each (tap-help.js) -->
+          <button type="button" id="help-btn" class="pause-footer-link">
+            Help
+          </button>
+          <span id="about-app-store-container">
             <a
               id="pause-app-store-link"
+              class="pause-footer-link"
               href="#"
               draggable="false"
               onclick="
@@ -1031,8 +1024,9 @@
                 return false;
               "
               >Get the App</a
-            ></span
-          >
+            >
+          </span>
+          <span class="version-tag"></span>
         </div>
       </div>
     </div>
@@ -3286,16 +3280,21 @@
           ? `v${appVersion} (${commitHash}${dirty}${commitAge()})`
           : `v${appVersion}${dirty}`;
 
-      document.querySelectorAll('.version-tag').forEach((el) => {
-        el.textContent = versionText();
-      });
+      // The pause menu's fits on a line beside its links (there, the commit
+      // alone says it's a preview)
+      const showVersion = () => {
+        document.querySelectorAll('.version-tag').forEach((el) => {
+          const short = el.closest('.pause-footer') && showCommit;
+          el.textContent = short
+            ? versionText().replace('-preview', '')
+            : versionText();
+        });
+      };
+      showVersion();
       // Keep "2h ago" current in the pause menu during long sessions
       if (showCommit) {
         document.addEventListener('visibilitychange', () => {
-          if (document.hidden) return;
-          document.querySelectorAll('.version-tag').forEach((el) => {
-            el.textContent = versionText();
-          });
+          if (!document.hidden) showVersion();
         });
       }
 

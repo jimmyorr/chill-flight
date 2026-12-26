@@ -608,11 +608,6 @@ select.customization-input {
   display: none;
 }
 
-.pause-help-btn {
-  font-size: 17px;
-  font-weight: 600;
-}
-
 .pause-tab {
   position: relative;
   flex: 1;
@@ -2619,30 +2614,51 @@ input[type='number'].customization-input {
   color: rgba(255, 255, 255, 0.72);
 }
 
+/* Help and the app on the left, the version on the right (below them where
+   it doesn't fit beside) */
 .pause-footer {
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
   font-size: 0.75rem;
   color: var(--text-muted);
   margin-top: 0;
   font-family: inherit;
-  letter-spacing: 0.5px;
   pointer-events: none;
   user-select: none;
 }
 
 .pause-footer .version-tag {
   position: static;
-  font-size: inherit;
+  margin-left: auto;
+  font-size: 11px;
   color: inherit;
-  letter-spacing: inherit;
+  letter-spacing: 0;
   text-transform: none;
 }
 
-.pause-footer a {
-  pointer-events: auto;
+/* Small words, but 44px tall to a finger */
+.pause-footer-link {
+  position: relative;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  line-height: 20px;
   white-space: nowrap;
   color: var(--link-fg);
   text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.pause-footer-link::after {
+  content: '';
+  position: absolute;
+  inset: -12px -8px;
 }
 
 /* Minimap CSS overlay styled with glassmorphism to look premium */
