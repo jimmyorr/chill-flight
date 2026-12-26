@@ -19,6 +19,7 @@ export const JUMP = {
 /** The run's jumps: [{down (of the lip), off, high}], always the same for the
  *  same `seed`. */
 export function jumpsOn(line, seed) {
+  if (line.wild) return [];
   // (others on each mountain)
   let a = (seed + Math.round(line.x1) * 7919) >>> 0 || 1;
   const random = () => {

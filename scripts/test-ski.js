@@ -62,7 +62,8 @@ function land(x, z) {
   return c + (b - c) * (1 - u) + (d - c) * (1 - v);
 }
 
-function ski(course, how, trees, most = 150) {
+// (`past`: how far to the left to be, for the trees to count)
+function ski(course, how, trees, past = GLADE.IN, most = 150) {
   const s = newSkier(course, ground);
   let t = 0;
   let falls = 0;
@@ -80,7 +81,7 @@ function ski(course, how, trees, most = 150) {
     t += 1 / 60;
     air = Math.max(air, s.air);
     landed = Math.max(landed, s.landed);
-    if (trees && s.off > GLADE.IN) {
+    if (trees && s.off > past) {
       wood += 1 / 60;
       for (const p of trees) {
         near = Math.min(near, Math.hypot(p.x - s.x, p.z - s.z));
@@ -133,10 +134,13 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   const course = courseOf(line);
   const jumps = jumpsOn(line, seed);
   snow = (x, z) => jumpsAt(line, jumps, x, z);
-  const free = ski(course, () => ({}));
+  const free = ski(course, () => ({}), gladeTrees(line), -Infinity);
   const tucked = ski(course, () => ({tuck: 1}));
   const turning = ski(course, (t) => ({steer: Math.sin(t * 1.9) * 0.6}));
-  const hard = ski(course, (t) => ({steer: Math.sin(t * 3) > 0 ? 1 : -1}));
+  const hard = ski(course, (t) => ({
+    // (it may go round in a hollow, till they let go)
+    steer: t > 90 ? 0 : Math.sin(t * 3) > 0 ? 1 : -1,
+  }));
   // From one jump to the next
   const overJumps = (tuck) =>
     ski(course, (t, s) => {
@@ -169,6 +173,7 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   const jumping = overJumps(0);
   const flying = overJumps(1);
   all.push({
+    wild: line.wild,
     ...{course, free, tucked, turning, hard},
     ...{glade, jumps, jumping, flying, wood},
     ...{fromLamp, towerFromLamp},
@@ -206,7 +211,11 @@ check(
   'they pull up past the finish'
 );
 check(
-  every((w) => w.jumps.length >= 3 && w.jumping.air > 0.5),
+  every(
+    (w) =>
+      (w.wild && !w.jumps.length) ||
+      (w.jumps.length >= 3 && w.jumping.air > 0.5)
+  ),
   `the jumps give some air: ${all.map((w) => w.jumping.air.toFixed(1)).join(', ')} s, ${all
     .map((w) => w.flying.air.toFixed(1))
     .join(', ')} tucked`
@@ -225,6 +234,14 @@ check(
   `the way through the trees is clear, by ${all
     .map((w) => w.wood.near.toFixed(0))
     .join(', ')} units`
+);
+check(
+  all.filter((w) => w.wild).length === SEEDS.length &&
+    every((w) => !w.wild || w.free.near > 7),
+  `on the wild mountain, no trees stand in the middle of the run (${all
+    .filter((w) => w.wild)
+    .map((w) => w.free.near.toFixed(0))
+    .join(', ')} units off)`
 );
 {
   const {course} = all.at(-3); // (the Great Peak)

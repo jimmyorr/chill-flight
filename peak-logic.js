@@ -28,16 +28,18 @@ export const PEAK = {
 // Where the other two stand, in the strips between highways 1, 2 and 3, which
 // keep to the west of theirs (getRoadCenterX): X give or take JITTER, and
 // anywhere in Z
+// (WILD: left as it is, with no jumps, gates or lamps on its run, few people,
+// and trees standing about in the deep snow)
 const STRIPS = [
   {NAME: 'Silver Horn', X: -22250, Z: [-12300, -7600]},
-  {NAME: 'Frost Crown', X: -32250, Z: [-17500, -8000]},
+  {NAME: 'Frost Crown', X: -32250, Z: [-17500, -8000], WILD: true},
 ];
 const JITTER = 250;
 
 /** The other mountains in the world `random` (0 to 1 each call) makes. */
 export function dayPeaks(random) {
   const between = (lo, hi) => lo + (hi - lo) * random();
-  return STRIPS.map(({NAME, X, Z}) => {
+  return STRIPS.map(({NAME, X, Z, WILD = false}) => {
     const SIZE = between(0.86, 1.02);
     const HORN = between(1500, 2050);
     const SKIRT = between(800, 1020);
@@ -50,7 +52,7 @@ export function dayPeaks(random) {
     const turns = [0, between(1.3, 2), between(2.7, 3.4), between(4.3, 5)];
     return {
       ...PEAK,
-      ...{NAME, SIZE, HORN, SKIRT},
+      ...{NAME, SIZE, HORN, SKIRT, WILD},
       X: X + between(-JITTER, JITTER),
       Z: between(...Z),
       RADIUS: PEAK.RADIUS * SIZE,

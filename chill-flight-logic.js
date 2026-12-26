@@ -4051,7 +4051,7 @@ export const ChillFlightLogic = {};
 
   // --- THE CABLE CARS (cable-logic.js) ---
   // This world's lines up its great mountains, found and given to the workers
-  // the same way: [{...line, name (the mountain's)}], the Great Peak's first
+  // the same way: [{...line, name (the mountain's), wild}], the Great Peak's first
   const cable = {world: null, ways: []};
   function cableLines() {
     const world = railWorld();
@@ -4069,7 +4069,7 @@ export const ChillFlightLogic = {};
           isOnAirport(x, z, r + 400),
         RAIL_CONSTANTS.WATER_LEVEL
       );
-      if (way) ways.push({...way, name: peak.NAME});
+      if (way) ways.push({...way, name: peak.NAME, wild: !!peak.WILD});
     }
     cable.ways = ways;
     return ways;

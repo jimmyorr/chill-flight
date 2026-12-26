@@ -305,6 +305,7 @@ const LAMPS = {FIRST: 50, APART: 84, OUT: RUN.WIDTH + 5};
 /** Where they stand: [{x, z, down}]. */
 export function runLamps(line) {
   const lamps = [];
+  if (line.wild) return lamps;
   for (
     let down = LAMPS.FIRST;
     down < runLength(line) - 20;
@@ -377,8 +378,36 @@ function gladeOn(line, height) {
   return best && best.to - best.from >= GLADE.LONG[0] ? best : null;
 }
 
+// On a wild mountain, clumps of trees stand on the run itself, clear of its
+// middle: from the top and the bottom, how far apart, and across the run
+const CLUMPS = {FROM: 170, TO: 170, APART: 19, IN: 24, OUT: 62};
+function addClumps(line, roll, trees) {
+  const {FROM, TO, APART, IN, OUT} = CLUMPS;
+  const {from, to} = line.glade ?? {from: 0, to: 0};
+  for (let i = 0; FROM + i * APART < runLength(line) - TO; i++) {
+    for (let j = 0; IN + j * APART < OUT; j++) {
+      for (const side of [-1, 1]) {
+        const k = side * (j + 40);
+        const down = FROM + (i + roll(i, k, 1) * 0.7) * APART;
+        const off = side * (IN + (j + roll(i, k, 2) * 0.6) * APART);
+        // Here and there, a few together, more towards the edges and lower down
+        const low = down / runLength(line);
+        const wood =
+          Math.sin(down / 47 + side * 2) * Math.sin(down / 113 + side) * 0.6;
+        if (roll(i, k, 3) > wood + low * 0.4 + j * 0.14) continue;
+        // (not across the way into the glade, nor out of it)
+        if (side > 0 && down > from - 90 && down < to + 170) continue;
+        const {x, z} = runAt(line, down, off);
+        const size = 0.7 + roll(i, k, 4) * 0.75;
+        trees.push({x, z, size, roll: roll(i, k, 5)});
+      }
+    }
+  }
+}
+
 const glades = new WeakMap();
-/** The glade's trees: [{x, z, size, roll (0 to 1)}]. */
+/** The trees of the glade, and any on the run: [{x, z, size, roll (0 to
+ *  1)}]. */
 export function gladeTrees(line) {
   let trees = glades.get(line);
   if (trees) return trees;
@@ -404,6 +433,7 @@ export function gladeTrees(line) {
       trees.push({x, z, size: 0.75 + roll(i, j, 4) * 0.6, roll: roll(i, j, 5)});
     }
   }
+  if (line.wild) addClumps(line, roll, trees);
   glades.set(line, trees);
   return trees;
 }

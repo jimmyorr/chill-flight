@@ -44,6 +44,7 @@ const CABIN_SHADOWS = [450, 800];
 // and the skiers
 const SKIERS_NEAR = 2600;
 const SKIERS = 34;
+const FEW = 4; // on a wild mountain, down the middle, clear of its trees
 const RACERS = 7; // of them, on the slalom course
 const PUFFS = 3; // of snow behind each
 const BIG = 1.35; // drawn a little large, as the game's buggies are
@@ -97,6 +98,8 @@ function cableCar(line) {
   let gates;
   let skiers;
   let spray;
+  const crowd = line.wild ? FEW : SKIERS;
+  const racers = line.wild ? 0 : RACERS;
   const people = []; // {down, speed, off, swing, wave, phase, aside, way}
   {
     middle = new THREE.Vector3(
@@ -126,9 +129,11 @@ function cableCar(line) {
     shadows.castShadow = true;
     useInstancedDepthMaterial(shadows);
     boxes.forEach((matrix, i) => shadows.setMatrixAt(line.cabins + i, matrix));
-    gates = instances(gatesModel(line, getElevation), boatMat, 1);
-    gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
-    skiers = instances((models.skier ??= skierModel()), boatMat, SKIERS);
+    if (racers) {
+      gates = instances(gatesModel(line, getElevation), boatMat, 1);
+      gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
+    }
+    skiers = instances((models.skier ??= skierModel()), boatMat, crowd);
     skiers.name = 'skiers';
     spray = instances(
       (models.puff ??= puffGeometry()),
@@ -139,23 +144,23 @@ function cableCar(line) {
         emissiveIntensity: 0.3,
         flatShading: false,
       }),
-      SKIERS * PUFFS
+      crowd * PUFFS
     );
     spray.receiveShadow = false;
     const color = new THREE.Color();
-    for (let i = 0; i < SKIERS; i++) {
+    for (let i = 0; i < crowd; i++) {
       const roll = (k) => {
         const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
         return v - Math.floor(v);
       };
       skiers.setColorAt(i, color.set(JACKETS[Math.floor(roll(7) * 8)]));
-      const racer = i < RACERS;
+      const racer = i < racers;
       people.push({
         down:
-          ((i + roll(1) * 0.7) / (racer ? RACERS : SKIERS - RACERS)) *
+          ((i + roll(1) * 0.7) / (racer ? racers : crowd - racers)) *
           runLength(line),
         speed: racer ? 37 : 20 + roll(2) * 13,
-        off: racer ? RUN.COURSE : -34 + roll(3) * 38,
+        off: racer ? RUN.COURSE : line.wild ? 0 : -34 + roll(3) * 38,
         swing: racer ? RUN.SWING : 6 + roll(4) * 8,
         wave: racer ? RUN.GATES * 2 : 62 + roll(5) * 60,
         phase: racer ? 0 : roll(6) * 6,
@@ -171,7 +176,7 @@ function cableCar(line) {
       cabins,
       panes,
       shadows,
-      gates,
+      ...(gates ? [gates] : []),
       skiers,
       spray,
     ]) {
@@ -313,9 +318,8 @@ function cableCar(line) {
     shadows.visible = see && far < SHADOWS_NEAR;
     const skiing = see && far < SKIERS_NEAR;
     const dark = 1 - THREE.MathUtils.smoothstep(state.dayFactor, 0.3, 0.8);
-    for (const mesh of [gates, skiers, spray, ...snow.meshes]) {
-      mesh.visible = skiing;
-    }
+    if (gates) gates.visible = skiing;
+    for (const mesh of [skiers, spray, ...snow.meshes]) mesh.visible = skiing;
     if (skiing) snow.update();
     if (skiing) updateSkiers(delta);
     if (see) lights.update(dark, skiing);

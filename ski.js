@@ -89,6 +89,7 @@ function goTo(which) {
 
 // Off the run the snow lies deep, from this far to one side of its middle
 const DEEP = [44, 62];
+const WILD = [-60, 34]; // (on a wild mountain, nearly everywhere)
 
 let on = false;
 let skier = null;
@@ -731,7 +732,9 @@ function skiAlong(delta) {
     car.clearTheWay(skier);
     const off = Math.abs(skier.off);
     const {smoothstep} = THREE.MathUtils;
-    deep += (smoothstep(off, ...DEEP) - deep) * Math.min(1, delta * 5);
+    deep +=
+      (smoothstep(off, ...(car.line.wild ? WILD : DEEP)) - deep) *
+      Math.min(1, delta * 5);
     noise.deep = deep;
     throwSnow(delta);
     if (skier.fell) {

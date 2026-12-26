@@ -122,6 +122,7 @@ let models; // (the same on every run)
  */
 export function lightsOn(line, ground) {
   const lamps = runLamps(line);
+  if (!lamps.length) return {lamps, meshes: [], lay() {}, update() {}};
   const middle = runAt(line, line.length / 2, 0);
   const sphere = new THREE.Sphere(
     new THREE.Vector3(middle.x, (line.y0 + line.y1) / 2, middle.z),
