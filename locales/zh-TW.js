@@ -948,6 +948,8 @@ export default {
   'Step off the train': '下火車',
   'Ride the ferry': '搭乘渡輪',
   'Leave the ferry': '離開渡輪',
+  'Ride the balloon': '搭乘熱氣球',
+  'Light the burner': '點燃燃燒器',
   Ski: '滑雪',
   'Drag left and right to steer, push up to go faster':
     '左右拖曳轉彎，向上推加速',

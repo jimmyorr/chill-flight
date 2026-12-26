@@ -36,6 +36,9 @@ export const HOT_AIR = {
   CRUISE: [190, 600],
   CLEAR: 95,
   WIND: 9,
+  // While you ride in one, the wind blows this much harder, so there's more
+  // to see go by
+  RIDE_WIND: 2.6,
   // How far downwind they look for rising ground
   LOOK: 700,
 };

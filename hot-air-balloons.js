@@ -7,6 +7,7 @@
 // wash of a plane going by sets it swinging, and flying into the cloth
 // bounces you off (bumps.js). They're scenery, so each screen has its own.
 // Zen keeps them; ?traffic=0 hides them, unless ?hotair=1 asks for some.
+// You can ride in one (balloon-ride.js).
 // (The balloons of the balloon battle are in balloons.js.)
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -38,6 +39,7 @@ import {
   stepBalloon,
 } from './hot-air-logic.js';
 import {
+  CLOTH_ONLY,
   HOT_AIR_PATTERNS,
   createHotAirMesh,
   hotAirUniforms,
@@ -45,9 +47,14 @@ import {
   showHotAirBalloons,
 } from './hot-air-model.js';
 
-const FORCED = ChillFlightLogic.HOT_AIR_PARAM === true;
+const FORCED =
+  ChillFlightLogic.HOT_AIR_PARAM === true ||
+  new URLSearchParams(window.location.search).get('ride') === 'balloon';
 const enabled =
-  ChillFlightLogic.HOT_AIR_PARAM ?? ChillFlightLogic.TRAFFIC_PARAM !== false;
+  FORCED ||
+  (ChillFlightLogic.HOT_AIR_PARAM ?? ChillFlightLogic.TRAFFIC_PARAM !== false);
+/** Whether there are any balloons at all this time. */
+export const HOT_AIR_ON = enabled;
 // Seconds a balloon takes to grow into view, far off in the haze
 const GROW = 6;
 // A jump further than this in a frame is a warp: look round afresh
@@ -59,6 +66,15 @@ const HEAR = 700;
 const WASH = 130;
 // Tries again this soon after finding nowhere to set out from
 const RETRY = 4;
+// While you ride in one, the wind picks up (HOT_AIR.RIDE_WIND) over some
+// seconds, and yours hardly turns
+const RIDE_WIND_EASE = 5;
+const RIDE_SPIN = 0.25;
+// How far it rocks by itself then (rad)
+const SWAY = 0.011;
+// The burner lit by hand: for how long (s), how much higher that takes you,
+// and at most. It settles back to its own height over a minute or two
+const BURN = {SECONDS: 3, UP: 90, MOST: 420, SETTLE: 90};
 
 const wind = {x: WIND_DIR_X, z: WIND_DIR_Z};
 {
@@ -76,6 +92,13 @@ mesh.boundingSphere = new THREE.Sphere();
 if (enabled) scene.add(mesh);
 
 const balloons = [];
+// The one you're in, if any, the height it held before, and where it is
+let mine = null;
+let mineCruise = 0;
+let blow = 1;
+let rideTime = 0;
+const minePlace = new THREE.Matrix4();
+const _wind = {x: 0, z: 0};
 // Whether the next flight is to be there already, close ahead: now and then
 // at the start, never after a warp
 let first = FORCED || rng() < HOT_AIR.CLOSE_START;
@@ -161,6 +184,47 @@ export function shoveHotAirBalloon(b, push, speed) {
   rock(b, push.x * 0.35, push.z * 0.35);
 }
 
+/** The nearest balloon to `at` you could get into: puts {balloon, far} in
+ *  `out` (balloon null if there's none). */
+export function nearestBalloon(at, out) {
+  out.balloon = null;
+  out.far = Infinity;
+  for (const b of balloons) {
+    if (b.age < GROW) continue;
+    const far = Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z);
+    if (far < out.far) {
+      out.far = far;
+      out.balloon = b;
+    }
+  }
+  return out;
+}
+
+/** You get into balloon `b`, or out of yours (null). */
+export function boardBalloon(b) {
+  if (mine) mine.cruise = mineCruise;
+  mine = b;
+  if (b) mineCruise = b.cruise;
+}
+
+/** The balloon you're in, or null, and its matrix. */
+export const balloonAboard = () => mine;
+export const balloonPlace = () => minePlace;
+
+/** fn(balloon) for each but the one you're in. */
+export function otherBalloons(fn) {
+  for (const b of balloons) if (b !== mine) fn(b);
+}
+
+/** Lights the burner over you, to go up a little. */
+export function burnAboard() {
+  if (!mine) return;
+  const height = Math.max(mine.cruise, mine.y - mine.ground);
+  mine.cruise = Math.min(height + BURN.UP, mineCruise + BURN.MOST);
+  if (mine.burning < 1) playBurner(0.8);
+  mine.burning = Math.max(mine.burning, BURN.SECONDS);
+}
+
 /** How many are flying now. */
 export function hotAirCount() {
   return balloons.length;
@@ -211,12 +275,24 @@ export function updateHotAirBalloons(delta) {
     THREE.MathUtils.smoothstep(state.sunY, -0.04, 0.08) *
     (1 - terrainUniforms.uStormSky.value);
 
+  const ease = 1 - Math.exp(-delta / RIDE_WIND_EASE);
+  blow += ((mine ? HOT_AIR.RIDE_WIND : 1) - blow) * ease;
+  _wind.x = wind.x * blow;
+  _wind.z = wind.z * blow;
+  if (mine) {
+    rideTime += delta;
+    mine.cruise += (mineCruise - mine.cruise) * (delta / BURN.SETTLE);
+  }
+
   _box.makeEmpty();
   const speed = velocity.length();
   balloons.forEach((b, i) => {
-    const lit = stepBalloon(b, delta, wind, ground, rng);
+    const lit = stepBalloon(b, delta, _wind, ground, rng);
+    if (b === mine) b.heading -= b.spin * delta * (1 - RIDE_SPIN);
     const d = _p.set(b.x, b.y, b.z).distanceTo(at);
-    if (!state.isFreeCamera) {
+    if (b === mine) {
+      if (lit) playBurner(0.8);
+    } else if (!state.isFreeCamera || mine) {
       if (d < GREET && !b.greeted) {
         b.greeted = true;
         b.waving = 9;
@@ -235,12 +311,17 @@ export function updateHotAirBalloons(delta) {
 
     const size = THREE.MathUtils.smoothstep(b.age, 0, GROW);
     _e.set(b.leanX, b.heading, b.leanZ, 'XZY');
+    if (b === mine) {
+      _e.x += SWAY * Math.sin(rideTime * 0.9);
+      _e.z += SWAY * Math.sin(rideTime * 0.67 + 1);
+    }
     _m.compose(_p, _q.setFromEuler(_e), _s.setScalar(Math.max(1e-4, size)));
+    if (b === mine) minePlace.copy(_m);
     setHotAirBalloon(mesh, i, _m, {
       paint: b.paint,
       pattern: b.pattern,
       flame: b.flame,
-      wave: Math.min(1, b.waving * 2),
+      wave: b === mine ? CLOTH_ONLY : Math.min(1, b.waving * 2),
       phase: b.phase,
     });
     _box.expandByPoint(_p);

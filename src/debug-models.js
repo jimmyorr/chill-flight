@@ -65,6 +65,7 @@ import {
 import {liftRoom} from '../lift-models.js';
 import {lampModel, torchModel} from '../ski-lights.js';
 import {lookoutModel} from '../lookout-model.js';
+import {BASKET, basketModel} from '../basket-model.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
 import {
   LIMB_COUNT,
@@ -1515,6 +1516,13 @@ function viewModel(type, e, colorSeed = 0) {
       case 'lift': {
         const bright = new THREE.MeshBasicMaterial({vertexColors: true});
         previewGroup.add(new THREE.Mesh(liftRoom(), bright));
+        break;
+      }
+      case 'basket': {
+        const bright = new THREE.MeshBasicMaterial({vertexColors: true});
+        const mesh = new THREE.Mesh(basketModel(), bright);
+        mesh.position.y = -BASKET.FLOOR;
+        previewGroup.add(mesh);
         break;
       }
       case 'lookout': {

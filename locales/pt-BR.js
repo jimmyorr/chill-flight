@@ -1004,6 +1004,8 @@ export default {
   'Step off the train': 'Descer do trem',
   'Ride the ferry': 'Viajar de balsa',
   'Leave the ferry': 'Sair da balsa',
+  'Ride the balloon': 'Viajar de balão',
+  'Light the burner': 'Acender o maçarico',
   Ski: 'Esquiar',
   'Drag left and right to steer, push up to go faster':
     'Arraste para os lados para virar e para cima para ir mais rápido',

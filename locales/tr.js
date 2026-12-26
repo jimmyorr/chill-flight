@@ -1008,6 +1008,8 @@ export default {
   'Step off the train': 'Trenden in',
   'Ride the ferry': 'Vapura bin',
   'Leave the ferry': 'Vapurdan in',
+  'Ride the balloon': 'Balona bin',
+  'Light the burner': 'Brülörü yak',
   Ski: 'Kayak yap',
   'Drag left and right to steer, push up to go faster':
     'Dönmek için sağa sola sürükle, hızlanmak için yukarı it',

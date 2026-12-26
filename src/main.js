@@ -179,6 +179,8 @@ import '../lookout-model.js';
 import '../ride-models.js';
 import '../train-ride.js';
 import '../ferry-ride.js';
+import '../basket-model.js';
+import '../balloon-ride.js';
 import '../ski-logic.js';
 import '../ski-models.js';
 import '../lift-models.js';

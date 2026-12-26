@@ -7,6 +7,7 @@
  * climb over hills in good time, swing back upright, and are let go once
  * they're far behind.
  */
+import {BASKET, BASKET_SEATS, basketModel} from '../basket-model.js';
 import {
   HOT_AIR,
   findField,
@@ -106,13 +107,13 @@ check('not from a hillside', !goodField(0, 0, (x) => 200 + x * 0.6, WATER));
   check('and off the ground', low >= HOT_AIR.CLEAR, `(${low})`);
 }
 
-function fly(land, seconds, dt, set = {}) {
+function fly(land, seconds, dt, set = {}, blow = wind) {
   const r = mulberry32(3);
   const [b] = spawnFlight(r, 0, 0, 1, land, 300, 4);
   Object.assign(b, set);
   const log = {burning: 0, lit: 0, least: Infinity, high: 0, low: Infinity};
   for (let t = 0; t < seconds; t += dt) {
-    if (stepBalloon(b, dt, wind, land, r)) log.lit++;
+    if (stepBalloon(b, dt, blow, land, r)) log.lit++;
     if (b.burning > 0) log.burning += dt;
     log.least = Math.min(log.least, b.y - land(b.x, b.z));
     if (t > seconds / 2) {
@@ -150,12 +151,19 @@ for (const dt of [1 / 120, 1 / 60, 1 / 15]) {
       40 + (Math.abs(d) < 1 ? 400 * (0.5 + 0.5 * Math.cos(d * Math.PI)) : 0)
     );
   };
-  const {log} = fly(ridge, 420, 1 / 30, {cruise: HOT_AIR.CRUISE[0]});
-  check(
-    'climbs over a ridge in good time',
-    log.least > HOT_AIR.BASKET + HOT_AIR.BASKET_RADIUS + 10,
-    `(${log.least.toFixed(0)} clear)`
-  );
+  const k = HOT_AIR.RIDE_WIND;
+  for (const [what, blow] of [
+    ['', wind],
+    [' in the wind of a ride', {x: wind.x * k, z: wind.z * k}],
+  ]) {
+    const low = {cruise: HOT_AIR.CRUISE[0]};
+    const {log} = fly(ridge, 420, 1 / 30, low, blow);
+    check(
+      `climbs over a ridge in good time${what}`,
+      log.least > HOT_AIR.BASKET + HOT_AIR.BASKET_RADIUS + 10,
+      `(${log.least.toFixed(0)} clear)`
+    );
+  }
 }
 
 {
@@ -176,6 +184,22 @@ check(
   isBalloonGone({x: HOT_AIR.GONE + 1, z: 0}, 0, 0) &&
     !isBalloonGone({x: HOT_AIR.AHEAD[1], z: 0}, 0, 0)
 );
+
+{
+  // The basket you ride in: your eyes over its rim and inside its sides
+  const {position} = basketModel().attributes;
+  check(
+    'its basket is a light model',
+    position.count / 3 < 9000,
+    `(${position.count / 3} triangles)`
+  );
+  check(
+    'you see out over its rim from both sides',
+    BASKET_SEATS.every(
+      (s) => s.y > BASKET.RIM + 1 && Math.abs(s.z) < BASKET.LOW
+    )
+  );
+}
 
 if (failed) process.exit(1);
 console.log('All hot air balloon tests passed.');

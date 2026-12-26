@@ -178,6 +178,7 @@ import {updateTrainRide} from './train-ride.js';
 import {updateSkiing} from './ski.js';
 import {updateFerry} from './ferry.js';
 import {updateFerryRide} from './ferry-ride.js';
+import {updateBalloonRide} from './balloon-ride.js';
 import {updateCableCar} from './cable-car.js';
 import {updateAirship} from './airship.js';
 import {updateGrass} from './grass.js';
@@ -831,7 +832,8 @@ function performFrame(timestamp) {
   updateTireTracks(delta);
   updateWhales(delta);
   updateDolphins(delta);
-  updateHotAirBalloons(delta);
+  if (state.riding !== 'balloon') updateHotAirBalloons(delta);
+  updateBalloonRide();
   if (state.riding !== 'train') updateTrain(delta); // (else with the camera)
   updateTrainRide();
   updateSkiing();

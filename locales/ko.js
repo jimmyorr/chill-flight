@@ -972,6 +972,8 @@ export default {
   'Step off the train': '기차에서 내리기',
   'Ride the ferry': '페리 타기',
   'Leave the ferry': '페리에서 내리기',
+  'Ride the balloon': '열기구 타기',
+  'Light the burner': '버너 켜기',
   Ski: '스키 타기',
   'Drag left and right to steer, push up to go faster':
     '좌우로 끌어 방향을 바꾸고, 위로 밀면 더 빨라져요',

@@ -1,6 +1,6 @@
 // --- RIDES ---
-// What riding the train (train-ride.js) or the ferry (ferry-ride.js) and
-// skiing (ski.js) share: getting on
+// What riding the train (train-ride.js), the ferry (ferry-ride.js) or a
+// balloon (balloon-ride.js) and skiing (ski.js) share: getting on
 // and off behind a dark curtain, while your own vehicle waits out of sight
 // and the world loads round the camera, as in the debug free camera.
 // A ride is {kind, camera(delta) (moves the camera), stepOff()}.
@@ -165,6 +165,10 @@ export function keepTouches(element) {
   }
 }
 
+// The offer on show (they share one place on the screen, so the first of two
+// near you keeps it)
+let offered = null;
+
 /** The button that offers a ride. Returns {show(on, text)}. */
 export function offerButton(board) {
   const button = document.createElement('button');
@@ -179,6 +183,9 @@ export function offerButton(board) {
       return !button.hidden;
     },
     show(on, text) {
+      if (on && offered && offered !== button) on = false;
+      if (on) offered = button;
+      else if (offered === button) offered = null;
       if (on && button.textContent !== text) button.textContent = text;
       if (button.hidden === on) button.hidden = !on;
     },

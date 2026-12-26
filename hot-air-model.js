@@ -44,6 +44,9 @@ const FLAME_HEIGHT = 11;
 const SHOULDER = [1.35, -44.1, 1.2];
 
 export const HOT_AIR_PATTERNS = 4;
+// Set as the wave, leaves only the cloth and the flame: you're in its basket,
+// which has a model of its own (basket-model.js)
+export const CLOTH_ONLY = -1;
 
 // Three paints each: [main, second, trim]
 export const HOT_AIR_PAINTS = [
@@ -313,7 +316,9 @@ function hotAirMaterial() {
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        if (aPart > 2.5) {
+        if (aState.y < -0.5 && (aPart < 0.5 || aPart > 2.5)) {
+          transformed = vec3(0.0, ${FLAME_Y.toFixed(1)}, 0.0);
+        } else if (aPart > 2.5) {
           // Down out of sight in the basket until there's someone to wave to
           float a = 0.35 + 0.5 * sin(uHotAirTime * 9.0 + aState.z);
           vec3 q = transformed - ${glsl(SHOULDER)};
@@ -322,8 +327,10 @@ function hotAirMaterial() {
         } else if (aPart > 1.5) {
           float t = uHotAirTime * 23.0 + aState.z * 7.0;
           float up = transformed.y - ${FLAME_Y.toFixed(1)};
-          transformed.xz *= aState.x;
-          transformed.y = ${FLAME_Y.toFixed(1)}
+          // (over the burner you stand by, slimmer and higher)
+          float own = step(aState.y, -0.5);
+          transformed.xz *= aState.x * (1.0 - 0.5 * own);
+          transformed.y = ${FLAME_Y.toFixed(1)} + 1.3 * own
             + up * aState.x * (0.9 + 0.14 * sin(t) + 0.08 * sin(t * 2.3));
         }`
       )

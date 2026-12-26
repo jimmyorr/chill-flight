@@ -1,7 +1,7 @@
 // --- LOOKING ABOUT FROM A SEAT ---
 // What you see and touch when you're only along for the view, on the train
-// (train-ride.js), the ferry (ferry-ride.js) or the cable car (lift-ride.js): drag or use the arrow keys to
-// look about, ⇄ for another seat, ✕ or Esc to leave.
+// (train-ride.js), the ferry (ferry-ride.js), the cable car (lift-ride.js) or
+// in a balloon (balloon-ride.js): drag or use the arrow keys to look about, ⇄ for another seat, ✕ or Esc to leave.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {t} from './i18n.js';
