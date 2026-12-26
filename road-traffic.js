@@ -226,10 +226,12 @@ function pickVehicle() {
   return built[built.length - 1] || null;
 }
 
-function buildCar(car) {
+// (`car.own`: the player's kind of car, in the livery car.livery, as the race
+// track's two are)
+export function buildCar(car) {
   const group = new THREE.Group();
   group.rotation.order = 'YXZ';
-  const vehicle = pickVehicle();
+  const vehicle = car.own ? null : pickVehicle();
   let model;
   // Where its lamps are (the buggy's, or from the vehicle's size), and its
   // wheel radius
@@ -354,6 +356,25 @@ export function roadCarCount() {
   return cars.length;
 }
 
+/** Turns a car's wheels and sets its lamps: `night` 0 to 1, `braking` too. */
+export function lightCar(group, delta, {speed, steer, braking, night}) {
+  const u = group.userData;
+  if (u.model.visible) {
+    const roll = (speed * delta) / u.wheelRadius;
+    // The buggy faces -z; built vehicles face +z inside the group
+    const spin = u.shared ? roll : -roll;
+    for (const wheel of u.model.wheels) wheel.rotation.x += spin;
+    for (const pivot of u.model.steerPivots) pivot.rotation.y = steer;
+  }
+  u.tailMat.opacity = Math.min(1, night * TAIL_NIGHT + braking * TAIL_BRAKE);
+  const size = TAIL_SIZE + (BRAKE_SIZE - TAIL_SIZE) * braking;
+  for (const s of u.tails) s.scale.set(size, size, 1);
+  if (u.headLens) u.headLens.emissiveIntensity = 0.35 + night * 1.2;
+  if (u.tailLens) {
+    u.tailLens.emissiveIntensity = 0.3 + night * 0.5 + braking * 1.2;
+  }
+}
+
 const _pos = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
 
@@ -434,21 +455,11 @@ export function updateRoadTraffic(delta) {
     u.model.visible =
       camPos.distanceToSquared(_pos.set(car.x, car.y, car.z)) <
       MODEL_RANGE * MODEL_RANGE;
-    if (u.model.visible) {
-      const roll = (car.speed * delta) / u.wheelRadius;
-      // The buggy faces -z; built vehicles face +z inside the group
-      const spin = u.shared ? roll : -roll;
-      for (const wheel of u.model.wheels) wheel.rotation.x += spin;
-      for (const pivot of u.model.steerPivots) pivot.rotation.y = car.steer;
-    }
-
-    const braking = brakeLightsOn(car) ? car.brake : 0;
-    u.tailMat.opacity = Math.min(1, night * TAIL_NIGHT + braking * TAIL_BRAKE);
-    const size = TAIL_SIZE + (BRAKE_SIZE - TAIL_SIZE) * braking;
-    for (const s of u.tails) s.scale.set(size, size, 1);
-    if (u.headLens) u.headLens.emissiveIntensity = 0.35 + night * 1.2;
-    if (u.tailLens) {
-      u.tailLens.emissiveIntensity = 0.3 + night * 0.5 + braking * 1.2;
-    }
+    lightCar(g, delta, {
+      speed: car.speed,
+      steer: car.steer,
+      braking: brakeLightsOn(car) ? car.brake : 0,
+      night,
+    });
   }
 }

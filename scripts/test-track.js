@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+/**
+ * scripts/test-track.js
+ *
+ * Checks the race track (track-logic.js) on many days' worlds: there is one,
+ * it winds both ways and is never an oval, keeps clear of highways, the
+ * railway, the ferry and airfields, isn't too steep, the ground stays under
+ * its deck, and a worker given it makes the same ground. Then the pair of
+ * cars on it (racers-logic.js): they stay on the tarmac, take turns in front
+ * and hardly ever touch, and your own laps are timed, but not with a corner
+ * cut off.
+ */
+import {ChillFlightLogic} from '../chill-flight-logic.js';
+import {simplex} from '../noise.js';
+import {TRACK, cornersOf, onTrack, trackAt} from '../track-logic.js';
+import {
+  gapBetween,
+  makeLap,
+  makeRace,
+  stepLap,
+  stepRace,
+} from '../racers-logic.js';
+import {trackModel} from '../track-models.js';
+
+let failed = false;
+function check(ok, what) {
+  console.log(`  ${ok ? 'Passed' : 'FAILED'}: ${what}`);
+  if (!ok) failed = true;
+}
+
+const elevParams = {
+  WATER_LEVEL: 40,
+  MOUNTAIN_LEVEL: 180,
+  MAP_WORLD_SIZE: 10000,
+  MAP_HEIGHT_SCALE: 400,
+};
+const height = (x, z) =>
+  ChillFlightLogic.getElevation(x, z, simplex, elevParams);
+const world = (seed) => {
+  ChillFlightLogic.WORLD_SEED = seed;
+  simplex.seed(seed);
+  return ChillFlightLogic.raceTracks()[0];
+};
+
+console.log('Testing the race track...');
+const SEEDS = [42, 7, 555];
+for (let day = 0; day < 17; day++) {
+  const date = new Date(Date.UTC(2026, 11, 20 + day * 11));
+  SEEDS.push(Number(date.toISOString().slice(0, 10).replaceAll('-', '')));
+}
+{
+  const none = [];
+  const plain = [];
+  const crossed = [];
+  const steep = [];
+  const buried = [];
+  const shapes = new Set();
+  for (const seed of SEEDS) {
+    const track = world(seed);
+    if (!track) {
+      none.push(seed);
+      continue;
+    }
+    shapes.add(`${Math.round(track.cx)} ${track.n}`);
+    const corners = cornersOf([...track.bends]);
+    const left = corners.filter((c) => c.turn < 0).length;
+    if (corners.length < 8 || Math.min(left, corners.length - left) < 3) {
+      plain.push(seed);
+    }
+    for (let i = 0; i < track.n; i++) {
+      const x = track.x[i];
+      const z = track.z[i];
+      if (
+        ChillFlightLogic.roadDistance(x, z) < 130 ||
+        ChillFlightLogic.railDistance(x, z) < 60 ||
+        ChillFlightLogic.ferryDistance(x, z) < 60 ||
+        ChillFlightLogic.isOnAirport(x, z, 200)
+      ) {
+        crossed.push(seed);
+        break;
+      }
+    }
+    for (let i = 0; i < track.n; i++) {
+      const rise = track.y[(i + 1) % track.n] - track.y[i];
+      if (Math.abs(rise) / TRACK.STEP > TRACK.GRADE + 0.02) {
+        steep.push(seed);
+        break;
+      }
+    }
+    const p = {};
+    for (let i = 0; i < track.n; i += 3) {
+      for (const across of [-TRACK.HALF, 0, TRACK.HALF]) {
+        trackAt(track, i, across, p);
+        if (height(p.x, p.z) > p.y - 0.5) buried.push(seed);
+      }
+    }
+  }
+  check(!none.length, `every world has one (${none.join(', ') || 'all do'})`);
+  check(shapes.size === SEEDS.length - none.length, 'each day has its own');
+  check(
+    !plain.length,
+    `at least 8 corners, 3 or more each way (${plain.join(', ') || 'all'})`
+  );
+  check(
+    !crossed.length,
+    `clear of highways, railway, ferry and airfields (${crossed.join(', ') || 'all'})`
+  );
+  check(!steep.length, `never too steep (${steep.join(', ') || 'none'})`);
+  check(
+    !buried.length,
+    `the ground stays under it (${[...new Set(buried)].join(', ') || 'all'})`
+  );
+}
+{
+  const track = world(20261226);
+  const spots = [];
+  for (let i = 0; i < 40; i++) {
+    const k = (i * 37) % track.n;
+    spots.push([track.x[k] + (i % 5) * 40 - 80, track.z[k]]);
+  }
+  const before = spots.map(([x, z]) => height(x, z));
+  const given = {...ChillFlightLogic.railToGive(), world: null};
+  ChillFlightLogic.giveRailLine(structuredClone(given));
+  check(
+    spots.every(([x, z], i) => height(x, z) === before[i]),
+    'a worker given the track makes the same ground'
+  );
+}
+{
+  const track = world(20261226);
+  const race = makeRace(track);
+  const [a, b] = race.cars;
+  let wide = 0;
+  let touch = 0;
+  let apart = 0;
+  let lead = 0;
+  let swaps = 0;
+  const STEPS = 60 * 240;
+  for (let i = 0; i < STEPS; i++) {
+    stepRace(race, 1 / 60);
+    wide = Math.max(wide, Math.abs(a.across), Math.abs(b.across));
+    if (Math.hypot(a.x - b.x, a.z - b.z) < 6) touch++;
+    const gap = gapBetween(race, a, b);
+    apart = Math.max(apart, Math.abs(gap));
+    if (Math.sign(gap) !== lead) swaps++;
+    lead = Math.sign(gap);
+  }
+  check(a.lap >= 4 && b.lap >= 4, `they lap it (${a.lap} in four minutes)`);
+  check(
+    wide < TRACK.HALF,
+    `and keep on it (${wide.toFixed(1)} from the middle)`
+  );
+  check(swaps > 5, `the lead changes (${swaps} times)`);
+  check(apart < 200, `they stay together (${apart.toFixed(0)} at most)`);
+  check(touch / STEPS < 0.005, `hardly ever touching (${touch} steps)`);
+
+  const {geometry, solid} = trackModel(track, race.line);
+  const ends = geometry.getAttribute('position').array;
+  check(
+    ends.every(Number.isFinite) && solid.length > 10,
+    `its model is whole (${ends.length / 9} faces)`
+  );
+}
+{
+  // You, driving round at 200 a second, 12 to the right of the middle
+  const track = world(20261226);
+  const DT = 1 / 60;
+  const drive = (from, points, skip) => {
+    const lap = makeLap();
+    const times = [];
+    const p = {};
+    for (let f = from; f < from + points; f += (200 * DT) / TRACK.STEP) {
+      const g = ((f % track.n) + track.n) % track.n;
+      trackAt(track, g, 12, p);
+      const gone = skip && g > skip[0] && g < skip[1];
+      const spot = gone ? null : onTrack(track, p.x, p.z, TRACK.HALF + 30);
+      const took = stepLap(lap, track, spot && {...spot}, DT);
+      if (took) times.push(took);
+    }
+    return times;
+  };
+  const {n} = track;
+  const whole = drive(-10, n * 2.2);
+  const due = (n * TRACK.STEP) / 200;
+  check(
+    whole.length === 2 && whole.every((s) => Math.abs(s - due) < 0.1),
+    `your laps are timed (${whole.map((s) => s.toFixed(2)).join(', ')}, due ${due.toFixed(2)})`
+  );
+  check(
+    drive(-10, n * 1.2, [100, 160]).length === 0,
+    "one with a corner cut off doesn't count"
+  );
+  check(
+    drive(-10, n * 1.2, [100, 108]).length === 1,
+    'one where you ran wide does'
+  );
+}
+
+if (failed) process.exit(1);
+console.log('All race track tests passed.');

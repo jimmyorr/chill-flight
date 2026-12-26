@@ -145,7 +145,18 @@ function drawRoads(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd) {
   const accessHalf = ChillFlightLogic.ACCESS_ROAD_WIDTH;
   const accessAlpha = Math.min(1, (accessHalf / minHalf) ** 0.5 + 0.2);
   const slipHalf = Math.max(minHalf, ChillFlightLogic.SLIP.HALF);
-  const slips = ChillFlightLogic.slipRoads(simplex, CONSTANTS).filter(
+  // (a race track is drawn as they are)
+  const tracks = ChillFlightLogic.raceTracks().map((t) => ({
+    ...t,
+    pts: Array.from({length: t.n + 1}, (_, i) => ({
+      x: t.x[i % t.n],
+      z: t.z[i % t.n],
+    })),
+  }));
+  const slips = [
+    ...ChillFlightLogic.slipRoads(simplex, CONSTANTS),
+    ...tracks,
+  ].filter(
     (s) =>
       s.maxX + slipHalf >= x0 &&
       s.minX - slipHalf <= x1 &&

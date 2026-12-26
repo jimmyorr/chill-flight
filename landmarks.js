@@ -5,6 +5,7 @@
 // it (arrivalAt).
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex} from './noise.js';
+import {trackAt} from './track-logic.js';
 
 // The pyramids', dragon skeleton's, alien portals', crossroads towns' and
 // Christmas village's places depend on the world (chill-flight-logic.js)
@@ -74,6 +75,15 @@ export const LANDMARKS = [
     lodge: {x: line.x1, y: line.y1, z: line.z1},
     color: LANDMARK_COLOR,
     symbol: '⩓',
+  })),
+  // The race tracks (track-logic.js): their start lines
+  ...ChillFlightLogic.raceTracks().map((track) => ({
+    name: track.name,
+    x: track.x[0],
+    z: track.z[0],
+    track,
+    color: LANDMARK_COLOR,
+    symbol: '⚑',
   })),
   ...(pyramids
     ? [
@@ -183,6 +193,8 @@ export const VIEW_DISTANCE = 3000;
 export const VIEW_CLEARANCE = 300;
 // and this far from a great mountain's lodge
 export const LODGE_DISTANCE = 2600;
+// and this far from the middle of a race track
+export const TRACK_VIEW = 2300;
 // Warping to a plain spot arrives this high above it
 export const WARP_HEIGHT = 400;
 
@@ -244,6 +256,23 @@ export function arrivalAt(place, fromX, fromZ, groundAt) {
     return {
       x,
       y: Math.max(lodge.y + 60, groundAt(x, z) + VIEW_CLEARANCE),
+      z,
+      yaw: Math.atan2(dx, dz),
+    };
+  }
+  if (place.track) {
+    // Over it from the side it's coming from, high enough to see it all
+    const {track} = place;
+    let dx = fromX - track.cx;
+    let dz = fromZ - track.cz;
+    const len = Math.hypot(dx, dz);
+    if (len < 1) [dx, dz] = [0, 1];
+    else [dx, dz] = [dx / len, dz / len];
+    const x = track.cx + dx * TRACK_VIEW;
+    const z = track.cz + dz * TRACK_VIEW;
+    return {
+      x,
+      y: highestGround(x, z, track.cx, track.cz, groundAt) + VIEW_CLEARANCE,
       z,
       yaw: Math.atan2(dx, dz),
     };
@@ -366,6 +395,17 @@ export function buggyArrivalAt(place, fromX, fromZ, yaw, groundAt) {
     const x = airport.x - dx * back;
     const z = airport.z - dz * back;
     return {x, y: groundAt(x, z), z, yaw: Math.atan2(-dx, -dz), speed: 0};
+  }
+  if (place.track) {
+    // On the grid, a little behind the start line, facing down the track
+    const p = trackAt(place.track, -7, 0);
+    return {
+      x: p.x,
+      y: groundAt(p.x, p.z),
+      z: p.z,
+      yaw: Math.atan2(-p.tx, -p.tz),
+      speed: 0,
+    };
   }
   const view = (place.name && BUGGY_VIEW[place.name]) ?? 0;
   let dx = fromX - place.x;

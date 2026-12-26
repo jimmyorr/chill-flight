@@ -49,6 +49,7 @@ import {
 } from './terrain-gen.js';
 import {ART_POST} from './art-style.js';
 import {RAIL, railNear} from './rail-logic.js';
+import {TRACK} from './track-logic.js';
 import {drawTrample, trample} from './tire-tracks.js';
 
 // Field radius and blade spacing (world units, ~0.5 m) by preset; tufts of
@@ -754,6 +755,21 @@ function updateRoads(cx, cz) {
     for (let i = Math.max(1, mid - span); i <= last; i++) {
       if (rail.kinds[i] === 'bridge' || rail.kinds[i] === 'tunnel') continue;
       consider(rail.x[i - 1], rail.z[i - 1], rail.x[i], rail.z[i], VERGE);
+    }
+  }
+  const track = ChillFlightLogic.raceTrackNear(cx, cz);
+  if (track) {
+    // (in strokes of 40 units: it bends no tighter than they can follow)
+    for (let i = 0; i < track.n; i += 4) {
+      const j = (i + 4) % track.n;
+      if (Math.hypot(track.x[i] - cx, track.z[i] - cz) > reach + 80) continue;
+      consider(
+        track.x[i],
+        track.z[i],
+        track.x[j],
+        track.z[j],
+        TRACK.HALF + TRACK.CURB + 13
+      );
     }
   }
   // Town streets, between the blocks of houses, and the towns' civic plazas

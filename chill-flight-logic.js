@@ -6,6 +6,13 @@ import {FERRY, ferryNear, traceFerry} from './ferry-logic.js';
 import {PEAK, dayPeaks, peakSnow, raisePeak} from './peak-logic.js';
 import {CABLE, cableNear, traceCable} from './cable-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
+import {
+  TRACK,
+  TRACK_REGIONS,
+  carveTrack,
+  traceTrack,
+  trackDistance,
+} from './track-logic.js';
 export const ChillFlightLogic = {};
 
 (function (exports) {
@@ -3994,6 +4001,8 @@ export const ChillFlightLogic = {};
     ferry.course = given.ferry;
     cable.world = rail.world;
     cable.ways = given.cables;
+    circuits.world = rail.world;
+    circuits.tracks = given.tracks;
   };
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
@@ -4009,6 +4018,7 @@ export const ChillFlightLogic = {};
         continent: rail.continent,
         ferry: ferryCourse(),
         cables: cableLines(),
+        tracks: raceTracks(),
       };
     }
     return railGift;
@@ -4019,6 +4029,8 @@ export const ChillFlightLogic = {};
   // This world's course (or null), found once the railway is, and given to the
   // workers with it
   const ferry = {world: null, course: null};
+  // (more than 0 while it or the cable cars' ways are looked for: raceTracks)
+  let coursesOff = 0;
   function ferryCourse() {
     const world = railWorld();
     if (!world || ferry.world === world) return world && ferry.course;
@@ -4027,6 +4039,7 @@ export const ChillFlightLogic = {};
     const archZ = mulberry32(exports.WORLD_SEED)() * 10000 - 5000;
     ferry.course = null;
     ferry.world = world;
+    coursesOff++;
     ferry.course = traceFerry(
       (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
       (x, z) =>
@@ -4038,16 +4051,18 @@ export const ChillFlightLogic = {};
         roadDistance(x, z) < 130,
       RAIL_CONSTANTS.WATER_LEVEL
     );
+    coursesOff--;
     return ferry.course;
   }
   exports.ferryCourse = ferryCourse;
   // How far (x, z) is from where the ferry goes and its landings, up to 150
-  exports.ferryDistance = function (x, z) {
+  function ferryDistance(x, z) {
     if (x < FERRY.X0 || x > FERRY.X1 || z < FERRY.Z0 || z > FERRY.Z1)
       return 150;
     const course = ferryCourse();
     return course ? ferryNear(course, x, z, 150) : 150;
-  };
+  }
+  exports.ferryDistance = ferryDistance;
 
   // --- THE CABLE CARS (cable-logic.js) ---
   // This world's lines up its great mountains, found and given to the workers
@@ -4060,6 +4075,7 @@ export const ChillFlightLogic = {};
     cable.ways = []; // (while they're being worked out)
     cable.world = world;
     const ways = [];
+    coursesOff++;
     for (const peak of worldPeaks()) {
       const way = traceCable(
         peak,
@@ -4071,6 +4087,7 @@ export const ChillFlightLogic = {};
       );
       if (way) ways.push({...way, name: peak.NAME, wild: !!peak.WILD});
     }
+    coursesOff--;
     cable.ways = ways;
     return ways;
   }
@@ -4105,7 +4122,74 @@ export const ChillFlightLogic = {};
   }
   exports.cableDistance = cableDistance;
 
-  // How far (x, z) is from the track, up to 150 (that in tunnels)
+  // --- THE RACE TRACKS (track-logic.js) ---
+  // This world's, found once the railway is, and given to the workers with it
+  const circuits = {world: null, tracks: []};
+  const NO_TRACKS = [];
+  const TRACK_CLEAR = 270; // Between one and a highway, and the houses there
+  function raceTracks() {
+    const world = railWorld();
+    if (!world || getParam('track', '1') === '0') return NO_TRACKS;
+    if (circuits.world === world) return circuits.tracks;
+    // The ferry and the cable cars first: a track keeps clear of them, and
+    // they know nothing of it
+    if (coursesOff > 0) return NO_TRACKS;
+    ferryCourse();
+    cableLines();
+    circuits.tracks = []; // (while they're looked for)
+    circuits.world = world;
+    const towns = townSites(roadNoise, RAIL_CONSTANTS);
+    const r = TRACK_CLEAR - 150;
+    circuits.tracks = TRACK_REGIONS.map((region, i) =>
+      traceTrack(
+        region,
+        mulberry32(exports.WORLD_SEED ^ (0x7ac3 + i * 7919)),
+        (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+        (x, z) =>
+          highwayDistance(x, z) < 150 ||
+          roadDistance(x - r, z) < 150 ||
+          roadDistance(x + r, z) < 150 ||
+          roadDistance(x, z - r) < 150 ||
+          roadDistance(x, z + r) < 150 ||
+          ferryDistance(x, z) < 150 ||
+          isOnAirport(x, z, 500) ||
+          towns.some((t) => Math.hypot(x - t.x, z - t.z) < TOWN_RADIUS + 300),
+        RAIL_CONSTANTS.WATER_LEVEL
+      )
+    ).filter(Boolean);
+    return circuits.tracks;
+  }
+  exports.raceTracks = raceTracks;
+  // The one that could be within TRACK.REACH of (x, z), or null (found
+  // without looking for them where there can't be any)
+  function raceTrackNear(x, z) {
+    const r = TRACK.SPREAD + 500;
+    for (const {X, Z} of TRACK_REGIONS) {
+      if (x < X[0] - r || x > X[1] + r || z < Z[0] - r || z > Z[1] + r) {
+        continue;
+      }
+      for (const t of raceTracks()) {
+        if (
+          x > t.minX - TRACK.REACH &&
+          x < t.maxX + TRACK.REACH &&
+          z > t.minZ - TRACK.REACH &&
+          z < t.maxZ + TRACK.REACH
+        ) {
+          return t;
+        }
+      }
+    }
+    return null;
+  }
+  exports.raceTrackNear = raceTrackNear;
+  // How far (x, z) is from one's middle line, up to 150
+  function raceTrackDistance(x, z) {
+    const track = raceTrackNear(x, z);
+    return track ? trackDistance(track, x, z) : 150;
+  }
+  exports.raceTrackDistance = raceTrackDistance;
+
+  // How far (x, z) is from the railway, up to 150 (that in tunnels)
   function railDistance(x, z) {
     if (x < -5000 || x > 6500 || z < -16700 || z > 2300) return 150;
     const line = railLine();
@@ -5686,6 +5770,12 @@ export const ChillFlightLogic = {};
     ) {
       const rail = railLine();
       if (rail) n = carveRail(rail, n, origX, origZ);
+    }
+
+    // The race tracks' cuttings and embankments
+    if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
+      const track = raceTrackNear(origX, origZ);
+      if (track) n = carveTrack(track, n, origX, origZ);
     }
 
     return n;
@@ -8335,11 +8425,12 @@ export const ChillFlightLogic = {};
   // their axis (a slope of 2.5), so 400 along the axis is always past that.
   function highwayDistance(x, z) {
     // The coast railway too, as wide as a highway from its middle less a bit
-    // (and the cable car's strip, narrower still)
+    // (and the cable car's strip, narrower still, and the race track)
     return Math.min(
       roadDistance(x, z),
       railDistance(x, z) + 12,
-      cableDistance(x, z) + 16
+      cableDistance(x, z) + 16,
+      raceTrackDistance(x, z)
     );
   }
 
@@ -8391,6 +8482,16 @@ export const ChillFlightLogic = {};
         ) {
           return true;
         }
+      }
+    }
+    for (const track of raceTracks()) {
+      if (
+        maxX > track.minX - 200 &&
+        minX < track.maxX + 200 &&
+        maxZ > track.minZ - 200 &&
+        minZ < track.maxZ + 200
+      ) {
+        return true;
       }
     }
     for (const way of cableLines()) {

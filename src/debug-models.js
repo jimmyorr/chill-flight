@@ -62,6 +62,8 @@ import {
   glassGeometry,
   landingModel,
 } from '../ferry-models.js';
+import {trackModel} from '../track-models.js';
+import {racingLine} from '../racers-logic.js';
 import {liftRoom} from '../lift-models.js';
 import {lampModel} from '../ski-lights.js';
 import {lookoutModel} from '../lookout-model.js';
@@ -1478,6 +1480,24 @@ function viewModel(type, e, colorSeed = 0) {
           new THREE.Mesh(ferry.glass, houseWindowMat),
           pier
         );
+        break;
+      }
+      case 'race_track': {
+        // The whole of today's, small enough to see
+        const track = ChillFlightLogic.raceTracks()[0];
+        if (!track) break;
+        const circuit = new THREE.Mesh(
+          trackModel(track, racingLine(track)).geometry,
+          boatMat
+        );
+        const scale = 160 / (track.maxX - track.minX);
+        circuit.scale.setScalar(scale);
+        circuit.position.set(
+          -track.cx * scale,
+          -track.y[0] * scale,
+          -track.cz * scale
+        );
+        previewGroup.add(circuit);
         break;
       }
       case 'cable_car': {

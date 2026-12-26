@@ -14,6 +14,7 @@ import {
   towerFarGeo,
 } from './low-poly.js';
 import {breakwaterTopIn} from './breakwater-logic.js';
+import {TRACK, onTrack} from './track-logic.js';
 import {
   rampBlocksIn,
   rampDeckIn,
@@ -5596,6 +5597,27 @@ export function sampleRoad(x, z, out, vehicleY = null) {
     out.normalZ = 1;
     out.across = z - r.z;
     out.halfWidth = ChillFlightLogic.ACCESS_ROAD_WIDTH;
+    out.rails = false;
+    out.dirt = false;
+    _roadSampleState.found = true;
+  }
+  // And the race tracks (track-logic.js), kerbs and all
+  const track = ChillFlightLogic.raceTrackNear(x, z);
+  const on = track && onTrack(track, x, z, TRACK.HALF + TRACK.CURB + 1);
+  if (
+    on &&
+    (!_roadSampleState.found ||
+      (vehicleY === null
+        ? on.y > out.height
+        : Math.abs(on.y - vehicleY) < _roadSampleState.bestDist))
+  ) {
+    out.height = on.y;
+    out.slopeX = on.slope * on.tx;
+    out.slopeZ = on.slope * on.tz;
+    out.normalX = -on.tz;
+    out.normalZ = on.tx;
+    out.across = on.across;
+    out.halfWidth = TRACK.HALF + TRACK.CURB;
     out.rails = false;
     out.dirt = false;
     _roadSampleState.found = true;

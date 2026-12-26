@@ -172,6 +172,7 @@ import {updateFlightCamera} from './flight-camera.js';
 import {updateTraffic} from './traffic.js';
 import {updateBeacons} from './beacons.js';
 import {updateRoadTraffic} from './road-traffic.js';
+import {updateRaceTracks} from './race-track.js';
 import {updateParticles} from './particles.js';
 import {updatePackage} from './package-flare.js';
 import {updateTireTracks} from './tire-tracks.js';
@@ -831,6 +832,7 @@ function performFrame(timestamp) {
   updateWaypoint();
   updateTraffic(delta);
   updateRoadTraffic(delta);
+  updateRaceTracks(delta);
   updateBeacons();
   updateMultiplayer(delta);
   updateFight(delta);

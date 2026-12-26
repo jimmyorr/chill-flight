@@ -22,6 +22,7 @@ import {forEachCablePart} from './cable-car.js';
 import {forEachAirshipPart} from './airship.js';
 import {forEachTrainPart} from './train.js';
 import {forEachRoadCar} from './road-traffic.js';
+import {forEachRacer, forEachTrackPart, shoveRacer} from './race-track.js';
 import {bumpRoadCar} from './road-traffic-logic.js';
 import {forEachBumpable} from './multiplayer.js';
 import {propPuffs} from './particles.js';
@@ -158,6 +159,22 @@ function bodies() {
       c.heading,
       (push) => bumpRoadCar(c, push, BUMP.KEEP)
     ).car = true;
+  });
+  // The race track's cars, and its stand, gantry and tyre walls
+  forEachRacer((c) => {
+    c.bumpKey ??= `racer~${Math.random().toString(36).slice(2)}`;
+    add(
+      c.bumpKey,
+      c.x,
+      c.y + BUGGY_CENTER,
+      c.z,
+      bumpRadius('buggy'),
+      c.heading,
+      (push) => shoveRacer(c, push, BUMP.KEEP)
+    ).car = true;
+  });
+  forEachTrackPart(me.x, me.z, (key, x, y, z, radius) => {
+    add(key, x, y, z, radius, 0, () => {}).car = true;
   });
   return out;
 }
