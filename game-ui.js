@@ -55,6 +55,7 @@ import {
 } from './constants.js';
 import {hooks} from './hooks.js';
 import {getChunkLoadingProgress, globalInstancer} from './terrain-chunks.js';
+import {terrainWorkerManager} from './terrain-worker-manager.js';
 import {warmWaterReflection} from './water-reflection.js';
 import {warmCloudShadows} from './cloud-shadow.js';
 import {performanceMonitor} from './game-performance.js';
@@ -968,6 +969,8 @@ if (overlay && renderer) {
     performanceMonitor.reset();
     state.warmUpMs = {
       from: Math.round(compileFrom), // since the page opened, as is land
+      sent: Math.round(terrainWorkerManager.firstSentAt), // the first of the land
+      first: Math.round(terrainWorkerManager.firstDoneAt), // and it was done
       land: Math.round(t0),
       early: Math.round(tEarly - t0),
       rest: Math.round(tCompiled - tEarly),
