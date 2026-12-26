@@ -292,7 +292,7 @@ if (colorOptionsInit && typeof state.planeColor !== 'undefined') {
     sw.setAttribute('data-color', color);
     const bodyHex = '#' + livery.body.toString(16).padStart(6, '0');
     const accentHex = '#' + livery.accent.toString(16).padStart(6, '0');
-    sw.style.background = `linear-gradient(135deg, ${bodyHex} 50%, ${accentHex} 50%)`;
+    sw.style.background = `linear-gradient(135deg, ${bodyHex} 50%, ${accentHex} 50%) border-box`;
     colorOptionsInit.appendChild(sw);
   });
 
