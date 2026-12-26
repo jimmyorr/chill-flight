@@ -12,4 +12,6 @@ INSERT INTO runs (phone, name, url) VALUES
 SELECT id, phone, name, state, loads, result FROM runs ORDER BY id DESC LIMIT 10;
 ```
 
+`?perfLoad=1` adds what the page's own thread did while loading (`load`: how busy each second was, and the functions that took longest).
+
 Everything here is test data: rows can be deleted. The Worker is deployed on its own with `npx -y wrangler deploy` in this folder, and `npm run test:phone-lab` tests it.
