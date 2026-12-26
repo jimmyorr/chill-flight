@@ -1,8 +1,7 @@
 // --- LIGHTS ON THE SKI RUN ---
-// After dark, lamps down both sides of the run (cable-car.js) light the snow,
-// and a line of skiers comes down it with torches. None of it is a real
-// light: each has a soft pool of light laid over the snow and a glow round
-// it, all drawn with one small shader.
+// After dark, lamps down both sides of the run (cable-car.js) light the snow.
+// None of it is a real light: each has a soft pool of light laid over the
+// snow and a glow round it, all drawn with one small shader.
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
@@ -18,9 +17,7 @@ const LAMP = {
 };
 const POOL_CELLS = 8; // of that, across, following the ground
 const AMBER = [1, 0.7, 0.3];
-const FLAME = [1, 0.5, 0.14];
-const GLOW = {LAMP: 9, TORCH: 7}; // units
-const TORCH_POOL = 26;
+const GLOW = 9; // units
 // The posts shrink away over this: any further and they're thinner than a
 // pixel, and break up into dots
 const POSTS_FAR = [800, 1300];
@@ -43,17 +40,6 @@ export function lampModel() {
   box(post, -0.4, 0.4, 15.4, 15.8, -0.4, 0.4, 0xf4f7ff);
   box(bulb, x - 0.65, x + 0.65, y - 0.7, y + 0.75, -0.65, 0.65, 0xffe3a3);
   return {post: post.geometry(), bulb: bulb.geometry()};
-}
-
-/** A skier's torch, held up; the flame's middle is at TORCH_TIP. */
-export const TORCH_TIP = [1.75, 7.3, 1.3];
-export function torchModel() {
-  const b = new Builder();
-  const [x, y, z] = TORCH_TIP;
-  beam(b, [x - 0.15, 3.1, 0.9], [x, y - 0.5, z], 0.24, 0x3a2416);
-  beam(b, [x, y - 0.6, z], [x, y + 0.3, z], 0.8, 0xff9a2e);
-  beam(b, [x, y, z], [x, y + 1.1, z], 0.45, 0xfff0a8);
-  return b.geometry();
 }
 
 const uniforms = (far, core) => ({
@@ -130,12 +116,11 @@ function squares(count, cells, far, core) {
 let models; // (the same on every run)
 
 /**
- * The lights on a cable car's run: {meshes, torches (to place them:
- * ski-snow.js's ground is the snow), update(delta, dark, near, holders)}.
- * holders: a matrix for each torch, or null with none; dark: 0 by day to 1;
- * near: whether to draw more than the glows.
+ * The lamps on a cable car's run: {lamps, meshes, lay(), update(dark, near)}.
+ * ground(x, z) is the snow's height (ski-snow.js); dark: 0 by day to 1; near:
+ * whether to draw more than the glows.
  */
-export function lightsOn(line, ground, most) {
+export function lightsOn(line, ground) {
   const lamps = runLamps(line);
   const middle = runAt(line, line.length / 2, 0);
   const sphere = new THREE.Sphere(
@@ -154,7 +139,6 @@ export function lightsOn(line, ground, most) {
   };
   models ??= {
     ...lampModel(),
-    torch: torchModel(),
     bright: new THREE.MeshBasicMaterial({vertexColors: true}),
   };
   const {bright} = models;
@@ -162,10 +146,8 @@ export function lightsOn(line, ground, most) {
     new THREE.InstancedMesh(models.post, boatMat, lamps.length)
   );
   const bulbs = add(new THREE.InstancedMesh(models.bulb, bright, lamps.length));
-  const torches = add(new THREE.InstancedMesh(models.torch, bright, most));
-  torches.count = 0;
   const pools = squares(lamps.length, POOL_CELLS, POOLS_FAR, 0);
-  const glows = squares(lamps.length + most * 2, 1, GLOWS_FAR, 0.9);
+  const glows = squares(lamps.length, 1, GLOWS_FAR, 0.9);
   add(pools.mesh).name = 'ski-lamp-light';
   add(glows.mesh);
 
@@ -221,7 +203,6 @@ export function lightsOn(line, ground, most) {
 
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
-  const tip = new THREE.Vector3();
   // A glow round p, facing you, never smaller than a spark
   function glowAt(n, p, size) {
     const {position} = glows.mesh.geometry.attributes;
@@ -238,30 +219,16 @@ export function lightsOn(line, ground, most) {
       );
     }
   }
-  // A torch's light on the snow, lying as steeply as that does
-  function poolAt(n, x, z, size) {
-    const {position} = glows.mesh.geometry.attributes;
-    const y = ground(x, z);
-    const dx = ground(x + 9, z) - y;
-    const dz = ground(x, z + 9) - y;
-    for (let k = 0; k < 4; k++) {
-      const a = (k % 2 ? 1 : -1) * size;
-      const b = (k > 1 ? 1 : -1) * size;
-      position.setXYZ(n * 4 + k, x + a, y + 0.4 + (dx * a + dz * b) / 9, z + b);
-    }
-  }
 
   let next = 0;
-  let time = 0;
   return {
     lamps,
-    meshes: [posts, bulbs, torches, pools.mesh, glows.mesh],
+    meshes: [posts, bulbs, pools.mesh, glows.mesh],
     /** All the lamps at once, for behind the curtain. */
     lay() {
       for (let n = 0; n < lamps.length; n++) lay(n);
     },
-    update(delta, dark, near, holders) {
-      time += delta;
+    update(dark, near) {
       posts.visible = bulbs.visible = near;
       // One lamp a frame, for when the land's detail changes
       if (near || dark > 0) {
@@ -271,33 +238,13 @@ export function lightsOn(line, ground, most) {
       const lit = dark > 0.01;
       pools.mesh.visible = lit && near;
       glows.mesh.visible = lit;
-      torches.visible = lit && near && Boolean(holders);
       if (!lit) return;
       pools.mesh.material.uniforms.uBright.value = dark;
       glows.mesh.material.uniforms.uBright.value = dark;
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       up.setFromMatrixColumn(camera.matrixWorld, 1);
-      lamps.forEach((lamp, n) => glowAt(n, lamp.bulb, GLOW.LAMP));
-      torches.count = holders ? most : 0;
-      for (let i = 0; i < most; i++) {
-        const n = lamps.length + i * 2;
-        const size = holders ? holders[i].getMaxScaleOnAxis() : 0;
-        tip.set(...TORCH_TIP);
-        if (holders) {
-          tip.applyMatrix4(holders[i]);
-          torches.setMatrixAt(i, holders[i]);
-        }
-        const flicker =
-          0.88 + 0.08 * Math.sin(time * 9 + i * 2) + 0.05 * Math.sin(time * 23);
-        const shown = Math.min(1, size);
-        glowAt(n, tip, GLOW.TORCH * shown * flicker);
-        poolAt(n + 1, tip.x, tip.z, near ? TORCH_POOL * shown : 0);
-        paint(glows, n, FLAME, 0.9);
-        paint(glows, n + 1, FLAME, 0.5 * flicker);
-      }
-      torches.instanceMatrix.needsUpdate = true;
+      lamps.forEach((lamp, n) => glowAt(n, lamp.bulb, GLOW));
       glows.mesh.geometry.attributes.position.needsUpdate = true;
-      glows.mesh.geometry.attributes.tint.needsUpdate = true;
     },
   };
 }
