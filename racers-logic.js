@@ -22,12 +22,25 @@ export const RACER = {
   ROOM: 10,
 };
 
+// On dirt they're slower, hang their tails out further, and fly off the humps
+const ON_DIRT = {
+  ...RACER,
+  TOP: 215,
+  GRIP: 118,
+  ACCEL: 46,
+  BRAKE: 95,
+  EDGE: 4.6,
+};
+const SLIDE = {TARMAC: [0.0016, 0.24], DIRT: [0.0038, 0.52]};
+const GRAVITY = 40; // (the buggy's: BUGGY_AIR)
+const carsOn = (track) => (track.dirt ? ON_DIRT : RACER);
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** The racing line: how far right of the middle it is at each point. */
 export function racingLine(track) {
   const {n} = track;
-  const most = TRACK.HALF - RACER.EDGE;
+  const most = track.half - carsOn(track).EDGE;
   const line = new Float32Array(n);
   // Pulled straight like a string between the edges: first in long strides,
   // then in shorter ones
@@ -59,7 +72,7 @@ export function racingLine(track) {
 /** How fast each point of `line` can be driven, slowing in time for each. */
 export function lineSpeeds(track, line) {
   const {n} = track;
-  const {TOP, GRIP, ACCEL, BRAKE} = RACER;
+  const {TOP, GRIP, ACCEL, BRAKE} = carsOn(track);
   const xs = [];
   const zs = [];
   const p = {};
@@ -116,6 +129,9 @@ export function makeRace(track, f = 0) {
       pitch: 0,
       steer: 0,
       slide: 0, // how far its tail hangs out (radians)
+      up: 0, // over the road, off a hump
+      rise: 0, // how fast it's going up
+      landed: 0, // how hard it came down, this step
     };
   };
   const race = {
@@ -142,19 +158,42 @@ function place(race, c, dt) {
   const {track} = race;
   trackAt(track, c.f, c.across, _p);
   c.x = _p.x;
-  c.y = _p.y;
+  fly(c, _p.y, _p.slope * c.speed, dt);
   c.z = _p.z;
   // Along the track and a little across it as it moves over, the tail out in
   // the tight corners
   const bend = at(track.bends, c.f);
-  const want = clamp(bend * c.speed * c.speed * 0.0016, -0.24, 0.24);
+  const [much, most] = track.dirt ? SLIDE.DIRT : SLIDE.TARMAC;
+  const want = clamp(bend * c.speed * c.speed * much, -most, most);
   c.slide += (want - c.slide) * Math.min(1, dt * 5);
   const yaw = Math.atan2(c.drift, Math.max(c.speed, 40));
   const fx = _p.tx * Math.cos(yaw) - _p.tz * Math.sin(yaw);
   const fz = _p.tz * Math.cos(yaw) + _p.tx * Math.sin(yaw);
   c.heading = Math.atan2(-fx, -fz) - c.slide;
-  c.pitch = Math.atan(_p.slope);
+  // (in the air its nose follows the way it's going)
+  const slope = c.up > 0 ? (c.rise * 0.6) / Math.max(c.speed, 40) : _p.slope;
+  const pitch = Math.atan(slope);
+  c.pitch = dt > 0 ? c.pitch + (pitch - c.pitch) * Math.min(1, dt * 9) : pitch;
   c.steer = clamp(-bend * 12 + c.slide * 1.2, -0.45, 0.45);
+}
+
+// Up and down: on the road at height `y`, which climbs at `climb` a second,
+// or over it once that falls away faster than the car does
+function fly(c, y, climb, dt) {
+  c.landed = 0;
+  const drop = c.rise - GRAVITY * dt;
+  const high = dt > 0 ? c.y + ((c.rise + drop) / 2) * dt : y;
+  if (high > y + 0.02 && (c.up > 0 || drop - climb > 6)) {
+    c.up = high - y;
+    c.rise = drop;
+    c.y = high;
+    return;
+  }
+  if (c.up > 0) c.landed = climb - drop;
+  c.up = 0;
+  // (still on its way up as the road levels off under it)
+  c.rise = Math.max(climb, drop);
+  c.y = y;
 }
 
 /** How far (units) car a is in front of b, going round: + or -. */
@@ -172,8 +211,8 @@ export function gapBetween(race, a, b) {
  */
 export function stepRace(race, dt, player = null) {
   const {track, line, speeds, cars} = race;
-  const {TOW, CLOSE, WIDE, LONG, ACCEL, BRAKE} = RACER;
-  const most = TRACK.HALF - RACER.EDGE;
+  const {TOW, CLOSE, WIDE, LONG, ACCEL, BRAKE, EDGE} = carsOn(track);
+  const most = track.half - EDGE;
   race.time += dt;
   for (const c of cars) {
     const o = c === cars[0] ? cars[1] : cars[0];
@@ -271,7 +310,7 @@ export function bumpRacer(race, c, push, keep) {
 // --- YOUR LAPS ---
 // Timed from the first time you cross the start line. Running wide is fine,
 // but one with a corner cut off doesn't count.
-const LAP_WIDE = TRACK.HALF + 30; // This far from the middle is still on it
+const LAP_WIDE = 30; // This far off its edge is still on it
 const LAP_SKIP = 14; // Points missed by the time you're back on: a cut
 
 export const makeLap = () => ({at: null, gone: 0, time: 0, on: false});
@@ -283,7 +322,7 @@ export const makeLap = () => ({at: null, gone: 0, time: 0, on: false});
 export function stepLap(lap, track, spot, dt) {
   const {n} = track;
   lap.time += dt;
-  if (!spot || Math.abs(spot.across) > LAP_WIDE) return 0;
+  if (!spot || Math.abs(spot.across) > track.half + LAP_WIDE) return 0;
   const before = lap.at;
   lap.at = spot.f;
   if (before === null) return 0;

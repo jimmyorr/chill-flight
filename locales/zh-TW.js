@@ -619,6 +619,7 @@ export default {
   'Frost Crown': '霜冠峰',
   'Christmas village': '聖誕村',
   'Race track': '賽車場',
+  'Rally track': '拉力賽道',
   'LAP TIME': '單圈時間',
   'New corners every day': '每天都有新彎道',
   'Leave the race track': '離開賽車場',

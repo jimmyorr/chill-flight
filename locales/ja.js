@@ -650,6 +650,7 @@ export default {
   'Frost Crown': 'フロストクラウン',
   'Christmas village': 'クリスマス村',
   'Race track': 'サーキット',
+  'Rally track': 'ラリーコース',
   'LAP TIME': 'ラップタイム',
   'New corners every day': '毎日変わるコーナー',
   'Leave the race track': 'サーキットを離れる',

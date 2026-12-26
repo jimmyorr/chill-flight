@@ -665,6 +665,7 @@ export default {
   'Frost Crown': 'Frostkrone',
   'Christmas village': 'Weihnachtsdorf',
   'Race track': 'Rennstrecke',
+  'Rally track': 'Rallyestrecke',
   'LAP TIME': 'RUNDENZEIT',
   'New corners every day': 'Jeden Tag neue Kurven',
   'Leave the race track': 'Die Rennstrecke verlassen',

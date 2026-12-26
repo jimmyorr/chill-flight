@@ -665,6 +665,7 @@ export default {
   'Frost Crown': 'Corona di Brina',
   'Christmas village': 'Villaggio di Natale',
   'Race track': 'Autodromo',
+  'Rally track': 'Pista da rally',
   'LAP TIME': 'TEMPO SUL GIRO',
   'New corners every day': 'Curve nuove ogni giorno',
   'Leave the race track': 'Lascia l’autodromo',

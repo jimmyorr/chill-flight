@@ -662,6 +662,7 @@ export default {
   'Frost Crown': 'Mroźna Korona',
   'Christmas village': 'Wioska świąteczna',
   'Race track': 'Tor wyścigowy',
+  'Rally track': 'Tor rajdowy',
   'LAP TIME': 'CZAS OKRĄŻENIA',
   'New corners every day': 'Codziennie nowe zakręty',
   'Leave the race track': 'Opuść tor wyścigowy',

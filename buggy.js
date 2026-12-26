@@ -126,6 +126,7 @@ const _surface = {
   slopeZ: 0,
   kind: 'ground',
   roadDirt: false,
+  roadLoose: false,
   // On a jump ramp's deck (ramp-logic.js)
   onRamp: false,
   // On a raised bridge, its railings: which side of the centre line it's
@@ -173,6 +174,7 @@ const _tractionInput = {
   kind: 'ground',
   surface: null,
   roadDirt: false,
+  roadLoose: false,
   pavedAirport: false,
   snow: 0,
   desert: 0,
@@ -425,6 +427,7 @@ function sampleSurfaceTraction(surface, x, z) {
   _tractionInput.kind = surface.kind;
   _tractionInput.surface = null;
   _tractionInput.roadDirt = surface.roadDirt;
+  _tractionInput.roadLoose = surface.roadLoose;
   _tractionInput.pavedAirport = pavedAirport;
   _tractionInput.snow = _biomeCache.snow;
   _tractionInput.desert = _biomeCache.desert;
@@ -462,6 +465,7 @@ function resetBuggyTelemetry() {
 function sampleSurface(x, z, y) {
   _surface.onRamp = false;
   _surface.roadDirt = false;
+  _surface.roadLoose = false;
   const onDeck = sampleRoad(x, z, _road, y);
   if (onDeck && y >= _road.height - ROAD_STEP_UP) {
     _surface.height = _road.height;
@@ -472,6 +476,7 @@ function sampleSurface(x, z, y) {
     _surface.onBank = false;
     _surface.kind = 'road';
     _surface.roadDirt = !!_road.dirt;
+    _surface.roadLoose = !!_road.loose;
     // Where the road runs in a cutting, the bank's drawn ground rises above
     // the deck's edge: the tyres ride on the bank there
     if (!_road.rails) {
@@ -672,7 +677,8 @@ function estimateBarrierNormal(oldX, oldZ, tryX, tryZ, out) {
 // into it. Over water it rides the wave swell from sampleSurface.
 function restOnWheels(surface, x, z, y, yaw) {
   if (surface.kind === 'water') return surface;
-  const {kind, roadDirt, height, rampX, rampZ, onBank, onRamp} = surface;
+  const {kind, roadDirt, roadLoose, height, rampX, rampZ, onBank, onRamp} =
+    surface;
   const rails = surface.rails;
   const across = surface.across;
   const normalX = surface.normalX;
@@ -712,6 +718,7 @@ function restOnWheels(surface, x, z, y, yaw) {
   );
   _surface.kind = kind;
   _surface.roadDirt = roadDirt;
+  _surface.roadLoose = roadLoose;
   _surface.rails = rails;
   _surface.across = across;
   _surface.normalX = normalX;

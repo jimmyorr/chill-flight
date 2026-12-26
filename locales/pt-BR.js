@@ -662,6 +662,7 @@ export default {
   'Frost Crown': 'Coroa de Gelo',
   'Christmas village': 'Vila de Natal',
   'Race track': 'Autódromo',
+  'Rally track': 'Pista de rali',
   'LAP TIME': 'TEMPO DE VOLTA',
   'New corners every day': 'Curvas novas todos os dias',
   'Leave the race track': 'Sair do autódromo',

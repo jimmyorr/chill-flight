@@ -1,6 +1,6 @@
 // --- ACTIVITIES ---
 // One screen behind the pause menu's balloon button, with a card for each
-// thing to go and do: skiing, golf, the race track, the balloon, train, ferry
+// thing to go and do: skiing, golf, the race tracks, the balloon, train, ferry
 // and airship rides, and a bench for the fireworks or the lanterns. A tap
 // takes you there from
 // wherever you are, and getting off brings you back (thereAndBack in ride.js). A show
@@ -22,7 +22,7 @@ import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
 import {goGolfing, golfOpen} from './golf.js';
 import {canWatch, sitDown} from './watch.js';
-import {goBack, goRacing, hasTrack, isVisiting} from './track-visit.js';
+import {goBack, goRacing, isVisiting, tracksOpen} from './track-visit.js';
 
 // How long to wait till you can set out (after a crash, say): ms
 const PATIENCE = 5000;
@@ -56,13 +56,19 @@ const ACTIVITIES = [
     go: goGolfing,
   },
   {
-    // (and back again, once you're there)
+    // (which one, and back again once you're there)
     id: 'race',
     name: () => (isVisiting() ? t('Leave the race track') : t('Race track')),
     about: () => (isVisiting() ? '' : t('New corners every day')),
-    on: hasTrack,
+    on: () => tracksOpen().length > 0,
     flat: true,
-    go: () => (isVisiting() ? goBack() : goRacing()),
+    places: () =>
+      isVisiting()
+        ? [{name: t('Leave the race track'), go: goBack}]
+        : tracksOpen().map((track) => ({
+            name: t(track.name),
+            go: () => goRacing(track),
+          })),
   },
   {
     id: 'balloon',

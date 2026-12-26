@@ -1530,9 +1530,13 @@ function viewModel(type, e, colorSeed = 0) {
         );
         break;
       }
-      case 'race_track': {
+      case 'race_track':
+      case 'rally_track': {
         // The whole of today's, small enough to see
-        const track = ChillFlightLogic.raceTracks()[0];
+        const region = Number(type === 'rally_track');
+        const track = ChillFlightLogic.raceTracks().find(
+          (t) => t.region === region
+        );
         if (!track) break;
         const circuit = new THREE.Mesh(
           trackModel(track, racingLine(track)).geometry,

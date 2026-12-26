@@ -17,7 +17,7 @@ import {globalInstancer} from './terrain-chunks.js';
 import {propPuffs} from './particles.js';
 import {trafficEnabled} from './traffic.js';
 import {buildCar, lightCar} from './road-traffic.js';
-import {TRACK, onTrack} from './track-logic.js';
+import {onTrack} from './track-logic.js';
 import {
   bumpRacer,
   makeLap,
@@ -39,10 +39,19 @@ const SHADOWS_NEAR = 2200;
 const SMOKE_NEAR = 700;
 const SMOKE_EVERY = 0.07;
 const SMOKE = new THREE.Color(0xd8d6d2);
-// Red against blue
-const LIVERIES = ['coral', 'cobalt'].map((name) =>
-  ChillFlightLogic.PLANE_LIVERIES.findIndex((l) => l.name === name)
-);
+// and dust off all of a dirt track's, more as they slide or land
+const DUST_NEAR = 1300;
+const DUST_EVERY = 0.09;
+const DUST = new THREE.Color(0xd6b88c);
+const liveries = (...names) =>
+  names.map((name) =>
+    ChillFlightLogic.PLANE_LIVERIES.findIndex((l) => l.name === name)
+  );
+// Red against blue, and on dirt yellow against green
+const LIVERIES = {
+  tarmac: liveries('coral', 'cobalt'),
+  dirt: liveries('ochre', 'spruce'),
+};
 
 const circuits = [];
 if (ChillFlightLogic.SHOW_OBJECTS !== false) {
@@ -72,11 +81,12 @@ function putAway() {
   if (racers) for (const g of racers.groups) g.visible = false;
   racers = null;
 }
-// The two cars, built once and used on every track
-let groups = null;
+// The two cars, built once for each kind of track
+const pairs = {};
 function setOut(circuit) {
-  groups ??= LIVERIES.map((livery) => buildCar({livery, own: true}));
-  racers = {circuit, groups, smoke: [0, 0]};
+  const kind = circuit.track.dirt ? 'dirt' : 'tarmac';
+  pairs[kind] ??= LIVERIES[kind].map((livery) => buildCar({livery, own: true}));
+  racers = {circuit, groups: pairs[kind], smoke: [0, 0]};
 }
 
 const _camPos = new THREE.Vector3();
@@ -95,8 +105,10 @@ function playerOn(track, delta) {
   const moved = hasLast && delta > 0 ? _last.distanceTo(p) / delta : 0;
   _last.copy(p);
   hasLast = true;
-  const on = onTrack(track, p.x, p.z, TRACK.HALF + 30);
-  if (!on || Math.abs(p.y - on.y) > 12) return null;
+  const on = onTrack(track, p.x, p.z, track.half + 30);
+  // (off a hump it's still on it)
+  if (!on || p.y < on.y - 12 || p.y > on.y + (track.dirt ? 40 : 12))
+    return null;
   _me.f = on.f;
   _me.across = on.across;
   _me.speed = moved > 500 ? 0 : moved;
@@ -123,7 +135,7 @@ function lapDone(k, took) {
   if (hooks.inGameMode?.()) return;
   const {laps} = bestLaps();
   const old = laps[k];
-  const beaten = !(old <= took);
+  const beaten = !old || old > took;
   if (beaten) {
     laps[k] = took;
     try {
@@ -167,7 +179,7 @@ export function updateRaceTracks(delta) {
   const {race} = near;
   const me = playerOn(near.track, delta);
   const took = stepLap(near.lap, near.track, me, delta);
-  if (took) lapDone(circuits.indexOf(near), took);
+  if (took) lapDone(near.track.region, took);
   if (!trafficEnabled() || !state._enableObjects) {
     putAway();
     return;
@@ -176,7 +188,7 @@ export function updateRaceTracks(delta) {
     putAway();
     setOut(near);
   }
-  const beside = me && Math.abs(me.across) < TRACK.HALF + 3 ? me : null;
+  const beside = me && Math.abs(me.across) < near.track.half + 3 ? me : null;
   stepRace(race, Math.min(delta, 0.1), beside);
   const night = 1 - THREE.MathUtils.smoothstep(state.dayFactor, 0.3, 0.8);
   race.cars.forEach((c, i) => {
@@ -192,13 +204,35 @@ export function updateRaceTracks(delta) {
       braking: c.brake,
       night,
     });
+    const bx = Math.sin(c.heading) * 5;
+    const bz = Math.cos(c.heading) * 5;
+    if (near.track.dirt) {
+      if (far > DUST_NEAR || c.speed < 30) return;
+      if (c.landed > 6) {
+        propPuffs(c.x, c.y + 0.5, c.z, 5, 1, DUST, 5, 9, 5);
+      }
+      racers.smoke[i] += delta;
+      if (racers.smoke[i] < DUST_EVERY || c.up > 0.5) return;
+      racers.smoke[i] = 0;
+      const more = Math.abs(c.slide) > 0.2;
+      propPuffs(
+        c.x + bx,
+        c.y + 0.6,
+        c.z + bz,
+        2.4,
+        1,
+        DUST,
+        1,
+        more ? 12 : 8,
+        5
+      );
+      return;
+    }
     if (Math.abs(c.slide) < 0.12 || far > SMOKE_NEAR) return;
     racers.smoke[i] += delta;
     if (racers.smoke[i] < SMOKE_EVERY) return;
     racers.smoke[i] = 0;
     // Off the back tyres
-    const bx = Math.sin(c.heading) * 5;
-    const bz = Math.cos(c.heading) * 5;
     propPuffs(c.x + bx, c.y + 0.4, c.z + bz, 2.4, 0.8, SMOKE, 1, 5, 2);
   });
 }

@@ -1,6 +1,7 @@
-// --- THE RACE TRACK: ITS LAYOUT ---
-// A winding circuit in the heartland, another one in each day's world: its
-// shape, where it goes and its hills all come from the world's seed. It's the
+// --- THE RACE TRACKS: THEIR LAYOUT ---
+// A winding circuit in the heartland and a rally's dirt road in
+// the desert, other ones in each day's world: a track's shape, where it goes
+// and its hills all come from the world's seed. It's the
 // outline of a few squares joined like a tree on a bent grid, so it never
 // crosses itself and turns both ways, with its corners rounded by different
 // amounts, a hairpin or two where a branch ends and a chicane. Many are drawn
@@ -23,14 +24,49 @@ export const TRACK = {
   EACH_WAY: 3,
   SHORTEST: 6000,
   LONGEST: 11500,
+  RADII: [95, 4.6], // The least a corner's drawn to, and how many times that
+  EASE: 26, // How gently it runs into and out of them
   GRADE: 0.085,
+  EVEN: [9, 7, 6, 5], // How far its hills are smoothed (points each way)
   OVER_WATER: 7,
   SINK: 1.6, // How far under the tarmac the ground is
   // The ground is level across this far out, then runs into the land
   CORE: 84,
   REACH: 200,
   CELL: 25, // The grid that's looked up on (finishTrack)
+  // The rally's alone:
+  SHOULDER: 0, // Its road falls away to the ground over this far
+  CRESTS: 0, // The fewest humps to jump
+  POOL: 0, // Layouts drawn beforehand and tried at every place, as few will do
+  DEEP: 0, // How much worse a cutting or bank of over 20 units is
+  PLACES: 5, // Looked at, at most, before the best so far will do
 };
+
+// A dirt road: narrower and twistier than the circuit, bending where that runs
+// straight, over the land's rises instead of through them, with humps
+const RALLY = {
+  HALF: 13,
+  CURB: 0,
+  SQUARE: 450,
+  TIGHTEST: 42,
+  CORNERS: 12,
+  EACH_WAY: 5,
+  SHORTEST: 5500,
+  RADII: [62, 3.6],
+  EASE: 15,
+  GRADE: 0.12,
+  EVEN: [7, 5, 5, 4],
+  SHOULDER: 16,
+  CRESTS: 2,
+  POOL: 16,
+  DEEP: 2,
+  TRIES: 48,
+  PLACES: 6,
+  GOOD: 11,
+};
+// A hump: this high, up over so many points to its lip and down over more,
+// on a stretch that's straight for a while before and after
+const CREST = {HIGH: 4, UP: 8, DOWN: 7, BEFORE: 9, AFTER: 24, MOST: 6};
 
 // Where they are, one in each: its middle is within these (units), as near
 // FROM as will do. NAME is on the map.
@@ -40,6 +76,14 @@ export const TRACK_REGIONS = [
     X: [-7000, 3500],
     Z: [-6500, 6000],
     FROM: [0, 0], // (where new players start)
+  },
+  {
+    NAME: 'Rally track',
+    X: [-19000, -4300],
+    Z: [14800, 23500],
+    FROM: [-6000, 16000], // (Mesa Field, and the desert's near edge)
+    DESERT: true, // Only on sand
+    ...RALLY,
   },
 ];
 
@@ -112,8 +156,8 @@ const turnAt = (a, b, c) => {
  * A layout round (0, 0): its points STEP apart in driving order (the first
  * on the start line), or null if it came out too plain, tight or short.
  */
-export function drawLayout(random) {
-  const {SQUARE, STEP} = TRACK;
+export function drawLayout(random, kind = TRACK) {
+  const {SQUARE, STEP, RADII} = kind;
   const ring = outline(random);
   if (!ring) return null;
   const between = (lo, hi) => lo + (hi - lo) * random();
@@ -139,14 +183,16 @@ export function drawLayout(random) {
     pts[b] = {x: p.x + dx, z: p.z + dz};
     pts[c] = {x: q.x - dx, z: q.z - dz};
   }
+  const swaying = kind.SHOULDER > 0;
+  if (swaying) pts = sway(pts, random);
   // A chicane half way along the second longest side
   const sides = pts
     .map((p, i) => {
-      const q = pts[(i + 1) % n0];
+      const q = pts[(i + 1) % pts.length];
       return {i, l: Math.hypot(q.x - p.x, q.z - p.z)};
     })
     .sort((a, b) => b.l - a.l);
-  {
+  if (!swaying) {
     const {i, l} = sides[1];
     const p = pts[i];
     const q = pts[(i + 1) % n0];
@@ -174,7 +220,7 @@ export function drawLayout(random) {
     const la = Math.hypot(b.x - a.x, b.z - a.z);
     const lc = Math.hypot(c.x - b.x, c.z - b.z);
     const half = Math.abs(turnAt(a, b, c)) / 2;
-    const want = b.r ?? 95 * Math.pow(4.6, random());
+    const want = b.r ?? RADII[0] * Math.pow(RADII[1], random());
     const cut = Math.min(want * Math.tan(half), la * 0.48, lc * 0.48);
     const p0 = {
       x: b.x + ((a.x - b.x) * cut) / la,
@@ -201,23 +247,23 @@ export function drawLayout(random) {
   // Eased into and out of
   let xs = Float64Array.from(pts, (p) => p.x);
   let zs = Float64Array.from(pts, (p) => p.z);
-  for (let pass = 0; pass < 26; pass++) {
+  for (let pass = 0; pass < kind.EASE; pass++) {
     xs = eased(xs);
     zs = eased(zs);
   }
   pts = pts.map((_, i) => ({x: xs[i], z: zs[i]}));
   pts = even(pts, STEP);
   const length = pts.length * STEP;
-  if (length < TRACK.SHORTEST || length > TRACK.LONGEST) return null;
+  if (length < kind.SHORTEST || length > kind.LONGEST) return null;
 
   const bends = bendsOf(pts);
   let tight = 0;
   for (const k of bends) tight = Math.max(tight, Math.abs(k));
-  if (tight > 1 / TRACK.TIGHTEST) return null;
+  if (tight > 1 / kind.TIGHTEST) return null;
   const corners = cornersOf(bends);
   const left = corners.filter((c) => c.turn < 0).length;
-  if (corners.length < TRACK.CORNERS) return null;
-  if (Math.min(left, corners.length - left) < TRACK.EACH_WAY) return null;
+  if (corners.length < kind.CORNERS) return null;
+  if (Math.min(left, corners.length - left) < kind.EACH_WAY) return null;
 
   // Turned any way round, about its middle, from a little way down its
   // longest straight
@@ -246,7 +292,96 @@ export function drawLayout(random) {
   });
   turned.corners = corners.length;
   turned.straight = best * STEP;
+  if (kind.CRESTS) {
+    const ahead = bends.map((_, i) => bends[(line + i) % m]);
+    turned.crests = crestSpots(ahead);
+    if (turned.crests.length < kind.CRESTS) return null;
+  }
   return turned;
+}
+
+// A layout turned about its middle
+function spun(shape, by) {
+  if (!shape) return null;
+  const cos = Math.cos(by);
+  const sin = Math.sin(by);
+  const {corners, straight, crests} = shape;
+  const turned = shape.map(({x, z}) => ({
+    x: x * cos - z * sin,
+    z: x * sin + z * cos,
+  }));
+  return Object.assign(turned, {corners, straight, crests});
+}
+
+// About half its sides given a bend one way and back, so they snake
+function sway(pts, random) {
+  const out = [];
+  const n = pts.length;
+  const longest = pts.reduce(
+    (best, p, i) => {
+      const q = pts[(i + 1) % n];
+      const l = Math.hypot(q.x - p.x, q.z - p.z);
+      return l > best.l ? {i, l} : best;
+    },
+    {i: 0, l: 0}
+  ).i;
+  pts.forEach((p, i) => {
+    out.push(p);
+    const q = pts[(i + 1) % n];
+    const l = Math.hypot(q.x - p.x, q.z - p.z);
+    const plain = random() < 0.45;
+    const by = (0.09 + 0.07 * random()) * l * (random() < 0.5 ? 1 : -1);
+    if (plain || i === longest || l < 330) return;
+    for (const [t, side] of [
+      [0.34, by],
+      [0.66, -by],
+    ]) {
+      out.push({
+        x: p.x + (q.x - p.x) * t - ((q.z - p.z) / l) * side,
+        z: p.z + (q.z - p.z) * t + ((q.x - p.x) / l) * side,
+        r: 120,
+      });
+    }
+  });
+  return out;
+}
+
+// Where there's room for a hump: the points at their lips
+function crestSpots(bends) {
+  const n = bends.length;
+  const {BEFORE, AFTER, MOST} = CREST;
+  const spots = [];
+  // (clear of the grid and the first few seconds)
+  for (let i = 30; i < n - 45 && spots.length < MOST; i++) {
+    let turn = 0;
+    for (let k = -BEFORE; k <= AFTER && turn < 1; k++) {
+      // (it may bend a little by the time you're down)
+      turn = Math.max(
+        turn,
+        Math.abs(bends[(i + k) % n]) * (k > 12 ? 300 : 600)
+      );
+    }
+    if (turn >= 1) continue;
+    spots.push(i);
+    i += 70;
+  }
+  return spots;
+}
+// How much higher each point is for them
+function crestLift(y, spots = []) {
+  const n = y.length;
+  const {HIGH, UP, DOWN} = CREST;
+  const lift = new Float64Array(n);
+  for (const at of spots) {
+    // (lower where the land falls away beyond: that's a jump already)
+    const falls = y[at] - y[(at + 20) % n];
+    const high = HIGH * Math.max(0.3, Math.min(1, 1 - falls / 14));
+    for (let k = -UP; k <= DOWN; k++) {
+      const h = k <= 0 ? Math.pow(1 + k / UP, 1.6) : 1 - smooth(k / DOWN);
+      lift[(at + k + n) % n] = Math.max(lift[(at + k + n) % n], h * high);
+    }
+  }
+  return lift;
 }
 const ring2 = ({c, r}) => ({x: c, z: r});
 
@@ -328,8 +463,9 @@ export function cornersOf(bends) {
  * A region's track in this world, or null if there's nowhere for one.
  * `random` (0 to 1 each call) draws it, `height(x, z)` is the land without it, `blocked(x, z)` whether something's in the way.
  */
-export function traceTrack(region, random, height, blocked, water) {
+export function traceTrack(region, random, height, blocked, water, k = 0) {
   const {LOOK, WINDOW, FINE, SPREAD} = TRACK;
+  const kind = {...TRACK, ...region};
   const [X0, X1] = region.X;
   const [Z0, Z1] = region.Z;
   // Open ground: the flattest and driest, nearer the region's FROM if it's much
@@ -377,20 +513,31 @@ export function traceTrack(region, random, height, blocked, water) {
     if (picks.length === 16) break;
   }
 
+  const pool = [];
+  for (let t = 0; t < 6 * kind.POOL && pool.length < kind.POOL; t++) {
+    const shape = drawLayout(random, kind);
+    if (shape) pool.push(shape);
+  }
+
   // The next place is looked at only if the last ones won't quite do
   const N = Math.round((2 * SPREAD) / FINE) + 1;
   let best = null;
   for (let q = 0; q < picks.length; q++) {
-    if (best && (best.bad < TRACK.GOOD || q > 4)) break;
+    if (best && (best.bad < kind.GOOD || q >= kind.PLACES)) break;
     const {x: cx, z: cz} = picks[q];
-    const land = new Float32Array(N * N);
-    const shut = new Uint8Array(N * N);
-    for (let k = 0; k < land.length; k++) {
-      const x = cx - SPREAD + (k % N) * FINE;
-      const z = cz - SPREAD + Math.floor(k / N) * FINE;
-      land[k] = height(x, z);
-      shut[k] = blocked(x, z) ? 1 : 0;
-    }
+    // (each looked up the first time a layout needs it)
+    const land = new Float32Array(N * N).fill(NaN);
+    const shutAt = new Int8Array(N * N).fill(-1);
+    const xOf = (k) => cx - SPREAD + (k % N) * FINE;
+    const zOf = (k) => cz - SPREAD + Math.floor(k / N) * FINE;
+    const heightOf = (k) => {
+      if (Number.isNaN(land[k])) land[k] = height(xOf(k), zOf(k));
+      return land[k];
+    };
+    const shut = (k) => {
+      if (shutAt[k] < 0) shutAt[k] = blocked(xOf(k), zOf(k)) ? 1 : 0;
+      return shutAt[k];
+    };
     const cell = (x, z) => {
       const i = Math.floor((x - cx + SPREAD) / FINE);
       const j = Math.floor((z - cz + SPREAD) / FINE);
@@ -400,62 +547,71 @@ export function traceTrack(region, random, height, blocked, water) {
       const u = (x - cx + SPREAD) / FINE - (k % N);
       const v = (z - cz + SPREAD) / FINE - Math.floor(k / N);
       return (
-        (land[k] * (1 - u) + land[k + 1] * u) * (1 - v) +
-        (land[k + N] * (1 - u) + land[k + N + 1] * u) * v
+        (heightOf(k) * (1 - u) + heightOf(k + 1) * u) * (1 - v) +
+        (heightOf(k + N) * (1 - u) + heightOf(k + N + 1) * u) * v
       );
     };
-    for (let t = 0; t < TRACK.TRIES; t++) {
-      const shape = drawLayout(random);
+    for (let t = 0; t < kind.TRIES; t++) {
+      const shape = kind.POOL
+        ? spun(pool[t % pool.length], random() * 2 * Math.PI)
+        : drawLayout(random, kind);
       if (!shape) continue;
       const mx = cx + (random() - 0.5) * 500;
       const mz = cz + (random() - 0.5) * 500;
       const pts = [];
-      const ground = [];
       for (const p of shape) {
         const x = p.x + mx;
         const z = p.z + mz;
         const k = cell(x, z);
         if (
           k < 0 ||
-          shut[k] ||
-          shut[k + 1] ||
-          shut[k + N] ||
-          shut[k + N + 1] ||
-          shut[k - 1] ||
-          shut[k - N]
+          shut(k) ||
+          shut(k + 1) ||
+          shut(k + N) ||
+          shut(k + N + 1) ||
+          shut(k - 1) ||
+          shut(k - N)
         ) {
           break;
         }
-        pts.push({x, z});
-        ground.push(landAt(x, z, k));
+        pts.push({x, z, k});
       }
       if (pts.length < shape.length) continue;
-      const y = gradeTrack(ground, water);
+      const ground = pts.map((p) => landAt(p.x, p.z, p.k));
+      const y = gradeTrack(ground, water, kind);
       let bad = 0;
       ground.forEach((g, i) => {
-        bad += Math.abs(g - y[i]) + (g < water + 1 ? 90 : 0);
+        const off = Math.abs(g - y[i]);
+        bad += off + (g < water + 1 ? 90 : 0);
+        if (off > 20) bad += (off - 20) * kind.DEEP;
       });
       // (as good on the land, the one with more corners and a long straight)
       bad = bad / pts.length + picks[q].bad * 0.25;
       bad -= shape.corners * 0.35 + Math.min(700, shape.straight) / 110;
-      if (!best || bad < best.bad) best = {bad, pts};
+      if (!best || bad < best.bad) best = {bad, pts, crests: shape.crests};
     }
   }
   if (!best) return null;
   const y = gradeTrack(
     best.pts.map((p) => height(p.x, p.z)),
-    water
+    water,
+    kind
   );
-  const track = finishTrack(best.pts, y);
+  const track = finishTrack(best.pts, y, crestLift(y, best.crests));
+  track.half = kind.HALF;
+  track.curb = kind.CURB;
+  track.shoulder = kind.SHOULDER;
+  track.dirt = kind.SHOULDER > 0;
+  track.crests = best.crests ?? [];
   track.name = region.NAME;
+  track.region = k; // which of TRACK_REGIONS
   track.bad = best.bad;
   return track;
 }
 
 // The tarmac's height over the ground under each point: over its small
 // bumps, no steeper than GRADE, and out of the water
-function gradeTrack(ground, water) {
-  const {STEP, GRADE, OVER_WATER} = TRACK;
+function gradeTrack(ground, water, {STEP, GRADE, OVER_WATER, EVEN}) {
   const n = ground.length;
   const around = (arr, r) => {
     let sum = 0;
@@ -467,7 +623,7 @@ function gradeTrack(ground, water) {
     });
   };
   let y = ground.map((g) => Math.max(g, water + OVER_WATER));
-  y = around(around(y, 9), 7);
+  y = around(around(y, EVEN[0]), EVEN[1]);
   const rise = GRADE * STEP;
   const limited = (sign) => {
     const a = y.slice();
@@ -483,10 +639,13 @@ function gradeTrack(ground, water) {
   const above = limited(1);
   const below = limited(-1);
   y = above.map((v, i) => (v + below[i]) / 2);
-  return around(around(y, 6), 5).map((v) => Math.max(v, water + OVER_WATER));
+  return around(around(y, EVEN[2]), EVEN[3]).map((v) =>
+    Math.max(v, water + OVER_WATER)
+  );
 }
 
-function finishTrack(pts, y) {
+// (the ground's laid for `y`, and the road is `lift` over that)
+function finishTrack(pts, y, lift) {
   const {CELL, REACH} = TRACK;
   const n = pts.length;
   const x = Float64Array.from(pts, (p) => p.x);
@@ -536,7 +695,8 @@ function finishTrack(pts, y) {
     n,
     x,
     z,
-    y: Float64Array.from(y),
+    y: Float64Array.from(y, (v, i) => v + lift[i]),
+    lift,
     bends: Float32Array.from(bendsOf(pts)),
     length: n * TRACK.STEP,
     minX,
@@ -611,7 +771,7 @@ const _on = {f: 0, across: 0, y: 0, tx: 0, tz: 1, slope: 0};
  * (tx, tz) and its slope that way. Null beyond `reach` (up to 60 or so) of
  * the middle. The same object each time.
  */
-export function onTrack(track, x, z, reach = TRACK.HALF) {
+export function onTrack(track, x, z, reach = track.half) {
   const {field, n} = track;
   const c = Math.round((x - field.x0) / TRACK.CELL);
   const r = Math.round((z - field.z0) / TRACK.CELL);
@@ -645,6 +805,20 @@ export function onTrack(track, x, z, reach = TRACK.HALF) {
   }
   return best <= reach ? _on : null;
 }
+
+/**
+ * The road's surface where `on` (onTrack) is: lowers its y down the shoulder,
+ * if it has one, and returns how steeply that falls to the right.
+ */
+export function trackEdge(track, on) {
+  const out = Math.abs(on.across) - track.half;
+  if (!track.shoulder || out <= 0) return 0;
+  const fall = (track.lift[Math.floor(on.f) % track.n] + EDGE) / track.shoulder;
+  on.y -= fall * out;
+  return -fall * Math.sign(on.across);
+}
+/** How far below the road's edge the foot of its shoulder is, at no hump. */
+export const EDGE = TRACK.SINK + 1.4;
 
 /** The track `f` points along, `across` to the right: x, y, z, tx, tz. */
 export function trackAt(track, f, across = 0, out = {}) {

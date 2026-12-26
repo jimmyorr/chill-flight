@@ -662,6 +662,7 @@ export default {
   'Frost Crown': 'Крижана Корона',
   'Christmas village': 'Різдвяне селище',
   'Race track': 'Гоночна траса',
+  'Rally track': 'Ралійна траса',
   'LAP TIME': 'ЧАС КОЛА',
   'New corners every day': 'Щодня нові повороти',
   'Leave the race track': 'Залишити трасу',

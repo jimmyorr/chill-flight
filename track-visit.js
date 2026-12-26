@@ -1,5 +1,5 @@
 // --- A GO ON THE RACE TRACK ---
-// From the Activities screen: puts you on the grid of the day's track
+// From the Activities screen: puts you on the grid of one of the day's tracks
 // (race-track.js) in the buggy, whatever you were flying, and remembers what
 // and where that was, so the same card can take you back.
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -9,17 +9,18 @@ import {activePlaneType, planeGroup, setActivePlane} from './airplane.js';
 import {trackGrid} from './track-logic.js';
 import {behindCurtain} from './ride.js';
 
-export const hasTrack = () =>
-  ChillFlightLogic.SHOW_OBJECTS !== false &&
-  ChillFlightLogic.raceTracks().length > 0;
+/** The tracks there are to go to today. */
+export const tracksOpen = () =>
+  ChillFlightLogic.SHOW_OBJECTS === false ? [] : ChillFlightLogic.raceTracks();
 
 const NEARBY = 1000; // Still there, this far from the track
 let before = null; // {vehicle, x, y, z, yaw, speed}
+let track = null; // the one you came to
 
 /** Whether you came by the card, and are still about there in the buggy. */
 export function isVisiting() {
   if (!before || activePlaneType !== 'buggy') return false;
-  const {minX, maxX, minZ, maxZ} = ChillFlightLogic.raceTracks()[0];
+  const {minX, maxX, minZ, maxZ} = track;
   const {x, z} = planeGroup.position;
   return (
     x > minX - NEARBY &&
@@ -34,8 +35,9 @@ function setDown({x, y, z, yaw, speed}) {
   if (activePlaneType === 'buggy') hooks.parkBuggy?.();
 }
 
-export function goRacing() {
+export function goRacing(to) {
   behindCurtain(() => {
+    track = to;
     const {x, y, z} = planeGroup.position;
     before = {
       vehicle: activePlaneType,
@@ -47,7 +49,7 @@ export function goRacing() {
     };
     // (for now: the vehicle you chose is still the one you start with)
     if (activePlaneType !== 'buggy') setActivePlane('buggy', true);
-    setDown({...trackGrid(ChillFlightLogic.raceTracks()[0]), speed: 0});
+    setDown({...trackGrid(track), speed: 0});
   });
 }
 

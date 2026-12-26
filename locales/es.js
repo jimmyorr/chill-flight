@@ -662,6 +662,7 @@ export default {
   'Frost Crown': 'Corona de Escarcha',
   'Christmas village': 'Pueblo navideño',
   'Race track': 'Circuito de carreras',
+  'Rally track': 'Circuito de rally',
   'LAP TIME': 'TIEMPO DE VUELTA',
   'New corners every day': 'Curvas nuevas cada día',
   'Leave the race track': 'Salir del circuito',

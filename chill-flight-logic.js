@@ -728,7 +728,8 @@ export const ChillFlightLogic = {};
     return PLANE_TYPES.includes(norm) ? norm : null;
   }
   // (?track=1 starts on the race track's grid, in the buggy)
-  const START_ON_TRACK = getParam('track', null) === '1';
+  // (1 is the first, 2 the second)
+  const START_ON_TRACK = Number(getParam('track', null)) || 0;
   const START_PLANE =
     normalizePlaneType(getParam('plane', getParam('vehicle', null))) ??
     (START_ON_TRACK ? 'buggy' : null);
@@ -4289,6 +4290,13 @@ export const ChillFlightLogic = {};
       isOnAirport(x, z, 500) ||
       towns.some((t) => Math.hypot(x - t.x, z - t.z) < TOWN_RADIUS + 300);
   }
+  // Sand, away from the pyramids
+  function openDesert(x, z) {
+    if (desertLowlandAt(x, z, roadNoise) < 0.75) return false;
+    const site = pyramidSite(roadNoise, RAIL_CONSTANTS);
+    if (!site) return true;
+    return pyramidFootDistance(x - site.x, z - site.z) > PYRAMID_PLAZA + 400;
+  }
   function raceTracks() {
     const world = railWorld();
     if (!world || getParam('track', '1') === '0') return NO_TRACKS;
@@ -4307,8 +4315,9 @@ export const ChillFlightLogic = {};
         region,
         mulberry32(exports.WORLD_SEED ^ (0x7ac3 + i * 7919)),
         (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
-        blocked,
-        RAIL_CONSTANTS.WATER_LEVEL
+        region.DESERT ? (x, z) => blocked(x, z) || !openDesert(x, z) : blocked,
+        RAIL_CONSTANTS.WATER_LEVEL,
+        i
       )
     ).filter(Boolean);
     coursesOff--;
@@ -6282,7 +6291,10 @@ export const ChillFlightLogic = {};
     constants = {},
     {playedBefore = exports.PLAYED_BEFORE, seed = exports.WORLD_SEED} = {}
   ) {
-    const track = START_ON_TRACK && !hasUrlPlacement() && raceTracks()[0];
+    const track =
+      START_ON_TRACK &&
+      !hasUrlPlacement() &&
+      raceTracks().find((t) => t.region === START_ON_TRACK - 1);
     if (track) {
       // On the grid, or in a plane, low over it
       const {x, y, z, yaw} = trackGrid(track);
@@ -10148,6 +10160,17 @@ export const ChillFlightLogic = {};
       brake: 0.88,
       scrub: 0.58,
     },
+    // (the rally track: its tail comes round easily, and is easily held)
+    gravel: {
+      gripRate: 15,
+      maxGrip: 114,
+      alphaPeak: 0.2,
+      driftAngle: 0.6,
+      rollDrag: 4.0,
+      accel: 0.97,
+      brake: 0.8,
+      scrub: 0.46,
+    },
     salt_pan: {
       gripRate: 21,
       maxGrip: 136,
@@ -10325,10 +10348,11 @@ export const ChillFlightLogic = {};
             ? 'wet_tarmac'
             : 'tarmac';
     } else if (kind === 'road' && roadDirt) {
-      _blendTraction(res, BUGGY_SURFACES.dirt, 1);
+      const loose = !!input.roadLoose;
+      _blendTraction(res, BUGGY_SURFACES[loose ? 'gravel' : 'dirt'], 1);
       if (roadSnow > 0)
         _blendTraction(res, BUGGY_SURFACES.snow, roadSnow * 0.7);
-      label = roadSnow > 0.45 ? 'snow' : 'dirt';
+      label = roadSnow > 0.45 ? 'snow' : loose ? 'gravel' : 'dirt';
     } else {
       _blendTraction(res, BUGGY_SURFACES.dirt, 1);
       const sandW = desert > beach ? desert : beach;

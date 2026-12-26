@@ -49,7 +49,6 @@ import {
 } from './terrain-gen.js';
 import {ART_POST} from './art-style.js';
 import {RAIL, railNear} from './rail-logic.js';
-import {TRACK} from './track-logic.js';
 import {drawTrample, trample} from './tire-tracks.js';
 
 // Field radius and blade spacing (world units, ~0.5 m) by preset; tufts of
@@ -768,7 +767,7 @@ function updateRoads(cx, cz) {
         track.z[i],
         track.x[j],
         track.z[j],
-        TRACK.HALF + TRACK.CURB + 13
+        track.half + track.curb + 13
       );
     }
   }

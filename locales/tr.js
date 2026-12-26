@@ -664,6 +664,7 @@ export default {
   'Frost Crown': 'Ayaz Taç',
   'Christmas village': 'Noel köyü',
   'Race track': 'Yarış pisti',
+  'Rally track': 'Ralli pisti',
   'LAP TIME': 'TUR SÜRESİ',
   'New corners every day': 'Her gün yeni virajlar',
   'Leave the race track': 'Yarış pistinden ayrıl',

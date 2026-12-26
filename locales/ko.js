@@ -639,6 +639,7 @@ export default {
   'Frost Crown': '프로스트 크라운',
   'Christmas village': '크리스마스 마을',
   'Race track': '경주 트랙',
+  'Rally track': '랠리 트랙',
   'LAP TIME': '랩 타임',
   'New corners every day': '매일 새로운 코너',
   'Leave the race track': '경주 트랙 떠나기',

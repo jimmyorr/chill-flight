@@ -1534,12 +1534,13 @@ check(
     `neutral=${neutralTurn.toFixed(1)} deg, trailBrake=${trailBrakeTurn.toFixed(1)} deg`
   );
 
-  // 14c. All 10 surface/biome/weather traction profiles, iceFactorAt, drag & zero-alloc out reuse
+  // 14c. All 11 surface/biome/weather traction profiles, iceFactorAt, drag & zero-alloc out reuse
   const expectedSurfaces = [
     'tarmac',
     'wet_tarmac',
     'snow_road',
     'dirt',
+    'gravel',
     'salt_pan',
     'sand',
     'snow',
@@ -1548,7 +1549,7 @@ check(
     'water',
   ];
   check(
-    'BUGGY_SURFACES defines all 10 surface traction profiles',
+    'BUGGY_SURFACES defines all 11 surface traction profiles',
     expectedSurfaces.every((k) => Boolean(BUGGY_SURFACES[k])),
     expectedSurfaces.filter((k) => !BUGGY_SURFACES[k]).join(',')
   );
@@ -1559,6 +1560,11 @@ check(
   const wetTr = sampleBuggyTraction({kind: 'road', roadWet: 1});
   const snowRoadTr = sampleBuggyTraction({kind: 'road', roadSnow: 1});
   const dirtRoadTr = sampleBuggyTraction({kind: 'road', roadDirt: true});
+  const rallyTr = sampleBuggyTraction({
+    kind: 'road',
+    roadDirt: true,
+    roadLoose: true,
+  });
   const airportTr = sampleBuggyTraction({kind: 'ground', pavedAirport: true});
   const sandTr = sampleBuggyTraction({kind: 'ground', desert: 1});
   const snowTr = sampleBuggyTraction({kind: 'ground', snow: 1});
@@ -1580,7 +1586,9 @@ check(
       iceTr.surface === 'ice' &&
       tarmacTr.maxGrip > wetTr.maxGrip &&
       wetTr.maxGrip > snowRoadTr.maxGrip &&
-      dirtRoadTr.maxGrip > sandTr.maxGrip &&
+      rallyTr.surface === 'gravel' &&
+      dirtRoadTr.maxGrip > rallyTr.maxGrip &&
+      rallyTr.maxGrip > sandTr.maxGrip &&
       sandTr.maxGrip > snowTr.maxGrip &&
       snowTr.maxGrip > iceTr.maxGrip &&
       buggyDrag(100, sandTr.rollDrag) > buggyDrag(100, tarmacTr.rollDrag) &&

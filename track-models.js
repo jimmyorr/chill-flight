@@ -1,11 +1,14 @@
-// --- THE RACE TRACK: ITS MODELS ---
+// --- THE RACE TRACKS: THEIR MODELS ---
 // The whole of a track (track-logic.js) as one geometry: tarmac with the dark
 // line the cars wear into it, white edges, red and white kerbs round the
 // corners, a gravel verge down to the grass, the start line under its gantry,
 // a grandstand and tyre walls. Painted by corner, for the small boats'
-// material, so it's one draw call and no shader of its own.
+// material, so it's one draw call and no shader of its own. The rally's is a
+// dirt road instead, rutted where the cars go, with straw bales, arrow boards
+// and rocks along it, and a banner, a tent and a handful of people at its
+// start.
 import {Builder} from './rail-models.js';
-import {TRACK, cornersOf, trackAt} from './track-logic.js';
+import {EDGE, TRACK, cornersOf, trackAt} from './track-logic.js';
 
 const {HALF, CURB, SINK} = TRACK;
 const TARMAC = [0x4b4c50, 0x505155];
@@ -259,6 +262,304 @@ function tyreWall(b, track, i, side) {
   box(b, at, s - 1.5, s + 1.5, -SINK - 5, 2.6, -4.6, 4.6, i % 2 ? WHITE : RED);
 }
 
+// --- THE RALLY ---
+const DIRT = [0xc28d57, 0xbd8853];
+const RUT = 0x99683b;
+const LOOSE = [0xd6a566, 0xd19f60]; // Along its edges
+const BANK = [0xcc955a, 0xc68f55];
+const RUT_AT = 2.9; // Of each wheel's rut, from the middle of the line
+const RUT_WIDE = 1.1;
+const STRAW = 0xd9b04c;
+const STRAW_TOP = 0xe6c469;
+const WOOD = 0x6f5138;
+const ROCKS = [0xa4744f, 0xb58460, 0x8d6245];
+
+function dirtRoad(b, track, line) {
+  const {n, half, shoulder, lift} = track;
+  const section = (i) => {
+    const at = placer(track, i);
+    const w = line[i % n];
+    const low = -EDGE - lift[i % n];
+    // (it wanders a little, as a road nobody laid does)
+    const wide = half - 2.2 + 0.8 * Math.sin(i * 0.7) * Math.sin(i * 0.31);
+    // (the ruts can run right out to the edge)
+    const out = RUT_AT + RUT_WIDE + 0.3;
+    const left = Math.min(-wide, w - out);
+    const right = Math.max(wide, w + out);
+    return [
+      at(-half - shoulder, low),
+      at(-half, 0),
+      at(left, 0),
+      at(w - RUT_AT - RUT_WIDE, 0),
+      at(w - RUT_AT + RUT_WIDE, 0),
+      at(w + RUT_AT - RUT_WIDE, 0),
+      at(w + RUT_AT + RUT_WIDE, 0),
+      at(right, 0),
+      at(half, 0),
+      at(half + shoulder, low),
+    ];
+  };
+  let p = section(0);
+  for (let i = 0; i < n; i++) {
+    const q = section(i + 1);
+    const under = placer(track, i)(0, -40);
+    const k2 = (i >> 2) % 2;
+    const dirt = DIRT[(i >> 3) % 2];
+    const paints = [
+      BANK[k2],
+      LOOSE[k2],
+      dirt,
+      RUT,
+      dirt,
+      RUT,
+      dirt,
+      LOOSE[1 - k2],
+      BANK[1 - k2],
+    ];
+    for (let k = 0; k < 9; k++) {
+      b.quad(p[k], p[k + 1], q[k + 1], q[k], paints[k], under);
+    }
+    p = q;
+  }
+}
+
+// A boulder: a squashed, uneven box with its corners drawn in
+function rock(b, at, s, a, size, hex) {
+  const r = size;
+  const lower = [
+    [-1, -0.8],
+    [0.8, -1],
+    [1, 0.7],
+    [-0.7, 1],
+  ].map(([x, z]) => at(s + x * r, -3 - r, a + z * r));
+  const waist = [
+    [-1.1, -0.9],
+    [0.9, -1.1],
+    [1.05, 0.8],
+    [-0.8, 1.05],
+  ].map(([x, z], i) => at(s + x * r, r * (0.25 + 0.12 * (i % 3)), a + z * r));
+  const top = [
+    [-0.5, -0.4],
+    [0.4, -0.55],
+    [0.5, 0.35],
+    [-0.35, 0.5],
+  ].map(([x, z], i) => at(s + x * r, r * (0.95 - 0.1 * (i % 2)), a + z * r));
+  const mid = at(s, 0, a);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    b.quad(lower[i], lower[j], waist[j], waist[i], hex, mid);
+    b.quad(waist[i], waist[j], top[j], top[i], hex, mid);
+  }
+  b.quad(top[0], top[1], top[2], top[3], hex, mid);
+}
+
+// The banner over the start, on two poles
+function banner(b, track) {
+  const at = placer(track, 0.5);
+  const x = track.half + 5;
+  for (const s of [-1, 1]) {
+    box(b, at, s * x - 0.7, s * x + 0.7, -9, 20, -0.7, 0.7, WOOD);
+  }
+  box(b, at, -x, x, 14, 19, -0.3, 0.3, 0xe08a2e);
+  for (const a of [-0.45, 0.45]) {
+    for (let c = 0; c < 18; c++) {
+      const s = -x + (c * 2 * x) / 18;
+      const w = (2 * x) / 18;
+      const u = c % 2 ? 14 : 15.2;
+      b.quad(
+        at(s, u, a),
+        at(s + w, u, a),
+        at(s + w, u + 1.2, a),
+        at(s, u + 1.2, a),
+        WHITE,
+        at(s, u, 0)
+      );
+    }
+  }
+}
+
+// The few who came: a striped awning, a trestle table and people standing by
+const CAMP = 20; // How far out from the road's edge
+function camp(b, track, f, side, ground) {
+  const p = placer(track, f);
+  const at = (s, u, a) => p(side * s, u, a);
+  const s0 = track.half + CAMP;
+  const h = 7.5;
+  // (dug in deeper than the ground falls away)
+  for (const s of [s0, s0 + 12]) {
+    for (const a of [-9, 9]) {
+      box(b, at, s - 0.4, s + 0.4, ground - 6, h, a - 0.4, a + 0.4, WOOD);
+    }
+  }
+  for (let k = 0; k < 5; k++) {
+    const a = -10 + k * 4;
+    const hex = k % 2 ? WHITE : 0x3f7f86;
+    const mid = at(s0 + 6, h - 3, a + 2);
+    b.quad(
+      at(s0 - 1.5, h, a),
+      at(s0 + 6, h + 3.4, a),
+      at(s0 + 6, h + 3.4, a + 4),
+      at(s0 - 1.5, h, a + 4),
+      hex,
+      mid
+    );
+    b.quad(
+      at(s0 + 13.5, h, a),
+      at(s0 + 6, h + 3.4, a),
+      at(s0 + 6, h + 3.4, a + 4),
+      at(s0 + 13.5, h, a + 4),
+      hex,
+      mid
+    );
+  }
+  box(b, at, s0 + 5, s0 + 8, ground, ground + 2.2, -5, 5, WOOD, 0x9a7650);
+  for (const [s, a, shirt, hair] of [
+    [-4, -15, 0xd9534a, 0x3a2a20],
+    [-3.4, -11.6, 0xf0ece0, 0xa8744f],
+    [-4.6, 13, 0x4f86b5, 0x2b211b],
+    [-3, 17, 0xe8b23c, 0x6b4a30],
+    [3, -3, 0x5f9b6b, 0x3a2a20],
+  ]) {
+    const x = s0 + s;
+    box(
+      b,
+      at,
+      x - 0.5,
+      x + 0.5,
+      ground - 2,
+      ground + 2,
+      a - 0.7,
+      a + 0.7,
+      0x3c4654
+    );
+    box(
+      b,
+      at,
+      x - 0.6,
+      x + 0.6,
+      ground + 2,
+      ground + 4.2,
+      a - 0.9,
+      a + 0.9,
+      shirt
+    );
+    box(
+      b,
+      at,
+      x - 0.5,
+      x + 0.5,
+      ground + 4.3,
+      ground + 5.4,
+      a - 0.5,
+      a + 0.5,
+      0xc99472,
+      hair
+    );
+  }
+}
+
+// A board with an arrow on it, for a corner to the right (or left)
+function arrowBoard(b, track, i, side) {
+  const at = placer(track, i);
+  const s = side * (track.half + 5);
+  for (const d of [-2.6, 2.6]) {
+    box(b, at, s + d - 0.25, s + d + 0.25, -8, 3.4, 0, 0.5, WOOD);
+  }
+  box(b, at, s - 3.6, s + 3.6, 2.2, 5.6, -0.2, 0.2, 0xf0c231);
+  // Two chevrons, on the face you come at, pointing round the corner
+  for (const c of [-1.7, 1.1]) {
+    const tip = -side * 1.5;
+    for (const [u0, u1] of [
+      [2.5, 3.9],
+      [5.3, 3.9],
+    ]) {
+      const x = s + c * -side;
+      b.quad(
+        at(x, u0, -0.35),
+        at(x - side * 0.9, u0, -0.35),
+        at(x + tip - side * 0.9, u1, -0.35),
+        at(x + tip, u1, -0.35),
+        0x26231f,
+        at(x, u0, 3)
+      );
+    }
+  }
+}
+
+function rally(b, track, line, block) {
+  const {n, bends, half, shoulder, lift} = track;
+  dirtRoad(b, track, line);
+  banner(b, track);
+  for (const s of [-1, 1]) block(0.5, s * (half + 5), 4, 0, 2);
+  let turn = 0;
+  for (let i = 0; i < n; i++) turn += bends[i];
+  const f = (n - 4) % n;
+  const side = turn > 0 ? -1 : 1;
+  camp(b, track, f, side, -EDGE);
+  for (const a of [-8, 8]) block(f, side * (half + CAMP + 6), 2, a, 8);
+
+  // Bales round the outside of the tight corners, a board before each
+  const busy = new Uint8Array(n);
+  for (const {at, turn: t} of cornersOf(bends)) {
+    if (Math.abs(t) < 0.95) continue;
+    const out = -Math.sign(t);
+    let first = null;
+    for (let k = -8; k <= 8; k++) {
+      const i = (at + k + n) % n;
+      if (i < 14 || i > n - 16 || Math.abs(bends[i]) < 1 / 170) continue;
+      first ??= i;
+      busy[i] = 1;
+      const s = out * (half + 7);
+      const drop = ((EDGE + lift[i]) * 7) / shoulder;
+      const p = placer(track, i);
+      box(
+        b,
+        p,
+        s - 1.6,
+        s + 1.6,
+        -drop - 2,
+        2.2 - drop,
+        -3.1,
+        3.1,
+        STRAW,
+        STRAW_TOP
+      );
+      if (k % 3 === 0) {
+        box(
+          b,
+          p,
+          s - 1.4,
+          s + 1.4,
+          2.2 - drop,
+          4.4 - drop,
+          -2.6,
+          2.6,
+          STRAW,
+          STRAW_TOP
+        );
+      }
+      block(i, s, 1, 0, 3.2);
+    }
+    if (first === null) continue;
+    const i = (first - 6 + n) % n;
+    if (i < 14 || i > n - 16 || busy[i]) continue;
+    arrowBoard(b, track, i, out);
+    busy[i] = 1;
+    block(i, out * (half + 5), 2, 0, 2.5);
+  }
+  // Rocks here and there at the foot of its banks
+  for (let i = 20; i < n - 20; i += 3) {
+    const roll = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+    if (busy[i] || roll > 0.34) continue;
+    const s = (i % 2 ? 1 : -1) * (half + shoulder - 2 + roll * 14);
+    const size = 1.4 + ((roll * 53) % 1) * 2.4;
+    const p = placer(track, i);
+    const drop = EDGE + lift[i] - 1;
+    rock(b, (x, u, a) => p(x, u - drop, a), s, 0, size, ROCKS[i % 3]);
+    block(i, s, -drop + 1, 0, size + 0.4);
+  }
+}
+
 /**
  * Its geometry, and what's solid beside it: {geometry, solid: [{x, y, z,
  * radius}]}. `line` is the racers' (racers-logic.js), worn into the tarmac.
@@ -271,6 +572,10 @@ export function trackModel(track, line) {
     const [x, y, z] = placer(track, f)(side, up, along);
     solid.push({x, y, z, radius});
   };
+  if (track.dirt) {
+    rally(b, track, line, block);
+    return {geometry: b.geometry(), solid};
+  }
   surface(b, track, line);
   gantry(b, track);
   for (const s of [-1, 1]) block(0.5, s * POST, 5, 0, 3);
