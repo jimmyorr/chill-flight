@@ -6,7 +6,6 @@
 // ?ride=balloon starts aboard.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
@@ -34,6 +33,7 @@ import {
   canRide,
   getOff,
   getOn,
+  interior,
   isFading,
   offerButton,
   setFov,
@@ -57,17 +57,7 @@ const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (HOT_AIR_ON) {
-  // (lit as the train's room is, train-ride.js)
-  basket = new THREE.Mesh(
-    basketModel(),
-    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
-  );
-  basket.name = 'balloon-basket';
-  basket.matrixAutoUpdate = false;
-  basket.visible = false;
-  basket.userData.rail = true; // (drawn once while loading: train.js)
-  basket.userData.skipWaterReflection = true;
-  scene.add(basket);
+  basket = interior('balloon-basket', basketModel);
 }
 
 const offer = offerButton(() => board());
@@ -115,7 +105,7 @@ export function board(bring = false) {
     });
     if (x || z) balloon.heading = Math.atan2(x, z);
     sit(0);
-    basket.visible = true;
+    basket.furnish();
     view.open(t('Back to flying'), t('Light the burner'));
     log.info('[Balloon ride] Aboard');
   });
@@ -123,7 +113,7 @@ export function board(bring = false) {
 
 function leftIt() {
   aboard = false;
-  basket.visible = false;
+  basket.mesh.visible = false;
   boardBalloon(null);
   view.close();
   log.info('[Balloon ride] Off');
@@ -191,16 +181,16 @@ function rideAlong(delta) {
   const b = balloonAboard();
   if (!b) return;
   view.update(delta);
-  basket.matrix.copy(balloonPlace());
-  _q.setFromRotationMatrix(basket.matrix);
-  basket.matrixWorldNeedsUpdate = true;
+  basket.mesh.matrix.copy(balloonPlace());
+  _q.setFromRotationMatrix(basket.mesh.matrix);
+  basket.mesh.matrixWorldNeedsUpdate = true;
   const at = BASKET_SEATS[seat];
-  camera.position.set(at.x, at.y, at.z).applyMatrix4(basket.matrix);
+  camera.position.set(at.x, at.y, at.z).applyMatrix4(basket.mesh.matrix);
   // (the camera looks along -z, and the basket's front is +z)
   _e.set(view.pitch, Math.PI + view.yaw, 0);
   camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
   const day = Math.min(1, state.dayFactor ?? 1);
-  basket.material.color
+  basket.mesh.material.color
     .lerpColors(NIGHT, DAY, day)
     .lerp(FLAME, b.flame * 0.7 * (1 - day));
   setFov(tall() ? FOV.TALL : FOV.WIDE);

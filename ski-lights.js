@@ -127,6 +127,8 @@ function squares(count, cells, far, core) {
   return {mesh, each, row};
 }
 
+let models; // (the same on every run)
+
 /**
  * The lights on a cable car's run: {meshes, torches (to place them:
  * ski-snow.js's ground is the snow), update(delta, dark, near, holders)}.
@@ -150,11 +152,17 @@ export function lightsOn(line, ground, most) {
     scene.add(mesh);
     return mesh;
   };
-  const model = lampModel();
-  const bright = new THREE.MeshBasicMaterial({vertexColors: true});
-  const posts = add(new THREE.InstancedMesh(model.post, boatMat, lamps.length));
-  const bulbs = add(new THREE.InstancedMesh(model.bulb, bright, lamps.length));
-  const torches = add(new THREE.InstancedMesh(torchModel(), bright, most));
+  models ??= {
+    ...lampModel(),
+    torch: torchModel(),
+    bright: new THREE.MeshBasicMaterial({vertexColors: true}),
+  };
+  const {bright} = models;
+  const posts = add(
+    new THREE.InstancedMesh(models.post, boatMat, lamps.length)
+  );
+  const bulbs = add(new THREE.InstancedMesh(models.bulb, bright, lamps.length));
+  const torches = add(new THREE.InstancedMesh(models.torch, bright, most));
   torches.count = 0;
   const pools = squares(lamps.length, POOL_CELLS, POOLS_FAR, 0);
   const glows = squares(lamps.length + most * 2, 1, GLOWS_FAR, 0.9);

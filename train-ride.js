@@ -8,7 +8,6 @@
 // debug free camera. ?ride=1 starts aboard.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
@@ -27,6 +26,7 @@ import {
   canRide,
   getOff,
   getOn,
+  interior,
   isFading,
   offerButton,
   setFov,
@@ -59,19 +59,7 @@ const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (train) {
-  // (its light is painted on, ride-models.js; the tint goes with the hour)
-  room = new THREE.Mesh(
-    carriageRoom(),
-    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
-  );
-  room.name = 'train-room';
-  room.matrixAutoUpdate = false;
-  room.frustumCulled = false;
-  room.visible = false;
-  // (the loading screen draws it once with the rest of the railway)
-  room.userData.rail = true;
-  room.userData.skipWaterReflection = true;
-  scene.add(room);
+  room = interior('train-room', carriageRoom);
 }
 
 // --- THE BUTTONS ---
@@ -107,7 +95,7 @@ function board() {
     // The sea is to the east
     side = car.matrix.elements[0] > 0 ? 1 : -1;
     lookOut();
-    room.visible = true;
+    room.furnish();
     view.open(t('Step off the train'));
     log.info('[Train] Aboard');
   });
@@ -115,7 +103,7 @@ function board() {
 
 function leftIt() {
   aboard = false;
-  room.visible = false;
+  room.mesh.visible = false;
   view.close();
   log.info('[Train] Stepped off');
 }
@@ -199,9 +187,13 @@ function rideAlong(delta) {
   _e.set(view.pitch, Math.PI + view.yaw, sway * 0.0035 * go);
   camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
 
-  room.matrix.copy(car.matrix);
-  room.matrixWorldNeedsUpdate = true;
-  room.material.color.lerpColors(NIGHT, DAY, Math.min(1, state.dayFactor ?? 1));
+  room.mesh.matrix.copy(car.matrix);
+  room.mesh.matrixWorldNeedsUpdate = true;
+  room.mesh.material.color.lerpColors(
+    NIGHT,
+    DAY,
+    Math.min(1, state.dayFactor ?? 1)
+  );
 
   setFov(tall() ? FOV.TALL : FOV.WIDE);
   bringVehicle(car.x, car.y, car.z, Math.atan2(-e[8] * way, -e[10] * way));

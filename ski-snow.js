@@ -40,6 +40,8 @@ function pennant() {
   return b.geometry();
 }
 
+let flag; // (the same on every run)
+
 /** The snow on a cable car's run: {meshes, ground(x, z), update(delta)}. */
 export function snowOn(line) {
   const jumps = jumpsOn(line, ChillFlightLogic.WORLD_SEED);
@@ -89,7 +91,11 @@ export function snowOn(line) {
   g.boundingSphere = sphere;
   const heaps = new THREE.Mesh(g, boatMat);
   heaps.name = 'ski-jumps';
-  const flags = new THREE.InstancedMesh(pennant(), boatMat, jumps.length * 2);
+  const flags = new THREE.InstancedMesh(
+    (flag ??= pennant()),
+    boatMat,
+    jumps.length * 2
+  );
   flags.boundingSphere = sphere;
   const meshes = [heaps, flags];
   for (const mesh of meshes) {

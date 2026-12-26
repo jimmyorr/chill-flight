@@ -826,6 +826,12 @@ npm run test:browser:quick
 The same flight and offline checks, skipping the other pages, on the low preset. For machines without a GPU (cloud containers), where Chrome draws in software: the full run takes about 10 minutes there, the quick one about 3.
 
 ```bash
+npm run test:rides
+```
+
+Opens each start link for something to ride, ski or watch (`?ski=1`, `?ski=lift`, `?ride=1`, `ferry`, `balloon` and `airship`, `?watch=1`), and checks that it takes you there and that Escape puts you back in the plane, without errors. `npm run test:browser` does this too. Run it after changing `ride.js` or anything that uses it.
+
+```bash
 npm run test:build
 ```
 

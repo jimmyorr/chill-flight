@@ -25,6 +25,7 @@ import {
   canRide,
   getOff,
   getOn,
+  interior,
   isFading,
   offerButton,
   setFov,
@@ -47,24 +48,16 @@ const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (ferry) {
-  // The deck's planks, benches and so on, too fine to be seen from outside
-  deck = new THREE.InstancedMesh(ferryDeck(ART_POST ? 1 : 1.4), boatMat, 1);
+  // The deck's planks, benches and so on, too fine to be seen from outside:
+  // made the first time you get on, as an interior is (ride.js)
+  deck = new THREE.InstancedMesh(new THREE.BufferGeometry(), boatMat, 1);
   deck.name = 'ferry-deck';
   deck.matrixAutoUpdate = false;
   deck.visible = false;
   deck.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 92);
-  deck.userData.rail = true; // (drawn once while loading: train.js)
   deck.userData.skipWaterReflection = true;
-  // (lit as the train's room is, train-ride.js)
-  lining = new THREE.Mesh(
-    awningLining(),
-    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
-  );
-  lining.matrixAutoUpdate = false;
-  lining.visible = false;
-  lining.userData.rail = true;
-  lining.userData.skipWaterReflection = true;
-  scene.add(deck, lining);
+  scene.add(deck);
+  lining = interior('ferry-awning', awningLining);
 }
 
 const offer = offerButton(() => board());
@@ -95,7 +88,11 @@ export function board() {
     aboard = true;
     getOn({kind: 'ferry', camera: rideAlong, stepOff}, leftIt);
     sit(0);
-    deck.visible = lining.visible = true;
+    if (!deck.geometry.attributes.position) {
+      deck.geometry = ferryDeck(ART_POST ? 1 : 1.4);
+    }
+    deck.visible = true;
+    lining.furnish();
     shadeFerry(false);
     view.open(t('Leave the ferry'));
     log.info('[Ferry] Aboard');
@@ -104,7 +101,7 @@ export function board() {
 
 function leftIt() {
   aboard = false;
-  deck.visible = lining.visible = false;
+  deck.visible = lining.mesh.visible = false;
   shadeFerry(true);
   view.close();
   log.info('[Ferry] Off');
@@ -164,9 +161,9 @@ function rideAlong(delta) {
   deck.setMatrixAt(0, ferry.matrix);
   deck.instanceMatrix.needsUpdate = true;
   deck.boundingSphere.center.set(ferry.x, WATER_LEVEL + 15, ferry.z);
-  lining.matrix.copy(ferry.matrix);
-  lining.matrixWorldNeedsUpdate = true;
-  lining.material.color.lerpColors(
+  lining.mesh.matrix.copy(ferry.matrix);
+  lining.mesh.matrixWorldNeedsUpdate = true;
+  lining.mesh.material.color.lerpColors(
     NIGHT,
     DAY,
     Math.min(1, state.dayFactor ?? 1)

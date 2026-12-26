@@ -6,6 +6,7 @@
 // A ride is {kind, camera(delta) (moves the camera), stepOff()}.
 import * as THREE from 'three';
 import {state} from './state.js';
+import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {hooks} from './hooks.js';
 import {
@@ -43,6 +44,38 @@ const landed = () => {
   const {x, z} = ride ? camera.position : planeGroup.position;
   return isGroundDrawn(x, z);
 };
+
+// What an interior is until it's needed: one triangle of no size
+const SHELL = new THREE.BufferGeometry();
+for (const name of ['position', 'color', 'normal']) {
+  SHELL.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
+}
+
+/**
+ * The inside of something to ride, as a mesh. build() makes its model the
+ * first time you get on (call furnish() behind the curtain), so players who
+ * never do don't pay for it. Its light is painted on, in the model's colors;
+ * tint them with the hour through its material's color. The loading screen
+ * draws its shell, so its shader is ready (userData.rail: train.js).
+ */
+export function interior(name, build) {
+  const mesh = new THREE.Mesh(
+    SHELL,
+    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
+  );
+  mesh.name = name;
+  mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.userData.rail = true;
+  mesh.userData.skipWaterReflection = true;
+  scene.add(mesh);
+  const furnish = () => {
+    if (mesh.geometry === SHELL) mesh.geometry = build();
+    mesh.visible = true;
+  };
+  return {mesh, furnish};
+}
 
 /** Fades out, does fn unseen, waits for the land (and ready(), if given), and
  *  fades in. */
@@ -118,6 +151,7 @@ export function getOn(next, onLeft) {
   state.isFreeCamera = true;
   if (state.airplaneModel) state.airplaneModel.visible = false;
   document.body.classList.add('riding');
+  document.body.dataset.ride = ride.kind;
   _lastChunks.setX(Infinity);
 }
 
@@ -130,6 +164,7 @@ export function getOff() {
   state.isFreeCamera = false;
   if (state.airplaneModel) state.airplaneModel.visible = true;
   document.body.classList.remove('riding');
+  delete document.body.dataset.ride;
   [headlight.intensity, headlightGlow.intensity] = before.lamps;
   planeGroup.position.copy(before.at);
   planeGroup.rotation.copy(before.turned);

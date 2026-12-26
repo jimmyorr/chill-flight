@@ -6,6 +6,8 @@
 //   npm run test:browser:quick - only the flight and offline pages, on the
 //                           low preset: for machines without a GPU (cloud
 //                           containers), where the full run takes ~10 min
+//   npm run test:rides    - only the start links of the rides, skiing and
+//                           the bench (also part of the full run)
 import {GL_ARGS, launch, serveDir} from './dev-browser.js';
 import {execSync} from 'child_process';
 import fs from 'fs';
@@ -16,6 +18,7 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 const BUILD_MODE = process.argv.includes('--build');
 // Software WebGL loads the low preset about 3x faster (~28 s vs ~90 s)
 const QUICK = process.argv.includes('--quick');
+const RIDES = process.argv.includes('--rides');
 let BASE = process.env.SMOKE_URL || 'http://localhost:5173/';
 let staticServer = null;
 let outDir = null;
@@ -68,6 +71,24 @@ const PAGES = [
   // (issue #73).
   {path: '?seed=1', blackhole: true, quick: true},
 ];
+
+// Each link that starts on something to ride, ski or watch: it must get you
+// there, and Escape must put you back in the plane.
+const RIDE_LINKS = {
+  'ski=1': 'ski',
+  'ski=lift': 'ski',
+  'ride=1': 'train',
+  'ride=ferry': 'ferry',
+  'ride=balloon': 'balloon',
+  'ride=airship': 'airship',
+  'watch=1': 'watch',
+};
+for (const [link, ride] of Object.entries(RIDE_LINKS)) {
+  PAGES.push({
+    path: `?${link}&preset=low&dpr=0.5&adaptive=0&start=1&music=0`,
+    ride,
+  });
+}
 
 // The bundled fallback music track.
 const BUNDLED_TRACK = 'assets/purrple-cat-birds-of-a-feather.mp3';
@@ -138,7 +159,7 @@ async function checkGlErrors(page, tag) {
 
 async function checkPage(
   browser,
-  {path, fly, blackhole, presetSwitch, waitForLoad}
+  {path, fly, blackhole, presetSwitch, waitForLoad, ride}
 ) {
   const pageUrl = new URL(path, BASE);
   if (QUICK && !pageUrl.searchParams.has('preset')) {
@@ -319,6 +340,29 @@ async function checkPage(
     console.log(
       `  black-hole network: painted ${painted ? 'ok' : 'NO'}, music ${fellBack ? 'fell back ok' : 'did NOT fall back'}`
     );
+    return;
+  }
+
+  if (ride) {
+    await waitForLoadWithoutGesture(page, LOAD_TIMEOUT_MS);
+    const faded = (body) =>
+      page.waitForFunction(
+        (sel) => document.querySelector(`${sel} #ride-fade:not(.shut)`),
+        {timeout: 30000},
+        body
+      );
+    await faded(`body.riding[data-ride="${ride}"]`).catch(() => {
+      throw new Error(`never got to the ${ride}`);
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+    await page.keyboard.press('Escape');
+    await faded('body:not(.riding)').catch(() => {
+      throw new Error(`Escape did not leave the ${ride}`);
+    });
+    await new Promise((r) => setTimeout(r, 500));
+    await checkGlErrors(page, tag);
+    console.log(`  ${ride}: there and back ok`);
+    await closePage();
     return;
   }
 
@@ -1050,6 +1094,7 @@ try {
   for (const p of PAGES) {
     if (BUILD_MODE && p.devOnly) continue;
     if (QUICK && !p.quick) continue;
+    if (RIDES && !p.ride) continue;
     const timeoutMs = p.fly ? FLY_PAGE_TIMEOUT_MS : PAGE_TIMEOUT_MS;
     let timer;
     await Promise.race([

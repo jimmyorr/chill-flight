@@ -6,7 +6,6 @@
 // works as on the train (seat-view.js). ?ride=airship starts there.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
@@ -24,6 +23,7 @@ import {
   canRide,
   getOff,
   getOn,
+  interior,
   isFading,
   offerButton,
   setFov,
@@ -45,18 +45,7 @@ const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (AIRSHIP_ON) {
-  // (its light is painted on, as in the train's room, train-ride.js)
-  room = new THREE.Mesh(
-    gondolaRoom(),
-    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
-  );
-  room.name = 'airship-room';
-  room.matrixAutoUpdate = false;
-  room.frustumCulled = false;
-  room.visible = false;
-  room.userData.rail = true; // (drawn once while loading: train.js)
-  room.userData.skipWaterReflection = true;
-  scene.add(room);
+  room = interior('airship-room', gondolaRoom);
 }
 
 const offer = offerButton(() => board());
@@ -87,7 +76,7 @@ export function board() {
     aboard = true;
     getOn({kind: 'airship', camera: rideAlong, stepOff}, leftIt);
     sit(0);
-    room.visible = true;
+    room.furnish();
     openGondola(true);
     view.open(t('Back to flying'));
     log.info('[Airship] Aboard');
@@ -96,7 +85,7 @@ export function board() {
 
 function leftIt() {
   aboard = false;
-  room.visible = false;
+  room.mesh.visible = false;
   openGondola(false);
   view.close();
   log.info('[Airship] Off');
@@ -146,15 +135,19 @@ export function updateAirshipRide() {
 function rideAlong(delta) {
   updateAirship(delta);
   view.update(delta);
-  room.matrix.copy(airship.matrix);
-  room.matrixWorldNeedsUpdate = true;
+  room.mesh.matrix.copy(airship.matrix);
+  room.mesh.matrixWorldNeedsUpdate = true;
   _q.setFromRotationMatrix(airship.matrix);
   const at = GONDOLA_SEATS[seat];
   camera.position.set(at.x, at.y, at.z).applyMatrix4(airship.matrix);
   // (the camera looks along -z, and the ship's front is +z)
   _e.set(view.pitch, Math.PI + view.yaw, 0);
   camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
-  room.material.color.lerpColors(NIGHT, DAY, Math.min(1, state.dayFactor ?? 1));
+  room.mesh.material.color.lerpColors(
+    NIGHT,
+    DAY,
+    Math.min(1, state.dayFactor ?? 1)
+  );
   setFov(tall() ? FOV.TALL : FOV.WIDE);
   bringVehicle(airship.x, airship.y, airship.z, airship.yaw + Math.PI);
 }

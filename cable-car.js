@@ -129,7 +129,7 @@ function cableCar(line) {
     // The cabins and what stands still, as plain boxes
     const boxes = shadowBoxes(line);
     shadows = instances(
-      new THREE.BoxGeometry(1, 1, 1),
+      (models.block ??= new THREE.BoxGeometry(1, 1, 1)),
       boatMat,
       line.cabins + boxes.length,
       globalInstancer.shadowGroup
@@ -142,7 +142,7 @@ function cableCar(line) {
     skiers = instances((models.skier ??= skierModel()), boatMat, EVERYONE);
     skiers.name = 'skiers';
     spray = instances(
-      puffGeometry(),
+      (models.puff ??= puffGeometry()),
       createMaterial({
         color: 0xffffff,
         roughness: 1,

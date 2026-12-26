@@ -4,12 +4,11 @@
 // ⇄ for the other bench, or skip it. The rope goes faster while you're on it.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {cableCars} from './cable-car.js';
 import {LIFT_SEATS, liftRoom} from './lift-models.js';
 import {seatView, tall} from './seat-view.js';
-import {bringVehicle, isFading, setFov} from './ride.js';
+import {bringVehicle, interior, isFading, setFov} from './ride.js';
 import {t} from './i18n.js';
 
 const FOV = {WIDE: 62, TALL: 76};
@@ -34,17 +33,7 @@ const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (cableCars.length) {
-  // (lit as the train's room is, train-ride.js)
-  room = new THREE.Mesh(
-    liftRoom(),
-    new THREE.MeshBasicMaterial({vertexColors: true, fog: false})
-  );
-  room.name = 'lift-room';
-  room.matrixAutoUpdate = false;
-  room.visible = false;
-  room.userData.rail = true; // (drawn once while loading: train.js)
-  room.userData.skipWaterReflection = true;
-  scene.add(room);
+  room = interior('lift-room', liftRoom);
 }
 
 let handlers = null;
@@ -76,7 +65,7 @@ export function boardLift(which) {
   up = ENDS.ON;
   car.boardCabin(up);
   sit(0);
-  room.visible = true;
+  room.furnish();
   view.open(t('Back to flying'), t('Skip to the top'));
   liftAlong(0);
 }
@@ -86,7 +75,7 @@ export function leaveLift() {
   if (!aboard) return;
   aboard = false;
   car.boardCabin(null);
-  room.visible = false;
+  room.mesh.visible = false;
   view.close();
 }
 
@@ -112,9 +101,13 @@ export function liftAlong(delta) {
   // (the camera looks along -z, and the cabin's front is +z)
   _e.set(view.pitch, Math.PI + view.yaw, 0);
   camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
-  room.matrix.copy(place);
-  room.matrixWorldNeedsUpdate = true;
-  room.material.color.lerpColors(NIGHT, DAY, Math.min(1, state.dayFactor ?? 1));
+  room.mesh.matrix.copy(place);
+  room.mesh.matrixWorldNeedsUpdate = true;
+  room.mesh.material.color.lerpColors(
+    NIGHT,
+    DAY,
+    Math.min(1, state.dayFactor ?? 1)
+  );
   setFov(tall() ? FOV.TALL : FOV.WIDE);
   bringVehicle(at.x, at.y, at.z, at.yaw + Math.PI);
   if (up >= last && !ended && !isFading()) {
