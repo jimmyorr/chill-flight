@@ -1434,7 +1434,7 @@ const PROP_LAMP_VERTEX_PARS = `
       float fade = clamp(1.0 - pow(d / lamp.distance, 4.0), 0.0, 1.0);
       return toLamp * lamp.color.r * fade * fade
         * smoothstep(lamp.coneCos, lamp.penumbraCos, dot(toLamp, lamp.direction))
-        / max(pow(d, lamp.decay), 0.01);
+        / max(pow(max(d, 0.001), lamp.decay), 0.01);
     }
   #endif
 `;
@@ -1963,10 +1963,9 @@ export function addHeadlightPool(material, gain = 1) {
         void main() {`
       )
       .replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
-        #if !defined(BY_DAY) || defined(NO_LAMPS)
-        if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
+        // (not by lights_fragment_end, which the short light leaves out)
+        '#include <aomap_fragment>',
+        `if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
           vec3 toLight = uHeadlightPos - vHeadlightWorld;
           float d = length(toLight);
           toLight /= max(d, 1e-3);
@@ -1977,7 +1976,7 @@ export function addHeadlightPool(material, gain = 1) {
           float shade = clamp(0.55 + 0.45 * facing, 0.0, 1.0);
           reflectedLight.directDiffuse += diffuseColor.rgb * uHeadlightColor * (beam * reach * shade * uHeadlightGain);
         }
-        #endif`
+        #include <aomap_fragment>`
       );
   };
   material.customProgramCacheKey = () => key;
