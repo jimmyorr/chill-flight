@@ -132,7 +132,6 @@ if (line) {
   }
   const shadow = add(shadowGeo, globalInstancer.shadowGroup);
   shadow.castShadow = true;
-  useInstancedDepthMaterial(shadow);
 
   // Draws the sections within `reach` of (x, z), as one stretch
   const stretch = (mesh, which, x, z, reach) => {
