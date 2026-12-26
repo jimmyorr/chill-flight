@@ -1965,7 +1965,8 @@ export function addHeadlightPool(material, gain = 1) {
       .replace(
         // (not by lights_fragment_end, which the short light leaves out)
         '#include <aomap_fragment>',
-        `if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
+        `#ifndef PLAIN_LAND // (land no lamp is near: terrain-geometry.js)
+        if (uHeadlightColor.r + uHeadlightColor.g + uHeadlightColor.b > 0.0) {
           vec3 toLight = uHeadlightPos - vHeadlightWorld;
           float d = length(toLight);
           toLight /= max(d, 1e-3);
@@ -1976,6 +1977,7 @@ export function addHeadlightPool(material, gain = 1) {
           float shade = clamp(0.55 + 0.45 * facing, 0.0, 1.0);
           reflectedLight.directDiffuse += diffuseColor.rgb * uHeadlightColor * (beam * reach * shade * uHeadlightGain);
         }
+        #endif
         #include <aomap_fragment>`
       );
   };
