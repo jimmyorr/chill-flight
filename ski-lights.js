@@ -21,6 +21,9 @@ const AMBER = [1, 0.7, 0.3];
 const FLAME = [1, 0.5, 0.14];
 const GLOW = {LAMP: 9, TORCH: 7}; // units
 const TORCH_POOL = 26;
+// The posts shrink away over this: any further and they're thinner than a
+// pixel, and break up into dots
+const POSTS_FAR = [800, 1300];
 const POOLS_FAR = [1900, 2600]; // units over which the light on snow fades
 const GLOWS_FAR = [5500, 8000];
 
@@ -159,6 +162,7 @@ export function lightsOn(line, ground, most) {
   add(glows.mesh);
 
   const m = new THREE.Matrix4();
+  const scale = new THREE.Vector3();
   const at = {};
   const paint = ({mesh, each}, n, [r, g, b], bright) => {
     const {tint} = mesh.geometry.attributes;
@@ -187,7 +191,11 @@ export function lightsOn(line, ground, most) {
     const lamp = lamps[n];
     const y = ground(lamp.x, lamp.z);
     lamp.bulb.y = y + LAMP.BULB[1];
-    m.makeRotationY(lamp.yaw).setPosition(lamp.x, y, lamp.z);
+    const {x, z} = camera.position;
+    const far = Math.hypot(lamp.x - x, y - camera.position.y, lamp.z - z);
+    const size = 1 - THREE.MathUtils.smoothstep(far, ...POSTS_FAR);
+    m.makeRotationY(lamp.yaw).scale(scale.setScalar(size));
+    m.setPosition(lamp.x, y, lamp.z);
     posts.setMatrixAt(n, m);
     bulbs.setMatrixAt(n, m);
     posts.instanceMatrix.needsUpdate = true;

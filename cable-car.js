@@ -39,6 +39,9 @@ import {lightsOn} from './ski-lights.js';
 const params = new URLSearchParams(window.location.search);
 // Units from the camera: its shadows
 const SHADOWS_NEAR = 1300;
+// The cabins' own shrink away over this: from afar they're only dark spots on
+// the snow, inked all round in the anime style
+const CABIN_SHADOWS = [450, 800];
 // and the skiers
 const SKIERS_NEAR = 2600;
 const SKIERS = 34;
@@ -388,7 +391,9 @@ function cableCar(line) {
       cabins.setMatrixAt(i, _m);
       panes.setMatrixAt(i, _m);
       _m.makeRotationY(_at.yaw);
-      _m.scale(_p.set(CABIN.W * 1.8, h, CABIN.L * 1.8));
+      const size =
+        1 - THREE.MathUtils.smoothstep(eye.distanceTo(_p), ...CABIN_SHADOWS);
+      _m.scale(_s.set(CABIN.W * 1.8, h, CABIN.L * 1.8).multiplyScalar(size));
       _m.setPosition(_at.x, _at.y - CABIN.TOP - h / 2, _at.z);
       shadows.setMatrixAt(i, _m);
     }
