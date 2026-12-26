@@ -11,13 +11,51 @@ import {keepTouches, pauseButton, pauseRide} from './ride.js';
 // Radians a pixel dragged, and a second with a key held
 const DRAG_TURN = 0.0045;
 const KEY_TURN = 1.2;
+const EASE = 14; // How soon the view catches up with the finger
+
+/** Where a drag or the keys turn the view: yaw (+ to the left) and pitch,
+ *  kept from `lowest` to `highest`. The view moves with the finger. */
+export function lookAbout([lowest, highest]) {
+  let turned = 0; // Still to ease in: across, and up
+  let tipped = 0;
+  return {
+    yaw: 0,
+    pitch: 0,
+    face(yaw, pitch) {
+      this.yaw = yaw;
+      this.pitch = pitch;
+      turned = tipped = 0;
+    },
+    drag(dx, dy) {
+      turned += dx * DRAG_TURN;
+      tipped += dy * DRAG_TURN;
+    },
+    /** Each frame; key(...codes) says whether one of them is held. */
+    update(delta, key) {
+      const keyed = delta * KEY_TURN;
+      if (key('ArrowLeft', 'KeyA')) turned += keyed;
+      if (key('ArrowRight', 'KeyD')) turned -= keyed;
+      if (key('ArrowUp', 'KeyW')) tipped += keyed;
+      if (key('ArrowDown', 'KeyS')) tipped -= keyed;
+      const ease = 1 - Math.exp(-delta * EASE);
+      this.yaw += turned * ease;
+      turned -= turned * ease;
+      this.pitch = THREE.MathUtils.clamp(
+        this.pitch + tipped * ease,
+        lowest,
+        highest
+      );
+      tipped -= tipped * ease;
+    },
+  };
+}
 
 /** Whether the screen is held upright. */
 export const tall = () => window.innerHeight > window.innerWidth;
 
 /** pitch is how far down and up you can look; leave and swap are called when
  *  asked for, and skip, if given, by a button at the bottom. */
-export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
+export function seatView({pitch, leave, swap, skip}) {
   const root = document.createElement('div');
   root.className = 'seat-view';
   root.hidden = true;
@@ -46,8 +84,8 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   swapBtn.addEventListener('click', swap);
 
   let hintTimer = 0;
-  let turned = 0; // Drag still to ease in: across, and up
-  let tipped = 0;
+  const look = lookAbout(pitch);
+  const {face, update} = look;
 
   // One finger or the mouse: the view moves with it
   let finger = null;
@@ -58,8 +96,7 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   });
   root.addEventListener('pointermove', (e) => {
     if (e.pointerId !== finger?.id) return;
-    turned += (e.clientX - finger.x) * DRAG_TURN;
-    tipped += (e.clientY - finger.y) * DRAG_TURN;
+    look.drag(e.clientX - finger.x, e.clientY - finger.y);
     finger.x = e.clientX;
     finger.y = e.clientY;
   });
@@ -97,9 +134,7 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   );
   window.addEventListener('blur', () => held.clear());
 
-  return {
-    yaw: 0,
-    pitch: 0,
+  return Object.assign(look, {
     // The way the seat faces, and whether you've only just sat down in it: in
     // a headset the seat faces that way, and your head does the rest (ride.js)
     ahead: 0,
@@ -136,28 +171,13 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
       held.clear();
     },
     face(yaw, pitch) {
-      this.yaw = this.ahead = yaw;
-      this.pitch = pitch;
+      face.call(this, yaw, pitch);
+      this.ahead = yaw;
       this.fresh = true;
-      turned = tipped = 0;
     },
     /** Each frame: brings yaw and pitch on. */
     update(delta) {
-      const keyed = delta * KEY_TURN;
-      if (key('ArrowLeft', 'KeyA')) turned += keyed;
-      if (key('ArrowRight', 'KeyD')) turned -= keyed;
-      if (key('ArrowUp', 'KeyW')) tipped += keyed;
-      if (key('ArrowDown', 'KeyS')) tipped -= keyed;
-      // (easing after the finger, so it turns softly)
-      const ease = 1 - Math.exp(-delta * 14);
-      this.yaw += turned * ease;
-      turned -= turned * ease;
-      this.pitch = THREE.MathUtils.clamp(
-        this.pitch + tipped * ease,
-        lowest,
-        highest
-      );
-      tipped -= tipped * ease;
+      update.call(this, delta, key);
     },
-  };
+  });
 }

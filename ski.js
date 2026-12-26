@@ -3,7 +3,7 @@
 // at the top of the cable car (cable-car.js) and carve down the run to the
 // valley. One thumb does it all: left and right point the skis across the
 // hill, pushing up tucks you in to go faster (ski-logic.js has the maths).
-// At the bottom, go again, riding the cable car back up (lift-ride.js), or
+// At the bottom, drag to look around, go again, riding the cable car back up (lift-ride.js), or
 // get back to your plane.
 // ?ski=1 (or 2 or 3, for another mountain) starts at the top, ?ski=lift in the cable car.
 import * as THREE from 'three';
@@ -55,6 +55,7 @@ import {
   liftHandlers,
   liftPlace,
 } from './lift-ride.js';
+import {lookAbout} from './seat-view.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
@@ -70,6 +71,9 @@ const THUMB = {REACH: 78, DEAD: 5, TUCK: 80};
 // The camera: behind, above, and how far ahead it looks; how far round it
 // swings after the skis
 const VIEW = {BACK: 25, UP: 9.5, AHEAD: 26, FOLLOW: 0.26};
+// Round them once the run is over: how far down and up you can look, and what
+// the camera keeps clear of, and never comes nearer than (units)
+const ROUND = {PITCH: [-0.9, 0.8], CLEAR: 3, NEAREST: 9, SLOPE: 0.25};
 const FOV = {WIDE: 58, TALL: 72, FAST: 9};
 
 // The mountain you're on (one of cableCars), its run (ski-logic.js), and the
@@ -93,7 +97,8 @@ let time = 0;
 let stillFor = 0;
 let steer = 0; // As the thumb has it, eased
 let tuck = 0;
-const eye = {yaw: 0, y: 0, slope: 0, roll: 0, ready: false};
+const eye = {yaw: 0, y: 0, slope: 0, roll: 0, near: 1, tip: 0, ready: false};
+const round = lookAbout(ROUND.PITCH); // (from behind them)
 const noise = {edge: 0, wind: 0, deep: 0};
 let deep = 0; // 0 on the run, 1 in the powder
 
@@ -192,10 +197,11 @@ function label() {
 }
 
 // The thumb: from where it's put down. Past its reach the middle comes after
-// it, so turning back is always felt at once.
+// it, so turning back is always felt at once. Once the run is over, a drag
+// swings the view round you instead, as it turns it on the train.
 let finger = null;
 root.addEventListener('pointerdown', (e) => {
-  if (e.target !== root || finger || over) return;
+  if (e.target !== root || finger) return;
   finger = {
     id: e.pointerId,
     x0: e.clientX,
@@ -209,6 +215,7 @@ root.addEventListener('pointerdown', (e) => {
 root.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger?.id) return;
   const f = finger;
+  if (over) round.drag(e.clientX - f.x, e.clientY - f.y);
   f.x = e.clientX;
   f.y = e.clientY;
   f.x0 = THREE.MathUtils.clamp(f.x0, f.x - THUMB.REACH, f.x + THUMB.REACH);
@@ -224,8 +231,8 @@ root.addEventListener('pointerup', letGo);
 root.addEventListener('pointercancel', letGo);
 
 function showThumb() {
-  thumb.hidden = !finger;
-  if (!finger) return;
+  thumb.hidden = !finger || over;
+  if (thumb.hidden) return;
   const {x0, y0, x, y} = finger;
   thumb.style.transform = `translate(${x0}px, ${y0}px)`;
   knob.style.transform = `translate(${x - x0}px, ${y - y0}px)`;
@@ -274,6 +281,12 @@ const key = (...codes) => codes.some((c) => held.has(c));
 function readThumb(delta) {
   let side = 0;
   let up = 0;
+  if (over) {
+    // (the finger and the keys are for looking about)
+    round.update(delta, key);
+    steer = tuck = 0;
+    return;
+  }
   if (finger) {
     const x = finger.x0 - finger.x;
     side = Math.sign(x) * Math.max(0, Math.abs(x) - THUMB.DEAD);
@@ -307,6 +320,9 @@ function toTheTop() {
   held.clear();
   end.hidden = true;
   eye.ready = false;
+  eye.near = 1;
+  eye.tip = 0;
+  round.face(0, 0);
   deep = 0;
   for (const r of ribbons) r.valid = false;
 }
@@ -614,15 +630,42 @@ function drawSkier(delta) {
   });
 }
 
+// How much of the way out from the skier to (x, y, z) is clear of the
+// station and of trees. A tree between is fine, but not one the camera's in.
+function clearTo(x, y, z) {
+  const s = skier;
+  const far = Math.hypot(x - s.x, z - s.z);
+  const ux = (x - s.x) / far;
+  const uz = (z - s.z) / far;
+  let clear = far;
+  const stopAt = (px, pz, r) => {
+    const along = (px - s.x) * ux + (pz - s.z) * uz;
+    const aside = Math.abs((px - s.x) * uz - (pz - s.z) * ux);
+    if (along < 0 || aside >= r) return;
+    const half = Math.sqrt(r * r - aside * aside);
+    if (clear > along - half && clear < along + half) clear = along - half;
+  };
+  const {line} = car;
+  stopAt(line.x0, line.z0, 26 + ROUND.CLEAR);
+  stopAt(line.x1, line.z1, 34 + ROUND.CLEAR);
+  forEachPropNear(s.x, s.z, far + 12, (px, pz, r, base, top) => {
+    if (y < top + ROUND.CLEAR) stopAt(px, pz, r + ROUND.CLEAR);
+  });
+  return Math.max(ROUND.NEAREST, clear) / far;
+}
+
 const turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const tall = () => window.innerHeight > window.innerWidth;
 function lookAfter(delta) {
   const s = skier;
   const to = s.way + turnTo(s.yaw - s.way) * VIEW.FOLLOW;
   // Which way the hill goes, ahead
-  const slope = Math.max(
-    -1.6,
-    Math.min(0.3, s.gx * Math.sin(s.way) + s.gz * Math.cos(s.way))
+  const way = s.way + round.yaw;
+  const slope = THREE.MathUtils.clamp(
+    s.gx * Math.sin(way) + s.gz * Math.cos(way),
+    // (hardly tipping by itself as you swing round)
+    over ? -ROUND.SLOPE : -1.6,
+    over ? ROUND.SLOPE : 0.3
   );
   if (!eye.ready) {
     Object.assign(eye, {yaw: to, y: s.y, slope, roll: 0, ready: true});
@@ -633,18 +676,36 @@ function lookAfter(delta) {
   eye.y += s.vy * delta;
   eye.y += (s.y - eye.y) * (1 - Math.exp(-delta * 7));
   eye.roll += (s.lean * 0.07 - eye.roll) * (1 - Math.exp(-delta * 4));
-  const sin = Math.sin(eye.yaw);
-  const cos = Math.cos(eye.yaw);
-  const x = s.x - sin * VIEW.BACK;
-  const z = s.z - cos * VIEW.BACK;
-  let y = eye.y + VIEW.UP - eye.slope * VIEW.BACK * 0.72;
-  y = Math.max(y, ground(x, z) + 4.5);
+  const sin = Math.sin(eye.yaw + round.yaw);
+  const cos = Math.cos(eye.yaw + round.yaw);
+  let back = VIEW.BACK;
+  let up = VIEW.UP - eye.slope * VIEW.BACK * 0.72;
+  let ahead = VIEW.AHEAD;
+  let rise = 9.5 + eye.slope * VIEW.AHEAD * 0.62;
+  if (over) {
+    // Up over the hill, where that's behind the camera
+    const hill = ground(s.x - sin * back, s.z - cos * back) + 4.5 - eye.y;
+    const climb = Math.atan2(hill, back) - Math.atan2(up, back);
+    eye.tip += (Math.max(0, climb) - eye.tip) * (1 - Math.exp(-delta * 9));
+    // Tipped about the skier, all of a piece, so they stay put on the screen
+    const c = Math.cos(round.pitch - eye.tip);
+    const d = Math.sin(round.pitch - eye.tip);
+    [back, up] = [back * c + up * d, up * c - back * d];
+    [ahead, rise] = [ahead * c - rise * d, rise * c + ahead * d];
+    const near = clearTo(s.x - sin * back, eye.y + up, s.z - cos * back);
+    // (in at once, and out again gently)
+    const quick = near < eye.near ? 12 : 2.5;
+    eye.near += (near - eye.near) * (1 - Math.exp(-delta * quick));
+    back *= eye.near;
+    up *= eye.near;
+  }
+  const x = s.x - sin * back;
+  const z = s.z - cos * back;
+  const y = Math.max(eye.y + up, ground(x, z) + 4.5);
+  // (over a rise in the way, still looking as far up or down)
+  if (over) rise += y - eye.y - up;
   camera.position.set(x, y, z);
-  _look.set(
-    s.x + sin * VIEW.AHEAD,
-    eye.y + 9.5 + eye.slope * VIEW.AHEAD * 0.62,
-    s.z + cos * VIEW.AHEAD
-  );
+  _look.set(s.x + sin * ahead, eye.y + rise, s.z + cos * ahead);
   camera.up.set(0, 1, 0);
   camera.lookAt(_look);
   camera.quaternion.multiply(_q.setFromEuler(_e.set(0, 0, eye.roll)));
@@ -688,9 +749,10 @@ function skiAlong(delta) {
     stillFor = skier.speed < 2 && !finger ? stillFor + delta : 0;
     if (!over && ((skier.done && skier.speed < 6) || stillFor > 4)) {
       over = true;
-      finger = null;
+      finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
       end.hidden = false;
+      say(t('Drag to look around'), 4200);
     }
   }
   drawSkier(delta);
@@ -701,6 +763,7 @@ function skiAlong(delta) {
 /** Whether you're skiing, and the skier (for tests and scripts). */
 export const isSkiing = () => on;
 export const __skier = () => skier;
+export const __look = (yaw, pitch) => round.face(yaw, pitch);
 export {goAgain, goSkiing};
 
 /** Skis on, without waiting, until `down` units of the run are done or a
