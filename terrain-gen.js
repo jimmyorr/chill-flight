@@ -844,7 +844,14 @@ const STONE_WALL_STEP = 12.0;
 // so famine walls march straight up and over steep green hills and ridges,
 // stopping only at sheer rock cliff faces.
 const STONE_WALL_MAX_SLOPE = 0.88;
-const _wallZone = {active: false, farmWall: false, upland: false, snowy: false};
+const STONE_WALL_MIN_RUN = 6; // bays
+const _wallZone = {
+  active: false,
+  farmWall: false,
+  upland: false,
+  snowy: false,
+  height: 0, // the ground's, where active
+};
 const _routePt = {x: 0, z: 0};
 let _cachedWallRoutesSeed = null;
 let _cachedWallRoutes = null;
@@ -904,6 +911,7 @@ export function stoneWallZoneAt(wx, wz, simplex, elevParams, out = _wallZone) {
       : 0;
 
   out.active = true;
+  out.height = h;
   out.farmWall = farmEst > 0.3;
   out.upland = !out.farmWall;
   out.snowy = snowFactor + frostJitter >= 0.48 || h > snowline + 35;
@@ -1142,17 +1150,37 @@ function collectChunkStoneWalls({
 
     const count = kEnd - kStart;
     const bays = new Array(count).fill(null);
-    let p0 = sampleFamineRoutePoint(r, kStart * STONE_WALL_STEP, simplex, {
-      x: 0,
-      z: 0,
-    });
+    const points = [];
+    for (let i = 0; i <= count; i++) {
+      points.push(
+        sampleFamineRoutePoint(r, (kStart + i) * STONE_WALL_STEP, simplex, {
+          x: 0,
+          z: 0,
+        })
+      );
+    }
+    // Only the bays on this chunk are built, and only those within
+    // STONE_WALL_MIN_RUN of one say whether its run is long enough and how
+    // near it is to the end: the ground isn't looked up for the others
+    const wanted = new Uint8Array(count);
     for (let i = 0; i < count; i++) {
+      const mx = (points[i].x + points[i + 1].x) * 0.5;
+      const mz = (points[i].z + points[i + 1].z) * 0.5;
+      if (mx < minX || mx >= maxX || mz < minZ || mz >= maxZ) continue;
+      wanted.fill(
+        1,
+        Math.max(0, i - STONE_WALL_MIN_RUN),
+        i + STONE_WALL_MIN_RUN + 1
+      );
+    }
+    let y1At = -2; // the bay whose far end y1 is the height of
+    let y1 = 0;
+    for (let i = 0; i < count; i++) {
+      if (!wanted[i]) continue;
       const k = kStart + i;
       const uMid = (k + 0.5) * STONE_WALL_STEP;
-      const p1 = sampleFamineRoutePoint(r, (k + 1) * STONE_WALL_STEP, simplex, {
-        x: 0,
-        z: 0,
-      });
+      const p0 = points[i];
+      const p1 = points[i + 1];
       const mx = (p0.x + p1.x) * 0.5;
       const mz = (p0.z + p1.z) * 0.5;
 
@@ -1169,19 +1197,13 @@ function collectChunkStoneWalls({
       if (!isGate && !ChillFlightLogic.isOnAirport(mx, mz, 95)) {
         const zone = stoneWallZoneAt(mx, mz, simplex, elevParams);
         if (zone.active) {
-          let y0 = ChillFlightLogic.getElevation(
-            p0.x,
-            p0.z,
-            simplex,
-            elevParams
-          );
-          let y1 = ChillFlightLogic.getElevation(
-            p1.x,
-            p1.z,
-            simplex,
-            elevParams
-          );
-          const ym = ChillFlightLogic.getElevation(mx, mz, simplex, elevParams);
+          const y0 =
+            y1At === i - 1
+              ? y1
+              : ChillFlightLogic.getElevation(p0.x, p0.z, simplex, elevParams);
+          y1 = ChillFlightLogic.getElevation(p1.x, p1.z, simplex, elevParams);
+          y1At = i;
+          const ym = zone.height;
           const bayLen = Math.hypot(p1.x - p0.x, p1.z - p0.z) || 1;
           const alongSlope = Math.abs(y1 - y0) / bayLen;
           const nx = (p1.z - p0.z) / bayLen;
@@ -1241,10 +1263,9 @@ function collectChunkStoneWalls({
           }
         }
       }
-      p0 = p1;
     }
 
-    // Keep contiguous runs of >= 6 bays (~72 units) and taper run ends through
+    // Keep contiguous runs of >= STONE_WALL_MIN_RUN bays (~72 units) and taper run ends through
     // decrepit / crumbled masonry so walls never start or stop abruptly.
     let runStart = -1;
     for (let i = 0; i <= count; i++) {
@@ -1254,7 +1275,7 @@ function collectChunkStoneWalls({
       }
       if (runStart >= 0) {
         const runLen = i - runStart;
-        if (runLen >= 6) {
+        if (runLen >= STONE_WALL_MIN_RUN) {
           for (let j = runStart; j < i; j++) {
             const b = bays[j];
             if (b.mx < minX || b.mx >= maxX || b.mz < minZ || b.mz >= maxZ) {

@@ -3750,6 +3750,7 @@ export const ChillFlightLogic = {};
             sum += h;
             if (h < minH) minH = h;
             if (h > maxH) maxH = h;
+            if (minH < water + 140 || maxH > 650 || maxH - minH > 28) break;
           }
           if (minH < water + 140 || maxH > 650) continue;
           const spread = maxH - minH;
@@ -3796,6 +3797,7 @@ export const ChillFlightLogic = {};
             sum += h;
             if (h < minH) minH = h;
             if (h > maxH) maxH = h;
+            if (minH < water + 40 || maxH > 580 || maxH - minH > 26) break;
           }
           if (minH < water + 40 || maxH > 580) continue;
           const spread = maxH - minH;
