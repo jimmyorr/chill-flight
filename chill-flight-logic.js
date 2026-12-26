@@ -12,6 +12,7 @@ import {
   carveTrack,
   traceTrack,
   trackDistance,
+  trackGrid,
 } from './track-logic.js';
 import {GOLF, carveHole, outsideHole, traceHole} from './golf-logic.js';
 export const ChillFlightLogic = {};
@@ -720,9 +721,11 @@ export const ChillFlightLogic = {};
     }
     return PLANE_TYPES.includes(norm) ? norm : null;
   }
-  const START_PLANE = normalizePlaneType(
-    getParam('plane', getParam('vehicle', null))
-  );
+  // (?track=1 starts on the race track's grid, in the buggy)
+  const START_ON_TRACK = getParam('track', null) === '1';
+  const START_PLANE =
+    normalizePlaneType(getParam('plane', getParam('vehicle', null))) ??
+    (START_ON_TRACK ? 'buggy' : null);
   // Reads exports.FORCE_ISLAND_TYPE, which the debug UI changes at runtime and
   // terrain workers set from each job (they can't see the page URL).
   function getIslandArchetype(x, z, simplexInstance) {
@@ -6119,6 +6122,13 @@ export const ChillFlightLogic = {};
     constants = {},
     {playedBefore = exports.PLAYED_BEFORE, seed = exports.WORLD_SEED} = {}
   ) {
+    const track = START_ON_TRACK && !hasUrlPlacement() && raceTracks()[0];
+    if (track) {
+      // On the grid, or in a plane, low over it
+      const {x, y, z, yaw} = trackGrid(track);
+      const up = START_PLANE === 'buggy' ? 0 : 250;
+      return {name: track.name, x, y: y + up, z, yaw};
+    }
     if (!playedBefore || hasUrlPlacement()) {
       return {name: 'Falls', x: 0, y: 445.5, z: 0, yaw: spawnYaw()};
     }
@@ -8831,7 +8841,9 @@ export const ChillFlightLogic = {};
   exports.START_Z = START_Z;
   exports.START_HEADING = START_HEADING;
   exports.START_PITCH = START_PITCH;
-  exports.START_SPEED = START_SPEED;
+  // (standing on the race track's grid)
+  exports.START_SPEED =
+    START_SPEED ?? (START_ON_TRACK && START_PLANE === 'buggy' ? 0 : null);
   exports.START_TOD = START_TOD;
   exports.START_TIME_SPEED = START_TIME_SPEED;
   exports.START_WEATHER = START_WEATHER;

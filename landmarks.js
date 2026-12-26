@@ -5,7 +5,7 @@
 // it (arrivalAt).
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex} from './noise.js';
-import {trackAt} from './track-logic.js';
+import {trackGrid} from './track-logic.js';
 
 // The pyramids', dragon skeleton's, alien portals', crossroads towns' and
 // Christmas village's places depend on the world (chill-flight-logic.js)
@@ -406,14 +406,8 @@ export function buggyArrivalAt(place, fromX, fromZ, yaw, groundAt) {
   }
   if (place.track) {
     // On the grid, a little behind the start line, facing down the track
-    const p = trackAt(place.track, -7, 0);
-    return {
-      x: p.x,
-      y: groundAt(p.x, p.z),
-      z: p.z,
-      yaw: Math.atan2(-p.tx, -p.tz),
-      speed: 0,
-    };
+    const {x, z, yaw} = trackGrid(place.track);
+    return {x, y: groundAt(x, z), z, yaw, speed: 0};
   }
   const view = (place.name && BUGGY_VIEW[place.name]) ?? 0;
   let dx = fromX - place.x;

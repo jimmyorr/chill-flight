@@ -671,3 +671,9 @@ export function trackAt(track, f, across = 0, out = {}) {
   out.y = at(track.y, 0) + (at(track.y, 1) - at(track.y, 0)) * t;
   return out;
 }
+
+/** Where you start: on the grid, a little behind the line, facing down it. */
+export function trackGrid(track) {
+  const p = trackAt(track, -7, 0, {});
+  return {x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-p.tx, -p.tz)};
+}

@@ -759,7 +759,7 @@ The game supports various URL query parameters for deep linking to specific loca
 - **`ride`**: Set to `1` to start aboard the steam train, or to `ferry`, `balloon` or `airship`.
 - **`ferry`**: Set to `0` to leave the ferry out (its landings stay).
 - **`ferryAt`**: Stands the ferry this far round its course, from 0 (at the mainland landing) to 1, for example `ferryAt=0.25`.
-- **`track`**: Set to `0` to leave the race track out.
+- **`track`**: Set to `1` to start on the grid of today's race track in the buggy (or low over it with a `plane`), or to `0` to leave the track out.
 - **`golf`**: Set to `1` to add the golf hole that's being tried out, and start on its tee.
 - **`cable`**: Set to `0` to leave the cable car and skiers out.
 - **`lanterns`**: Set to `1` to hold the lantern festival every night, at the nearest of its places, or `0` for none.

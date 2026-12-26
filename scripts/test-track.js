@@ -12,7 +12,7 @@
  */
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
-import {TRACK, cornersOf, onTrack, trackAt} from '../track-logic.js';
+import {TRACK, cornersOf, onTrack, trackAt, trackGrid} from '../track-logic.js';
 import {
   gapBetween,
   makeLap,
@@ -160,6 +160,23 @@ for (let day = 0; day < 17; day++) {
     ends.every(Number.isFinite) && solid.length > 10,
     `its model is whole (${ends.length / 9} faces)`
   );
+}
+{
+  // ?track=1, and warping there in the buggy
+  const track = world(20261226);
+  const {x, y, z, yaw} = trackGrid(track);
+  const on = {...onTrack(track, x, z, TRACK.HALF)};
+  const ahead = onTrack(
+    track,
+    x - Math.sin(yaw) * 70,
+    z - Math.cos(yaw) * 70,
+    9
+  );
+  check(
+    Math.abs(on.across) < 1 && Math.abs(on.y - y) < 0.1 && on.f > track.n - 9,
+    'you start on the grid'
+  );
+  check(ahead && (ahead.f < 2 || ahead.f > track.n - 1), 'facing the line');
 }
 {
   // You, driving round at 200 a second, 12 to the right of the middle
