@@ -697,6 +697,7 @@ pauseTabs.forEach((tab) => {
 if (!ChillFlightLogic.SHOW_UI) document.body.classList.add('ui-hidden');
 
 // --- DISMISS LOADING SCREEN ---
+const GRAPHICS_WAIT_MS = 15000; // at most (graphicsCaughtUp)
 const overlay = document.getElementById('loading-overlay');
 if (overlay && renderer) {
   const beginBtn = document.getElementById('begin-btn');
@@ -821,6 +822,25 @@ if (overlay && renderer) {
   // - lets the frame rate monitor start fresh, at full resolution
   // - generates the sound effects' noise loops
   // - starts drawing the map around the plane (minimap.js)
+  // Waits until the graphics side has done all it was given, looking now and
+  // then. Without parallel compiling, asking after a shader instead stops the
+  // page until every shader before it is done too: 4 seconds in all on a
+  // Pixel, with the land's workers left waiting for their next piece
+  const graphicsCaughtUp = async () => {
+    const gl = renderer.getContext();
+    const fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    const from = performance.now();
+    if (fence) gl.flush();
+    do {
+      await new Promise((r) => setTimeout(r, 10));
+    } while (
+      fence &&
+      !gl.isContextLost() &&
+      gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED &&
+      performance.now() - from < GRAPHICS_WAIT_MS
+    );
+    if (fence) gl.deleteSync(fence);
+  };
   // Compiles every shader in the scene, then waits for each to link. It
   // runs over and over while the terrain loads (compileWhileLoading), so what
   // each chunk brings is under way at once, then at the end for anything new
@@ -830,7 +850,7 @@ if (overlay && renderer) {
         await renderer.compileAsync(scene, camera);
       } else {
         renderer.compile(scene, camera);
-        await new Promise((r) => setTimeout(r, 10));
+        await graphicsCaughtUp();
       }
       let sliceStart = performance.now();
       for (const program of renderer.info.programs) {
