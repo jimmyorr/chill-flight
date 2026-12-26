@@ -1930,6 +1930,8 @@ export const headlightPoolUniforms = {
 // asphalt, which would otherwise barely show it.
 export function addHeadlightPool(material, gain = 1) {
   material.userData.longFaces = true;
+  // (the debug view ?theme=basic is unlit: no normals, no light to add to)
+  if (material.isMeshBasicMaterial) return material;
   const base = material.onBeforeCompile;
   // Keyed by the material's own shader source, which the wrapper hides
   const key = 'headlightPool' + material.customProgramCacheKey();
