@@ -55,8 +55,10 @@ export class TerrainWorkerManager {
     // Determine number of workers based on hardware (1-2 on mobile, 1-4 on desktop)
     this.poolSize = workerCount || defaultWorkerPoolSize();
     this.workers = [];
-    this.idleWorkers = [];
-    this.busyWorkers = new Map(); // worker -> job
+    this.idleWorkers = []; // with room for another job
+    this.busyWorkers = new Map(); // worker -> its jobs, in the order sent
+    // How many jobs each worker may have at once (see setJobsEach)
+    this.jobsEach = 1;
     this.jobQueue = [];
     this.activeJobs = new Map();
     this.nextJobId = 0;
@@ -114,6 +116,7 @@ export class TerrainWorkerManager {
     this.firstDoneAt ||= performance.now();
     if (job) {
       this._releaseWorker(worker, job);
+      this._watchWorker(worker);
       if (!job.cancelled) {
         if (status === 'success') {
           job.resolve(e.data);
@@ -130,13 +133,18 @@ export class TerrainWorkerManager {
     this._failWorker(worker, new Error('Terrain worker error'), 'error');
   }
 
-  // Rejects the worker's current job, then replaces the worker (or gives up
-  // on workers entirely if none has ever answered).
+  // Rejects the worker's current job and puts any others it had been sent back
+  // in the queue, then replaces the worker (or gives up on workers entirely if
+  // none has ever answered).
   _failWorker(worker, reason, tag = 'error') {
-    const job = this.busyWorkers.get(worker);
+    const [job, ...waiting] = this.busyWorkers.get(worker) ?? [];
     if (job) {
       this._releaseWorker(worker, job);
       if (!job.cancelled) job.reject(reason);
+    }
+    for (const next of waiting) {
+      this._releaseWorker(worker, next);
+      if (!next.cancelled) this.jobQueue.push(next);
     }
     worker.terminate();
     this.workers = this.workers.filter((w) => w !== worker);
@@ -158,10 +166,59 @@ export class TerrainWorkerManager {
   _releaseWorker(worker, job) {
     clearTimeout(job.timer);
     this.activeJobs.delete(job.id);
-    this.busyWorkers.delete(worker);
-    if (this.workers.includes(worker) && !this.idleWorkers.includes(worker)) {
+    const jobs = (this.busyWorkers.get(worker) ?? []).filter((j) => j !== job);
+    if (jobs.length) this.busyWorkers.set(worker, jobs);
+    else this.busyWorkers.delete(worker);
+    if (
+      this.workers.includes(worker) &&
+      !this.idleWorkers.includes(worker) &&
+      jobs.length < this.jobsEach
+    ) {
       this.idleWorkers.push(worker);
     }
+  }
+
+  // Gives the worker's current job (the first it was sent) its deadline
+  _watchWorker(worker) {
+    const job = this.busyWorkers.get(worker)?.[0];
+    if (!job) return;
+    clearTimeout(job.timer);
+    job.timer = setTimeout(
+      () => {
+        this.timedOutJobs++;
+        log.warn('Terrain worker timed out; replacing it.');
+        this._failWorker(
+          worker,
+          new Error('Terrain worker timed out'),
+          'timeout'
+        );
+      },
+      this.hasReplied ? this.jobTimeoutMs : this.coldStartTimeoutMs
+    );
+  }
+
+  // More than one job each keeps the workers going while the page itself is
+  // too busy to hand out the next one, as it is while loading. In flight it
+  // stays at one: a job sent can't be put off for a nearer piece of land
+  setJobsEach(count) {
+    if (count === this.jobsEach) return;
+    this.jobsEach = count;
+    this.idleWorkers = this.workers.filter(
+      (w) => (this.busyWorkers.get(w)?.length ?? 0) < count
+    );
+    this._processQueue();
+  }
+
+  // The worker with the fewest jobs of those with room
+  _takeWorker() {
+    const load = (w) => this.busyWorkers.get(w)?.length ?? 0;
+    let best = this.idleWorkers.length - 1;
+    for (let i = best - 1; i >= 0; i--) {
+      if (load(this.idleWorkers[i]) < load(this.idleWorkers[best])) best = i;
+    }
+    const worker = this.idleWorkers[best];
+    if (load(worker) + 1 >= this.jobsEach) this.idleWorkers.splice(best, 1);
+    return worker;
   }
 
   // Stops using workers: rejects every pending job so callers fall back.
@@ -189,22 +246,12 @@ export class TerrainWorkerManager {
     }
     while (this.jobQueue.length > 0 && this.idleWorkers.length > 0) {
       const job = this.jobQueue.shift();
-      const worker = this.idleWorkers.pop();
+      const worker = this._takeWorker();
 
       this.activeJobs.set(job.id, job);
-      this.busyWorkers.set(worker, job);
-      const timeoutMs = this.hasReplied
-        ? this.jobTimeoutMs
-        : this.coldStartTimeoutMs;
-      job.timer = setTimeout(() => {
-        this.timedOutJobs++;
-        log.warn('Terrain worker timed out; replacing it.');
-        this._failWorker(
-          worker,
-          new Error('Terrain worker timed out'),
-          'timeout'
-        );
-      }, timeoutMs);
+      const jobs = this.busyWorkers.get(worker);
+      this.busyWorkers.set(worker, [...(jobs ?? []), job]);
+      if (!jobs) this._watchWorker(worker);
       this.firstSentAt ||= performance.now();
       worker.postMessage(job.payload, job.transferables);
     }

@@ -5947,7 +5947,17 @@ export function clearAllChunks() {
   hooks.syncGrassPreset?.();
 }
 
+// While the first land loads (or a warp's, all at once), the workers get their
+// next few pieces ahead of time
+const JOBS_EACH_LOADING = 4;
+function setWorkerPace() {
+  const loading =
+    (state.isPaused && !state.isIntroTransitionActive) || state.fastChunkDrain;
+  terrainWorkerManager?.setJobsEach(loading ? JOBS_EACH_LOADING : 1);
+}
+
 export function updateChunks() {
+  setWorkerPace();
   const target = getChunkAnchor();
   const currentChunkX = Math.round(target.position.x / CHUNK_SIZE);
   const currentChunkZ = Math.round(target.position.z / CHUNK_SIZE);
@@ -6128,6 +6138,7 @@ function isFarChunk({cx, cz}) {
 // Builds ready chunks, highest priority first, until budgetMs is used up
 // (always at least one per frame, so loading never stalls).
 export function processChunkQueue(budgetMs = 4) {
+  setWorkerPace();
   const start = performance.now();
   if (_hasPendingEvictions) {
     const target = getChunkAnchor();
