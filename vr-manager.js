@@ -24,11 +24,13 @@ import {
   cameraDolly,
   checkVRPresenting,
   inputManager,
+  vrRig,
 } from './game-input-bindings.js';
 import {scene} from './scene.js';
 import {clearInputState, togglePause} from './game-state.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
+import {rideMenu, rideOffer, unitsPerMeter} from './ride.js';
 import {t} from './i18n.js';
 import {
   CONTROLLER_GRAB_RADIUS,
@@ -46,6 +48,7 @@ import {
   hitTestVRPauseMenuUV,
   isGripHeld,
   isXRSessionVisible,
+  pauseMenuAction,
   readVRMapPanStick,
   reverseProjectionDepth,
   uvToVRMapViewportNorm,
@@ -252,6 +255,44 @@ function drawRoundRect(ctx, x, y, width, height, radius) {
   }
 }
 
+// Aboard a ride (ride.js): what its buttons do, two or three of them across
+// the row where the flying ones are
+const rideButtons = () => t('Stick: turn · A: swap seats · Y: pause');
+const rideTrigger = ({skipText}) =>
+  skipText ? t('Trigger: {what}', {what: skipText}) : '';
+function ridePills({leaveText, skipText}) {
+  const all = [
+    {action: 'swapSeats', label: t('Swap seats')},
+    ...(skipText ? [{action: 'rideSkip', label: skipText}] : []),
+    {action: 'leaveRide', label: leaveText},
+  ];
+  const w = (700 - 12 * (all.length - 1)) / all.length;
+  return all.map((pill, i) => ({
+    ...pill,
+    idx: RIDE_PILL + i,
+    x: 162 + i * (w + 12),
+    w,
+  }));
+}
+const RIDE_PILL = 10; // the first one's index
+
+const pauseAction = (index) => {
+  const aboard = rideMenu();
+  return index >= RIDE_PILL && aboard
+    ? ridePills(aboard)[index - RIDE_PILL]?.action
+    : pauseMenuAction(index);
+};
+
+// Which button is at a place on the card
+function pauseButtonAt(u, v) {
+  const index = hitTestVRPauseMenuUV(u, v);
+  const aboard = rideMenu();
+  if (!aboard || index < 3 || index > 6) return index;
+  const x = u * VR_MAP_LAYOUT.canvasW;
+  const pill = ridePills(aboard).find((p) => x >= p.x && x <= p.x + p.w);
+  return pill ? pill.idx : -1;
+}
+
 function drawVRPauseMenu(hovered = -1) {
   if (!vrPauseCanvas) return;
   const ctx = vrPauseCanvas.getContext('2d');
@@ -300,24 +341,40 @@ function drawVRPauseMenu(hovered = -1) {
     249
   );
 
-  // Button 1: Map (in-VR 3D world map, y = 272..354)
+  // Buttons 1 and 7, side by side: Map (in-VR 3D world map) and Activities
+  // (the rides and shows), y = 272..354
   const isMapHover = hovered === 1;
   ctx.fillStyle = isMapHover
     ? 'rgba(92, 168, 255, 0.28)'
     : 'rgba(255, 255, 255, 0.1)';
   ctx.strokeStyle = isMapHover ? '#7ab8ff' : 'rgba(255, 255, 255, 0.28)';
   ctx.lineWidth = 3;
-  drawRoundRect(ctx, 162, 272, 700, 82, 20);
+  drawRoundRect(ctx, 162, 272, 344, 82, 20);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `bold 32px ${UI_FONT_STACK}`;
-  ctx.fillText(t('Map'), 512, 318);
+  ctx.fillText(t('Map'), 334, 318, 320);
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
   ctx.font = `17px ${UI_FONT_STACK}`;
-  ctx.fillText(t('Warp or set a waypoint'), 512, 343);
+  ctx.fillText(t('Warp or set a waypoint'), 334, 343, 320);
+
+  const isActivitiesHover = hovered === 7;
+  ctx.fillStyle = isActivitiesHover
+    ? 'rgba(92, 168, 255, 0.28)'
+    : 'rgba(255, 255, 255, 0.1)';
+  ctx.strokeStyle = isActivitiesHover ? '#7ab8ff' : 'rgba(255, 255, 255, 0.28)';
+  drawRoundRect(ctx, 518, 272, 344, 82, 20);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold 32px ${UI_FONT_STACK}`;
+  ctx.fillText(t('Activities'), 690, 318, 320);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.font = `17px ${UI_FONT_STACK}`;
+  ctx.fillText(t('Rides and shows'), 690, 343, 320);
 
   // Button 2: Exit VR (y = 366..448)
   const isExitHover = hovered === 2;
@@ -342,11 +399,13 @@ function drawVRPauseMenu(hovered = -1) {
     437
   );
 
-  // Quick-action pill row (y = 462..526): Camera (3), Vehicle (4), Lights (5), Stick mode (6)
+  // Quick-action pill row (y = 462..526): Camera (3), Vehicle (4), Lights (5),
+  // Stick mode (6); aboard a ride, what there is to do there instead
+  const aboard = rideMenu();
   const lightsOn = Boolean(headlight && headlight.intensity > 0);
   const simStickOn = state.vrStickMode === 'sim';
   const planeKey = PLANE_LABELS[activePlaneType] || 'Biplane';
-  const pills = [
+  const flying = [
     {idx: 3, x: 162, label: t('Camera'), active: false},
     {idx: 4, x: 340, label: t(planeKey), active: false},
     {idx: 5, x: 518, label: t('Lights'), active: lightsOn},
@@ -357,6 +416,7 @@ function drawVRPauseMenu(hovered = -1) {
       active: simStickOn,
     },
   ];
+  const pills = aboard ? ridePills(aboard) : flying;
 
   ctx.textBaseline = 'middle';
   for (const pill of pills) {
@@ -369,13 +429,14 @@ function drawVRPauseMenu(hovered = -1) {
     ctx.strokeStyle =
       isHov || pill.active ? '#e8c382' : 'rgba(255, 255, 255, 0.22)';
     ctx.lineWidth = 3;
-    drawRoundRect(ctx, pill.x, 462, 166, 64, 16);
+    const w = pill.w ?? 166;
+    drawRoundRect(ctx, pill.x, 462, w, 64, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = pill.active ? '#e8c382' : '#ffffff';
     ctx.font = `bold 22px ${UI_FONT_STACK}`;
-    ctx.fillText(pill.label, pill.x + 83, 494, 148);
+    ctx.fillText(pill.label, pill.x + w / 2, 494, w - 18);
   }
 
   // Compact in-flight controller / bare-hand legend
@@ -389,6 +450,19 @@ function drawVRPauseMenu(hovered = -1) {
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.54)';
   ctx.font = `17px ${UI_FONT_STACK}`;
+  if (aboard) {
+    ctx.fillText(
+      vrPauseHandMode
+        ? t('Tap or pinch pause below to open this menu')
+        : rideButtons(),
+      512,
+      580,
+      880
+    );
+    ctx.restore();
+    if (vrPauseTexture) vrPauseTexture.needsUpdate = true;
+    return;
+  }
   ctx.fillText(
     vrPauseHandMode
       ? simStickOn
@@ -744,13 +818,153 @@ function returnToVRPauseCard() {
   drawVRPauseMenu(-1);
 }
 
+// --- ACTIVITIES CARD ---
+// The rides and shows (activities.js), three to a row, each with its picture
+let vrActivities = [];
+const vrPictures = new Map();
+const cardOf = (i) => ({
+  x: 72 + (i % 3) * 300,
+  y: 92 + Math.floor(i / 3) * 268,
+  w: 280,
+  h: 248,
+  r: 18,
+});
+
+function pictureFor(src) {
+  let picture = vrPictures.get(src);
+  if (!picture) {
+    picture = new Image();
+    picture.onload = () => {
+      if (vrMenuMode === 'activities') drawVRActivities(vrMapHovered);
+    };
+    picture.src = src;
+    vrPictures.set(src, picture);
+  }
+  return picture;
+}
+
+function drawVRActivities(hovered = null) {
+  if (!vrPauseCanvas) return;
+  const ctx = vrPauseCanvas.getContext('2d');
+  ctx.save();
+  ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
+  ctx.clearRect(0, 0, VR_MAP_LAYOUT.canvasW, VR_MAP_LAYOUT.canvasH);
+  const {card, backBtn} = VR_MAP_LAYOUT;
+  ctx.fillStyle = 'rgba(18, 22, 28, 0.96)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 3.5;
+  drawRoundRect(ctx, card.x, card.y, card.w, card.h, card.r);
+  ctx.fill();
+  ctx.stroke();
+
+  drawSecondaryBtn(ctx, backBtn, hovered === 'back');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold 20px ${UI_FONT_STACK}`;
+  ctx.fillText(
+    `← ${t('Back')}`,
+    backBtn.x + backBtn.w / 2,
+    backBtn.y + backBtn.h / 2,
+    backBtn.w - 20
+  );
+  ctx.fillStyle = '#e8c382';
+  ctx.font = `bold 26px ${UI_FONT_STACK}`;
+  ctx.fillText(t('Activities'), 512, 48, 480);
+
+  if (!vrActivities.length) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.font = `600 24px ${UI_FONT_STACK}`;
+    ctx.fillText(t('Finish the game first'), 512, 340, 860);
+  }
+  vrActivities.forEach(({id, name, picture}, i) => {
+    const rect = cardOf(i);
+    drawSecondaryBtn(ctx, rect, hovered === id);
+    const image = pictureFor(picture);
+    if (image.complete && image.naturalWidth) {
+      ctx.save();
+      drawRoundRect(ctx, rect.x + 8, rect.y + 8, rect.w - 16, 165, 12);
+      ctx.clip();
+      ctx.drawImage(image, rect.x + 8, rect.y + 8, rect.w - 16, 165);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold 25px ${UI_FONT_STACK}`;
+    ctx.fillText(name, rect.x + rect.w / 2, rect.y + 211, rect.w - 24);
+  });
+  ctx.restore();
+  if (vrPauseTexture) vrPauseTexture.needsUpdate = true;
+}
+
+function activityAt(u, v) {
+  const x = u * VR_MAP_LAYOUT.canvasW;
+  const y = (1 - v) * VR_MAP_LAYOUT.canvasH;
+  const within = (r) =>
+    x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  if (within(VR_MAP_LAYOUT.backBtn)) return 'back';
+  return vrActivities.find((_, i) => within(cardOf(i)))?.id ?? null;
+}
+
+function openActivitiesFromVR() {
+  vrActivities = hooks.vrActivities?.() ?? [];
+  vrMenuMode = 'activities';
+  vrHoveredButton = -1;
+  vrMapHovered = null;
+  _vrPauseLatch.arm(readCurrentVRControllers());
+  pulseXRControllers(0.25, 18);
+  drawVRActivities();
+}
+
+function chooseVRActivity(target) {
+  if (target === 'back') {
+    returnToVRPauseCard();
+  } else if (target === 'resume') {
+    togglePause();
+  } else {
+    // (it unpauses, and takes you there)
+    vrActivities.find(({id}) => id === target)?.go();
+  }
+}
+
+// Each frame it's open: hovering, and a press on whatever is pointed at
+function updateVRActivities(controllers) {
+  const byHand = {left: null, right: null, any: null};
+  for (const {uv, handedness} of _lastControllerHits) {
+    const target = uv && activityAt(uv.x, uv.y);
+    if (!target) continue;
+    if (handedness) byHand[handedness] = target;
+    if (!byHand.any || handedness === 'right') byHand.any = target;
+  }
+  if (byHand.any !== vrMapHovered) {
+    vrMapHovered = byHand.any;
+    drawVRActivities(vrMapHovered);
+    if (vrMapHovered) pulseXRControllers(0.2, 15);
+  }
+  const {action} = _vrPauseLatch.pollMap(controllers, byHand);
+  if (action) chooseVRActivity(action);
+}
+
+// Aboard a ride, what a button does with it (seat-view.js)
+const RIDE_ACTIONS = {
+  swapSeats: 'swap',
+  rideSkip: 'skip',
+  leaveRide: 'leave',
+};
+
 function executePauseMenuAction(action) {
   if (action === 'resume') {
     togglePause();
   } else if (action === 'map') {
     openMapFromVR();
+  } else if (action === 'activities') {
+    openActivitiesFromVR();
   } else if (action === 'exit') {
     endVRSession();
+  } else if (RIDE_ACTIONS[action]) {
+    // (the ride goes on first: the curtain waits for it)
+    const aboard = rideMenu();
+    togglePause();
+    aboard?.[RIDE_ACTIONS[action]]?.();
   } else if (action === 'camera') {
     inputManager.onCameraToggle?.();
     pulseXRControllers(0.22, 16);
@@ -903,8 +1117,13 @@ function placeLaserDot(dot, uv) {
   }
 }
 
+// Where your head is among your hands and controllers, in meters
+const _headPos = new THREE.Vector3();
+const headPos = () =>
+  _headPos.copy(camera.position).divideScalar(unitsPerMeter());
+
 function captureSeatAnchor() {
-  seatOrigin.copy(camera.position);
+  seatOrigin.copy(headPos());
   _headForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
   _headForward.y = 0;
   if (_headForward.lengthSq() > 1e-4) {
@@ -965,13 +1184,13 @@ function ensureXRControllers() {
   vrHandsMesh = createVRHandsInstancedMesh();
   vrHandsMesh.visible = false;
 
-  cameraDolly.add(xrController0);
-  cameraDolly.add(xrController1);
-  cameraDolly.add(xrGrip0);
-  cameraDolly.add(xrGrip1);
-  cameraDolly.add(xrHand0);
-  cameraDolly.add(xrHand1);
-  cameraDolly.add(vrHandsMesh);
+  vrRig.add(xrController0);
+  vrRig.add(xrController1);
+  vrRig.add(xrGrip0);
+  vrRig.add(xrGrip1);
+  vrRig.add(xrHand0);
+  vrRig.add(xrHand1);
+  vrRig.add(vrHandsMesh);
 
   // Fallback select handler strictly for gamepad-less input sources whose
   // select pulse completes within a single frame.
@@ -981,6 +1200,11 @@ function ensureXRControllers() {
     if (!isXRSessionVisible(getActiveXRSession())) return;
     const idx = event?.target === xrController1 ? 1 : 0;
     const hit = _lastControllerHits[idx];
+    if (vrMenuMode === 'activities') {
+      const target = hit.uv && activityAt(hit.uv.x, hit.uv.y);
+      if (target) chooseVRActivity(target);
+      return;
+    }
     if (vrMenuMode === 'map') {
       if (hit.mapTarget && executeVRMapAction(hit.mapTarget, hit.uv)) {
         drawVRMapCard(vrMapHovered);
@@ -988,16 +1212,7 @@ function ensureXRControllers() {
       return;
     }
     const btn = hit.pauseBtn !== -1 ? hit.pauseBtn : vrHoveredButton;
-    const actionMap = [
-      'resume',
-      'map',
-      'exit',
-      'camera',
-      'plane',
-      'headlight',
-      'stickMode',
-    ];
-    const act = actionMap[btn];
+    const act = pauseAction(btn);
     if (act) executePauseMenuAction(act);
   };
 
@@ -1039,6 +1254,125 @@ function drawVRPausePill(hovered = false) {
   if (vrPausePillTexture) vrPausePillTexture.needsUpdate = true;
 }
 
+// --- THE SIGN ---
+// A line or two that floats ahead, below where you look: a ride to get on near
+// you, or the buttons as you sit down on one
+const SIGN = {W: 0.44, H: 0.11, AT: {x: 0, y: -0.3, z: -0.85}};
+const SIGN_FOR = 9; // seconds the buttons show
+let vrSign = null;
+let vrSignCanvas = null;
+let vrSignText = '';
+let vrSignHovered = false;
+let vrSignLeft = 0;
+let vrSignRide = null;
+
+function initVRSign() {
+  vrSignCanvas = document.createElement('canvas');
+  vrSignCanvas.width = 768;
+  vrSignCanvas.height = 192;
+  const map = new THREE.CanvasTexture(vrSignCanvas);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  vrSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(SIGN.W, SIGN.H),
+    new THREE.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    })
+  );
+  vrSign.name = 'vrSign';
+  vrSign.renderOrder = 998;
+  vrSign.rotation.order = 'YXZ';
+  vrSign.visible = false;
+}
+
+function drawVRSign(title, line, hovered) {
+  const text = `${title}|${line}|${hovered}`;
+  if (text === vrSignText) return;
+  vrSignText = text;
+  const ctx = vrSignCanvas.getContext('2d');
+  ctx.clearRect(0, 0, 768, 192);
+  ctx.fillStyle = hovered
+    ? 'rgba(232, 195, 130, 0.96)'
+    : 'rgba(20, 25, 33, 0.88)';
+  ctx.strokeStyle = 'rgba(232, 195, 130, 0.55)';
+  ctx.lineWidth = 5;
+  drawRoundRect(ctx, 6, 6, 756, 180, 48);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (title) {
+    ctx.fillStyle = hovered ? '#161616' : '#e8c382';
+    ctx.font = `bold 62px ${UI_FONT_STACK}`;
+    ctx.fillText(title, 384, 70, 700);
+  }
+  ctx.fillStyle = hovered ? '#161616' : '#ffffff';
+  ctx.font = `${title ? 38 : 42}px ${UI_FONT_STACK}`;
+  ctx.fillText(line, 384, title ? 137 : 98, 700);
+  vrSign.material.map.needsUpdate = true;
+}
+
+// Whether a bare hand points at the sign, which it can then pinch
+function pointsAtSign(h) {
+  if (!vrSign.visible || !h.connected || !h.isHand || !h.rayCtrl?.visible) {
+    return false;
+  }
+  _vrRayMatrix.identity().extractRotation(h.rayCtrl.matrixWorld);
+  vrRaycaster.ray.origin.setFromMatrixPosition(h.rayCtrl.matrixWorld);
+  vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(_vrRayMatrix);
+  const [hit] = vrRaycaster.intersectObject(vrSign);
+  if (!hit) return false;
+  setLaserLength(h.laser, hit.distance / unitsPerMeter());
+  h.laser.visible = true;
+  return true;
+}
+
+const signPinched = {left: true, right: true};
+function updateVRSign(delta, sides, hands) {
+  const aboard = rideMenu();
+  if (aboard !== vrSignRide) {
+    vrSignRide = aboard;
+    vrSignLeft = aboard ? SIGN_FOR : 0;
+  }
+  if (!hooks.isRideFading?.()) vrSignLeft -= delta;
+  const offer = aboard ? null : rideOffer();
+  vrSign.visible = Boolean(offer) || (aboard && !hands && vrSignLeft > 0);
+  if (!vrSign.visible) {
+    signPinched.left = signPinched.right = true;
+    vrSignHovered = false;
+    return;
+  }
+  const c = Math.cos(seatYaw);
+  const s = Math.sin(seatYaw);
+  const {x, y, z} = SIGN.AT;
+  vrSign.position.set(
+    seatOrigin.x + x * c + z * s,
+    seatOrigin.y + y,
+    seatOrigin.z - x * s + z * c
+  );
+  vrSign.rotation.set(-0.34, seatYaw, 0, 'YXZ');
+  vrSignHovered = false;
+  if (offer) {
+    for (const side of ['left', 'right']) {
+      const h = sides[side];
+      const at = pointsAtSign(h);
+      if (at) {
+        vrSignHovered = true;
+        // (or the pinch would take hold of the flight stick)
+        h.grabbing = false;
+        if (h.pinching && !signPinched[side]) offer.board();
+      }
+      signPinched[side] = h.pinching;
+    }
+    const how = hands ? t('Pinch to select') : t('Click a thumbstick');
+    drawVRSign(offer.text, how, vrSignHovered);
+  } else {
+    drawVRSign(rideTrigger(aboard), rideButtons(), false);
+  }
+}
+
 function initVRConsole() {
   if (vrConsoleGroup) return;
   ensureXRControllers();
@@ -1069,7 +1403,9 @@ function initVRConsole() {
   vrConsoleGroup.add(vrStickModel);
   vrConsoleGroup.add(vrThrottleModel);
   vrConsoleGroup.add(vrPausePillMesh);
-  cameraDolly.add(vrConsoleGroup);
+  initVRSign();
+  vrConsoleGroup.add(vrSign);
+  vrRig.add(vrConsoleGroup);
 
   drawVRPausePill(false);
 }
@@ -1132,7 +1468,7 @@ function initVRPauseMenu() {
   vrPauseMenu.add(vrLaserDot0);
   vrPauseMenu.add(vrLaserDot1);
   vrPauseMenu.visible = false;
-  cameraDolly.add(vrPauseMenu);
+  vrRig.add(vrPauseMenu);
 
   drawVRPauseMenu(-1);
 }
@@ -1223,7 +1559,7 @@ function readSlotSideStates(controllers) {
         entry.grabbing = evaluateHandGrab(
           joints,
           side,
-          camera.position,
+          headPos(),
           prevHandGrabState[side],
           fallbackSelect
         );
@@ -1341,7 +1677,7 @@ export var openVRPauseMenu = function () {
   );
 
   // Position directly in front of the player's current head orientation
-  vrPauseMenu.position.copy(camera.position);
+  vrPauseMenu.position.copy(headPos());
   vrPauseMenu.quaternion.copy(camera.quaternion);
   vrPauseMenu.translateZ(-1.8);
   vrPauseMenu.scale.setScalar(vrMenuMode === 'map' ? MAP_MENU_SCALE : 1);
@@ -1351,6 +1687,8 @@ export var openVRPauseMenu = function () {
   vrMapHovered = null;
   if (vrMenuMode === 'map') {
     drawVRMapCard(null);
+  } else if (vrMenuMode === 'activities') {
+    drawVRActivities();
   } else {
     drawVRPauseMenu(-1);
   }
@@ -1448,18 +1786,23 @@ export var updateVRPauseInteraction = function (delta = 1 / 72) {
     const hits = vrRaycaster.intersectObject(vrPauseMesh);
     if (hits.length > 0 && hits[0].uv) {
       const hit = hits[0];
-      if (laser) setLaserLength(laser, hit.distance);
+      if (laser) setLaserLength(laser, hit.distance / unitsPerMeter());
       slotHit.uv = hit.uv;
       placeLaserDot(dot, hit.uv);
       if (isMapMode) {
         slotHit.mapTarget = hitTestVRMapUV(hit.uv.x, hit.uv.y, hitCtx);
       } else {
-        slotHit.pauseBtn = hitTestVRPauseMenuUV(hit.uv.x, hit.uv.y);
+        slotHit.pauseBtn = pauseButtonAt(hit.uv.x, hit.uv.y);
       }
     } else {
       if (laser) setLaserLength(laser, LASER_DEFAULT_LENGTH);
       if (dot) dot.visible = false;
     }
+  }
+
+  if (vrMenuMode === 'activities') {
+    updateVRActivities(controllers);
+    return;
   }
 
   if (!isMapMode) {
@@ -1485,7 +1828,7 @@ export var updateVRPauseInteraction = function (delta = 1 / 72) {
       }
     }
 
-    const action = _vrPauseLatch.poll(controllers, hoveredByHand);
+    const action = _vrPauseLatch.poll(controllers, hoveredByHand, pauseAction);
     if (action) {
       executePauseMenuAction(action);
     }
@@ -1614,9 +1957,10 @@ function pollVRVirtualControls(delta, controllers, isPausedFrame = false) {
     return null;
   }
 
+  const headAt = headPos();
   const headDrift = Math.hypot(
-    camera.position.x - seatOrigin.x,
-    camera.position.z - seatOrigin.z
+    headAt.x - seatOrigin.x,
+    headAt.z - seatOrigin.z
   );
   if (headDrift > 0.45 && !sides.left.grabbing && !sides.right.grabbing) {
     captureSeatAnchor();
@@ -1650,10 +1994,11 @@ function pollVRVirtualControls(delta, controllers, isPausedFrame = false) {
       vrRaycaster.ray.origin.setFromMatrixPosition(h.rayCtrl.matrixWorld);
       vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(_vrRayMatrix);
       const hits = vrRaycaster.intersectObject(vrPausePillMesh);
-      if (hits.length > 0 && hits[0].distance < 1.2) {
+      const far = (hits[0]?.distance ?? Infinity) / unitsPerMeter();
+      if (far < 1.2) {
         h.hoveringPausePill = true;
         anyPillHover = true;
-        setLaserLength(h.laser, hits[0].distance);
+        setLaserLength(h.laser, far);
         h.laser.visible = true;
       } else {
         h.laser.visible = false;
@@ -1668,6 +2013,19 @@ function pollVRVirtualControls(delta, controllers, isPausedFrame = false) {
     drawVRPausePill(vrPausePillHovered);
   }
 
+  updateVRSign(
+    delta,
+    sides,
+    Boolean(controllers?.hasHandInput && !controllers.hasXRGamepad)
+  );
+
+  // Aboard a ride there's nothing to take hold of (only the pause pill, which
+  // shows through the furniture)
+  const aboard = Boolean(rideMenu());
+  if (aboard) sides.left.grabbing = sides.right.grabbing = false;
+  vrPausePillMesh.material.depthTest = !aboard;
+  vrStickModel.visible = vrThrottleModel.visible = !aboard;
+
   const maxSpeed = Math.max(0.01, getMaxFlightSpeedMult());
   const currentNormThrottle = THREE.MathUtils.clamp(
     state.targetFlightSpeed / maxSpeed,
@@ -1679,7 +2037,7 @@ function pollVRVirtualControls(delta, controllers, isPausedFrame = false) {
   const out = _vrVirtualTracker.update({
     left: sides.left,
     right: sides.right,
-    headPos: camera.position,
+    headPos: headPos(),
     seatOrigin,
     seatYaw,
     currentThrottle: currentNormThrottle,
@@ -1981,6 +2339,9 @@ if (renderer && renderer.xr) {
     scene.remove(cameraDolly);
     camera.position.copy(_idealCameraPos);
     camera.lookAt(_currentLookTarget);
+    // (still aboard a ride: back to its own camera)
+    state.isVRPresenting = false;
+    hooks.rideCamera?.(0);
 
     closeVRPauseMenu();
 

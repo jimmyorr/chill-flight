@@ -1033,6 +1033,11 @@ export default {
   'Skip to the top': 'Doğrudan zirveye',
   'Back to flying': 'Uçuşa dön',
   'Swap seats': 'Yer değiştir',
+  'Rides and shows': 'Geziler ve gösteriler',
+  'Click a thumbstick': 'Bir çubuğa bas',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Çubuk: dön · A: yer değiştir · Y: duraklat',
+  'Trigger: {what}': 'Tetik: {what}',
   'Drag to look around': 'Etrafa bakmak için sürükle',
   'Leave photo mode': 'Fotoğraf modundan çık',
   'Take photo': 'Fotoğraf çek',

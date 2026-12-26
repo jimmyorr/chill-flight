@@ -166,6 +166,7 @@ if (cockpitUI) {
 // Pause key, and pausing from modules that load earlier (see hooks.js)
 inputManager.onPauseToggle = () => {
   if (state.isPaused && state.vrOnlyFlow && !checkVRPresenting()) return;
+  if (!state.isPaused && hooks.isRideFading?.()) return;
   togglePause();
 };
 hooks.togglePause = togglePause;

@@ -3,11 +3,12 @@
 // balloon (balloon-ride.js) and skiing (ski.js) share: getting on
 // and off behind a dark curtain, while your own vehicle waits out of sight
 // and the world loads round the camera, as in the debug free camera.
-// A ride is {kind, camera(delta) (moves the camera), stepOff()}.
+// A ride is {kind, camera(delta) (moves the camera), stepOff()}, and `view`
+// (seat-view.js) if you sit on it: those work in a VR headset too.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {scene} from './scene.js';
-import {camera} from './sky.js';
+import {camera, getCameraWorldPosition, renderer} from './sky.js';
 import {hooks} from './hooks.js';
 import {t} from './i18n.js';
 import {uiImpactHaptic} from './haptics.js';
@@ -19,12 +20,20 @@ import {
   headlightGlow,
 } from './airplane.js';
 import {isGroundDrawn, updateChunks} from './terrain-chunks.js';
+import {cameraDolly, vrRig} from './game-input-bindings.js';
 
 // The fade as you get on and off (ms), and the longest it waits for the land
 const FADE = 450;
 const LONGEST = 8000;
 // Your vehicle waits this far above
 const PARKED = 500;
+// The rooms, decks and baskets are built at about this many units a meter. In
+// a headset your head and the space between your eyes grow to match, or you'd
+// sit there like a doll. (Flying, a unit is a meter, as it always was.)
+const UNITS_PER_METER = 4;
+// A push of the stick in a headset turns the seat this far, at once: turning
+// smoothly is what makes people queasy
+const TURN_STEP = Math.PI / 6;
 
 let ride = null;
 let left = null; // called once you're off
@@ -43,7 +52,7 @@ export const isFading = () => busy;
 // Whether the land is there, where you are now
 const landed = () => {
   if (ride && !looked) return false;
-  const {x, z} = ride ? camera.position : planeGroup.position;
+  const {x, z} = ride ? getCameraWorldPosition() : planeGroup.position;
   return isGroundDrawn(x, z);
 };
 
@@ -83,11 +92,11 @@ export function interior(name, build) {
  *  fades in. */
 export function behindCurtain(fn, ready = null) {
   if (busy) return;
-  busy = true;
+  busy = shut = true;
   curtain.classList.add('shut');
   const open = () => {
     curtain.classList.remove('shut');
-    busy = andBack = false;
+    busy = shut = andBack = false;
   };
   setTimeout(() => {
     try {
@@ -109,14 +118,14 @@ export function behindCurtain(fn, ready = null) {
   }, FADE);
 }
 
-/** Whether you could get on something now. */
-export const canRide = () =>
+/** Whether you could get on something now (`inVR`: if it works in a headset). */
+export const canRide = (inVR = true) =>
   !ride &&
   !state.isPaused &&
   !state.isCrashed &&
   !state.photoMode &&
   !state.isFreeCamera &&
-  !state.isVRPresenting &&
+  (inVR || !state.isVRPresenting) &&
   !state.isIntroTransitionActive &&
   !hooks.inGameMode?.() &&
   !hooks.isZen?.();
@@ -134,6 +143,7 @@ export function getOn(next, onLeft) {
   ride = next;
   left = onLeft;
   looked = false;
+  const eye = state.isVRPresenting ? cameraDolly : camera;
   before = {
     andBack,
     vehicle: activePlaneType,
@@ -141,10 +151,11 @@ export function getOn(next, onLeft) {
     at: planeGroup.position.clone(),
     turned: planeGroup.rotation.clone(),
     yaw: planeGroup.rotation.y,
-    eye: camera.position.clone(),
-    look: camera.quaternion.clone(),
+    eye: eye.position.clone(),
+    look: eye.quaternion.clone(),
     speed: state.flightSpeedMultiplier,
-    fov: camera.fov,
+    // (a headset has its own)
+    fov: state.isVRPresenting ? null : camera.fov,
     lamps: [headlight.intensity, headlightGlow.intensity],
   };
   // (it comes along out of sight, and would light the land from up there)
@@ -171,10 +182,14 @@ export function getOff() {
   planeGroup.position.copy(before.at);
   planeGroup.rotation.copy(before.turned);
   planeGroup.updateMatrixWorld();
-  camera.position.copy(before.eye);
-  camera.quaternion.copy(before.look);
-  camera.fov = before.fov;
-  camera.updateProjectionMatrix();
+  const eye = state.isVRPresenting ? cameraDolly : camera;
+  eye.position.copy(before.eye);
+  eye.quaternion.copy(before.look);
+  if (before.fov && !state.isVRPresenting) setFov(before.fov);
+  setHeadScale(1);
+  // (never a jump in plain sight in a headset)
+  dark = 1;
+  updateBlackout(0);
   left();
 }
 
@@ -204,15 +219,16 @@ export function bringVehicle(x, y, z, yaw) {
   planeGroup.position.set(x, y + PARKED, z);
   planeGroup.rotation.set(0, yaw, 0);
   planeGroup.updateMatrixWorld();
-  if (camera.position.distanceToSquared(_lastChunks) > 10000) {
+  const eye = getCameraWorldPosition();
+  if (eye.distanceToSquared(_lastChunks) > 10000) {
+    _lastChunks.copy(eye);
     updateChunks();
-    _lastChunks.copy(camera.position);
   }
 }
 
 /** The view's angle, for a phone that may be turned on the way. */
 export function setFov(fov) {
-  if (Math.abs(camera.fov - fov) < 0.01) return;
+  if (state.isVRPresenting || Math.abs(camera.fov - fov) < 0.01) return;
   camera.fov = fov;
   camera.updateProjectionMatrix();
 }
@@ -261,9 +277,170 @@ export function pauseRide() {
   hooks.togglePause();
 }
 
+// --- WHERE YOU LOOK FROM ---
+const _q = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _eye = new THREE.Vector3();
+
+/** Puts your eyes at x, y, z in something whose place is `matrix` and whose
+ *  front is +z, looking as `view` (seat-view.js) says, with `roll` for a
+ *  carriage's sway. */
+export function lookFrom(matrix, x, y, z, view, roll = 0) {
+  _eye.set(x, y, z).applyMatrix4(matrix);
+  if (state.isVRPresenting) {
+    seatHead(matrix, view);
+    return;
+  }
+  camera.position.copy(_eye);
+  // (the camera looks along -z)
+  _e.set(view.pitch, Math.PI + view.yaw, roll);
+  _q.setFromRotationMatrix(matrix);
+  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+}
+
+// --- IN A HEADSET ---
+// Your head sits where the ride's camera would be. The seat turns with the
+// ride, but stays level: a horizon that tilts, bobs or sways while you sit
+// still is what makes people queasy, so the ferry rocks around you a little
+// instead. Looking up, down and about is all up to you.
+const head = {
+  seen: false, // whether the headset has said where it is yet
+  at: new THREE.Vector3(), // meters, from where it counts from
+  yaw: 0,
+};
+const seat = {
+  at: new THREE.Vector3(), // the head as you sat down: that's the seat's eye
+  yaw: 0,
+  turned: 0, // by the stick
+  settled: false,
+};
+const _eyes = new THREE.Vector3();
+const _ahead = new THREE.Vector3();
+let headScale = 1;
+
+function setHeadScale(scale) {
+  headScale = scale;
+  vrRig.scale.setScalar(scale);
+}
+/** Units a meter of yours is now, in a headset. */
+export const unitsPerMeter = () => headScale;
+
+/** First thing each frame in a headset: notes where your head is, sets your
+ *  eyes as far apart as the ride needs, and works the curtain. */
+export function updateHeadset(delta) {
+  const {cameras} = renderer.xr.getCamera();
+  if (cameras.length) {
+    head.at.set(0, 0, 0);
+    for (const eye of cameras) {
+      // (a pose that has been scaled already is an old one: tracking is lost)
+      const old = eye.userData.scaled?.equals(eye.matrix);
+      if (old) return updateBlackout(delta);
+      head.at.add(_eyes.setFromMatrixPosition(eye.matrix));
+    }
+    head.at.divideScalar(cameras.length);
+    _ahead.setFromMatrixColumn(cameras[0].matrix, 2);
+    // (looking straight up or down says nothing about the way you face)
+    if (Math.hypot(_ahead.x, _ahead.z) > 0.2) {
+      head.yaw = Math.atan2(_ahead.x, _ahead.z);
+    }
+    head.seen = true;
+    if (headScale !== 1) {
+      // Scaled here, not by the dolly, so that distances into the view (fog,
+      // the size of points) stay in units
+      for (const eye of [renderer.xr.getCamera(), ...cameras]) {
+        const e = eye.matrix.elements;
+        for (let i = 12; i < 15; i++) e[i] *= headScale;
+        eye.userData.scaled = (eye.userData.scaled ?? new THREE.Matrix4()).copy(
+          eye.matrix
+        );
+      }
+    }
+  }
+  updateBlackout(delta);
+}
+
+function seatHead(matrix, view) {
+  if (view.fresh || !seat.settled) {
+    seat.at.copy(head.at);
+    seat.yaw = head.yaw;
+    seat.turned = 0;
+    seat.settled = head.seen;
+    view.fresh = false;
+  }
+  setHeadScale(UNITS_PER_METER);
+  const e = matrix.elements;
+  const yaw =
+    Math.atan2(e[8], e[10]) + Math.PI + view.ahead + seat.turned - seat.yaw;
+  cameraDolly.rotation.set(0, yaw, 0);
+  cameraDolly.position
+    .copy(seat.at)
+    .multiplyScalar(-headScale)
+    .applyQuaternion(cameraDolly.quaternion)
+    .add(_eye);
+  cameraDolly.updateMatrixWorld();
+}
+
+// The curtain, all round your head: the page's own can't be seen there
+const blackout = new THREE.Mesh(
+  // (inside out, so its sides face you)
+  new THREE.BoxGeometry(8, 8, 8).scale(-1, 1, 1),
+  new THREE.MeshBasicMaterial({
+    color: 0x14100d,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  })
+);
+blackout.name = 'ride-blackout';
+blackout.renderOrder = 2000;
+blackout.frustumCulled = false;
+blackout.visible = false;
+blackout.userData.skipWaterReflection = true;
+let shut = false;
+let dark = 0;
+
+function updateBlackout(delta) {
+  const step = (delta * 1000) / (FADE * 0.9);
+  dark = THREE.MathUtils.clamp(dark + (shut ? step : -step), 0, 1);
+  blackout.material.opacity = dark;
+  blackout.visible = dark > 0;
+}
+
+renderer?.xr?.addEventListener('sessionstart', () => {
+  head.seen = seat.settled = false;
+  dark = 0;
+  camera.add(blackout);
+  // (holding down the Meta button faces you forwards again)
+  renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => {
+    seat.settled = false;
+  });
+});
+renderer?.xr?.addEventListener('sessionend', () => {
+  camera.remove(blackout);
+  setHeadScale(1);
+});
+
+/** What the headset's menu shows aboard, or null: {swap, leave, leaveText,
+ *  skip, skipText}. */
+export const rideMenu = () => ride?.view ?? null;
+
+// The headset's buttons, aboard (input-manager.js)
+hooks.rideControls = ({swap, act, turn}) => {
+  if (!ride?.view || busy) return;
+  if (turn) seat.turned -= turn * TURN_STEP;
+  if (swap) ride.view.swap();
+  if (act) ride.view.skip?.();
+};
+hooks.isRideFading = () => busy;
+
 // The offer on show (they share one place on the screen, so the first of two
 // near you keeps it)
 let offered = null;
+let offer = null; // {text, board}
+/** What there is to get on just here, for a headset: {text, board} or null. */
+export const rideOffer = () => (busy ? null : offer);
+hooks.boardOffer = () => rideOffer()?.board();
 
 /** The button that offers a ride. Returns {show(on, text)}. */
 export function offerButton(board) {
@@ -281,8 +458,12 @@ export function offerButton(board) {
     /** It fades in and out (style.css), and can't be tapped on the way out. */
     show(want, text) {
       if (want && offered && offered !== button) want = false;
-      if (want) offered = button;
-      else if (offered === button) offered = null;
+      if (want) {
+        offered = button;
+        offer = {text, board};
+      } else if (offered === button) {
+        offered = offer = null;
+      }
       if (want && button.textContent !== text) button.textContent = text;
       if (want === on) return;
       on = want;
@@ -297,8 +478,9 @@ hooks.leaveRide = getOff;
 // flight-camera.js asks first: on a ride, the camera is the ride's
 hooks.rideCamera = (delta) => {
   if (!ride) return false;
-  // A game starting (tag, a race) or VR needs you back at the controls now
-  if (state.isVRPresenting || hooks.inGameMode?.()) {
+  // A game starting (tag, a race) needs you back at the controls now, and you
+  // can't ski in a headset
+  if ((state.isVRPresenting && !ride.view) || hooks.inGameMode?.()) {
     getOff();
     return false;
   }

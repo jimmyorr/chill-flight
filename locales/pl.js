@@ -1027,6 +1027,11 @@ export default {
   'Skip to the top': 'Od razu na szczyt',
   'Back to flying': 'Wróć do latania',
   'Swap seats': 'Zmień miejsce',
+  'Rides and shows': 'Przejażdżki i pokazy',
+  'Click a thumbstick': 'Wciśnij gałkę',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Gałka: obrót · A: zmień miejsce · Y: pauza',
+  'Trigger: {what}': 'Spust: {what}',
   'Drag to look around': 'Przeciągnij, aby się rozejrzeć',
   'Leave photo mode': 'Wyjdź z trybu zdjęć',
   'Take photo': 'Zrób zdjęcie',

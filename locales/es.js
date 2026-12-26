@@ -1029,6 +1029,11 @@ export default {
   'Skip to the top': 'Ir directo arriba',
   'Back to flying': 'Volver a volar',
   'Swap seats': 'Cambiar de asiento',
+  'Rides and shows': 'Paseos y espectáculos',
+  'Click a thumbstick': 'Pulsa una palanca',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Palanca: girar · A: cambiar de asiento · Y: pausa',
+  'Trigger: {what}': 'Gatillo: {what}',
   'Drag to look around': 'Arrastra para mirar alrededor',
   'Leave photo mode': 'Salir del modo foto',
   'Take photo': 'Hacer foto',

@@ -139,6 +139,7 @@ import {
   snowParticles,
   updateWeather,
 } from './weather-manager.js';
+import {updateHeadset} from './ride.js';
 import {
   pulseXRControllers,
   reverseHeadsetDepth,
@@ -476,7 +477,10 @@ function performFrame(timestamp) {
   // windows), let the headset compositor manage native vsync; a 60fps cap
   // drops every other 72Hz/90Hz vsync and cuts 2D headset framerate to 36/45fps
   state.isVRPresenting = renderer && renderer.xr && renderer.xr.isPresenting;
-  if (state.isVRPresenting) reverseHeadsetDepth();
+  if (state.isVRPresenting) {
+    reverseHeadsetDepth();
+    updateHeadset(state.smoothedDelta || 0);
+  }
   const bypassFpsCap =
     state.fastChunkDrain ||
     state.isVRPresenting ||

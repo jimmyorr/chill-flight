@@ -32,6 +32,11 @@ export function checkVRPresenting() {
 }
 export var cameraDolly = new THREE.Group();
 cameraDolly.name = 'cameraDolly';
+// What's in reach (hands, controllers, menus), in the headset's own meters:
+// scaled along with your head where a meter isn't one unit (ride.js)
+export const vrRig = new THREE.Group();
+vrRig.name = 'vrRig';
+cameraDolly.add(vrRig);
 cameraDolly.isCamera = true; // Crucial: Three.js lookAt() points +Z for generic Objects/Groups, but -Z for Cameras
 export {getCameraWorldPosition};
 

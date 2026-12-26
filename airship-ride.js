@@ -6,7 +6,6 @@
 // works as on the train (seat-view.js). ?ride=airship starts there.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
@@ -25,6 +24,7 @@ import {
   getOn,
   interior,
   isFading,
+  lookFrom,
   offerButton,
   setFov,
 } from './ride.js';
@@ -40,9 +40,6 @@ const NIGHT = new THREE.Color(0.86, 0.68, 0.5);
 let aboard = false;
 let seat = 0;
 let room = null;
-const _q = new THREE.Quaternion();
-const _turn = new THREE.Quaternion();
-const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (AIRSHIP_ON) {
   room = interior('airship-room', gondolaRoom);
@@ -74,7 +71,7 @@ export function board() {
   behindCurtain(() => {
     if (!canRide()) return;
     aboard = true;
-    getOn({kind: 'airship', camera: rideAlong, stepOff}, leftIt);
+    getOn({kind: 'airship', camera: rideAlong, stepOff, view}, leftIt);
     sit(0);
     room.furnish();
     openGondola(true);
@@ -137,12 +134,8 @@ function rideAlong(delta) {
   view.update(delta);
   room.mesh.matrix.copy(airship.matrix);
   room.mesh.matrixWorldNeedsUpdate = true;
-  _q.setFromRotationMatrix(airship.matrix);
   const at = GONDOLA_SEATS[seat];
-  camera.position.set(at.x, at.y, at.z).applyMatrix4(airship.matrix);
-  // (the camera looks along -z, and the ship's front is +z)
-  _e.set(view.pitch, Math.PI + view.yaw, 0);
-  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+  lookFrom(airship.matrix, at.x, at.y, at.z, view);
   room.mesh.material.color.lerpColors(
     NIGHT,
     DAY,

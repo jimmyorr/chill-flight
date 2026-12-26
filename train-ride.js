@@ -8,7 +8,6 @@
 // debug free camera. ?ride=1 starts aboard.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
@@ -28,6 +27,7 @@ import {
   getOn,
   interior,
   isFading,
+  lookFrom,
   offerButton,
   setFov,
 } from './ride.js';
@@ -54,9 +54,6 @@ let way = 1; // The way your seat faces along it: as the train went when you sat
 let time = 0;
 let sinceClack = 0;
 let room = null;
-const _q = new THREE.Quaternion();
-const _turn = new THREE.Quaternion();
-const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (train) {
   room = interior('train-room', carriageRoom);
@@ -90,7 +87,7 @@ function board() {
   behindCurtain(() => {
     if (!canRide()) return;
     aboard = true;
-    getOn({kind: 'train', camera: rideAlong, stepOff}, leftIt);
+    getOn({kind: 'train', camera: rideAlong, stepOff, view}, leftIt);
     const car = rideCar();
     // The sea is to the east
     side = car.matrix.elements[0] > 0 ? 1 : -1;
@@ -171,21 +168,21 @@ function rideAlong(delta) {
   view.update(delta);
 
   // The gentlest sway, more at speed
+  // (none in a headset, where it isn't gentle at all)
   const go = train.speed / 62;
-  const sway = Math.sin(time * 1.7) * 0.5 + Math.sin(time * 2.9 + 1) * 0.5;
-  const nod = Math.sin(time * 5.3) * 0.6 + Math.sin(time * 7.9 + 2) * 0.4;
-  camera.position
-    .set(
-      side * RIDER.x + sway * 0.03 * go,
-      ROOM.FLOOR + RIDER.y + nod * 0.018 * go,
-      // The seat faces the way the train goes, its back behind you
-      way * RIDER.z
-    )
-    .applyMatrix4(car.matrix);
-  _q.setFromRotationMatrix(car.matrix);
-  // The camera looks along -z, and the carriage's front is +z
-  _e.set(view.pitch, Math.PI + view.yaw, sway * 0.0035 * go);
-  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+  const shake = state.isVRPresenting ? 0 : 0.5;
+  const sway = (Math.sin(time * 1.7) + Math.sin(time * 2.9 + 1)) * shake;
+  const nod =
+    (Math.sin(time * 5.3) * 1.2 + Math.sin(time * 7.9 + 2) * 0.8) * shake;
+  lookFrom(
+    car.matrix,
+    side * RIDER.x + sway * 0.03 * go,
+    ROOM.FLOOR + RIDER.y + nod * 0.018 * go,
+    // The seat faces the way the train goes, its back behind you
+    way * RIDER.z,
+    view,
+    sway * 0.0035 * go
+  );
 
   room.mesh.matrix.copy(car.matrix);
   room.mesh.matrixWorldNeedsUpdate = true;

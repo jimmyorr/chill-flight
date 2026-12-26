@@ -1032,6 +1032,11 @@ export default {
   'Skip to the top': 'Aller direct en haut',
   'Back to flying': 'Reprendre le vol',
   'Swap seats': 'Changer de place',
+  'Rides and shows': 'Balades et spectacles',
+  'Click a thumbstick': 'Clique sur un stick',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Stick : tourner · A : changer de place · Y : pause',
+  'Trigger: {what}': 'Gâchette : {what}',
   'Drag to look around': 'Glisse pour regarder autour de toi',
   'Leave photo mode': 'Quitter le mode photo',
   'Take photo': 'Prendre une photo',

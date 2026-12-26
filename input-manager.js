@@ -1224,6 +1224,26 @@ export class InputManager {
         return;
       }
 
+      // Aboard a ride there's nothing to fly: the sticks turn your seat, and
+      // the buttons do what the ride offers
+      if (state.riding) {
+        this.releaseStickFlick();
+        this._virtualStickActive = false;
+        Object.assign(this.state.gamepad, {
+          steeringActive: false,
+          x: 0,
+          y: 0,
+          throttlingUp: false,
+          throttlingDown: false,
+          gripTurn: 0,
+          gripRoll: 0,
+        });
+        const events = this._vrButtons.pollRide(controllers);
+        this._vrButtons.syncFlightHeld(controllers);
+        hooks.rideControls?.(events);
+        return;
+      }
+
       if (
         !controllers.hasXRGamepad &&
         !controllers.hasHandInput &&
@@ -1336,6 +1356,7 @@ export class InputManager {
             this.onHeadlightToggle();
           }
           if (events.plane && this.onPlaneToggle) this.onPlaneToggle();
+          if (events.board) hooks.boardOffer?.();
         } else {
           this.state.gamepad.gripTurn = 0;
           this.state.gamepad.gripRoll = 0;

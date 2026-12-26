@@ -1038,6 +1038,11 @@ export default {
   'Skip to the top': 'Langsung ke puncak',
   'Back to flying': 'Kembali terbang',
   'Swap seats': 'Pindah tempat duduk',
+  'Rides and shows': 'Wahana dan pertunjukan',
+  'Click a thumbstick': 'Klik salah satu stik',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Stik: berputar · A: pindah tempat duduk · Y: jeda',
+  'Trigger: {what}': 'Picu: {what}',
   'Drag to look around': 'Geser untuk melihat sekeliling',
   'Leave photo mode': 'Keluar dari mode foto',
   'Take photo': 'Ambil foto',

@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import {state} from './state.js';
 import {scene} from './scene.js';
-import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
@@ -27,6 +26,7 @@ import {
   getOn,
   interior,
   isFading,
+  lookFrom,
   offerButton,
   setFov,
 } from './ride.js';
@@ -43,9 +43,6 @@ let lining = null;
 // The awning's light, by day and by lamplight (times its colors)
 const DAY = new THREE.Color(0.95, 0.93, 0.9);
 const NIGHT = new THREE.Color(0.42, 0.33, 0.24);
-const _q = new THREE.Quaternion();
-const _turn = new THREE.Quaternion();
-const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (ferry) {
   // The deck's planks, benches and so on, too fine to be seen from outside:
@@ -86,7 +83,7 @@ export function board() {
   behindCurtain(() => {
     if (!canRide()) return;
     aboard = true;
-    getOn({kind: 'ferry', camera: rideAlong, stepOff}, leftIt);
+    getOn({kind: 'ferry', camera: rideAlong, stepOff, view}, leftIt);
     sit(0);
     if (!deck.geometry.attributes.position) {
       deck.geometry = ferryDeck(ART_POST ? 1 : 1.4);
@@ -153,11 +150,7 @@ function rideAlong(delta) {
   updateFerry(delta);
   view.update(delta);
   const at = FERRY_SEATS[seat];
-  camera.position.set(at.x, at.y, at.z).applyMatrix4(ferry.matrix);
-  _q.setFromRotationMatrix(ferry.matrix);
-  // (the camera looks along -z, and the bow is +z)
-  _e.set(view.pitch, Math.PI + view.yaw, 0);
-  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+  lookFrom(ferry.matrix, at.x, at.y, at.z, view);
   deck.setMatrixAt(0, ferry.matrix);
   deck.instanceMatrix.needsUpdate = true;
   deck.boundingSphere.center.set(ferry.x, WATER_LEVEL + 15, ferry.z);

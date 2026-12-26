@@ -1157,6 +1157,9 @@ export function createVRButtonTracker(gripWindowMs = STICK_FLICK_WINDOW_MS) {
   let rightGripTapCount = 0;
   let leftGripLastSqueeze = -Infinity;
   let rightGripLastSqueeze = -Infinity;
+  let boardHeld = false;
+  let triggerHeld = false;
+  let turnHeld = false;
 
   function defaultNow() {
     return typeof performance !== 'undefined' &&
@@ -1170,6 +1173,7 @@ export function createVRButtonTracker(gripWindowMs = STICK_FLICK_WINDOW_MS) {
       camera: isPressed(rightGp, 4), // Quest Right A
       headlight: isPressed(rightGp, 5), // Quest Right B
       plane: isPressed(leftGp, 4), // Quest Left X
+      board: isPressed(leftGp, 3) || isPressed(rightGp, 3), // Stick clicks
     };
   }
 
@@ -1183,8 +1187,36 @@ export function createVRButtonTracker(gripWindowMs = STICK_FLICK_WINDOW_MS) {
       return triggered;
     },
 
+    /**
+     * Aboard a ride: A swaps seats, a trigger does what the ride offers (the
+     * balloon's burner), and a stick pushed to the side turns the seat a step
+     * (turn is 1 to the right, -1 to the left, once a push). Call it before
+     * syncFlightHeld.
+     */
+    pollRide(controllers) {
+      const swap = isPressed(controllers.rightGp, 4);
+      const {rt, lt} = readXRTriggers(controllers);
+      // (a trigger still held from boarding, or from the menu, is no press)
+      const trigger = Math.max(rt, lt) > (triggerHeld ? 0.3 : 0.6);
+      const {rawX} = readCombinedThumbstick(controllers, STICK_DEADZONE);
+      const pushed = Math.abs(rawX) > (turnHeld ? 0.35 : 0.7);
+      const events = {
+        swap: swap && !cameraHeld,
+        act: trigger && !triggerHeld,
+        turn: pushed && !turnHeld ? Math.sign(rawX) : 0,
+      };
+      triggerHeld = trigger;
+      turnHeld = pushed;
+      return events;
+    },
+
     syncFlightHeld(controllers) {
       const next = readFlightStates(controllers);
+      boardHeld = next.board;
+      if (controllers) {
+        const {rt, lt} = readXRTriggers(controllers);
+        triggerHeld = Math.max(rt, lt) > (triggerHeld ? 0.3 : 0.6);
+      }
       cameraHeld = next.camera;
       headlightHeld = next.headlight;
       planeHeld = next.plane;
@@ -1258,12 +1290,14 @@ export function createVRButtonTracker(gripWindowMs = STICK_FLICK_WINDOW_MS) {
         camera: next.camera && !cameraHeld,
         headlight: next.headlight && !headlightHeld,
         plane: next.plane && !planeHeld,
+        board: next.board && !boardHeld,
         gripTurn,
         gripRoll,
       };
       cameraHeld = next.camera;
       headlightHeld = next.headlight;
       planeHeld = next.plane;
+      boardHeld = next.board;
       return events;
     },
 
@@ -1272,6 +1306,7 @@ export function createVRButtonTracker(gripWindowMs = STICK_FLICK_WINDOW_MS) {
       cameraHeld = false;
       headlightHeld = false;
       planeHeld = false;
+      boardHeld = triggerHeld = turnHeld = false;
       leftGripHeld = false;
       rightGripHeld = false;
       leftGripPauseLatch = false;
@@ -1284,10 +1319,24 @@ export function createVRButtonTracker(gripWindowMs = STICK_FLICK_WINDOW_MS) {
   };
 }
 
+const PAUSE_ACTIONS = [
+  'resume',
+  'map',
+  'exit',
+  'camera',
+  'plane',
+  'headlight',
+  'stickMode',
+  'activities',
+];
+/** What a button of the VR pause card does, by its index. */
+export const pauseMenuAction = (index) => PAUSE_ACTIONS[index];
+
 /**
  * Maps UV coordinates on the 1024x680 VR pause card mesh to button index:
  * 0 = Resume flight, 1 = Map (in-VR 3D world map), 2 = Exit VR,
  * 3 = Camera pill, 4 = Vehicle pill, 5 = Lights pill, 6 = Stick mode pill,
+ * 7 = Activities (beside Map),
  * -1 = outside.
  */
 export function hitTestVRPauseMenuUV(u, v) {
@@ -1296,7 +1345,7 @@ export function hitTestVRPauseMenuUV(u, v) {
   const cy = (1.0 - v) * 680;
   if (cx >= 160 && cx <= 864) {
     if (cy >= 178 && cy <= 260) return 0;
-    if (cy >= 272 && cy <= 354) return 1;
+    if (cy >= 272 && cy <= 354) return cx <= 506 ? 1 : cx >= 518 ? 7 : -1;
     if (cy >= 366 && cy <= 448) return 2;
     if (cy >= 462 && cy <= 526) {
       if (cx <= 328) return 3;
@@ -1517,7 +1566,8 @@ export function createVRPauseInputLatch() {
       rightGripLatched = readMapGripZoom(cur.rightGrip, false).rawHeld;
     },
 
-    poll(controllers, hoveredButton) {
+    /** `actionOf` names a button's action by its index. */
+    poll(controllers, hoveredButton, actionOf = pauseMenuAction) {
       const cur = readStates(controllers);
       const freshRightTrigger = cur.rightTrigger && !rightTriggerLatched;
       const freshLeftTrigger = cur.leftTrigger && !leftTriggerLatched;
@@ -1532,13 +1582,8 @@ export function createVRPauseInputLatch() {
       if (freshRightTrigger || freshLeftTrigger) {
         const hand = freshRightTrigger ? 'right' : 'left';
         const btn = resolveHandTarget(hoveredButton, hand);
-        if (btn === 0) return 'resume';
-        if (btn === 1) return 'map';
-        if (btn === 2) return 'exit';
-        if (btn === 3) return 'camera';
-        if (btn === 4) return 'plane';
-        if (btn === 5) return 'headlight';
-        if (btn === 6) return 'stickMode';
+        const action = actionOf(btn);
+        if (action) return action;
       }
       if (freshExit) return 'exit';
       if (freshResume) return 'resume';

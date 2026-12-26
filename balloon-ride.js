@@ -6,7 +6,6 @@
 // ?ride=balloon starts aboard.
 import * as THREE from 'three';
 import {state} from './state.js';
-import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
@@ -35,6 +34,7 @@ import {
   getOn,
   interior,
   isFading,
+  lookFrom,
   offerButton,
   setFov,
 } from './ride.js';
@@ -52,9 +52,6 @@ let aboard = false;
 let seat = 0;
 let basket = null;
 const found = {balloon: null, far: Infinity};
-const _q = new THREE.Quaternion();
-const _turn = new THREE.Quaternion();
-const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 if (HOT_AIR_ON) {
   basket = interior('balloon-basket', basketModel);
@@ -91,7 +88,7 @@ export function board(bring = false) {
     const {balloon} = nearestBalloon(planeGroup.position, found);
     if (!balloon) return;
     aboard = asked = true;
-    getOn({kind: 'balloon', camera: rideAlong, stepOff}, leftIt);
+    getOn({kind: 'balloon', camera: rideAlong, stepOff, view}, leftIt);
     boardBalloon(balloon);
     // Looking towards the rest of the flight, to begin with
     let x = 0;
@@ -182,13 +179,9 @@ function rideAlong(delta) {
   if (!b) return;
   view.update(delta);
   basket.mesh.matrix.copy(balloonPlace());
-  _q.setFromRotationMatrix(basket.mesh.matrix);
   basket.mesh.matrixWorldNeedsUpdate = true;
   const at = BASKET_SEATS[seat];
-  camera.position.set(at.x, at.y, at.z).applyMatrix4(basket.mesh.matrix);
-  // (the camera looks along -z, and the basket's front is +z)
-  _e.set(view.pitch, Math.PI + view.yaw, 0);
-  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+  lookFrom(basket.mesh.matrix, at.x, at.y, at.z, view);
   const day = Math.min(1, state.dayFactor ?? 1);
   basket.mesh.material.color
     .lerpColors(NIGHT, DAY, day)

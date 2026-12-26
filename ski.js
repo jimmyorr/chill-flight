@@ -331,11 +331,11 @@ const nearest = () => {
 };
 
 function goSkiing(which = nearest()) {
-  if (!which || !canRide()) return;
+  if (!which || !canRide(false)) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
-    if (!canRide()) return;
+    if (!canRide(false)) return;
     goTo(which);
     on = true;
     getOn({kind: 'ski', camera: skiAlong, stepOff}, leftIt);
@@ -427,7 +427,7 @@ let lifted = false;
 /** Shows or hides the offer; called once per frame while flying. */
 export function updateSkiing() {
   if (!cableCars.length || on) return;
-  const can = canRide();
+  const can = canRide(false);
   if (start && can && !asked) {
     asked = true;
     goSkiing(cableCars[start - 1]);

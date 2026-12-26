@@ -37,6 +37,7 @@ const ACTIVITIES = [
     name: () => t('Skiing'),
     about: () => t('Down a snowy mountain'),
     on: () => cableCars.length > 0,
+    flat: true, // (not in a headset: too fast to be gentle)
     places: () =>
       cableCars.map((car) => ({
         name: t(car.line.name),
@@ -88,6 +89,8 @@ const ACTIVITIES = [
   },
 ];
 
+const pictureOf = (id) => `./assets/activities/${id}.webp`;
+
 function close() {
   overlay.style.display = 'none';
   trackScreen(state.isPaused ? 'pause' : 'flight');
@@ -108,6 +111,20 @@ function setOut(go, ready = () => true) {
   start();
 }
 
+// The same list on the headset's menu (vr-manager.js): {id, name(), picture,
+// go()}, or none while a game is on
+hooks.vrActivities = () =>
+  hooks.inGameMode?.()
+    ? []
+    : ACTIVITIES.filter((a) => !a.flat && a.on()).map(
+        ({id, name, go, ready}) => ({
+          id,
+          name: name(),
+          picture: pictureOf(id),
+          go: () => setOut(go, ready),
+        })
+      );
+
 function button(className, onTap) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -124,7 +141,7 @@ function card({id, name, about, go, places, ready}) {
   });
   b.dataset.activity = id;
   const picture = document.createElement('img');
-  picture.src = `./assets/activities/${id}.webp`;
+  picture.src = pictureOf(id);
   picture.alt = '';
   picture.width = 400;
   picture.height = 250;

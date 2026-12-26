@@ -1026,6 +1026,11 @@ export default {
   'Skip to the top': 'Одразу на вершину',
   'Back to flying': 'Повернутися до польоту',
   'Swap seats': 'Змінити місце',
+  'Rides and shows': 'Поїздки та видовища',
+  'Click a thumbstick': 'Натисни на стік',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Стік: поворот · A: змінити місце · Y: пауза',
+  'Trigger: {what}': 'Курок: {what}',
   'Drag to look around': 'Потягни, щоб озирнутися',
   'Leave photo mode': 'Вийти з фоторежиму',
   'Take photo': 'Зробити фото',

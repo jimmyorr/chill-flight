@@ -1030,6 +1030,11 @@ export default {
   'Skip to the top': 'Vai subito in cima',
   'Back to flying': 'Torna a volare',
   'Swap seats': 'Cambia posto',
+  'Rides and shows': 'Gite e spettacoli',
+  'Click a thumbstick': 'Premi una levetta',
+  'Stick: turn · A: swap seats · Y: pause':
+    'Levetta: gira · A: cambia posto · Y: pausa',
+  'Trigger: {what}': 'Grilletto: {what}',
   'Drag to look around': 'Trascina per guardarti intorno',
   'Leave photo mode': 'Esci dalla modalità foto',
   'Take photo': 'Scatta una foto',

@@ -997,6 +997,11 @@ export default {
   'Skip to the top': '바로 정상으로',
   'Back to flying': '비행으로 돌아가기',
   'Swap seats': '자리 바꾸기',
+  'Rides and shows': '탈것과 볼거리',
+  'Click a thumbstick': '스틱을 누르세요',
+  'Stick: turn · A: swap seats · Y: pause':
+    '스틱: 회전 · A: 자리 바꾸기 · Y: 일시정지',
+  'Trigger: {what}': '트리거: {what}',
   'Drag to look around': '드래그해서 둘러보세요',
   'Leave photo mode': '사진 모드 나가기',
   'Take photo': '사진 찍기',

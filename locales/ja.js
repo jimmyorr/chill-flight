@@ -1010,6 +1010,11 @@ export default {
   'Skip to the top': 'すぐに頂上へ',
   'Back to flying': '飛行に戻る',
   'Swap seats': '席を替わる',
+  'Rides and shows': '乗り物とショー',
+  'Click a thumbstick': 'スティックを押し込む',
+  'Stick: turn · A: swap seats · Y: pause':
+    'スティック: 向きを変える · A: 席を替わる · Y: ポーズ',
+  'Trigger: {what}': 'トリガー: {what}',
   'Drag to look around': 'ドラッグで見回す',
   'Leave photo mode': 'フォトモードを終了',
   'Take photo': '写真を撮る',

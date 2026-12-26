@@ -100,8 +100,20 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   return {
     yaw: 0,
     pitch: 0,
+    // The way the seat faces, and whether you've only just sat down in it: in
+    // a headset the seat faces that way, and your head does the rest (ride.js)
+    ahead: 0,
+    fresh: true,
+    // What its buttons do, for the headset's menu
+    leave,
+    swap,
+    skip,
+    leaveText: '',
+    skipText: '',
     /** Shows it; leaveText says what ✕ does, skipText what skip does. */
     open(leaveText, skipText = '') {
+      this.leaveText = leaveText;
+      this.skipText = skipText;
       skipBtn.textContent = skipText;
       for (const [btn, text] of [
         [closeBtn, leaveText],
@@ -124,8 +136,9 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
       held.clear();
     },
     face(yaw, pitch) {
-      this.yaw = yaw;
+      this.yaw = this.ahead = yaw;
       this.pitch = pitch;
+      this.fresh = true;
       turned = tipped = 0;
     },
     /** Each frame: brings yaw and pitch on. */

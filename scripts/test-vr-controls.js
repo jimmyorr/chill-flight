@@ -491,12 +491,59 @@ function makeSession(leftOpts, rightOpts) {
   );
 }
 
+// Aboard a ride: the stick turns the seat a step a push, A swaps seats and a
+// trigger does what the ride offers, each once; a stick click gets you on
+{
+  const btns = createVRButtonTracker();
+  const pad = (left, right) => extractXRControllers(makeSession(left, right));
+  const quiet = (e) => !e.swap && !e.act && e.turn === 0;
+  const still = pad({}, {});
+  const ride = (controllers) => {
+    const events = btns.pollRide(controllers);
+    btns.syncFlightHeld(controllers);
+    return events;
+  };
+  const click = pad({stickClick: true}, {});
+  check(
+    'a thumbstick click boards once',
+    btns.pollFlightButtons(still, 0).board === false &&
+      btns.pollFlightButtons(click, 10).board === true &&
+      btns.pollFlightButtons(click, 20).board === false
+  );
+  ride(still);
+  const right = pad({}, {axes: [0, 0, 0.9, 0]});
+  const left = pad({axes: [0, 0, -0.9, 0]}, {});
+  check(
+    'a push of either stick turns the seat one step',
+    ride(right).turn === 1 &&
+      ride(right).turn === 0 &&
+      quiet(ride(still)) &&
+      ride(left).turn === -1
+  );
+  ride(still);
+  const swap = pad({}, {primary: true});
+  check(
+    'A swaps seats once, and does nothing to the camera on getting off',
+    ride(swap).swap &&
+      !ride(swap).swap &&
+      !btns.pollFlightButtons(swap, 30).camera
+  );
+  ride(still);
+  const squeeze = (trigger) => ride(pad({}, {trigger})).act;
+  check(
+    'a slow squeeze of the trigger counts once',
+    !squeeze(0.4) && squeeze(0.8) && !squeeze(0.5) && !squeeze(0.8)
+  );
+}
+
 // 7. Pause menu UV hit-testing (main buttons + 4 quick-action pills)
 {
   check(
-    'UV hit-test maps Resume, Map, Exit VR, Camera, Vehicle, Lights, Stick mode pills, and card margins accurately',
+    'UV hit-test maps Resume, Map, Activities, Exit VR, Camera, Vehicle, Lights, Stick mode pills, and card margins accurately',
     hitTestVRPauseMenuUV(0.5, 1 - 219 / 680) === 0 &&
-      hitTestVRPauseMenuUV(0.5, 1 - 313 / 680) === 1 &&
+      hitTestVRPauseMenuUV(334 / 1024, 1 - 313 / 680) === 1 &&
+      hitTestVRPauseMenuUV(690 / 1024, 1 - 313 / 680) === 7 &&
+      hitTestVRPauseMenuUV(0.5, 1 - 313 / 680) === -1 &&
       hitTestVRPauseMenuUV(0.5, 1 - 407 / 680) === 2 &&
       hitTestVRPauseMenuUV(245 / 1024, 1 - 494 / 680) === 3 &&
       hitTestVRPauseMenuUV(423 / 1024, 1 - 494 / 680) === 4 &&

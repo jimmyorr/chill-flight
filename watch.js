@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
-import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
@@ -41,6 +40,7 @@ import {
   getOff,
   getOn,
   isFading,
+  lookFrom,
   offerButton,
   setFov,
 } from './ride.js';
@@ -62,7 +62,6 @@ let spots = [];
 let spot = 0;
 let lookout = null;
 const _q = new THREE.Quaternion();
-const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _p = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);
@@ -246,7 +245,7 @@ export function sitDown(kind = null) {
       return;
     }
     seated = true;
-    getOn({kind: 'watch', camera: watch, stepOff: getUp}, gotUp);
+    getOn({kind: 'watch', camera: watch, stepOff: getUp, view}, gotUp);
     settle(0);
     lookout.visible = true;
     view.open(t('Back to flying'));
@@ -325,13 +324,10 @@ function watch(delta) {
   _q.setFromEuler(_e.set(0, at.yaw, 0));
   lookout.matrix.compose(_p.set(at.x, at.y, at.z), _q, _one);
   lookout.matrixWorldNeedsUpdate = true;
-  const breath = Math.sin(time * 1.3) * 0.02;
-  camera.position
-    .set(LOOKOUT.EYE.x, LOOKOUT.EYE.y + breath, LOOKOUT.EYE.z)
-    .applyMatrix4(lookout.matrix);
-  // (the camera looks along -z, the lookout along +z)
-  _e.set(view.pitch, Math.PI + view.yaw, 0);
-  camera.quaternion.copy(_q).multiply(_turn.setFromEuler(_e));
+  // (you do your own breathing in a headset)
+  const breath = state.isVRPresenting ? 0 : Math.sin(time * 1.3) * 0.02;
+  const {x, y, z} = LOOKOUT.EYE;
+  lookFrom(lookout.matrix, x, y + breath, z, view);
   setFov(tall() ? FOV.TALL : FOV.WIDE);
   bringVehicle(at.x, at.y, at.z, at.yaw + Math.PI);
 }

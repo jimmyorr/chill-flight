@@ -25,6 +25,10 @@ export const hooks = {
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there
   leaveRide: null, // ride.js: off the train, ferry or skis, if you're on one
   rideCamera: null, // ride.js: (delta) => whether you're on a ride
+  rideControls: null, // ride.js: ({swap, act, turn}) => void, a headset's buttons aboard
+  boardOffer: null, // ride.js: gets on what's offered, if anything
+  vrActivities: null, // activities.js: () => [{id, name, picture, go}] for the VR menu
+  isRideFading: null, // ride.js: () => whether you're getting on or off
   parkBuggy: null, // buggy.js: sets the buggy down where it is, stopped
   syncSmokeUI: null, // game-ui.js: updates the smoke button when forced on/off
   inGameMode: null, // multiplayer.js: () => whether tag, race or fight is on
