@@ -81,7 +81,8 @@ const RIDE_LINKS = {
   'ride=ferry': 'ferry',
   'ride=balloon': 'balloon',
   'ride=airship': 'airship',
-  'watch=1': 'watch',
+  // (midnight on a night of fireworks, held there)
+  'watch=1&clock=1080000&timeSpeed=0': 'watch',
 };
 for (const [link, ride] of Object.entries(RIDE_LINKS)) {
   PAGES.push({
