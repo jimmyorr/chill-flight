@@ -6167,8 +6167,25 @@ function isFarChunk({cx, cz}) {
   return Math.hypot(cx - x / CHUNK_SIZE, cz - z / CHUNK_SIZE) > 4;
 }
 
+// In flight, far land waits its turn, so that no frame does two heavy things:
+// not while the props' tiles catch up with the plane's new chunk (rebuildAll),
+// nor right after a frame that built some. At the draw distance nobody sees it
+// come a few frames later
+const FAR_WAIT_MS = 500; // at most, for the tiles
+let _farWaitFrom = 0;
+let _builtLastFrame = false;
+function mustFarWait(now) {
+  if (state.isPaused || state.isWarmingUp || state.fastChunkDrain) return false;
+  if (!globalInstancer._isCatchingUp) {
+    _farWaitFrom = 0;
+    return _builtLastFrame;
+  }
+  _farWaitFrom ||= now;
+  return _builtLastFrame || now - _farWaitFrom < FAR_WAIT_MS;
+}
+
 // Builds ready chunks, highest priority first, until budgetMs is used up
-// (always at least one per frame, so loading never stalls).
+// (while loading, always at least one per frame, so it never stalls).
 export function processChunkQueue(budgetMs = 4) {
   setWorkerPace();
   const start = performance.now();
@@ -6185,6 +6202,8 @@ export function processChunkQueue(budgetMs = 4) {
     _hasPendingEvictions = moreRemain;
     if (evicted > 0) globalInstancer.requestRebuildSoon();
   }
+  const farWaits = mustFarWait(start);
+  _builtLastFrame = false;
   if (state.chunkQueue.length === 0) return 1.0;
 
   while (state.chunkQueue.length > 0) {
@@ -6196,6 +6215,7 @@ export function processChunkQueue(budgetMs = 4) {
       }
     }
     if (itemIdx === -1) break;
+    if (farWaits && isFarChunk(state.chunkQueue[itemIdx])) break;
 
     const item = state.chunkQueue.splice(itemIdx, 1)[0];
     chunkQueueSet.delete(item.key);
@@ -6204,6 +6224,7 @@ export function processChunkQueue(budgetMs = 4) {
     workerChunkFailed.delete(item.key);
 
     if (!chunks.has(item.key)) {
+      _builtLastFrame = true;
       chunks.set(item.key, generateChunk(item.cx, item.cz, workerData));
       if (isFarChunk(item)) globalInstancer.requestRebuildSoon();
       else globalInstancer.requestRebuild();
