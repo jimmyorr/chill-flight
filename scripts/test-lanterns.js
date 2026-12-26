@@ -18,7 +18,7 @@ import {
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {VIEW_SPOT, viewSpots} from '../viewpoint-logic.js';
-import {nightKind} from '../night-calendar.js';
+import {NIGHTS, nextNight, nightKind} from '../night-calendar.js';
 import {
   LANTERNS,
   lanternAt,
@@ -170,6 +170,17 @@ check(
   check(few.length === 0, `two places to watch each from, at least ${few}`);
   check(hidden.length === 0, `with nothing in between ${hidden}`);
 }
+
+// A show from the Activities screen has the next night of its kind
+check(
+  NIGHTS.every((kind) =>
+    [0, 1, 2, 4983].every((n) => {
+      const night = nextNight(n, kind);
+      return nightKind(night) === kind && night >= n && night < n + 3;
+    })
+  ),
+  'each kind of night is never more than two away'
+);
 
 if (failed) process.exit(1);
 console.log('All lantern checks passed.');

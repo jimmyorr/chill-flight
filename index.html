@@ -167,6 +167,16 @@
               Together<span id="fly-tab-dot" class="fly-tab-dot" hidden></span>
             </button>
           </div>
+          <!-- How to fly, the tap moves, and a Try for each (tap-help.js) -->
+          <button
+            type="button"
+            id="help-btn"
+            class="achievements-close-btn pause-close-btn pause-help-btn"
+            title="Help"
+            aria-label="Help"
+          >
+            ?
+          </button>
           <button
             type="button"
             id="resume-btn"
@@ -920,18 +930,26 @@
 
         <div class="customization-footer" data-no-sheet-drag="true">
           <div class="pause-actions-row">
-            <!-- The tap moves, and a Try for each (tap-help.js) -->
-            <button id="help-btn" class="pause-tile-btn" title="Help">
+            <!-- Rides, skiing and shows to go to (activities.js) -->
+            <button
+              id="activities-btn"
+              class="pause-tile-btn"
+              title="Activities"
+            >
               <svg
                 class="pause-tile-icon"
                 aria-hidden="true"
                 viewBox="0 0 24 24"
               >
-                <circle cx="12" cy="12" r="10"></circle>
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                <path
+                  d="M12 2a7 7 0 0 1 7 7c0 4-3.6 6.6-4.6 8.4H9.6C8.6 15.6 5 13 5 9a7 7 0 0 1 7-7z"
+                ></path>
+                <path
+                  d="M12 2c-2.2 2-3 4.5-3 7s.7 6 1.5 8.4M12 2c2.2 2 3 4.5 3 7s-.7 6-1.5 8.4"
+                ></path>
+                <path d="M9.8 21.5h4.4"></path>
               </svg>
-              <span>Help</span>
+              <span>Activities</span>
             </button>
             <button
               id="achievements-btn"
@@ -1088,6 +1106,32 @@
         </div>
         <!-- Today's finds and your photos (logbook-screen.js) -->
         <div class="journal-panel" data-panel="logbook" hidden></div>
+      </div>
+    </div>
+
+    <!-- Rides, skiing and shows to go to (activities.js) -->
+    <div
+      id="activities-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="activities-title"
+    >
+      <div class="achievements-content">
+        <div class="sheet-grabber" aria-hidden="true"></div>
+        <div class="achievements-header">
+          <h2 id="activities-title" class="activities-title">Activities</h2>
+          <button
+            type="button"
+            id="activities-close-btn"
+            class="achievements-close-btn"
+            title="Close"
+            aria-label="Close"
+          >
+            ✕
+          </button>
+        </div>
+        <p id="activities-note" hidden></p>
+        <div id="activities-grid" class="activities-grid"></div>
       </div>
     </div>
 

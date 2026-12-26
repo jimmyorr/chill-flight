@@ -146,6 +146,15 @@ if (typeof document !== 'undefined') {
       timer: null,
     },
     {
+      id: 'activities-overlay',
+      getContainer: () => document.getElementById('activities-overlay'),
+      getSheet: () =>
+        document.querySelector('#activities-overlay .achievements-content'),
+      isOpen: (c) => isVisibleOverlay(c),
+      dismiss: () => document.getElementById('activities-close-btn')?.click(),
+      timer: null,
+    },
+    {
       id: 'fullscreen-map-warp',
       getContainer: () => document.getElementById('fullscreen-map-overlay'),
       getSheet: () => document.getElementById('fullscreen-map-warp'),

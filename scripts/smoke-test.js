@@ -883,6 +883,45 @@ async function exerciseControls(page, tag, onDebugEnabled) {
     false,
     'close the Journal'
   );
+  // Activities: a train ride and back to where you were
+  await clickAndCheck(
+    '#activities-btn',
+    '#activities-overlay',
+    true,
+    'open Activities'
+  );
+  const placeNow = () =>
+    page.evaluate(async () => {
+      // (the module the page already has, as Vite serves it)
+      const url = performance
+        .getEntriesByType('resource')
+        .find((e) => new URL(e.name).pathname === '/airplane.js').name;
+      const {planeGroup} = await import(url);
+      const {x, z} = planeGroup.position;
+      return {x, z, riding: document.body.classList.contains('riding')};
+    });
+  const setOutFrom = await placeNow();
+  await page.click('.activity[data-activity="train"]');
+  await page.waitForFunction(
+    () => document.querySelector('body.riding #ride-fade:not(.shut)'),
+    {timeout: 20000}
+  );
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(
+    () => document.querySelector('body:not(.riding) #ride-fade:not(.shut)'),
+    {timeout: 20000}
+  );
+  const cameBackTo = await placeNow();
+  const strayed = Math.hypot(
+    cameBackTo.x - setOutFrom.x,
+    cameBackTo.z - setOutFrom.z
+  );
+  if (strayed > 1500) {
+    fail(`the train ride ended ${strayed.toFixed(0)} units from its start`);
+  }
+  await page.keyboard.press('Escape');
+  await wait(300);
+  if (!(await isPaused())) fail('Escape did not pause after the train ride');
   // Together -> Fly with bots supports choosing 1..3 bots and changing mid-flight
   await page.click('#fly-tab');
   await wait(200);

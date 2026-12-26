@@ -12,5 +12,12 @@ export function nightKind(nightIndex) {
   return NIGHTS[((nightIndex % n) + n) % n];
 }
 
+/** The first night of `kind`, from `nightIndex` on. */
+export function nextNight(nightIndex, kind) {
+  let n = nightIndex;
+  while (nightKind(n) !== kind) n++;
+  return n;
+}
+
 /** How many nights of its kind came before it. */
 export const nightTurn = (nightIndex) => Math.floor(nightIndex / NIGHTS.length);

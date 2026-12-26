@@ -16,15 +16,21 @@ const MODAL_IDS = [
   'pause-overlay',
   'achievements-overlay',
   'help-overlay',
+  'activities-overlay',
   'language-overlay',
   'fullscreen-map-overlay',
 ];
 
-const SUB_SHEET_IDS = ['achievements-overlay', 'help-overlay'];
+const SUB_SHEET_IDS = [
+  'achievements-overlay',
+  'help-overlay',
+  'activities-overlay',
+];
 
 const SUB_CLOSE_BTN_IDS = {
   'achievements-overlay': 'achievements-close-btn',
   'help-overlay': 'help-close-btn',
+  'activities-overlay': 'activities-close-btn',
 };
 
 const SUB_MODAL_IDS = ['language-overlay', ...SUB_SHEET_IDS];
@@ -591,7 +597,7 @@ if (typeof document !== 'undefined') {
     }
     if (
       target.closest(
-        'canvas, #cockpit-ui, #mobile-controls, #pause-overlay, #achievements-overlay, #help-overlay, #language-overlay, #fullscreen-map-overlay, #npc-dialog'
+        'canvas, #cockpit-ui, #mobile-controls, #pause-overlay, #achievements-overlay, #help-overlay, #activities-overlay, #language-overlay, #fullscreen-map-overlay, #npc-dialog'
       )
     ) {
       e.preventDefault();

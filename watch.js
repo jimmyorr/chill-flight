@@ -6,6 +6,7 @@
 // second spot round the other side. ?watch=1 starts there.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {state} from './state.js';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
@@ -23,6 +24,13 @@ import {
 } from './fireworks.js';
 import {lanternSite, lanternsUp} from './lanterns.js';
 import {viewSpots} from './viewpoint-logic.js';
+import {nextNight} from './night-calendar.js';
+import {
+  DAY_CYCLE_MS,
+  SHOW_START_SEC,
+  nightClockState,
+} from './fireworks-logic.js';
+import {LANTERNS} from './lantern-logic.js';
 import {LOOKOUT, lookoutModel} from './lookout-model.js';
 import {seatView, tall} from './seat-view.js';
 import {
@@ -44,6 +52,9 @@ const FOV = {WIDE: 62, TALL: 76};
 // How far up over the place you look at first (units): the fireworks burst
 // higher than the lanterns start
 const OVER = {fireworks: 165, lanterns: 85};
+// Chosen from the Activities screen, a show begins here (seconds from
+// midnight): as the first shell goes up, and with some lanterns up already
+const BEGIN = {fireworks: SHOW_START_SEC - 2, lanterns: LANTERNS.START + 30};
 
 let seated = false;
 let place = null; // {kind, x, y, z, name}
@@ -90,6 +101,29 @@ function onNow() {
   if (!site) return null;
   const {x, z, name} = site;
   return Object.assign(now, {kind, x, z, name, y: site.y ?? WATER_LEVEL});
+}
+/** Whether there are ever such shows this time (not with ?fireworks=0, say). */
+export const canWatch = (kind) =>
+  running &&
+  (kind === 'fireworks'
+    ? ChillFlightLogic.FIREWORKS_PARAM
+    : ChillFlightLogic.LANTERNS_PARAM) !== false &&
+  ChillFlightLogic.TRAFFIC_PARAM !== false;
+
+// The next night of that kind, yours alone while you watch it
+function startNight(kind) {
+  const {nightIndex} = nightClockState(state.worldClockNow || Date.now());
+  const midnight = nextNight(nightIndex, kind) * DAY_CYCLE_MS;
+  const clock = midnight + BEGIN[kind] * 1000;
+  state.show = {clock, waiting: true};
+  state.worldClockNow = clock;
+  const site =
+    kind === 'fireworks'
+      ? nearest(tonightFireworkVenues().venues)
+      : lanternSite();
+  if (!site) return null;
+  const {x, z, name} = site;
+  return {kind, x, z, name, y: site.y ?? WATER_LEVEL};
 }
 function nearest(venues) {
   const at = planeGroup.position;
@@ -196,16 +230,21 @@ const landReady = () => {
   return true;
 };
 
-function sitDown() {
-  if (!running || !onNow() || !canRide()) return;
+/** Sits you down by what's on now, or by a show of that kind (fireworks,
+ *  lanterns), on a night of its own. */
+export function sitDown(kind = null) {
+  if (!running || (!kind && !onNow()) || !canRide()) return;
   const on = {...now}; // (onNow's own is written over as you wait)
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
     if (!canRide()) return;
-    place = on;
-    spots = viewSpots(place, getElevation, inTheWay, WATER_LEVEL);
-    if (!spots.length) return;
+    place = kind ? startNight(kind) : on;
+    spots = place ? viewSpots(place, getElevation, inTheWay, WATER_LEVEL) : [];
+    if (!spots.length) {
+      state.show = null;
+      return;
+    }
     seated = true;
     getOn({kind: 'watch', camera: watch, stepOff: getUp}, gotUp);
     settle(0);
@@ -219,6 +258,7 @@ function sitDown() {
 
 function gotUp() {
   seated = false;
+  state.show = null;
   lookout.visible = false;
   view.close();
   log.info('[Watch] Off again');
@@ -281,6 +321,7 @@ function watch(delta) {
   time += delta;
   view.update(delta);
   const at = spots[spot];
+  if (state.show && at.ready) state.show.waiting = false;
   _q.setFromEuler(_e.set(0, at.yaw, 0));
   lookout.matrix.compose(_p.set(at.x, at.y, at.z), _q, _one);
   lookout.matrixWorldNeedsUpdate = true;

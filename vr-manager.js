@@ -1917,6 +1917,7 @@ if (renderer && renderer.xr) {
         'pause-overlay',
         'achievements-overlay',
         'help-overlay',
+        'activities-overlay',
         'language-overlay',
       ]) {
         const el = document.getElementById(id);

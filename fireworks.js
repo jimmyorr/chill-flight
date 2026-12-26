@@ -628,7 +628,8 @@ export function updateFireworks(delta) {
     }
   } else if (allowed) {
     const clockFrozen =
-      state.manualTimeOfDay !== undefined || state.daySpeedMultiplier === 0;
+      !state.show &&
+      (state.manualTimeOfDay !== undefined || state.daySpeedMultiplier === 0);
     const nc = nightClockState(state.worldClockNow || Date.now());
     ensureNightSchedule(nc.nightIndex, mode);
 

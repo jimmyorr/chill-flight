@@ -265,6 +265,9 @@ export const state = {
   inCloud: 0,
   sunLightFactor: 0, // The direct sun: 0 below the horizon, 1 once it's up
   worldClockNow: 0, // ms; the wall clock, or the debug virtual clock
+  // A night of its own while you watch a show from the Activities screen
+  // (watch.js): {clock (ms, in place of the world clock), waiting}, or null
+  show: null,
   secondsInCycle: 0,
   currentWarpedProgress: 0,
   isBarrelRolling: false,

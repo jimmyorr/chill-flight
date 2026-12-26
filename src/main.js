@@ -198,6 +198,7 @@ import '../breakables.js';
 import '../lift-ride.js';
 import '../ski.js';
 import '../watch.js';
+import '../activities.js';
 import '../bumps.js';
 import '../wall-scrape-logic.js';
 import '../wall-scrape.js';

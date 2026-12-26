@@ -15,11 +15,11 @@ import {
   headlight,
   headlightGlow,
 } from './airplane.js';
-import {updateChunks} from './terrain-chunks.js';
+import {isGroundDrawn, updateChunks} from './terrain-chunks.js';
 
 // The fade as you get on and off (ms), and the longest it waits for the land
 const FADE = 450;
-const LONGEST = 6000;
+const LONGEST = 8000;
 // Your vehicle waits this far above
 const PARKED = 500;
 
@@ -27,6 +27,8 @@ let ride = null;
 let left = null; // called once you're off
 let before = null; // What to put back
 let busy = false; // Fading
+let looked = false; // The ride's camera has been where it goes
+let andBack = false; // The next ride brings you back to where you set out
 const _lastChunks = new THREE.Vector3(Infinity, 0, 0);
 
 const curtain = document.createElement('div');
@@ -35,14 +37,22 @@ document.body.appendChild(curtain);
 
 export const isFading = () => busy;
 
-/** Fades out, does fn unseen, waits for ready() if given, and fades in. */
+// Whether the land is there, where you are now
+const landed = () => {
+  if (ride && !looked) return false;
+  const {x, z} = ride ? camera.position : planeGroup.position;
+  return isGroundDrawn(x, z);
+};
+
+/** Fades out, does fn unseen, waits for the land (and ready(), if given), and
+ *  fades in. */
 export function behindCurtain(fn, ready = null) {
   if (busy) return;
   busy = true;
   curtain.classList.add('shut');
   const open = () => {
     curtain.classList.remove('shut');
-    busy = false;
+    busy = andBack = false;
   };
   setTimeout(() => {
     try {
@@ -50,7 +60,10 @@ export function behindCurtain(fn, ready = null) {
     } finally {
       const since = performance.now();
       const wait = () => {
-        if (ready?.() === false && performance.now() - since < LONGEST) {
+        if (
+          (!landed() || ready?.() === false) &&
+          performance.now() - since < LONGEST
+        ) {
           setTimeout(wait, 100);
         } else {
           open();
@@ -73,11 +86,23 @@ export const canRide = () =>
   !hooks.inGameMode?.() &&
   !hooks.isZen?.();
 
+/** Gets on by fn(), as from the Activities screen: however far away that ride
+ *  is, getting off takes you back to where you were. */
+export function thereAndBack(fn) {
+  andBack = true;
+  fn();
+  if (!busy) andBack = false;
+}
+
 /** On to a ride; onLeft() is called once you're off it, however that is. */
 export function getOn(next, onLeft) {
   ride = next;
   left = onLeft;
+  looked = false;
   before = {
+    andBack,
+    vehicle: activePlaneType,
+    still: state.isOnGround || state.isOnWater,
     at: planeGroup.position.clone(),
     turned: planeGroup.rotation.clone(),
     yaw: planeGroup.rotation.y,
@@ -117,7 +142,7 @@ export function getOff() {
 }
 
 /** Once off: a buggy goes back where it was left, a plane to {x, y, z, yaw},
- *  flying. */
+ *  flying (or where it was, too, if you came by thereAndBack). */
 export function backToVehicle(air) {
   // (you may have swapped vehicles in the pause menu meanwhile)
   if (activePlaneType === 'buggy') {
@@ -126,13 +151,13 @@ export function backToVehicle(air) {
     hooks.parkBuggy?.();
     return;
   }
-  hooks.movePlane(
-    air.x,
-    air.y,
-    air.z,
-    air.yaw,
-    Math.max(before.speed, planeHandling().levelKts / 100)
-  );
+  const flying = Math.max(before.speed, planeHandling().levelKts / 100);
+  if (before.andBack && before.vehicle === activePlaneType) {
+    const {x, y, z} = before.at;
+    hooks.movePlane(x, y, z, before.yaw, before.still ? before.speed : flying);
+    return;
+  }
+  hooks.movePlane(air.x, air.y, air.z, air.yaw, flying);
 }
 
 /** Each frame aboard: the vehicle goes along, out of sight, and the land
@@ -216,5 +241,6 @@ hooks.rideCamera = (delta) => {
     return false;
   }
   ride.camera(delta);
+  looked = true;
   return true;
 };

@@ -17,6 +17,7 @@ import {uiImpactHaptic} from './haptics.js';
 import {
   HOT_AIR_ON,
   balloonAboard,
+  bringBalloons,
   balloonPlace,
   boardBalloon,
   burnAboard,
@@ -89,12 +90,14 @@ function sit(which) {
   view.face(yaw, pitch);
 }
 
-function board() {
+/** Gets in the nearest balloon, or a new one if `bring` and none is near. */
+export function board(bring = false) {
   if (!HOT_AIR_ON || !canRide()) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
     if (!canRide()) return;
+    if (bring) bringBalloons();
     const {balloon} = nearestBalloon(planeGroup.position, found);
     if (!balloon) return;
     aboard = asked = true;

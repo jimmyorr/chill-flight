@@ -67,6 +67,7 @@ export function togglePause() {
     for (const id of [
       'achievements-overlay',
       'help-overlay',
+      'activities-overlay',
       'language-overlay',
     ]) {
       const el = document.getElementById(id);

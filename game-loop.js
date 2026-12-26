@@ -1031,7 +1031,13 @@ function updateDayNightCycle(delta) {
     state.pendingClockOverride !== null ||
     ChillFlightLogic.START_CLOCK !== null;
 
-  if (useVirtualClock) {
+  if (state.show) {
+    if (!state.show.waiting && !state.isPaused) {
+      state.show.clock += delta * 1000;
+    }
+    state.worldClockNow = state.show.clock;
+    state.secondsInCycle = (state.worldClockNow % CYCLE_DURATION_MS) / 1000;
+  } else if (useVirtualClock) {
     // In debug mode, we use a virtual clock that we increment ourselves,
     // allowing for speed multipliers while maintaining the same "warped" physics
     // as the wall clock.
@@ -1081,7 +1087,9 @@ function updateDayNightCycle(delta) {
   );
   state.timeOfDay = state.currentWarpedProgress * Math.PI * 2;
 
-  if (state.manualTimeOfDay !== undefined) {
+  if (state.show) {
+    state.timeSweepSpeed = 0;
+  } else if (state.manualTimeOfDay !== undefined) {
     state.timeSweepSpeed = 0;
     if (state.daySpeedMultiplier !== 0) {
       state.manualTimeOfDay +=

@@ -216,6 +216,8 @@ function rideAlong(delta) {
 /** Whether you're on the train (for tests). */
 export const isRiding = () => aboard;
 export {board, stepOff};
+/** Whether there's a train to ride today. */
+export const trainRuns = () => Boolean(train);
 /** Turns you to look out on a side or some way (for scripts). */
 export function __pose(s, y, p) {
   side = s ?? side;

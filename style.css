@@ -366,6 +366,7 @@ textarea {
 body:has(
     #achievements-overlay[style*='flex'],
     #help-overlay[style*='flex'],
+    #activities-overlay[style*='flex'],
     #language-overlay[style*='flex']
   )
   #pause-overlay {
@@ -376,6 +377,7 @@ body:has(
 body:has(
     #achievements-overlay[style*='flex'],
     #help-overlay[style*='flex'],
+    #activities-overlay[style*='flex'],
     #language-overlay[style*='flex']
   )
   #pause-overlay
@@ -386,6 +388,7 @@ body:has(
 body:has(
     #achievements-overlay[style*='flex'],
     #help-overlay[style*='flex'],
+    #activities-overlay[style*='flex'],
     #language-overlay[style*='flex']
   )
   #pause-overlay::after {
@@ -603,6 +606,11 @@ select.customization-input {
 .achievements-close-btn.pause-close-btn[hidden],
 #pause-vr-cta[hidden] {
   display: none;
+}
+
+.pause-help-btn {
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .pause-tab {
@@ -2841,6 +2849,7 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
 
 #achievements-overlay,
 #help-overlay,
+#activities-overlay,
 #language-overlay {
   position: fixed;
   inset: 0;
@@ -3777,7 +3786,7 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
    PAUSE MENU ACTION BUTTONS (MAP & ACHIEVEMENTS)
    ============================================================ */
 
-/* Help, Journal and Map as three equal tiles, icon over label, with the
+/* Activities, Journal and Map as three equal tiles, icon over label, with the
    quick menu's line icons. VR (when offered) spans its own row. */
 .pause-actions-row {
   display: grid;
@@ -5461,6 +5470,101 @@ body.zen-fading
   grid-row: 3;
   border-top: 1px dashed var(--border-control);
 }
+/* Activities (activities.js): a card with a picture for each */
+#activities-overlay .achievements-content {
+  gap: 14px;
+}
+.activities-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.activities-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.activity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-control);
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.activity img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.activity > span {
+  padding: 9px 11px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.activity > small {
+  padding: 2px 11px 11px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+/* Which mountain, over the picture of skiing */
+.activity-places {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+.activity-places[hidden],
+.activity[hidden] {
+  display: none;
+}
+.activity-place {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-control);
+  border-radius: 12px;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#activities-note {
+  width: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+#activities-overlay button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (min-width: 600px) {
+  .activities-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #activities-overlay .achievements-content {
+    max-width: 780px;
+  }
+}
 /* Help's tabs: Basics, then Stunts (the vehicle pick, zones and moves) */
 /* (important: the landscape layout gives some of them a display) */
 #help-overlay [data-help-tab][hidden] {
@@ -5997,6 +6101,7 @@ body.ui-hidden > canvas {
 
   #achievements-overlay,
   #help-overlay,
+  #activities-overlay,
   #language-overlay {
     justify-content: flex-end;
     overflow: hidden;
@@ -6007,7 +6112,12 @@ body.ui-hidden > canvas {
       0 var(--kb-inset, 0px);
   }
 
-  :is(#achievements-overlay, #help-overlay, #language-overlay)
+  :is(
+      #achievements-overlay,
+      #help-overlay,
+      #activities-overlay,
+      #language-overlay
+    )
     .achievements-content {
     width: 100%;
     max-width: 100%;

@@ -105,6 +105,11 @@ const _wind = {x: 0, z: 0};
 let first = FORCED || rng() < HOT_AIR.CLOSE_START;
 let wait = first ? 0 : nextWait(rng, 'day');
 const last = new THREE.Vector3();
+// Balloons nearer than this will do for a ride from the Activities screen,
+// and otherwise some come here if they can't fly where you are
+const BRING = 1500;
+const HEARTLAND = {x: 0, y: 445, z: 0};
+const _near = {};
 let hasLast = false;
 const velocity = new THREE.Vector3();
 const _look = new THREE.Vector3();
@@ -130,15 +135,18 @@ function inTurn(kind) {
   return nightKind(nightIndex) === 'balloons';
 }
 
-function setOut(at) {
+// (`least`: at least so many; `heading`: which way from there, else the way
+// you look; `anywhere`: wherever that is, if there's no good field)
+function setOut(at, {least = 0, heading = null, anywhere = RIDING} = {}) {
   const kind = hourKind(state.sunY);
   if (state.isFreeCamera) camera.getWorldDirection(_look);
   else _look.set(0, 0, -1).applyQuaternion(planeGroup.quaternion);
+  if (heading !== null) _look.set(Math.sin(heading), 0, Math.cos(heading));
   const from = {x: at.x, z: at.z, vx: velocity.x, vz: velocity.z};
   const how = {first, heading: _look};
   const site =
     findField(rng, from, wind, field, how) ??
-    (RIDING && first ? findField(rng, from, wind, () => true, how) : null);
+    (anywhere && first ? findField(rng, from, wind, () => true, how) : null);
   // (only one there at the start is close by: later ones grow from the haze)
   const close = first;
   first = false;
@@ -148,7 +156,7 @@ function setOut(at) {
   }
   const count = Math.min(
     HOT_AIR.MAX - balloons.length,
-    FORCED ? HOT_AIR.GOLDEN[1] : flightSize(rng, kind)
+    FORCED ? HOT_AIR.GOLDEN[1] : Math.max(least, flightSize(rng, kind))
   );
   const height = at.y - ground(at.x, at.z);
   const flight = spawnFlight(
@@ -197,6 +205,21 @@ export function nearestBalloon(at, out) {
     }
   }
   return out;
+}
+
+/** A flight close by, whatever the hour, if there's none: for a ride from the
+ *  Activities screen. Over the heartland if there's no good field here. */
+export function bringBalloons() {
+  const at = planeGroup.position;
+  if (!enabled || nearestBalloon(at, _near).far < BRING) return;
+  balloons.length = 0;
+  for (const from of [at, HEARTLAND]) {
+    for (let k = 0; k < 8 && !balloons.length; k++) {
+      first = true;
+      const anywhere = from === HEARTLAND && k === 7;
+      setOut(from, {least: 5, heading: (k * Math.PI) / 4, anywhere});
+    }
+  }
 }
 
 /** You get into balloon `b`, or out of yours (null). */

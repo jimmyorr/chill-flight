@@ -83,7 +83,10 @@ function sit(which) {
   view.face(yaw, pitch);
 }
 
-function board() {
+/** Whether there's a ferry to ride today. */
+export const ferryRuns = () => Boolean(ferry);
+
+export function board() {
   if (!ferry || !canRide()) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');

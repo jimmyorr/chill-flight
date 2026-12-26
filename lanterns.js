@@ -207,7 +207,10 @@ export function updateLanterns(delta) {
   const {venue} = tonight();
   if (!venue) return;
   let {age} = night;
-  if (state.manualTimeOfDay !== undefined || state.daySpeedMultiplier === 0) {
+  if (
+    !state.show &&
+    (state.manualTimeOfDay !== undefined || state.daySpeedMultiplier === 0)
+  ) {
     // (with the time stopped in the evening, they keep rising)
     if (state.sunY > 0.05) return;
     frozenAge = (frozenAge + delta) % (LANTERNS.END - LANTERNS.START);

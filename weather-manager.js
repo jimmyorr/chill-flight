@@ -737,6 +737,8 @@ export function updateWeather(delta) {
     targetSnowOpacity,
     1 - Math.exp(-delta / SNOW_EASE_SECONDS)
   );
+  // (the night you chose to watch a show is a dry one: watch.js)
+  if (state.show) _rainLevel = _snowLevel = 0;
   // Clamp very small values to 0 to enable clean reset detection next time
   if (_rainLevel < 0.001) _rainLevel = 0;
   if (_snowLevel < 0.001) _snowLevel = 0;
