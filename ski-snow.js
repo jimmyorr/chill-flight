@@ -1,0 +1,146 @@
+// --- THE SNOW ON THE SKI RUN ---
+// The run's jumps (ski-jumps.js) as they're seen: heaps of snow laid over the
+// land, with a pennant either side of each lip, and the ground with them on
+// it, for whoever skis there (cable-car.js, ski.js).
+import * as THREE from 'three';
+import {ChillFlightLogic} from './chill-flight-logic.js';
+import {scene} from './scene.js';
+import {boatMat} from './boat-models.js';
+import {drawnGroundHeight} from './terrain-chunks.js';
+import {onTopOfSnow} from './tire-tracks.js';
+import {Builder} from './rail-models.js';
+import {box} from './ferry-models.js';
+import {runAt} from './cable-logic.js';
+import {JUMP, jumpHeight, jumpsAt, jumpsOn} from './ski-jumps.js';
+
+const SNOW = new THREE.Color(0xdadbe8);
+const LINE = new THREE.Color(0x3f7fe0); // sprayed across the lip, as they do
+// The grid each is drawn on: along it, and across
+const ALONG = [
+  -1.02, -0.86, -0.7, -0.55, -0.42, -0.3, -0.2, -0.11, -0.1, -0.04, -0.039, 0,
+  0.6, 1.1,
+];
+const ACROSS = [-1.03, -0.86, -0.68, -0.4, 0, 0.4, 0.68, 0.86, 1.03];
+const EACH = ALONG.length * ACROSS.length;
+const LOOK = 0.4; // seconds between looks at whether the land has changed
+
+function pennant() {
+  const b = new Builder();
+  box(b, -0.17, 0.17, -3, 10.2, -0.17, 0.17, 0x5f3d29);
+  for (const toward of [false, true]) {
+    b.quad(
+      [0, 10, 0],
+      [0, 7, 0],
+      [0, 8.5, 5],
+      [0, 8.5, 5],
+      0xff7a1f,
+      [-5, 8, 0],
+      toward
+    );
+  }
+  return b.geometry();
+}
+
+/** The snow on a cable car's run: {meshes, ground(x, z), update(delta)}. */
+export function snowOn(line) {
+  const jumps = jumpsOn(line, ChillFlightLogic.WORLD_SEED);
+  const count = jumps.length * EACH;
+  const g = new THREE.BufferGeometry();
+  const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  const color = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  g.setAttribute('position', position);
+  g.setAttribute('color', color);
+  const index = [];
+  const rise = new Float32Array(count); // over the land
+  const at = {};
+  const shade = new THREE.Color();
+  let i = 0;
+  for (const jump of jumps) {
+    for (const a of ALONG) {
+      const along = a < 0 ? a * JUMP.LONG : a * JUMP.DROP;
+      for (const c of ACROSS) {
+        const aside = c * JUMP.HALF;
+        runAt(line, jump.down + along, jump.off + aside, at);
+        const h = jumpHeight(jump, along, aside);
+        // (its edges a little under the snow around)
+        rise[i] = h > 0.01 ? h + 0.1 : -0.6;
+        position.setXYZ(i, at.x, 0, at.z);
+        const dyed = a >= -0.1 && a <= -0.04 && Math.abs(c) < 0.8;
+        shade.copy(dyed ? LINE : SNOW);
+        color.setXYZ(i, shade.r, shade.g, shade.b);
+        i++;
+      }
+    }
+  }
+  const w = ACROSS.length;
+  for (let j = 0; j < jumps.length; j++) {
+    for (let a = 0; a < ALONG.length - 1; a++) {
+      for (let c = 0; c < w - 1; c++) {
+        const p = j * EACH + a * w + c;
+        index.push(p, p + w, p + 1, p + 1, p + w, p + w + 1);
+      }
+    }
+  }
+  g.setIndex(index);
+  const middle = runAt(line, line.length / 2, 0);
+  const sphere = new THREE.Sphere(
+    new THREE.Vector3(middle.x, (line.y0 + line.y1) / 2, middle.z),
+    line.length
+  );
+  g.boundingSphere = sphere;
+  const heaps = new THREE.Mesh(g, boatMat);
+  heaps.name = 'ski-jumps';
+  const flags = new THREE.InstancedMesh(pennant(), boatMat, jumps.length * 2);
+  flags.boundingSphere = sphere;
+  const meshes = [heaps, flags];
+  for (const mesh of meshes) {
+    mesh.matrixAutoUpdate = false;
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    mesh.userData.rail = true; // (drawn once while loading: train.js)
+    mesh.userData.skipWaterReflection = true;
+    scene.add(mesh);
+  }
+
+  const m = new THREE.Matrix4();
+  let look = 0;
+  let last = NaN;
+  // On to the land as it's drawn, which gets finer as you come nearer
+  function lay() {
+    let sum = 0;
+    for (let k = 0; k < count; k++) {
+      const y = drawnGroundHeight(position.getX(k), position.getZ(k));
+      position.setY(k, y + rise[k]);
+      sum += y;
+    }
+    if (sum === last) return;
+    last = sum;
+    position.needsUpdate = true;
+    g.computeVertexNormals();
+    jumps.forEach((jump, j) => {
+      for (const side of [0, 1]) {
+        const off = jump.off + (side ? 1 : -1) * (JUMP.HALF + 1);
+        runAt(line, jump.down, off, at);
+        m.makeRotationY(line.yaw + (side ? 0.5 : -0.5) + Math.PI / 2);
+        m.setPosition(at.x, drawnGroundHeight(at.x, at.z), at.z);
+        flags.setMatrixAt(j * 2 + side, m);
+      }
+    });
+    flags.instanceMatrix.needsUpdate = true;
+  }
+
+  const add = (x, z) => jumpsAt(line, jumps, x, z);
+  onTopOfSnow(add);
+  return {
+    meshes,
+    ground: (x, z) => drawnGroundHeight(x, z) + add(x, z),
+    /** Called each frame while it's in sight. */
+    update(delta) {
+      look -= delta;
+      if (look > 0) return;
+      look = LOOK;
+      lay();
+    },
+    lay,
+  };
+}

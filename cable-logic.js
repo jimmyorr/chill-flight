@@ -33,11 +33,15 @@ export const CABLE = {
  * station or tower can't stand within r of there. Returns {x0, z0, y0, x1,
  * z1, y1 (the ground at the valley station and at the lodge), dx, dz (the
  * way up, unit), length, yaw, rope: [{s, y, height}] (the ends and the
- * towers, y of the rope), total (once round), cabins}, or null.
+ * towers, y of the rope), total (once round), cabins, glade ({from, to} down
+ * the run, or null)}, or null.
  */
 export function traceCable(height, avoid, water) {
   const line = lineDown(peakShoulder(), height, avoid, water);
-  return line && finish(line);
+  if (!line) return null;
+  const way = finish(line);
+  way.glade = gladeOn(way, height);
+  return way;
 }
 
 // How uneven the ground is round a spot: the most it differs from there
@@ -271,6 +275,97 @@ export function runAt(line, down, off, out = {}) {
 }
 export const runLength = (line) => line.length - RUN.TOP - RUN.END;
 
+/** How far down the run (x, z) is, and how far to the left of its middle:
+ *  {down, off}. */
+export function runCoords(line, x, z, out = {}) {
+  const px = x - line.x0;
+  const pz = z - line.z0;
+  const s = px * line.dx + pz * line.dz;
+  out.down = line.length - RUN.TOP - s;
+  out.off =
+    pz * line.dx -
+    px * line.dz -
+    runSide(s) +
+    40 * Math.max(0, 1 - out.down / 200);
+  return out;
+}
+
+// --- THE GLADE ---
+// A wood to the left of the run, part of the way down, with a winding way
+// through it for skiers
+export const GLADE = {
+  // As long as it can be between these (units), where the hill doesn't fall
+  // away sideways by more than so much from the run to its far edge
+  LONG: [420, 780],
+  FALL: 125,
+  FIRST: 480, // units down the run, at the soonest
+  LAST: 300, // and before the bottom
+  IN: 56, // from the run's middle, its near edge and its far one
+  OUT: 134,
+  LANE: 10, // half the width of the way through
+  APART: 21, // the trees
+};
+/** Where the way through the glade is, `down` units from the top: how far to
+ *  the left of the run's middle. */
+export const gladeLane = (down) => 90 + Math.sin(down / 74) * 12;
+
+// Where down the run it goes: {from, to}, or null
+function gladeOn(line, height) {
+  const p = {};
+  const at = (down, off) => {
+    runAt(line, down, off, p);
+    return height(p.x, p.z);
+  };
+  const STEP = 30;
+  let best = null;
+  let from = null;
+  for (let down = GLADE.FIRST; ; down += STEP) {
+    const fits =
+      down <= runLength(line) - GLADE.LAST &&
+      Math.abs(at(down, 20) - at(down, GLADE.OUT)) < GLADE.FALL;
+    if (fits) {
+      from ??= down;
+      const to = Math.min(down, from + GLADE.LONG[1]);
+      if (to - from > (best ? best.to - best.from : 0)) best = {from, to};
+    } else {
+      from = null;
+    }
+    if (down > runLength(line)) break;
+  }
+  return best && best.to - best.from >= GLADE.LONG[0] ? best : null;
+}
+
+const glades = new WeakMap();
+/** The glade's trees: [{x, z, size, roll (0 to 1)}]. */
+export function gladeTrees(line) {
+  let trees = glades.get(line);
+  if (trees) return trees;
+  trees = [];
+  const roll = (i, j, k) => {
+    const v = Math.sin(i * 12.9898 + j * 78.233 + k * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const {IN, OUT, LANE, APART} = GLADE;
+  const {from, to} = line.glade ?? {from: 0, to: 0};
+  for (let i = 0; from + i * APART < to; i++) {
+    for (let j = 0; IN + j * APART < OUT; j++) {
+      const down = from + (i + (j % 2) / 2 + roll(i, j, 1) * 0.6) * APART;
+      const off = IN + (j + roll(i, j, 2) * 0.6) * APART;
+      // (thinner at both ends)
+      const end = Math.min(down - from, to - down) / 120;
+      if (roll(i, j, 3) > 0.6 + end) continue;
+      const lane = off - gladeLane(down);
+      if (Math.abs(lane) < LANE + 3) continue;
+      // (open to the run where the way comes in, and where it goes out)
+      if (lane < 0 && (down - from < 130 || to - down < 110)) continue;
+      const {x, z} = runAt(line, down, off);
+      trees.push({x, z, size: 0.75 + roll(i, j, 4) * 0.6, roll: roll(i, j, 5)});
+    }
+  }
+  glades.set(line, trees);
+  return trees;
+}
+
 /** How far (x, z) is from the line, up to `reach`: less by the stations and
  *  the ski run, which are wider than the ropes. */
 export function cableNear(line, x, z, reach) {
@@ -279,12 +374,23 @@ export function cableNear(line, x, z, reach) {
   const along = px * line.dx + pz * line.dz;
   const across = pz * line.dx - px * line.dz;
   const s = Math.max(-20, Math.min(line.length + 20, along));
+  // (the glade's own trees leave a way through, so nothing else grows there)
+  const down = line.length - RUN.TOP - along;
+  const glade =
+    line.glade && down > line.glade.from - 40 && down < line.glade.to + 40
+      ? Math.max(
+          0,
+          Math.abs(across - runSide(along) - (GLADE.IN + GLADE.OUT) / 2) -
+            (GLADE.OUT - GLADE.IN) / 2
+        )
+      : Infinity;
   return Math.max(
     0,
     Math.min(
       reach,
       Math.hypot(along - s, across),
       Math.hypot(along - s, across - runSide(s)) - RUN.WIDTH,
+      glade,
       Math.hypot(px, pz) - 30,
       Math.hypot(x - line.x1, z - line.z1) - 60
     )

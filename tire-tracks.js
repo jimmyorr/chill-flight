@@ -330,16 +330,24 @@ function laySegment(r, left, right, m) {
 }
 
 const _groundAt = {height: 0, slopeX: 0, slopeZ: 0};
+let snow = null;
+/** Adds fn(x, z), the snow heaped on the land there, for marks to lie on
+ *  (ski-snow.js). */
+export function onTopOfSnow(fn) {
+  snow = fn;
+}
+const groundAt = (x, z) => {
+  sampleGround(x, z, _groundAt);
+  return _groundAt.height + LIFT + (snow ? snow(x, z) : 0);
+};
 // Sets p just over the ground as drawn
 function onGround(p) {
-  sampleGround(p.x, p.z, _groundAt);
-  p.y = _groundAt.height + LIFT;
+  p.y = groundAt(p.x, p.z);
 }
 
 // Lifts p to just over the ground as drawn, if it's under it
 function aboveGround(p) {
-  sampleGround(p.x, p.z, _groundAt);
-  p.y = Math.max(p.y, _groundAt.height + LIFT);
+  p.y = Math.max(p.y, groundAt(p.x, p.z));
 }
 
 function upload() {

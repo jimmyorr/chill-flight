@@ -3,15 +3,18 @@
  * scripts/test-ski.js
  *
  * Sends scripted skiers (ski-logic.js) down the great peak on several days'
- * worlds, over flat faces like the ones drawn: whether you steer or not you
+ * worlds, over flat faces like the ones drawn, with the run's jumps on them: whether you steer or not you
  * get to the bottom in a sensible time without falling, turning across the
  * hill slows you and a tuck speeds you up, letting go brings you back to the
- * run, and a tumble ends with you up and going again. Also poses the skier
+ * run, a tumble ends with you up and going again, the jumps give some air and
+ * land softly, and the way through the trees is clear. Also poses the skier
  * (ski-models.js) every which way.
  */
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
+import {GLADE, gladeTrees} from '../cable-logic.js';
+import {JUMP, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
 import {
   LIMB_COUNT,
@@ -40,8 +43,11 @@ function corner(i, j) {
   }
   return h;
 }
+// The run's jumps (ski-jumps.js), on top
+let snow = () => 0;
+const ground = (x, z) => land(x, z) + snow(x, z);
 // As drawnGroundHeight does
-function ground(x, z) {
+function land(x, z) {
   const i = Math.floor(x / FACE);
   const j = Math.floor(z / FACE);
   const u = x / FACE - i;
@@ -56,7 +62,7 @@ function ground(x, z) {
   return c + (b - c) * (1 - u) + (d - c) * (1 - v);
 }
 
-function ski(course, how, most = 150) {
+function ski(course, how, trees, most = 150) {
   const s = newSkier(course, ground);
   let t = 0;
   let falls = 0;
@@ -64,10 +70,22 @@ function ski(course, how, most = 150) {
   let jumps = 0;
   let top = 0;
   let finite = true;
+  let air = 0;
+  let landed = 0;
+  let near = Infinity;
+  let wood = 0;
   while (!s.done && t < most) {
     const was = s.air;
-    stepSkier(s, 1 / 60, how(t), course, ground);
+    stepSkier(s, 1 / 60, how(t, s), course, ground);
     t += 1 / 60;
+    air = Math.max(air, s.air);
+    landed = Math.max(landed, s.landed);
+    if (trees && s.off > GLADE.IN) {
+      wood += 1 / 60;
+      for (const p of trees) {
+        near = Math.min(near, Math.hypot(p.x - s.x, p.z - s.z));
+      }
+    }
     if (s.fell) falls++;
     if (s.air && !was) jumps++;
     top = Math.max(top, s.speed);
@@ -79,7 +97,20 @@ function ski(course, how, most = 150) {
     stepSkier(s, 1 / 60, {}, course, ground);
     stop += 1 / 60;
   }
-  return {t, falls, under, jumps, top, finite, stop, done: s.done};
+  return {
+    t,
+    falls,
+    under,
+    jumps,
+    top,
+    finite,
+    stop,
+    air,
+    landed,
+    near,
+    wood,
+    done: s.done,
+  };
 }
 
 console.log('Testing skiing...');
@@ -89,12 +120,41 @@ for (const seed of SEEDS) {
   ChillFlightLogic.WORLD_SEED = seed;
   simplex.seed(seed);
   heights = new Map();
-  const course = courseOf(ChillFlightLogic.cableLine());
+  const line = ChillFlightLogic.cableLine();
+  const course = courseOf(line);
+  const jumps = jumpsOn(line, seed);
+  snow = (x, z) => jumpsAt(line, jumps, x, z);
   const free = ski(course, () => ({}));
   const tucked = ski(course, () => ({tuck: 1}));
   const turning = ski(course, (t) => ({steer: Math.sin(t * 1.9) * 0.6}));
   const hard = ski(course, (t) => ({steer: Math.sin(t * 3) > 0 ? 1 : -1}));
-  all.push({course, free, tucked, turning, hard});
+  // From one jump to the next
+  const overJumps = (tuck) =>
+    ski(course, (t, s) => {
+      const down = course.length - s.left;
+      const jump = jumps.find((j) => j.down > down);
+      if (!jump) return {tuck};
+      const ahead = Math.max(25, jump.down - JUMP.LONG - down);
+      const steer = Math.atan2(jump.off - s.off, ahead) * 1.1;
+      return {tuck, steer: Math.max(-0.7, Math.min(0.7, steer))};
+    });
+  // Over into the trees, and then with no hands
+  const {glade} = line;
+  const wood = ski(
+    course,
+    (t, s) => {
+      const down = course.length - s.left;
+      const go = glade && down > glade.from - 70 && down < glade.to - 200;
+      return {steer: go && s.off < GLADE.IN + 6 ? 0.55 : 0};
+    },
+    gladeTrees(line)
+  );
+  const jumping = overJumps(0);
+  const flying = overJumps(1);
+  all.push({
+    ...{course, free, tucked, turning, hard},
+    ...{glade, jumps, jumping, flying, wood},
+  });
 }
 const every = (fn) => all.every(fn);
 check(
@@ -126,6 +186,23 @@ check(
 check(
   every((w) => [w.free, w.tucked, w.turning].every((r) => r.stop < 4)),
   'they pull up past the finish'
+);
+check(
+  every((w) => w.jumps.length >= 3 && w.jumping.air > 0.5),
+  `the jumps give some air: ${all.map((w) => w.jumping.air.toFixed(1)).join(', ')} s, ${all
+    .map((w) => w.flying.air.toFixed(1))
+    .join(', ')} tucked`
+);
+check(
+  every((w) => !w.jumping.falls && !w.flying.falls),
+  'and nobody falls landing them'
+);
+check(
+  all.filter((w) => w.glade).length > all.length / 2 &&
+    every((w) => !w.glade || (w.wood.wood > 5 && w.wood.near > 7)),
+  `the way through the trees is clear, by ${all
+    .map((w) => w.wood.near.toFixed(0))
+    .join(', ')} units`
 );
 {
   const {course} = all.at(-1);

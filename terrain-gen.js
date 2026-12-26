@@ -16,6 +16,7 @@ import {
 import {generateChunkBirds} from './birds-logic.js';
 import {RAMP} from './ramp-logic.js';
 import {peakBare} from './peak-logic.js';
+import {gladeTrees} from './cable-logic.js';
 
 function hue2rgb(p, q, t) {
   let tempT = t;
@@ -7285,6 +7286,30 @@ export function generateChunkData({
     }
   }
 
+  // The glade by the ski run (cable-logic.js)
+  const lift =
+    _enableObjects && ChillFlightLogic.cableNearby(worldOffsetX, worldOffsetZ);
+  if (lift) {
+    for (const {x, z, size, roll} of gladeTrees(lift)) {
+      const lx = x - worldOffsetX;
+      const lz = z - worldOffsetZ;
+      if (Math.abs(lx) >= halfSize || Math.abs(lz) >= halfSize) continue;
+      snowTreePositions.push({
+        x: lx,
+        y: heightAtLocal(lx, lz),
+        z: lz,
+        size,
+        noRoll: true,
+        glade: true, // (which the run's clearing leaves alone)
+        ...(roll < 0.75 && {
+          trunkKey: 'snowSpruceTrunk',
+          leavesKey: 'snowSpruceLeaves',
+          color: 0xf2f2f2,
+        }),
+      });
+    }
+  }
+
   // Road villages (see roadVillageHouses): each house on this chunk's
   // ground, if that ground is dry, flat and fit for a house, with the woods
   // and other props cleared from around it
@@ -8163,7 +8188,11 @@ export function generateChunkData({
           p.x0 === undefined ||
           (pointOffRoads(worldOffsetX + p.x0, worldOffsetZ + p.z0, margin) &&
             pointOffRoads(worldOffsetX + p.x1, worldOffsetZ + p.z1, margin));
-        if (p.roadVillage || (pointOffRoads(x, z, margin) && endsOk)) {
+        if (
+          p.roadVillage ||
+          p.glade ||
+          (pointOffRoads(x, z, margin) && endsOk)
+        ) {
           arr[kept++] = p;
         }
       }

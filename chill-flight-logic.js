@@ -4026,6 +4026,11 @@ export const ChillFlightLogic = {};
     return line ? cableNear(line, x, z, 150) : 150;
   }
   exports.cableDistance = cableDistance;
+  // The cable car's line, if (x, z) is anywhere near it
+  exports.cableNearby = (x, z) =>
+    Math.hypot(x - PEAK.X, z - PEAK.Z) > CABLE.LONGEST + 1000
+      ? null
+      : cableLine();
 
   // How far (x, z) is from the track, up to 150 (that in tunnels)
   function railDistance(x, z) {

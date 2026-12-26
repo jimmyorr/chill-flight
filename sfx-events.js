@@ -2569,7 +2569,8 @@ export function updateSfxEvents(delta, rain = 0) {
     : 0.75 + 0.25 * Math.random();
   const baseFreq =
     surf === 'ice'
-      ? 1400
+      ? // (duller in deep powder)
+        1400 - 950 * (skis?.deep ?? 0)
       : isSmoothSurf
         ? 1200
         : surf === 'snow' || surf === 'snow_road'
@@ -2580,7 +2581,11 @@ export function updateSfxEvents(delta, rain = 0) {
     (surf === 'ice' ? 0.2 : 0.3) * crunch * grit,
     0.05
   );
-  setLoop(loops.crunch.filter.frequency, baseFreq + crunch * 900, 0.05);
+  setLoop(
+    loops.crunch.filter.frequency,
+    baseFreq + crunch * (900 - 500 * (skis?.deep ?? 0)),
+    0.05
+  );
 
   // Water: gentle lapping when resting, a hiss of spray when moving. The
   // buggy laps only when slow, and sprays only turning hard, braking or

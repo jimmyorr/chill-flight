@@ -18,7 +18,7 @@ import {
   houseWindowGlow,
   houseWindowMat,
 } from './terrain-geometry.js';
-import {drawnGroundHeight, globalInstancer} from './terrain-chunks.js';
+import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
 import {CABLE, RUN, cabinAt, runAt, runLength} from './cable-logic.js';
 import {
@@ -30,6 +30,7 @@ import {
   skierModel,
 } from './cable-models.js';
 import {puffGeometry} from './rail-models.js';
+import {snowOn} from './ski-snow.js';
 
 const params = new URLSearchParams(window.location.search);
 // Units from the camera: its shadows
@@ -50,6 +51,9 @@ export const cableLine =
   ChillFlightLogic.SHOW_OBJECTS !== false && params.get('cable') !== '0'
     ? ChillFlightLogic.cableLine()
     : null;
+
+/** The snow on its ski run: jumps, and the ground with them (ski-snow.js). */
+export const runSnow = cableLine && snowOn(cableLine);
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -227,8 +231,8 @@ function updateSkiers(delta) {
     at(p.down, _at);
     stepAside(p, _at.x, _at.z, delta);
     at(p.down + 3, _next);
-    const y = drawnGroundHeight(_at.x, _at.z);
-    const y2 = drawnGroundHeight(_next.x, _next.z);
+    const y = runSnow.ground(_at.x, _at.z);
+    const y2 = runSnow.ground(_next.x, _next.z);
     const yaw = Math.atan2(_next.x - _at.x, _next.z - _at.z);
     const pitch = Math.atan2(
       y - y2,
@@ -298,8 +302,13 @@ export function updateCableCar(delta) {
   for (const mesh of [...still, cabins, panes]) mesh.visible = see;
   shadows.visible = see && far < SHADOWS_NEAR;
   const skiing = see && far < SKIERS_NEAR;
-  for (const mesh of [gates, skiers, spray]) mesh.visible = skiing;
-  if (skiing) updateSkiers(delta);
+  for (const mesh of [gates, skiers, spray, ...runSnow.meshes]) {
+    mesh.visible = skiing;
+  }
+  if (skiing) {
+    runSnow.update(delta);
+    updateSkiers(delta);
+  }
   if (!see) return;
   const lit = houseWindowGlow.value;
   const pool = lit.indexOf(Math.max(...lit)) / (lit.length - 1);

@@ -5,7 +5,7 @@
 // hill, pushing up tucks you in to go faster (ski-logic.js has the maths).
 // At the bottom, go again, riding the cable car back up (lift-ride.js), or
 // get back to your plane.
-// ?ski=1 starts at the top.
+// ?ski=1 starts at the top, ?ski=lift in the cable car.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {scene} from './scene.js';
@@ -22,7 +22,7 @@ import {
 } from './tire-tracks.js';
 import {snowPuff} from './particles.js';
 import {boatMat} from './boat-models.js';
-import {cableLine, clearTheWay} from './cable-car.js';
+import {cableLine, clearTheWay, runSnow} from './cable-car.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from './ski-logic.js';
 import {
   LIMB_COUNT,
@@ -72,6 +72,10 @@ const FOV = {WIDE: 58, TALL: 72, FAST: 9};
 
 const course = cableLine && courseOf(cableLine);
 
+const ground = runSnow?.ground;
+// Off the run the snow lies deep, from this far to one side of its middle
+const DEEP = [44, 62];
+
 let on = false;
 let skier = null;
 let over = false; // The end's buttons are showing
@@ -80,7 +84,8 @@ let stillFor = 0;
 let steer = 0; // As the thumb has it, eased
 let tuck = 0;
 const eye = {yaw: 0, y: 0, slope: 0, roll: 0, ready: false};
-const noise = {edge: 0, wind: 0};
+const noise = {edge: 0, wind: 0, deep: 0};
+let deep = 0; // 0 on the run, 1 in the powder
 
 // --- WHAT'S DRAWN ---
 let parts = null;
@@ -282,7 +287,7 @@ const nearRun = (x, z) => {
 };
 
 function toTheTop() {
-  skier = newSkier(course, drawnGroundHeight);
+  skier = newSkier(course, ground);
   over = false;
   stillFor = steer = tuck = 0;
   finger = null;
@@ -290,16 +295,18 @@ function toTheTop() {
   held.clear();
   end.hidden = true;
   eye.ready = false;
+  deep = 0;
   for (const r of ribbons) r.valid = false;
 }
 
 // The curtain waits for the land up there, close up
 const landReady = () => {
-  if (!skier) return true;
+  if (!skier || isOnLift()) return true;
   // (drawnGroundHeight gives the smooth land until the drawn one is there)
   const {x, z} = skier;
   if (drawnGroundHeight(x, z) === getElevation(x, z)) return false;
-  skier.y = drawnGroundHeight(x, z);
+  skier.y = ground(x, z);
+  runSnow.lay();
   return true;
 };
 
@@ -315,6 +322,10 @@ function goSkiing() {
     show(true);
     state.skiNoise = noise;
     label();
+    if (start === 'lift' && !lifted) {
+      lifted = true;
+      ride();
+    }
     say(t('Drag left and right to steer, push up to go faster'));
     log.info('[Ski] Off we go');
   }, landReady);
@@ -323,13 +334,16 @@ function goSkiing() {
 function goAgain() {
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
-    if (!on) return;
-    clearTheWay(null);
-    show(false);
-    noise.edge = 0;
-    noise.wind = 0.12;
-    boardLift();
+    if (on) ride();
   });
+}
+
+function ride() {
+  clearTheWay(null);
+  show(false);
+  noise.edge = 0;
+  noise.wind = 0.12;
+  boardLift();
 }
 
 // Off the cable car, and on to the snow
@@ -385,15 +399,15 @@ backBtn.addEventListener('click', stepOff);
 againBtn.addEventListener('click', goAgain);
 
 // --- EACH FRAME ---
-const startSkiing =
-  new URLSearchParams(window.location.search).get('ski') === '1';
+const start = new URLSearchParams(window.location.search).get('ski');
 let asked = false;
+let lifted = false;
 
 /** Shows or hides the offer; called once per frame while flying. */
 export function updateSkiing() {
   if (!course || on) return;
   const can = canRide();
-  if (startSkiing && can && !asked) {
+  if (start && can && !asked) {
     asked = true;
     goSkiing();
   }
@@ -469,7 +483,12 @@ function throwSnow(delta) {
   }
   // A plume off the skis' edges, to the outside of the turn, and a little
   // off the tails whenever they run
-  const edge = s.air ? 0 : s.fallen > 0.7 ? 0.8 : 0.06 + s.skid;
+  // (in the powder it flies up all round them, and hangs)
+  const edge = s.air
+    ? 0
+    : s.fallen > 0.7
+      ? 0.8
+      : 0.06 + s.skid + deep * (0.5 + 0.4 * s.skid);
   owed += delta * edge * Math.min(1, s.speed / 30) * 110;
   const sin = Math.sin(s.yaw);
   const cos = Math.cos(s.yaw);
@@ -484,10 +503,10 @@ function throwSnow(delta) {
       s.y + 0.2,
       s.z - cos * back - sin * side,
       s.vx * 0.55 + cos * out * fast,
-      2 + Math.random() * 11 * edge,
+      2 + Math.random() * 11 * edge + deep * Math.random() * 9,
       s.vz * 0.55 - sin * out * fast,
-      1.1 + edge * Math.random() * 3.4,
-      0.4 + Math.random() * 0.55
+      1.1 + edge * Math.random() * 3.4 + deep * Math.random() * 1.6,
+      0.4 + Math.random() * (0.55 + deep * 0.5)
     );
   }
 }
@@ -504,7 +523,8 @@ function drawSkier(delta) {
   _z.addScaledVector(_y, -_z.dot(_y)).normalize();
   _x.crossVectors(_y, _z);
   _base.makeBasis(_x, _y, _z).scale(_s.setScalar(BIG));
-  _base.setPosition(s.x, s.y + 0.05, s.z);
+  // (sinking in a little where it's deep)
+  _base.setPosition(s.x, s.y + 0.05 - (s.air ? 0 : deep * 0.45), s.z);
   const down = s.fallen > 0 ? 1 - s.fallen / SKI.TUMBLE : 0;
   if (s.fallen > 0) {
     // Head over heels once, then sitting up out of the snow
@@ -540,7 +560,7 @@ function drawSkier(delta) {
   const {sunX, sunY, sunZ} = state;
   const flat = Math.hypot(sunX, sunZ) || 1;
   const away = Math.min(2.6, flat / Math.max(0.05, sunY));
-  const high = Math.max(0, s.y - drawnGroundHeight(s.x, s.z));
+  const high = Math.max(0, s.y - ground(s.x, s.z));
   const long = 2.1 + 2.3 * away;
   laySoftShadow(
     shadow,
@@ -554,8 +574,8 @@ function drawSkier(delta) {
   );
 
   // Their tracks, wider where they scrape
-  const mark = s.air || s.fallen > 0 ? 0 : 0.5 + 0.35 * s.skid;
-  const wide = 0.25 + 1.5 * s.scrape * s.skid;
+  const mark = s.air || s.fallen > 0 ? 0 : 0.5 + 0.35 * Math.max(s.skid, deep);
+  const wide = 0.25 + 0.35 * deep + 1.5 * s.scrape * s.skid;
   ribbons.forEach((r, k) => {
     const side = (k ? -1 : 1) * (0.62 + Math.abs(s.lean) * 0.25) * BIG;
     laySkiTrack(
@@ -594,7 +614,7 @@ function lookAfter(delta) {
   const x = s.x - sin * VIEW.BACK;
   const z = s.z - cos * VIEW.BACK;
   let y = eye.y + VIEW.UP - eye.slope * VIEW.BACK * 0.72;
-  y = Math.max(y, drawnGroundHeight(x, z) + 4.5);
+  y = Math.max(y, ground(x, z) + 4.5);
   camera.position.set(x, y, z);
   _look.set(
     s.x + sin * VIEW.AHEAD,
@@ -621,9 +641,13 @@ function skiAlong(delta) {
     if (fixed) ({steer, tuck} = fixed);
     input.steer = steer;
     input.tuck = tuck;
-    stepSkier(skier, Math.min(delta, 0.1), input, course, drawnGroundHeight);
+    stepSkier(skier, Math.min(delta, 0.1), input, course, ground);
     hitThings();
     clearTheWay(skier);
+    const off = Math.abs(skier.off);
+    const {smoothstep} = THREE.MathUtils;
+    deep += (smoothstep(off, ...DEEP) - deep) * Math.min(1, delta * 5);
+    noise.deep = deep;
     throwSnow(delta);
     if (skier.fell) {
       playSnowThump(1);
@@ -632,7 +656,8 @@ function skiAlong(delta) {
       playSnowThump(skier.landed / 50);
       if (skier.landed > 22) uiImpactHaptic('LIGHT');
     }
-    noise.edge = skier.air || skier.fallen > 0 ? 0 : 0.12 + 0.6 * skier.skid;
+    noise.edge =
+      skier.air || skier.fallen > 0 ? 0 : 0.12 + 0.6 * skier.skid + 0.3 * deep;
     noise.edge *= Math.min(1, skier.speed / 25);
     noise.wind = THREE.MathUtils.smoothstep(skier.speed, 25, 110);
     // Down, or come to rest somewhere else

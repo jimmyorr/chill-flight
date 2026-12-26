@@ -8,7 +8,7 @@
 // So you can't get lost or end up spinning, and letting go always brings you
 // back to heading down. The hill gives the speed; the more you're across it
 // the less you get, and side on you skid to a stop.
-import {RUN, runAt, runLength} from './cable-logic.js';
+import {GLADE, RUN, gladeLane, runAt, runLength} from './cable-logic.js';
 
 export const SKI = {
   STEP: 1 / 120, // seconds, at most
@@ -53,7 +53,8 @@ const turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * The way down a cable car's run: {length, start(out) → {x, z}, way(x, z,
  * out) → {yaw, left, off}}: the way to go from there (yaw as three.js has it,
  * atan2 x, z), how much of the run is left, and how far to the side of its
- * middle you are. It leads back to the middle if you've strayed.
+ * middle you are; stray is that too, but from the way through the glade if
+ * you're in it. It leads back to the middle if you've strayed.
  */
 export function courseOf(line) {
   const length = runLength(line);
@@ -71,6 +72,18 @@ export function courseOf(line) {
       out.left = length - down;
       runAt(line, down, 0, p);
       out.off = (z - p.z) * line.dx - (x - p.x) * line.dz;
+      out.stray = out.off;
+      // In among the glade's trees the way goes on through them
+      const {from, to} = line.glade ?? {from: Infinity, to: 0};
+      const near = clamp(Math.min(down - from + 50, to - down) / 50, 0, 1);
+      const wood = near * clamp((out.off - GLADE.IN + 14) / 16, 0, 1);
+      if (wood > 0) {
+        const SOON = 62;
+        runAt(line, down + SOON, gladeLane(down + SOON), p);
+        const yaw = Math.atan2(p.x - x, p.z - z);
+        out.yaw = turnTo(out.yaw + turnTo(yaw - out.yaw) * wood);
+        out.stray += (out.off - gladeLane(down) - out.off) * wood;
+      }
       return out;
     },
   };
@@ -91,6 +104,7 @@ export function newSkier(course, ground, at = course.start()) {
     way: way.yaw,
     left: way.left,
     off: way.off,
+    stray: way.stray,
     gx: 0, // The slope under them, smoothed
     gz: 0,
     speed: 6, // along the ground, seen from above
@@ -139,6 +153,7 @@ function step(s, dt, steer, tuck, course, ground) {
     course.way(s.x, s.z, _way);
     s.left = _way.left;
     s.off = _way.off;
+    s.stray = _way.stray;
     // (eased, as the way bends)
     s.way += turnTo(_way.yaw - s.way) * Math.min(1, dt * 2.5);
     s.done = s.left <= 0;
@@ -155,8 +170,8 @@ function step(s, dt, steer, tuck, course, ground) {
   // The skis
   let across = Math.sign(steer) * Math.pow(Math.abs(steer), 1.25);
   // (less so the further you've strayed to that side)
-  if (across * s.off > 0) {
-    across *= 1 - 0.75 * clamp((Math.abs(s.off) - 70) / 130, 0, 1);
+  if (across * s.stray > 0) {
+    across *= 1 - 0.75 * clamp((Math.abs(s.stray) - 70) / 130, 0, 1);
   }
   const to = turnTo(s.way + across * SKI.ACROSS - s.yaw);
   const most = Math.min(SKI.TURN, SKI.CARVE / Math.max(1, s.speed));
