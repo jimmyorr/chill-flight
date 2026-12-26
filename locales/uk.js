@@ -1379,8 +1379,8 @@ export default {
   'Par!': 'Пар!',
   Bogey: 'Богі',
   'In the hole!': 'У лунці!',
-  'Par {par} · Shot {shot}': 'Пар {par} · Удар {shot}',
-  '{shots} shots, par {par}': 'Ударів: {shots}, пар {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    'Лунка {hole} · Пар {par} · Удар {shot}',
   'Out of bounds. Have another go from the same place.':
     'За межами поля. Спробуй ще раз із того самого місця.',
   'Play again': 'Грати ще раз',
@@ -1388,4 +1388,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Тягни вбік, щоб прицілитися. Відтягни назад і відпусти, щоб ударити.',
   Golf: 'Гольф',
+  Hole: 'Лунка',
+  Total: 'Разом',
+  Par: 'Пар',
+  Shots: 'Удари',
+  'Your best round today!': 'Твій найкращий раунд сьогодні!',
+  'Best today: {shots}': 'Найкраще сьогодні: {shots}',
+  'Next hole': 'Наступна лунка',
+  'A few holes on foot': 'Кілька лунок пішки',
 };

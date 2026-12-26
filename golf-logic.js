@@ -1,5 +1,5 @@
 // --- GOLF: THE HOLE AND THE BALL ---
-// One hole, laid out from the world's seed on the gentlest open ground in the
+// A few holes, laid out from the world's seed on the gentlest open ground in the
 // heartland, and how a ball flies, bounces, rolls and drops on it. Only maths
 // here, the same in the terrain workers and in tests: golf-models.js draws
 // the hole, golf.js plays it.
@@ -10,26 +10,43 @@
 export const M = 4; // Units a meter
 
 export const GOLF = {
-  LENGTH: [285 * M, 325 * M], // Tee to green
   WIDE: 125, // Half as wide as the ground that's laid
   BEHIND: 40, // It goes on this far behind the tee and past the green
   PAST: 70,
   SINK: 5, // How far the land lies under what's drawn on it
   REACH: 290, // Beyond this the land is as it was
   FAIRWAY: 58,
-  TRIES: 900,
+  FAIR: 32, // and a course, going by its worst hole
   GOOD: 5, // A place lying this well will do (traceHole's `bad`)
   CROWDED: 40, // As bad as this right beside something else to do
+  GRID: 80, // How far apart the land's looked at while finding them
   GRADE: 0.05,
   OVER_WATER: 9,
   BED_STEP: 25,
-  // Its middle is within these
+  WALK: [540, 950], // From one green to the next tee
+  APART: 310, // The next hole keeps this far off the ground laid for another
+  // The first one's middle is within these
   X: [-6500, 3200],
   Z: [-6000, 6000],
   CUP: 0.5, // The cup's radius
   BALL: 0.17,
   OUT: 60, // Out of bounds, this far past the edge
 };
+
+// The holes, in the order they're played: how long (tee to green), how much
+// they bend, and how many places are tried for each. Add one for a longer
+// course.
+export const HOLES = [
+  {par: 4, LENGTH: [285 * M, 325 * M], BEND: [35, 85], TRIES: 900},
+  {par: 3, LENGTH: [115 * M, 150 * M], BEND: [0, 20], TRIES: 500},
+  {par: 5, LENGTH: [385 * M, 425 * M], BEND: [45, 95], TRIES: 700},
+];
+
+/** No ground's laid further than this outside where the first one's middle is */
+export const GOLF_REACH = HOLES.reduce(
+  (sum, {LENGTH}) => sum + LENGTH[1] + GOLF.WALK[1],
+  GOLF.REACH
+);
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (t) => {
@@ -175,59 +192,143 @@ export function lieAt(hole, x, z) {
 }
 
 /**
- * The hole in this world, or null if there's nowhere for one. `random` (0 to
- * 1 each call) draws it, `height(x, z)` is the land without it and
- * `blocked(x, z)` whether something's in the way. `crowd(x, z)`, 0 to 1, is
- * how much else there is to do nearby: it's kept away from that if it can be.
+ * The day's course: up to HOLES.length holes, each beginning a short walk from
+ * the last green, or [] if there's nowhere for one. `random` (0 to 1 each
+ * call) draws it, `height(x, z)` is the land without it and `blocked(x, z)`
+ * whether something's in the way. `crowd(x, z)`, 0 to 1, is how much else
+ * there is to do nearby: it's kept away from that if it can be.
  */
-export function traceHole(random, height, blocked, water, crowd = () => 0) {
-  const {LENGTH, WIDE, BEHIND, PAST, TRIES, GOOD, BED_STEP} = GOLF;
+export function traceCourse(random, height, blocked, water, crowd = () => 0) {
+  // Looking for places, the land's only asked for every so often, and each
+  // spot once: it's slow to work out
+  const {GRID} = GOLF;
+  const known = new Map();
+  const roughly = (x, z) => {
+    const i = Math.round(x / GRID);
+    const j = Math.round(z / GRID);
+    const key = i * 100000 + j;
+    let y = known.get(key);
+    if (y === undefined) known.set(key, (y = height(i * GRID, j * GRID)));
+    return y;
+  };
+  const inTheWay = (x, z) => height(x, z) < water + 6 || blocked(x, z);
+  let best = [];
+  let least = Infinity;
+  // (somewhere else, if there's no room for them all or it's too rough)
+  for (let t = 0; t < 9 && least > (t < 4 ? GOLF.FAIR : 999); t++) {
+    const holes = [];
+    for (const kind of HOLES) {
+      const site = findSite(
+        random,
+        roughly,
+        inTheWay,
+        water,
+        crowd,
+        kind,
+        holes
+      );
+      if (!site) break;
+      holes.push(layHole(random, height, water, site));
+    }
+    const bad =
+      Math.max(0, ...holes.map((hole) => hole.bad)) +
+      1000 * (HOLES.length - holes.length);
+    if (bad < least) {
+      least = bad;
+      best = holes;
+    }
+  }
+  // (one breeze for them all)
+  for (const hole of best) hole.wind = best[0].wind;
+  return best;
+}
+
+// The best place for a hole of that kind, near the last of `holes` and clear
+// of them all, or null
+function findSite(random, height, inTheWay, water, crowd, kind, holes) {
+  const {GOOD, WALK, APART} = GOLF;
   const between = ([lo, hi]) => lo + (hi - lo) * random();
+  const last = holes.at(-1);
+  const green = last && fromHole(last, last.length, 0);
   let best = null;
-  for (let t = 0; t < TRIES && !(best?.bad < GOOD); t++) {
-    const length = between(LENGTH);
+  for (let t = 0; t < kind.TRIES && !(best?.bad < GOOD); t++) {
+    const length = between(kind.LENGTH);
     const way = random() * Math.PI * 2;
     const dx = Math.sin(way);
     const dz = Math.cos(way);
-    const hole = {
-      x: between(GOLF.X) - (dx * length) / 2,
-      z: between(GOLF.Z) - (dz * length) / 2,
-      dx,
-      dz,
-      length,
-      bend: between([35, 85]) * (random() < 0.5 ? 1 : -1),
-    };
+    const off = random() * Math.PI * 2;
+    const walk = between(WALK);
+    const x = last
+      ? green.x + Math.sin(off) * walk
+      : between(GOLF.X) - (dx * length) / 2;
+    const z = last
+      ? green.z + Math.cos(off) * walk
+      : between(GOLF.Z) - (dz * length) / 2;
+    const bend = between(kind.BEND) * (random() < 0.5 ? 1 : -1);
+    const hole = {x, z, dx, dz, length, bend, par: kind.par};
+    if (holes.some((other) => !clearOf(hole, other, APART))) continue;
     let bad = 0;
     for (const s of [0, length / 2, length]) {
-      const {x, z} = fromHole(hole, s, 0);
-      bad = Math.max(bad, crowd(x, z) * GOLF.CROWDED * 11);
+      const at = fromHole(hole, s, 0);
+      bad = Math.max(bad, crowd(at.x, at.z) * GOLF.CROWDED * 11);
     }
     let first = 0;
-    let last = 0;
+    let before = 0;
     // (from end to end, giving up once it's worse than the best)
     const enough = (best?.bad ?? Infinity) * 11;
     for (let k = 0; k <= 10 && bad < enough; k++) {
       const s = -90 + (k / 10) * (length + 220);
       const row = [-150, 0, 150].map((c) => {
-        const {x, z} = fromHole(hole, s, middleAt(hole, s) + c);
-        const y = height(x, z);
-        if (y < water + 6 || blocked(x, z)) bad = Infinity;
+        const at = fromHole(hole, s, middleAt(hole, s) + c);
+        const y = height(at.x, at.z);
+        if (y < water + 6) bad = Infinity;
         return y;
       });
       bad += Math.abs(row[0] - row[1]) + Math.abs(row[2] - row[1]);
-      if (k) bad += Math.abs(row[1] - last) * 0.8;
+      if (k) bad += Math.abs(row[1] - before) * 0.8;
       else first = row[1];
-      last = row[1];
+      before = row[1];
     }
     // (uphill hides the green)
     if (bad >= enough) continue;
-    bad = bad / 11 + Math.max(0, last - first) * 0.06;
-    if (bad < (best?.bad ?? Infinity)) best = {...hole, bad};
+    bad = bad / 11 + Math.max(0, before - first) * 0.06;
+    // (what's in the way is slow to ask, so only for one that would do)
+    if (bad >= (best?.bad ?? Infinity) || isBlocked(hole, inTheWay)) continue;
+    best = {...hole, bad};
   }
-  if (!best || best.bad === Infinity) return null;
+  return best;
+}
 
+// Whether something's in the way anywhere on the ground for a hole
+function isBlocked(hole, inTheWay) {
+  const rows = Math.ceil((hole.length + 220) / 140);
+  for (let k = 0; k <= rows; k++) {
+    const s = -90 + (k / rows) * (hole.length + 220);
+    for (const c of [0, -150, 150]) {
+      const {x, z} = fromHole(hole, s, middleAt(hole, s) + c);
+      if (inTheWay(x, z)) return true;
+    }
+  }
+  return false;
+}
+
+// Whether all of `hole` is `gap` or more from the ground laid for `other`
+function clearOf(hole, other, gap) {
+  const from = -GOLF.BEHIND;
+  const long = hole.length + GOLF.PAST - from;
+  for (let k = 0; k <= 12; k++) {
+    const s = from + (k / 12) * long;
+    const {x, z} = fromHole(hole, s, middleAt(hole, s));
+    if (outsideHole(other, x, z) < gap) return false;
+  }
+  return true;
+}
+
+// The rest of a hole found by findSite: its ground, green, bunkers and cup
+function layHole(random, height, water, hole) {
+  const {WIDE, BEHIND, PAST, BED_STEP} = GOLF;
+  const between = ([lo, hi]) => lo + (hi - lo) * random();
   // Its ground: the land's own rise and fall, smoothed
-  const hole = best;
   const {length} = hole;
   const from = Math.ceil((BEHIND + WIDE) / BED_STEP) + 2;
   const count = from + Math.ceil((length + PAST + WIDE) / BED_STEP) + 3;
@@ -265,7 +366,7 @@ export function traceHole(random, height, blocked, water, crowd = () => 0) {
     p: random() * Math.PI * 2,
     q: random() * Math.PI * 2,
   });
-  Object.assign(hole, wobble(), {par: 4});
+  Object.assign(hole, wobble());
   hole.tee = {s: 0, c: 0, a: 24, b: 17, w: 0.03, ...wobble()};
   hole.green = {
     s: length,

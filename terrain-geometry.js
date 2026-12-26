@@ -16,6 +16,7 @@ import {
 } from './terrain-gen.js';
 import {ART_PAINTED, ART_POST} from './art-style.js';
 import {fillVertexColor} from './low-poly.js';
+import {holeHeight, outsideHole, toHole} from './golf-logic.js';
 import {RAMP, rampProfile} from './ramp-logic.js';
 import {assembleBird, getBirdPropParts} from './bird-models.js';
 import * as polyforkLighthouse from './third-party/polyfork/old-lighthouse-48ca6c.mjs';
@@ -5156,6 +5157,32 @@ export function getElevation(x, z) {
 // planes landing on their wheels (flight-physics.js). Fills out.height and
 // out.slopeX / out.slopeZ (rise per unit along x and z).
 export function sampleGround(x, z, out) {
+  sampleLand(x, z, out);
+  const lawn = golfTop(x, z);
+  if (lawn > out.height) {
+    out.height = lawn;
+    out.slopeX = golfTop(x + 1, z) - lawn;
+    out.slopeZ = golfTop(x, z + 1) - lawn;
+    // (just past its edge)
+    if (!Number.isFinite(out.slopeX)) out.slopeX = 0;
+    if (!Number.isFinite(out.slopeZ)) out.slopeZ = 0;
+  }
+  return out;
+}
+
+/** The height of the golf course as it's drawn, over the land laid level
+ *  under it, or -Infinity off it. */
+export function golfTop(x, z) {
+  for (const hole of ChillFlightLogic.golfCourse()) {
+    if (outsideHole(hole, x, z) > 22) continue;
+    const {s, c} = toHole(hole, x, z, _onHole);
+    return holeHeight(hole, s, c);
+  }
+  return -Infinity;
+}
+const _onHole = {s: 0, c: 0};
+
+function sampleLand(x, z, out) {
   const step = CHUNK_SIZE / state.SEGMENTS;
   const half = CHUNK_SIZE / 2;
   const gx = (x + half) / step;

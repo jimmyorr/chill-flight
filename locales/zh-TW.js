@@ -1317,8 +1317,8 @@ export default {
   'Par!': '標準桿！',
   Bogey: '柏忌',
   'In the hole!': '進洞了！',
-  'Par {par} · Shot {shot}': '標準桿 {par} · 第 {shot} 桿',
-  '{shots} shots, par {par}': '{shots} 桿，標準桿 {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    '第 {hole} 洞 · 標準桿 {par} · 第 {shot} 桿',
   'Out of bounds. Have another go from the same place.':
     '出界了。在原地再打一次吧。',
   'Play again': '再打一次',
@@ -1326,4 +1326,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     '左右拖曳瞄準，向後拉再放開即可揮桿。',
   Golf: '高爾夫',
+  Hole: '球洞',
+  Total: '總計',
+  Par: '標準桿',
+  Shots: '桿數',
+  'Your best round today!': '今天的最佳成績！',
+  'Best today: {shots}': '今日最佳：{shots}',
+  'Next hole': '下一洞',
+  'A few holes on foot': '步行打幾洞',
 };

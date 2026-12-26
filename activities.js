@@ -1,7 +1,8 @@
 // --- ACTIVITIES ---
 // One screen behind the pause menu's balloon button, with a card for each
-// thing to go and do: skiing, the race track, the balloon, train, ferry and airship rides, and
-// a bench for the fireworks or the lanterns. A tap takes you there from
+// thing to go and do: skiing, golf, the race track, the balloon, train, ferry
+// and airship rides, and a bench for the fireworks or the lanterns. A tap
+// takes you there from
 // wherever you are, and getting off brings you back (thereAndBack in ride.js). A show
 // brings its own night with it, whatever the hour (watch.js).
 import {state} from './state.js';
@@ -19,6 +20,7 @@ import {AIRSHIP_ON} from './airship.js';
 import {HOT_AIR_ON} from './hot-air-balloons.js';
 import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
+import {goGolfing, golfOpen} from './golf.js';
 import {canWatch, sitDown} from './watch.js';
 import {goBack, goRacing, hasTrack, isVisiting} from './track-visit.js';
 
@@ -44,6 +46,14 @@ const ACTIVITIES = [
         name: t(car.line.name),
         go: () => goSkiing(car),
       })),
+  },
+  {
+    id: 'golf',
+    name: () => t('Golf'),
+    about: () => t('A few holes on foot'),
+    on: golfOpen,
+    flat: true,
+    go: goGolfing,
   },
   {
     // (and back again, once you're there)

@@ -2,8 +2,8 @@
 /**
  * scripts/test-golf.js
  *
- * Checks golf (golf-logic.js) on many days' worlds: with ?golf=1 there's a
- * hole, clear of highways, airfields and water, the land stays under what's
+ * Checks golf (golf-logic.js) on many days' worlds: there's a course, its
+ * holes clear of each other and of highways, airfields and water, the land stays under what's
  * drawn on it, a worker given it makes the same ground, and a simple player
  * gets round in a sensible number of shots. Then the ball: each club carries
  * as far as it says, a putt rolls as far as it's asked, one that's too fast
@@ -15,6 +15,7 @@ import {
   CLUBS,
   FROM,
   GOLF,
+  HOLES,
   M,
   PUTTER,
   clubFor,
@@ -48,7 +49,7 @@ const height = (x, z) =>
 const world = (seed) => {
   ChillFlightLogic.WORLD_SEED = seed;
   simplex.seed(seed);
-  return ChillFlightLogic.golfHole();
+  return ChillFlightLogic.golfCourse();
 };
 const groundOf = (hole) => (x, z) => {
   if (outsideHole(hole, x, z) > 15) return height(x, z);
@@ -68,9 +69,6 @@ function rollOut(ball, hole, ground, wind, frame = 1 / 60) {
 }
 
 console.log('Testing golf...');
-check(world(42) === null, 'No hole unless it is asked for');
-
-ChillFlightLogic.TRY_GOLF = true;
 const SEEDS = [42, 7];
 for (let day = 0; day < 12; day++) {
   const date = new Date(Date.UTC(2026, 11, 20 + day * 11));
@@ -84,61 +82,67 @@ for (let day = 0; day < 12; day++) {
   const rounds = [];
   const busy = [];
   for (const seed of SEEDS) {
-    const hole = world(seed);
-    if (!hole) {
-      none.push(seed);
-      continue;
-    }
-    for (let s = -60; s <= hole.length + 90; s += 30) {
-      for (let a = -90; a <= 90; a += 15) {
-        const c = middleAt(hole, s) + a;
-        const {x, z} = fromHole(hole, s, c);
-        if (
-          ChillFlightLogic.roadDistance(x, z) < 60 ||
-          ChillFlightLogic.isOnAirport(x, z, 200) ||
-          ChillFlightLogic.railDistance(x, z) < 60 ||
-          ChillFlightLogic.raceTrackDistance(x, z) < 60 ||
-          holeHeight(hole, s, c) < 42
-        ) {
-          blocked.push(seed);
-        }
-        if (Math.abs(a) < 60 && height(x, z) > holeHeight(hole, s, c) - 0.5) {
-          poking.push(seed);
+    const holes = world(seed);
+    if (holes.length < HOLES.length) none.push(seed);
+    for (const hole of holes) {
+      for (const other of holes) {
+        if (other === hole) continue;
+        for (let s = -40; s <= hole.length + 70; s += 40) {
+          const {x, z} = fromHole(hole, s, middleAt(hole, s));
+          if (outsideHole(other, x, z) < 280) blocked.push(seed);
         }
       }
-    }
-    const {x: x1, z: z1} = fromHole(hole, hole.length, 0);
-    const quiet = Math.min(
-      ChillFlightLogic.thingsToDo(hole.x, hole.z, 1700),
-      ChillFlightLogic.thingsToDo(x1, z1, 1700)
-    );
-    if (quiet < 1450) busy.push(`${seed}: ${Math.round(quiet)}`);
-    // Someone who aims at the flag and hits it as far as it says
-    const ground = groundOf(hole);
-    const ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
-    let shots = 0;
-    while (!ball.holed && shots < 12) {
-      const lie = lieAt(hole, ball.x, ball.z);
-      const far = toCup(hole, ball);
-      const club = CLUBS[clubFor(lie, far)];
-      const reach = reachOf(club, lie, far);
-      const want = club.putts ? far * 1.05 + 1.5 : far * 0.95;
-      let {x, z} = hole.cup;
-      if (far > reach * 1.15) {
-        const s = toHole(hole, ball.x, ball.z).s + reach;
-        ({x, z} = fromHole(hole, s, middleAt(hole, s)));
+      for (let s = -60; s <= hole.length + 90; s += 30) {
+        for (let a = -90; a <= 90; a += 15) {
+          const c = middleAt(hole, s) + a;
+          const {x, z} = fromHole(hole, s, c);
+          if (
+            ChillFlightLogic.roadDistance(x, z) < 60 ||
+            ChillFlightLogic.isOnAirport(x, z, 200) ||
+            ChillFlightLogic.railDistance(x, z) < 60 ||
+            ChillFlightLogic.raceTrackDistance(x, z) < 60 ||
+            holeHeight(hole, s, c) < 42
+          ) {
+            blocked.push(seed);
+          }
+          if (Math.abs(a) < 60 && height(x, z) > holeHeight(hole, s, c) - 0.5) {
+            poking.push(seed);
+          }
+        }
       }
-      const yaw = Math.atan2(x - ball.x, z - ball.z);
-      hit(ball, club, Math.min(reach, want), yaw);
-      rollOut(ball, hole, ground);
-      shots++;
-      if (ball.moving || lieAt(hole, ball.x, ball.z) === 'out') break;
+      const {x: x1, z: z1} = fromHole(hole, hole.length, 0);
+      const quiet = Math.min(
+        ChillFlightLogic.thingsToDo(hole.x, hole.z, 1700),
+        ChillFlightLogic.thingsToDo(x1, z1, 1700)
+      );
+      if (quiet < 1450) busy.push(`${seed}: ${Math.round(quiet)}`);
+      // Someone who aims at the flag and hits it as far as it says
+      const ground = groundOf(hole);
+      const ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
+      let shots = 0;
+      while (!ball.holed && shots < 12) {
+        const lie = lieAt(hole, ball.x, ball.z);
+        const far = toCup(hole, ball);
+        const club = CLUBS[clubFor(lie, far)];
+        const reach = reachOf(club, lie, far);
+        const want = club.putts ? far * 1.05 + 1.5 : far * 0.95;
+        let {x, z} = hole.cup;
+        if (far > reach * 1.15) {
+          const s = toHole(hole, ball.x, ball.z).s + reach;
+          ({x, z} = fromHole(hole, s, middleAt(hole, s)));
+        }
+        const yaw = Math.atan2(x - ball.x, z - ball.z);
+        hit(ball, club, Math.min(reach, want), yaw);
+        rollOut(ball, hole, ground);
+        shots++;
+        if (ball.moving || lieAt(hole, ball.x, ball.z) === 'out') break;
+      }
+      if (ball.holed) rounds.push(shots - hole.par);
+      else lost.push(seed);
     }
-    if (ball.holed) rounds.push(shots);
-    else lost.push(seed);
   }
   const mean = rounds.reduce((a, b) => a + b, 0) / rounds.length;
-  check(!none.length, `Every day has a hole (none on: ${none})`);
+  check(!none.length, `Every day has all its holes (not: ${none})`);
   check(!blocked.length, `Nothing in its way (${[...new Set(blocked)]})`);
   check(
     !busy.length,
@@ -147,13 +151,13 @@ for (let day = 0; day < 12; day++) {
   check(!poking.length, `The land lies under it (${[...new Set(poking)]})`);
   check(!lost.length, `Every hole can be holed out (not: ${lost})`);
   check(
-    mean > 2.5 && mean < 5,
-    `A simple player takes ${mean.toFixed(1)} on average`
+    mean > -1.5 && mean < 1,
+    `A simple player is ${mean.toFixed(1)} to par on average`
   );
 }
 {
   // A worker, given the hole with the railway, makes the same ground
-  const hole = world(42);
+  const [hole] = world(42);
   const {x, z} = fromHole(hole, hole.length * 0.6, 150);
   const mine = height(x, z);
   const gift = structuredClone(ChillFlightLogic.railToGive());
@@ -162,7 +166,7 @@ for (let day = 0; day < 12; day++) {
 }
 {
   // On the flat, with no breeze
-  const hole = {...world(42), wind: null};
+  const hole = {...world(42)[0], wind: null};
   const flat = () => 0;
   const start = fromHole(hole, 400, middleAt(hole, 400));
   const off = [];

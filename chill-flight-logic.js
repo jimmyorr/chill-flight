@@ -14,7 +14,13 @@ import {
   trackDistance,
   trackGrid,
 } from './track-logic.js';
-import {GOLF, carveHole, outsideHole, traceHole} from './golf-logic.js';
+import {
+  GOLF,
+  GOLF_REACH,
+  carveHole,
+  outsideHole,
+  traceCourse,
+} from './golf-logic.js';
 export const ChillFlightLogic = {};
 
 (function (exports) {
@@ -4078,7 +4084,7 @@ export const ChillFlightLogic = {};
     circuits.world = rail.world;
     circuits.tracks = given.tracks;
     links.world = rail.world;
-    links.hole = given.golf;
+    links.holes = given.golf;
   };
   // What else is worked out once for each world and takes a while: the coast
   // roads, the airfields' heights, the landmarks' places, the slip roads.
@@ -4159,7 +4165,7 @@ export const ChillFlightLogic = {};
         ferry: ferryCourse(),
         cables: cableLines(),
         tracks: raceTracks(),
-        golf: golfHole(),
+        golf: golfCourse(),
         facts: worldFacts(),
       };
     }
@@ -4295,7 +4301,8 @@ export const ChillFlightLogic = {};
     circuits.tracks = []; // (while they're looked for)
     circuits.world = world;
     const blocked = builtOn();
-    circuits.tracks = TRACK_REGIONS.map((region, i) =>
+    coursesOff++; // (golf comes after them, too)
+    const tracks = TRACK_REGIONS.map((region, i) =>
       traceTrack(
         region,
         mulberry32(exports.WORLD_SEED ^ (0x7ac3 + i * 7919)),
@@ -4304,7 +4311,9 @@ export const ChillFlightLogic = {};
         RAIL_CONSTANTS.WATER_LEVEL
       )
     ).filter(Boolean);
-    return circuits.tracks;
+    coursesOff--;
+    circuits.tracks = tracks;
+    return tracks;
   }
   exports.raceTracks = raceTracks;
   // The one that could be within TRACK.REACH of (x, z), or null (found
@@ -4337,10 +4346,10 @@ export const ChillFlightLogic = {};
   exports.raceTrackDistance = raceTrackDistance;
 
   // --- GOLF (golf-logic.js) ---
-  // This world's hole, found after the race tracks and given to the workers
-  // the same way. Being tried out: only with ?golf=1
-  const links = {world: null, hole: null};
-  const GOLF_ON = getSwitchParam('golf') === true;
+  // This world's holes, found after the race tracks and given to the workers
+  // the same way. ?golf=0 leaves them out
+  const links = {world: null, holes: []};
+  const GOLF_ON = getSwitchParam('golf') !== false;
   // How far (x, z) is from the nearest railway, ferry or ski run, up to `most`
   const QUIET = 1700; // Further apart than this, only one's offered at a time
   function thingsToDo(x, z, most) {
@@ -4356,16 +4365,16 @@ export const ChillFlightLogic = {};
     return far;
   }
   exports.thingsToDo = thingsToDo;
-  function golfHole() {
+  const NO_HOLES = [];
+  function golfCourse() {
     const world = railWorld();
-    if (!world || coursesOff > 0) return null;
-    if (links.world === world) return links.hole;
-    // (a worker is given one, or null, and never looks)
-    if (!GOLF_ON && !exports.TRY_GOLF) return null;
+    if (!world || coursesOff > 0) return NO_HOLES;
+    if (links.world === world) return links.holes;
     raceTracks();
-    links.hole = null; // (while it's looked for)
+    links.holes = NO_HOLES; // (while they're looked for)
     links.world = world;
-    links.hole = traceHole(
+    if (!GOLF_ON) return NO_HOLES;
+    links.holes = traceCourse(
       mulberry32(exports.WORLD_SEED ^ 0x601f),
       (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
       builtOn(),
@@ -4373,32 +4382,27 @@ export const ChillFlightLogic = {};
       // (so that there's one thing to do at a time)
       (x, z) => 1 - thingsToDo(x, z, QUIET) / QUIET
     );
-    return links.hole;
+    return links.holes;
   }
-  exports.golfHole = golfHole;
-  // The hole, if its ground reaches (x, z), or null
+  exports.golfCourse = golfCourse;
+  // The holes, if (x, z) could be on the ground laid for one, else none
   function golfNear(x, z) {
-    const r = GOLF.LENGTH[1];
-    if (
-      x < GOLF.X[0] - r ||
-      x > GOLF.X[1] + r ||
-      z < GOLF.Z[0] - r ||
-      z > GOLF.Z[1] + r
-    ) {
-      return null;
-    }
-    const hole = golfHole();
-    return hole && outsideHole(hole, x, z) < GOLF.REACH - GOLF.WIDE
-      ? hole
-      : null;
+    const r = GOLF_REACH;
+    const [x0, x1] = GOLF.X;
+    const [z0, z1] = GOLF.Z;
+    return x < x0 - r || x > x1 + r || z < z0 - r || z > z1 + r
+      ? NO_HOLES
+      : golfCourse();
   }
-  // How far (x, z) is from it, as from the middle of a road beside it, up
+  // How far (x, z) is from them, as from the middle of a road beside them, up
   // to 150
   function golfDistance(x, z) {
-    const hole = golfNear(x, z);
-    if (!hole) return 150;
-    const out = outsideHole(hole, x, z);
-    return out < 0 ? 0 : Math.min(150, out + 14);
+    let far = 150;
+    for (const hole of golfNear(x, z)) {
+      const out = outsideHole(hole, x, z);
+      far = Math.min(far, out < 0 ? 0 : out + 14);
+    }
+    return far;
   }
 
   // How far (x, z) is from the railway, up to 150 (that in tunnels)
@@ -5990,8 +5994,9 @@ export const ChillFlightLogic = {};
     if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       const track = raceTrackNear(origX, origZ);
       if (track) n = carveTrack(track, n, origX, origZ);
-      const hole = golfNear(origX, origZ);
-      if (hole) n = carveHole(hole, n, origX, origZ);
+      for (const hole of golfNear(origX, origZ)) {
+        n = carveHole(hole, n, origX, origZ);
+      }
     }
 
     return n;
@@ -8740,8 +8745,7 @@ export const ChillFlightLogic = {};
         return true;
       }
     }
-    const hole = golfHole();
-    if (hole) {
+    for (const hole of golfCourse()) {
       const x1 = hole.x + hole.dx * hole.length;
       const z1 = hole.z + hole.dz * hole.length;
       if (

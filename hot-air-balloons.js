@@ -136,8 +136,9 @@ function outOfTheWay(x, z) {
   if (hooks.nearNightEvent?.(x, z)) return false;
   const reach = HOT_AIR.KEEP_OFF;
   if (ChillFlightLogic.thingsToDo(x, z, reach) < reach) return false;
-  const hole = ChillFlightLogic.golfHole();
-  return !hole || !driftsBy(x, z, wind, hole, reach + hole.length);
+  return !ChillFlightLogic.golfCourse().some((hole) =>
+    driftsBy(x, z, wind, hole, reach + hole.length)
+  );
 }
 
 // By night they fly only when it's their turn, not the fireworks' or the

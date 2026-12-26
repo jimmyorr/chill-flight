@@ -1346,8 +1346,8 @@ export default {
   'Par!': '파!',
   Bogey: '보기',
   'In the hole!': '홀에 들어갔어요!',
-  'Par {par} · Shot {shot}': '파 {par} · {shot}번째 샷',
-  '{shots} shots, par {par}': '{shots}타, 파 {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    '{hole}번 홀 · 파 {par} · {shot}번째 샷',
   'Out of bounds. Have another go from the same place.':
     '아웃 오브 바운즈예요. 같은 자리에서 다시 쳐 보세요.',
   'Play again': '다시 치기',
@@ -1355,4 +1355,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     '옆으로 끌어 조준하고, 뒤로 당겼다 놓으면 스윙해요.',
   Golf: '골프',
+  Hole: '홀',
+  Total: '합계',
+  Par: '파',
+  Shots: '타수',
+  'Your best round today!': '오늘의 최고 라운드예요!',
+  'Best today: {shots}': '오늘 최고 기록: {shots}',
+  'Next hole': '다음 홀',
+  'A few holes on foot': '걸어서 몇 홀',
 };

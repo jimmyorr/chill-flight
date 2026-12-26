@@ -1,9 +1,9 @@
 // --- GOLF ---
-// One hole to try, on foot, with one thumb: drag sideways to aim, pull back
+// The day's course, on foot, with one thumb: drag sideways to aim, pull back
 // and let go to swing. The further back, the further it goes; dots show where
-// it would land in still air. golf-logic.js lays the hole out and moves the
+// it would land in still air. golf-logic.js lays the holes out and moves the
 // ball, golf-models.js has the models, and ride.js gets you on and off.
-// Only with ?golf=1, which starts on the tee.
+// ?golf=1 starts on the first tee, ?golf=0 leaves it out.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -98,7 +98,8 @@ const DOTS = 44;
 const WHITE = new THREE.Color(0xffffff);
 const GOLD = new THREE.Color(0xffd257);
 
-const hole = ChillFlightLogic.golfHole();
+const holes = ChillFlightLogic.golfCourse();
+let hole = holes[0]; // The one being played
 
 // The ground under your feet: the hole as it's drawn, or the land beyond it
 const _sample = {height: 0, slopeX: 0, slopeZ: 0};
@@ -117,7 +118,7 @@ function ground(x, z) {
 }
 
 // --- WHAT'S DRAWN ---
-let course = null; // The meshes that lie there all the time
+let course = null; // What lies there all the time: {hole, meshes, flag, top}
 let parts = null; // The golfer
 let ballMesh = null;
 let dots = null;
@@ -130,7 +131,7 @@ const _v = new THREE.Vector3();
 const _look = new THREE.Vector3();
 const _none = new THREE.Matrix4().makeScale(0, 0, 0);
 
-if (hole && ChillFlightLogic.SHOW_OBJECTS !== false) {
+if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   // (userData.rail: drawn once while loading, with the train: train.js)
   const add = (mesh, name) => {
     mesh.name = name;
@@ -147,34 +148,27 @@ if (hole && ChillFlightLogic.SHOW_OBJECTS !== false) {
     mesh.matrixAutoUpdate = false;
     return mesh;
   };
-  const {cup, wind} = hole;
-  toHole(hole, cup.x, cup.z, _at);
-  const cupY = holeHeight(hole, _at.s, _at.c) + 0.12;
-  const across = Math.atan2(hole.dx, hole.dz);
-  const back = fromHole(hole, 5, 0);
-  toHole(hole, back.x, back.z, _at);
-  course = [
-    still(holeModel(hole), 'golf-hole', hole.x, 0, hole.z),
-    still(cupModel(), 'golf-cup', cup.x, cupY, cup.z),
-    still(
-      flagModel(),
-      'golf-flag',
-      cup.x,
-      cupY,
-      cup.z,
-      Math.atan2(-wind.z, wind.x)
-    ),
-    still(
-      teeMarkers(11),
-      'golf-tee',
-      back.x,
-      holeHeight(hole, _at.s, _at.c),
-      back.z,
-      across
-    ),
-  ];
-  course[0].receiveShadow = true;
-  course[0].userData.skipWaterReflection = true;
+  const [cupGeo, flagGeo, teeGeo] = [cupModel(), flagModel(), teeMarkers(11)];
+  course = holes.map((hole) => {
+    const {cup, wind} = hole;
+    toHole(hole, cup.x, cup.z, _at);
+    const cupY = holeHeight(hole, _at.s, _at.c) + 0.12;
+    const back = fromHole(hole, 5, 0);
+    const backY = holeHeight(hole, 5, 0);
+    const across = Math.atan2(hole.dx, hole.dz);
+    const downwind = Math.atan2(-wind.z, wind.x);
+    const land = still(holeModel(hole), 'golf-hole', hole.x, 0, hole.z);
+    land.receiveShadow = true;
+    land.userData.skipWaterReflection = true;
+    const flag = still(flagGeo, 'golf-flag', cup.x, cupY, cup.z, downwind);
+    const meshes = [
+      land,
+      still(cupGeo, 'golf-cup', cup.x, cupY, cup.z),
+      flag,
+      still(teeGeo, 'golf-tee', back.x, backY, back.z, across),
+    ];
+    return {hole, meshes, flag, top: cupY + 17};
+  });
 
   const instances = (geo, name, count, mat = boatMat) => {
     const mesh = add(new THREE.InstancedMesh(geo, mat, count), name);
@@ -231,7 +225,7 @@ root.innerHTML = `
   <div class="photo-hint" aria-live="polite"></div>
   <div class="golf-pull" hidden><i></i><b></b></div>
   <button type="button" class="golf-club"></button>
-  <div class="golf-result" hidden></div>
+  <div class="golf-result" hidden><b></b><span></span><table></table></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
     <button type="button" class="ski-back"></button>
@@ -253,6 +247,9 @@ const pullKnob = find('.golf-pull i');
 const pullText = find('.golf-pull b');
 const clubBtn = find('.golf-club');
 const resultEl = find('.golf-result');
+const resultTop = find('.golf-result b');
+const resultLine = find('.golf-result span');
+const resultTable = find('.golf-result table');
 const end = find('.ski-end');
 const againBtn = find('.ski-again');
 const backBtn = find('.ski-back');
@@ -303,6 +300,60 @@ function resultName(strokes, par) {
   return t('In the hole!');
 }
 
+// --- THE ROUND ---
+let scores = []; // Shots taken on each hole so far
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+const pars = holes.map((h) => h.par);
+
+// The fewest shots for a round on this day's course: {seed, shots}
+const BEST_KEY = 'chill_flight_golf';
+const seed = ChillFlightLogic.WORLD_SEED;
+function bestRound() {
+  try {
+    const best = JSON.parse(localStorage.getItem(BEST_KEY));
+    if (best?.seed === seed && best.shots > 0) return best.shots;
+  } catch {
+    // (nothing kept, or storage unavailable)
+  }
+  return null;
+}
+function keepRound(shots) {
+  try {
+    localStorage.setItem(BEST_KEY, JSON.stringify({seed, shots}));
+  } catch {
+    // (storage unavailable)
+  }
+}
+
+// What you've done so far, hole by hole
+function fillCard() {
+  const row = (name, cells, total) => {
+    const tr = document.createElement('tr');
+    const head = document.createElement('th');
+    head.textContent = name;
+    tr.append(head);
+    for (const text of [...cells, total]) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.append(td);
+    }
+    return tr;
+  };
+  resultTable.replaceChildren(
+    row(
+      t('Hole'),
+      holes.map((_, i) => i + 1),
+      t('Total')
+    ),
+    row(t('Par'), pars, sum(pars)),
+    row(
+      t('Shots'),
+      holes.map((_, i) => scores[i] ?? '·'),
+      sum(scores)
+    )
+  );
+}
+
 // --- THE GAME ---
 let on = false;
 let ball = null;
@@ -351,7 +402,8 @@ function aimWell() {
 }
 
 function tellCard() {
-  cardTop.textContent = t('Par {par} · Shot {shot}', {
+  cardTop.textContent = t('Hole {hole} · Par {par} · Shot {shot}', {
+    hole: holes.indexOf(hole) + 1,
     par: hole.par,
     shot: mode === 'aim' || mode === 'walk' ? shots + 1 : shots,
   });
@@ -360,7 +412,10 @@ function tellCard() {
   clubBtn.textContent = `${clubName(c.id)} · ${length(reachOf(c, lie, toGo))}`;
 }
 
+// On the next tee, or the first once they've all been played
 function teeOff() {
+  if (scores.length >= holes.length) scores = [];
+  hole = holes[scores.length];
   ball = newBall(hole.x, ground(hole.x, hole.z) + 0.12, hole.z);
   shots = 0;
   trail.length = 0;
@@ -403,12 +458,23 @@ function finish() {
   playChime();
   notificationHaptic('SUCCESS');
   toGo = 0;
-  resultEl.innerHTML = '<b></b><span></span>';
-  resultEl.querySelector('b').textContent = resultName(shots, hole.par);
-  resultEl.querySelector('span').textContent = t('{shots} shots, par {par}', {
-    shots,
-    par: hole.par,
-  });
+  scores.push(shots);
+  const over = scores.length >= holes.length;
+  resultTop.textContent = resultName(shots, hole.par);
+  resultLine.textContent = '';
+  if (over) {
+    const round = sum(scores);
+    const best = bestRound();
+    if (!best || round < best) keepRound(round);
+    // (the first round of the day has nothing to beat)
+    resultLine.textContent =
+      best && round < best
+        ? t('Your best round today!')
+        : t('Best today: {shots}', {shots: best ?? round});
+  }
+  resultLine.hidden = !over;
+  fillCard();
+  againBtn.textContent = over ? t('Play again') : t('Next hole');
   resultEl.hidden = false;
   end.hidden = false;
 }
@@ -537,7 +603,6 @@ const landReady = () => {
 };
 
 function label() {
-  againBtn.textContent = t('Play again');
   backBtn.textContent = t('Back to flying');
   closeBtn.textContent = '✕';
   closeBtn.title = t('Back to flying');
@@ -549,7 +614,7 @@ function label() {
   pause.name();
 }
 
-function goGolfing() {
+export function goGolfing() {
   if (!parts || !canRide(false)) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');
@@ -597,21 +662,21 @@ againBtn.addEventListener('click', () => {
 const startHere = ChillFlightLogic.urlParams?.get('golf') === '1';
 let asked = false;
 const _cam = new THREE.Vector3();
-/** Draws the hole when it's in reach, and shows or hides the offer; called
+/** Draws the holes in reach, and shows or hides the offer; called
  *  once per frame while flying. */
 export function updateGolf() {
   if (!parts) return;
-  const {cup} = hole;
-  const midX = (hole.x + cup.x) / 2;
-  const midZ = (hole.z + cup.z) / 2;
   const eyeAt = getCameraWorldPosition(_cam);
-  const far = Math.hypot(eyeAt.x - midX, eyeAt.z - midZ);
-  const seen =
-    state._enableObjects &&
-    far < terrainUniforms.uRenderRadius.value + hole.length / 2;
-  for (const mesh of course) mesh.visible = seen;
-  // (the flag's taken out for a short putt)
-  if (on && CLUBS[club].putts && toGo < 9 * M) course[2].visible = false;
+  for (const {hole: h, meshes, flag} of course) {
+    const far = fromLine(h, eyeAt.x, eyeAt.z);
+    const seen =
+      state._enableObjects && far < terrainUniforms.uRenderRadius.value;
+    for (const mesh of meshes) mesh.visible = seen;
+    // (the flag's taken out for a short putt)
+    if (on && h === hole && CLUBS[club].putts && toGo < 9 * M) {
+      flag.visible = false;
+    }
+  }
   if (on) return;
   const can = canRide(false);
   if (startHere && can && !asked) {
@@ -619,8 +684,8 @@ export function updateGolf() {
     goGolfing();
   }
   const {x, z} = planeGroup.position;
-  // (from anywhere along the hole, not only by the tee)
-  const away = fromLine(hole, x, z);
+  // (from anywhere along a hole, not only by the first tee)
+  const away = Math.min(...holes.map((h) => fromLine(h, x, z)));
   offer.show(
     can && !isFading() && away < (offer.near ? FORGET : OFFER),
     t('Golf'),
@@ -868,7 +933,7 @@ function lookOn(delta) {
 function showScreen() {
   const {cup, wind} = hole;
   _v.set(cup.x, ball.y, cup.z);
-  _v.y = course[1].position.y + 17;
+  _v.y = course[holes.indexOf(hole)].top;
   const far = camera.position.distanceTo(_v);
   _v.project(camera);
   const see = far > 90 && Math.abs(_v.x) < 0.95 && Math.abs(_v.y) < 0.95;
@@ -934,6 +999,8 @@ function golfAlong(delta) {
   bringVehicle(ball.x, ball.y, ball.z, yaw + Math.PI);
 }
 
+/** Whether there's a course in this world. */
+export const golfOpen = () => Boolean(parts);
 /** Whether you're playing (for tests and scripts). */
 export const isGolfing = () => on;
 export const __golf = () => ({
@@ -946,6 +1013,7 @@ export const __golf = () => ({
   power,
   ball,
   hole,
+  scores,
   clock,
 });
 /** Steps the game by itself, for scripts: the clock's held till then. */

@@ -1361,8 +1361,8 @@ export default {
   'Par!': 'パー！',
   Bogey: 'ボギー',
   'In the hole!': 'カップイン！',
-  'Par {par} · Shot {shot}': 'パー{par} · {shot}打目',
-  '{shots} shots, par {par}': '{shots}打、パー{par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    'ホール{hole} · パー{par} · {shot}打目',
   'Out of bounds. Have another go from the same place.':
     'OBです。同じ場所からもう一度どうぞ。',
   'Play again': 'もう一度プレー',
@@ -1370,4 +1370,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     '横にドラッグして狙い、手前に引いて離すとスイングします。',
   Golf: 'ゴルフ',
+  Hole: 'ホール',
+  Total: '合計',
+  Par: 'パー',
+  Shots: '打数',
+  'Your best round today!': '今日のベストラウンド！',
+  'Best today: {shots}': '今日のベスト: {shots}',
+  'Next hole': '次のホール',
+  'A few holes on foot': '歩いて数ホール',
 };

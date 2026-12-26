@@ -6626,6 +6626,31 @@ body:is(.photo-mode, .riding)
 .golf-result span {
   font-size: 16px;
 }
+.golf-result table {
+  margin-top: 10px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(20, 26, 34, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 15px;
+  text-shadow: none;
+}
+.golf-result th,
+.golf-result td {
+  padding: 3px 9px;
+  text-align: center;
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.golf-result th {
+  text-align: left;
+}
+.golf-result tr:first-child {
+  opacity: 0.75;
+}
+.golf-result td:last-child {
+  font-weight: 800;
+}
 /* Offered while you're near the train or the ski run */
 .ride-offer {
   position: fixed;

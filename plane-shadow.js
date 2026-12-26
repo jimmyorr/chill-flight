@@ -13,7 +13,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {scene} from './scene.js';
 import {renderer, dirLight, hemiLight} from './sky.js';
 import {planeGroup} from './airplane.js';
-import {getElevation, waterUniforms} from './terrain-geometry.js';
+import {getElevation, golfTop, waterUniforms} from './terrain-geometry.js';
 import {breakwaterTop, rampTop, sampleRoad} from './terrain-chunks.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
@@ -295,6 +295,8 @@ function surfaceFromTerrain(x, z, terrain, vehicleY, checkAll = false) {
     const pave = airportSurfaceAt(nearAirport, nearAirportFieldY, x, z);
     if (pave > y && pave <= ceiling) y = pave;
   }
+  const lawn = golfTop(x, z);
+  if (lawn > y && lawn <= ceiling) y = lawn;
   if (
     (checkAll || nearRoad) &&
     sampleRoad(x, z, _road, vehicleY) &&

@@ -1383,8 +1383,8 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'Delikte!',
-  'Par {par} · Shot {shot}': 'Par {par} · Vuruş {shot}',
-  '{shots} shots, par {par}': '{shots} vuruş, par {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    'Delik {hole} · Par {par} · Vuruş {shot}',
   'Out of bounds. Have another go from the same place.':
     'Saha dışı. Aynı yerden tekrar dene.',
   'Play again': 'Tekrar oyna',
@@ -1392,4 +1392,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Nişan almak için yana sürükle. Vurmak için geri çek ve bırak.',
   Golf: 'Golf',
+  Hole: 'Delik',
+  Total: 'Toplam',
+  Par: 'Par',
+  Shots: 'Vuruş',
+  'Your best round today!': 'Bugünkü en iyi turun!',
+  'Best today: {shots}': 'Bugünün en iyisi: {shots}',
+  'Next hole': 'Sonraki delik',
+  'A few holes on foot': 'Yürüyerek birkaç delik',
 };

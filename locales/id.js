@@ -1391,8 +1391,8 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'Masuk!',
-  'Par {par} · Shot {shot}': 'Par {par} · Pukulan {shot}',
-  '{shots} shots, par {par}': '{shots} pukulan, par {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    'Lubang {hole} · Par {par} · Pukulan {shot}',
   'Out of bounds. Have another go from the same place.':
     'Di luar batas. Coba lagi dari tempat yang sama.',
   'Play again': 'Main lagi',
@@ -1400,4 +1400,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Geser ke samping untuk membidik. Tarik ke belakang dan lepas untuk memukul.',
   Golf: 'Golf',
+  Hole: 'Lubang',
+  Total: 'Total',
+  Par: 'Par',
+  Shots: 'Pukulan',
+  'Your best round today!': 'Ronde terbaikmu hari ini!',
+  'Best today: {shots}': 'Terbaik hari ini: {shots}',
+  'Next hole': 'Lubang berikutnya',
+  'A few holes on foot': 'Beberapa lubang, berjalan kaki',
 };

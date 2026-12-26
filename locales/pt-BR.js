@@ -1382,8 +1382,8 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'No buraco!',
-  'Par {par} · Shot {shot}': 'Par {par} · Tacada {shot}',
-  '{shots} shots, par {par}': '{shots} tacadas, par {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    'Buraco {hole} · Par {par} · Tacada {shot}',
   'Out of bounds. Have another go from the same place.':
     'Fora dos limites. Tente de novo do mesmo lugar.',
   'Play again': 'Jogar de novo',
@@ -1391,4 +1391,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Arraste para os lados para mirar. Puxe para trás e solte para bater.',
   Golf: 'Golfe',
+  Hole: 'Buraco',
+  Total: 'Total',
+  Par: 'Par',
+  Shots: 'Tacadas',
+  'Your best round today!': 'Sua melhor rodada de hoje!',
+  'Best today: {shots}': 'Melhor de hoje: {shots}',
+  'Next hole': 'Próximo buraco',
+  'A few holes on foot': 'Alguns buracos a pé',
 };

@@ -1379,8 +1379,8 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'W dołku!',
-  'Par {par} · Shot {shot}': 'Par {par} · Uderzenie {shot}',
-  '{shots} shots, par {par}': 'Uderzenia: {shots}, par {par}',
+  'Hole {hole} · Par {par} · Shot {shot}':
+    'Dołek {hole} · Par {par} · Uderzenie {shot}',
   'Out of bounds. Have another go from the same place.':
     'Poza polem. Spróbuj jeszcze raz z tego samego miejsca.',
   'Play again': 'Zagraj ponownie',
@@ -1388,4 +1388,12 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Przeciągnij w bok, aby wycelować. Pociągnij w tył i puść, aby uderzyć.',
   Golf: 'Golf',
+  Hole: 'Dołek',
+  Total: 'Razem',
+  Par: 'Par',
+  Shots: 'Uderzenia',
+  'Your best round today!': 'Twoja najlepsza runda dzisiaj!',
+  'Best today: {shots}': 'Najlepszy wynik dzisiaj: {shots}',
+  'Next hole': 'Następny dołek',
+  'A few holes on foot': 'Kilka dołków na piechotę',
 };
