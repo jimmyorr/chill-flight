@@ -1030,9 +1030,10 @@ export function updateSfx() {
   }
 
   if (isStopped) {
-    // Engine idles at low murmur when plane is parked (the jet is silent)
+    // Engine idles at low murmur when plane is parked (the jet is silent, and
+    // so is one you've left for a ride)
     engineGain.gain.setTargetAtTime(
-      planeType === 'jet' ? 0 : 0.03 * engineDuck,
+      planeType === 'jet' || state.riding ? 0 : 0.03 * engineDuck,
       audioCtx.currentTime,
       0.1
     );
