@@ -1570,8 +1570,7 @@ export const ChillFlightLogic = {};
       spot = {
         side: presence > 0 ? 1 : -1,
         baseX,
-        length:
-          2500 + (simplex.noise2D(k * 0.419 + l * 3.3, 333.3) + 1) * 1250,
+        length: 2500 + (simplex.noise2D(k * 0.419 + l * 3.3, 333.3) + 1) * 1250,
         riverZ: getRiverCenterZ(baseX, 0, simplex, l),
       };
     }
