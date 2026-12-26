@@ -11,7 +11,7 @@ import {camera} from './sky.js';
 import {WATER_LEVEL} from './constants.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
-import {drawnGroundHeight} from './terrain-chunks.js';
+import {drawnGroundHeight, isGroundDrawn} from './terrain-chunks.js';
 import {forEachPropNear} from './breakables.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
@@ -108,7 +108,7 @@ const view = seatView({
   leave: () => getUp(),
   swap() {
     uiImpactHaptic('LIGHT');
-    behindCurtain(() => settle(spot + 1), landReady);
+    behindCurtain(() => seated && settle(spot + 1), landReady);
   },
 });
 
@@ -116,11 +116,22 @@ const view = seatView({
 function settle(which) {
   spot = which % spots.length;
   const at = spots[spot];
+  // (from where it was found, not from where the trees moved it to last time)
+  at.found ??= {x: at.x, y: at.y, z: at.z};
+  Object.assign(at, at.found);
+  aim(at);
+  at.ready = false;
+}
+function aim(at) {
   at.yaw = Math.atan2(place.x - at.x, place.z - at.z);
   const far = Math.hypot(place.x - at.x, place.z - at.z);
   view.face(0, Math.atan2(place.y + OVER[place.kind] - at.y, far) * 0.75);
-  at.ready = false;
 }
+// Roads, the railway and airfields aren't for benches
+const inTheWay = (x, z) =>
+  ChillFlightLogic.roadDistance(x, z) < 45 ||
+  ChillFlightLogic.railDistance(x, z) < 45 ||
+  ChillFlightLogic.isOnAirport(x, z, 40);
 
 // How much stands between you and the view. Something tall off to the side
 // frames it, so only what's near the middle counts.
@@ -150,10 +161,10 @@ function blocked(at) {
 const landReady = () => {
   const at = spots[spot];
   if (!seated || !at) return true;
-  if (drawnGroundHeight(at.x, at.z) === getElevation(at.x, at.z)) return false;
+  if (!isGroundDrawn(at.x, at.z)) return false;
   if (at.ready) return true;
-  const side = Math.cos(at.yaw);
-  const across = -Math.sin(at.yaw);
+  let side = Math.cos(at.yaw);
+  let across = -Math.sin(at.yaw);
   let best = null;
   for (const ahead of [0, 40, 80, 120]) {
     for (const step of [0, 24, -24, 48, -48, 72, -72, 96, -96]) {
@@ -161,12 +172,18 @@ const landReady = () => {
       const z = at.z + across * step + side * ahead;
       const y = getElevation(x, z);
       if (y < WATER_LEVEL + 3 || Math.abs(y - at.y) > 9) continue;
+      if (inTheWay(x, z)) continue;
       const moved = Math.hypot(step, ahead);
       const worse = blocked({...at, x, z, y}) + moved / 120;
       if (!best || worse < best.worse) best = {x, z, y, worse};
     }
   }
-  if (best) Object.assign(at, {x: best.x, z: best.z});
+  if (best) {
+    Object.assign(at, {x: best.x, y: best.y, z: best.z});
+    aim(at);
+    side = Math.cos(at.yaw);
+    across = -Math.sin(at.yaw);
+  }
   // Its floor clears the ground all round, and the tall grass
   let y = -Infinity;
   for (const [dx, dz] of LOOKOUT.CORNERS) {
@@ -180,22 +197,14 @@ const landReady = () => {
 };
 
 function sitDown() {
-  const on = onNow();
-  if (!running || !on || !canRide()) return;
+  if (!running || !onNow() || !canRide()) return;
+  const on = {...now}; // (onNow's own is written over as you wait)
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
     if (!canRide()) return;
-    place = {...on};
-    spots = viewSpots(
-      place,
-      getElevation,
-      (x, z) =>
-        ChillFlightLogic.roadDistance(x, z) < 45 ||
-        ChillFlightLogic.railDistance(x, z) < 45 ||
-        ChillFlightLogic.isOnAirport(x, z, 40),
-      WATER_LEVEL
-    );
+    place = on;
+    spots = viewSpots(place, getElevation, inTheWay, WATER_LEVEL);
     if (!spots.length) return;
     seated = true;
     getOn({kind: 'watch', camera: watch, stepOff: getUp}, gotUp);
@@ -243,6 +252,7 @@ let look = 0;
 /** Shows or hides the offer; called once per frame while flying. */
 export function updateWatch(delta) {
   if (!running || seated) return;
+  if (offer.shown && !canRide()) offer.show(false);
   // (a few times a second is plenty)
   look -= delta;
   if (look > 0) return;

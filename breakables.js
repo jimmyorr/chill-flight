@@ -5780,9 +5780,9 @@ export function updateBreakables(delta) {
   uploadPools();
 }
 
-/** Calls fn(x, z, radius, base, top) for each prop standing within `reach`
- *  of (x, z), for skiing into (ski.js) or a
- *  clear view (watch.js). */
+const _seenProps = new Set();
+/** Calls fn(x, z, radius, base, top) once for each prop standing within
+ *  `reach` of (x, z), for skiing into (ski.js) or a clear view (watch.js). */
 export function forEachPropNear(x, z, reach, fn) {
   const cell = (v) => Math.floor(v / CELL);
   const chunk = (v) => Math.round(v / CHUNK_SIZE);
@@ -5792,10 +5792,16 @@ export function forEachPropNear(x, z, reach, fn) {
       const group = chunks.get(`${cx},${cz}`);
       const index = group?.userData.breakables && chunkIndex(group);
       if (!index) continue;
+      _seenProps.clear(); // (one that spans cells is in each)
       for (let gx = cell(x - reach); gx <= cell(x + reach); gx++) {
         for (let gz = cell(z - reach); gz <= cell(z + reach); gz++) {
           for (const i of index.cells.get(gx * 100003 + gz) ?? []) {
-            if (index.broken.has(i)) continue;
+            if (index.broken.has(i) || _seenProps.has(i)) continue;
+            _seenProps.add(i);
+            const dx = index.cx[i] - x;
+            const dz = index.cz[i] - z;
+            const near = reach + index.radius[i];
+            if (dx * dx + dz * dz > near * near) continue;
             if (propKind(group.userData, i) === BREAKABLE.CRITTER) continue;
             fn(
               index.cx[i],
