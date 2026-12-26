@@ -2631,7 +2631,7 @@ export function updateSfxEvents(delta, rain = 0) {
 
   // The falls: roar carries far, spray only up close
   const fall = nearestFall(
-    state.riding ? camera.position : planeGroup.position
+    state.riding ? getCameraWorldPosition() : planeGroup.position
   );
   if (fall) placeFalls(fall.foot);
   placeListener();

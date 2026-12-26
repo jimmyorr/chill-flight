@@ -18,7 +18,7 @@ import {WATER_LEVEL, terrainUniforms} from './constants.js';
 import {simplex} from './noise.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
 import {getElevation} from './terrain-geometry.js';
-import {camera} from './sky.js';
+import {camera, getCameraWorldPosition} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {precipitation} from './weather-manager.js';
 import {playBurner} from './sfx-events.js';
@@ -255,7 +255,9 @@ export function hotAirCount() {
 /** Called once per frame while flying (not while paused). */
 export function updateHotAirBalloons(delta) {
   if (!enabled || state.isPaused || delta <= 0) return;
-  const at = state.isFreeCamera ? camera.position : planeGroup.position;
+  const at = state.isFreeCamera
+    ? getCameraWorldPosition()
+    : planeGroup.position;
   if (hasLast) {
     velocity.subVectors(at, last).divideScalar(delta);
     if (at.distanceToSquared(last) > WARP * WARP) {

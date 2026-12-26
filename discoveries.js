@@ -13,7 +13,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
 import {planeGroup} from './airplane.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {sampleGround} from './terrain-geometry.js';
 import {WATER_LEVEL} from './constants.js';
 import {Achievements} from './achievements.js';
@@ -223,7 +223,7 @@ function found(s, photo = null) {
 export function updateDiscoveries(delta) {
   if (!EXPLORE || !planeGroup) return;
   // Models show round the camera (also in the free camera, paused)
-  const {x: cx, z: cz} = camera.position;
+  const {x: cx, z: cz} = getCameraWorldPosition();
   for (const s of sites) {
     const d = Math.hypot(s.x - cx, s.z - cz);
     let g = models.get(s.i);

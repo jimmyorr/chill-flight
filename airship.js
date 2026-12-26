@@ -10,7 +10,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
 import {WATER_LEVEL, terrainUniforms} from './constants.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {
   getElevation,
   houseWindowGlow,
@@ -149,7 +149,7 @@ export function updateAirship(delta) {
     if (!inView && !aboard) airship.s = byClock();
   }
   tourAt(tour, airship.s, airship);
-  const eye = camera.position;
+  const eye = getCameraWorldPosition();
   const far = Math.hypot(airship.x - eye.x, airship.z - eye.z);
   inView = far < terrainUniforms.uRenderRadius.value + 200;
   for (const mesh of [body, glass, props]) {

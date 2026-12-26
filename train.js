@@ -15,7 +15,7 @@ import {state} from './state.js';
 import {scene} from './scene.js';
 import {hooks} from './hooks.js';
 import {createMaterial, terrainUniforms} from './constants.js';
-import {camera} from './sky.js';
+import {camera, getCameraWorldPosition} from './sky.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
 import {
   houseWindowGlow,
@@ -168,7 +168,7 @@ if (line) {
   let drawnZ = 0;
   let drawnReach = 0;
   drawLine = () => {
-    const {x, z} = camera.position;
+    const {x, z} = getCameraWorldPosition();
     const reach = terrainUniforms.uRenderRadius.value + 300;
     camera.getWorldDirection(_look).setY(0).normalize();
     if (
@@ -346,7 +346,10 @@ function updateBeam(far) {
   // The shaft of light in the air: flat, turned about its length to face you
   _along.subVectors(beam.target.position, lamp.position).normalize();
   _across
-    .crossVectors(_along, _p.subVectors(camera.position, lamp.position))
+    .crossVectors(
+      _along,
+      _p.subVectors(getCameraWorldPosition(), lamp.position)
+    )
     .normalize();
   beamHaze.visible = true;
   beamHaze.matrix
@@ -528,13 +531,15 @@ export function updateTrain(delta) {
   if (!line || state.isPaused) return;
   drawLine();
   if (!train) return;
-  const at = state.isFreeCamera ? camera.position : planeGroup.position;
+  const at = state.isFreeCamera
+    ? getCameraWorldPosition()
+    : planeGroup.position;
   if (!started) {
     started = true;
     setOut(at);
     placeTrain();
   }
-  const eye = camera.position;
+  const eye = getCameraWorldPosition();
   const middle = cars[2];
   const far = Math.hypot(middle.x - eye.x, middle.z - eye.z);
   let event = null;

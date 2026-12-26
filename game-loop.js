@@ -513,12 +513,14 @@ function performFrame(timestamp) {
   const farTerrainAnchor =
     state.isFreeCamera ||
     (state.cameraMode === 'cinematic' && state.camFrame === 'world-track')
-      ? camera.position
+      ? getCameraWorldPosition()
       : planeGroup.position;
   updateFarTerrain(farTerrainAnchor);
   if (globalInstancer) {
     globalInstancer.rebuildAll();
-    const viewAt = state.isFreeCamera ? camera.position : planeGroup.position;
+    const viewAt = state.isFreeCamera
+      ? getCameraWorldPosition()
+      : planeGroup.position;
     updateGroundShade(globalInstancer.types, viewAt.x, viewAt.z);
   }
   const afterChunksTime = performance.now();
@@ -2475,7 +2477,7 @@ function updateShadowSnapping() {
     state.isFreeCamera ||
     (state.cameraMode === 'cinematic' && state.camFrame === 'world-track');
   const anchorPos = _shadowAnchor.copy(
-    shadowAtCamera ? camera.position : planeGroup.position
+    shadowAtCamera ? getCameraWorldPosition() : planeGroup.position
   );
   camera.getWorldDirection(_shadowForward);
   _shadowForward.y = 0;
@@ -2696,7 +2698,7 @@ function updateEnvironmentLighting(delta, now) {
   // smoothly from SNOW_START_LAT (1.5°N, Z = -7500) to full strength at
   // SNOW_FULL_LAT (2.5°N, Z = -12500).
   const auroraLat = state.isFreeCamera
-    ? -camera.position.z / state.latScale
+    ? -getCameraWorldPosition().z / state.latScale
     : state.currentLatDeg;
   const auroraLatT = THREE.MathUtils.clamp(
     (auroraLat - ChillFlightLogic.SNOW_START_LAT) /

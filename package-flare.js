@@ -12,7 +12,7 @@ import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {WATER_LEVEL, createMaterial} from './constants.js';
 import {sampleGround} from './terrain-geometry.js';
-import {camera} from './sky.js';
+import {camera, getCameraWorldPosition} from './sky.js';
 import {flareSmoke, flareSparks, propPuffs} from './particles.js';
 
 // The crate's size (world units: a bit larger than life, like the buggy)
@@ -157,7 +157,7 @@ export function makeFlareCrate(name = 'package-flare') {
       group.rotation.z = Math.cos(clock * 1.1) * 0.06;
     }
     glow.getWorldPosition(_world);
-    const dist = camera.position.distanceTo(_world);
+    const dist = getCameraWorldPosition().distanceTo(_world);
     // Flickering, and kept a readable size from far off
     const flicker =
       0.85 + 0.1 * Math.sin(clock * 23) + 0.08 * Math.sin(clock * 37 + 1.3);

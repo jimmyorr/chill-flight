@@ -11,7 +11,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
 import {WATER_LEVEL, createMaterial, terrainUniforms} from './constants.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
 import {
   houseWindowGlow,
@@ -283,7 +283,7 @@ const wakes = [];
 /** Called once per frame while flying (not while paused). */
 export function updateFerry(delta) {
   if (!course || state.isPaused) return;
-  const eye = camera.position;
+  const eye = getCameraWorldPosition();
   const reach = terrainUniforms.uRenderRadius.value + 200;
   // Lit with whichever of the houses' windows are the brightest
   const lit = houseWindowGlow.value;

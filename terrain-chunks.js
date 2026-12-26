@@ -285,7 +285,13 @@ import {
 } from './view-trim.js';
 import {weldModel, weldShadow} from './weld.js';
 import {groundShadeChanged, groundShadeFell} from './ground-shade.js';
-import {SHADOW_SUN_DISTANCE, camera, dirLight, renderer} from './sky.js';
+import {
+  SHADOW_SUN_DISTANCE,
+  camera,
+  dirLight,
+  getCameraWorldPosition,
+  renderer,
+} from './sky.js';
 import {headlight, planeGroup} from './airplane.js';
 import {terrainWorkerManager} from './terrain-worker-manager.js';
 import {ALIEN_PROPS_AT, BREAKABLE, generateChunkData} from './terrain-gen.js';
@@ -335,11 +341,13 @@ const SHADOW_VIEW_MARGIN = 600;
 const PROP_SHADOW_RANGE = 4000;
 const PROP_SHADOW_HEIGHT = 60; // the tallest usual props, trees and towers
 const _viewDir = new THREE.Vector3();
+const _viewFrom = new THREE.Vector3();
 const _lightDir = new THREE.Vector3();
 const _shadowPoint = new THREE.Vector3();
 // Sets the two directions shadowInView goes by
 export function aimShadowView() {
   camera.getWorldDirection(_viewDir);
+  getCameraWorldPosition(_viewFrom);
   _lightDir.subVectors(dirLight.target.position, dirLight.position).normalize();
 }
 
@@ -366,7 +374,7 @@ export function shadowInView(chunk, margin) {
     _shadowPoint
       .set(chunkX * CHUNK_SIZE, (minY + top) / 2, chunkZ * CHUNK_SIZE)
       .addScaledVector(_lightDir, along * reach)
-      .sub(camera.position);
+      .sub(_viewFrom);
     const ahead = _shadowPoint.dot(_viewDir);
     const aside = Math.sqrt(
       Math.max(_shadowPoint.lengthSq() - ahead * ahead, 0)
@@ -1034,10 +1042,12 @@ class GlobalInstanceManager {
   }
 
   rebuildAll() {
-    const target =
-      typeof window !== 'undefined' && state.isFreeCamera ? camera : planeGroup;
-    const planeChunkX = Math.round(target.position.x / CHUNK_SIZE);
-    const planeChunkZ = Math.round(target.position.z / CHUNK_SIZE);
+    const at =
+      typeof window !== 'undefined' && state.isFreeCamera
+        ? getCameraWorldPosition()
+        : planeGroup.position;
+    const planeChunkX = Math.round(at.x / CHUNK_SIZE);
+    const planeChunkZ = Math.round(at.z / CHUNK_SIZE);
     let moved = false; // into another chunk
     const allAtOnce =
       state.isPaused ||
@@ -1061,9 +1071,9 @@ class GlobalInstanceManager {
         updateCloseUpMasks(
           masks,
           range,
-          target.position.x,
-          target.position.y,
-          target.position.z,
+          at.x,
+          at.y,
+          at.z,
           planeChunkX,
           planeChunkZ,
           moved
@@ -5865,12 +5875,13 @@ let _lastPriorityFwdZ = -1;
 let _hasPendingEvictions = false;
 const _fwdTemp = new THREE.Vector3();
 
+const anchorAtCamera = () =>
+  typeof window !== 'undefined' &&
+  (state.isFreeCamera ||
+    (state.cameraMode === 'cinematic' && state.camFrame === 'world-track'));
+
 function getChunkAnchor() {
-  const anchorAtCamera =
-    typeof window !== 'undefined' &&
-    (state.isFreeCamera ||
-      (state.cameraMode === 'cinematic' && state.camFrame === 'world-track'));
-  return anchorAtCamera ? camera : planeGroup;
+  return anchorAtCamera() ? getCameraWorldPosition() : planeGroup.position;
 }
 
 function evictOutOfRangeChunks(
@@ -5948,21 +5959,20 @@ export function clearAllChunks() {
 }
 
 export function updateChunks() {
-  const target = getChunkAnchor();
-  const currentChunkX = Math.round(target.position.x / CHUNK_SIZE);
-  const currentChunkZ = Math.round(target.position.z / CHUNK_SIZE);
+  const anchor = getChunkAnchor();
+  const currentChunkX = Math.round(anchor.x / CHUNK_SIZE);
+  const currentChunkZ = Math.round(anchor.z / CHUNK_SIZE);
   const renderDistance = state.RENDER_DISTANCE;
 
   // Compute forward horizontal unit vector for directional priority
   let fwdX = 0;
   let fwdZ = -1;
-  if (target && target.quaternion) {
-    _fwdTemp.set(0, 0, -1).applyQuaternion(target.quaternion);
-    const fwdLen = Math.hypot(_fwdTemp.x, _fwdTemp.z);
-    if (fwdLen > 0.001) {
-      fwdX = _fwdTemp.x / fwdLen;
-      fwdZ = _fwdTemp.z / fwdLen;
-    }
+  if (anchorAtCamera()) camera.getWorldDirection(_fwdTemp);
+  else _fwdTemp.set(0, 0, -1).applyQuaternion(planeGroup.quaternion);
+  const fwdLen = Math.hypot(_fwdTemp.x, _fwdTemp.z);
+  if (fwdLen > 0.001) {
+    fwdX = _fwdTemp.x / fwdLen;
+    fwdZ = _fwdTemp.z / fwdLen;
   }
 
   const gridMoved =
@@ -6121,7 +6131,7 @@ function isChunkReady(key) {
 // Whether a chunk is so far off that its props can turn up a moment late
 function isFarChunk({cx, cz}) {
   if (state.isWarmingUp) return false;
-  const {x, z} = getChunkAnchor().position;
+  const {x, z} = getChunkAnchor();
   return Math.hypot(cx - x / CHUNK_SIZE, cz - z / CHUNK_SIZE) > 4;
 }
 
@@ -6130,9 +6140,9 @@ function isFarChunk({cx, cz}) {
 export function processChunkQueue(budgetMs = 4) {
   const start = performance.now();
   if (_hasPendingEvictions) {
-    const target = getChunkAnchor();
-    const cx = Math.round(target.position.x / CHUNK_SIZE);
-    const cz = Math.round(target.position.z / CHUNK_SIZE);
+    const anchor = getChunkAnchor();
+    const cx = Math.round(anchor.x / CHUNK_SIZE);
+    const cz = Math.round(anchor.z / CHUNK_SIZE);
     const {evicted, moreRemain} = evictOutOfRangeChunks(
       cx,
       cz,

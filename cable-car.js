@@ -13,7 +13,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
 import {createMaterial, terrainUniforms} from './constants.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {
   getElevation,
   houseWindowGlow,
@@ -305,7 +305,7 @@ function cableCar(line) {
   function update(delta) {
     turned += delta;
     if (yours < 0) gone = (gone + CABLE.SPEED * delta) % line.total;
-    const eye = camera.position;
+    const eye = getCameraWorldPosition();
     const far =
       Math.hypot(middle.x - eye.x, middle.z - eye.z) - line.length / 2 - 60;
     const see = far < terrainUniforms.uRenderRadius.value;

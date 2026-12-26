@@ -13,7 +13,7 @@ import {Achievements} from './achievements.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {
   buildPlaneModel,
@@ -222,7 +222,9 @@ export function trafficCount() {
 // Called once per frame while flying (not while paused)
 export function updateTraffic(delta) {
   if (!enabled) return;
-  const center = state.isFreeCamera ? camera.position : planeGroup.position;
+  const center = state.isFreeCamera
+    ? getCameraWorldPosition()
+    : planeGroup.position;
   if (hasLastCenter && delta > 0) {
     velocity.subVectors(center, lastCenter).divideScalar(delta);
     if (velocity.length() > MAX_TRACKED_SPEED) velocity.set(0, 0, 0);

@@ -48,7 +48,7 @@ import {
 } from './constants.js';
 import {simplex} from './noise.js';
 import {scene} from './scene.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {stepPoliceStrobes} from './biplane.js';
 import {setGearExtension} from './twin.js';
 import {setBuggyHoverFold} from './buggy-model.js';
@@ -4670,7 +4670,7 @@ export function updateMultiplayer(delta) {
         strobeSec + (peer.livery || 0) * 0.13
       );
     }
-    const dist = camera.position.distanceTo(_pos);
+    const dist = getCameraWorldPosition().distanceTo(_pos);
     placeMarker(peer, dist);
   }
   layoutMarkers();

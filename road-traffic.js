@@ -12,7 +12,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 import {MOUNTAIN_LEVEL, WATER_LEVEL} from './constants.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
-import {camera, getCameraWorldPosition} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {planeGroup, activePlaneType} from './airplane.js';
 import {simplex} from './noise.js';
 import {BUGGY_WHEEL_RADIUS} from './buggy-model.js';
@@ -364,7 +364,9 @@ export function updateRoadTraffic(delta) {
     if (cars.length) removeAll();
     return;
   }
-  const center = state.isFreeCamera ? camera.position : planeGroup.position;
+  const center = state.isFreeCamera
+    ? getCameraWorldPosition()
+    : planeGroup.position;
   if (hasLastCenter && delta > 0) {
     velocity.subVectors(center, lastCenter).divideScalar(delta);
     if (velocity.length() > MAX_TRACKED_SPEED) velocity.set(0, 0, 0);

@@ -13,7 +13,7 @@ import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {scene} from './scene.js';
 import {WATER_LEVEL} from './constants.js';
-import {camera} from './sky.js';
+import {getCameraWorldPosition} from './sky.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
 import {getElevation} from './terrain-geometry.js';
 import {planeGroup} from './airplane.js';
@@ -217,7 +217,7 @@ export function updateLanterns(delta) {
     age = frozenAge;
   }
   if (age < 0 || age > LANTERNS.END - LANTERNS.START) return;
-  const eye = camera.position;
+  const eye = getCameraWorldPosition();
   const far = Math.hypot(venue.x - eye.x, venue.z - eye.z);
   up = precipitation.rain <= 0.16 || Boolean(night.lanterns);
   if (far > FAR) return;
