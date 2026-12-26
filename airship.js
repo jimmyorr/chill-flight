@@ -42,6 +42,9 @@ const MIRROR_NEAR = 1800;
 // Heights looked up a frame, until its course is known
 const LOOKUPS = 16;
 
+/** Whether there is one this time. */
+export const AIRSHIP_ON = enabled;
+
 /** Where it is, null until its course is known: {s, x, y, z, yaw, climb,
  *  matrix}. */
 export let airship = null;
@@ -69,10 +72,12 @@ let body;
 let glass;
 let props;
 let shadow;
+let open;
 let climbing = null;
 let tour = null;
 if (enabled) {
   const model = airshipModel();
+  open = model.open;
   body = instances(model.body, boatMat);
   body.name = 'airship';
   glass = instances(model.glass, houseWindowMat);
@@ -107,8 +112,16 @@ export function forEachAirshipPart(x, z, fn) {
   });
 }
 
+/** Leaves out the gondola, for its room to be drawn instead (airship-ride.js),
+ *  or puts it back. */
+export function openGondola(aboard) {
+  body.geometry.setDrawRange(0, aboard ? open.body : Infinity);
+  glass.geometry.setDrawRange(0, aboard ? open.glass : Infinity);
+}
+
 let seconds = 0;
 let inView = false;
+let pace = 1; // It hurries a little with you aboard (airship-ride.js)
 /** Called once per frame while flying (not while paused). */
 export function updateAirship(delta) {
   if (!enabled || state.isPaused) return;
@@ -128,9 +141,12 @@ export function updateAirship(delta) {
     matrix: new THREE.Matrix4(),
   };
   if (standAt === null) {
-    airship.s = (airship.s + AIRSHIP.SPEED * delta) % tour.total;
-    // (back in step with everyone else's after a pause, once out of sight)
-    if (!inView) airship.s = byClock();
+    const aboard = state.riding === 'airship';
+    pace += ((aboard ? AIRSHIP.RIDE : 1) - pace) * (1 - Math.exp(-delta / 4));
+    airship.s = (airship.s + AIRSHIP.SPEED * pace * delta) % tour.total;
+    // (back in step with everyone else's after that or a pause, once it's out
+    // of sight)
+    if (!inView && !aboard) airship.s = byClock();
   }
   tourAt(tour, airship.s, airship);
   const eye = camera.position;

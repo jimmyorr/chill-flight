@@ -181,6 +181,7 @@ import {updateFerryRide} from './ferry-ride.js';
 import {updateBalloonRide} from './balloon-ride.js';
 import {updateCableCar} from './cable-car.js';
 import {updateAirship} from './airship.js';
+import {updateAirshipRide} from './airship-ride.js';
 import {updateGrass} from './grass.js';
 import {updateTreeWash} from './tree-wash.js';
 import {updateFireflies} from './fireflies.js';
@@ -840,7 +841,8 @@ function performFrame(timestamp) {
   if (state.riding !== 'ferry') updateFerry(delta);
   updateFerryRide();
   updateCableCar(delta);
-  updateAirship(delta);
+  if (state.riding !== 'airship') updateAirship(delta);
+  updateAirshipRide();
   updateGrass(delta);
   updateTreeWash(delta);
   updateFireflies();

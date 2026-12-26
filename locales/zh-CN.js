@@ -954,6 +954,8 @@ export default {
   'Along the coast': '沿着海岸',
   'Ferry ride': '乘渡轮',
   'To the lighthouse': '前往灯塔',
+  'Airship ride': '乘飞艇',
+  'A tour of the sights': '游览各处美景',
   Fireworks: '烟花',
   'From a quiet bench': '坐在安静的长椅上看',
   Lanterns: '天灯',

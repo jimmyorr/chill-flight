@@ -978,6 +978,8 @@ export default {
   'Along the coast': '해안을 따라',
   'Ferry ride': '페리 여행',
   'To the lighthouse': '등대까지',
+  'Airship ride': '비행선 여행',
+  'A tour of the sights': '명소를 한 바퀴',
   Fireworks: '불꽃놀이',
   'From a quiet bench': '조용한 벤치에서',
   Lanterns: '풍등',

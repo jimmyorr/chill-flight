@@ -181,6 +181,8 @@ import '../train-ride.js';
 import '../ferry-ride.js';
 import '../basket-model.js';
 import '../balloon-ride.js';
+import '../airship-room.js';
+import '../airship-ride.js';
 import '../ski-logic.js';
 import '../ski-models.js';
 import '../lift-models.js';

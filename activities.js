@@ -1,8 +1,8 @@
 // --- ACTIVITIES ---
 // One screen behind the pause menu's balloon button, with a card for each
-// thing to go and do: skiing, the balloon, train and ferry rides, and a bench
-// for the fireworks or the lanterns. A tap takes you there from wherever you
-// are, and getting off brings you back (thereAndBack in ride.js). A show
+// thing to go and do: skiing, the balloon, train, ferry and airship rides, and
+// a bench for the fireworks or the lanterns. A tap takes you there from
+// wherever you are, and getting off brings you back (thereAndBack in ride.js). A show
 // brings its own night with it, whatever the hour (watch.js).
 import {state} from './state.js';
 import {t} from './i18n.js';
@@ -14,6 +14,8 @@ import {canRide, isFading, thereAndBack} from './ride.js';
 import {board as boardTrain, trainRuns} from './train-ride.js';
 import {board as boardFerry, ferryRuns} from './ferry-ride.js';
 import {board as boardBalloon} from './balloon-ride.js';
+import {airshipFlies, board as boardAirship} from './airship-ride.js';
+import {AIRSHIP_ON} from './airship.js';
 import {HOT_AIR_ON} from './hot-air-balloons.js';
 import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
@@ -63,6 +65,14 @@ const ACTIVITIES = [
     go: boardFerry,
   },
   {
+    id: 'airship',
+    name: () => t('Airship ride'),
+    about: () => t('A tour of the sights'),
+    on: () => AIRSHIP_ON,
+    ready: airshipFlies,
+    go: boardAirship,
+  },
+  {
     id: 'fireworks',
     name: () => t('Fireworks'),
     about: () => t('From a quiet bench'),
@@ -84,7 +94,7 @@ function close() {
 }
 
 // Off you go, as soon as you can
-function setOut(go) {
+function setOut(go, ready = () => true) {
   uiImpactHaptic('LIGHT');
   close();
   if (state.isPaused) togglePause();
@@ -92,7 +102,7 @@ function setOut(go) {
   if (hooks.isZen?.()) hooks.setZen?.(false);
   const since = performance.now();
   const start = () => {
-    if (canRide() && !isFading()) thereAndBack(go);
+    if (canRide() && !isFading() && ready()) thereAndBack(go);
     else if (performance.now() - since < PATIENCE) setTimeout(start, 100);
   };
   start();
@@ -106,11 +116,11 @@ function button(className, onTap) {
   return b;
 }
 
-function card({id, name, about, go, places}) {
+function card({id, name, about, go, places, ready}) {
   const b = button('activity', () => {
     const list = places?.() ?? [];
     if (list.length > 1) pick(b, list);
-    else setOut(go ?? list[0].go);
+    else setOut(go ?? list[0].go, ready);
   });
   b.dataset.activity = id;
   const picture = document.createElement('img');

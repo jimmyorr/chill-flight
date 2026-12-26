@@ -1019,6 +1019,8 @@ export default {
   'Along the coast': 'Menyusuri pesisir',
   'Ferry ride': 'Naik feri',
   'To the lighthouse': 'Ke mercusuar',
+  'Airship ride': 'Naik kapal udara',
+  'A tour of the sights': 'Tur ke tempat-tempat indah',
   Fireworks: 'Kembang api',
   'From a quiet bench': 'Dari bangku yang tenang',
   Lanterns: 'Lentera',

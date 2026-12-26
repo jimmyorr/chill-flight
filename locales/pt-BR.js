@@ -1010,6 +1010,8 @@ export default {
   'Along the coast': 'Ao longo da costa',
   'Ferry ride': 'Passeio de balsa',
   'To the lighthouse': 'Até o farol',
+  'Airship ride': 'Passeio de dirigível',
+  'A tour of the sights': 'Um tour pelos pontos mais bonitos',
   Fireworks: 'Fogos de artifício',
   'From a quiet bench': 'De um banco tranquilo',
   Lanterns: 'Lanternas',

@@ -77,6 +77,7 @@ import {
   skierHead,
 } from '../ski-models.js';
 import {airshipModel} from '../airship-models.js';
+import {gondolaRoom} from '../airship-room.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
 import {buildXmasGeos, xmasGlowMat} from '../xmas-models.js';
 import {buildStoneWallGeos, buildTractorGeos} from '../farm-models.js';
@@ -1536,6 +1537,13 @@ function viewModel(type, e, colorSeed = 0) {
           new THREE.Mesh(ship.body, boatMat),
           new THREE.Mesh(ship.glass, houseWindowMat)
         );
+        break;
+      }
+      case 'gondola': {
+        const bright = new THREE.MeshBasicMaterial({vertexColors: true});
+        const mesh = new THREE.Mesh(gondolaRoom(), bright);
+        mesh.position.set(0, 44, -34);
+        previewGroup.add(mesh);
         break;
       }
       case 'dolphin': {

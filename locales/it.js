@@ -1011,6 +1011,8 @@ export default {
   'Along the coast': 'Lungo la costa',
   'Ferry ride': 'Giro in traghetto',
   'To the lighthouse': 'Fino al faro',
+  'Airship ride': 'Giro in dirigibile',
+  'A tour of the sights': 'Un tour dei luoghi più belli',
   Fireworks: 'Fuochi d’artificio',
   'From a quiet bench': 'Da una panchina tranquilla',
   Lanterns: 'Lanterne',

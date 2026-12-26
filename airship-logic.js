@@ -7,6 +7,7 @@ import {PEAK} from './peak-logic.js';
 
 export const AIRSHIP = {
   SPEED: 46, // units/s
+  RIDE: 2.2, // times that while you're aboard
   STEP: 150, // between the course's points
   // Its middle over the highest ground within LOOK along the way and WIDE
   // to either side, and at least this high

@@ -4,7 +4,8 @@
  *
  * Checks the airship's tour (airship-logic.js) on pinned worlds: it passes
  * the sights, never comes near the ground, climbs and turns gently, and is
- * in one place at one time on the world clock.
+ * in one place at one time on the world clock. And its gondola from inside
+ * (airship-room.js): what's left out for it, and the seats.
  */
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
@@ -17,6 +18,8 @@ import {
   tourStops,
 } from '../airship-logic.js';
 import {peakShoulder} from '../peak-logic.js';
+import {SHIP, airshipModel} from '../airship-models.js';
+import {GONDOLA, GONDOLA_SEATS, gondolaRoom} from '../airship-room.js';
 
 let failed = false;
 function check(ok, what) {
@@ -79,6 +82,34 @@ check(
   Math.abs(gone - AIRSHIP.SPEED * 10) < 1,
   `by the world clock, once round in ${Math.round(tour.total / AIRSHIP.SPEED / 60)} minutes`
 );
+
+// Aboard: nothing of the ship is left in the room or right ahead of it
+const {LOUNGE, BRIDGE} = GONDOLA;
+const ship = airshipModel();
+let inside = 0;
+for (const part of ['body', 'glass']) {
+  const {position} = ship[part].attributes;
+  for (let i = 0; i < ship.open[part]; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    if (Math.abs(x) < LOUNGE.W && y < -20 && z > LOUNGE.Z0) inside++;
+  }
+  check(ship.open[part] < position.count, `the ${part}'s gondola can go`);
+}
+check(inside === 0, `nothing else hangs in the room (${inside} corners)`);
+check(LOUNGE.FLOOR > SHIP.KEEL, 'its floor is on the keel');
+GONDOLA_SEATS.forEach(({x, y, z}, k) => {
+  const seat = z > BRIDGE.Z0 ? BRIDGE : LOUNGE;
+  check(
+    Math.abs(x) < seat.W - 1 &&
+      z > seat.Z0 + 1 &&
+      z < seat.Z1 - 1 &&
+      y > seat.SILL + 1.5 &&
+      y < seat.TOP - 1,
+    `seat ${k + 1} looks out over the sill`
+  );
+});
+const triangles = gondolaRoom().attributes.position.count / 3;
+check(triangles < 9000, `the room is light to draw (${triangles} triangles)`);
 
 if (failed) process.exit(1);
 console.log('All airship checks passed.');

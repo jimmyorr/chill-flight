@@ -1013,6 +1013,8 @@ export default {
   'Along the coast': 'Le long de la côte',
   'Ferry ride': 'Balade en ferry',
   'To the lighthouse': 'Jusqu’au phare',
+  'Airship ride': 'Balade en dirigeable',
+  'A tour of the sights': 'Un tour des plus beaux endroits',
   Fireworks: 'Feux d’artifice',
   'From a quiet bench': 'Depuis un banc tranquille',
   Lanterns: 'Lanternes',

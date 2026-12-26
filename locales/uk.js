@@ -1007,6 +1007,8 @@ export default {
   'Along the coast': 'Уздовж узбережжя',
   'Ferry ride': 'Поїздка поромом',
   'To the lighthouse': 'До маяка',
+  'Airship ride': 'Політ на дирижаблі',
+  'A tour of the sights': 'Мандрівка найкращими місцями',
   Fireworks: 'Феєрверк',
   'From a quiet bench': 'Із затишної лавки',
   Lanterns: 'Ліхтарики',

@@ -1014,6 +1014,8 @@ export default {
   'Along the coast': 'Kıyı boyunca',
   'Ferry ride': 'Vapur yolculuğu',
   'To the lighthouse': 'Deniz fenerine',
+  'Airship ride': 'Zeplin turu',
+  'A tour of the sights': 'Güzel yerlerde bir gezi',
   Fireworks: 'Havai fişekler',
   'From a quiet bench': 'Sakin bir banktan',
   Lanterns: 'Fenerler',

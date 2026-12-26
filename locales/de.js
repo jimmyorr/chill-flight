@@ -1018,6 +1018,8 @@ export default {
   'Along the coast': 'Die Küste entlang',
   'Ferry ride': 'Fährfahrt',
   'To the lighthouse': 'Zum Leuchtturm',
+  'Airship ride': 'Luftschifffahrt',
+  'A tour of the sights': 'Eine Rundreise zu den Sehenswürdigkeiten',
   Fireworks: 'Feuerwerk',
   'From a quiet bench': 'Von einer ruhigen Bank aus',
   Lanterns: 'Laternen',

@@ -991,6 +991,8 @@ export default {
   'Along the coast': '海岸沿いを走る',
   'Ferry ride': 'フェリーの旅',
   'To the lighthouse': '灯台まで',
+  'Airship ride': '飛行船の旅',
+  'A tour of the sights': '名所をめぐる',
   Fireworks: '花火',
   'From a quiet bench': '静かなベンチから',
   Lanterns: 'ランタン',

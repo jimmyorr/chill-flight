@@ -40,7 +40,7 @@ export const ROOM = {
 export const RIDER = {x: 2.2, y: 5.75, z: 1.1};
 
 // Something turned on a lathe: eight sides, from r0 at y0 to r1 at y1
-function turned(b, x, z, y0, r0, y1, r1, hex) {
+export function turned(b, x, z, y0, r0, y1, r1, hex) {
   const at = (i, y, r) => {
     const a = (i * Math.PI) / 4;
     return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
