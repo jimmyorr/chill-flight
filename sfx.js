@@ -919,8 +919,12 @@ export function updateSfx() {
   }
   if (!runningActive) return;
 
-  const speed = Math.max(0, state.flightSpeedMultiplier || 0);
-  const targetSpeed = Math.max(0, state.targetFlightSpeed || 0);
+  // On a ride (ride.js) your own vehicle waits out of hearing
+  const flown = Math.max(0, state.flightSpeedMultiplier || 0);
+  const speed = state.riding ? 0 : flown;
+  const targetSpeed = state.riding
+    ? 0
+    : Math.max(0, state.targetFlightSpeed || 0);
   const throttleFactor = THREE.MathUtils.clamp(targetSpeed / 2.5, 0, 1);
   const planeType = planeTypeOverride || activePlaneType;
   const isStopped = speed < 0.05 && targetSpeed === 0;
@@ -947,9 +951,12 @@ export function updateSfx() {
   if (windDt > 0) {
     // Sink rate (units/s) and speed change (knots/s), smoothed
     const ease = Math.min(1, windDt * 4);
-    windSink += ((lastWindY - y) / windDt - windSink) * ease;
+    // (nothing falls that fast: it was moved there)
+    const sink = (lastWindY - y) / windDt;
+    const moved = state.riding || Math.abs(sink) > 1500;
+    windSink += ((moved ? 0 : sink) - windSink) * ease;
     windSpeedRate +=
-      ((Math.abs(speed - lastWindSpeed) * 150) / windDt - windSpeedRate) * ease;
+      ((Math.abs(flown - lastWindSpeed) * 150) / windDt - windSpeedRate) * ease;
     const swellTarget = Math.min(
       1,
       0.6 * THREE.MathUtils.clamp((windSink - 20) / 80, 0, 1) +
@@ -960,7 +967,7 @@ export function updateSfx() {
     windSwell += (swellTarget - windSwell) * Math.min(1, windDt * rate);
   }
   lastWindY = y;
-  lastWindSpeed = speed;
+  lastWindSpeed = flown;
   const gust =
     1 +
     0.18 * Math.sin(2 * Math.PI * 0.071 * frameNow) +
@@ -980,7 +987,7 @@ export function updateSfx() {
   let targetBreezeGain = 0;
   let targetFrogGain = 0;
 
-  if (isStopped && state.isOnGround) {
+  if (isStopped && state.isOnGround && !state.riding) {
     // Transition from crickets (night/dusk) to meadow breeze (day) based on dayFactor
     // dayFactor: 0 = night, 1 = day
     const nightFactor = THREE.MathUtils.clamp(

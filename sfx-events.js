@@ -2484,9 +2484,12 @@ export function updateSfxEvents(delta, rain = 0) {
     return;
   }
   const paused = state.isPaused;
-  const speed = Math.max(0, state.flightSpeedMultiplier || 0);
-  const onGround = state.isOnGround;
-  const onWater = state.isOnWater;
+  // (on a ride, your own vehicle waits out of hearing: ride.js)
+  const speed = state.riding
+    ? 0
+    : Math.max(0, state.flightSpeedMultiplier || 0);
+  const onGround = state.isOnGround && !state.riding;
+  const onWater = state.isOnWater && !state.riding;
 
   // Vertical speed, units/s (positive falling), smoothed
   const y = planeGroup.position.y;
@@ -2519,8 +2522,8 @@ export function updateSfxEvents(delta, rain = 0) {
       playGear(state.gearWanted);
     }
   }
-  lastGround = onGround;
-  lastWater = onWater;
+  lastGround = state.isOnGround;
+  lastWater = state.isOnWater;
   lastGear = state.gearWanted;
 
   // The buggy only makes noise when something happens: a swell of rumble as
@@ -2605,13 +2608,15 @@ export function updateSfxEvents(delta, rain = 0) {
   const falling = preview.fall
     ? 0.8
     : skis
-      ? skis.wind * (isSfxEventEnabled('ski') ? 0.5 : 0)
+      ? skis.wind * 0.5
       : airborne && speed * 150 < planeHandling().stallKts
         ? THREE.MathUtils.clamp(fallRate / 120, 0, 1)
         : 0;
   setLoop(
     loops.fall.gain.gain,
-    isSfxEventEnabled('fall') || preview.fall ? 0.45 * falling : 0,
+    isSfxEventEnabled(skis ? 'ski' : 'fall') || preview.fall
+      ? 0.45 * falling
+      : 0,
     0.2
   );
   setLoop(loops.fall.filter.frequency, 500 + falling * 900);
@@ -2625,7 +2630,9 @@ export function updateSfxEvents(delta, rain = 0) {
   );
 
   // The falls: roar carries far, spray only up close
-  const fall = nearestFall(planeGroup.position);
+  const fall = nearestFall(
+    state.riding ? camera.position : planeGroup.position
+  );
   if (fall) placeFalls(fall.foot);
   placeListener();
   const near = preview.waterfall
