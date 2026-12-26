@@ -47,9 +47,10 @@ import {
   showHotAirBalloons,
 } from './hot-air-model.js';
 
-const FORCED =
-  ChillFlightLogic.HOT_AIR_PARAM === true ||
+// (?ride=balloon starts in one, so there has to be one, wherever that is)
+const RIDING =
   new URLSearchParams(window.location.search).get('ride') === 'balloon';
+const FORCED = ChillFlightLogic.HOT_AIR_PARAM === true || RIDING;
 const enabled =
   FORCED ||
   (ChillFlightLogic.HOT_AIR_PARAM ?? ChillFlightLogic.TRAFFIC_PARAM !== false);
@@ -133,13 +134,11 @@ function setOut(at) {
   const kind = hourKind(state.sunY);
   if (state.isFreeCamera) camera.getWorldDirection(_look);
   else _look.set(0, 0, -1).applyQuaternion(planeGroup.quaternion);
-  const site = findField(
-    rng,
-    {x: at.x, z: at.z, vx: velocity.x, vz: velocity.z},
-    wind,
-    field,
-    {first, heading: _look}
-  );
+  const from = {x: at.x, z: at.z, vx: velocity.x, vz: velocity.z};
+  const how = {first, heading: _look};
+  const site =
+    findField(rng, from, wind, field, how) ??
+    (RIDING && first ? findField(rng, from, wind, () => true, how) : null);
   // (only one there at the start is close by: later ones grow from the haze)
   const close = first;
   first = false;
@@ -302,7 +301,7 @@ export function updateHotAirBalloons(delta) {
         playBurner(1 - d / HEAR);
       }
       if (d > GREET * 3) b.greeted = false;
-      if (d < WASH && speed > 60) {
+      if (d < WASH && d > 0.01 && speed > 60) {
         const push = ((1 - d / WASH) * delta * speed) / 260;
         rock(b, ((b.x - at.x) / d) * push, ((b.z - at.z) / d) * push);
       }

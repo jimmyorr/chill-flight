@@ -79,7 +79,10 @@ export function getOn(next, onLeft) {
   left = onLeft;
   before = {
     at: planeGroup.position.clone(),
+    turned: planeGroup.rotation.clone(),
     yaw: planeGroup.rotation.y,
+    eye: camera.position.clone(),
+    look: camera.quaternion.clone(),
     speed: state.flightSpeedMultiplier,
     fov: camera.fov,
     lamps: [headlight.intensity, headlightGlow.intensity],
@@ -88,12 +91,13 @@ export function getOn(next, onLeft) {
   headlight.intensity = headlightGlow.intensity = 0;
   state.riding = ride.kind;
   state.isFreeCamera = true;
-  state.airplaneModel.visible = false;
+  if (state.airplaneModel) state.airplaneModel.visible = false;
   document.body.classList.add('riding');
   _lastChunks.setX(Infinity);
 }
 
-/** Back to the vehicle, wherever it's put next. */
+/** Back to the vehicle, where it was as you got on, with the camera behind it
+ *  as it was: whatever moves it next (movePlane) takes the camera along. */
 export function getOff() {
   if (!ride) return;
   ride = null;
@@ -102,6 +106,11 @@ export function getOff() {
   if (state.airplaneModel) state.airplaneModel.visible = true;
   document.body.classList.remove('riding');
   [headlight.intensity, headlightGlow.intensity] = before.lamps;
+  planeGroup.position.copy(before.at);
+  planeGroup.rotation.copy(before.turned);
+  planeGroup.updateMatrixWorld();
+  camera.position.copy(before.eye);
+  camera.quaternion.copy(before.look);
   camera.fov = before.fov;
   camera.updateProjectionMatrix();
   left();
@@ -201,8 +210,11 @@ hooks.leaveRide = getOff;
 // flight-camera.js asks first: on a ride, the camera is the ride's
 hooks.rideCamera = (delta) => {
   if (!ride) return false;
-  // A game starting (tag, a race) or VR needs you back at the controls
-  if (state.isVRPresenting || hooks.inGameMode?.()) ride.stepOff();
-  ride?.camera(delta);
+  // A game starting (tag, a race) or VR needs you back at the controls now
+  if (state.isVRPresenting || hooks.inGameMode?.()) {
+    getOff();
+    return false;
+  }
+  ride.camera(delta);
   return true;
 };

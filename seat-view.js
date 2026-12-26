@@ -87,9 +87,9 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   window.addEventListener(
     'keyup',
     (e) => {
-      if (root.hidden || state.isPaused) return;
+      if (root.hidden) return;
       held.delete(e.code);
-      e.stopImmediatePropagation();
+      if (!state.isPaused) e.stopImmediatePropagation();
     },
     {capture: true}
   );

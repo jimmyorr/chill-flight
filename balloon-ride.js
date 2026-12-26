@@ -75,7 +75,7 @@ const view = seatView({
   leave: () => stepOff(),
   swap() {
     uiImpactHaptic('LIGHT');
-    behindCurtain(() => sit(1 - seat));
+    behindCurtain(() => aboard && sit(1 - seat));
   },
   skip() {
     uiImpactHaptic('LIGHT');
@@ -97,7 +97,7 @@ function board() {
     if (!canRide()) return;
     const {balloon} = nearestBalloon(planeGroup.position, found);
     if (!balloon) return;
-    aboard = true;
+    aboard = asked = true;
     getOn({kind: 'balloon', camera: rideAlong, stepOff}, leftIt);
     boardBalloon(balloon);
     // Looking towards the rest of the flight, to begin with
@@ -174,10 +174,8 @@ export function updateBalloonRide() {
   if (!HOT_AIR_ON || aboard) return;
   nearestBalloon(planeGroup.position, found);
   const can = canRide() && found.balloon !== null;
-  if (startAboard && can && !asked) {
-    asked = true;
-    board();
-  }
+  // (until you're aboard: something may be in the way at first)
+  if (startAboard && can && !asked && !isFading()) board();
   offer.show(
     can && !isFading() && found.far < (offer.shown ? FORGET : OFFER),
     t('Ride')

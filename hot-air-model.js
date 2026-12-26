@@ -345,7 +345,7 @@ function hotAirMaterial() {
             smoothstep(0.1, 0.75, (position.y - ${FLAME_Y.toFixed(1)}) / ${FLAME_HEIGHT.toFixed(1)}));
         } else if (aPart > 0.5 && aPart < 1.5) {
           // Lit from inside by the flame, brightest down by the mouth
-          float low = smoothstep(26.0, -34.0, position.y);
+          float low = 1.0 - smoothstep(-34.0, 26.0, position.y);
           float lit = uHotAirNight * (0.3 + 0.9 * aState.x * (0.55 + 0.45 * low))
             * (0.3 + 0.7 * low);
           vCloth = vColor.rgb * vec3(1.0, 0.7, 0.42) * lit * 1.35;

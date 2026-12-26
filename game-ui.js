@@ -211,6 +211,7 @@ if (hdgtSub) {
   hdgtSub.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (state.riding) return; // (as the key: game-input-bindings.js)
     if (headlight.intensity === 0) {
       headlight.intensity = HEADLIGHT_INTENSITY;
       headlightGlow.intensity = HEADLIGHT_GLOW_INTENSITY;

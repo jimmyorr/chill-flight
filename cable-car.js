@@ -336,7 +336,7 @@ function cableCar(line) {
     if (up === null) return;
     const {cabins: n, total} = line;
     const apart = total / n;
-    yours = Math.floor(((((up - gone) % total) + total) % total) / apart);
+    yours = Math.floor(((((up - gone) % total) + total) % total) / apart) % n;
   }
 
   // Moves the rope until yours is `up` units along. Gives where it hangs
@@ -367,10 +367,9 @@ function cableCar(line) {
     for (const mesh of [gates, skiers, spray, ...snow.meshes]) {
       mesh.visible = skiing;
     }
-    if (skiing) {
-      snow.update();
-      updateSkiers(delta, dark);
-    }
+    if (skiing) snow.update();
+    // (their torches show from further off than they do)
+    if (skiing || (see && dark > 0.01)) updateSkiers(delta, dark);
     if (see) lights.update(delta, dark, skiing, lead >= 0 && holders);
     else for (const mesh of lights.meshes) mesh.visible = false;
     if (!see) return;

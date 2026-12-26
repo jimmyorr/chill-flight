@@ -73,7 +73,7 @@ const view = seatView({
   leave: () => stepOff(),
   swap() {
     uiImpactHaptic('LIGHT');
-    behindCurtain(() => sit(1 - seat));
+    behindCurtain(() => aboard && sit(1 - seat));
   },
 });
 

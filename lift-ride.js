@@ -51,7 +51,7 @@ let handlers = null;
 const view = seatView({
   pitch: [-1, 0.7],
   leave: () => handlers.leave(),
-  swap: () => handlers.swap(() => sit(1 - seat)),
+  swap: () => handlers.swap(() => aboard && sit(1 - seat)),
   skip: () => handlers.top(),
 });
 

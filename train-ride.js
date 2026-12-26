@@ -144,6 +144,7 @@ function stepOff() {
 function swapSeats() {
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
+    if (!aboard) return;
     side = -side;
     lookOut();
   });

@@ -5437,6 +5437,14 @@ export function drawnGroundHeight(x, z) {
   return c + (b - c) * (1 - u) + (d - c) * (1 - v);
 }
 
+/** Whether the land at (x, z) is there yet (drawnGroundHeight gives the
+ *  smooth land until it is). */
+export function isGroundDrawn(x, z) {
+  const cx = Math.round(x / CHUNK_SIZE);
+  const cz = Math.round(z / CHUNK_SIZE);
+  return Boolean(chunks.get(`${cx},${cz}`)?.userData.terrainPositions);
+}
+
 // The terrain's colour at the grid point nearest (x, z), into out (a
 // THREE.Color). False where no chunk is loaded.
 export function sampleGroundColor(x, z, out) {

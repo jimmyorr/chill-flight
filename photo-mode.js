@@ -323,7 +323,7 @@ export function isPhotoMode() {
 
 export function enter() {
   if (active || !planeGroup || state.isVRPresenting) return;
-  if (state.isPaused) return;
+  if (state.isPaused || state.riding) return;
   active = true;
   state.photoMode = true;
   label();

@@ -248,7 +248,7 @@ export function updateLanterns(delta) {
     }
     if (washing) {
       const d = _p.distanceTo(plane);
-      if (d < WASH) {
+      if (d < WASH && d > 0.01) {
         l.push ??= {at: new THREE.Vector3(), v: new THREE.Vector3()};
         const hard = (1 - d / WASH) ** 2;
         l.push.v

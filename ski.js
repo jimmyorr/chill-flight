@@ -12,7 +12,7 @@ import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {getElevation} from './terrain-geometry.js';
-import {drawnGroundHeight} from './terrain-chunks.js';
+import {isGroundDrawn} from './terrain-chunks.js';
 import {forEachPropNear} from './breakables.js';
 import {
   laySkiTrack,
@@ -254,9 +254,9 @@ window.addEventListener(
 window.addEventListener(
   'keyup',
   (e) => {
-    if (!on || isOnLift() || state.isPaused) return;
+    if (!on) return;
     held.delete(e.code);
-    e.stopImmediatePropagation();
+    if (!isOnLift() && !state.isPaused) e.stopImmediatePropagation();
   },
   {capture: true}
 );
@@ -310,11 +310,11 @@ function toTheTop() {
 // The curtain waits for the land up there, close up
 const landReady = () => {
   if (!skier || isOnLift()) return true;
-  // (drawnGroundHeight gives the smooth land until the drawn one is there)
   const {x, z} = skier;
-  if (drawnGroundHeight(x, z) === getElevation(x, z)) return false;
+  if (!isGroundDrawn(x, z)) return false;
   skier.y = ground(x, z);
   car.snow.lay();
+  car.lights.lay();
   return true;
 };
 

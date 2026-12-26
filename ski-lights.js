@@ -240,6 +240,10 @@ export function lightsOn(line, ground, most) {
   return {
     lamps,
     meshes: [posts, bulbs, torches, pools.mesh, glows.mesh],
+    /** All the lamps at once, for behind the curtain. */
+    lay() {
+      for (let n = 0; n < lamps.length; n++) lay(n);
+    },
     update(delta, dark, near, holders) {
       time += delta;
       posts.visible = bulbs.visible = near;
@@ -251,7 +255,7 @@ export function lightsOn(line, ground, most) {
       const lit = dark > 0.01;
       pools.mesh.visible = lit && near;
       glows.mesh.visible = lit;
-      torches.visible = near && Boolean(holders);
+      torches.visible = lit && near && Boolean(holders);
       if (!lit) return;
       pools.mesh.material.uniforms.uBright.value = dark;
       glows.mesh.material.uniforms.uBright.value = dark;
