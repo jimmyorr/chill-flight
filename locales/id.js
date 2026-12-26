@@ -1408,4 +1408,6 @@ export default {
   'Best today: {shots}': 'Terbaik hari ini: {shots}',
   'Next hole': 'Lubang berikutnya',
   'A few holes on foot': 'Beberapa lubang, berjalan kaki',
+  'In the water. Have another go from the same place.':
+    'Masuk air. Coba lagi dari tempat yang sama.',
 };

@@ -73,6 +73,8 @@ import {
   golferBody,
   golferColor,
   golferHead,
+  leafyTree,
+  pineTree,
   poseGolfer,
   teeMarkers,
 } from '../golf-models.js';
@@ -442,7 +444,12 @@ function golfScene() {
   const cup = new THREE.Mesh(cupModel(), boatMat);
   flag.position.set(18, 0, 0);
   cup.position.copy(flag.position);
-  group.add(flag, cup, new THREE.Mesh(teeMarkers(14), boatMat));
+  const [leafy, pine] = [leafyTree(), pineTree()].map(
+    (geo) => new THREE.Mesh(geo, boatMat)
+  );
+  leafy.position.set(-24, 0, -26);
+  pine.position.set(24, 0, -26);
+  group.add(flag, cup, new THREE.Mesh(teeMarkers(14), boatMat), leafy, pine);
   return group;
 }
 

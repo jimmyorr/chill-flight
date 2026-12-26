@@ -11,6 +11,8 @@ export const M = 4; // Units a meter
 
 export const GOLF = {
   WIDE: 125, // Half as wide as the ground that's laid
+  WANDER: 32, // give or take this
+  SHORE: 50, // and at least this far round a pond
   BEHIND: 40, // It goes on this far behind the tee and past the green
   PAST: 70,
   SINK: 5, // How far the land lies under what's drawn on it
@@ -18,13 +20,13 @@ export const GOLF = {
   FAIRWAY: 58,
   FAIR: 32, // and a course, going by its worst hole
   GOOD: 5, // A place lying this well will do (traceHole's `bad`)
-  CROWDED: 40, // As bad as this right beside something else to do
+  CROWDED: 80, // As bad as this right beside something else to do
   GRID: 80, // How far apart the land's looked at while finding them
   GRADE: 0.05,
   OVER_WATER: 9,
   BED_STEP: 25,
   WALK: [540, 950], // From one green to the next tee
-  APART: 310, // The next hole keeps this far off the ground laid for another
+  APART: 375, // The next hole keeps this far off the ground laid for another
   // The first one's middle is within these
   X: [-6500, 3200],
   Z: [-6000, 6000],
@@ -34,12 +36,30 @@ export const GOLF = {
 };
 
 // The holes, in the order they're played: how long (tee to green), how much
-// they bend, and how many places are tried for each. Add one for a longer
+// they bend (one way, and there and back), and how many places are tried for each. Add one for a longer
 // course.
 export const HOLES = [
-  {par: 4, LENGTH: [285 * M, 325 * M], BEND: [35, 85], TRIES: 900},
-  {par: 3, LENGTH: [115 * M, 150 * M], BEND: [0, 20], TRIES: 500},
-  {par: 5, LENGTH: [385 * M, 425 * M], BEND: [45, 95], TRIES: 700},
+  {
+    par: 4,
+    LENGTH: [285 * M, 325 * M],
+    BEND: [130, 190],
+    SNAKE: [0, 60],
+    TRIES: 900,
+  },
+  {
+    par: 3,
+    LENGTH: [115 * M, 150 * M],
+    BEND: [0, 20],
+    SNAKE: [0, 0],
+    TRIES: 500,
+  },
+  {
+    par: 5,
+    LENGTH: [385 * M, 425 * M],
+    BEND: [0, 70],
+    SNAKE: [130, 175],
+    TRIES: 700,
+  },
 ];
 
 /** No ground's laid further than this outside where the first one's middle is */
@@ -69,15 +89,34 @@ export function fromHole(hole, s, c, out = {}) {
 }
 
 /** Where the middle of the hole is, s along (it bends a little). */
-export const middleAt = ({length, bend}, s) => {
+export const middleAt = ({length, bend, snake}, s) => {
   const t = clamp(s / length, 0, 1);
-  return bend * Math.sin(Math.PI * t) ** 2;
+  return (
+    (bend + snake * Math.sin(2 * Math.PI * t)) * Math.sin(Math.PI * t) ** 2
+  );
 };
 const offMiddle = (hole, s, c) =>
   Math.hypot(
     Math.max(0, -GOLF.BEHIND - s, s - hole.length - GOLF.PAST),
     c - middleAt(hole, s)
   );
+// How far (s, c) is outside its ground, whose edge wanders in and out
+function outside(hole, s, c) {
+  const at = c > middleAt(hole, s) ? 2 : 0;
+  const wander =
+    0.62 * Math.sin(s / 88 + hole.p + at) +
+    0.38 * Math.sin(s / 41 + hole.q + at);
+  // (the same all round where the two sides meet, at its ends)
+  const on = smooth((s + 100) / 100) * smooth((hole.length + 130 - s) / 100);
+  let out = offMiddle(hole, s, c) - GOLF.WIDE - GOLF.WANDER * wander * on;
+  // (and round its ponds, banks and all)
+  for (const p of hole.ponds) {
+    const [ds, dc] = [s - p.s, c - p.c];
+    const far = Math.hypot(ds, dc) - blobRadius(p, Math.atan2(dc, ds));
+    out = Math.min(out, far - GOLF.SHORE);
+  }
+  return out;
+}
 
 const _at = {s: 0, c: 0};
 /** How far (x, z) is from the line between the tee and the green. */
@@ -89,8 +128,8 @@ export function fromLine(hole, x, z) {
  *  it), or Infinity well away from it. */
 export function outsideHole(hole, x, z) {
   const {s, c} = toHole(hole, x, z, _at);
-  if (Math.abs(c) > 500 || s < -500 || s > hole.length + 500) return Infinity;
-  return offMiddle(hole, s, c) - GOLF.WIDE;
+  if (Math.abs(c) > 620 || s < -500 || s > hole.length + 500) return Infinity;
+  return outside(hole, s, c);
 }
 
 // Greens, tees and bunkers are blobs: {s, c, a, b (half its size along and
@@ -111,11 +150,16 @@ export function outsideBlob(blob, s, c) {
   return far - blobRadius(blob, Math.atan2(dc, ds));
 }
 
-export function fairwayHalf({length}, s) {
+/** Where the path beside the hole runs, `s` along. */
+export const pathAt = (hole, s) =>
+  middleAt(hole, s) +
+  hole.path * (96 + 9 * Math.sin(s / 70 + hole.q) + 5 * Math.sin(s / 29));
+
+export function fairwayHalf({length, q}, s) {
   // (rounded off at both ends)
   const round = (u) => Math.sqrt(1 - (1 - clamp(u, 0, 1)) ** 2);
-  const on = round((s - 170) / 90) * round((length - 40 - s) / 70);
-  return on * GOLF.FAIRWAY * (1 + 0.14 * Math.sin(s / 130));
+  const on = round((s - 125) / 90) * round((length - 40 - s) / 70);
+  return on * GOLF.FAIRWAY * (1 + 0.24 * Math.sin(s / 105 + q));
 }
 
 function bedAt(hole, s) {
@@ -142,14 +186,22 @@ export function carveHole(hole, n, x, z) {
   const {WIDE, REACH, SINK} = GOLF;
   const out = outsideHole(hole, x, z);
   if (out > REACH - WIDE) return n;
-  const bed = bedAt(hole, _at.s);
+  const {s, c} = _at;
+  let bed = bedAt(hole, s);
+  // (dug out under the ponds)
+  for (const p of hole.ponds) {
+    const dig = 1 - smooth((outsideBlob(p, s, c) - 12) / 46);
+    if (dig > 0) bed += Math.min(0, p.level - 1 - bed) * dig;
+  }
   if (out < 0) return bed - SINK * (1 - smooth(out / 55 + 1));
   return bed + (n - bed) * smooth(out / (REACH - WIDE));
 }
 
-/** The height of what's drawn at (s, c): mown grass, greens and sand. */
+const BANK = 30; // From the water up to the grass round it
+/** The height of what's drawn at (s, c): mown grass, greens, sand and the
+ *  water's top. */
 export function holeHeight(hole, s, c) {
-  const {green, tee, bunkers, p, q} = hole;
+  const {green, tee, bunkers, ponds, p, q} = hole;
   let y =
     bedAt(hole, s) +
     1.1 * Math.sin(s / 95 + p) * Math.sin(c / 62 + q) +
@@ -173,14 +225,19 @@ export function holeHeight(hole, s, c) {
     if (d < 12) y += d < 0 ? 0 : 0.45 * Math.sin((d / 12) * Math.PI);
     if (d < 0) y -= 2 * smooth(-d / 11);
   }
+  for (const p of ponds) {
+    const d = outsideBlob(p, s, c);
+    if (d < BANK) y = p.level + (y - p.level) * smooth(d / BANK);
+  }
   // Down into the land at its edge
-  return y - (GOLF.SINK + 1) * smooth((offMiddle(hole, s, c) - 105) / 40);
+  return y - (GOLF.SINK + 1) * smooth((outside(hole, s, c) + 20) / 40);
 }
 
-/** What (x, z) is: 'tee', 'green', 'sand', 'fairway', 'rough' or 'out'. */
+/** What (x, z) is: 'tee', 'green', 'sand', 'water', 'fairway', 'rough' or 'out'. */
 export function lieAt(hole, x, z) {
   if (outsideHole(hole, x, z) > GOLF.OUT) return 'out';
   const {s, c} = _at;
+  if (hole.ponds.some((p) => outsideBlob(p, s, c) < 0)) return 'water';
   if (hole.bunkers.some((b) => outsideBlob(b, s, c) < -1)) return 'sand';
   if (outsideBlob(hole.green, s, c) < 0) return 'green';
   if (outsideBlob(hole.tee, s, c) < 0) return 'tee';
@@ -265,7 +322,8 @@ function findSite(random, height, inTheWay, water, crowd, kind, holes) {
       ? green.z + Math.cos(off) * walk
       : between(GOLF.Z) - (dz * length) / 2;
     const bend = between(kind.BEND) * (random() < 0.5 ? 1 : -1);
-    const hole = {x, z, dx, dz, length, bend, par: kind.par};
+    const snake = between(kind.SNAKE) * (random() < 0.5 ? 1 : -1);
+    const hole = {x, z, dx, dz, length, bend, snake, par: kind.par};
     if (holes.some((other) => !clearOf(hole, other, APART))) continue;
     let bad = 0;
     for (const s of [0, length / 2, length]) {
@@ -304,7 +362,7 @@ function isBlocked(hole, inTheWay) {
   const rows = Math.ceil((hole.length + 220) / 140);
   for (let k = 0; k <= rows; k++) {
     const s = -90 + (k / rows) * (hole.length + 220);
-    for (const c of [0, -150, 150]) {
+    for (const c of [0, -170, 170]) {
       const {x, z} = fromHole(hole, s, middleAt(hole, s) + c);
       if (inTheWay(x, z)) return true;
     }
@@ -324,6 +382,7 @@ function clearOf(hole, other, gap) {
   return true;
 }
 
+const sumOf = (list) => list.reduce((a, b) => a + b, 0);
 // The rest of a hole found by findSite: its ground, green, bunkers and cup
 function layHole(random, height, water, hole) {
   const {WIDE, BEHIND, PAST, BED_STEP} = GOLF;
@@ -366,7 +425,7 @@ function layHole(random, height, water, hole) {
     p: random() * Math.PI * 2,
     q: random() * Math.PI * 2,
   });
-  Object.assign(hole, wobble());
+  Object.assign(hole, wobble(), {ponds: []});
   hole.tee = {s: 0, c: 0, a: 24, b: 17, w: 0.03, ...wobble()};
   hole.green = {
     s: length,
@@ -379,15 +438,102 @@ function layHole(random, height, water, hole) {
     tiltS: between([0.012, 0.024]),
     tiltC: between([0.006, 0.018]) * (random() < 0.5 ? 1 : -1),
   };
-  const side = random() < 0.5 ? 1 : -1;
-  const bunker = (s, c, a, b) => ({s, c, a, b, w: 0.16, ...wobble()});
-  // Two by the green, and one where a long drive might end up
-  const far = length * between([0.62, 0.68]);
-  hole.bunkers = [
-    bunker(length - 34, side * 74, 24, 15),
-    bunker(length + 34, -side * 70, 27, 14),
-    bunker(far, middleAt(hole, far) - Math.sign(hole.bend) * 70, 25, 15),
-  ];
+  // Water, sand, flowers and trees, each where it's clear of what's there
+  hole.bunkers = [];
+  hole.beds = [];
+  hole.trees = [];
+  const {green, tee} = hole;
+  const sideOf = () => (random() < 0.5 ? 1 : -1);
+  const patches = () => [green, tee, ...hole.ponds, ...hole.bunkers];
+  const clear = (s, c, gap, among = patches()) =>
+    among.every((p) => outsideBlob(p, s, c) > gap);
+  const pond = (s, c, a, b) => {
+    const p = {s, c, a, b, w: 0.2, ...wobble()};
+    // Level, a little under its lowest bank
+    p.level = Math.min(...[-1, 0, 1].map((k) => bedAt(hole, s + k * a))) - 2.2;
+    hole.ponds.push(p);
+  };
+  const bunker = (s, c, a, b) => {
+    if (clear(s, c, Math.max(a, b) + 5)) {
+      hole.bunkers.push({s, c, a, b, w: 0.3, ...wobble()});
+    }
+  };
+  // The inside of the bend at s
+  const inside = (s) => {
+    const m = (d) => middleAt(hole, clamp(s + d, 0, length));
+    return Math.sign(m(-150) + m(150) - 2 * m(0)) || 1;
+  };
+  const beside = (s, side, far) => middleAt(hole, s) + side * far;
+  if (hole.par === 3) {
+    // Over the water, with some of it round to one side
+    const s = length * between([0.5, 0.56]);
+    pond(s, sideOf() * between([8, 26]), between([46, 60]), between([78, 92]));
+  } else {
+    // By the green, or in the crook of a bend; a long hole has both
+    const [near, far] = [length - between([160, 195]), length * 0.52];
+    const both = hole.par > 4;
+    const first = random() < 0.5;
+    if (both || first) {
+      const side = sideOf();
+      pond(near, beside(near, side, 76), between([66, 84]), between([34, 42]));
+    }
+    if (both || !first) {
+      const s = far + between([-40, 40]);
+      const c = beside(s, inside(s), between([72, 82]));
+      pond(s, c, between([80, 105]), between([38, 46]));
+    }
+  }
+  const side = sideOf();
+  bunker(length - 38, side * 78, 27, 17);
+  bunker(length + 30, -side * 80, 30, 16);
+  bunker(length - 34, -side * 86, 20, 15);
+  bunker(length + 78, side * between([5, 40]), 17, 30);
+  if (hole.par > 3) {
+    // Where long shots come down: a few together
+    for (const share of hole.par > 4 ? [0.36, 0.62] : [0.56]) {
+      const s = length * (share + between([0, 0.06]));
+      const at = -inside(s);
+      bunker(s, beside(s, at, 56), 27, 15);
+      bunker(s + 62, beside(s + 62, at, 70), 21, 14);
+      bunker(s + 30, beside(s + 30, at, 106), 18, 12);
+    }
+  }
+  for (const at of [-1, 1]) {
+    hole.beds.push({s: between([-6, 6]), c: at * 34, a: 13, b: 5, w: 0.2});
+    Object.assign(hole.beds.at(-1), wobble());
+  }
+
+  // The side with less water has the path
+  hole.path =
+    -Math.sign(sumOf(hole.ponds.map((p) => p.c - middleAt(hole, p.s)))) || 1;
+
+  // Trees in clumps down both sides, and a few behind the green. None where
+  // you'd hit from the tee
+  const plant = (s, c) => {
+    const {x, z} = fromHole(hole, s, c);
+    const out = outsideHole(hole, x, z);
+    if (out > 45 || !clear(s, c, 17)) return;
+    if (Math.abs(c - pathAt(hole, s)) < 7) return;
+    if (Math.abs(c - middleAt(hole, s)) < fairwayHalf(hole, s) + 20) return;
+    if (s < 330 && Math.abs(c) < 62) return;
+    if (hole.trees.some((t) => Math.hypot(t.s - s, t.c - c) < 16)) return;
+    const pine = Math.sin(s / 170 + hole.p) + random() * 0.8 - 0.4 > 0.35;
+    const size = between([0.8, 1.25]);
+    const turn = random() * Math.PI * 2;
+    hole.trees.push({s, c, x, z, pine, size, turn});
+  };
+  for (const at of [-1, 1]) {
+    for (let s = -60; s < length + 60; s += 8) {
+      const clump = Math.sin(s / 62 + hole.q + at * 1.7) + 0.6;
+      if (random() > clump) continue;
+      const least = Math.max(46, fairwayHalf(hole, s) + 24);
+      plant(s + between([-7, 7]), beside(s, at, between([least, 158])));
+    }
+  }
+  for (let k = 0; k < 26; k++) {
+    plant(length + between([84, 145]), between([-125, 125]));
+  }
+
   const turn = random() * Math.PI * 2;
   const out = between([10, 24]);
   hole.cup = fromHole(
@@ -530,7 +676,13 @@ function stepOnce(ball, hole, ground, wind) {
       drop(ball, hole);
       return;
     }
-    const like = GROUND[lieAt(hole, ball.x, ball.z)];
+    const lie = lieAt(hole, ball.x, ball.z);
+    if (lie === 'water') {
+      ball.bounced = Math.max(ball.bounced, 10);
+      stop(ball);
+      return;
+    }
+    const like = GROUND[lie];
     const {x: gx, z: gz} = slopeAt(ground, ball.x, ball.z);
     const l = Math.hypot(gx, 1, gz);
     const into = (ball.vy - ball.vx * gx - ball.vz * gz) / l;
@@ -546,7 +698,13 @@ function stepOnce(ball, hole, ground, wind) {
     if (back < 0.7 * M) ball.air = false;
     return;
   }
-  const like = GROUND[lieAt(hole, ball.x, ball.z)];
+  const lie = lieAt(hole, ball.x, ball.z);
+  if (lie === 'water') {
+    ball.bounced = Math.max(ball.bounced, 10);
+    stop(ball);
+    return;
+  }
+  const like = GROUND[lie];
   const {x: gx, z: gz} = slopeAt(ground, ball.x, ball.z);
   const pullX = (-gx * G * 5) / 7;
   const pullZ = (-gz * G * 5) / 7;
@@ -588,11 +746,15 @@ function stepOnce(ball, hole, ground, wind) {
   }
 }
 
+function stop(ball) {
+  ball.vx = ball.vy = ball.vz = 0;
+  ball.air = ball.moving = false;
+}
+
 function drop(ball, hole) {
   ball.x = hole.cup.x;
   ball.z = hole.cup.z;
-  ball.vx = ball.vy = ball.vz = 0;
-  ball.air = ball.moving = false;
+  stop(ball);
   ball.holed = true;
 }
 

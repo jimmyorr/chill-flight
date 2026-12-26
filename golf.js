@@ -43,7 +43,10 @@ import {
   golferBody,
   golferColor,
   golferHead,
+  TREE,
   holeModel,
+  leafyTree,
+  pineTree,
   poseGolfer,
   teeMarkers,
 } from './golf-models.js';
@@ -71,6 +74,7 @@ import {
   playBallLand,
   playChime,
   playGolfHit,
+  playSplash,
 } from './sfx-events.js';
 
 const OFFER = 700;
@@ -122,6 +126,7 @@ let course = null; // What lies there all the time: {hole, meshes, flag, top}
 let parts = null; // The golfer
 let ballMesh = null;
 let dots = null;
+let woods = null; // The trees round the holes: a mesh for each kind
 let shadow = null;
 const around = new THREE.Sphere(new THREE.Vector3(), 60);
 const _m = new THREE.Matrix4();
@@ -130,6 +135,42 @@ const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = new THREE.Vector3();
 const _none = new THREE.Matrix4().makeScale(0, 0, 0);
+
+const _turn = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+function treeAt({x, y, z, size, turn}, share = 1) {
+  _turn.setFromAxisAngle(UP, turn);
+  return _m.compose(_v.set(x, y, z), _turn, _s.setScalar(size * share));
+}
+// One between you and the ball would hide it: it's left out for now
+function clearView() {
+  const {x, z} = camera.position;
+  const dx = ball.x - x;
+  const dz = ball.z - z;
+  const long = dx * dx + dz * dz || 1;
+  for (const {mesh, list} of woods) {
+    list.forEach((tree, i) => {
+      const t = ((tree.x - x) * dx + (tree.z - z) * dz) / long;
+      const u = Math.max(0, Math.min(1, t));
+      const off = Math.hypot(tree.x - x - dx * u, tree.z - z - dz * u);
+      const hide = off < TREE.CROWN * tree.size + 2;
+      if (hide === Boolean(tree.hidden)) return;
+      tree.hidden = hide;
+      mesh.setMatrixAt(i, treeAt(tree, hide ? 0 : 1));
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+}
+function showWoods() {
+  for (const {mesh, list} of woods) {
+    list.forEach((tree, i) => {
+      if (!tree.hidden) return;
+      tree.hidden = false;
+      mesh.setMatrixAt(i, treeAt(tree));
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+}
 
 if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   // (userData.rail: drawn once while loading, with the train: train.js)
@@ -168,6 +209,33 @@ if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
       still(teeGeo, 'golf-tee', back.x, backY, back.z, across),
     ];
     return {hole, meshes, flag, top: cupY + 17};
+  });
+
+  // The trees: all the holes' in one draw call for each kind
+  const trees = holes.flatMap((hole) =>
+    hole.trees.map((tree) => {
+      toHole(hole, tree.x, tree.z, _at);
+      const y =
+        outsideHole(hole, tree.x, tree.z) < 12
+          ? holeHeight(hole, _at.s, _at.c)
+          : sampleGround(tree.x, tree.z, _sample).height;
+      return Object.assign(tree, {y});
+    })
+  );
+  woods = [false, true].map((pine) => {
+    const list = trees.filter((tree) => tree.pine === pine);
+    const geo = pine ? pineTree() : leafyTree();
+    const mesh = add(
+      new THREE.InstancedMesh(geo, boatMat, Math.max(1, list.length)),
+      pine ? 'golf-pines' : 'golf-trees'
+    );
+    mesh.count = list.length;
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = true;
+    mesh.userData.skipWaterReflection = true;
+    list.forEach((tree, i) => mesh.setMatrixAt(i, treeAt(tree)));
+    mesh.computeBoundingSphere();
+    return {mesh, list};
   });
 
   const instances = (geo, name, count, mat = boatMat) => {
@@ -481,9 +549,14 @@ function finish() {
 
 // Over to where it lies, for the next one
 function walkUp() {
-  if (lieAt(hole, ball.x, ball.z) === 'out') {
+  const where = lieAt(hole, ball.x, ball.z);
+  if (where === 'out' || where === 'water') {
     Object.assign(ball, newBall(spot.x, spot.y, spot.z));
-    say(t('Out of bounds. Have another go from the same place.'));
+    say(
+      where === 'out'
+        ? t('Out of bounds. Have another go from the same place.')
+        : t('In the water. Have another go from the same place.')
+    );
   }
   aimWell();
   trail.length = 0;
@@ -638,6 +711,7 @@ function leftIt() {
   held.clear();
   for (const mesh of mine) mesh.visible = false;
   root.hidden = true;
+  showWoods();
   log.info('[Golf] Clubs away');
 }
 
@@ -667,16 +741,19 @@ const _cam = new THREE.Vector3();
 export function updateGolf() {
   if (!parts) return;
   const eyeAt = getCameraWorldPosition(_cam);
+  let any = false;
   for (const {hole: h, meshes, flag} of course) {
     const far = fromLine(h, eyeAt.x, eyeAt.z);
     const seen =
       state._enableObjects && far < terrainUniforms.uRenderRadius.value;
     for (const mesh of meshes) mesh.visible = seen;
+    any ||= seen;
     // (the flag's taken out for a short putt)
     if (on && h === hole && CLUBS[club].putts && toGo < 9 * M) {
       flag.visible = false;
     }
   }
+  for (const {mesh} of woods) mesh.visible = any && mesh.count > 0;
   if (on) return;
   const can = canRide(false);
   if (startHere && can && !asked) {
@@ -697,18 +774,26 @@ export function updateGolf() {
 // Into a tree: it drops out of it, most of its pace gone
 function hitThings() {
   if (Math.hypot(ball.vx, ball.vz) < 6) return;
-  forEachPropNear(ball.x, ball.z, 8, (px, pz, r, base, top) => {
+  const hitOne = (px, pz, r, base, top) => {
     if (ball.y > top || ball.y < base - 2) return;
     const dx = ball.x - px;
     const dz = ball.z - pz;
     const near = Math.min(r * 0.6, 12);
     const gap = Math.hypot(dx, dz) || 1;
     if (gap > near || ball.vx * dx + ball.vz * dz > 0) return;
-    const into = (ball.vx * dx + ball.vz * dz) / gap;
-    ball.vx = (ball.vx - (1.3 * into * dx) / gap) * 0.35;
-    ball.vz = (ball.vz - (1.3 * into * dz) / gap) * 0.35;
+    const speed = (ball.vx * dx + ball.vz * dz) / gap;
+    ball.vx = (ball.vx - (1.3 * speed * dx) / gap) * 0.35;
+    ball.vz = (ball.vz - (1.3 * speed * dz) / gap) * 0.35;
     playBallLand('tree', 0.8);
-  });
+  };
+  forEachPropNear(ball.x, ball.z, 8, hitOne);
+  for (const {x, z, y, size, pine} of hole.trees) {
+    if (Math.abs(x - ball.x) > 16 || Math.abs(z - ball.z) > 16) continue;
+    // (only the trunk, down low)
+    const low = ball.y < y + (pine ? 9 : 14) * size;
+    const r = low ? 2.2 : (TREE.CROWN * size) / 0.6;
+    hitOne(x, z, r, y, y + (pine ? TREE.PINE : TREE.HIGH) * size);
+  }
 }
 
 function moveBall(delta) {
@@ -717,7 +802,16 @@ function moveBall(delta) {
   hitThings();
   if (ball.bounced > 2) {
     const how = lieAt(hole, ball.x, ball.z);
-    playBallLand(how, Math.min(1, ball.bounced / 60));
+    if (how === 'water') {
+      playSplash(0.5);
+      // (drops thrown up round it)
+      for (let k = 0; k < 14; k++) {
+        const [a, r] = [k * 2.4, 0.6 + (k % 4) * 0.7];
+        const [x, z] = [ball.x + Math.cos(a) * r, ball.z + Math.sin(a) * r];
+        trail.push({x, y: ball.y + 0.5 + ((k * 7) % 5) * 0.7, z, age: 0});
+      }
+      while (trail.length > DOTS) trail.shift();
+    } else playBallLand(how, Math.min(1, ball.bounced / 60));
     if (!landed) {
       landed = true;
       if (!CLUBS[club].putts) uiImpactHaptic('LIGHT');
@@ -926,6 +1020,7 @@ function lookOn(delta) {
   camera.up.set(0, 1, 0);
   camera.lookAt(eye.to);
   camera.updateMatrixWorld();
+  clearView();
   setFov(tall() ? FOV.TALL : FOV.WIDE);
 }
 

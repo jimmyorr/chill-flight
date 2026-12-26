@@ -1378,4 +1378,6 @@ export default {
   'Best today: {shots}': '今日のベスト: {shots}',
   'Next hole': '次のホール',
   'A few holes on foot': '歩いて数ホール',
+  'In the water. Have another go from the same place.':
+    '池に入りました。同じ場所からもう一度どうぞ。',
 };

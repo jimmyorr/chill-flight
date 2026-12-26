@@ -8749,10 +8749,10 @@ export const ChillFlightLogic = {};
       const x1 = hole.x + hole.dx * hole.length;
       const z1 = hole.z + hole.dz * hole.length;
       if (
-        maxX > Math.min(hole.x, x1) - 400 &&
-        minX < Math.max(hole.x, x1) + 400 &&
-        maxZ > Math.min(hole.z, z1) - 400 &&
-        minZ < Math.max(hole.z, z1) + 400
+        maxX > Math.min(hole.x, x1) - 620 &&
+        minX < Math.max(hole.x, x1) + 620 &&
+        maxZ > Math.min(hole.z, z1) - 620 &&
+        minZ < Math.max(hole.z, z1) + 620
       ) {
         return true;
       }

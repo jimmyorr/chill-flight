@@ -1396,4 +1396,6 @@ export default {
   'Best today: {shots}': 'Найкраще сьогодні: {shots}',
   'Next hole': 'Наступна лунка',
   'A few holes on foot': 'Кілька лунок пішки',
+  'In the water. Have another go from the same place.':
+    'У воді. Спробуй ще раз із того самого місця.',
 };

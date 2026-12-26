@@ -1400,4 +1400,6 @@ export default {
   'Best today: {shots}': 'Bugünün en iyisi: {shots}',
   'Next hole': 'Sonraki delik',
   'A few holes on foot': 'Yürüyerek birkaç delik',
+  'In the water. Have another go from the same place.':
+    'Suya düştü. Aynı yerden tekrar dene.',
 };

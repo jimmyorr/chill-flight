@@ -1363,4 +1363,6 @@ export default {
   'Best today: {shots}': '오늘 최고 기록: {shots}',
   'Next hole': '다음 홀',
   'A few holes on foot': '걸어서 몇 홀',
+  'In the water. Have another go from the same place.':
+    '물에 빠졌어요. 같은 자리에서 다시 쳐 보세요.',
 };

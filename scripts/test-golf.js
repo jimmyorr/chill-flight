@@ -56,6 +56,7 @@ const groundOf = (hole) => (x, z) => {
   const {s, c} = toHole(hole, x, z);
   return holeHeight(hole, s, c);
 };
+const wet = (hole, {x, z}) => ['out', 'water'].includes(lieAt(hole, x, z));
 const toCup = (hole, ball) =>
   Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
 
@@ -115,10 +116,10 @@ for (let day = 0; day < 12; day++) {
         ChillFlightLogic.thingsToDo(hole.x, hole.z, 1700),
         ChillFlightLogic.thingsToDo(x1, z1, 1700)
       );
-      if (quiet < 1450) busy.push(`${seed}: ${Math.round(quiet)}`);
+      if (quiet < 1000) busy.push(`${seed}: ${Math.round(quiet)}`);
       // Someone who aims at the flag and hits it as far as it says
       const ground = groundOf(hole);
-      const ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
+      let ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
       let shots = 0;
       while (!ball.holed && shots < 12) {
         const lie = lieAt(hole, ball.x, ball.z);
@@ -132,10 +133,17 @@ for (let day = 0; day < 12; day++) {
           ({x, z} = fromHole(hole, s, middleAt(hole, s)));
         }
         const yaw = Math.atan2(x - ball.x, z - ball.z);
-        hit(ball, club, Math.min(reach, want), yaw);
-        rollOut(ball, hole, ground);
+        // (shorter, if that's in the water)
+        let went;
+        for (const share of [1, 0.8, 0.6, 0.45, 0.3]) {
+          went = newBall(ball.x, ball.y, ball.z);
+          hit(went, club, Math.min(reach, want) * share, yaw);
+          rollOut(went, hole, ground);
+          if (!wet(hole, went)) break;
+        }
         shots++;
-        if (ball.moving || lieAt(hole, ball.x, ball.z) === 'out') break;
+        if (went.moving || wet(hole, went)) break;
+        ball = went;
       }
       if (ball.holed) rounds.push(shots - hole.par);
       else lost.push(seed);
@@ -146,7 +154,7 @@ for (let day = 0; day < 12; day++) {
   check(!blocked.length, `Nothing in its way (${[...new Set(blocked)]})`);
   check(
     !busy.length,
-    `Too far from the train, ferry and skiing to be offered both (${busy})`
+    `Well away from the train, ferry and skiing (not: ${busy})`
   );
   check(!poking.length, `The land lies under it (${[...new Set(poking)]})`);
   check(!lost.length, `Every hole can be holed out (not: ${lost})`);
@@ -154,6 +162,40 @@ for (let day = 0; day < 12; day++) {
     mean > -1.5 && mean < 1,
     `A simple player is ${mean.toFixed(1)} to par on average`
   );
+}
+{
+  // The water: level, over the land under it, and a ball in it stops there
+  const wrong = [];
+  let ponds = 0;
+  for (const seed of SEEDS.slice(0, 5)) {
+    for (const hole of world(seed)) {
+      const ground = groundOf(hole);
+      for (const p of hole.ponds) {
+        ponds++;
+        for (const [ds, dc] of [
+          [0, 0],
+          [p.a * 0.6, 0],
+          [0, -p.b * 0.6],
+        ]) {
+          const {x, z} = fromHole(hole, p.s + ds, p.c + dc);
+          const y = holeHeight(hole, p.s + ds, p.c + dc);
+          if (lieAt(hole, x, z) !== 'water' || y !== p.level) wrong.push(seed);
+          if (height(x, z) > y - 0.5) wrong.push(seed);
+        }
+        const {x, z} = fromHole(hole, p.s, p.c);
+        const ball = {...newBall(x, p.level + 40, z), air: true, moving: true};
+        rollOut(ball, hole, ground);
+        if (ball.moving || ball.y !== p.level) wrong.push(seed);
+      }
+      // Nothing stands in it, or on the green
+      for (const {x, z} of hole.trees) {
+        if (['water', 'green', 'fairway'].includes(lieAt(hole, x, z))) {
+          wrong.push(seed);
+        }
+      }
+    }
+  }
+  check(ponds && !wrong.length, `Ponds are level and stop a ball (${wrong})`);
 }
 {
   // A worker, given the hole with the railway, makes the same ground

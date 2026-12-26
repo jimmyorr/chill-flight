@@ -1334,4 +1334,6 @@ export default {
   'Best today: {shots}': '今日最佳：{shots}',
   'Next hole': '下一洞',
   'A few holes on foot': '步行打幾洞',
+  'In the water. Have another go from the same place.':
+    '掉進水裡了。在原地再打一次吧。',
 };

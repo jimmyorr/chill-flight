@@ -1401,4 +1401,6 @@ export default {
   'Best today: {shots}': 'Mejor de hoy: {shots}',
   'Next hole': 'Siguiente hoyo',
   'A few holes on foot': 'Unos hoyos a pie',
+  'In the water. Have another go from the same place.':
+    'Al agua. Inténtalo otra vez desde el mismo sitio.',
 };

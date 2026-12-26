@@ -14,24 +14,31 @@ import {
   middleAt,
   outsideBlob,
   outsideHole,
+  pathAt,
 } from './golf-logic.js';
 
-const ROUGH = [0x5f8f3f, 0x64953f, 0x5a8a3d, 0x689a44];
-const FAIRWAY = [0x86b957, 0x79ad4d];
+const ROUGH = [0x4e7f37, 0x518238, 0x4c7c36, 0x54853a];
+const SEMI = [0x669a43, 0x5f9240]; // The first cut, along the fairway
+const FAIRWAY = [0x8fc45c, 0x76ab4a];
 const APRON = 0x7fb352;
 const GREEN = [0x9ccf69, 0x95c963];
 const TEE = [0x7fb150];
 const BRIGHT = 0xffffff;
 const SAND = [0xecdcae, 0xe6d4a2];
 const LIP = 0x6d9f47;
+const WATER = [0x2b7ca6, 0x3189b0, 0x3f9cbd, 0x74c6cf];
+const PATH = [0xd8c7a0, 0xd0bd94];
+const SHORE = 0xd9cb9a;
+const PAD = 0x4f9a4c;
+const PETALS = [0xf26d8d, 0xffd257, 0xfaf6ee, 0xb77be0, 0xf08a3c];
 
 // --- THE HOLE ---
 /** The ground as you see it, measured from the tee ({x, z} of the hole, and
  *  0 in height), as a geometry. */
 export function holeModel(hole) {
   const b = new Builder();
-  const {length, green, tee, bunkers} = hole;
-  const patches = [tee, green, ...bunkers];
+  const {length, green, tee, bunkers, ponds, beds} = hole;
+  const patches = [tee, green, ...bunkers, ...ponds];
   const _p = {};
   const put = (s, c, lift = 0) => {
     const {x, z} = fromHole(hole, s, c, _p);
@@ -43,7 +50,7 @@ export function holeModel(hole) {
   // Rough and fairway: rows across, their corners along the fairway's edges.
   // It dips under the greens and so on, which are laid over it
   const DS = 12.5;
-  const edge = GOLF.WIDE + 22;
+  const edge = GOLF.WIDE + GOLF.WANDER + 58;
   const from = -Math.ceil((GOLF.BEHIND + edge) / DS);
   const to = Math.ceil((length + GOLF.PAST + edge) / DS);
   const shares = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
@@ -75,11 +82,15 @@ export function holeModel(hole) {
       const corners = [row[k], row[k + 1], next[k + 1], next[k]];
       if (corners.every((p) => p.out)) continue;
       const mown = k >= 7 && k < row.length - 8;
+      const half = fairwayHalf(hole, (from + i) * DS);
+      const semi = half > 1 && (k === 6 || k === row.length - 8);
       quad(
         ...corners,
         mown
           ? FAIRWAY[((i >> 1) + (k > 10 ? 1 : 0)) % 2]
-          : ROUGH[(i * 7 + k * 5 + ((i * k) % 3)) % ROUGH.length]
+          : semi
+            ? SEMI[(i >> 1) % 2]
+            : ROUGH[(i * 7 + k * 5 + ((i * k) % 3)) % ROUGH.length]
       );
     }
   });
@@ -144,7 +155,168 @@ export function holeModel(hole) {
       26
     );
   }
+  for (const p of ponds) {
+    blob(
+      p,
+      [
+        [0, 0, 0],
+        [0.55, 0, 0, [WATER[0]]],
+        [0.8, 0, 0, [WATER[1]]],
+        [0.94, 0, 0, [WATER[2]]],
+        [1, 0, 0, [WATER[3]]],
+        [1, 4, 0.12, [SHORE]],
+        [1, 11, 0.12, [LIP]],
+        [1, 22, 0.1, [SEMI[1]]],
+        [1, 29, -0.7, [ROUGH[1]]],
+      ],
+      34
+    );
+    // Lily pads by its banks, some in flower
+    for (let k = 0; k < 9; k++) {
+      const a = p.p + k * 2.4;
+      const r =
+        blobRadius(p, a) * (0.66 + 0.2 * Math.abs(Math.sin(k * 5 + p.q)));
+      const at = [p.s + Math.cos(a) * r, p.c + Math.sin(a) * r];
+      const size = 1.5 + 0.9 * Math.abs(Math.sin(k * 3.3 + p.p));
+      const rim = (j) => {
+        const u = a + (j / 7) * Math.PI * 2;
+        const [ds, dc] = [Math.cos(u) * size, Math.sin(u) * size];
+        return put(at[0] + ds, at[1] + dc, 0.22);
+      };
+      const middle = put(...at, 0.24);
+      for (let j = 0; j < 6; j++) quad(middle, rim(j), rim(j + 1), middle, PAD);
+      if (k % 3 === 0) tuft(b, put(...at, 0.2), 0.9, 1.1, PETALS[0]);
+    }
+  }
+  // The path, where nothing's in its way
+  const STEP = 9;
+  for (let s = 0; s < length + 10; s += STEP) {
+    const ends = [s, s + STEP].map((s) => {
+      const c = pathAt(hole, s);
+      const {x, z} = fromHole(hole, s, c, _p);
+      return {
+        s,
+        c,
+        ok:
+          outsideHole(hole, x, z) < -9 &&
+          patches.every(
+            (p) => outsideBlob(p, s, c) > (ponds.includes(p) ? 5 : 11)
+          ),
+      };
+    });
+    if (!ends[0].ok || !ends[1].ok) continue;
+    const [p, q] = ends;
+    for (const at of [-1, 1]) {
+      const [near, far] = [at * 0.01, at * 2.6];
+      const lift = 0.2;
+      quad(
+        put(p.s, p.c + near, lift),
+        put(p.s, p.c + far, lift),
+        put(q.s, q.c + far, lift),
+        put(q.s, q.c + near, lift),
+        PATH[(s / STEP) % 2]
+      );
+    }
+  }
+  // Flowers either side of the tee
+  for (const p of beds) {
+    for (let k = 0; k < 56; k++) {
+      const a = k * 2.4 + p.p;
+      const r = blobRadius(p, a) * Math.sqrt((k + 0.5) / 56);
+      const at = put(p.s + Math.cos(a) * r, p.c + Math.sin(a) * r, -0.1);
+      const color = PETALS[Math.floor(k * 1.7 + p.q) % PETALS.length];
+      tuft(b, at, 0.7, 1.4 + 0.5 * Math.sin(k * 2.1), color);
+    }
+  }
   return b.geometry();
+}
+
+// A little pointed clump at `at`, green under its flowers
+function tuft(b, at, r, high, color) {
+  const ring = (k, share, up) => {
+    const a = (k / 5) * Math.PI * 2;
+    return [
+      at[0] + Math.cos(a) * r * share,
+      at[1] + up,
+      at[2] + Math.sin(a) * r * share,
+    ];
+  };
+  const from = [at[0], at[1] - 1, at[2]];
+  const top = [at[0], at[1] + high, at[2]];
+  for (let k = 0; k < 5; k++) {
+    const [p, q] = [ring(k, 1, high * 0.5), ring(k + 1, 1, high * 0.5)];
+    b.quad(ring(k, 0.7, 0), ring(k + 1, 0.7, 0), q, p, LIP, from);
+    b.quad(p, q, top, top, color, from);
+  }
+}
+
+// --- THE TREES ---
+export const TREE = {HIGH: 40, PINE: 48, CROWN: 11};
+const BARK = 0x6e4f38;
+const LEAVES = [0x4f8d3b, 0x5c9c42, 0x6bab4b];
+const NEEDLES = [0x2f6a45, 0x387550, 0x43835a];
+
+/** A round, leafy tree standing at the origin. */
+export function leafyTree() {
+  const b = new Builder();
+  trunk(b, 1.5, 20);
+  for (const [x, y, z, r, k] of [
+    [0, 26, 0, 10.5, 1],
+    [5.5, 21, 3.5, 7.8, 0],
+    [-3, 32.5, -2, 7.6, 2],
+  ]) {
+    const ball = new THREE.IcosahedronGeometry(r, 1);
+    // (a little lumpy)
+    const at = ball.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+      const m = 1 + 0.09 * Math.sin(px * 1.3 + py * 0.9 + pz * 1.7 + k);
+      at.setXYZ(i, px * m, py * m * 0.88, pz * m);
+    }
+    ball.computeVertexNormals();
+    paint(ball, LEAVES[k]);
+    b.model(ball, new THREE.Matrix4().makeTranslation(x, y, z));
+  }
+  return b.geometry();
+}
+
+/** A pine standing at the origin. */
+export function pineTree() {
+  const b = new Builder();
+  trunk(b, 1.3, 14);
+  const SIDES = 8;
+  [
+    [9, 10.5, 16],
+    [18, 8.6, 15],
+    [27, 6.4, 13],
+    [35, 4.2, 13],
+  ].forEach(([y, r, high], i) => {
+    const rim = (k) => {
+      const a = (k / SIDES) * Math.PI * 2 + i * 0.4;
+      return [Math.cos(a) * r, y + (k % 2) * 0.8, Math.sin(a) * r];
+    };
+    const top = [0, y + high, 0];
+    for (let k = 0; k < SIDES; k++) {
+      const [p, q] = [rim(k), rim((k + 1) % SIDES)];
+      b.quad(p, q, top, top, NEEDLES[Math.min(2, i)], [0, y, 0]);
+      b.quad(p, q, [0, y + 2, 0], [0, y + 2, 0], NEEDLES[0], [0, y + 9, 0]);
+    }
+  });
+  return b.geometry();
+}
+
+function trunk(b, r, high) {
+  loft(
+    b,
+    [
+      [-4, r * 1.5, r * 1.5],
+      [1, r * 1.15, r * 1.15],
+      [high, r * 0.7, r * 0.7],
+    ],
+    6,
+    BARK,
+    'y'
+  );
 }
 
 /** The cup, dark, with its white rim, level at the origin. */
@@ -219,7 +391,7 @@ export function teeMarkers(apart) {
   const b = new Builder();
   for (const x of [-apart, apart]) {
     const m = new THREE.Matrix4().makeTranslation(x, 0.4, 0);
-    const ball = new THREE.IcosahedronGeometry(0.6, 1).toNonIndexed();
+    const ball = new THREE.IcosahedronGeometry(0.6, 1);
     paint(ball, 0xe5483a);
     b.model(ball, m);
   }
