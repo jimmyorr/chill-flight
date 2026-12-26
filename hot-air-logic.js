@@ -18,7 +18,10 @@ export const HOT_AIR = {
   // Seconds after one flight is left behind until the next
   WAIT_GOLDEN: [15, 40],
   WAIT: [60, 120],
-  // How far off a flight appears: with the first look round, later (a few
+  // How many starts of the game in all have a flight close ahead already
+  // (the rest wait for theirs, as you do after a warp)
+  CLOSE_START: 0.25,
+  // How far off a flight appears: one there at the start, later (a few
   // pixels tall in the haze), and for someone hardly moving
   FIRST: [950, 1600],
   AHEAD: [5200, 6600],

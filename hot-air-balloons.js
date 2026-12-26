@@ -76,8 +76,10 @@ mesh.boundingSphere = new THREE.Sphere();
 if (enabled) scene.add(mesh);
 
 const balloons = [];
-let wait = 0;
-let first = true;
+// Whether the next flight is to be there already, close ahead: now and then
+// at the start, never after a warp
+let first = FORCED || rng() < HOT_AIR.CLOSE_START;
+let wait = first ? 0 : nextWait(rng, 'day');
 const last = new THREE.Vector3();
 let hasLast = false;
 const velocity = new THREE.Vector3();
@@ -115,7 +117,7 @@ function setOut(at) {
     field,
     {first, heading: _look}
   );
-  // (only the first look round is close by: later ones grow from the haze)
+  // (only one there at the start is close by: later ones grow from the haze)
   const close = first;
   first = false;
   if (!site) {
@@ -175,8 +177,8 @@ export function updateHotAirBalloons(delta) {
       velocity.set(0, 0, 0);
       if (!balloons.some((b) => !isFar(b, at))) {
         balloons.length = 0;
-        first = true;
-        wait = 0;
+        first = FORCED;
+        wait = FORCED ? 0 : nextWait(rng, hourKind(state.sunY));
       }
     }
   }
