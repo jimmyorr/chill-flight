@@ -663,6 +663,8 @@ export default {
   'Christmas village': 'Різдвяне селище',
   'Race track': 'Гоночна траса',
   'LAP TIME': 'ЧАС КОЛА',
+  'New corners every day': 'Щодня нові повороти',
+  'Leave the race track': 'Залишити трасу',
   'New best': 'Новий рекорд',
   'East portal': 'Східний портал',
   'West portal': 'Західний портал',

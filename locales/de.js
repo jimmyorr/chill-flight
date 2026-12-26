@@ -666,6 +666,8 @@ export default {
   'Christmas village': 'Weihnachtsdorf',
   'Race track': 'Rennstrecke',
   'LAP TIME': 'RUNDENZEIT',
+  'New corners every day': 'Jeden Tag neue Kurven',
+  'Leave the race track': 'Die Rennstrecke verlassen',
   'New best': 'Neuer Rekord',
   'East portal': 'Ostportal',
   'West portal': 'Westportal',

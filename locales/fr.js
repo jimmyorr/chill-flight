@@ -665,6 +665,8 @@ export default {
   'Christmas village': 'Village de Noël',
   'Race track': 'Circuit automobile',
   'LAP TIME': 'TEMPS AU TOUR',
+  'New corners every day': 'De nouveaux virages chaque jour',
+  'Leave the race track': 'Quitter le circuit',
   'New best': 'Nouveau record',
   'East portal': 'Portail est',
   'West portal': 'Portail ouest',

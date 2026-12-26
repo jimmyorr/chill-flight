@@ -666,6 +666,8 @@ export default {
   'Christmas village': 'Desa Natal',
   'Race track': 'Sirkuit balap',
   'LAP TIME': 'WAKTU PUTARAN',
+  'New corners every day': 'Tikungan baru setiap hari',
+  'Leave the race track': 'Tinggalkan sirkuit',
   'New best': 'Rekor baru',
   'East portal': 'Portal timur',
   'West portal': 'Portal barat',

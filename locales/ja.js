@@ -651,6 +651,8 @@ export default {
   'Christmas village': 'クリスマス村',
   'Race track': 'サーキット',
   'LAP TIME': 'ラップタイム',
+  'New corners every day': '毎日変わるコーナー',
+  'Leave the race track': 'サーキットを離れる',
   'New best': '新記録',
   'East portal': '東のポータル',
   'West portal': '西のポータル',

@@ -663,6 +663,8 @@ export default {
   'Christmas village': 'Wioska świąteczna',
   'Race track': 'Tor wyścigowy',
   'LAP TIME': 'CZAS OKRĄŻENIA',
+  'New corners every day': 'Codziennie nowe zakręty',
+  'Leave the race track': 'Opuść tor wyścigowy',
   'New best': 'Nowy rekord',
   'East portal': 'Portal wschodni',
   'West portal': 'Portal zachodni',

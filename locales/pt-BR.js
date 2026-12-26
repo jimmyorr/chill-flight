@@ -663,6 +663,8 @@ export default {
   'Christmas village': 'Vila de Natal',
   'Race track': 'Autódromo',
   'LAP TIME': 'TEMPO DE VOLTA',
+  'New corners every day': 'Curvas novas todos os dias',
+  'Leave the race track': 'Sair do autódromo',
   'New best': 'Novo recorde',
   'East portal': 'Portal leste',
   'West portal': 'Portal oeste',

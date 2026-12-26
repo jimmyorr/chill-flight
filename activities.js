@@ -1,6 +1,6 @@
 // --- ACTIVITIES ---
 // One screen behind the pause menu's balloon button, with a card for each
-// thing to go and do: skiing, the balloon, train, ferry and airship rides, and
+// thing to go and do: skiing, the race track, the balloon, train, ferry and airship rides, and
 // a bench for the fireworks or the lanterns. A tap takes you there from
 // wherever you are, and getting off brings you back (thereAndBack in ride.js). A show
 // brings its own night with it, whatever the hour (watch.js).
@@ -20,6 +20,7 @@ import {HOT_AIR_ON} from './hot-air-balloons.js';
 import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
 import {canWatch, sitDown} from './watch.js';
+import {goBack, goRacing, hasTrack, isVisiting} from './track-visit.js';
 
 // How long to wait till you can set out (after a crash, say): ms
 const PATIENCE = 5000;
@@ -43,6 +44,15 @@ const ACTIVITIES = [
         name: t(car.line.name),
         go: () => goSkiing(car),
       })),
+  },
+  {
+    // (and back again, once you're there)
+    id: 'race',
+    name: () => (isVisiting() ? t('Leave the race track') : t('Race track')),
+    about: () => (isVisiting() ? '' : t('New corners every day')),
+    on: hasTrack,
+    flat: true,
+    go: () => (isVisiting() ? goBack() : goRacing()),
   },
   {
     id: 'balloon',

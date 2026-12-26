@@ -178,6 +178,7 @@ import '../journal-screen.js';
 import '../photo-logic.js';
 import '../photo-mode.js';
 import '../ride.js';
+import '../track-visit.js';
 import '../seat-view.js';
 import '../viewpoint-logic.js';
 import '../lookout-model.js';

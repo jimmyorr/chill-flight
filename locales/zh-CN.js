@@ -623,6 +623,8 @@ export default {
   'Christmas village': '圣诞村',
   'Race track': '赛车场',
   'LAP TIME': '单圈用时',
+  'New corners every day': '每天都有新弯道',
+  'Leave the race track': '离开赛车场',
   'New best': '新纪录',
   'East portal': '东传送门',
   'West portal': '西传送门',

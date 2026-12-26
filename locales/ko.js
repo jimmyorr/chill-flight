@@ -640,6 +640,8 @@ export default {
   'Christmas village': '크리스마스 마을',
   'Race track': '경주 트랙',
   'LAP TIME': '랩 타임',
+  'New corners every day': '매일 새로운 코너',
+  'Leave the race track': '경주 트랙 떠나기',
   'New best': '신기록',
   'East portal': '동쪽 포털',
   'West portal': '서쪽 포털',
