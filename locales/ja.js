@@ -1341,4 +1341,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     '風船を集めよう · 相手の列を通り抜けると奪える',
   'Grab the most, steal from trails': 'たくさん集めて、相手の列から奪おう',
+  Driver: 'ドライバー',
+  'Long iron': 'ロングアイアン',
+  'Short iron': 'ショートアイアン',
+  Wedge: 'ウェッジ',
+  Putter: 'パター',
+  Tee: 'ティー',
+  Fairway: 'フェアウェイ',
+  Rough: 'ラフ',
+  Green: 'グリーン',
+  'Hole in one!': 'ホールインワン！',
+  'Eagle!': 'イーグル！',
+  'Birdie!': 'バーディー！',
+  'Par!': 'パー！',
+  Bogey: 'ボギー',
+  'In the hole!': 'カップイン！',
+  'Par {par} · Shot {shot}': 'パー{par} · {shot}打目',
+  '{shots} shots, par {par}': '{shots}打、パー{par}',
+  'Out of bounds. Have another go from the same place.':
+    'OBです。同じ場所からもう一度どうぞ。',
+  'Play again': 'もう一度プレー',
+  'Change club': 'クラブを替える',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    '横にドラッグして狙い、手前に引いて離すとスイングします。',
+  Golf: 'ゴルフ',
 };

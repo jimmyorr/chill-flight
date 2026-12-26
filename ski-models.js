@@ -15,7 +15,7 @@ const SKIN = 0xf0c49c;
 
 // Rings of corners round the z or y axis, joined into a body: each is
 // [along, half width, half depth, sideways middle's offset]
-function loft(b, rings, sides, color, axis) {
+export function loft(b, rings, sides, color, axis) {
   const at = ([along, w, d, off = 0], k) => {
     const a = ((k + 0.5) / sides) * Math.PI * 2;
     const x = Math.cos(a) * w;
@@ -194,7 +194,7 @@ const _one = new THREE.Vector3(1, 1, 1);
 
 // The bend of a two-part limb from a to c, each part `part` long, towards
 // `to`: into out
-function joint(a, c, part, to, out) {
+export function joint(a, c, part, to, out) {
   _d.subVectors(c, a);
   const half = Math.min(_d.length() / 2, part);
   out.addVectors(a, c).multiplyScalar(0.5);

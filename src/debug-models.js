@@ -66,6 +66,16 @@ import {trackModel} from '../track-models.js';
 import {racingLine} from '../racers-logic.js';
 import {liftRoom} from '../lift-models.js';
 import {lampModel} from '../ski-lights.js';
+import {
+  GOLFER_LIMBS,
+  cupModel,
+  flagModel,
+  golferBody,
+  golferColor,
+  golferHead,
+  poseGolfer,
+  teeMarkers,
+} from '../golf-models.js';
 import {lookoutModel} from '../lookout-model.js';
 import {BASKET, basketModel} from '../basket-model.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
@@ -402,6 +412,37 @@ function posedSkier(x, y, z) {
   const group = new THREE.Group();
   group.add(...Object.values(parts));
   group.position.set(x, y, z);
+  return group;
+}
+
+// The golfer (golf.js), at the ball and with the club back, and the flag
+function golfScene() {
+  const group = new THREE.Group();
+  const swings = [
+    {x: -9, swing: 0, hinge: 0, look: 0},
+    {x: 0, swing: 1.95, hinge: 1.35, look: 0},
+    {x: 9, swing: -2, hinge: -1.3, look: 1},
+  ];
+  for (const {x, ...pose} of swings) {
+    const mesh = (geo, count) => new THREE.InstancedMesh(geo, boatMat, count);
+    const parts = {
+      body: mesh(golferBody(), 1),
+      head: mesh(golferHead(), 1),
+      limbs: mesh(limbModel(), GOLFER_LIMBS),
+    };
+    const color = new THREE.Color();
+    for (let i = 0; i < GOLFER_LIMBS; i++) {
+      parts.limbs.setColorAt(i, color.set(golferColor(i)));
+    }
+    const base = new THREE.Matrix4().makeTranslation(x, 0, 0);
+    poseGolfer(parts, base, {stand: 0, walk: 0, stride: 0, ...pose});
+    group.add(...Object.values(parts));
+  }
+  const flag = new THREE.Mesh(flagModel(), boatMat);
+  const cup = new THREE.Mesh(cupModel(), boatMat);
+  flag.position.set(18, 0, 0);
+  cup.position.copy(flag.position);
+  group.add(flag, cup, new THREE.Mesh(teeMarkers(14), boatMat));
   return group;
 }
 
@@ -1500,6 +1541,9 @@ function viewModel(type, e, colorSeed = 0) {
         previewGroup.add(circuit);
         break;
       }
+      case 'golf':
+        previewGroup.add(golfScene());
+        break;
       case 'cable_car': {
         // The valley and the lodge stations, a cabin and a skier
         for (const top of [false, true]) {

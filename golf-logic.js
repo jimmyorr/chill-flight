@@ -1,0 +1,516 @@
+// --- GOLF: THE HOLE AND THE BALL ---
+// One hole, laid out from the world's seed on the gentlest open ground in the
+// heartland, and how a ball flies, bounces, rolls and drops on it. Only maths
+// here, the same in the terrain workers and in tests: golf-models.js draws
+// the hole, golf.js plays it.
+// On the hole a place is (s, c): s units from the tee towards the green and c
+// to the right of that line. People and clubs are drawn 4 units a meter, so
+// the ball's world is too.
+
+export const M = 4; // Units a meter
+
+export const GOLF = {
+  LENGTH: [285 * M, 325 * M], // Tee to green
+  WIDE: 125, // Half as wide as the ground that's laid
+  BEHIND: 40, // It goes on this far behind the tee and past the green
+  PAST: 70,
+  SINK: 5, // How far the land lies under what's drawn on it
+  REACH: 290, // Beyond this the land is as it was
+  FAIRWAY: 58,
+  TRIES: 900,
+  GOOD: 5, // A place lying this well will do (traceHole's `bad`)
+  GRADE: 0.05,
+  OVER_WATER: 9,
+  BED_STEP: 25,
+  // Its middle is within these
+  X: [-6500, 3200],
+  Z: [-6000, 6000],
+  CUP: 0.5, // The cup's radius
+  BALL: 0.17,
+  OUT: 60, // Out of bounds, this far past the edge
+};
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const smooth = (t) => {
+  t = clamp(t, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// --- WHERE IT IS ---
+export function toHole(hole, x, z, out = {}) {
+  const dx = x - hole.x;
+  const dz = z - hole.z;
+  out.s = dx * hole.dx + dz * hole.dz;
+  out.c = dz * hole.dx - dx * hole.dz;
+  return out;
+}
+export function fromHole(hole, s, c, out = {}) {
+  out.x = hole.x + s * hole.dx - c * hole.dz;
+  out.z = hole.z + s * hole.dz + c * hole.dx;
+  return out;
+}
+
+/** Where the middle of the hole is, s along (it bends a little). */
+export const middleAt = ({length, bend}, s) => {
+  const t = clamp(s / length, 0, 1);
+  return bend * Math.sin(Math.PI * t) ** 2;
+};
+const offMiddle = (hole, s, c) =>
+  Math.hypot(
+    Math.max(0, -GOLF.BEHIND - s, s - hole.length - GOLF.PAST),
+    c - middleAt(hole, s)
+  );
+
+const _at = {s: 0, c: 0};
+/** How far (x, z) is outside the ground laid for the hole (less than 0 on
+ *  it), or Infinity well away from it. */
+export function outsideHole(hole, x, z) {
+  const {s, c} = toHole(hole, x, z, _at);
+  if (Math.abs(c) > 500 || s < -500 || s > hole.length + 500) return Infinity;
+  return offMiddle(hole, s, c) - GOLF.WIDE;
+}
+
+// Greens, tees and bunkers are blobs: {s, c, a, b (half its size along and
+// across), p, q (its wobbles)}
+export function blobRadius(blob, angle) {
+  const e = Math.hypot(Math.cos(angle) / blob.a, Math.sin(angle) / blob.b);
+  const wobble =
+    blob.w *
+    (Math.sin(2 * angle + blob.p) * 0.6 + Math.sin(3 * angle + blob.q) * 0.4);
+  return (1 + wobble) / e;
+}
+/** Roughly how far (s, c) is outside a blob, less than 0 inside. */
+export function outsideBlob(blob, s, c) {
+  const ds = s - blob.s;
+  const dc = c - blob.c;
+  const far = Math.hypot(ds, dc);
+  if (far > blob.a + blob.b + 60) return 60;
+  return far - blobRadius(blob, Math.atan2(dc, ds));
+}
+
+export function fairwayHalf({length}, s) {
+  // (rounded off at both ends)
+  const round = (u) => Math.sqrt(1 - (1 - clamp(u, 0, 1)) ** 2);
+  const on = round((s - 170) / 90) * round((length - 40 - s) / 70);
+  return on * GOLF.FAIRWAY * (1 + 0.14 * Math.sin(s / 130));
+}
+
+function bedAt(hole, s) {
+  const {bed} = hole;
+  const u = clamp(s / GOLF.BED_STEP + hole.bedFrom, 0, bed.length - 1.001);
+  const i = Math.floor(u);
+  const t = u - i;
+  const at = (k) => bed[clamp(k, 0, bed.length - 1)];
+  // (a curve through them, so the ball feels no joins)
+  const m0 = (at(i + 1) - at(i - 1)) / 2;
+  const m1 = (at(i + 2) - at(i)) / 2;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    at(i) * (2 * t3 - 3 * t2 + 1) +
+    m0 * (t3 - 2 * t2 + t) +
+    at(i + 1) * (3 * t2 - 2 * t3) +
+    m1 * (t3 - t2)
+  );
+}
+
+/** The ground at (x, z), `n` before, laid level under the hole. */
+export function carveHole(hole, n, x, z) {
+  const {WIDE, REACH, SINK} = GOLF;
+  const out = outsideHole(hole, x, z);
+  if (out > REACH - WIDE) return n;
+  const bed = bedAt(hole, _at.s);
+  if (out < 0) return bed - SINK * (1 - smooth(out / 55 + 1));
+  return bed + (n - bed) * smooth(out / (REACH - WIDE));
+}
+
+/** The height of what's drawn at (s, c): mown grass, greens and sand. */
+export function holeHeight(hole, s, c) {
+  const {green, tee, bunkers, p, q} = hole;
+  let y =
+    bedAt(hole, s) +
+    1.1 * Math.sin(s / 95 + p) * Math.sin(c / 62 + q) +
+    0.5 * Math.sin(s / 43 + q) * Math.cos(c / 37 + p);
+  const onTee = 1 - smooth(outsideBlob(tee, s, c) / 24);
+  if (onTee > 0) y += (bedAt(hole, tee.s) + 1.6 - y) * onTee;
+  const onGreen = 1 - smooth(outsideBlob(green, s, c) / 46);
+  if (onGreen > 0) {
+    const ds = s - green.s;
+    const dc = c - green.c;
+    const top =
+      bedAt(hole, green.s) +
+      2 +
+      ds * green.tiltS +
+      dc * green.tiltC +
+      0.3 * Math.sin(ds / 17 + p) * Math.sin(dc / 21 + q);
+    y += (top - y) * onGreen;
+  }
+  for (const b of bunkers) {
+    const d = outsideBlob(b, s, c);
+    if (d < 12) y += d < 0 ? 0 : 0.45 * Math.sin((d / 12) * Math.PI);
+    if (d < 0) y -= 2 * smooth(-d / 11);
+  }
+  // Down into the land at its edge
+  return y - (GOLF.SINK + 1) * smooth((offMiddle(hole, s, c) - 105) / 40);
+}
+
+/** What (x, z) is: 'tee', 'green', 'sand', 'fairway', 'rough' or 'out'. */
+export function lieAt(hole, x, z) {
+  if (outsideHole(hole, x, z) > GOLF.OUT) return 'out';
+  const {s, c} = _at;
+  if (hole.bunkers.some((b) => outsideBlob(b, s, c) < -1)) return 'sand';
+  if (outsideBlob(hole.green, s, c) < 0) return 'green';
+  if (outsideBlob(hole.tee, s, c) < 0) return 'tee';
+  // (and the apron, mown round the green)
+  if (outsideBlob(hole.green, s, c) < 14) return 'fairway';
+  return Math.abs(c - middleAt(hole, s)) < fairwayHalf(hole, s)
+    ? 'fairway'
+    : 'rough';
+}
+
+/**
+ * The hole in this world, or null if there's nowhere for one. `random` (0 to
+ * 1 each call) draws it, `height(x, z)` is the land without it and
+ * `blocked(x, z)` whether something's in the way.
+ */
+export function traceHole(random, height, blocked, water) {
+  const {LENGTH, WIDE, BEHIND, PAST, TRIES, GOOD, BED_STEP} = GOLF;
+  const between = ([lo, hi]) => lo + (hi - lo) * random();
+  let best = null;
+  for (let t = 0; t < TRIES && !(best?.bad < GOOD); t++) {
+    const length = between(LENGTH);
+    const way = random() * Math.PI * 2;
+    const dx = Math.sin(way);
+    const dz = Math.cos(way);
+    const hole = {
+      x: between(GOLF.X) - (dx * length) / 2,
+      z: between(GOLF.Z) - (dz * length) / 2,
+      dx,
+      dz,
+      length,
+      bend: between([35, 85]) * (random() < 0.5 ? 1 : -1),
+    };
+    let bad = 0;
+    let first = 0;
+    let last = 0;
+    // (from end to end, giving up once it's worse than the best)
+    const enough = (best?.bad ?? Infinity) * 11;
+    for (let k = 0; k <= 10 && bad < enough; k++) {
+      const s = -90 + (k / 10) * (length + 220);
+      const row = [-150, 0, 150].map((c) => {
+        const {x, z} = fromHole(hole, s, middleAt(hole, s) + c);
+        const y = height(x, z);
+        if (y < water + 6 || blocked(x, z)) bad = Infinity;
+        return y;
+      });
+      bad += Math.abs(row[0] - row[1]) + Math.abs(row[2] - row[1]);
+      if (k) bad += Math.abs(row[1] - last) * 0.8;
+      else first = row[1];
+      last = row[1];
+    }
+    // (uphill hides the green)
+    if (bad >= enough) continue;
+    bad = bad / 11 + Math.max(0, last - first) * 0.06;
+    if (bad < (best?.bad ?? Infinity)) best = {...hole, bad};
+  }
+  if (!best || best.bad === Infinity) return null;
+
+  // Its ground: the land's own rise and fall, smoothed
+  const hole = best;
+  const {length} = hole;
+  const from = Math.ceil((BEHIND + WIDE) / BED_STEP) + 2;
+  const count = from + Math.ceil((length + PAST + WIDE) / BED_STEP) + 3;
+  let bed = Array.from({length: count}, (_, i) => {
+    const s = (i - from) * BED_STEP;
+    let sum = 0;
+    for (const c of [-70, 0, 70]) {
+      const {x, z} = fromHole(hole, s, middleAt(hole, s) + c);
+      sum += height(x, z);
+    }
+    return Math.max(sum / 3, water + GOLF.OVER_WATER);
+  });
+  const rise = GOLF.GRADE * BED_STEP;
+  const limit = (sign) => {
+    const a = bed.slice();
+    const pick = sign > 0 ? Math.max : Math.min;
+    for (let i = 1; i < count; i++) a[i] = pick(a[i], a[i - 1] - rise * sign);
+    for (let i = count - 2; i >= 0; i--) {
+      a[i] = pick(a[i], a[i + 1] - rise * sign);
+    }
+    return a;
+  };
+  const above = limit(1);
+  const below = limit(-1);
+  bed = above.map((v, i) => (v + below[i]) / 2);
+  for (let pass = 0; pass < 14; pass++) {
+    bed = bed.map(
+      (v, i) => (bed[Math.max(0, i - 1)] + 2 * v + (bed[i + 1] ?? v)) / 4
+    );
+  }
+  hole.bed = Float64Array.from(bed);
+  hole.bedFrom = from;
+
+  const wobble = () => ({
+    p: random() * Math.PI * 2,
+    q: random() * Math.PI * 2,
+  });
+  Object.assign(hole, wobble(), {par: 4});
+  hole.tee = {s: 0, c: 0, a: 24, b: 17, w: 0.03, ...wobble()};
+  hole.green = {
+    s: length,
+    c: 0,
+    a: between([46, 56]),
+    b: between([40, 50]),
+    w: 0.11,
+    ...wobble(),
+    // Falling towards you, mostly, and a little to one side
+    tiltS: between([0.012, 0.024]),
+    tiltC: between([0.006, 0.018]) * (random() < 0.5 ? 1 : -1),
+  };
+  const side = random() < 0.5 ? 1 : -1;
+  const bunker = (s, c, a, b) => ({s, c, a, b, w: 0.16, ...wobble()});
+  // Two by the green, and one where a long drive might end up
+  const far = length * between([0.62, 0.68]);
+  hole.bunkers = [
+    bunker(length - 34, side * 74, 24, 15),
+    bunker(length + 34, -side * 70, 27, 14),
+    bunker(far, middleAt(hole, far) - Math.sign(hole.bend) * 70, 25, 15),
+  ];
+  const turn = random() * Math.PI * 2;
+  const out = between([10, 24]);
+  hole.cup = fromHole(
+    hole,
+    length + Math.cos(turn) * out,
+    Math.sin(turn) * out
+  );
+  const breeze = random() * Math.PI * 2;
+  hole.wind = {
+    speed: between([1, 5]), // meters a second
+    x: Math.sin(breeze),
+    z: Math.cos(breeze),
+  };
+  return hole;
+}
+
+// --- CLUBS ---
+// How far a full swing carries (meters), how high it goes up (degrees), and
+// how much spin takes off its first bounce. The putter's reaches are rolls.
+export const CLUBS = [
+  {id: 'driver', reach: 190, loft: 19, spin: 0.3},
+  {id: 'long', reach: 150, loft: 28, spin: 0.25},
+  {id: 'short', reach: 115, loft: 38, spin: 0.5},
+  {id: 'wedge', reach: 75, loft: 50, spin: 0.75},
+  {id: 'putter', reach: 25, putts: [5, 12, 25]},
+];
+export const PUTTER = CLUBS.length - 1;
+// What's left of it out of each kind of ground
+export const FROM = {
+  tee: 1,
+  fairway: 1,
+  green: 1,
+  rough: 0.82,
+  sand: 0.6,
+  out: 0.82,
+};
+
+/** How far a full swing goes (units) with a club at `far` units to go. */
+export function reachOf(club, lie, far) {
+  if (club.putts) {
+    const m = far / M;
+    return (club.putts.find((p) => p > m * 1.25) ?? club.reach) * M;
+  }
+  return club.reach * FROM[lie] * M;
+}
+
+/** The club to hand for a ball lying there, `far` units from the cup. */
+export function clubFor(lie, far) {
+  if (lie === 'green') return PUTTER;
+  let pick = 0;
+  for (let i = 0; i < PUTTER; i++) {
+    if (reachOf(CLUBS[i], lie, far) >= far * 0.98) pick = i;
+  }
+  return lie !== 'tee' && pick === 0 ? 1 : pick;
+}
+
+// --- THE BALL ---
+const G = 9.81 * M;
+const STEP = 1 / 240;
+// Rolling: what it loses a second (units), and the bounce: how much comes
+// back up, and how much goes on along
+const GROUND = {
+  tee: {drag: 1.6 * M, up: 0.36, along: 0.72},
+  green: {drag: 0.62 * M, up: 0.3, along: 0.68},
+  fairway: {drag: 1.7 * M, up: 0.36, along: 0.72},
+  rough: {drag: 4.6 * M, up: 0.24, along: 0.52},
+  sand: {drag: 13 * M, up: 0.04, along: 0.2},
+  out: {drag: 4.6 * M, up: 0.24, along: 0.52},
+};
+const WIND = 0.24; // How hard it pushes, a second, for each m/s of wind
+const DROPS_AT = 2.3 * M; // A ball rolling faster than this runs over the cup
+
+export const newBall = (x, y, z) => ({
+  x,
+  y,
+  z,
+  vx: 0,
+  vy: 0,
+  vz: 0,
+  air: false,
+  moving: false,
+  holed: false,
+  spin: 0,
+  bounced: 0, // How hard it landed in the last step (units a second)
+  owed: 0,
+});
+
+/** Hits it: `far` units (carried, or rolled on a level green) towards
+ *  `yaw` (sin x, cos z). */
+export function hit(ball, club, far, yaw) {
+  let along;
+  if (club.putts) {
+    along = Math.sqrt(2 * GROUND.green.drag * far);
+    ball.vy = 0;
+    ball.air = false;
+  } else {
+    const loft = (club.loft * Math.PI) / 180;
+    const speed = Math.sqrt((far * G) / Math.sin(2 * loft));
+    along = speed * Math.cos(loft);
+    ball.vy = speed * Math.sin(loft);
+    ball.air = true;
+  }
+  ball.vx = Math.sin(yaw) * along;
+  ball.vz = Math.cos(yaw) * along;
+  ball.spin = club.spin ?? 0;
+  ball.moving = true;
+  ball.bounced = 0;
+  ball.owed = 0;
+}
+
+const _slope = {x: 0, z: 0};
+function slopeAt(ground, x, z) {
+  const d = 0.6;
+  _slope.x = (ground(x + d, z) - ground(x - d, z)) / (2 * d);
+  _slope.z = (ground(x, z + d) - ground(x, z - d)) / (2 * d);
+  return _slope;
+}
+
+function stepOnce(ball, hole, ground, wind) {
+  const h = STEP;
+  const cx = hole.cup.x - ball.x;
+  const cz = hole.cup.z - ball.z;
+  if (ball.air) {
+    ball.vy -= G * h;
+    if (wind) {
+      ball.vx += wind.x * wind.speed * WIND * M * h;
+      ball.vz += wind.z * wind.speed * WIND * M * h;
+    }
+    ball.x += ball.vx * h;
+    ball.y += ball.vy * h;
+    ball.z += ball.vz * h;
+    const y = ground(ball.x, ball.z);
+    if (ball.y > y) return;
+    ball.y = y;
+    // Straight in
+    if (
+      Math.hypot(cx, cz) < GOLF.CUP * 1.3 &&
+      Math.hypot(ball.vx, ball.vz) < DROPS_AT * 2
+    ) {
+      drop(ball, hole);
+      return;
+    }
+    const like = GROUND[lieAt(hole, ball.x, ball.z)];
+    const {x: gx, z: gz} = slopeAt(ground, ball.x, ball.z);
+    const l = Math.hypot(gx, 1, gz);
+    const into = (ball.vy - ball.vx * gx - ball.vz * gz) / l;
+    if (into >= 0) return;
+    ball.bounced = Math.max(ball.bounced, -into);
+    const keep = like.along * (1 - ball.spin * 0.6);
+    ball.spin *= 0.4;
+    // (along the ground, slowed; off it, a bit comes back)
+    const back = -into * like.up;
+    ball.vx = (ball.vx + (into * gx) / l) * keep - (back * gx) / l;
+    ball.vz = (ball.vz + (into * gz) / l) * keep - (back * gz) / l;
+    ball.vy = (ball.vy - into / l) * keep + back / l;
+    if (back < 0.7 * M) ball.air = false;
+    return;
+  }
+  const like = GROUND[lieAt(hole, ball.x, ball.z)];
+  const {x: gx, z: gz} = slopeAt(ground, ball.x, ball.z);
+  const pullX = (-gx * G * 5) / 7;
+  const pullZ = (-gz * G * 5) / 7;
+  let speed = Math.hypot(ball.vx, ball.vz);
+  if (speed < 0.25 && Math.hypot(pullX, pullZ) < like.drag) {
+    ball.vx = ball.vy = ball.vz = 0;
+    ball.moving = false;
+    return;
+  }
+  const slow = speed > 0 ? Math.max(0, 1 - (like.drag * h) / speed) : 0;
+  ball.vx = ball.vx * slow + pullX * h;
+  ball.vz = ball.vz * slow + pullZ * h;
+  const x = ball.x;
+  const z = ball.z;
+  ball.x += ball.vx * h;
+  ball.z += ball.vz * h;
+  const y = ground(ball.x, ball.z);
+  speed = Math.hypot(ball.vx, ball.vz);
+  // Over a lip it takes off
+  const fall = ball.y - y;
+  if (speed > 6 * M && fall > speed * h * 0.35) {
+    ball.air = true;
+    ball.vy = 0;
+    return;
+  }
+  ball.y = y;
+  const far = Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
+  if (far < GOLF.CUP) {
+    if (speed < DROPS_AT) drop(ball, hole);
+    else {
+      // Too fast: it catches the rim, and loses some of its pace
+      ball.vx *= 1 - 3 * h;
+      ball.vz *= 1 - 3 * h;
+    }
+  } else if (far < GOLF.CUP * 2.2 && speed < 0.8 * M) {
+    // (dying by the cup, it leans in: this is a kind course)
+    ball.vx += ((hole.cup.x - x) / far) * 1.5 * M * h;
+    ball.vz += ((hole.cup.z - z) / far) * 1.5 * M * h;
+  }
+}
+
+function drop(ball, hole) {
+  ball.x = hole.cup.x;
+  ball.z = hole.cup.z;
+  ball.vx = ball.vy = ball.vz = 0;
+  ball.air = ball.moving = false;
+  ball.holed = true;
+}
+
+/** Brings the ball on by `delta` seconds, in steps that are always the same
+ *  size. `ground(x, z)` is the height of what it's on. */
+export function stepBall(ball, hole, ground, delta, wind = hole.wind) {
+  ball.bounced = 0;
+  ball.owed += delta;
+  while (ball.owed >= STEP && ball.moving) {
+    ball.owed -= STEP;
+    stepOnce(ball, hole, ground, wind);
+  }
+}
+
+/** Where a shot would go in still air: calls each(x, y, z, seconds) along
+ *  its way till it lands, or for a putt, the first `share` of its roll.
+ *  Returns the ball where that leaves it. */
+export function tryShot(ball, hole, ground, club, far, yaw, share, each) {
+  const b = newBall(ball.x, ball.y, ball.z);
+  hit(b, club, far, yaw);
+  let gone = 0;
+  let time = 0;
+  while (b.moving && time < 12) {
+    const {x, z} = b;
+    for (let k = 0; k < 4 && b.moving; k++) stepOnce(b, hole, ground, null);
+    time += STEP * 4;
+    if (!club.putts && b.bounced) break;
+    gone += Math.hypot(b.x - x, b.z - z);
+    if (club.putts && gone > far * share) break;
+    each(b.x, b.y, b.z, time);
+  }
+  return b;
+}

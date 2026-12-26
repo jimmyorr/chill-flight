@@ -1,0 +1,954 @@
+// --- GOLF ---
+// One hole to try, on foot, with one thumb: drag sideways to aim, pull back
+// and let go to swing. The further back, the further it goes; dots show where
+// it would land in still air. golf-logic.js lays the hole out and moves the
+// ball, golf-models.js has the models, and ride.js gets you on and off.
+// Only with ?golf=1, which starts on the tee.
+import * as THREE from 'three';
+import {state} from './state.js';
+import {ChillFlightLogic} from './chill-flight-logic.js';
+import {terrainUniforms} from './constants.js';
+import {scene} from './scene.js';
+import {camera, getCameraWorldPosition} from './sky.js';
+import {planeGroup} from './airplane.js';
+import {sampleGround} from './terrain-geometry.js';
+import {isGroundDrawn} from './terrain-chunks.js';
+import {forEachPropNear} from './breakables.js';
+import {laySoftShadow, onTopOfSnow, softShadow} from './tire-tracks.js';
+import {boatMat} from './boat-models.js';
+import {
+  CLUBS,
+  GOLF,
+  M,
+  clubFor,
+  fromHole,
+  hit,
+  holeHeight,
+  lieAt,
+  middleAt,
+  newBall,
+  outsideHole,
+  reachOf,
+  stepBall,
+  toHole,
+  tryShot,
+} from './golf-logic.js';
+import {
+  BALL_AHEAD,
+  GOLFER_LIMBS,
+  ballModel,
+  cupModel,
+  flagModel,
+  golferBody,
+  golferColor,
+  golferHead,
+  holeModel,
+  poseGolfer,
+  teeMarkers,
+} from './golf-models.js';
+import {limbModel} from './ski-models.js';
+import {
+  backToVehicle,
+  behindCurtain,
+  bringVehicle,
+  canRide,
+  getOff,
+  getOn,
+  isFading,
+  keepTouches,
+  offerButton,
+  pauseButton,
+  pauseRide,
+  setFov,
+} from './ride.js';
+import {tall} from './seat-view.js';
+import {IMPERIAL, t} from './i18n.js';
+import {log} from './logger.js';
+import {notificationHaptic, uiImpactHaptic} from './haptics.js';
+import {
+  playBallDrop,
+  playBallLand,
+  playChime,
+  playGolfHit,
+} from './sfx-events.js';
+
+const OFFER = 700;
+const FORGET = 950;
+const BIG = 1.35; // as the skiers are drawn
+const STANCE = BALL_AHEAD * BIG; // The ball's this far in front of them
+// Pixels: a dead spot, and a full swing's pull (or this share of the screen)
+const PULL = {DEAD: 12, FULL: 190, SHARE: 0.27};
+// Radians a pixel, looking round for a line and once you're pulling back
+const TURN = {FREE: 0.0042, FINE: 0.0009};
+const KEYS = {TURN: 0.55, FINE: 0.12, CHARGE: 0.62};
+// The swing (seconds): down to the ball, and on through
+const DOWN = 0.17;
+const THROUGH = 0.5;
+const BACK = {FULL: 1.95, HINGE: 1.35, PUTT: 0.5};
+const WALK = {FROM: 20, TIME: 1.5};
+// How far the camera is behind the ball, over it, and how far ahead it looks
+const VIEW = {
+  shot: {back: 27, up: 10.5, ahead: 60, rise: 4},
+  putt: {back: 19, up: 9.5, ahead: 22, rise: 0},
+  flight: {back: 44, up: 15},
+};
+const FOV = {WIDE: 48, TALL: 62};
+const DOTS = 44;
+const WHITE = new THREE.Color(0xffffff);
+const GOLD = new THREE.Color(0xffd257);
+
+const hole = ChillFlightLogic.golfHole();
+
+// The ground under your feet: the hole as it's drawn, or the land beyond it
+const _sample = {height: 0, slopeX: 0, slopeZ: 0};
+const _at = {s: 0, c: 0};
+function ground(x, z) {
+  const out = outsideHole(hole, x, z);
+  if (out < 22) {
+    toHole(hole, x, z, _at);
+    const y = holeHeight(hole, _at.s, _at.c);
+    if (out < -12) return y;
+    sampleGround(x, z, _sample);
+    return Math.max(y, _sample.height);
+  }
+  sampleGround(x, z, _sample);
+  return _sample.height;
+}
+
+// --- WHAT'S DRAWN ---
+let course = null; // The meshes that lie there all the time
+let parts = null; // The golfer
+let ballMesh = null;
+let dots = null;
+let shadow = null;
+const around = new THREE.Sphere(new THREE.Vector3(), 60);
+const _m = new THREE.Matrix4();
+const _base = new THREE.Matrix4();
+const _s = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _look = new THREE.Vector3();
+const _none = new THREE.Matrix4().makeScale(0, 0, 0);
+
+if (hole && ChillFlightLogic.SHOW_OBJECTS !== false) {
+  // (userData.rail: drawn once while loading, with the train: train.js)
+  const add = (mesh, name) => {
+    mesh.name = name;
+    mesh.visible = false;
+    mesh.userData.rail = true;
+    scene.add(mesh);
+    return mesh;
+  };
+  const still = (geo, name, x, y, z, yaw = 0) => {
+    const mesh = add(new THREE.Mesh(geo, boatMat), name);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = yaw;
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  };
+  const {cup, wind} = hole;
+  toHole(hole, cup.x, cup.z, _at);
+  const cupY = holeHeight(hole, _at.s, _at.c) + 0.12;
+  const across = Math.atan2(hole.dx, hole.dz);
+  const back = fromHole(hole, 5, 0);
+  toHole(hole, back.x, back.z, _at);
+  course = [
+    still(holeModel(hole), 'golf-hole', hole.x, 0, hole.z),
+    still(cupModel(), 'golf-cup', cup.x, cupY, cup.z),
+    still(
+      flagModel(),
+      'golf-flag',
+      cup.x,
+      cupY,
+      cup.z,
+      Math.atan2(-wind.z, wind.x)
+    ),
+    still(
+      teeMarkers(11),
+      'golf-tee',
+      back.x,
+      holeHeight(hole, _at.s, _at.c),
+      back.z,
+      across
+    ),
+  ];
+  course[0].receiveShadow = true;
+  course[0].userData.skipWaterReflection = true;
+
+  const instances = (geo, name, count, mat = boatMat) => {
+    const mesh = add(new THREE.InstancedMesh(geo, mat, count), name);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.matrixAutoUpdate = false;
+    mesh.boundingSphere = around;
+    mesh.userData.skipWaterReflection = true;
+    for (let i = 0; i < count; i++) mesh.setMatrixAt(i, _none);
+    return mesh;
+  };
+  parts = {
+    body: instances(golferBody(), 'golfer', 1),
+    head: instances(golferHead(), 'golfer-head', 1),
+    limbs: instances(limbModel(), 'golfer-limbs', GOLFER_LIMBS),
+  };
+  const color = new THREE.Color();
+  for (let i = 0; i < GOLFER_LIMBS; i++) {
+    parts.limbs.setColorAt(i, color.set(golferColor(i)));
+  }
+  // (bright whatever the light, so they can always be seen, and left out of
+  // the depths that the anime style draws its ink lines from)
+  const bright = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    fog: false,
+    transparent: true,
+    depthWrite: false,
+  });
+  ballMesh = instances(ballModel(), 'golf-ball', 1, bright);
+  dots = instances(ballModel(), 'golf-dots', DOTS, bright);
+  for (let i = 0; i < DOTS; i++) dots.setColorAt(i, WHITE);
+  ballMesh.setColorAt(0, WHITE);
+  ballMesh.frustumCulled = dots.frustumCulled = false;
+  shadow = softShadow();
+  // (shadows lie on the grass, not on the land under it)
+  onTopOfSnow((x, z) => {
+    if (!on || outsideHole(hole, x, z) > 22) return 0;
+    const y = ground(x, z);
+    sampleGround(x, z, _sample);
+    return y - _sample.height + 0.12;
+  });
+}
+const mine = parts ? [...Object.values(parts), ballMesh, dots, shadow] : [];
+
+// --- THE SCREEN ---
+const offer = offerButton(() => goGolfing());
+const root = document.createElement('div');
+root.id = 'golf';
+root.hidden = true;
+root.innerHTML = `
+  <button type="button" class="photo-close"></button>
+  <div class="golf-card" aria-live="polite"><b></b><span></span></div>
+  <div class="golf-wind"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21V4M6 10l6-6 6 6"></path></svg><span></span></div>
+  <div class="golf-flag"><span></span></div>
+  <div class="photo-hint" aria-live="polite"></div>
+  <div class="golf-pull" hidden><i></i><b></b></div>
+  <button type="button" class="golf-club"></button>
+  <div class="golf-result" hidden></div>
+  <div class="ski-end" hidden>
+    <button type="button" class="ski-again"></button>
+    <button type="button" class="ski-back"></button>
+  </div>
+`;
+document.body.appendChild(root);
+keepTouches(root);
+root.addEventListener('contextmenu', (e) => e.preventDefault());
+const find = (s) => root.querySelector(s);
+const closeBtn = find('.photo-close');
+const cardTop = find('.golf-card b');
+const cardLine = find('.golf-card span');
+const windEl = find('.golf-wind');
+const windArrow = find('.golf-wind svg');
+const flagTag = find('.golf-flag');
+const hint = find('.photo-hint');
+const pullEl = find('.golf-pull');
+const pullKnob = find('.golf-pull i');
+const pullText = find('.golf-pull b');
+const clubBtn = find('.golf-club');
+const resultEl = find('.golf-result');
+const end = find('.ski-end');
+const againBtn = find('.ski-again');
+const backBtn = find('.ski-back');
+const pause = pauseButton(root);
+
+let hintTimer = 0;
+function say(text, ms = 5200) {
+  hint.textContent = text;
+  hint.classList.add('show');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => hint.classList.remove('show'), ms);
+}
+
+// Short distances want a decimal
+function length(units) {
+  const m = units / M;
+  if (IMPERIAL) {
+    return m < 15
+      ? `${Math.round(m * 3.281)} ft`
+      : `${Math.round(m * 1.094)} yd`;
+  }
+  return m < 10 ? `${m.toFixed(1)} m` : `${Math.round(m)} m`;
+}
+const clubName = (id) =>
+  ({
+    driver: () => t('Driver'),
+    long: () => t('Long iron'),
+    short: () => t('Short iron'),
+    wedge: () => t('Wedge'),
+    putter: () => t('Putter'),
+  })[id]();
+const lieName = (lie) =>
+  ({
+    tee: () => t('Tee'),
+    fairway: () => t('Fairway'),
+    rough: () => t('Rough'),
+    out: () => t('Rough'),
+    sand: () => t('Sand'),
+    green: () => t('Green'),
+  })[lie]();
+function resultName(strokes, par) {
+  if (strokes === 1) return t('Hole in one!');
+  const over = strokes - par;
+  if (over <= -2) return t('Eagle!');
+  if (over === -1) return t('Birdie!');
+  if (over === 0) return t('Par!');
+  if (over === 1) return t('Bogey');
+  return t('In the hole!');
+}
+
+// --- THE GAME ---
+let on = false;
+let ball = null;
+// 'aim' (yours to hit), 'swing' (the club on its way), 'fly' (watching it),
+// 'walk' (up to it) and 'done'
+let mode = 'aim';
+let clock = 0; // Seconds in this mode
+let time = 0;
+let shots = 0;
+let club = 0;
+let lie = 'tee';
+let toGo = 0;
+let yaw = 0; // The way you're aiming
+let power = 0;
+let struck = null; // {far, yaw} of the shot being played
+let spot = null; // Where it was hit from
+let landed = false;
+let restedAt = 0; // When it stopped
+let clubUp = 0; // How far back the club is (0 to 1), eased
+const stand = {x: 0, z: 0, yaw: 0}; // The golfer's place
+const eye = {at: new THREE.Vector3(), to: new THREE.Vector3(), ready: false};
+const trail = [];
+let trailOwed = 0;
+
+function toMode(next) {
+  mode = next;
+  clock = 0;
+}
+
+function aimWell() {
+  const {cup} = hole;
+  lie = lieAt(hole, ball.x, ball.z);
+  toGo = Math.hypot(cup.x - ball.x, cup.z - ball.z);
+  club = clubFor(lie, toGo);
+  yaw = Math.atan2(cup.x - ball.x, cup.z - ball.z);
+  const reach = reachOf(CLUBS[club], lie, toGo);
+  if (!CLUBS[club].putts && toGo > reach * 1.15) {
+    // Round the bend: for the middle of the fairway, that far on
+    const {s} = toHole(hole, ball.x, ball.z, _at);
+    const on = fromHole(hole, s + reach, middleAt(hole, s + reach));
+    yaw = Math.atan2(on.x - ball.x, on.z - ball.z);
+  }
+  power = 0;
+  finger = null;
+  charge = 0;
+}
+
+function tellCard() {
+  cardTop.textContent = t('Par {par} · Shot {shot}', {
+    par: hole.par,
+    shot: mode === 'aim' || mode === 'walk' ? shots + 1 : shots,
+  });
+  cardLine.textContent = `${lieName(lie)} · ${length(toGo)}`;
+  const c = CLUBS[club];
+  clubBtn.textContent = `${clubName(c.id)} · ${length(reachOf(c, lie, toGo))}`;
+}
+
+function teeOff() {
+  ball = newBall(hole.x, ground(hole.x, hole.z) + 0.12, hole.z);
+  shots = 0;
+  trail.length = 0;
+  end.hidden = resultEl.hidden = true;
+  aimWell();
+  toMode('aim');
+  clubUp = 0;
+  eye.ready = false;
+  tellCard();
+}
+
+// As far as this pull would send it
+const farOf = (p) => reachOf(CLUBS[club], lie, toGo) * p;
+
+function swing() {
+  struck = {far: Math.max(2, farOf(power)), yaw, power};
+  spot = {x: ball.x, y: ball.y, z: ball.z};
+  landed = false;
+  power = 0;
+  toMode('swing');
+}
+
+function strike() {
+  const c = CLUBS[club];
+  hit(ball, c, struck.far, struck.yaw);
+  shots++;
+  trail.length = 0;
+  playGolfHit(
+    c.putts ? 'putt' : lie === 'sand' ? 'sand' : 'shot',
+    struck.power
+  );
+  uiImpactHaptic(c.putts ? 'LIGHT' : 'MEDIUM');
+  toMode('fly');
+  tellCard();
+}
+
+function finish() {
+  toMode('done');
+  playBallDrop();
+  playChime();
+  notificationHaptic('SUCCESS');
+  toGo = 0;
+  resultEl.innerHTML = '<b></b><span></span>';
+  resultEl.querySelector('b').textContent = resultName(shots, hole.par);
+  resultEl.querySelector('span').textContent = t('{shots} shots, par {par}', {
+    shots,
+    par: hole.par,
+  });
+  resultEl.hidden = false;
+  end.hidden = false;
+}
+
+// Over to where it lies, for the next one
+function walkUp() {
+  if (lieAt(hole, ball.x, ball.z) === 'out') {
+    Object.assign(ball, newBall(spot.x, spot.y, spot.z));
+    say(t('Out of bounds. Have another go from the same place.'));
+  }
+  aimWell();
+  trail.length = 0;
+  toMode('walk');
+  tellCard();
+}
+
+function nextClub() {
+  if (mode !== 'aim') return;
+  uiImpactHaptic('LIGHT');
+  // (the putter only on the green or by it)
+  const near = lie === 'green' || (lie === 'fairway' && toGo < 30 * M);
+  const count = near ? CLUBS.length : CLUBS.length - 1;
+  club = (club + 1) % count;
+  tellCard();
+}
+clubBtn.addEventListener('click', nextClub);
+
+// --- THE THUMB AND THE KEYS ---
+let finger = null;
+let charge = 0; // Seconds the key has been held
+const pullOf = () =>
+  Math.min(PULL.FULL, Math.max(120, window.innerHeight * PULL.SHARE));
+
+root.addEventListener('pointerdown', (e) => {
+  if (e.target !== root || finger) return;
+  // (no need to wait for them to walk up)
+  if (mode === 'walk') toMode('aim');
+  if (mode !== 'aim') return;
+  finger = {id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY};
+  finger.x0 = e.clientX;
+  root.setPointerCapture?.(e.pointerId);
+});
+root.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== finger?.id || mode !== 'aim') return;
+  const down = e.clientY - finger.y0;
+  // (pushing up first only moves the start)
+  if (down < 0) finger.y0 = e.clientY;
+  power = THREE.MathUtils.clamp((down - PULL.DEAD) / pullOf(), 0, 1);
+  yaw -=
+    (e.clientX - finger.x) *
+    THREE.MathUtils.lerp(TURN.FREE, TURN.FINE, Math.min(1, power * 12));
+  finger.x = e.clientX;
+  finger.y = e.clientY;
+});
+const letGo = (e) => {
+  if (e.pointerId !== finger?.id) return;
+  finger = null;
+  if (mode === 'aim' && e.type === 'pointerup' && power > 0.03) swing();
+  power = 0;
+};
+root.addEventListener('pointerup', letGo);
+root.addEventListener('pointercancel', letGo);
+
+const held = new Set();
+const key = (...codes) => codes.some((c) => held.has(c));
+const CHARGERS = ['Space', 'ArrowDown', 'KeyS'];
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (!on || state.isPaused || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Tab') return;
+    const onButton = e.target?.closest?.('#golf button');
+    if (onButton && (e.key === 'Enter' || e.key === ' ')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (e.key === 'Escape') {
+      pauseRide();
+      return;
+    }
+    if (e.code === 'KeyC') nextClub();
+    if (CHARGERS.includes(e.code)) {
+      if (mode === 'walk') toMode('aim');
+      charge = 0;
+    }
+    held.add(e.code);
+  },
+  {capture: true}
+);
+window.addEventListener(
+  'keyup',
+  (e) => {
+    if (!on) return;
+    const swung = held.delete(e.code) && CHARGERS.includes(e.code);
+    if (state.isPaused) return;
+    e.stopImmediatePropagation();
+    if (swung && !finger && mode === 'aim' && power > 0.03) swing();
+  },
+  {capture: true}
+);
+window.addEventListener('blur', () => {
+  held.clear();
+  if (!finger) power = 0;
+});
+
+function readKeys(delta) {
+  if (finger) return;
+  const charging = key(...CHARGERS);
+  const turn = (charging ? KEYS.FINE : KEYS.TURN) * delta;
+  if (key('ArrowLeft', 'KeyA')) yaw += turn;
+  if (key('ArrowRight', 'KeyD')) yaw -= turn;
+  if (!charging) {
+    power = 0;
+    return;
+  }
+  // Up to full and down again, till it's let go
+  charge += delta * KEYS.CHARGE;
+  power = 1 - Math.abs(1 - (charge % 2));
+}
+
+// --- ON AND OFF ---
+const landReady = () => {
+  if (!on || !isGroundDrawn(hole.x, hole.z)) return !on;
+  const {cup} = hole;
+  return isGroundDrawn((hole.x + cup.x) / 2, (hole.z + cup.z) / 2);
+};
+
+function label() {
+  againBtn.textContent = t('Play again');
+  backBtn.textContent = t('Back to flying');
+  closeBtn.textContent = '✕';
+  closeBtn.title = t('Back to flying');
+  closeBtn.setAttribute('aria-label', t('Back to flying'));
+  clubBtn.title = t('Change club');
+  windEl.lastChild.textContent = IMPERIAL
+    ? `${Math.round(hole.wind.speed * 2.237)} mph`
+    : `${Math.round(hole.wind.speed)} m/s`;
+  pause.name();
+}
+
+function goGolfing() {
+  if (!parts || !canRide(false)) return;
+  offer.show(false);
+  uiImpactHaptic('LIGHT');
+  behindCurtain(() => {
+    if (!canRide(false)) return;
+    on = true;
+    getOn({kind: 'golf', camera: golfAlong, stepOff}, leftIt);
+    label();
+    teeOff();
+    for (const mesh of mine) mesh.visible = true;
+    root.hidden = false;
+    held.clear();
+    say(t('Drag sideways to aim. Pull back and let go to swing.'), 8000);
+    log.info('[Golf] On the tee');
+  }, landReady);
+}
+
+function leftIt() {
+  on = false;
+  finger = null;
+  held.clear();
+  for (const mesh of mine) mesh.visible = false;
+  root.hidden = true;
+  log.info('[Golf] Clubs away');
+}
+
+function stepOff() {
+  if (!on) return;
+  behindCurtain(() => {
+    if (!on) return;
+    const {x, z} = ball;
+    getOff();
+    backToVehicle({x, y: ground(x, z) + 170, z, yaw: yaw + Math.PI});
+  });
+}
+closeBtn.addEventListener('click', stepOff);
+backBtn.addEventListener('click', stepOff);
+againBtn.addEventListener('click', () => {
+  uiImpactHaptic('LIGHT');
+  behindCurtain(() => {
+    if (on) teeOff();
+  }, landReady);
+});
+
+const startHere = ChillFlightLogic.urlParams?.get('golf') === '1';
+let asked = false;
+const _cam = new THREE.Vector3();
+/** Draws the hole when it's in reach, and shows or hides the offer; called
+ *  once per frame while flying. */
+export function updateGolf() {
+  if (!parts) return;
+  const {cup} = hole;
+  const midX = (hole.x + cup.x) / 2;
+  const midZ = (hole.z + cup.z) / 2;
+  const eyeAt = getCameraWorldPosition(_cam);
+  const far = Math.hypot(eyeAt.x - midX, eyeAt.z - midZ);
+  const seen =
+    state._enableObjects &&
+    far < terrainUniforms.uRenderRadius.value + hole.length / 2;
+  for (const mesh of course) mesh.visible = seen;
+  // (the flag's taken out for a short putt)
+  if (on && CLUBS[club].putts && toGo < 9 * M) course[2].visible = false;
+  if (on) return;
+  const can = canRide(false);
+  if (startHere && can && !asked) {
+    asked = true;
+    goGolfing();
+  }
+  const {x, z} = planeGroup.position;
+  offer.show(
+    can &&
+      !isFading() &&
+      Math.hypot(x - hole.x, z - hole.z) < (offer.shown ? FORGET : OFFER),
+    t('Golf')
+  );
+}
+
+// --- EACH FRAME ---
+// Into a tree: it drops out of it, most of its pace gone
+function hitThings() {
+  if (Math.hypot(ball.vx, ball.vz) < 6) return;
+  forEachPropNear(ball.x, ball.z, 8, (px, pz, r, base, top) => {
+    if (ball.y > top || ball.y < base - 2) return;
+    const dx = ball.x - px;
+    const dz = ball.z - pz;
+    const near = Math.min(r * 0.6, 12);
+    const gap = Math.hypot(dx, dz) || 1;
+    if (gap > near || ball.vx * dx + ball.vz * dz > 0) return;
+    const into = (ball.vx * dx + ball.vz * dz) / gap;
+    ball.vx = (ball.vx - (1.3 * into * dx) / gap) * 0.35;
+    ball.vz = (ball.vz - (1.3 * into * dz) / gap) * 0.35;
+    playBallLand('tree', 0.8);
+  });
+}
+
+function moveBall(delta) {
+  // Beyond the hole, the land isn't level with what's under it
+  stepBall(ball, hole, ground, delta);
+  hitThings();
+  if (ball.bounced > 2) {
+    const how = lieAt(hole, ball.x, ball.z);
+    playBallLand(how, Math.min(1, ball.bounced / 60));
+    if (!landed) {
+      landed = true;
+      if (!CLUBS[club].putts) uiImpactHaptic('LIGHT');
+    }
+  }
+  trailOwed += delta;
+  if (ball.air && trailOwed > 0.05) {
+    trailOwed = 0;
+    trail.push({x: ball.x, y: ball.y, z: ball.z, age: 0});
+    if (trail.length > DOTS) trail.shift();
+  }
+}
+
+const place = (mesh, i, x, y, z, size) =>
+  mesh.setMatrixAt(i, _m.makeScale(size, size, size).setPosition(x, y, z));
+// As big as `at least` this share of how far off it is, so it can be seen
+const bigEnough = (x, y, z, size, share) =>
+  Math.max(size, camera.position.distanceTo(_v.set(x, y, z)) * share);
+
+let shown = 0;
+const putDot = (x, y, z, size, share, color = WHITE) => {
+  if (shown < DOTS) {
+    dots.setColorAt(shown, color);
+    place(dots, shown++, x, y, z, bigEnough(x, y, z, size, share));
+  }
+};
+// Where this pull would send it, or the way you're facing before you pull
+function drawAim() {
+  const c = CLUBS[club];
+  if (power <= 0.03) {
+    const reach = Math.min(c.putts ? toGo : 90, 90);
+    for (let d = 6; d < reach; d += Math.max(4, reach / 14)) {
+      const x = ball.x + Math.sin(yaw) * d;
+      const z = ball.z + Math.cos(yaw) * d;
+      putDot(x, ground(x, z) + 0.35, z, 0.08, 0.0022);
+    }
+    return;
+  }
+  const far = farOf(power);
+  // (a dot every so often, with some kept for the ring)
+  let next = 0;
+  const every = c.putts ? Math.max(1.5, far / 40) : Math.max(5, far / 24);
+  let gone = 0;
+  let px = ball.x;
+  let pz = ball.z;
+  const last = tryShot(ball, hole, ground, c, far, yaw, 0.55, (x, y, z) => {
+    gone += Math.hypot(x - px, z - pz);
+    px = x;
+    pz = z;
+    if (gone < next) return;
+    next = gone + every;
+    if (shown < DOTS - 16) putDot(x, y + 0.3, z, 0.09, 0.0024);
+  });
+  if (c.putts) return;
+  const r = Math.max(4, far * 0.03);
+  for (let k = 0; k < 16; k++) {
+    const x = last.x + Math.cos((k / 16) * Math.PI * 2) * r;
+    const z = last.z + Math.sin((k / 16) * Math.PI * 2) * r;
+    putDot(x, ground(x, z) + 0.5, z, 0.12, 0.003, GOLD);
+  }
+}
+
+function drawBall(delta) {
+  const sink = mode === 'done' ? -Math.min(1.2, clock * clock * 30) : GOLF.BALL;
+  const size = bigEnough(ball.x, ball.y, ball.z, 0.2, 0.0052);
+  place(
+    ballMesh,
+    0,
+    ball.x,
+    ball.y + (mode === 'done' ? sink : size),
+    ball.z,
+    mode === 'done' && clock > 0.25 ? 0 : size
+  );
+  ballMesh.instanceMatrix.needsUpdate = true;
+  shown = 0;
+  if (mode === 'aim' && !state.isPaused) drawAim();
+  for (const p of trail) {
+    p.age += delta;
+    const left = 1 - p.age / 1.4;
+    if (left > 0) putDot(p.x, p.y, p.z, 0.1 * left, 0.0026 * left);
+  }
+  for (let i = shown; i < DOTS; i++) dots.setMatrixAt(i, _none);
+  dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true;
+}
+
+const pose = {swing: 0, hinge: 0, stand: 0, walk: 0, stride: 0, look: 0};
+const easeOut = (u) => 1 - (1 - u) ** 3;
+function drawGolfer(delta) {
+  const putting = Boolean(CLUBS[club].putts);
+  const full = putting ? BACK.PUTT : BACK.FULL;
+  // (even a short one goes back a little way)
+  const want = mode === 'aim' ? (power > 0 ? 0.14 + 0.86 * power : 0) : 0;
+  pose.walk = pose.stride = 0;
+  const upright = mode === 'walk' ? 1 : 0;
+  if (mode === 'aim' || mode === 'walk') {
+    clubUp += (want - clubUp) * (1 - Math.exp(-delta * 16));
+    pose.swing = clubUp * full;
+    pose.look += (0 - pose.look) * (1 - Math.exp(-delta * 6));
+    // A little waggle while you think
+    if (!power) pose.swing += Math.sin(time * 1.9) * 0.02;
+  } else if (mode === 'swing') {
+    const u = Math.min(1, clock / DOWN);
+    pose.swing = clubUp * full * (1 - u * u);
+  } else {
+    const u = easeOut(Math.min(1, clock / THROUGH));
+    const on = putting ? 0.45 : 0.6 + 1.5 * (struck?.power ?? 0);
+    pose.swing = -u * on * Math.min(1, 0.25 + (struck?.power ?? 0) * 1.2);
+    pose.look += (1 - pose.look) * (1 - Math.exp(-delta * 3));
+    clubUp = 0;
+  }
+  const back = putting ? 0 : pose.swing / BACK.FULL;
+  pose.hinge = back * BACK.HINGE;
+
+  // Where they are: by the ball, or on their way there
+  if (mode === 'aim' || mode === 'swing' || mode === 'walk') {
+    stand.yaw = yaw;
+    stand.x = ball.x + Math.cos(yaw) * STANCE;
+    stand.z = ball.z - Math.sin(yaw) * STANCE;
+  }
+  let facing = stand.yaw;
+  let {x, z} = stand;
+  if (mode === 'walk') {
+    const u = Math.min(1, clock / WALK.TIME);
+    const left = (1 - u) * WALK.FROM;
+    x -= Math.sin(yaw) * left;
+    z -= Math.cos(yaw) * left;
+    pose.walk = clock * 8.5;
+    pose.stride = Math.min(1, (1 - u) * 5);
+    // Facing the way they walk, then round to the ball
+    facing += (Math.PI / 2) * THREE.MathUtils.smoothstep(left, 0, 5);
+  }
+  pose.stand += (upright - pose.stand) * (1 - Math.exp(-delta * 9));
+  if (mode === 'walk' && clock < 0.05) pose.stand = 1;
+  const y = ground(x, z);
+  // (x towards the green, z towards the ball: to the right of that)
+  _base.makeRotationY(facing - Math.PI / 2);
+  _base.scale(_s.setScalar(BIG)).setPosition(x, y, z);
+  poseGolfer(parts, _base, pose);
+  for (const mesh of Object.values(parts)) {
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  around.center.set(x, y, z);
+  const {sunX, sunY, sunZ} = state;
+  const flat = Math.hypot(sunX, sunZ) || 1;
+  const long = 1.9 + 2.1 * Math.min(2.6, flat / Math.max(0.05, sunY));
+  laySoftShadow(
+    shadow,
+    x - (sunX / flat) * (long - 1.6),
+    z - (sunZ / flat) * (long - 1.6),
+    sunX / flat,
+    sunZ / flat,
+    long,
+    1.9,
+    0.6 * (0.35 + 0.65 * (state.sunLightFactor ?? 1))
+  );
+}
+
+function lookOn(delta) {
+  const putting = Boolean(CLUBS[club].putts);
+  const watching = mode === 'fly' && !putting;
+  const v = putting ? VIEW.putt : VIEW.shot;
+  const way = mode === 'fly' || mode === 'swing' ? struck.yaw : yaw;
+  const sin = Math.sin(way);
+  const cos = Math.cos(way);
+  if (mode === 'done') {
+    // Slowly round the flag
+    const a = yaw + Math.PI + clock * 0.12;
+    _v.set(ball.x + Math.sin(a) * 34, ball.y + 13, ball.z + Math.cos(a) * 34);
+    _look.set(ball.x, ball.y + 5, ball.z);
+  } else if (watching) {
+    const {back, up} = VIEW.flight;
+    _v.set(ball.x - sin * back, ball.y + up, ball.z - cos * back);
+    _look.set(ball.x + sin * 16, ball.y - 1, ball.z + cos * 16);
+  } else {
+    // (further back for a long putt, to see the cup)
+    const more = putting ? Math.min(16, toGo * 0.12) : 0;
+    const ahead = putting ? Math.min(toGo * 0.5, 40) + 4 : v.ahead;
+    const at = mode === 'fly' ? spot : ball;
+    _v.set(
+      at.x - sin * (v.back + more),
+      at.y + v.up + more * 0.45,
+      at.z - cos * (v.back + more)
+    );
+    _look.set(at.x + sin * ahead, at.y + v.rise, at.z + cos * ahead);
+  }
+  _v.y = Math.max(_v.y, ground(_v.x, _v.z) + 5);
+  if (!eye.ready) {
+    eye.at.copy(_v);
+    eye.to.copy(_look);
+    eye.ready = true;
+  }
+  // It lets the ball get away a little at first
+  const quick =
+    mode === 'aim' && (finger || held.size)
+      ? 18
+      : watching
+        ? 1.2 + Math.min(4, clock * 2.4)
+        : mode === 'fly'
+          ? 4
+          : 3.4;
+  const ease = 1 - Math.exp(-delta * quick);
+  eye.at.lerp(_v, ease);
+  eye.to.lerp(_look, 1 - Math.exp(-delta * (watching ? 7 : quick)));
+  eye.at.y = Math.max(eye.at.y, ground(eye.at.x, eye.at.z) + 4);
+  camera.position.copy(eye.at);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(eye.to);
+  camera.updateMatrixWorld();
+  setFov(tall() ? FOV.TALL : FOV.WIDE);
+}
+
+// The tag over the flag, the wind's arrow, and what's under your thumb
+function showScreen() {
+  const {cup, wind} = hole;
+  _v.set(cup.x, ball.y, cup.z);
+  _v.y = course[1].position.y + 17;
+  const far = camera.position.distanceTo(_v);
+  _v.project(camera);
+  const see = far > 90 && Math.abs(_v.x) < 0.95 && Math.abs(_v.y) < 0.95;
+  // (its depth runs the other way round: whether it's behind is asked so)
+  camera.getWorldDirection(_look);
+  const ahead =
+    _look.x * (cup.x - camera.position.x) +
+    _look.z * (cup.z - camera.position.z);
+  flagTag.classList.toggle('show', see && ahead > 0 && mode !== 'done');
+  if (see) {
+    const x = ((_v.x + 1) / 2) * window.innerWidth;
+    const y = ((1 - _v.y) / 2) * window.innerHeight;
+    flagTag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    const left = Math.hypot(cup.x - ball.x, cup.z - ball.z);
+    const text = `⚑ ${length(left)}`;
+    if (flagTag.firstChild.textContent !== text) {
+      flagTag.firstChild.textContent = text;
+    }
+  }
+  const facing = Math.atan2(_look.x, _look.z);
+  const blows = facing - Math.atan2(wind.x, wind.z);
+  windArrow.style.transform = `rotate(${blows.toFixed(3)}rad)`;
+  cardTop.parentNode.hidden = mode === 'done';
+  windEl.hidden = Boolean(CLUBS[club].putts) || mode === 'done';
+  clubBtn.hidden = mode !== 'aim';
+  clubBtn.classList.toggle('away', power > 0);
+  pullEl.hidden = mode !== 'aim' || power <= 0;
+  if (pullEl.hidden) return;
+  const full = pullOf();
+  // (with the keys, it's shown in the middle)
+  const x = finger ? finger.x0 : window.innerWidth / 2;
+  const y = finger ? finger.y0 + PULL.DEAD : window.innerHeight * 0.6;
+  pullEl.style.transform = `translate(${x}px, ${y}px)`;
+  pullEl.style.setProperty('--full', `${full}px`);
+  pullKnob.style.height = `${power * full}px`;
+  pullEl.classList.toggle('left', x > window.innerWidth * 0.6);
+  pullText.textContent = length(farOf(power));
+}
+
+let hold = false; // (for scripts)
+function golfAlong(delta) {
+  if (!state.isPaused && !isFading() && !hold) {
+    const step = Math.min(delta, 0.1);
+    clock += step;
+    time += step;
+    if (mode === 'aim') readKeys(step);
+    else if (mode === 'swing' && clock >= DOWN) strike();
+    else if (mode === 'fly') {
+      moveBall(step);
+      toGo = Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
+      if (ball.holed) finish();
+      else if (!ball.moving) {
+        if (!restedAt) restedAt = clock;
+        if (clock - restedAt > 0.7) walkUp();
+      }
+      if (mode !== 'fly') restedAt = 0;
+    } else if (mode === 'walk' && clock > WALK.TIME) toMode('aim');
+  }
+  drawGolfer(Math.min(delta, 0.1));
+  lookOn(Math.min(delta, 0.1));
+  drawBall(delta);
+  showScreen();
+  bringVehicle(ball.x, ball.y, ball.z, yaw + Math.PI);
+}
+
+/** Whether you're playing (for tests and scripts). */
+export const isGolfing = () => on;
+export const __golf = () => ({
+  mode,
+  shots,
+  club,
+  lie,
+  toGo,
+  yaw,
+  power,
+  ball,
+  hole,
+  clock,
+});
+/** Steps the game by itself, for scripts: the clock's held till then. */
+export function __stepGolf(seconds, frame = 1 / 60) {
+  hold = false;
+  for (let s = 0; s < seconds; s += frame) golfAlong(frame);
+  hold = true;
+}

@@ -1359,4 +1359,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     'Хапай кульки · пролітай крізь шлейф суперника, щоб красти',
   'Grab the most, steal from trails': 'Збери найбільше, кради зі шлейфів',
+  Driver: 'Драйвер',
+  'Long iron': 'Довга залізна',
+  'Short iron': 'Коротка залізна',
+  Wedge: 'Ведж',
+  Putter: 'Патер',
+  Tee: 'Ті',
+  Fairway: 'Фервей',
+  Rough: 'Раф',
+  Green: 'Грін',
+  'Hole in one!': 'Гол-ін-ван!',
+  'Eagle!': 'Ігл!',
+  'Birdie!': 'Берді!',
+  'Par!': 'Пар!',
+  Bogey: 'Богі',
+  'In the hole!': 'У лунці!',
+  'Par {par} · Shot {shot}': 'Пар {par} · Удар {shot}',
+  '{shots} shots, par {par}': 'Ударів: {shots}, пар {par}',
+  'Out of bounds. Have another go from the same place.':
+    'За межами поля. Спробуй ще раз із того самого місця.',
+  'Play again': 'Грати ще раз',
+  'Change club': 'Змінити ключку',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Тягни вбік, щоб прицілитися. Відтягни назад і відпусти, щоб ударити.',
+  Golf: 'Гольф',
 };

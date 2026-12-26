@@ -1297,4 +1297,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     '收集氣球 · 穿過對手的氣球尾巴就能搶',
   'Grab the most, steal from trails': '收集最多，從尾巴裡搶',
+  Driver: '一號木桿',
+  'Long iron': '長鐵桿',
+  'Short iron': '短鐵桿',
+  Wedge: '挖起桿',
+  Putter: '推桿',
+  Tee: '發球台',
+  Fairway: '球道',
+  Rough: '長草區',
+  Green: '果嶺',
+  'Hole in one!': '一桿進洞！',
+  'Eagle!': '老鷹球！',
+  'Birdie!': '小鳥球！',
+  'Par!': '標準桿！',
+  Bogey: '柏忌',
+  'In the hole!': '進洞了！',
+  'Par {par} · Shot {shot}': '標準桿 {par} · 第 {shot} 桿',
+  '{shots} shots, par {par}': '{shots} 桿，標準桿 {par}',
+  'Out of bounds. Have another go from the same place.':
+    '出界了。在原地再打一次吧。',
+  'Play again': '再打一次',
+  'Change club': '換球桿',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    '左右拖曳瞄準，向後拉再放開即可揮桿。',
+  Golf: '高爾夫',
 };

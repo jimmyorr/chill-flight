@@ -13,6 +13,7 @@ import {
   traceTrack,
   trackDistance,
 } from './track-logic.js';
+import {GOLF, carveHole, outsideHole, traceHole} from './golf-logic.js';
 export const ChillFlightLogic = {};
 
 (function (exports) {
@@ -4003,6 +4004,8 @@ export const ChillFlightLogic = {};
     cable.ways = given.cables;
     circuits.world = rail.world;
     circuits.tracks = given.tracks;
+    links.world = rail.world;
+    links.hole = given.golf;
   };
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
@@ -4019,6 +4022,7 @@ export const ChillFlightLogic = {};
         ferry: ferryCourse(),
         cables: cableLines(),
         tracks: raceTracks(),
+        golf: golfHole(),
       };
     }
     return railGift;
@@ -4127,6 +4131,20 @@ export const ChillFlightLogic = {};
   const circuits = {world: null, tracks: []};
   const NO_TRACKS = [];
   const TRACK_CLEAR = 270; // Between one and a highway, and the houses there
+  // Whether a highway, a town, an airport or the like is in the way at (x, z)
+  function builtOn() {
+    const towns = townSites(roadNoise, RAIL_CONSTANTS);
+    const r = TRACK_CLEAR - 150;
+    return (x, z) =>
+      highwayDistance(x, z) < 150 ||
+      roadDistance(x - r, z) < 150 ||
+      roadDistance(x + r, z) < 150 ||
+      roadDistance(x, z - r) < 150 ||
+      roadDistance(x, z + r) < 150 ||
+      ferryDistance(x, z) < 150 ||
+      isOnAirport(x, z, 500) ||
+      towns.some((t) => Math.hypot(x - t.x, z - t.z) < TOWN_RADIUS + 300);
+  }
   function raceTracks() {
     const world = railWorld();
     if (!world || getParam('track', '1') === '0') return NO_TRACKS;
@@ -4138,22 +4156,13 @@ export const ChillFlightLogic = {};
     cableLines();
     circuits.tracks = []; // (while they're looked for)
     circuits.world = world;
-    const towns = townSites(roadNoise, RAIL_CONSTANTS);
-    const r = TRACK_CLEAR - 150;
+    const blocked = builtOn();
     circuits.tracks = TRACK_REGIONS.map((region, i) =>
       traceTrack(
         region,
         mulberry32(exports.WORLD_SEED ^ (0x7ac3 + i * 7919)),
         (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
-        (x, z) =>
-          highwayDistance(x, z) < 150 ||
-          roadDistance(x - r, z) < 150 ||
-          roadDistance(x + r, z) < 150 ||
-          roadDistance(x, z - r) < 150 ||
-          roadDistance(x, z + r) < 150 ||
-          ferryDistance(x, z) < 150 ||
-          isOnAirport(x, z, 500) ||
-          towns.some((t) => Math.hypot(x - t.x, z - t.z) < TOWN_RADIUS + 300),
+        blocked,
         RAIL_CONSTANTS.WATER_LEVEL
       )
     ).filter(Boolean);
@@ -4188,6 +4197,54 @@ export const ChillFlightLogic = {};
     return track ? trackDistance(track, x, z) : 150;
   }
   exports.raceTrackDistance = raceTrackDistance;
+
+  // --- GOLF (golf-logic.js) ---
+  // This world's hole, found after the race tracks and given to the workers
+  // the same way. Being tried out: only with ?golf=1
+  const links = {world: null, hole: null};
+  const GOLF_ON = getSwitchParam('golf') === true;
+  function golfHole() {
+    const world = railWorld();
+    if (!world || coursesOff > 0) return null;
+    if (links.world === world) return links.hole;
+    // (a worker is given one, or null, and never looks)
+    if (!GOLF_ON && !exports.TRY_GOLF) return null;
+    raceTracks();
+    links.hole = null; // (while it's looked for)
+    links.world = world;
+    links.hole = traceHole(
+      mulberry32(exports.WORLD_SEED ^ 0x601f),
+      (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+      builtOn(),
+      RAIL_CONSTANTS.WATER_LEVEL
+    );
+    return links.hole;
+  }
+  exports.golfHole = golfHole;
+  // The hole, if its ground reaches (x, z), or null
+  function golfNear(x, z) {
+    const r = GOLF.LENGTH[1];
+    if (
+      x < GOLF.X[0] - r ||
+      x > GOLF.X[1] + r ||
+      z < GOLF.Z[0] - r ||
+      z > GOLF.Z[1] + r
+    ) {
+      return null;
+    }
+    const hole = golfHole();
+    return hole && outsideHole(hole, x, z) < GOLF.REACH - GOLF.WIDE
+      ? hole
+      : null;
+  }
+  // How far (x, z) is from it, as from the middle of a road beside it, up
+  // to 150
+  function golfDistance(x, z) {
+    const hole = golfNear(x, z);
+    if (!hole) return 150;
+    const out = outsideHole(hole, x, z);
+    return out < 0 ? 0 : Math.min(150, out + 14);
+  }
 
   // How far (x, z) is from the railway, up to 150 (that in tunnels)
   function railDistance(x, z) {
@@ -5776,6 +5833,8 @@ export const ChillFlightLogic = {};
     if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       const track = raceTrackNear(origX, origZ);
       if (track) n = carveTrack(track, n, origX, origZ);
+      const hole = golfNear(origX, origZ);
+      if (hole) n = carveHole(hole, n, origX, origZ);
     }
 
     return n;
@@ -8430,7 +8489,8 @@ export const ChillFlightLogic = {};
       roadDistance(x, z),
       railDistance(x, z) + 12,
       cableDistance(x, z) + 16,
-      raceTrackDistance(x, z)
+      raceTrackDistance(x, z),
+      golfDistance(x, z)
     );
   }
 
@@ -8490,6 +8550,19 @@ export const ChillFlightLogic = {};
         minX < track.maxX + 200 &&
         maxZ > track.minZ - 200 &&
         minZ < track.maxZ + 200
+      ) {
+        return true;
+      }
+    }
+    const hole = golfHole();
+    if (hole) {
+      const x1 = hole.x + hole.dx * hole.length;
+      const z1 = hole.z + hole.dz * hole.length;
+      if (
+        maxX > Math.min(hole.x, x1) - 400 &&
+        minX < Math.max(hole.x, x1) + 400 &&
+        maxZ > Math.min(hole.z, z1) - 400 &&
+        minZ < Math.max(hole.z, z1) + 400
       ) {
         return true;
       }

@@ -85,6 +85,14 @@ export const LANDMARKS = [
     color: LANDMARK_COLOR,
     symbol: '⚑',
   })),
+  // The golf hole being tried out (golf-logic.js, ?golf=1): its tee
+  ...[ChillFlightLogic.golfHole()].filter(Boolean).map((hole) => ({
+    name: 'Golf',
+    x: hole.x,
+    z: hole.z,
+    color: LANDMARK_COLOR,
+    symbol: '⚑',
+  })),
   ...(pyramids
     ? [
         {

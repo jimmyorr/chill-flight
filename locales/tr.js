@@ -1363,4 +1363,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     'Balon topla · çalmak için rakibin izinden geç',
   'Grab the most, steal from trails': 'En çok topla, izlerden çal',
+  Driver: 'Driver',
+  'Long iron': 'Uzun demir',
+  'Short iron': 'Kısa demir',
+  Wedge: 'Wedge',
+  Putter: 'Putter',
+  Tee: 'Başlangıç',
+  Fairway: 'Fairway',
+  Rough: 'Rough',
+  Green: 'Green',
+  'Hole in one!': 'Tek vuruşta delik!',
+  'Eagle!': 'Eagle!',
+  'Birdie!': 'Birdie!',
+  'Par!': 'Par!',
+  Bogey: 'Bogey',
+  'In the hole!': 'Delikte!',
+  'Par {par} · Shot {shot}': 'Par {par} · Vuruş {shot}',
+  '{shots} shots, par {par}': '{shots} vuruş, par {par}',
+  'Out of bounds. Have another go from the same place.':
+    'Saha dışı. Aynı yerden tekrar dene.',
+  'Play again': 'Tekrar oyna',
+  'Change club': 'Sopa değiştir',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Nişan almak için yana sürükle. Vurmak için geri çek ve bırak.',
+  Golf: 'Golf',
 };

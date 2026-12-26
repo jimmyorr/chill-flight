@@ -1326,4 +1326,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     '풍선을 모으세요 · 상대의 꼬리를 통과하면 빼앗아요',
   'Grab the most, steal from trails': '가장 많이 모으기, 꼬리에서 빼앗기',
+  Driver: '드라이버',
+  'Long iron': '롱 아이언',
+  'Short iron': '쇼트 아이언',
+  Wedge: '웨지',
+  Putter: '퍼터',
+  Tee: '티',
+  Fairway: '페어웨이',
+  Rough: '러프',
+  Green: '그린',
+  'Hole in one!': '홀인원!',
+  'Eagle!': '이글!',
+  'Birdie!': '버디!',
+  'Par!': '파!',
+  Bogey: '보기',
+  'In the hole!': '홀에 들어갔어요!',
+  'Par {par} · Shot {shot}': '파 {par} · {shot}번째 샷',
+  '{shots} shots, par {par}': '{shots}타, 파 {par}',
+  'Out of bounds. Have another go from the same place.':
+    '아웃 오브 바운즈예요. 같은 자리에서 다시 쳐 보세요.',
+  'Play again': '다시 치기',
+  'Change club': '클럽 바꾸기',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    '옆으로 끌어 조준하고, 뒤로 당겼다 놓으면 스윙해요.',
+  Golf: '골프',
 };

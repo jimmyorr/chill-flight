@@ -1364,4 +1364,28 @@ export default {
     "Attrapez des ballons · traversez la traînée d'un rival pour voler",
   'Grab the most, steal from trails':
     'Attrapez-en le plus, volez dans les traînées',
+  Driver: 'Driver',
+  'Long iron': 'Fer long',
+  'Short iron': 'Fer court',
+  Wedge: 'Wedge',
+  Putter: 'Putter',
+  Tee: 'Départ',
+  Fairway: 'Fairway',
+  Rough: 'Rough',
+  Green: 'Green',
+  'Hole in one!': 'Trou en un !',
+  'Eagle!': 'Eagle !',
+  'Birdie!': 'Birdie !',
+  'Par!': 'Par !',
+  Bogey: 'Bogey',
+  'In the hole!': 'Dans le trou !',
+  'Par {par} · Shot {shot}': 'Par {par} · Coup {shot}',
+  '{shots} shots, par {par}': '{shots} coups, par {par}',
+  'Out of bounds. Have another go from the same place.':
+    'Hors limites. Rejoue du même endroit.',
+  'Play again': 'Rejouer',
+  'Change club': 'Changer de club',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Glisse sur le côté pour viser. Tire en arrière et relâche pour frapper.',
+  Golf: 'Golf',
 };

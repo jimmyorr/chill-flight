@@ -1371,4 +1371,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     'Ambil balon · terbang menembus ekor lawan untuk mencuri',
   'Grab the most, steal from trails': 'Ambil terbanyak, curi dari ekor',
+  Driver: 'Driver',
+  'Long iron': 'Iron panjang',
+  'Short iron': 'Iron pendek',
+  Wedge: 'Wedge',
+  Putter: 'Putter',
+  Tee: 'Tee',
+  Fairway: 'Fairway',
+  Rough: 'Rough',
+  Green: 'Green',
+  'Hole in one!': 'Hole in one!',
+  'Eagle!': 'Eagle!',
+  'Birdie!': 'Birdie!',
+  'Par!': 'Par!',
+  Bogey: 'Bogey',
+  'In the hole!': 'Masuk!',
+  'Par {par} · Shot {shot}': 'Par {par} · Pukulan {shot}',
+  '{shots} shots, par {par}': '{shots} pukulan, par {par}',
+  'Out of bounds. Have another go from the same place.':
+    'Di luar batas. Coba lagi dari tempat yang sama.',
+  'Play again': 'Main lagi',
+  'Change club': 'Ganti tongkat',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Geser ke samping untuk membidik. Tarik ke belakang dan lepas untuk memukul.',
+  Golf: 'Golf',
 };

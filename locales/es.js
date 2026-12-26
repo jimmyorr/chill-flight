@@ -1364,4 +1364,28 @@ export default {
     'Atrapa globos · vuela por la estela de un rival para robar',
   'Grab the most, steal from trails':
     'Atrapa más que nadie, roba de las estelas',
+  Driver: 'Driver',
+  'Long iron': 'Hierro largo',
+  'Short iron': 'Hierro corto',
+  Wedge: 'Wedge',
+  Putter: 'Putter',
+  Tee: 'Salida',
+  Fairway: 'Calle',
+  Rough: 'Rough',
+  Green: 'Green',
+  'Hole in one!': '¡Hoyo en uno!',
+  'Eagle!': '¡Eagle!',
+  'Birdie!': '¡Birdie!',
+  'Par!': '¡Par!',
+  Bogey: 'Bogey',
+  'In the hole!': '¡En el hoyo!',
+  'Par {par} · Shot {shot}': 'Par {par} · Golpe {shot}',
+  '{shots} shots, par {par}': '{shots} golpes, par {par}',
+  'Out of bounds. Have another go from the same place.':
+    'Fuera de límites. Inténtalo otra vez desde el mismo sitio.',
+  'Play again': 'Jugar otra vez',
+  'Change club': 'Cambiar de palo',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Arrastra a los lados para apuntar. Tira hacia atrás y suelta para golpear.',
+  Golf: 'Golf',
 };

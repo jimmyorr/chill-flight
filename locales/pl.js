@@ -1359,4 +1359,28 @@ export default {
   "Grab balloons · fly through a rival's trail to steal":
     'Łap balony · przeleć przez ogon rywala, by kraść',
   'Grab the most, steal from trails': 'Złap najwięcej, kradnij z ogonów',
+  Driver: 'Driver',
+  'Long iron': 'Długie żelazo',
+  'Short iron': 'Krótkie żelazo',
+  Wedge: 'Wedge',
+  Putter: 'Putter',
+  Tee: 'Tee',
+  Fairway: 'Fairway',
+  Rough: 'Rough',
+  Green: 'Green',
+  'Hole in one!': 'Hole in one!',
+  'Eagle!': 'Eagle!',
+  'Birdie!': 'Birdie!',
+  'Par!': 'Par!',
+  Bogey: 'Bogey',
+  'In the hole!': 'W dołku!',
+  'Par {par} · Shot {shot}': 'Par {par} · Uderzenie {shot}',
+  '{shots} shots, par {par}': 'Uderzenia: {shots}, par {par}',
+  'Out of bounds. Have another go from the same place.':
+    'Poza polem. Spróbuj jeszcze raz z tego samego miejsca.',
+  'Play again': 'Zagraj ponownie',
+  'Change club': 'Zmień kij',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Przeciągnij w bok, aby wycelować. Pociągnij w tył i puść, aby uderzyć.',
+  Golf: 'Golf',
 };

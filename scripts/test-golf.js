@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+/**
+ * scripts/test-golf.js
+ *
+ * Checks golf (golf-logic.js) on many days' worlds: with ?golf=1 there's a
+ * hole, clear of highways, airfields and water, the land stays under what's
+ * drawn on it, a worker given it makes the same ground, and a simple player
+ * gets round in a sensible number of shots. Then the ball: each club carries
+ * as far as it says, a putt rolls as far as it's asked, one that's too fast
+ * runs over the cup, and frames of any length give the same shot.
+ */
+import {ChillFlightLogic} from '../chill-flight-logic.js';
+import {simplex} from '../noise.js';
+import {
+  CLUBS,
+  FROM,
+  GOLF,
+  M,
+  PUTTER,
+  clubFor,
+  fromHole,
+  hit,
+  holeHeight,
+  lieAt,
+  middleAt,
+  newBall,
+  outsideHole,
+  reachOf,
+  stepBall,
+  toHole,
+  tryShot,
+} from '../golf-logic.js';
+
+let failed = false;
+function check(ok, what) {
+  console.log(`  ${ok ? 'Passed' : 'FAILED'}: ${what}`);
+  if (!ok) failed = true;
+}
+
+const elevParams = {
+  WATER_LEVEL: 40,
+  MOUNTAIN_LEVEL: 180,
+  MAP_WORLD_SIZE: 10000,
+  MAP_HEIGHT_SCALE: 400,
+};
+const height = (x, z) =>
+  ChillFlightLogic.getElevation(x, z, simplex, elevParams);
+const world = (seed) => {
+  ChillFlightLogic.WORLD_SEED = seed;
+  simplex.seed(seed);
+  return ChillFlightLogic.golfHole();
+};
+const groundOf = (hole) => (x, z) => {
+  if (outsideHole(hole, x, z) > 15) return height(x, z);
+  const {s, c} = toHole(hole, x, z);
+  return holeHeight(hole, s, c);
+};
+const toCup = (hole, ball) =>
+  Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
+
+function rollOut(ball, hole, ground, wind, frame = 1 / 60) {
+  let time = 0;
+  while (ball.moving && time < 60) {
+    stepBall(ball, hole, ground, frame, wind);
+    time += frame;
+  }
+  return time;
+}
+
+console.log('Testing golf...');
+check(world(42) === null, 'No hole unless it is asked for');
+
+ChillFlightLogic.TRY_GOLF = true;
+const SEEDS = [42, 7];
+for (let day = 0; day < 12; day++) {
+  const date = new Date(Date.UTC(2026, 11, 20 + day * 11));
+  SEEDS.push(Number(date.toISOString().slice(0, 10).replaceAll('-', '')));
+}
+{
+  const none = [];
+  const blocked = [];
+  const poking = [];
+  const lost = [];
+  const rounds = [];
+  for (const seed of SEEDS) {
+    const hole = world(seed);
+    if (!hole) {
+      none.push(seed);
+      continue;
+    }
+    for (let s = -60; s <= hole.length + 90; s += 30) {
+      for (let a = -90; a <= 90; a += 15) {
+        const c = middleAt(hole, s) + a;
+        const {x, z} = fromHole(hole, s, c);
+        if (
+          ChillFlightLogic.roadDistance(x, z) < 60 ||
+          ChillFlightLogic.isOnAirport(x, z, 200) ||
+          ChillFlightLogic.railDistance(x, z) < 60 ||
+          ChillFlightLogic.raceTrackDistance(x, z) < 60 ||
+          holeHeight(hole, s, c) < 42
+        ) {
+          blocked.push(seed);
+        }
+        if (Math.abs(a) < 60 && height(x, z) > holeHeight(hole, s, c) - 0.5) {
+          poking.push(seed);
+        }
+      }
+    }
+    // Someone who aims at the flag and hits it as far as it says
+    const ground = groundOf(hole);
+    const ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
+    let shots = 0;
+    while (!ball.holed && shots < 12) {
+      const lie = lieAt(hole, ball.x, ball.z);
+      const far = toCup(hole, ball);
+      const club = CLUBS[clubFor(lie, far)];
+      const reach = reachOf(club, lie, far);
+      const want = club.putts ? far * 1.05 + 1.5 : far * 0.95;
+      let {x, z} = hole.cup;
+      if (far > reach * 1.15) {
+        const s = toHole(hole, ball.x, ball.z).s + reach;
+        ({x, z} = fromHole(hole, s, middleAt(hole, s)));
+      }
+      const yaw = Math.atan2(x - ball.x, z - ball.z);
+      hit(ball, club, Math.min(reach, want), yaw);
+      rollOut(ball, hole, ground);
+      shots++;
+      if (ball.moving || lieAt(hole, ball.x, ball.z) === 'out') break;
+    }
+    if (ball.holed) rounds.push(shots);
+    else lost.push(seed);
+  }
+  const mean = rounds.reduce((a, b) => a + b, 0) / rounds.length;
+  check(!none.length, `Every day has a hole (none on: ${none})`);
+  check(!blocked.length, `Nothing in its way (${[...new Set(blocked)]})`);
+  check(!poking.length, `The land lies under it (${[...new Set(poking)]})`);
+  check(!lost.length, `Every hole can be holed out (not: ${lost})`);
+  check(
+    mean > 2.5 && mean < 5,
+    `A simple player takes ${mean.toFixed(1)} on average`
+  );
+}
+{
+  // A worker, given the hole with the railway, makes the same ground
+  const hole = world(42);
+  const {x, z} = fromHole(hole, hole.length * 0.6, 150);
+  const mine = height(x, z);
+  const gift = structuredClone(ChillFlightLogic.railToGive());
+  ChillFlightLogic.giveRailLine(gift);
+  check(height(x, z) === mine, 'A worker makes the same ground for it');
+}
+{
+  // On the flat, with no breeze
+  const hole = {...world(42), wind: null};
+  const flat = () => 0;
+  const start = fromHole(hole, 400, middleAt(hole, 400));
+  const off = [];
+  CLUBS.slice(0, PUTTER).forEach((club) => {
+    const far = club.reach * M;
+    const ball = newBall(start.x, 0, start.z);
+    const last = tryShot(ball, hole, flat, club, far, 0.7, 1, () => {});
+    const went = Math.hypot(last.x - start.x, last.z - start.z);
+    if (Math.abs(went - far) > far * 0.02) off.push(club.id);
+  });
+  check(!off.length, `Each club carries as far as it says (${off})`);
+
+  const putter = CLUBS[PUTTER];
+  const beside = fromHole(hole, hole.green.s - 25, hole.green.c);
+  const across = Math.atan2(-hole.dz, hole.dx);
+  const ball = newBall(beside.x, 0, beside.z);
+  hit(ball, putter, 5 * M, across);
+  rollOut(ball, hole, flat);
+  const went = Math.hypot(ball.x - beside.x, ball.z - beside.z);
+  check(Math.abs(went - 5 * M) < 1, 'A putt rolls as far as it is asked');
+
+  const {cup} = hole;
+  const putt = (far) => {
+    const b = newBall(cup.x - 3 * M, 0, cup.z);
+    hit(b, putter, far * M, Math.PI / 2);
+    rollOut(b, hole, flat);
+    return b.holed;
+  };
+  check(putt(3.3) && putt(4.5), 'A good putt drops');
+  check(!putt(2.5), 'A short one stops short');
+  check(!putt(16), 'One hit much too hard runs over the cup');
+
+  const shot = (frame) => {
+    const b = newBall(start.x, 0, start.z);
+    hit(b, CLUBS[1], 100 * M, 0.4);
+    rollOut(b, hole, flat, {speed: 4, x: 1, z: 0}, frame);
+    return b;
+  };
+  const [slow, fast] = [shot(1 / 20), shot(1 / 120)];
+  check(
+    Math.hypot(slow.x - fast.x, slow.z - fast.z) < 0.01,
+    'A shot goes the same way at any frame rate'
+  );
+  check(
+    shot(1 / 60).x - start.x > Math.sin(0.4) * 100 * M,
+    'The breeze pushes it along'
+  );
+  check(
+    reachOf(CLUBS[1], 'sand', 999) === CLUBS[1].reach * FROM.sand * M &&
+      GOLF.CUP > GOLF.BALL,
+    'Sand takes some of the distance'
+  );
+}
+
+if (failed) {
+  console.error('Golf tests failed.');
+  process.exit(1);
+}
+console.log('Golf tests passed.');

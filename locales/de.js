@@ -1371,4 +1371,28 @@ export default {
     'Schnapp dir Ballons · flieg durch fremde Schweife, um zu klauen',
   'Grab the most, steal from trails':
     'Die meisten schnappen, aus Schweifen klauen',
+  Driver: 'Driver',
+  'Long iron': 'Langes Eisen',
+  'Short iron': 'Kurzes Eisen',
+  Wedge: 'Wedge',
+  Putter: 'Putter',
+  Tee: 'Abschlag',
+  Fairway: 'Fairway',
+  Rough: 'Rough',
+  Green: 'Grün',
+  'Hole in one!': 'Hole-in-one!',
+  'Eagle!': 'Eagle!',
+  'Birdie!': 'Birdie!',
+  'Par!': 'Par!',
+  Bogey: 'Bogey',
+  'In the hole!': 'Eingelocht!',
+  'Par {par} · Shot {shot}': 'Par {par} · Schlag {shot}',
+  '{shots} shots, par {par}': '{shots} Schläge, Par {par}',
+  'Out of bounds. Have another go from the same place.':
+    'Im Aus. Versuch es von derselben Stelle noch einmal.',
+  'Play again': 'Noch mal spielen',
+  'Change club': 'Schläger wechseln',
+  'Drag sideways to aim. Pull back and let go to swing.':
+    'Zieh zur Seite zum Zielen. Zieh zurück und lass los zum Schwingen.',
+  Golf: 'Golf',
 };

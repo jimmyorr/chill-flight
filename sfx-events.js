@@ -39,6 +39,7 @@ export const SFX_EVENTS = [
   {key: 'railClack', label: 'Riding over rail joints'},
   {key: 'trainWhistle', label: 'Steam train whistle'},
   {key: 'ski', label: 'Skis on snow and the wind'},
+  {key: 'golf', label: 'Golf'},
   {key: 'ferryHorn', label: 'Ferry horn'},
   {key: 'bump', label: 'Bumping into other planes'},
   {key: 'scrape', label: 'Scraping a wall'},
@@ -537,6 +538,101 @@ export function playSnowThump(loud = 1, force = false) {
     gain: 0.12 * s,
     attack: 0.03,
     decay: 0.35,
+  });
+}
+
+// --- GOLF ---
+const golfReady = (force) =>
+  (force || isSfxEventEnabled('golf')) && ready(force);
+
+/** The club meets the ball: 'shot', 'sand' or 'putt', 0 to 1 hard. */
+export function playGolfHit(kind, power = 1, force = false) {
+  if (!golfReady(force)) return;
+  const p = 0.45 + 0.55 * THREE.MathUtils.clamp(power, 0, 1);
+  const now = ctx.currentTime;
+  if (kind === 'putt') {
+    tone(now, {
+      type: 'triangle',
+      freq: 1250,
+      freqEnd: 820,
+      gain: 0.12 * p,
+      attack: 0.001,
+      decay: 0.045,
+    });
+    return;
+  }
+  // The club coming down, then the crack
+  noiseBurst(now, {
+    type: 'bandpass',
+    freq: 700,
+    freqEnd: 1900,
+    q: 1.2,
+    gain: 0.1 * p,
+    attack: 0.05,
+    decay: 0.14,
+  });
+  if (kind === 'sand') {
+    noiseBurst(now, {
+      type: 'lowpass',
+      freq: 1500,
+      freqEnd: 300,
+      gain: 0.35 * p,
+      attack: 0.004,
+      decay: 0.22,
+    });
+    return;
+  }
+  tone(now, {
+    type: 'triangle',
+    freq: 1900,
+    freqEnd: 1150,
+    gain: 0.22 * p,
+    attack: 0.001,
+    decay: 0.06,
+  });
+  tone(now, {
+    freq: 320,
+    freqEnd: 140,
+    gain: 0.3 * p,
+    attack: 0.001,
+    decay: 0.09,
+  });
+  noiseBurst(now, {
+    type: 'highpass',
+    freq: 2600,
+    gain: 0.16 * p,
+    attack: 0.001,
+    decay: 0.03,
+  });
+}
+
+/** It comes down on what `lie` says (golf-logic.js), or in a 'tree'. */
+export function playBallLand(lie, loud = 1, force = false) {
+  const s = THREE.MathUtils.clamp(loud, 0, 1);
+  if (s < 0.04 || !golfReady(force)) return;
+  const tree = lie === 'tree';
+  noiseBurst(ctx.currentTime, {
+    type: tree ? 'bandpass' : 'lowpass',
+    freq: tree ? 2600 : lie === 'sand' ? 1100 : 520,
+    freqEnd: tree ? 1200 : 150,
+    gain: (lie === 'green' ? 0.2 : 0.28) * s,
+    attack: 0.003,
+    decay: tree || lie === 'sand' ? 0.2 : 0.08,
+  });
+}
+
+/** Into the cup: a hollow rattle. */
+export function playBallDrop(force = false) {
+  if (!golfReady(force)) return;
+  [0, 0.07, 0.12, 0.155].forEach((at, i) => {
+    tone(ctx.currentTime + at, {
+      type: 'triangle',
+      freq: 620 + i * 45,
+      freqEnd: 430,
+      gain: 0.2 / (1 + i * 0.7),
+      attack: 0.001,
+      decay: 0.07,
+    });
   });
 }
 
@@ -2260,6 +2356,12 @@ export const SFX_EVENT_PLAYERS = {
   trainWhistle: () => playTrainWhistle(0.9, true),
   ferryHorn: () => playFerryHorn(0.9, true),
   ski: () => playSnowThump(0.9, true),
+  golf: () => {
+    playGolfHit('shot', 1, true);
+    setTimeout(() => playBallLand('fairway', 0.8, true), 900);
+    setTimeout(() => playGolfHit('putt', 0.5, true), 1700);
+    setTimeout(() => playBallDrop(true), 2500);
+  },
   siren: () => playPoliceYelp(true),
   combat: () => {
     playGunShot(false, true);
