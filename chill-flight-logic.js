@@ -4404,6 +4404,7 @@ export const ChillFlightLogic = {};
     }
     return far;
   }
+  exports.golfDistance = golfDistance;
 
   // How far (x, z) is from the railway, up to 150 (that in tunnels)
   function railDistance(x, z) {

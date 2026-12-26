@@ -1360,6 +1360,9 @@ const ROAD_BUILDING_CLEAR = 15;
 // buildings and trees, and smaller props
 const RACE_TRACK_CLEAR = 84;
 const RACE_TRACK_PROP_CLEAR = 52;
+// From the edge of a golf hole's ground, and 14 more (golfDistance)
+const GOLF_CLEAR = 34;
+const GOLF_PROP_CLEAR = 20;
 const ROAD_PROP_CLEAR = 8;
 // And how far from the pyramids' bases any prop stands
 const PYRAMID_PROP_CLEAR = 30;
@@ -8206,6 +8209,8 @@ export function generateChunkData({
       if (!anyRoadNear || arr.length === 0) return;
       const trackRoom =
         margin < ROAD_BUILDING_CLEAR ? RACE_TRACK_PROP_CLEAR : RACE_TRACK_CLEAR;
+      const golfRoom =
+        margin < ROAD_BUILDING_CLEAR ? GOLF_PROP_CLEAR : GOLF_CLEAR;
       let kept = 0;
       for (const p of arr) {
         const x = worldOffsetX + p.x;
@@ -8219,7 +8224,9 @@ export function generateChunkData({
           (p.roadVillage ||
             p.glade ||
             (pointOffRoads(x, z, margin) && endsOk)) &&
-          (!hasHighway || ChillFlightLogic.raceTrackDistance(x, z) >= trackRoom)
+          (!hasHighway ||
+            (ChillFlightLogic.raceTrackDistance(x, z) >= trackRoom &&
+              ChillFlightLogic.golfDistance(x, z) >= golfRoom))
         ) {
           arr[kept++] = p;
         }
@@ -8329,7 +8336,10 @@ export function generateChunkData({
       for (const p of landmarkPositions) {
         const x = worldOffsetX + p.x;
         const z = worldOffsetZ + p.z;
-        if (ChillFlightLogic.raceTrackDistance(x, z) >= RACE_TRACK_CLEAR) {
+        if (
+          ChillFlightLogic.raceTrackDistance(x, z) >= RACE_TRACK_CLEAR &&
+          ChillFlightLogic.golfDistance(x, z) >= GOLF_CLEAR
+        ) {
           landmarkPositions[kept++] = p;
         }
       }

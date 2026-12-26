@@ -11,6 +11,7 @@
  */
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
+import {generateChunkData} from '../terrain-gen.js';
 import {
   CLUBS,
   FROM,
@@ -162,6 +163,47 @@ for (let day = 0; day < 12; day++) {
     mean > -1.5 && mean < 1,
     `A simple player is ${mean.toFixed(1)} to par on average`
   );
+}
+{
+  // Nothing of the land's stands on a hole: buildings, trees, rocks
+  const CHUNK = 1500;
+  const found = new Set();
+  for (const seed of SEEDS) {
+    const holes = world(seed);
+    const chunks = new Set();
+    for (const hole of holes) {
+      for (let s = -100; s <= hole.length + 100; s += 100) {
+        for (const c of [-160, 0, 160]) {
+          const {x, z} = fromHole(hole, s, middleAt(hole, s) + c);
+          chunks.add(`${Math.round(x / CHUNK)},${Math.round(z / CHUNK)}`);
+        }
+      }
+    }
+    for (const at of chunks) {
+      const [chunkX, chunkZ] = at.split(',').map(Number);
+      const {result} = generateChunkData({
+        chunkX,
+        chunkZ,
+        chunkSize: CHUNK,
+        segments: 30,
+        elevParams,
+        worldSeed: seed,
+        enableObjects: true,
+      });
+      for (const [type, {matrices, count}] of Object.entries(
+        result.instanceData
+      )) {
+        for (let i = 0; i < count; i++) {
+          const x = matrices[i * 16 + 12];
+          const z = matrices[i * 16 + 14];
+          if (holes.some((hole) => outsideHole(hole, x, z) < 0)) {
+            found.add(`${type} ${seed}`);
+          }
+        }
+      }
+    }
+  }
+  check(!found.size, `Nothing stands on it (${[...found].join(', ')})`);
 }
 {
   // The water: level, over the land under it, and a ball in it stops there
