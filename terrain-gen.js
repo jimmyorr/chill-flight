@@ -2451,14 +2451,9 @@ function collectTownStreets(
   }
 }
 
+const mix = (a, b, t) => a + (b - a) * t;
 function getElevation(x, z, elevParams) {
-  return ChillFlightLogic.getElevation(
-    x,
-    z,
-    simplex,
-    elevParams,
-    (a, b, t) => a + (b - a) * t
-  );
+  return ChillFlightLogic.getElevation(x, z, simplex, elevParams, mix);
 }
 
 // Lily pads float only on sheltered water (ponds, lakes, rivers, inlets):
@@ -3364,12 +3359,13 @@ function findBreakwater(
     const lz = -halfSize + 100 + Math.floor(i / n) * STEP;
     const wx = worldOffsetX + lx;
     const wz = worldOffsetZ + lz;
-    const h = elev(wx, wz);
-    // At the water's edge (the rubble starts at the waterline)
-    if (h < wl - 2 || h > wl + 5) continue;
+    // (the cheap check first)
     if (!anchors.some((p) => (p.x - lx) ** 2 + (p.z - lz) ** 2 < near2)) {
       continue;
     }
+    const h = elev(wx, wz);
+    // At the water's edge (the rubble starts at the waterline)
+    if (h < wl - 2 || h > wl + 5) continue;
     if (piers.some((p) => (p.x - lx) ** 2 + (p.z - lz) ** 2 < 120 * 120)) {
       continue;
     }
@@ -3538,12 +3534,13 @@ function findMarina(
     const lz = -halfSize + 150 + Math.floor(i / n) * STEP;
     const wx = worldOffsetX + lx;
     const wz = worldOffsetZ + lz;
-    const h = elev(wx, wz);
-    // At the water's edge, low enough to walk down onto the dock
-    if (h < wl - 1 || h > wl + 3) continue;
+    // (the cheap check first)
     if (!anchors.some((p) => (p.x - lx) ** 2 + (p.z - lz) ** 2 < near2)) {
       continue;
     }
+    const h = elev(wx, wz);
+    // At the water's edge, low enough to walk down onto the dock
+    if (h < wl - 1 || h > wl + 3) continue;
     if (
       ChillFlightLogic.alienAt(wx, wz, simplex) > ALIEN_PROPS_AT ||
       ChillFlightLogic.swampFactorAt(wx, wz, simplex) > 0.1 ||
