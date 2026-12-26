@@ -67,7 +67,7 @@ export function gondolaRoom() {
     }
   }
   const step = BRIDGE.FLOOR;
-  box(b, -6.1, 6.1, LOUNGE.FLOOR, step - 0.05, 47.6, 48, WOOD_DARK, WOOD);
+  box(b, -6.1, 6.1, LOUNGE.FLOOR, step - 0.05, 47.6, 48.1, WOOD_DARK, WOOD);
   const rug = LOUNGE.FLOOR + 0.04;
   box(b, -1.9, 1.9, LOUNGE.FLOOR, rug, 8, 46.6, BRASS);
   box(b, -1.6, 1.6, LOUNGE.FLOOR, rug + 0.03, 8.3, 46.3, RED);
@@ -78,7 +78,11 @@ export function gondolaRoom() {
       [LOUNGE, CEILING.LOUNGE],
       [BRIDGE, CEILING.BRIDGE],
     ]) {
-      const {W, Z0, Z1, FLOOR, SILL, TOP} = room;
+      const {W, FLOOR, SILL, TOP} = room;
+      // (they end inside the wall between the rooms, not flush with it, or the
+      // two would flicker: scripts/coplanar.js)
+      const Z0 = room === BRIDGE ? room.Z0 - 0.1 : room.Z0;
+      const Z1 = room === LOUNGE ? room.Z1 - 0.15 : room.Z1;
       const wall = (y0, y1, t, z0, z1, hex) =>
         box(b, s > 0 ? W - t : -W, s > 0 ? W : -W + t, y0, y1, z0, z1, hex);
       wall(FLOOR, SILL, 0.2, Z0, Z1, PANEL);
@@ -127,6 +131,19 @@ export function gondolaRoom() {
     }
   }
 
+  // (it steps up from the lounge to the bridge: the step overlaps both, as
+  // specks of sky would show through where edges only meet)
+  for (const s of [-1, 1]) {
+    b.quad(
+      [s * 6.1, -34.75, 47.9],
+      [s * 17.1, -32.95, 47.9],
+      [s * 17.1, -31.8, 47.9],
+      [s * 6.1, -33.2, 47.9],
+      SILVER,
+      [0, 0, 30]
+    );
+  }
+
   // Between lounge and bridge: open in the middle, wood round it
   const {Z0: door} = BRIDGE;
   for (const s of [-1, 1]) {
@@ -143,8 +160,8 @@ export function gondolaRoom() {
       WOOD
     );
   }
-  box(b, -4.4, 4.4, -34, -33.2, door - 0.45, door + 0.1, WOOD);
-  box(b, -6.1, 6.1, -33.4, CEILING.BRIDGE, door - 0.1, door + 0.1, CREAM);
+  box(b, -4.42, 4.42, -34, -33.2, door - 0.48, door + 0.13, WOOD);
+  box(b, -6.1, 6.1, -33.35, CEILING.BRIDGE, door - 0.1, door + 0.05, CREAM);
 
   // The back of the lounge: a door, and a map of the tour on the wall
   const back = LOUNGE.Z0;
@@ -155,13 +172,13 @@ export function gondolaRoom() {
   turned(b, 1, back + 0.5, -39.8, 0.14, -39.5, 0.14, BRASS);
   box(b, 3, 7, -39.6, -36.2, back, back + 0.2, BRASS);
   box(b, 3.2, 6.8, -39.4, -36.4, back, back + 0.24, 0x7fb0c4);
-  box(b, 3.8, 5.9, -39, -37.2, back, back + 0.27, 0x9dbb74);
-  box(b, 4.6, 6.4, -38.2, -36.7, back, back + 0.28, 0xd9c58c);
+  box(b, 3.8, 5.9, -39, -37.2, back, back + 0.28, 0x9dbb74);
+  box(b, 4.6, 6.4, -38.2, -36.7, back, back + 0.32, 0xd9c58c);
 
   // The front of the bridge: glass from the console up, three panes wide
   const {W, Z1, SILL, TOP, FLOOR} = BRIDGE;
   box(b, -W, W, FLOOR, SILL, Z1 - 0.2, Z1, PANEL);
-  box(b, -W, W, TOP, CEILING.BRIDGE, Z1 - 0.2, Z1, CREAM);
+  box(b, -W, W, TOP + 0.05, CEILING.BRIDGE, Z1 - 0.2, Z1, CREAM);
   box(b, -W, W, TOP - 0.1, TOP + 0.34, Z1 - 0.4, Z1, WOOD);
   for (const x of [-2.1, 2.1]) {
     box(b, x - 0.16, x + 0.16, SILL, TOP, Z1 - 0.3, Z1, WOOD);
@@ -196,6 +213,7 @@ export function gondolaRoom() {
   turned(b, wx, wz + 0.5, FLOOR, 0.75, FLOOR + 0.3, 0.45, WOOD_DARK);
   turned(b, wx, wz + 0.5, FLOOR + 0.3, 0.3, wy + 0.35, 0.24, WOOD);
   beam(b, [wx, wy, wz + 0.6], [wx, wy, wz - 0.25], 0.3, BRASS);
+  box(b, wx - 0.2, wx + 0.2, wy - 0.2, wy + 0.2, wz - 0.32, wz - 0.24, BRASS);
   const spokes = 8;
   const rim = (k, r) => {
     const a = ((k + 0.5) / spokes) * Math.PI * 2;

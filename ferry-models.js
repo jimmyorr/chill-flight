@@ -468,7 +468,8 @@ export function ferryDeck(light = 1) {
         for (let c = start; c < b.col.length; c++) b.col[c] *= shade;
       }
     }
-    box(b, -11.2, 11.2, Y, Y + 0.05, z0, z1, 0x4d4335);
+    // (short of the planks' ends, so the two don't flicker)
+    box(b, -11.2, 11.2, Y, Y + 0.05, z0 + 0.1, z1 - 0.1, 0x4d4335);
   };
   planks(33, 46);
   planks(-58, -30);

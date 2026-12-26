@@ -97,7 +97,7 @@ export function lookoutModel() {
   for (let k = 0; k < 6; k++) {
     const x = 1.5 + k * 0.32;
     const hex = k % 2 ? CREAM : RED;
-    box(b, x, x + 0.32, 1.95, 2.03, -2.1, -0.18, hex);
+    box(b, x, x + 0.32, 1.95, 2.03, -2.1, -0.26, hex);
     box(b, x, x + 0.32, 0.9, 2.03, -0.26, -0.18, hex);
   }
   // The table, a mug and the lantern's frame

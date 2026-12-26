@@ -180,7 +180,15 @@ export function carriageRoom() {
       const z = k * BAY;
       seat(1.35, 4.1, FLOOR + 2.3, FLOOR + 4.7, z - 0.32, z + 0.32, VELVET);
       seat(1.35, 4.1, FLOOR + 4.7, FLOOR + 4.95, z - 0.4, z + 0.4, TIMBER);
-      seat(1.2, 1.4, FLOOR + 0.4, FLOOR + 4.95, z - 0.4, z + 0.4, TIMBER_DARK);
+      seat(
+        1.2,
+        1.4,
+        FLOOR + 0.4,
+        FLOOR + 4.98,
+        z - 0.43,
+        z + 0.43,
+        TIMBER_DARK
+      );
       for (const e of [-1, 1]) {
         const z0 = Math.min(z + e * 0.3, z + e * 2.1);
         const z1 = Math.max(z + e * 0.3, z + e * 2.1);
