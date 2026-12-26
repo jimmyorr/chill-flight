@@ -57,6 +57,7 @@ import {
 } from './lift-ride.js';
 import {lookAbout} from './seat-view.js';
 import {t} from './i18n.js';
+import {roundCoords} from './round-logic.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
 import {playSnowThump} from './sfx-events.js';
@@ -304,8 +305,13 @@ function readThumb(delta) {
 }
 
 // --- ON AND OFF ---
+const _near = {};
 const nearRun = ({line}, x, z) => {
-  const {x0, z0, x1, z1, dx, dz, length} = line;
+  const {x0, z0, x1, z1, dx, dz, length, round} = line;
+  if (round) {
+    const off = Math.abs(roundCoords(round, x, z, _near).off);
+    if (off < Infinity) return off;
+  }
   const s = (x - x0) * dx + (z - z0) * dz;
   if (s < 0) return Math.hypot(x - x0, z - z0);
   if (s > length) return Math.hypot(x - x1, z - z1);
@@ -493,6 +499,7 @@ function hitThings() {
   for (const lamp of car.lights.lamps) bumpInto(lamp.x, lamp.z, 0.6);
   bumpInto(line.x0, line.z0, 26);
   bumpInto(line.x1, line.z1, 34);
+  if (car.signAt) bumpInto(car.signAt.x, car.signAt.z, 1);
 }
 
 const spread = (by) => (Math.random() - 0.5) * by;

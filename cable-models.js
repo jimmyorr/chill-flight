@@ -17,6 +17,7 @@ import {
   railing,
 } from './ferry-models.js';
 import {CABLE, RUN, ropeAt, runAt, runLength} from './cable-logic.js';
+import {onRound} from './round-logic.js';
 
 const RED = 0xb23a2e;
 const CREAM = 0xf1e6cc;
@@ -703,6 +704,7 @@ export function gatesModel(line, ground) {
     const swing = (k % 2 ? 1 : -1) * RUN.SWING;
     for (const out of [1.35, 2.1]) {
       runAt(line, RUN.GATE0 + k * RUN.GATES, RUN.COURSE + swing * out, at);
+      if (onRound(line, at.x, at.z)) continue;
       const y = ground(at.x, at.z) - line.y0;
       const x = at.x - line.x0;
       const z = at.z - line.z0;
@@ -726,6 +728,53 @@ export function gatesModel(line, ground) {
         );
       }
     }
+  }
+  return b.geometry();
+}
+
+/** The sign where a run round the mountain leaves the one straight down: a
+ *  board pointing each way, facing +z, its foot at 0. */
+export function forkSignModel() {
+  const b = new Builder();
+  const WOOD = 0x6b4630;
+  box(b, -0.42, 0.42, -5, 12.6, -0.42, 0.42, WOOD);
+  box(b, -0.62, 0.62, 12.6, 13.05, -0.62, 0.62, 0xf4f7ff);
+  // Each: which way, how high, how long, and its color
+  for (const [way, y, long, hex] of [
+    [-1, 10.6, 7.4, 0x2b62b8],
+    [1, 7.2, 6.2, 0xe0701f],
+  ]) {
+    const HALF = 1.35;
+    const [from, to, tip] = [-way * 1.9, way * long, way * (long + 1.7)];
+    const [x0, x1] = [Math.min(from, to), Math.max(from, to)];
+    box(b, x0, x1, y - HALF, y + HALF, 0.42, 0.8, hex);
+    // (its point, and snow along the top)
+    for (const z of [0.42, 0.8]) {
+      b.quad(
+        [to, y - HALF, z],
+        [tip, y, z],
+        [tip, y, z],
+        [to, y + HALF, z],
+        hex,
+        [to, y, 0.61]
+      );
+    }
+    box(b, x0, x1, y + HALF, y + HALF + 0.32, 0.36, 0.86, 0xf4f7ff);
+    // An arrow on it: a line, and its head
+    const [a, c] = [way * 0.6, way * (long - 0.4)];
+    const front = (p, q, r, t) => b.quad(p, q, r, t, 0xffffff, [to, y, -5]);
+    front(
+      [a, y - 0.24, 0.86],
+      [c, y - 0.24, 0.86],
+      [c, y + 0.24, 0.86],
+      [a, y + 0.24, 0.86]
+    );
+    front(
+      [c, y - 0.85, 0.86],
+      [c + way * 1.4, y, 0.86],
+      [c + way * 1.4, y, 0.86],
+      [c, y + 0.85, 0.86]
+    );
   }
   return b.geometry();
 }

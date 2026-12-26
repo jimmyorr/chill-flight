@@ -23,9 +23,11 @@ import {
 import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
 import {CABLE, RUN, cabinAt, runAt, runLength} from './cable-logic.js';
+import {forkSign, wayRoundAt, wayRoundLength} from './round-logic.js';
 import {
   CABIN,
   cabinModel,
+  forkSignModel,
   gatesModel,
   lineModel,
   shadowBoxes,
@@ -95,7 +97,10 @@ function cableCar(line) {
   let panes;
   let shadows;
   let middle;
+  let roam = line.length / 2; // how far from there anyone skis
   let gates;
+  let sign;
+  let signAt; // {x, z, yaw}, where two runs part
   let skiers;
   let spray;
   const crowd = line.wild ? FEW : SKIERS;
@@ -109,6 +114,15 @@ function cableCar(line) {
     );
     const reach = Math.hypot(line.length, line.y1 - line.y0) / 2 + 120;
     const sphere = new THREE.Sphere(middle, reach);
+    let wide = sphere; // (of the skiers)
+    if (line.round) {
+      const {x, z} = line.round;
+      x.forEach((x, i) => {
+        roam = Math.max(roam, Math.hypot(x - middle.x, z[i] - middle.z));
+      });
+      const high = Math.hypot(roam, line.y1 - line.y0) + 120;
+      wide = new THREE.Sphere(middle, high);
+    }
     const model = lineModel(line);
     still = [instances(model.body, boatMat, 1), glassOf(model.glass, 1)];
     still[0].name = 'cable-line';
@@ -133,6 +147,11 @@ function cableCar(line) {
       gates = instances(gatesModel(line, getElevation), boatMat, 1);
       gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
     }
+    if (line.round) {
+      sign = instances((models.sign ??= forkSignModel()), boatMat, 1);
+      sign.setMatrixAt(0, _m.makeScale(0, 0, 0));
+      signAt = forkSign(line);
+    }
     skiers = instances((models.skier ??= skierModel()), boatMat, crowd);
     skiers.name = 'skiers';
     spray = instances(
@@ -155,10 +174,13 @@ function cableCar(line) {
       };
       skiers.setColorAt(i, color.set(JACKETS[Math.floor(roll(7) * 8)]));
       const racer = i < racers;
+      // (every other one goes round the mountain, where there's a run for it)
+      const round = !racer && !!line.round && i % 2 === 0;
       people.push({
+        round,
         down:
           ((i + roll(1) * 0.7) / (racer ? racers : crowd - racers)) *
-          runLength(line),
+          (round ? wayRoundLength(line) : runLength(line)),
         speed: racer ? 37 : 20 + roll(2) * 13,
         off: racer ? RUN.COURSE : line.wild ? 0 : -34 + roll(3) * 38,
         swing: racer ? RUN.SWING : 6 + roll(4) * 8,
@@ -166,6 +188,7 @@ function cableCar(line) {
         phase: racer ? 0 : roll(6) * 6,
         aside: 0, // out of your way (stepAside)
         way: 0, // and to which side
+        yaw: 0,
       });
     }
     for (const mesh of [skiers, spray]) {
@@ -177,11 +200,11 @@ function cableCar(line) {
       panes,
       shadows,
       ...(gates ? [gates] : []),
-      skiers,
-      spray,
+      ...(sign ? [sign] : []),
     ]) {
       mesh.boundingSphere = sphere;
     }
+    skiers.boundingSphere = spray.boundingSphere = wide;
     for (const mesh of [cabins, panes, shadows]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
@@ -222,8 +245,11 @@ function cableCar(line) {
     if (you) {
       const dx = x - you.x;
       const dz = z - you.z;
-      const along = dx * line.dx + dz * line.dz;
-      const across = dz * line.dx - dx * line.dz;
+      // (up the run there)
+      const ux = p.round ? -Math.sin(p.yaw) : line.dx;
+      const uz = p.round ? -Math.cos(p.yaw) : line.dz;
+      const along = dx * ux + dz * uz;
+      const across = dz * ux - dx * uz;
       // (sooner for those below you, who you're coming up to)
       if (along > -75 && along < 30 && Math.abs(across - p.aside) < ROOM + 4) {
         if (!p.way) p.way = across < 0 ? -1 : 1;
@@ -238,20 +264,26 @@ function cableCar(line) {
   const _next = {};
   const _ski = new THREE.Matrix4();
   function updateSkiers(delta) {
-    const length = runLength(line);
     people.forEach((p, i) => {
+      const length = p.round ? wayRoundLength(line) : runLength(line);
       p.down = (p.down + p.speed * delta) % length;
       // (a racer's furthest to each side at each gate)
       const turn = (d) =>
         ((d - RUN.GATE0) / p.wave) * Math.PI * 2 + p.phase - Math.PI / 2;
       const at = (d, out) =>
-        runAt(line, d, p.off + p.aside + Math.sin(turn(d)) * p.swing, out);
+        (p.round ? wayRoundAt : runAt)(
+          line,
+          d,
+          p.off + p.aside + Math.sin(turn(d)) * p.swing,
+          out
+        );
       at(p.down, _at);
       stepAside(p, _at.x, _at.z, delta);
       at(p.down + 3, _next);
       const y = snow.ground(_at.x, _at.z);
       const y2 = snow.ground(_next.x, _next.z);
       const yaw = Math.atan2(_next.x - _at.x, _next.z - _at.z);
+      p.yaw = yaw;
       const pitch = Math.atan2(
         y - y2,
         Math.hypot(_next.x - _at.x, _next.z - _at.z)
@@ -307,19 +339,34 @@ function cableCar(line) {
     matrix.compose(_p.set(at.x, at.y, at.z), _q, _one);
   }
 
+  // On the land as it's drawn, which gets finer as you come nearer
+  let signY = NaN;
+  function standSign() {
+    const y = snow.ground(signAt.x, signAt.z);
+    if (y === signY) return;
+    signY = y;
+    _m.makeRotationY(signAt.yaw).setPosition(signAt.x, y, signAt.z);
+    sign.setMatrixAt(0, _m);
+    sign.instanceMatrix.needsUpdate = true;
+  }
+
   function update(delta) {
     turned += delta;
     if (yours < 0) gone = (gone + CABLE.SPEED * delta) % line.total;
     const eye = getCameraWorldPosition();
-    const far =
-      Math.hypot(middle.x - eye.x, middle.z - eye.z) - line.length / 2 - 60;
+    const away = Math.hypot(middle.x - eye.x, middle.z - eye.z) - 60;
+    const far = away - line.length / 2;
     const see = far < terrainUniforms.uRenderRadius.value;
     for (const mesh of [...still, cabins, panes]) mesh.visible = see;
     shadows.visible = see && far < SHADOWS_NEAR;
-    const skiing = see && far < SKIERS_NEAR;
+    const skiing = see && away - roam < SKIERS_NEAR;
     const dark = 1 - THREE.MathUtils.smoothstep(state.dayFactor, 0.3, 0.8);
     if (gates) gates.visible = skiing;
     for (const mesh of [skiers, spray, ...snow.meshes]) mesh.visible = skiing;
+    if (sign) {
+      sign.visible = skiing;
+      if (skiing) standSign();
+    }
     if (skiing) snow.update();
     if (skiing) updateSkiers(delta);
     if (see) lights.update(dark, skiing);
@@ -352,7 +399,7 @@ function cableCar(line) {
   }
 
   return {
-    ...{line, snow, lights, update, forEachPart},
+    ...{line, snow, lights, signAt, update, forEachPart},
     ...{clearTheWay, boardCabin, moveCabin},
   };
 }

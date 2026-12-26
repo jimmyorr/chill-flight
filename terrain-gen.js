@@ -17,6 +17,7 @@ import {generateChunkBirds} from './birds-logic.js';
 import {RAMP} from './ramp-logic.js';
 import {peakBare} from './peak-logic.js';
 import {gladeTrees} from './cable-logic.js';
+import {onRound, roundTrees} from './round-logic.js';
 
 function hue2rgb(p, q, t) {
   let tempT = t;
@@ -7313,29 +7314,37 @@ export function generateChunkData({
     }
   }
 
-  // The glade by the ski run (cable-logic.js)
+  // The glade by a ski run (cable-logic.js), and the pines along the one round
+  // a mountain (round-logic.js)
+  const pine = ({x, z, size, roll}) => {
+    const lx = x - worldOffsetX;
+    const lz = z - worldOffsetZ;
+    if (Math.abs(lx) >= halfSize || Math.abs(lz) >= halfSize) return;
+    snowTreePositions.push({
+      x: lx,
+      y: heightAtLocal(lx, lz),
+      z: lz,
+      size,
+      noRoll: true,
+      glade: true, // (which the run's clearing leaves alone)
+      ...(roll < 0.75 && {
+        trunkKey: 'snowSpruceTrunk',
+        leavesKey: 'snowSpruceLeaves',
+        color: 0xf2f2f2,
+      }),
+    });
+  };
   const lift =
     _enableObjects && ChillFlightLogic.cableNearby(worldOffsetX, worldOffsetZ);
   if (lift) {
-    for (const {x, z, size, roll} of gladeTrees(lift)) {
-      const lx = x - worldOffsetX;
-      const lz = z - worldOffsetZ;
-      if (Math.abs(lx) >= halfSize || Math.abs(lz) >= halfSize) continue;
-      snowTreePositions.push({
-        x: lx,
-        y: heightAtLocal(lx, lz),
-        z: lz,
-        size,
-        noRoll: true,
-        glade: true, // (which the run's clearing leaves alone)
-        ...(roll < 0.75 && {
-          trunkKey: 'snowSpruceTrunk',
-          leavesKey: 'snowSpruceLeaves',
-          color: 0xf2f2f2,
-        }),
-      });
-    }
+    gladeTrees(lift)
+      .filter(({x, z}) => !onRound(lift, x, z, 12))
+      .forEach(pine);
   }
+  const winding =
+    _enableObjects &&
+    ChillFlightLogic.roundNearby(worldOffsetX, worldOffsetZ, halfSize);
+  if (winding) roundTrees(winding).forEach(pine);
 
   // Road villages (see roadVillageHouses): each house on this chunk's
   // ground, if that ground is dry, flat and fit for a house, with the woods

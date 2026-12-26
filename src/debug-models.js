@@ -79,7 +79,12 @@ import {
 } from '../golf-models.js';
 import {lookoutModel} from '../lookout-model.js';
 import {BASKET, basketModel} from '../basket-model.js';
-import {cabinModel, skierModel, stationModel} from '../cable-models.js';
+import {
+  cabinModel,
+  forkSignModel,
+  skierModel,
+  stationModel,
+} from '../cable-models.js';
 import {
   LIMB_COUNT,
   limbColor,
@@ -1588,6 +1593,12 @@ function viewModel(type, e, colorSeed = 0) {
           new THREE.Mesh(lamp.bulb, bright),
           body
         );
+        break;
+      }
+      case 'ski-sign': {
+        const body = new THREE.Mesh(skierModel(), boatMat);
+        body.position.set(14, 0, 4);
+        previewGroup.add(new THREE.Mesh(forkSignModel(), boatMat), body);
         break;
       }
       case 'lift': {

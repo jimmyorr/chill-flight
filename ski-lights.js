@@ -9,19 +9,20 @@ import {boatMat} from './boat-models.js';
 import {Builder} from './rail-models.js';
 import {beam} from './cable-models.js';
 import {box} from './ferry-models.js';
-import {runAt, runLamps} from './cable-logic.js';
+import {runLamps} from './round-logic.js';
 
 const LAMP = {
   BULB: [4.2, 14.2], // over the run from the post, and up
   POOL: 60, // its light's radius on the snow
 };
-const POOL_CELLS = 8; // of that, across, following the ground
+const POOL_CELLS = 10; // of that, across, following the ground
 const AMBER = [1, 0.7, 0.3];
 const GLOW = 9; // units
 // The posts shrink away over this: any further and they're thinner than a
 // pixel, and break up into dots
 const POSTS_FAR = [800, 1300];
 const POOLS_FAR = [1900, 2600]; // units over which the light on snow fades
+const CLOSE = 320;
 const GLOWS_FAR = [5500, 8000];
 
 /** A lamp's post, its foot at 0 and its arm to +x, and its bulb. */
@@ -123,11 +124,12 @@ let models; // (the same on every run)
 export function lightsOn(line, ground) {
   const lamps = runLamps(line);
   if (!lamps.length) return {lamps, meshes: [], lay() {}, update() {}};
-  const middle = runAt(line, line.length / 2, 0);
-  const sphere = new THREE.Sphere(
-    new THREE.Vector3(middle.x, (line.y0 + line.y1) / 2, middle.z),
-    line.length
+  const sphere = new THREE.Sphere().setFromPoints(
+    lamps.flatMap(({x, z}) =>
+      [line.y0, line.y1].map((y) => new THREE.Vector3(x, y, z))
+    )
   );
+  sphere.radius += LAMP.POOL + 20;
   const add = (mesh) => {
     mesh.boundingSphere = sphere;
     if (!mesh.isInstancedMesh) mesh.geometry.boundingSphere = sphere;
@@ -154,7 +156,6 @@ export function lightsOn(line, ground) {
 
   const m = new THREE.Matrix4();
   const scale = new THREE.Vector3();
-  const at = {};
   const paint = ({mesh, each}, n, [r, g, b], bright) => {
     const {tint} = mesh.geometry.attributes;
     for (let k = n * each; k < (n + 1) * each; k++) {
@@ -163,8 +164,7 @@ export function lightsOn(line, ground) {
   };
   lamps.forEach((lamp, n) => {
     // The way its arm points, over the run
-    runAt(line, lamp.down, 0, at);
-    lamp.yaw = Math.atan2(-(at.z - lamp.z), at.x - lamp.x);
+    lamp.yaw = Math.atan2(-(lamp.tz - lamp.z), lamp.tx - lamp.x);
     lamp.bulb = new THREE.Vector3(
       lamp.x + Math.cos(lamp.yaw) * LAMP.BULB[0],
       NaN,
@@ -176,6 +176,19 @@ export function lightsOn(line, ground) {
     paint(pools, n, AMBER, 0.42);
     paint(glows, n, AMBER, 0.75);
   });
+
+  // How much higher the light has to lie at a corner of its squares, the `i`th
+  // of a row with `step` between them, to clear a brow in the snow that comes
+  // between two corners
+  const heights = new Float32Array(pools.each);
+  const bend = (k, i, step) =>
+    i > 0 && i < POOL_CELLS
+      ? Math.max(0, 2 * heights[k] - heights[k - step] - heights[k + step])
+      : 0;
+  const brow = (k, i, step) =>
+    (bend(k, i, step) +
+      Math.max(bend(k - step, i - 1, step), bend(k + step, i + 1, step))) /
+    4;
 
   // A lamp and its light on to the snow as it's drawn
   function lay(n) {
@@ -192,12 +205,19 @@ export function lightsOn(line, ground) {
     posts.instanceMatrix.needsUpdate = true;
     bulbs.instanceMatrix.needsUpdate = true;
     const {position} = pools.mesh.geometry.attributes;
+    const {row} = pools;
     for (let k = 0; k < pools.each; k++) {
-      const i = k % pools.row;
-      const j = (k - i) / pools.row;
+      const i = k % row;
+      const j = (k - i) / row;
       const x = lamp.px + ((i / POOL_CELLS) * 2 - 1) * LAMP.POOL;
       const z = lamp.pz + ((j / POOL_CELLS) * 2 - 1) * LAMP.POOL;
-      position.setXYZ(n * pools.each + k, x, ground(x, z) + 0.3, z);
+      heights[k] = ground(x, z);
+      position.setXYZ(n * pools.each + k, x, 0, z);
+    }
+    for (let k = 0; k < pools.each; k++) {
+      const i = k % row;
+      const over = brow(k, i, 1) + brow(k, (k - i) / row, row);
+      position.setY(n * pools.each + k, heights[k] + 0.3 + over);
     }
     position.needsUpdate = true;
   }
@@ -222,6 +242,7 @@ export function lightsOn(line, ground) {
   }
 
   let next = 0;
+  let close = 0;
   return {
     lamps,
     meshes: [posts, bulbs, pools.mesh, glows.mesh],
@@ -232,9 +253,17 @@ export function lightsOn(line, ground) {
     update(dark, near) {
       posts.visible = bulbs.visible = near;
       // One lamp a frame, for when the land's detail changes
+      // (and one of those close by, whose snow you'd see it on)
       if (near || dark > 0) {
         lay(next);
         next = (next + 1) % lamps.length;
+        const {x, z} = camera.position;
+        for (let k = 1; k <= lamps.length; k++) {
+          const n = (close + k) % lamps.length;
+          if (Math.hypot(lamps[n].x - x, lamps[n].z - z) > CLOSE) continue;
+          lay((close = n));
+          break;
+        }
       }
       const lit = dark > 0.01;
       pools.mesh.visible = lit && near;

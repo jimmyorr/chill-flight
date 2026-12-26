@@ -9,6 +9,7 @@
 // back to heading down. The hill gives the speed; the more you're across it
 // the less you get, and side on you skid to a stop.
 import {GLADE, RUN, gladeLane, runAt, runLength} from './cable-logic.js';
+import {wayRoundAt, wayRoundLength, whichRun} from './round-logic.js';
 
 export const SKI = {
   STEP: 1 / 120, // seconds, at most
@@ -54,9 +55,35 @@ const turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * out) → {yaw, left, off}}: the way to go from there (yaw as three.js has it,
  * atan2 x, z), how much of the run is left, and how far to the side of its
  * middle you are; stray is that too, but from the way through the glade if
- * you're in it. It leads back to the middle if you've strayed.
+ * you're in it. It leads back to the middle if you've strayed. If there's a run
+ * round the mountain too (round-logic.js), length is of that, and the way is
+ * down whichever you're on.
  */
 export function courseOf(line) {
+  return line.round ? withRound(line) : straight(line);
+}
+
+function withRound(line) {
+  const down = straight(line);
+  const length = wayRoundLength(line);
+  const AHEAD = 150;
+  const p = {};
+  return {
+    length,
+    start: down.start,
+    way(x, z, out = {}) {
+      const {round, down: gone, off} = whichRun(line, x, z, p);
+      if (!round) return down.way(x, z, out);
+      out.left = length - gone;
+      out.off = out.stray = off;
+      wayRoundAt(line, gone + AHEAD, 0, p);
+      out.yaw = Math.atan2(p.x - x, p.z - z);
+      return out;
+    },
+  };
+}
+
+function straight(line) {
   const length = runLength(line);
   const AHEAD = 210;
   const p = {};

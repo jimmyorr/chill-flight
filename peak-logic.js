@@ -29,17 +29,19 @@ export const PEAK = {
 // keep to the west of theirs (getRoadCenterX): X give or take JITTER, and
 // anywhere in Z
 // (WILD: left as it is, with no jumps, gates or lamps on its run, few people,
-// and trees standing about in the deep snow)
+// and trees standing about in the deep snow. ROUND: another run goes round its
+// side, round-logic.js, which is broad and open there for it)
 const STRIPS = [
-  {NAME: 'Silver Horn', X: -22250, Z: [-12300, -7600]},
+  {NAME: 'Silver Horn', X: -22250, Z: [-12300, -7600], ROUND: true},
   {NAME: 'Frost Crown', X: -32250, Z: [-17500, -8000], WILD: true},
 ];
 const JITTER = 250;
+const OPEN = 1.75; // radians of a side with a run round it
 
 /** The other mountains in the world `random` (0 to 1 each call) makes. */
 export function dayPeaks(random) {
   const between = (lo, hi) => lo + (hi - lo) * random();
-  return STRIPS.map(({NAME, X, Z, WILD = false}) => {
+  return STRIPS.map(({NAME, X, Z, WILD = false, ROUND = false}) => {
     const SIZE = between(0.86, 1.02);
     const HORN = between(1500, 2050);
     const SKIRT = between(800, 1020);
@@ -52,7 +54,7 @@ export function dayPeaks(random) {
     const turns = [0, between(1.3, 2), between(2.7, 3.4), between(4.3, 5)];
     return {
       ...PEAK,
-      ...{NAME, SIZE, HORN, SKIRT, WILD},
+      ...{NAME, SIZE, HORN, SKIRT, WILD, ROUND},
       X: X + between(-JITTER, JITTER),
       Z: between(...Z),
       RADIUS: PEAK.RADIUS * SIZE,
@@ -94,10 +96,21 @@ export function raisePeak(n, x, z, simplex, peak = PEAK) {
   // others, with room to ski down it: 1 along its middle
   const along = dx * Math.cos(FACING) + dz * Math.sin(FACING);
   const across = Math.abs(dz * Math.cos(FACING) - dx * Math.sin(FACING));
-  const run =
+  let run =
     smooth((along - 330) / 420) *
     smooth((RADIUS - r) / 1200) *
     (1 - smooth((across - 100 + noise(0.0011, 5) * 170) / 620));
+  if (peak.ROUND) {
+    // How far round from the ridge, to the left as you look down it
+    const left = (FACING - Math.atan2(dz, dx) + Math.PI * 4.5) % (Math.PI * 2);
+    const open =
+      smooth((left - Math.PI / 2 + 0.25) / 0.3) *
+      (1 - smooth((left - Math.PI / 2 - OPEN) / 0.7));
+    run = Math.max(
+      run,
+      open * 0.9 * smooth((r - 450) / 500) * smooth((RADIUS - r) / 1200)
+    );
+  }
   // Crags: wide wanders lower down, small ones near the top
   const lower = Math.min(1, r / 800) * (1 - 0.8 * run);
   const warp =

@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
-import {GLADE, gladeTrees, runLamps} from '../cable-logic.js';
+import {GLADE, gladeTrees} from '../cable-logic.js';
+import {onRound, runLamps} from '../round-logic.js';
 import {JUMP, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
 import {
@@ -122,6 +123,7 @@ const nearest = (some, others) =>
 console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
 const all = [];
+const rounds = []; // (Silver Horn's run round the mountain)
 for (const [seed, which] of SEEDS.flatMap((s) =>
   [0, 1, 2].map((w) => [s, w])
 )) {
@@ -130,8 +132,9 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
     simplex.seed(seed);
     heights = new Map();
   }
+  // (straight down, where there's a run round the mountain too)
   const line = ChillFlightLogic.cableLines()[which];
-  const course = courseOf(line);
+  const course = courseOf({...line, round: null});
   const jumps = jumpsOn(line, seed);
   snow = (x, z) => jumpsAt(line, jumps, x, z);
   const free = ski(course, () => ({}), gladeTrees(line), -Infinity);
@@ -163,7 +166,10 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
     gladeTrees(line)
   );
   const lamps = runLamps(line);
-  const fromLamp = nearest(lamps, gladeTrees(line));
+  const fromLamp = nearest(
+    lamps,
+    gladeTrees(line).filter(({x, z}) => !onRound(line, x, z, 12))
+  );
   const towerFromLamp = nearest(
     lamps,
     line.rope
@@ -172,6 +178,46 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   );
   const jumping = overJumps(0);
   const flying = overJumps(1);
+  if (line.round) {
+    const course = courseOf(line);
+    // Which way you've gone round the mountain by, as seen from its top
+    const {X, Z} = ChillFlightLogic.worldPeaks()[which];
+    const far = {angle: 0};
+    const look = (steer) => (t, s) => {
+      const x = s.x - X;
+      const z = s.z - Z;
+      const a = Math.atan2(
+        z * line.dx - x * line.dz,
+        -x * line.dx - z * line.dz
+      );
+      far.angle = Math.max(far.angle, a);
+      return steer(t, s);
+    };
+    rounds.push({
+      free: ski(
+        course,
+        look(() => ({}))
+      ),
+      angle: far.angle,
+      tucked: ski(course, () => ({tuck: 1})),
+      turning: ski(course, (t) => ({steer: Math.sin(t * 1.9) * 0.6})),
+      hard: ski(
+        course,
+        (t) => ({steer: Math.sin(t * 3) > 0 ? 1 : -1}),
+        null,
+        0,
+        400
+      ),
+      // To the right where they part, and then with no hands
+      right: ski(course, (t) => ({steer: t < 5 ? -0.8 : 0})),
+      lamps: nearest(
+        runLamps(line),
+        line.rope
+          .filter((at) => at.height)
+          .map(({s}) => ({x: line.x0 + line.dx * s, z: line.z0 + line.dz * s}))
+      ),
+    });
+  }
   all.push({
     wild: line.wild,
     ...{course, free, tucked, turning, hard},
@@ -242,6 +288,33 @@ check(
     .filter((w) => w.wild)
     .map((w) => w.free.near.toFixed(0))
     .join(', ')} units off)`
+);
+check(
+  rounds.length === SEEDS.length &&
+    rounds.every((r) =>
+      [r.free, r.tucked, r.turning, r.hard, r.right].every(
+        (s) => s.done && s.finite && s.under < 0.01
+      )
+    ),
+  'there is a run round Silver Horn, and every skier gets down it'
+);
+check(
+  rounds.every(
+    (r) => ![r.free, r.tucked, r.turning, r.right].some((s) => s.falls)
+  ),
+  'nobody falls on it either'
+);
+check(
+  rounds.every((r) => r.angle > 1),
+  `it goes ${rounds.map((r) => ((r.angle * 180) / Math.PI) | 0).join(', ')} degrees round the mountain`
+);
+check(
+  rounds.every((r) => r.free.t > 60 && r.free.t < 140 && r.tucked.t < r.free.t),
+  `and takes ${rounds.map((r) => [r.free.t | 0, r.tucked.t | 0, r.turning.t | 0].join(', ')).join('; ')} s`
+);
+check(
+  rounds.every((r) => r.right.t < r.free.t * 0.7),
+  `keeping right takes you straight down instead, in ${rounds.map((r) => r.right.t | 0).join(', ')} s`
 );
 {
   const {course} = all.at(-3); // (the Great Peak)

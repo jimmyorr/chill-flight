@@ -1,0 +1,504 @@
+// --- THE RUN ROUND THE MOUNTAIN ---
+// Silver Horn's other ski run: from just under the lodge it leaves the one
+// straight down the ridge, goes a good way round the side of the mountain on a
+// broad shelf, swings about, and comes back lower down to join the first
+// again above the valley station. No THREE.js here (npm run test:ski).
+//
+// The mountain's sides are far too steep and broken for it as they are, so
+// the land is cut and filled along it (carveRound), as
+// it is for the railway.
+import {RUN, runAt, runCoords, runLength} from './cable-logic.js';
+
+export const ROUND = {
+  STEP: 20, // between its points
+  FORK: 60, // down the straight run, where they part
+  JOIN: 210, // and from the end of that, where they meet again
+  TAIL: 150, // left of that, from the end of the way round
+  LEAN: 20, // how much nearer the straight one you must be, to be on it
+  GRADE: [0.27, 0.8], // how steep it can be
+  CORE: 62, // half of it, level across
+  WIDTH: 52, // and of that kept clear of trees
+  REACH: 420, // how far from it the land is changed, at most
+  WALL: 1.1, // how far a cutting or a bank runs out, of its height
+  ENDS: 100, // over which that comes and goes
+};
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = (t) => {
+  t = clamp(t, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// A smooth curve through the points, its own points STEP apart
+function curve(points) {
+  const last = points.length - 1;
+  // Which way it goes at each: along the circle through it and its neighbors
+  const ways = points.map(([x, z], i) => {
+    const [ax, az] = points[Math.max(0, i - 1)];
+    const [bx, bz] = points[Math.min(last, i + 1)];
+    const before = Math.hypot(x - ax, z - az);
+    const after = Math.hypot(bx - x, bz - z);
+    const p = before ? after / before : 0;
+    const q = after ? before / after : 0;
+    const wx = (x - ax) * p + (bx - x) * q;
+    const wz = (z - az) * p + (bz - z) * q;
+    const long = Math.hypot(wx, wz);
+    return long ? [wx / long, wz / long] : null;
+  });
+  ways[0] ??= ways[1];
+  ways[last] ??= ways[last - 1];
+  const fine = [];
+  for (let i = 0; i < last; i++) {
+    const [ax, az] = points[i];
+    const [bx, bz] = points[i + 1];
+    const long = Math.hypot(bx - ax, bz - az);
+    for (let k = 0; k < 40; k++) {
+      const t = k / 40;
+      const h = t * t * (3 - 2 * t);
+      const u = t * (1 - t) * (1 - t) * long;
+      const v = t * t * (t - 1) * long;
+      fine.push([
+        ax + (bx - ax) * h + ways[i][0] * u + ways[i + 1][0] * v,
+        az + (bz - az) * h + ways[i][1] * u + ways[i + 1][1] * v,
+      ]);
+    }
+  }
+  fine.push(points[last]);
+  const out = [fine[0]];
+  let need = ROUND.STEP;
+  for (let i = 1; i < fine.length; i++) {
+    let [px, pz] = fine[i - 1];
+    const [x, z] = fine[i];
+    let d = Math.hypot(x - px, z - pz);
+    while (d >= need) {
+      px += ((x - px) * need) / d;
+      pz += ((z - pz) * need) / d;
+      out.push([px, pz]);
+      d -= need;
+      need = ROUND.STEP;
+    }
+    need -= d;
+  }
+  return out;
+}
+
+// The heights a skier could go down, as near to `ground` as can be: never
+// steeper or flatter than GRADE, the ends where they are (null if they're too
+// far apart for that, or too near)
+function profile(ground) {
+  const last = ground.length - 1;
+  const [flat, steep] = ROUND.GRADE.map((g) => g * ROUND.STEP);
+  const [top, end] = [ground[0], ground[last]];
+  if (top - end < flat * last || top - end > steep * last) return null;
+  // Followed down from the top, and up from the bottom, then from one over to
+  // the other, so both ends keep to the land the straight run is on
+  const down = [top];
+  for (let i = 1; i <= last; i++) {
+    down.push(
+      clamp(
+        clamp(ground[i], down[i - 1] - steep, down[i - 1] - flat),
+        end + flat * (last - i),
+        end + steep * (last - i)
+      )
+    );
+  }
+  const up = [];
+  up[last] = end;
+  for (let i = last - 1; i >= 0; i--) {
+    up[i] = clamp(
+      clamp(ground[i], up[i + 1] + flat, up[i + 1] + steep),
+      top - steep * i,
+      top - flat * i
+    );
+  }
+  let y = down.map((v, i) => v + (up[i] - v) * smooth(i / last));
+  for (let pass = 0; pass < 12; pass++) {
+    const was = y;
+    y = was.map((v, i) =>
+      i && i < last ? v * 0.5 + (was[i - 1] + was[i + 1]) * 0.25 : v
+    );
+  }
+  return y;
+}
+
+/**
+ * Finds the way round for a cable car's line up `peak`: {x, y, z (of its
+ * points, STEP apart), length, x0, x1, z0, z1 (where it changes the land)},
+ * or null. height(x, z) gives the ground, avoid(x, z) whether it can't go
+ * there.
+ */
+export function traceRound(line, peak, height, avoid) {
+  // Seen from the top: which way the ridge goes, and to the left of that
+  const fx = -line.dx;
+  const fz = -line.dz;
+  const at = (r, a) => {
+    const c = Math.cos(a) * r * peak.SIZE;
+    const s = Math.sin(a) * r * peak.SIZE;
+    return [peak.X + fx * c + fz * s, peak.Z + fz * c - fx * s];
+  };
+  // The ground, every so often, for trying many ways
+  const CELL = 100;
+  const known = new Map();
+  const cell = (i, j) => {
+    const key = i * 65536 + j;
+    let h = known.get(key);
+    if (h === undefined) known.set(key, (h = height(i * CELL, j * CELL)));
+    return h;
+  };
+  const rough = (x, z) => {
+    const i = Math.floor(x / CELL);
+    const j = Math.floor(z / CELL);
+    const t = x / CELL - i;
+    const u = z / CELL - j;
+    return (
+      (cell(i, j) * (1 - t) + cell(i + 1, j) * t) * (1 - u) +
+      (cell(i, j + 1) * (1 - t) + cell(i + 1, j + 1) * t) * u
+    );
+  };
+  const barred = new Map();
+  const keepOff = (x, z) => {
+    const i = Math.round(x / CELL);
+    const j = Math.round(z / CELL);
+    const key = i * 65536 + j;
+    let no = barred.get(key);
+    if (no === undefined) {
+      barred.set(key, (no = avoid(i * CELL, j * CELL) ? 1 : 0));
+    }
+    return no;
+  };
+  const end = runLength(line) - ROUND.JOIN;
+  const on = (down) => {
+    const p = runAt(line, down, 0);
+    return [p.x, p.z];
+  };
+  const make = ([a, r1, r2, r3, r4, r0]) =>
+    curve([
+      on(ROUND.FORK - 50),
+      on(ROUND.FORK),
+      at(r0, 0.3),
+      at(r1, a * 0.5),
+      at(r2, a * 0.82),
+      at((r2 + r3) / 2, a),
+      at(r3, a * 0.84),
+      at(r4, a * 0.45),
+      on(end - 60),
+      on(end),
+      on(runLength(line) - ROUND.TAIL),
+    ]);
+  const cost = (way) => {
+    const points = make(way);
+    const ground = points.map(([x, z]) => rough(x, z));
+    const y = profile(ground);
+    if (!y) return Infinity;
+    let sum = 0;
+    let turn = 0;
+    for (let i = 0; i < points.length; i++) {
+      const off = Math.abs(ground[i] - y[i]);
+      sum += off + (off * off) / 90;
+      if (i % 4 === 0) sum += keepOff(...points[i]) * 9000;
+      if (i < 3 || i > points.length - 4) continue;
+      const [[ax, az], [bx, bz], [cx, cz]] = [i - 3, i, i + 3].map(
+        (k) => points[k]
+      );
+      const bend = Math.abs(
+        Math.atan2(
+          (bx - ax) * (cz - bz) - (bz - az) * (cx - bx),
+          (bx - ax) * (cx - bx) + (bz - az) * (cz - bz)
+        )
+      );
+      turn += Math.max(0, bend - 0.27) ** 2; // (a radius of about 220)
+    }
+    return sum / points.length + turn * 120 - way[0] * 20;
+  };
+  let best = null;
+  for (const a of [1.25, 1.5]) {
+    for (const r of [1200, 1400]) {
+      let way = [a, r - 60, r, r + 500, r + 750, 1150];
+      let least = cost(way);
+      for (const by of [160, 80, 40]) {
+        for (let k = 0; k < way.length; k++) {
+          for (const sign of [-1, 1]) {
+            const next = way.slice();
+            next[k] += sign * (k ? by : by / 600);
+            if (next[0] > 2.5 || next[0] < 1.25 || next[3] - next[2] < 440) {
+              continue;
+            }
+            const c = cost(next);
+            if (c < least) {
+              least = c;
+              way = next;
+            }
+          }
+        }
+      }
+      if (best && best.least <= least) continue;
+      if (make(way).some(([x, z]) => avoid(x, z))) continue;
+      best = {way, least};
+    }
+  }
+  if (!best) return null;
+  const points = make(best.way);
+  const x = points.map((p) => p[0]);
+  const z = points.map((p) => p[1]);
+  const y = profile(points.map(([x, z]) => height(x, z)));
+  if (!y) return null;
+  const {REACH, STEP} = ROUND;
+  return {
+    ...{x, y, z, way: best.way, cost: best.least},
+    length: (points.length - 1) * STEP,
+    x0: Math.min(...x) - REACH,
+    x1: Math.max(...x) + REACH,
+    z0: Math.min(...z) - REACH,
+    z1: Math.max(...z) + REACH,
+  };
+}
+
+// Which of its points come within REACH of each square of land
+const SQUARE = 200;
+const grids = new WeakMap();
+const NONE = [];
+function pointsBy(round, x, z) {
+  if (x < round.x0 || x > round.x1 || z < round.z0 || z > round.z1) return NONE;
+  let grid = grids.get(round);
+  if (!grid) grids.set(round, (grid = new Map()));
+  const i = Math.floor(x / SQUARE);
+  const j = Math.floor(z / SQUARE);
+  const key = i * 65536 + j;
+  let list = grid.get(key);
+  if (!list) {
+    list = [];
+    for (let k = 0; k < round.x.length; k++) {
+      const dx = Math.max(
+        i * SQUARE - round.x[k],
+        round.x[k] - (i + 1) * SQUARE
+      );
+      const dz = Math.max(
+        j * SQUARE - round.z[k],
+        round.z[k] - (j + 1) * SQUARE
+      );
+      if (Math.hypot(Math.max(0, dx), Math.max(0, dz)) < ROUND.REACH) {
+        list.push(k);
+      }
+    }
+    grid.set(key, list);
+  }
+  return list;
+}
+
+// Whether (x, z) is on the straight run or under the ropes to the right of it,
+// once the two have parted and before they meet, 0 to 1: the land's left as it
+// is there
+const _run = {};
+function onStraight(line, x, z) {
+  const {down, off} = runCoords(line, x, z, _run);
+  // (sooner under the ropes)
+  const ropes = smooth((-off - 20) / 50);
+  const joined = runLength(line) - ROUND.JOIN;
+  return (
+    (1 - smooth((off - 50) / 110)) *
+    smooth((down - 70 + 70 * ropes) / (420 - 360 * ropes)) *
+    smooth((joined - 100 + 250 * ropes - down) / 250)
+  );
+}
+
+/** The land `n` high at (x, z), cut away or filled in for the run round the
+ *  mountain from a cable car's line. */
+export function carveRound(line, n, x, z) {
+  const {round} = line;
+  const near = pointsBy(round, x, z);
+  if (!near.length) return n;
+  // As high as the points round about, the nearer the more, so it's even where
+  // two stretches of it are as near as each other
+  let least = Infinity;
+  let sum = 0;
+  let bed = 0;
+  let along = 0;
+  for (const k of near) {
+    const dx = x - round.x[k];
+    const dz = z - round.z[k];
+    const d = dx * dx + dz * dz;
+    if (d < least) least = d;
+    const w = 1e4 / (d + 900);
+    const by = w * w * w * w;
+    sum += by;
+    bed += by * round.y[k];
+    along += by * k;
+  }
+  bed /= sum;
+  along = (along / sum) * ROUND.STEP;
+  const {CORE, REACH, WALL, ENDS} = ROUND;
+  const end = smooth(Math.min(along, round.length - along) / ENDS);
+  const wall = clamp(Math.abs(n - bed) * WALL, 60, REACH - CORE - 10);
+  const t = smooth((Math.sqrt(least) - CORE) / wall);
+  return n + (bed - n) * (1 - t) * end * (1 - onStraight(line, x, z));
+}
+
+/** Where a skier is who has come `down` units along it, `off` to the left of
+ *  its middle, into `out`: {x, z, tx, tz (the way it goes, a unit)}. */
+export function roundAt(round, down, off, out = {}) {
+  const last = round.x.length - 1;
+  const f = clamp(down / ROUND.STEP, 0, last);
+  const i = Math.min(last - 1, Math.floor(f));
+  const t = f - i;
+  const way = (a) => {
+    const at = (k) => a[clamp(k, 0, last)];
+    const d0 = at(i + 1) - at(i - 1);
+    return d0 + (at(i + 2) - at(i) - d0) * t;
+  };
+  let tx = way(round.x);
+  let tz = way(round.z);
+  const long = Math.hypot(tx, tz);
+  tx /= long;
+  tz /= long;
+  // (straight on past its ends)
+  const on = down - f * ROUND.STEP;
+  out.x = round.x[i] + (round.x[i + 1] - round.x[i]) * t + tx * on + tz * off;
+  out.z = round.z[i] + (round.z[i + 1] - round.z[i]) * t + tz * on - tx * off;
+  out.tx = tx;
+  out.tz = tz;
+  return out;
+}
+
+/** How far along it (x, z) is, and how far to the left of its middle, into
+ *  `out`: {down, off}; off is Infinity further away than REACH. */
+export function roundCoords(round, x, z, out = {}) {
+  out.down = 0;
+  out.off = Infinity;
+  let least = Infinity;
+  for (const k of pointsBy(round, x, z)) {
+    if (k === round.x.length - 1) continue;
+    const ax = round.x[k];
+    const az = round.z[k];
+    const ux = (round.x[k + 1] - ax) / ROUND.STEP;
+    const uz = (round.z[k + 1] - az) / ROUND.STEP;
+    const s = clamp((x - ax) * ux + (z - az) * uz, 0, ROUND.STEP);
+    const dx = x - ax - ux * s;
+    const dz = z - az - uz * s;
+    const d = dx * dx + dz * dz;
+    if (d >= least) continue;
+    least = d;
+    out.down = k * ROUND.STEP + s;
+    out.off = Math.sqrt(d) * (dx * uz - dz * ux < 0 ? -1 : 1);
+  }
+  return out;
+}
+
+/** The whole way down by it, from the top to the valley station: how long,
+ *  and where a skier is `down` units along (as runAt has it). */
+export const wayRoundLength = ({round}) => round.length + ROUND.TAIL;
+export function wayRoundAt(line, down, off, out = {}) {
+  const {round} = line;
+  if (down > round.length) {
+    down += runLength(line) - wayRoundLength(line);
+    return runAt(line, down, off, out);
+  }
+  roundAt(round, down, off, out);
+  out.end = clamp(down / 25, 0, 1);
+  return out;
+}
+
+const _straight = {};
+/** Which of the two you're on at (x, z), into `out`, as runCoords has it:
+ *  {round (whether it's the one round the mountain), down, off}. */
+export function whichRun(line, x, z, out = {}) {
+  const {round} = line;
+  runCoords(line, x, z, _straight);
+  roundCoords(round, x, z, out);
+  // (that one, unless you go to the right where they part)
+  out.round =
+    out.down < round.length - 60 &&
+    Math.abs(out.off) - ROUND.LEAN < Math.abs(_straight.off);
+  if (!out.round) {
+    out.down = _straight.down;
+    out.off = _straight.off;
+  }
+  return out;
+}
+
+const _round = {};
+/** Whether (x, z) is on the run round the mountain, if there is one, or within
+ *  `more` of it. */
+export const onRound = ({round}, x, z, more = 0) =>
+  !!round &&
+  Math.abs(roundCoords(round, x, z, _round).off) < ROUND.WIDTH + more;
+
+// The runs' lamps: the first, how far apart, to one side and then the other,
+// and how far from its middle
+const LAMPS = {FIRST: 50, APART: 84, OUT: RUN.WIDTH + 5};
+/** Where they stand, and what's under the end of each's arm: [{x, z, tx,
+ *  tz}]. */
+export function runLamps(line) {
+  const lamps = [];
+  if (line.wild) return lamps;
+  const over = {};
+  let side = -1;
+  for (
+    let down = LAMPS.FIRST;
+    down < runLength(line) - 20;
+    down += LAMPS.APART
+  ) {
+    const {x, z} = runAt(line, down, side * LAMPS.OUT);
+    side = -side;
+    // (none in the way where the run round the mountain leaves it or joins it)
+    if (onRound(line, x, z)) continue;
+    runAt(line, down, 0, over);
+    lamps.push({x, z, tx: over.x, tz: over.z});
+  }
+  if (!line.round) return lamps;
+  for (let down = 0; down < line.round.length; down += LAMPS.APART) {
+    const {x, z} = roundAt(line.round, down, side * LAMPS.OUT);
+    side = -side;
+    if (Math.abs(runCoords(line, x, z, over).off) < LAMPS.OUT + 14) continue;
+    roundAt(line.round, down, 0, over);
+    lamps.push({x, z, tx: over.x, tz: over.z});
+  }
+  return lamps;
+}
+
+/** Where the sign stands, to the left just before the two part, in sight from
+ *  the top: {x, z, yaw (facing up the hill)}. */
+export function forkSign(line) {
+  const {x, z} = runAt(line, 92, 30);
+  return {x, z, yaw: Math.atan2(line.dx, line.dz)};
+}
+
+// The pines that stand along it in clumps: the first and last, how far apart,
+// and across from its middle
+const PINES = {FROM: 420, TO: 260, APART: 20, IN: 58, OUT: 128};
+const planted = new WeakMap();
+/** Those trees: [{x, z, size, roll (0 to 1)}], more of them lower down. */
+export function roundTrees(line) {
+  const {round} = line;
+  let trees = planted.get(round);
+  if (trees) return trees;
+  planted.set(round, (trees = []));
+  const roll = (i, j, k) => {
+    const v = Math.sin(i * 12.9898 + j * 78.233 + k * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const {FROM, TO, APART, IN, OUT} = PINES;
+  const over = {};
+  for (let i = 0; FROM + i * APART < round.length - TO; i++) {
+    for (let j = 0; IN + j * APART < OUT; j++) {
+      for (const side of [-1, 1]) {
+        const k = side * (j + 60);
+        const down = FROM + (i + roll(i, k, 1) * 0.8) * APART;
+        const off = side * (IN + (j + roll(i, k, 2) * 0.7) * APART);
+        const low = down / round.length;
+        // (open in between, for the view)
+        const wood =
+          Math.sin(down / 131 + side * 1.4) +
+          Math.sin(down / 57 + side * 3) * 0.45;
+        if (roll(i, k, 3) > (wood - 0.35 + low * 0.7) * 0.75) continue;
+        const {x, z} = roundAt(round, down, off);
+        // (nor on another stretch of it, or on the straight run)
+        if (onRound(line, x, z)) continue;
+        const straight = runCoords(line, x, z, over);
+        if (Math.abs(straight.off) < 190 && straight.down > 0) continue;
+        const size = 0.7 + roll(i, k, 4) * 0.8;
+        trees.push({x, z, size, roll: roll(i, k, 5)});
+      }
+    }
+  }
+  return trees;
+}

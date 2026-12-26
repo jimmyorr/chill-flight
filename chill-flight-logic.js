@@ -6,6 +6,7 @@ import {FERRY, ferryNear, traceFerry} from './ferry-logic.js';
 import {PEAK, dayPeaks, peakSnow, raisePeak} from './peak-logic.js';
 import {CABLE, cableNear, traceCable} from './cable-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
+import {ROUND, carveRound, roundCoords, traceRound} from './round-logic.js';
 import {
   TRACK,
   TRACK_REGIONS,
@@ -4217,7 +4218,8 @@ export const ChillFlightLogic = {};
 
   // --- THE CABLE CARS (cable-logic.js) ---
   // This world's lines up its great mountains, found and given to the workers
-  // the same way: [{...line, name (the mountain's), wild}], the Great Peak's first
+  // the same way: [{...line, name (the mountain's), wild,
+  // round (the run round it, round-logic.js, or null)}], the Great Peak's first
   const cable = {world: null, ways: []};
   function cableLines() {
     const world = railWorld();
@@ -4228,21 +4230,55 @@ export const ChillFlightLogic = {};
     const ways = [];
     coursesOff++;
     for (const peak of worldPeaks()) {
+      const height = (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS);
       const way = traceCable(
         peak,
-        (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+        height,
         (x, z, r) =>
           roadDistance(x, z) < Math.min(150, r + 20) ||
           isOnAirport(x, z, r + 400),
         RAIL_CONSTANTS.WATER_LEVEL
       );
-      if (way) ways.push({...way, name: peak.NAME, wild: !!peak.WILD});
+      if (!way) continue;
+      const round = peak.ROUND
+        ? traceRound(
+            way,
+            peak,
+            height,
+            (x, z) => roadDistance(x, z) < 149 || isOnAirport(x, z, 400)
+          )
+        : null;
+      ways.push({...way, name: peak.NAME, wild: !!peak.WILD, round});
     }
     coursesOff--;
     cable.ways = ways;
     return ways;
   }
   exports.cableLines = cableLines;
+  // The line whose run round the mountain has (x, z) anywhere near it, or
+  // within `more` of that, or null
+  function roundNearby(x, z, more = 0) {
+    if (!worldPeaks().some((p) => nearRound(p, x, z, more))) return null;
+    for (const line of cableLines()) {
+      const {round} = line;
+      if (
+        round &&
+        x > round.x0 - more &&
+        x < round.x1 + more &&
+        z > round.z0 - more &&
+        z < round.z1 + more
+      ) {
+        return line;
+      }
+    }
+    return null;
+  }
+  exports.roundNearby = roundNearby;
+  // (it keeps to the mountain, give or take the land changed for it)
+  const nearRound = ({ROUND: has, X, Z, RADIUS}, x, z, more) =>
+    has &&
+    Math.abs(x - X) < RADIUS + ROUND.REACH + more &&
+    Math.abs(z - Z) < RADIUS + ROUND.REACH + more;
   // The line with (x, z) anywhere near it, or null
   function cableNearby(x, z) {
     const reach = CABLE.LONGEST + 1000;
@@ -4267,9 +4303,14 @@ export const ChillFlightLogic = {};
   exports.cableNearby = cableNearby;
   // How far (x, z) is from the strip kept clear under the ropes and round
   // the stations, up to 150
+  const _round = {};
   function cableDistance(x, z) {
     const line = cableNearby(x, z);
-    return line ? cableNear(line, x, z, 150) : 150;
+    const near = line ? cableNear(line, x, z, 150) : 150;
+    const lift = near > 0 && roundNearby(x, z);
+    if (!lift) return near;
+    const off = Math.abs(roundCoords(lift.round, x, z, _round).off);
+    return Math.min(near, Math.max(0, off - ROUND.WIDTH));
   }
   exports.cableDistance = cableDistance;
 
@@ -6055,6 +6096,12 @@ export const ChillFlightLogic = {};
     ) {
       const rail = railLine();
       if (rail) n = carveRail(rail, n, origX, origZ);
+    }
+
+    // The shelf of the ski run round a mountain
+    if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
+      const lift = roundNearby(origX, origZ);
+      if (lift) n = carveRound(lift, n, origX, origZ);
     }
 
     // The race tracks' cuttings and embankments
@@ -8833,6 +8880,16 @@ export const ChillFlightLogic = {};
         minX < Math.max(way.x0, way.x1) + 200 &&
         maxZ > Math.min(way.z0, way.z1) - 200 &&
         minZ < Math.max(way.z0, way.z1) + 200
+      ) {
+        return true;
+      }
+      const {round} = way;
+      if (
+        round &&
+        maxX > round.x0 &&
+        minX < round.x1 &&
+        maxZ > round.z0 &&
+        minZ < round.z1
       ) {
         return true;
       }
