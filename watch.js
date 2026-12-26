@@ -3,9 +3,7 @@
 // (lanterns.js) and a button offers a bench on a little lookout, a short way
 // off with a clear view over it (viewpoint-logic.js finds the spot). As on
 // the train and the ferry, drag to look about; the other button goes to a
-// second spot round the other side.
-// On hold for now, so it's off: ?bench=1 turns it on, and ?watch=1 also starts
-// there.
+// second spot round the other side. ?watch=1 starts there.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {scene} from './scene.js';
@@ -60,9 +58,7 @@ const _one = new THREE.Vector3(1, 1, 1);
 
 const params = new URLSearchParams(window.location.search);
 const startThere = params.get('watch') === '1';
-const running =
-  (startThere || params.get('bench') === '1') &&
-  ChillFlightLogic.SHOW_OBJECTS !== false;
+const running = ChillFlightLogic.SHOW_OBJECTS !== false;
 if (running) {
   // (its light is painted on, as in the train's room, train-ride.js)
   lookout = new THREE.Mesh(
