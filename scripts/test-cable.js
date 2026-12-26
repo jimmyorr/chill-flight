@@ -12,6 +12,7 @@
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {PEAK, peakShoulder} from '../peak-logic.js';
+import {INSIDE, LIFT_SEATS, liftRoom} from '../lift-models.js';
 import {CABLE, cabinAt, ropeAt, runAt, runLength} from '../cable-logic.js';
 
 let failed = false;
@@ -151,5 +152,24 @@ check(ChillFlightLogic.cableLine() === line, 'found once, then kept');
   );
 }
 
+{
+  // The cabin from inside (lift-ride.js)
+  const at = liftRoom().attributes.position;
+  let near = Infinity;
+  for (let i = 0; i < at.count; i++) {
+    for (const eye of LIFT_SEATS) {
+      near = Math.min(
+        near,
+        Math.hypot(at.getX(i) - eye.x, at.getY(i) - eye.y, at.getZ(i) - eye.z)
+      );
+    }
+  }
+  check(
+    LIFT_SEATS.every(({y}) => y > INSIDE.SILL + 1 && y < INSIDE.HEAD - 1),
+    'you sit level with the windows'
+  );
+  check(near > 1.8, `with room round your head (${near.toFixed(1)})`);
+  check(at.count / 3 < 3500, `${at.count / 3} triangles in the cabin`);
+}
 if (failed) process.exit(1);
 console.log('All cable car checks passed.');

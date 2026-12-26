@@ -989,6 +989,7 @@ export default {
   'Ski again': 'もう一度滑る',
   'Watch the fireworks': '花火を眺める',
   'Watch the lanterns': 'ランタンを眺める',
+  'Skip to the top': 'すぐに頂上へ',
   'Back to flying': '飛行に戻る',
   'Swap seats': '席を替わる',
   'Drag to look around': 'ドラッグで見回す',

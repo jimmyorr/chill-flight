@@ -62,6 +62,7 @@ import {
   glassGeometry,
   landingModel,
 } from '../ferry-models.js';
+import {liftRoom} from '../lift-models.js';
 import {lookoutModel} from '../lookout-model.js';
 import {cabinModel, skierModel, stationModel} from '../cable-models.js';
 import {
@@ -1495,6 +1496,11 @@ function viewModel(type, e, colorSeed = 0) {
         const skier = new THREE.Mesh(skierModel(), boatMat);
         skier.position.set(20, 4, 60);
         previewGroup.add(body, skier, posedSkier(-20, 4, 60));
+        break;
+      }
+      case 'lift': {
+        const bright = new THREE.MeshBasicMaterial({vertexColors: true});
+        previewGroup.add(new THREE.Mesh(liftRoom(), bright));
         break;
       }
       case 'lookout': {

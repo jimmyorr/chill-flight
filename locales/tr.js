@@ -1012,6 +1012,7 @@ export default {
   'Ski again': 'Tekrar kay',
   'Watch the fireworks': 'Havai fişekleri izle',
   'Watch the lanterns': 'Fenerleri izle',
+  'Skip to the top': 'Doğrudan zirveye',
   'Back to flying': 'Uçuşa dön',
   'Swap seats': 'Yer değiştir',
   'Drag to look around': 'Etrafa bakmak için sürükle',

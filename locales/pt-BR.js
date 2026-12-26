@@ -1008,6 +1008,7 @@ export default {
   'Ski again': 'Esquiar de novo',
   'Watch the fireworks': 'Ver os fogos de artifício',
   'Watch the lanterns': 'Ver as lanternas',
+  'Skip to the top': 'Ir direto ao topo',
   'Back to flying': 'Voltar a voar',
   'Swap seats': 'Trocar de lugar',
   'Drag to look around': 'Arraste para olhar ao redor',

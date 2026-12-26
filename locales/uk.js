@@ -1005,6 +1005,7 @@ export default {
   'Ski again': 'З’їхати ще раз',
   'Watch the fireworks': 'Дивитися феєрверк',
   'Watch the lanterns': 'Дивитися на ліхтарики',
+  'Skip to the top': 'Одразу на вершину',
   'Back to flying': 'Повернутися до польоту',
   'Swap seats': 'Змінити місце',
   'Drag to look around': 'Потягни, щоб озирнутися',

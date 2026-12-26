@@ -952,6 +952,7 @@ export default {
   'Ski again': '再滑一次',
   'Watch the fireworks': '觀賞煙火',
   'Watch the lanterns': '觀賞天燈',
+  'Skip to the top': '直接到山頂',
   'Back to flying': '返回飛行',
   'Swap seats': '換座位',
   'Drag to look around': '拖曳以環顧四周',

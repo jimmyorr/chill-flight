@@ -3,7 +3,8 @@
 // at the top of the cable car (cable-car.js) and carve down the run to the
 // valley. One thumb does it all: left and right point the skis across the
 // hill, pushing up tucks you in to go faster (ski-logic.js has the maths).
-// At the bottom, go again or get back to your plane.
+// At the bottom, go again, riding the cable car back up (lift-ride.js), or
+// get back to your plane.
 // ?ski=1 starts at the top.
 import * as THREE from 'three';
 import {state} from './state.js';
@@ -44,6 +45,14 @@ import {
   offerButton,
   setFov,
 } from './ride.js';
+import {
+  boardLift,
+  isOnLift,
+  leaveLift,
+  liftAlong,
+  liftHandlers,
+  liftPlace,
+} from './lift-ride.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
@@ -209,7 +218,15 @@ const held = new Set();
 window.addEventListener(
   'keydown',
   (e) => {
-    if (!on || state.isPaused || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (
+      !on ||
+      isOnLift() ||
+      state.isPaused ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey
+    )
+      return;
     if (e.key === 'Tab') return;
     const onButton = e.target?.closest?.('#skiing button');
     if (onButton && (e.key === 'Enter' || e.key === ' ')) return;
@@ -224,7 +241,7 @@ window.addEventListener(
 window.addEventListener(
   'keyup',
   (e) => {
-    if (!on || state.isPaused) return;
+    if (!on || isOnLift() || state.isPaused) return;
     held.delete(e.code);
     e.stopImmediatePropagation();
   },
@@ -295,10 +312,9 @@ function goSkiing() {
     on = true;
     getOn({kind: 'ski', camera: skiAlong, stepOff}, leftIt);
     toTheTop();
-    for (const mesh of meshes) mesh.visible = true;
+    show(true);
     state.skiNoise = noise;
     label();
-    root.hidden = false;
     say(t('Drag left and right to steer, push up to go faster'));
     log.info('[Ski] Off we go');
   }, landReady);
@@ -307,18 +323,41 @@ function goSkiing() {
 function goAgain() {
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
-    if (on) toTheTop();
+    if (!on) return;
+    clearTheWay(null);
+    show(false);
+    noise.edge = 0;
+    noise.wind = 0.12;
+    boardLift();
+  });
+}
+
+// Off the cable car, and on to the snow
+function getOffLift() {
+  uiImpactHaptic('LIGHT');
+  behindCurtain(() => {
+    if (!on) return;
+    leaveLift();
+    toTheTop();
+    show(true);
   }, landReady);
+}
+liftHandlers({leave: stepOff, swap: behindCurtain, top: getOffLift});
+
+// The skier and the thumb, or neither while you sit in the cable car
+function show(skiing) {
+  for (const mesh of meshes) mesh.visible = skiing;
+  root.hidden = !skiing;
+  finger = null;
+  held.clear();
 }
 
 function leftIt() {
   on = false;
   clearTheWay(null);
-  for (const mesh of meshes) mesh.visible = false;
+  leaveLift();
+  show(false);
   state.skiNoise = null;
-  root.hidden = true;
-  finger = null;
-  held.clear();
   log.info('[Ski] Skis off');
 }
 
@@ -326,7 +365,9 @@ function stepOff() {
   if (!on) return;
   behindCurtain(() => {
     if (!on) return;
-    const {x, z, way} = skier;
+    const lift = isOnLift() && liftPlace();
+    const {x, z} = lift || skier;
+    const way = lift ? lift.yaw + Math.PI : skier.way;
     getOff();
     // Over where you stopped, going on down the valley, clear of the land
     const dx = Math.sin(way);
@@ -570,6 +611,10 @@ function lookAfter(delta) {
 // The camera is ours (ride.js), and everything else moves with it
 const input = {steer: 0, tuck: 0};
 function skiAlong(delta) {
+  if (isOnLift()) {
+    liftAlong(delta);
+    return;
+  }
   if (!state.isPaused && !isFading() && !hold) {
     time += delta;
     readThumb(delta);
@@ -607,7 +652,7 @@ function skiAlong(delta) {
 /** Whether you're skiing, and the skier (for tests and scripts). */
 export const isSkiing = () => on;
 export const __skier = () => skier;
-export {goSkiing};
+export {goAgain, goSkiing};
 
 /** Skis on, without waiting, until `down` units of the run are done or a
  *  minute has gone, steering by steerAt(seconds); then holds still, or goes

@@ -1017,6 +1017,7 @@ export default {
   'Ski again': 'Ski lagi',
   'Watch the fireworks': 'Tonton kembang api',
   'Watch the lanterns': 'Tonton lentera',
+  'Skip to the top': 'Langsung ke puncak',
   'Back to flying': 'Kembali terbang',
   'Swap seats': 'Pindah tempat duduk',
   'Drag to look around': 'Geser untuk melihat sekeliling',

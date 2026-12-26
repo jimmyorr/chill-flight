@@ -259,11 +259,38 @@ function updateSkiers(delta) {
 }
 
 let gone = 0; // How far round the first cabin is
+let yours = -1; // The cabin you're in, going up (lift-ride.js)
+let turned = 0; // seconds the rope has run, for the cabins' sway
+
+/** Puts you in a cabin `up` units along the line (null: out of it). */
+export function boardCabin(up) {
+  yours = -1;
+  if (up === null) return;
+  const {cabins: n, total} = cableLine;
+  const apart = total / n;
+  yours = Math.floor(((((up - gone) % total) + total) % total) / apart);
+}
+
+/** Moves the rope until yours is `up` units along. Gives where it hangs. */
+export function moveCabin(up, matrix, at) {
+  const {cabins: n, total} = cableLine;
+  gone = (((up - (yours * total) / n) % total) + total) % total;
+  hang(yours, matrix, at);
+}
+
+function hang(i, matrix, at) {
+  const line = cableLine;
+  cabinAt(line, gone + (i * line.total) / line.cabins, at);
+  const sway = Math.sin(turned * 1.1 + i * 2.4) * 0.025;
+  _q.setFromEuler(_e.set(sway * 0.6, at.yaw, sway, 'YXZ'));
+  matrix.compose(_p.set(at.x, at.y, at.z), _q, _one);
+}
 /** Called once per frame while flying (not while paused). */
 export function updateCableCar(delta) {
   if (!cableLine || state.isPaused) return;
   const line = cableLine;
-  gone = (gone + CABLE.SPEED * delta) % line.total;
+  turned += delta;
+  if (yours < 0) gone = (gone + CABLE.SPEED * delta) % line.total;
   const eye = camera.position;
   const far =
     Math.hypot(middle.x - eye.x, middle.z - eye.z) - line.length / 2 - 60;
@@ -282,12 +309,10 @@ export function updateCableCar(delta) {
     mesh.instanceColor.needsUpdate = true;
   }
   const h = CABIN.FLOOR - CABIN.TOP;
-  const seconds = gone / CABLE.SPEED;
   for (let i = 0; i < line.cabins; i++) {
-    cabinAt(line, gone + (i * line.total) / line.cabins, _at);
-    const sway = Math.sin(seconds * 1.1 + i * 2.4) * 0.025;
-    _q.setFromEuler(_e.set(sway * 0.6, _at.yaw, sway, 'YXZ'));
-    _m.compose(_p.set(_at.x, _at.y, _at.z), _q, _one);
+    hang(i, _m, _at);
+    // (yours is drawn from inside instead)
+    if (i === yours) _m.makeScale(0, 0, 0);
     cabins.setMatrixAt(i, _m);
     panes.setMatrixAt(i, _m);
     _m.makeRotationY(_at.yaw);

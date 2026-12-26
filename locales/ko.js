@@ -976,6 +976,7 @@ export default {
   'Ski again': '다시 타기',
   'Watch the fireworks': '불꽃놀이 보기',
   'Watch the lanterns': '풍등 보기',
+  'Skip to the top': '바로 정상으로',
   'Back to flying': '비행으로 돌아가기',
   'Swap seats': '자리 바꾸기',
   'Drag to look around': '드래그해서 둘러보세요',

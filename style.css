@@ -6280,6 +6280,12 @@ body:is(.photo-mode, .riding)
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.ride-skip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 24px);
+  transform: translateX(-50%);
+}
 /* Under your thumb while you steer: where it started, and how far it goes */
 .ski-thumb {
   position: absolute;
@@ -6315,7 +6321,8 @@ body:is(.photo-mode, .riding)
   display: flex;
   gap: 12px;
 }
-.ski-end button {
+.ski-end button,
+.ride-skip {
   min-height: 48px;
   padding: 12px 22px;
   border-radius: 999px;

@@ -1,6 +1,6 @@
 // --- LOOKING ABOUT FROM A SEAT ---
 // What you see and touch when you're only along for the view, on the train
-// (train-ride.js) or the ferry (ferry-ride.js): drag or use the arrow keys to
+// (train-ride.js), the ferry (ferry-ride.js) or the cable car (lift-ride.js): drag or use the arrow keys to
 // look about, ⇄ for another seat, ✕ or Esc to leave.
 import * as THREE from 'three';
 import {state} from './state.js';
@@ -15,8 +15,8 @@ const KEY_TURN = 1.2;
 export const tall = () => window.innerHeight > window.innerWidth;
 
 /** pitch is how far down and up you can look; leave and swap are called when
- *  asked for. */
-export function seatView({pitch: [lowest, highest], leave, swap}) {
+ *  asked for, and skip, if given, by a button at the bottom. */
+export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   const root = document.createElement('div');
   root.className = 'seat-view';
   root.hidden = true;
@@ -33,6 +33,13 @@ export function seatView({pitch: [lowest, highest], leave, swap}) {
   const closeBtn = root.querySelector('.photo-close');
   const swapBtn = root.querySelector('.ride-swap');
   const hint = root.querySelector('.photo-hint');
+  const skipBtn = document.createElement('button');
+  if (skip) {
+    skipBtn.type = 'button';
+    skipBtn.className = 'ride-skip';
+    skipBtn.addEventListener('click', skip);
+    root.appendChild(skipBtn);
+  }
   closeBtn.addEventListener('click', leave);
   swapBtn.addEventListener('click', swap);
 
@@ -91,8 +98,9 @@ export function seatView({pitch: [lowest, highest], leave, swap}) {
   return {
     yaw: 0,
     pitch: 0,
-    /** Shows it; leaveText says what ✕ does. */
-    open(leaveText) {
+    /** Shows it; leaveText says what ✕ does, skipText what skip does. */
+    open(leaveText, skipText = '') {
+      skipBtn.textContent = skipText;
       for (const [btn, text] of [
         [closeBtn, leaveText],
         [swapBtn, t('Swap seats')],
