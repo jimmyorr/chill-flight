@@ -152,7 +152,8 @@ export function railing(b, w, z0, z1, y, middle = 0) {
     const n = Math.round((z1 - z0) / 6);
     for (let i = 0; i <= n; i++) {
       const z = z0 + ((z1 - z0) * i) / n;
-      box(b, x - 0.12, x + 0.12, y, y + 2.6, z - 0.12, z + 0.12, WHITE);
+      // (thinner than the rail they end in, so the two don't flicker)
+      box(b, x - 0.1, x + 0.1, y, y + 2.6, z - 0.1, z + 0.1, WHITE);
     }
   }
   for (const z of [z0, z1]) bar(middle - w, middle + w, z, z);
@@ -187,8 +188,8 @@ export function panes(b, g, c, y0, y1, each, width) {
   }
 }
 
-// Bulbs on a wire sagging from one point to another
-export function bulbs(b, g, from, to, sag) {
+// Bulbs of radius r on a wire sagging from one point to another
+export function bulbs(b, g, from, to, sag, r = 0.7) {
   const d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
   const n = Math.round(d / 4.2);
   const at = (i) => {
@@ -215,7 +216,7 @@ export function bulbs(b, g, from, to, sag) {
       );
     }
     if (i === 0) continue;
-    bulb(g, p[0], p[1] - 0.5, p[2]);
+    bulb(g, p[0], p[1] + 0.3 - r * 1.15, p[2], r);
   }
 }
 export function bulb(g, x, y, z, r = 0.7) {
@@ -351,8 +352,16 @@ export function ferryModel() {
   bulbs(b, g, [0, 39.5, 48], [0, 38, 5], 5);
   bulbs(b, g, [0, 38, 1], [0, 37.5, -40], 5);
   bulbs(b, g, [0, 37.5, -40], [0, 12, -74], 2);
+  // Along the promenade deck's sides too, between poles on its rail. You may
+  // sit close by (FERRY_SEATS), so these are small
+  const POLES = 6;
   for (const x of [-10.9, 10.9]) {
-    bulbs(b, g, [x, 19.6, 45], [x, 19.6, -57], 0);
+    const pole = (i) => 45.6 - (i / POLES) * 103.2;
+    for (let i = 0; i <= POLES; i++) {
+      post(b, x, pole(i), 18.7, 20.9, 0.09, 0.07, WOOD, 6);
+      if (i === POLES) break;
+      bulbs(b, g, [x, 20.7, pole(i)], [x, 20.7, pole(i + 1)], 0.45, 0.42);
+    }
   }
   // A paddle wheel, on its axle at its middle
   const w = new Builder();
@@ -546,9 +555,9 @@ export function ferryDeck(light = 1) {
       8.6,
       41.5,
       Y + k * 0.35,
-      Y + k * 0.35 + 0.33,
-      1.2,
-      1.2,
+      Y + k * 0.35 + 0.35,
+      1.2 - (k % 2) * 0.1,
+      1.2 - (k % 2) * 0.1,
       0xcbb383,
       10
     );

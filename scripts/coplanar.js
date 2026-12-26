@@ -46,13 +46,14 @@ const area = (poly) =>
     return sum + (x * y2 - x2 * y) / 2;
   }, 0);
 
-/** [{at: [x, y, z], area, unit (the way it faces), colors}] for each such pair
- *  in a geometry with colors and no index, the largest first. eyes: [{x, y, z}]
- *  to look from; what none of them can see doesn't count. */
-export function flickers(geometry, eyes, apart = APART) {
-  const {position, color} = geometry.attributes;
+// A geometry's triangles that some eye is in front of
+function facing(geometry, eyes, apart) {
+  const {position, color} = geometry.index
+    ? geometry.toNonIndexed().attributes
+    : geometry.attributes;
   const triangles = [];
-  for (let i = 0; i < position.count; i += 3) {
+  const end = Math.min(position.count, geometry.drawRange.count);
+  for (let i = 0; i < end; i += 3) {
     const p = [0, 1, 2].map((k) => [
       position.getX(i + k),
       position.getY(i + k),
@@ -76,7 +77,10 @@ export function flickers(geometry, eyes, apart = APART) {
     ) {
       continue;
     }
-    const c = [color.getX(i), color.getY(i), color.getZ(i)];
+    // (glass has no colors of its own)
+    const c = color
+      ? [color.getX(i), color.getY(i), color.getZ(i)]
+      : [-1, -1, -1];
     const flat = unit.map(Math.abs);
     const drop = flat.indexOf(Math.max(...flat));
     const [a, b] = [0, 1, 2].filter((k) => k !== drop);
@@ -88,6 +92,14 @@ export function flickers(geometry, eyes, apart = APART) {
       hi: [0, 1, 2].map((k) => Math.max(...p.map((q) => q[k])) + apart),
     });
   }
+  return triangles;
+}
+
+/** [{at: [x, y, z], area, unit (the way it faces), colors}] for each such pair
+ *  in geometries drawn together, each with colors, the largest first. eyes: [{x, y, z}]
+ *  to look from; what none of them can see doesn't count. */
+export function flickers(geometries, eyes, apart = APART) {
+  const triangles = geometries.flatMap((g) => facing(g, eyes, apart));
   const found = [];
   triangles.sort((s, t) => s.lo[0] - t.lo[0]);
   triangles.forEach((s, i) => {
