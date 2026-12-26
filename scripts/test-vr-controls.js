@@ -37,6 +37,7 @@ import {
   readCombinedThumbstick,
   readVRMapPanStick,
   readXRTriggers,
+  reverseProjectionDepth,
   scaleThumbstickAxis,
   simStickAxisResponse,
   stepVRSimStickAttitude,
@@ -1885,6 +1886,34 @@ function makeSession(leftOpts, rightOpts) {
         xrSupported: true,
         vrOnlyParam: true,
       }) === true
+  );
+}
+
+// The headset's own projections, for the game's reversed depth buffer
+{
+  const near = 0.08;
+  const far = 30000;
+  const usual = new THREE.Matrix4().makePerspective(
+    -1,
+    0.8,
+    0.9,
+    -1,
+    near,
+    far
+  );
+  const turned = usual.clone();
+  const did = reverseProjectionDepth(turned.elements);
+  const depth = (z) => new THREE.Vector3(0, 0, -z).applyMatrix4(turned).z;
+  const again = turned.clone();
+  check(
+    "a headset's projection is turned to reversed depth, once",
+    did &&
+      Math.abs(depth(near) - 1) < 1e-6 &&
+      Math.abs(depth(far)) < 1e-6 &&
+      depth(10) > depth(1000) &&
+      !reverseProjectionDepth(again.elements) &&
+      again.equals(turned) &&
+      [0, 5, 8, 9].every((i) => turned.elements[i] === usual.elements[i])
   );
 }
 

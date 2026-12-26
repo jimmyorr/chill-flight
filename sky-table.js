@@ -70,9 +70,13 @@ export function drawSkyTable() {
   if (now.every((x, i) => Math.abs(x - drawn[i]) < CHANGE)) return;
   for (let i = 0; i < now.length; i++) drawn[i] = now[i];
   const before = renderer.getRenderTarget();
+  // (or a headset would draw it as its two eyes see it)
+  const xr = renderer.xr.enabled;
+  renderer.xr.enabled = false;
   renderer.setRenderTarget(target);
   renderer.render(quad, quadCamera);
   renderer.setRenderTarget(before);
+  renderer.xr.enabled = xr;
 }
 
 // A lost graphics context empties the table

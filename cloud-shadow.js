@@ -103,10 +103,18 @@ export function updateCloudShadows(camPos) {
     Math.round(cz / texel) * texel,
     deck / SPAN
   );
+  draw();
+}
+
+function draw() {
   const prev = renderer.getRenderTarget();
+  // (or a headset would draw it as its two eyes see it)
+  const xr = renderer.xr.enabled;
+  renderer.xr.enabled = false;
   renderer.setRenderTarget(target);
   renderer.render(quad, quadCamera);
   renderer.setRenderTarget(prev);
+  renderer.xr.enabled = xr;
 }
 
 // Allocates the offscreen cloud-shadow target and compiles its shader during
@@ -121,8 +129,5 @@ export function warmCloudShadows(camPos) {
     (camPos?.z || 0) / deck,
     deck / SPAN
   );
-  const prev = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  renderer.render(quad, quadCamera);
-  renderer.setRenderTarget(prev);
+  draw();
 }

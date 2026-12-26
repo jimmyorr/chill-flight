@@ -497,6 +497,17 @@ function quatNormalize(q) {
   return {x: q.x / len, y: q.y / len, z: q.z / len, w: q.w / len};
 }
 
+/**
+ * Turns a projection matrix (its 16 elements) from the usual depth, -1 near to
+ * 1 far, into the reversed kind, 1 near to 0 far. Returns whether it did: one
+ * that has been turned already is left alone.
+ */
+export function reverseProjectionDepth(e) {
+  if (e[10] > -0.5) return false;
+  for (let i = 2; i < 16; i += 4) e[i] = (e[i + 1] - e[i]) / 2;
+  return true;
+}
+
 function toSeatSpaceQuat(q, seatYaw) {
   const half = -seatYaw * 0.5;
   const qYawInv = {x: 0, y: Math.sin(half), z: 0, w: Math.cos(half)};

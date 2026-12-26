@@ -139,7 +139,11 @@ import {
   snowParticles,
   updateWeather,
 } from './weather-manager.js';
-import {pulseXRControllers, updateVRPauseInteraction} from './vr-manager.js';
+import {
+  pulseXRControllers,
+  reverseHeadsetDepth,
+  updateVRPauseInteraction,
+} from './vr-manager.js';
 import {
   createVRSimStickState,
   simStickAxisResponse,
@@ -472,6 +476,7 @@ function performFrame(timestamp) {
   // windows), let the headset compositor manage native vsync; a 60fps cap
   // drops every other 72Hz/90Hz vsync and cuts 2D headset framerate to 36/45fps
   state.isVRPresenting = renderer && renderer.xr && renderer.xr.isPresenting;
+  if (state.isVRPresenting) reverseHeadsetDepth();
   const bypassFpsCap =
     state.fastChunkDrain ||
     state.isVRPresenting ||

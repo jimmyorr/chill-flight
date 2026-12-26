@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {log} from './logger.js';
-import {camera, renderer} from './sky.js';
+import {camera, isReversedDepth, renderer} from './sky.js';
 import {activePlaneType, getMaxFlightSpeedMult, headlight} from './airplane.js';
 import {
   createVRControllerGripModel,
@@ -47,6 +47,7 @@ import {
   isGripHeld,
   isXRSessionVisible,
   readVRMapPanStick,
+  reverseProjectionDepth,
   uvToVRMapViewportNorm,
 } from './vr-controls-logic.js';
 
@@ -140,6 +141,23 @@ function getActiveXRSession() {
   return renderer && renderer.xr && renderer.xr.getSession
     ? renderer.xr.getSession()
     : null;
+}
+
+/**
+ * First thing each frame in a headset: its eyes' projections count depth the
+ * usual way, but the game's depth buffer is reversed (sky.js) and three.js
+ * leaves these alone, so whatever was farthest away would be drawn on top.
+ */
+export function reverseHeadsetDepth() {
+  if (!isReversedDepth) return;
+  const headset = renderer.xr.getCamera();
+  headset._reversedDepth = true;
+  for (const eye of headset.cameras) {
+    eye._reversedDepth = true;
+    if (reverseProjectionDepth(eye.projectionMatrix.elements)) {
+      eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    }
+  }
 }
 
 function readCurrentVRControllers() {
