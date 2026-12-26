@@ -17,6 +17,7 @@ import {
   houseWindowGlow,
   houseWindowMat,
   lighthouseBeamMat,
+  useInstancedDepthMaterial,
 } from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {planeGroup} from './airplane.js';
@@ -130,6 +131,7 @@ if (running) {
     globalInstancer.shadowGroup
   );
   shadows.castShadow = true;
+  useInstancedDepthMaterial(shadows);
   smoke = instances(
     puffGeometry(),
     createMaterial({

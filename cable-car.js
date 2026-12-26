@@ -19,6 +19,7 @@ import {
   getElevation,
   houseWindowGlow,
   houseWindowMat,
+  useInstancedDepthMaterial,
 } from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
@@ -131,6 +132,7 @@ function cableCar(line) {
       globalInstancer.shadowGroup
     );
     shadows.castShadow = true;
+    useInstancedDepthMaterial(shadows);
     boxes.forEach((matrix, i) => shadows.setMatrixAt(line.cabins + i, matrix));
     gates = instances(gatesModel(line, getElevation), boatMat, 1);
     gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));

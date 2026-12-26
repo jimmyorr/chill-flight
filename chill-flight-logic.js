@@ -3930,7 +3930,14 @@ export const ChillFlightLogic = {};
   // (giveRailLine), so they needn't look for it as well
   const RAIL_CONSTANTS = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
   const RAIL_OPTIONS = {ignoreRoads: true};
-  const rail = {line: null, seed: null, continent: null, epoch: null};
+  // (`world` is a new object for each world looked at, line or no line)
+  const rail = {
+    line: null,
+    seed: null,
+    continent: null,
+    epoch: null,
+    world: null,
+  };
   let tracingRail = false;
   function railLine() {
     if (tracingRail || coastRoadsOff > 0 || !roadNoise || exports.customMap) {
@@ -3962,30 +3969,42 @@ export const ChillFlightLogic = {};
       rail.seed = exports.WORLD_SEED;
       rail.continent = exports.CONTINENT;
       rail.epoch = epoch;
+      rail.world = {};
     } finally {
       tracingRail = false;
     }
     return rail.line;
+  }
+  // What the ferry's and the cable cars' ways are kept by: they come after the
+  // railway, and there may be a world without one. Null while it's looked for
+  function railWorld() {
+    if (tracingRail || coastRoadsOff > 0 || !roadNoise || exports.customMap) {
+      return null;
+    }
+    railLine();
+    return rail.world;
   }
   exports.giveRailLine = function (given) {
     rail.line = given.line;
     rail.seed = given.seed;
     rail.continent = given.continent;
     rail.epoch = null; // whatever this thread's noise is on
-    ferry.line = given.line;
+    rail.world = {};
+    ferry.world = rail.world;
     ferry.course = given.ferry;
-    cable.line = given.line;
+    cable.world = rail.world;
     cable.ways = given.cables;
   };
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
-   *  changes, or null with no line. */
+   *  changes, or null on a map of its own. */
   exports.railToGive = function () {
-    const line = railLine();
-    if (!line) return null;
-    if (railGift?.line !== line) {
+    const world = railWorld();
+    if (!world) return null;
+    if (railGift?.world !== world) {
       railGift = {
-        line,
+        world,
+        line: rail.line,
         seed: rail.seed,
         continent: rail.continent,
         ferry: ferryCourse(),
@@ -3997,17 +4016,17 @@ export const ChillFlightLogic = {};
   exports.railLine = railLine;
 
   // --- THE FERRY (ferry-logic.js) ---
-  // This world's course, found once the railway is (null with neither), and
-  // given to the workers with it
-  const ferry = {line: null, course: null};
+  // This world's course (or null), found once the railway is, and given to the
+  // workers with it
+  const ferry = {world: null, course: null};
   function ferryCourse() {
-    const line = railLine();
-    if (!line || ferry.line === line) return line && ferry.course;
+    const world = railWorld();
+    if (!world || ferry.world === world) return world && ferry.course;
     const {HOME_Z0, HOME_Z1} = FERRY;
     // The old rock arch in the sea there (landmarks.js)
     const archZ = mulberry32(exports.WORLD_SEED)() * 10000 - 5000;
     ferry.course = null;
-    ferry.line = line;
+    ferry.world = world;
     ferry.course = traceFerry(
       (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
       (x, z) =>
@@ -4033,13 +4052,13 @@ export const ChillFlightLogic = {};
   // --- THE CABLE CARS (cable-logic.js) ---
   // This world's lines up its great mountains, found and given to the workers
   // the same way: [{...line, name (the mountain's)}], the Great Peak's first
-  const cable = {line: null, ways: []};
+  const cable = {world: null, ways: []};
   function cableLines() {
-    const line = railLine();
-    if (!line) return [];
-    if (cable.line === line) return cable.ways;
+    const world = railWorld();
+    if (!world) return [];
+    if (cable.world === world) return cable.ways;
     cable.ways = []; // (while they're being worked out)
-    cable.line = line;
+    cable.world = world;
     const ways = [];
     for (const peak of worldPeaks()) {
       const way = traceCable(

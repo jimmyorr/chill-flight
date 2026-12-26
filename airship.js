@@ -15,6 +15,7 @@ import {
   getElevation,
   houseWindowGlow,
   houseWindowMat,
+  useInstancedDepthMaterial,
 } from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
@@ -82,6 +83,7 @@ if (enabled) {
   props = instances(model.prop, boatMat, SHIP.PROPS.length);
   shadow = instances(model.body, boatMat, 1, globalInstancer.shadowGroup);
   shadow.castShadow = true;
+  useInstancedDepthMaterial(shadow);
   const path = ChillFlightLogic.CANYON_PATH[2];
   climbing = climbTour(
     layTour(

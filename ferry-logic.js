@@ -403,7 +403,8 @@ export function stepFerry(ferry, course, delta) {
   // (Picks up and slows down evenly)
   ferry.speed = Math.sqrt(9 + (FERRY.SPEED ** 2 - 9) * near);
   const move = ferry.speed * delta;
-  if (move >= to) {
+  // (within a hair of it is there: any nearer and it's taken for passed)
+  if (move + 0.02 >= to) {
     ferry.s = (ferry.s + to) % total;
     ferry.wait = FERRY.STOP;
     ferry.speed = 0;

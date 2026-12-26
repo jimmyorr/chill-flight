@@ -90,6 +90,15 @@ for (const seed of SEEDS) {
     volcano > 5200,
     `far from the volcano (${(volcano / 1000).toFixed(1)} km)`
   );
+  let missed = 0;
+  for (let i = 0; i < line.n - 1; i++) {
+    for (const t of [0, 0.25, 0.5, 0.75]) {
+      const x = line.x[i] + (line.x[i + 1] - line.x[i]) * t;
+      const z = line.z[i] + (line.z[i + 1] - line.z[i]) * t;
+      if (!railNear(line, x, z, 1)) missed++;
+    }
+  }
+  check(missed === 0, `found from anywhere along it (${missed} gaps)`);
   const ends = [
     ...line.kinds.slice(0, RAIL.STATION_ROOM),
     ...line.kinds.slice(-RAIL.STATION_ROOM),
@@ -281,6 +290,17 @@ check(ChillFlightLogic.railLine() === line, 'found once, then kept');
   check(
     hit(0, 1, 0) && hit(0, -1, 0) && hit(0.05, 0, 1) && hit(-0.05, 0, -1),
     'with a ceiling, a floor and an end each way'
+  );
+}
+
+{
+  // Now and then a day has no way for a railway: the ferry and the cable
+  // cars run all the same, and the workers hear of them
+  const line = world(20260125);
+  const given = structuredClone(ChillFlightLogic.railToGive());
+  check(
+    line === null && given.line === null && given.ferry && given.cables.length,
+    'a day without a railway keeps its ferry and cable cars'
   );
 }
 

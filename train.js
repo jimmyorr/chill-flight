@@ -21,6 +21,7 @@ import {
   houseWindowGlow,
   houseWindowMat,
   lighthouseBeamMat,
+  useInstancedDepthMaterial,
 } from './terrain-geometry.js';
 import {
   borrowVolcanoGlow,
@@ -131,6 +132,7 @@ if (line) {
   }
   const shadow = add(shadowGeo, globalInstancer.shadowGroup);
   shadow.castShadow = true;
+  useInstancedDepthMaterial(shadow);
 
   // Draws the sections within `reach` of (x, z), as one stretch
   const stretch = (mesh, which, x, z, reach) => {
@@ -242,6 +244,7 @@ if (running) {
     globalInstancer.shadowGroup
   );
   shadows.castShadow = true;
+  useInstancedDepthMaterial(shadows);
   steam = instances(
     puffGeometry(),
     createMaterial({
@@ -287,28 +290,29 @@ if (running) {
 }
 
 // For the loading screen's warm-up (hooks.warmUps): all of it drawn then, so
-// its shader compiles and its shapes reach the graphics chip before flight
-if (line) {
-  hooks.warmUps.push(async () => {
-    const parts = [
-      ...scene.children,
-      ...globalInstancer.shadowGroup.children,
-    ].filter((o) => o.userData.rail);
-    for (const mesh of parts) {
-      mesh.visible = true;
-      mesh.frustumCulled = false;
-    }
-    return () => {
-      for (const mesh of parts) {
-        mesh.visible = false;
-        mesh.frustumCulled = true;
-      }
-      // Shown again as each comes into reach
-      drawnX = Infinity;
-      inView = false;
-    };
-  });
-}
+// its shader compiles and its shapes reach the graphics chip before flight.
+// So do the other things marked userData.rail (the ferry, the rides' seats
+// and so on), railway or none
+hooks.warmUps.push(async () => {
+  const parts = [
+    ...scene.children,
+    ...globalInstancer.shadowGroup.children,
+  ].filter((o) => o.userData.rail);
+  const culled = parts.map((mesh) => mesh.frustumCulled);
+  for (const mesh of parts) {
+    mesh.visible = true;
+    mesh.frustumCulled = false;
+  }
+  return () => {
+    parts.forEach((mesh, i) => {
+      mesh.visible = false;
+      mesh.frustumCulled = culled[i];
+    });
+    // Shown again as each comes into reach
+    drawnX = Infinity;
+    inView = false;
+  };
+});
 
 // Its headlight lights up the land, trees and track ahead: a real light, the
 // volcano's (terrain-chunks.js says why), borrowed while you're near by night

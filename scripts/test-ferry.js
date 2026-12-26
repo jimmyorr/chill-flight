@@ -173,6 +173,23 @@ for (const fps of [60, 20]) {
 }
 
 {
+  // Frames are never all as long: it still calls at every landing, coming to
+  // a stop before it rather than sailing past
+  const ferry = makeFerry(course.total * 0.1);
+  let calls = 0;
+  let sailed = 0;
+  for (let k = 0; sailed < course.total * 5; k++) {
+    const dt = 1 / (120 - 85 * Math.abs(Math.sin(k * 0.37)));
+    if (stepFerry(ferry, course, dt) === 'arrive') calls++;
+    sailed += ferry.speed * dt;
+  }
+  check(
+    Math.abs(calls - course.stops.length * 5) <= 1,
+    `it calls at every landing at uneven frame rates (${calls} calls)`
+  );
+}
+
+{
   // Sitting on deck (ferry-ride.js): your eyes clear of all that's there
   const nearest = [Infinity, Infinity];
   for (const geo of [ferryDeck(), awningLining()]) {

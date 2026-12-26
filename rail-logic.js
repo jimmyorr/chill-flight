@@ -252,7 +252,8 @@ export function railNear(line, x, z, reach) {
     Math.min(line.byZ.length - 1, Math.round((line.z0 - z) / STEP))
   );
   const mid = line.byZ[b];
-  if (Math.abs(x - line.x[mid]) > reach * 1.6) return null;
+  // (that point may be a step or two along, and the line runs aslant)
+  if (Math.abs(x - line.x[mid]) > reach * 1.6 + 2 * STEP) return null;
   const span = Math.ceil(reach / STEP) + 1;
   let best = Infinity;
   for (
