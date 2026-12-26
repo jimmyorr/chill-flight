@@ -66,6 +66,9 @@ export class TerrainWorkerManager {
     this.failedWorkers = 0;
     this.completedJobs = 0;
     this.timedOutJobs = 0;
+    // When the first job went out and came back (since the page opened)
+    this.firstSentAt = 0;
+    this.firstDoneAt = 0;
     // The custom heightmap the workers generate from (see setCustomMap)
     this.customMap = null;
     // The coast railway's line, found here for all of them (see setRail)
@@ -108,6 +111,7 @@ export class TerrainWorkerManager {
     const job = this.activeJobs.get(id);
     this.hasReplied = true;
     if (status === 'success') this.completedJobs++;
+    this.firstDoneAt ||= performance.now();
     if (job) {
       this._releaseWorker(worker, job);
       if (!job.cancelled) {
@@ -201,6 +205,7 @@ export class TerrainWorkerManager {
           'timeout'
         );
       }, timeoutMs);
+      this.firstSentAt ||= performance.now();
       worker.postMessage(job.payload, job.transferables);
     }
   }
