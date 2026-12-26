@@ -6367,6 +6367,7 @@ body:is(.photo-mode, .riding)
 .seat-view:active {
   cursor: grabbing;
 }
+.ride-pause,
 .ride-swap {
   position: absolute;
   top: max(14px, env(safe-area-inset-top));
@@ -6380,6 +6381,10 @@ body:is(.photo-mode, .riding)
   color: #fff;
   cursor: pointer;
 }
+.ride-swap {
+  margin-top: 54px; /* under pause */
+}
+.ride-pause svg,
 .ride-swap svg {
   display: block;
   width: 100%;

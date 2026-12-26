@@ -1,11 +1,12 @@
 // --- LOOKING ABOUT FROM A SEAT ---
 // What you see and touch when you're only along for the view, on the train
 // (train-ride.js), the ferry (ferry-ride.js), the cable car (lift-ride.js) or
-// in a balloon (balloon-ride.js): drag or use the arrow keys to look about, ⇄ for another seat, ✕ or Esc to leave.
+// in a balloon (balloon-ride.js): drag or use the arrow keys to look about, ⇄
+// for another seat, ❚❚ or Esc for the pause menu, ✕ to leave.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {t} from './i18n.js';
-import {keepTouches} from './ride.js';
+import {keepTouches, pauseButton, pauseRide} from './ride.js';
 
 // Radians a pixel dragged, and a second with a key held
 const DRAG_TURN = 0.0045;
@@ -33,6 +34,7 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
   const closeBtn = root.querySelector('.photo-close');
   const swapBtn = root.querySelector('.ride-swap');
   const hint = root.querySelector('.photo-hint');
+  const pause = pauseButton(root);
   const skipBtn = document.createElement('button');
   if (skip) {
     skipBtn.type = 'button';
@@ -79,7 +81,7 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat) return;
-      if (e.key === 'Escape') leave();
+      if (e.key === 'Escape') pauseRide();
       else held.add(e.code);
     },
     {capture: true}
@@ -108,6 +110,7 @@ export function seatView({pitch: [lowest, highest], leave, swap, skip}) {
         btn.setAttribute('aria-label', text);
         btn.title = text;
       }
+      pause.name();
       root.hidden = false;
       held.clear();
       hint.textContent = t('Drag to look around');

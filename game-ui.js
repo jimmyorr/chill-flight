@@ -600,6 +600,7 @@ function syncTimeOfDayRow() {
     const active = btn.dataset.time === picked;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-checked', String(active));
+    btn.disabled = Boolean(state.show); // (a show has a night of its own)
   });
 }
 hooks.syncTimeOfDayRow = syncTimeOfDayRow;

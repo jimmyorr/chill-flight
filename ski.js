@@ -44,6 +44,8 @@ import {
   keepTouches,
   offerButton,
   setFov,
+  pauseButton,
+  pauseRide,
 } from './ride.js';
 import {
   boardLift,
@@ -165,6 +167,7 @@ keepTouches(root);
 root.addEventListener('contextmenu', (e) => e.preventDefault());
 const closeBtn = root.querySelector('.photo-close');
 const hint = root.querySelector('.photo-hint');
+const pause = pauseButton(root);
 const thumb = root.querySelector('.ski-thumb');
 const knob = thumb.querySelector('i');
 const end = root.querySelector('.ski-end');
@@ -185,6 +188,7 @@ function label() {
   closeBtn.textContent = '✕';
   closeBtn.setAttribute('aria-label', t('Back to flying'));
   closeBtn.title = t('Back to flying');
+  pause.name();
 }
 
 // The thumb: from where it's put down. Past its reach the middle comes after
@@ -246,7 +250,7 @@ window.addEventListener(
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (e.key === 'Escape') stepOff();
+    if (e.key === 'Escape') pauseRide();
     else held.add(e.code);
   },
   {capture: true}

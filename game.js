@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
+import {hooks} from './hooks.js';
 import {t} from './i18n.js';
 import {
   _daySky,
@@ -244,6 +245,8 @@ if (planeSelectGroupInit) {
     if (btn) {
       const planeType = btn.getAttribute('data-plane');
 
+      // (you're back in it, where you got on)
+      hooks.leaveRide?.();
       setActivePlane(planeType);
       trackVehicleSelect(planeType);
     }

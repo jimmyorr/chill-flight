@@ -73,7 +73,7 @@ const PAGES = [
 ];
 
 // Each link that starts on something to ride, ski or watch: it must get you
-// there, and Escape must put you back in the plane.
+// there, pause and go on with Escape, and ✕ must put you back in the plane.
 const RIDE_LINKS = {
   'ski=1': 'ski',
   'ski=lift': 'ski',
@@ -355,9 +355,22 @@ async function checkPage(
       throw new Error(`never got to the ${ride}`);
     });
     await new Promise((r) => setTimeout(r, 1500));
-    await page.keyboard.press('Escape');
+    const menu = () =>
+      page.$eval('#pause-overlay', (el) => el.style.display === 'flex');
+    for (const paused of [true, false]) {
+      await page.keyboard.press('Escape');
+      await new Promise((r) => setTimeout(r, 400));
+      if ((await menu()) !== paused) {
+        failPage(tag, `Escape did not ${paused ? 'pause' : 'go on'}`);
+      }
+    }
+    const riding = `body.riding[data-ride="${ride}"]`;
+    if (!(await page.$(riding))) failPage(tag, `pausing left the ${ride}`);
+    await page.$$eval('.photo-close', (all) =>
+      all.find((el) => el.getClientRects().length).click()
+    );
     await faded('body:not(.riding)').catch(() => {
-      throw new Error(`Escape did not leave the ${ride}`);
+      throw new Error(`✕ did not leave the ${ride}`);
     });
     await new Promise((r) => setTimeout(r, 500));
     await checkGlErrors(page, tag);
@@ -927,7 +940,7 @@ async function exerciseControls(page, tag, onDebugEnabled) {
     false,
     'close the Journal'
   );
-  // Activities: a train ride and back to where you were
+  // Activities: a train ride, a ferry ride and back to where you were
   await clickAndCheck(
     '#activities-btn',
     '#activities-overlay',
@@ -945,27 +958,36 @@ async function exerciseControls(page, tag, onDebugEnabled) {
       return {x, z, riding: document.body.classList.contains('riding')};
     });
   const setOutFrom = await placeNow();
+  const aboard = (ride) =>
+    page.waitForFunction(
+      (sel) => document.querySelector(`${sel} #ride-fade:not(.shut)`),
+      {timeout: 20000},
+      ride ? `body[data-ride="${ride}"]` : 'body:not(.riding)'
+    );
   await page.click('.activity[data-activity="train"]');
-  await page.waitForFunction(
-    () => document.querySelector('body.riding #ride-fade:not(.shut)'),
-    {timeout: 20000}
-  );
+  await aboard('train');
+  // Straight on to the ferry, by the pause menu
   await page.keyboard.press('Escape');
-  await page.waitForFunction(
-    () => document.querySelector('body:not(.riding) #ride-fade:not(.shut)'),
-    {timeout: 20000}
+  await wait(300);
+  if (!(await isPaused())) fail('Escape did not pause the train ride');
+  await page.click('#activities-btn');
+  await page.click('.activity[data-activity="ferry"]');
+  await aboard('ferry');
+  await page.$$eval('.photo-close', (all) =>
+    all.find((el) => el.getClientRects().length).click()
   );
+  await aboard(null);
   const cameBackTo = await placeNow();
   const strayed = Math.hypot(
     cameBackTo.x - setOutFrom.x,
     cameBackTo.z - setOutFrom.z
   );
   if (strayed > 1500) {
-    fail(`the train ride ended ${strayed.toFixed(0)} units from its start`);
+    fail(`the rides ended ${strayed.toFixed(0)} units from its start`);
   }
   await page.keyboard.press('Escape');
   await wait(300);
-  if (!(await isPaused())) fail('Escape did not pause after the train ride');
+  if (!(await isPaused())) fail('Escape did not pause after the rides');
   // Together -> Fly with bots supports choosing 1..3 bots and changing mid-flight
   await page.click('#fly-tab');
   await wait(200);

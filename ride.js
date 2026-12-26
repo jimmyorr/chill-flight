@@ -9,6 +9,8 @@ import {state} from './state.js';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {hooks} from './hooks.js';
+import {t} from './i18n.js';
+import {uiImpactHaptic} from './haptics.js';
 import {
   activePlaneType,
   planeGroup,
@@ -232,6 +234,31 @@ export function keepTouches(element) {
   ]) {
     element.addEventListener(type, (e) => e.stopPropagation(), {passive: true});
   }
+}
+
+/** The button that pauses a ride, for its screen: returns {name()}, which
+ *  names it in the language chosen. Esc pauses too (call pauseRide). */
+export function pauseButton(root) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ride-pause';
+  button.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"></path></svg>';
+  button.addEventListener('click', pauseRide);
+  root.appendChild(button);
+  return {
+    name() {
+      button.title = t('Pause');
+      button.setAttribute('aria-label', t('Pause'));
+    },
+  };
+}
+
+/** Opens the pause menu on a ride (not while it fades: the land is loading). */
+export function pauseRide() {
+  if (!ride || busy || state.isPaused) return;
+  uiImpactHaptic('LIGHT');
+  hooks.togglePause();
 }
 
 // The offer on show (they share one place on the screen, so the first of two
