@@ -125,7 +125,11 @@ export function updateAirshipRide() {
   }
   const {x, y, z} = planeGroup.position;
   const far = Math.hypot(airship.x - x, airship.y - y, airship.z - z);
-  offer.show(can && far < (offer.near ? FORGET : OFFER), t('Ride'), far);
+  offer.show(
+    can && far < (offer.near ? FORGET : OFFER),
+    t('Ride the airship'),
+    far
+  );
 }
 
 // The ship moves on here, not later in the frame, so the view goes along

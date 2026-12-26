@@ -168,7 +168,7 @@ export function updateBalloonRide() {
   if (startAboard && can && !asked && !isFading()) board();
   offer.show(
     can && !isFading() && found.far < (offer.near ? FORGET : OFFER),
-    t('Ride'),
+    t('Ride the balloon'),
     found.far
   );
 }
