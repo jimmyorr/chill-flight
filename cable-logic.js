@@ -1,13 +1,13 @@
 // --- THE CABLE CAR'S LINE ---
 // The maths of the cable car (cable-car.js draws it): how it gets up the
-// great peak (peak-logic.js) in this world, and where each cabin is. No
+// great peaks (peak-logic.js) in this world, and where each cabin is. No
 // THREE.js here, so it's easy to test (npm run test:cable).
 //
 // The lodge is always on the mountain's shoulder. A ropeway runs dead
 // straight as seen from above, so the search is for the best way down from
 // there: to a valley station on level, dry ground clear of roads. Then
 // towers: as few as will hold the rope clear of the ground.
-import {PEAK, peakShoulder} from './peak-logic.js';
+import {peakShoulder} from './peak-logic.js';
 
 export const CABLE = {
   // The way down from the lodge, in a straight line (units)
@@ -29,15 +29,15 @@ export const CABLE = {
 };
 
 /**
- * Finds the line. height(x, z) gives the ground, avoid(x, z, r) whether a
+ * Finds the line up a mountain. height(x, z) gives the ground, avoid(x, z, r) whether a
  * station or tower can't stand within r of there. Returns {x0, z0, y0, x1,
  * z1, y1 (the ground at the valley station and at the lodge), dx, dz (the
  * way up, unit), length, yaw, rope: [{s, y, height}] (the ends and the
  * towers, y of the rope), total (once round), cabins, glade ({from, to} down
  * the run, or null)}, or null.
  */
-export function traceCable(height, avoid, water) {
-  const line = lineDown(peakShoulder(), height, avoid, water);
+export function traceCable(peak, height, avoid, water) {
+  const line = lineDown(peak, height, avoid, water);
   if (!line) return null;
   const way = finish(line);
   way.glade = gladeOn(way, height);
@@ -58,17 +58,37 @@ function uneven(height, x, z, r) {
   return most;
 }
 
-function lineDown(lodge, height, avoid, water) {
+// Whether you'd come to a stop on the ski run beside it: is it uphill, or as
+// good as level, for long?
+function climbs({x0, z0, x1, z1, length}, height) {
+  const line = {x0, z0, length, dx: (x1 - x0) / length, dz: (z1 - z0) / length};
+  const at = {};
+  const LONG = 120;
+  let slow = 0;
+  for (let down = 200; down < runLength(line) - LONG; down += 40) {
+    runAt(line, down, 0, at);
+    const y = height(at.x, at.z);
+    runAt(line, down + LONG, 0, at);
+    const drop = (y - height(at.x, at.z)) / LONG;
+    if (drop < 0.05) return true;
+    if (drop < 0.16) slow++;
+  }
+  return slow > 4;
+}
+
+function lineDown(peak, height, avoid, water) {
+  const lodge = peakShoulder(peak);
+  const {SIZE} = peak;
   const ways = [];
   for (let k = -9; k <= 9; k++) {
-    const c = Math.cos(PEAK.FACING + k * 0.04);
-    const s = Math.sin(PEAK.FACING + k * 0.04);
-    for (let d = CABLE.SHORTEST; d <= CABLE.LONGEST; d += 190) {
+    const c = Math.cos(peak.FACING + k * 0.04);
+    const s = Math.sin(peak.FACING + k * 0.04);
+    for (let d = CABLE.SHORTEST * SIZE; d <= CABLE.LONGEST * SIZE; d += 190) {
       const x = lodge.x + c * d;
       const z = lodge.z + s * d;
       const y = height(x, z);
       const rise = lodge.y - y;
-      if (y < water + 6 || rise < CABLE.RISE) continue;
+      if (y < water + 6 || rise < CABLE.RISE * SIZE) continue;
       ways.push({
         x0: x,
         z0: z,
@@ -77,12 +97,14 @@ function lineDown(lodge, height, avoid, water) {
         z1: lodge.z,
         y1: lodge.y,
         length: d,
-        score: Math.min(rise, 1450) - d * 0.12 - Math.abs(k) * 12,
+        score: Math.min(rise, 1450 * SIZE) - d * 0.12 - Math.abs(k) * 12,
       });
     }
   }
   ways.sort((a, b) => b.score - a.score);
-  // (on rougher ground if there's nowhere better)
+  // (on rougher ground if there's nowhere better, and with a climb in the ski
+  // run)
+  let spare = null;
   for (const [roughest, room] of [
     [18, 110],
     [45, 60],
@@ -93,10 +115,12 @@ function lineDown(lodge, height, avoid, water) {
       if (uneven(height, way.x0, way.z0, 45) > roughest) continue;
       if (++tries > 16) break;
       const rope = placeTowers(way, height, avoid);
-      if (rope) return {...way, rope};
+      if (!rope) continue;
+      if (!climbs(way, height)) return {...way, rope};
+      spare ??= {...way, rope};
     }
   }
-  return null;
+  return spare;
 }
 
 const sagOf = (span) => CABLE.SAG * span * span;

@@ -5,7 +5,7 @@
 // hill, pushing up tucks you in to go faster (ski-logic.js has the maths).
 // At the bottom, go again, riding the cable car back up (lift-ride.js), or
 // get back to your plane.
-// ?ski=1 starts at the top, ?ski=lift in the cable car.
+// ?ski=1 (or 2 or 3, for another mountain) starts at the top, ?ski=lift in the cable car.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {scene} from './scene.js';
@@ -22,7 +22,7 @@ import {
 } from './tire-tracks.js';
 import {snowPuff} from './particles.js';
 import {boatMat} from './boat-models.js';
-import {cableLine, clearTheWay, runLights, runSnow} from './cable-car.js';
+import {cableCars} from './cable-car.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from './ski-logic.js';
 import {
   LIMB_COUNT,
@@ -70,9 +70,17 @@ const THUMB = {REACH: 78, DEAD: 5, TUCK: 80};
 const VIEW = {BACK: 25, UP: 9.5, AHEAD: 26, FOLLOW: 0.26};
 const FOV = {WIDE: 58, TALL: 72, FAST: 9};
 
-const course = cableLine && courseOf(cableLine);
+// The mountain you're on (one of cableCars), its run (ski-logic.js), and the
+// snow there
+let car = null;
+let course = null;
+let ground = null;
+function goTo(which) {
+  car = which;
+  course = car.course ??= courseOf(car.line);
+  ground = car.snow.ground;
+}
 
-const ground = runSnow?.ground;
 // Off the run the snow lies deep, from this far to one side of its middle
 const DEEP = [44, 62];
 
@@ -120,7 +128,7 @@ function instances(geo, mat, count) {
   return mesh;
 }
 
-if (course) {
+if (cableCars.length) {
   parts = {
     body: instances(skierBody(), boatMat, 1),
     head: instances(skierHead(), boatMat, 1),
@@ -278,8 +286,8 @@ function readThumb(delta) {
 }
 
 // --- ON AND OFF ---
-const nearRun = (x, z) => {
-  const {x0, z0, x1, z1, dx, dz, length} = cableLine;
+const nearRun = ({line}, x, z) => {
+  const {x0, z0, x1, z1, dx, dz, length} = line;
   const s = (x - x0) * dx + (z - z0) * dz;
   if (s < 0) return Math.hypot(x - x0, z - z0);
   if (s > length) return Math.hypot(x - x1, z - z1);
@@ -306,16 +314,25 @@ const landReady = () => {
   const {x, z} = skier;
   if (drawnGroundHeight(x, z) === getElevation(x, z)) return false;
   skier.y = ground(x, z);
-  runSnow.lay();
+  car.snow.lay();
   return true;
 };
 
-function goSkiing() {
-  if (!course || !canRide()) return;
+const nearest = () => {
+  const {x, z} = planeGroup.position;
+  let best = cableCars[0];
+  for (const c of cableCars)
+    if (nearRun(c, x, z) < nearRun(best, x, z)) best = c;
+  return best;
+};
+
+function goSkiing(which = nearest()) {
+  if (!which || !canRide()) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
     if (!canRide()) return;
+    goTo(which);
     on = true;
     getOn({kind: 'ski', camera: skiAlong, stepOff}, leftIt);
     toTheTop();
@@ -339,11 +356,11 @@ function goAgain() {
 }
 
 function ride() {
-  clearTheWay(null);
+  car.clearTheWay(null);
   show(false);
   noise.edge = 0;
   noise.wind = 0.12;
-  boardLift();
+  boardLift(car);
 }
 
 // Off the cable car, and on to the snow
@@ -368,7 +385,7 @@ function show(skiing) {
 
 function leftIt() {
   on = false;
-  clearTheWay(null);
+  car.clearTheWay(null);
   leaveLift();
   show(false);
   state.skiNoise = null;
@@ -405,15 +422,17 @@ let lifted = false;
 
 /** Shows or hides the offer; called once per frame while flying. */
 export function updateSkiing() {
-  if (!course || on) return;
+  if (!cableCars.length || on) return;
   const can = canRide();
   if (start && can && !asked) {
     asked = true;
-    goSkiing();
+    goSkiing(cableCars[start - 1]);
   }
   const {x, z} = planeGroup.position;
   offer.show(
-    can && !isFading() && nearRun(x, z) < (offer.shown ? FORGET : OFFER),
+    can &&
+      !isFading() &&
+      nearRun(nearest(), x, z) < (offer.shown ? FORGET : OFFER),
     t('Ski')
   );
 }
@@ -443,14 +462,14 @@ function hitThings() {
     // (the trunk and the boughs by it, not the tips)
     bumpInto(px, pz, Math.min(r * 0.55, 14), top)
   );
-  const line = cableLine;
+  const {line} = car;
   const s = (x - line.x0) * line.dx + (z - line.z0) * line.dz;
   for (const at of line.rope) {
     if (at.height && Math.abs(at.s - s) < 20) {
       bumpInto(line.x0 + line.dx * at.s, line.z0 + line.dz * at.s, 4);
     }
   }
-  for (const lamp of runLights.lamps) bumpInto(lamp.x, lamp.z, 0.6);
+  for (const lamp of car.lights.lamps) bumpInto(lamp.x, lamp.z, 0.6);
   bumpInto(line.x0, line.z0, 26);
   bumpInto(line.x1, line.z1, 34);
 }
@@ -644,7 +663,7 @@ function skiAlong(delta) {
     input.tuck = tuck;
     stepSkier(skier, Math.min(delta, 0.1), input, course, ground);
     hitThings();
-    clearTheWay(skier);
+    car.clearTheWay(skier);
     const off = Math.abs(skier.off);
     const {smoothstep} = THREE.MathUtils;
     deep += (smoothstep(off, ...DEEP) - deep) * Math.min(1, delta * 5);

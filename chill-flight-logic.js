@@ -3,7 +3,7 @@
 // ES module shared by the game, the terrain worker, and Node tests.
 
 import {FERRY, ferryNear, traceFerry} from './ferry-logic.js';
-import {PEAK, peakSnow, raisePeak} from './peak-logic.js';
+import {PEAK, dayPeaks, peakSnow, raisePeak} from './peak-logic.js';
 import {CABLE, cableNear, traceCable} from './cable-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
 export const ChillFlightLogic = {};
@@ -1164,11 +1164,42 @@ export const ChillFlightLogic = {};
     const t = Math.max(0, Math.min(1, (Math.abs(x + 5000) - 12500) / 10000));
     return t * t * (3 - 2 * t);
   }
+  // This world's great mountains (peak-logic.js), the Great Peak first
+  let peaks = [PEAK];
+  let peaksSeed = null;
+  function worldPeaks() {
+    const seed = exports.WORLD_SEED | 0;
+    if (peaksSeed !== seed) {
+      peaksSeed = seed;
+      peaks = [PEAK, ...dayPeaks(mulberry32(seed ^ 0x5eabed))];
+    }
+    return peaks;
+  }
+  exports.worldPeaks = worldPeaks;
+  /** The one whose land (x, z) is on, or null. */
+  exports.peakAt = (x, z) => {
+    for (const p of worldPeaks()) {
+      if (Math.hypot(x - p.X, z - p.Z) <= p.RADIUS) return p;
+    }
+    return null;
+  };
+  // How far on to one of them (x, z) is, 0 past its foot to 1
+  function peaksHold(x, z) {
+    const p = exports.peakAt(x, z);
+    return p
+      ? smoothRamp(p.RADIUS - Math.hypot(x - p.X, z - p.Z), 200, 1700)
+      : 0;
+  }
+  function peaksSnow(x, z) {
+    let most = 0;
+    for (const p of worldPeaks()) most = Math.max(most, peakSnow(x, z, p));
+    return most;
+  }
   // How far (degrees) the snow line is pushed south at (x, z)
   function snowWobble(x, z, simplex) {
     // (and round the great peak it's snowy however far south: peak-logic.js)
     return (
-      regionWobble(x, z, simplex, 1) * 0.9 * climateFade(x) + peakSnow(x, z)
+      regionWobble(x, z, simplex, 1) * 0.9 * climateFade(x) + peaksSnow(x, z)
     );
   }
   // How far (degrees) the desert is pushed north at (x, z)
@@ -3944,7 +3975,7 @@ export const ChillFlightLogic = {};
     ferry.line = given.line;
     ferry.course = given.ferry;
     cable.line = given.line;
-    cable.way = given.cable;
+    cable.ways = given.cables;
   };
   let railGift = null;
   /** What to send a worker for giveRailLine: the same object until the world
@@ -3958,7 +3989,7 @@ export const ChillFlightLogic = {};
         seed: rail.seed,
         continent: rail.continent,
         ferry: ferryCourse(),
-        cable: cableLine(),
+        cables: cableLines(),
       };
     }
     return railGift;
@@ -3999,38 +4030,61 @@ export const ChillFlightLogic = {};
     return course ? ferryNear(course, x, z, 150) : 150;
   };
 
-  // --- THE CABLE CAR (cable-logic.js) ---
-  // This world's line up a mountain, found and given to the workers the same
-  // way (null with none)
-  const cable = {line: null, way: null};
-  function cableLine() {
+  // --- THE CABLE CARS (cable-logic.js) ---
+  // This world's lines up its great mountains, found and given to the workers
+  // the same way: [{...line, name (the mountain's)}], the Great Peak's first
+  const cable = {line: null, ways: []};
+  function cableLines() {
     const line = railLine();
-    if (!line || cable.line === line) return line && cable.way;
-    cable.way = null;
+    if (!line) return [];
+    if (cable.line === line) return cable.ways;
+    cable.ways = []; // (while they're being worked out)
     cable.line = line;
-    cable.way = traceCable(
-      (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
-      (x, z, r) =>
-        roadDistance(x, z) < Math.min(150, r + 20) ||
-        isOnAirport(x, z, r + 400),
-      RAIL_CONSTANTS.WATER_LEVEL
-    );
-    return cable.way;
+    const ways = [];
+    for (const peak of worldPeaks()) {
+      const way = traceCable(
+        peak,
+        (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+        (x, z, r) =>
+          roadDistance(x, z) < Math.min(150, r + 20) ||
+          isOnAirport(x, z, r + 400),
+        RAIL_CONSTANTS.WATER_LEVEL
+      );
+      if (way) ways.push({...way, name: peak.NAME});
+    }
+    cable.ways = ways;
+    return ways;
   }
-  exports.cableLine = cableLine;
+  exports.cableLines = cableLines;
+  // The line with (x, z) anywhere near it, or null
+  function cableNearby(x, z) {
+    const reach = CABLE.LONGEST + 1000;
+    if (!worldPeaks().some((p) => Math.hypot(x - p.X, z - p.Z) < reach)) {
+      return null;
+    }
+    let near = null;
+    let least = 1800;
+    for (const way of cableLines()) {
+      const s = Math.max(
+        0,
+        Math.min(way.length, (x - way.x0) * way.dx + (z - way.z0) * way.dz)
+      );
+      const d = Math.hypot(x - way.x0 - way.dx * s, z - way.z0 - way.dz * s);
+      if (d < least) {
+        least = d;
+        near = way;
+      }
+    }
+    return near;
+  }
+  exports.cableNearby = cableNearby;
   // How far (x, z) is from the strip kept clear under the ropes and round
   // the stations, up to 150
   function cableDistance(x, z) {
-    if (Math.hypot(x - PEAK.X, z - PEAK.Z) > CABLE.LONGEST + 1000) return 150;
-    const line = cableLine();
+    const line = cableNearby(x, z);
     return line ? cableNear(line, x, z, 150) : 150;
   }
   exports.cableDistance = cableDistance;
-  // The cable car's line, if (x, z) is anywhere near it
-  exports.cableNearby = (x, z) =>
-    Math.hypot(x - PEAK.X, z - PEAK.Z) > CABLE.LONGEST + 1000
-      ? null
-      : cableLine();
 
   // How far (x, z) is from the track, up to 150 (that in tunnels)
   function railDistance(x, z) {
@@ -5102,9 +5156,9 @@ export const ChillFlightLogic = {};
       }
     }
 
-    // --- THE GREAT PEAK (peak-logic.js) ---
-    // After the rivers, so none cuts through it: they end at its foot
-    n = raisePeak(n, origX, origZ, simplex);
+    // --- THE GREAT PEAKS (peak-logic.js) ---
+    // After the rivers, so none cuts through one: they end at its foot
+    for (const p of worldPeaks()) n = raisePeak(n, origX, origZ, simplex, p);
 
     // --- HIGHWAY TRENCH CARVING LOGIC ---
     // GEOGRAPHIC GUARD: the north-south highways only exist on the West
@@ -5286,7 +5340,8 @@ export const ChillFlightLogic = {};
           );
         }
       }
-      const fade = heartlandFade(origX, origZ);
+      // (a great mountain there runs out into the sea instead)
+      const fade = heartlandFade(origX, origZ) * (1 - peaksHold(origX, origZ));
       n = _lerp(n, coastTarget, b * b * (3 - 2 * b) * fade);
       if (n < WATER_LEVEL - 10) n = WATER_LEVEL - 10;
     }
@@ -5995,7 +6050,7 @@ export const ChillFlightLogic = {};
     roadNoise = noise;
   };
 
-  const PEAK_AVOID = 5600; // units north and south of the great peak
+  const PEAK_AVOID = 5600; // units north and south of a great peak
   function getRoadSweepOffset(z, n = 0) {
     // --- VOLCANO AVOIDANCE (CONTINUOUS DOMAIN WARPING) ---
     // The volcano is located exactly at X = -5000, Z = 5000.
@@ -6025,15 +6080,18 @@ export const ChillFlightLogic = {};
       }
     }
 
-    // The great peak (peak-logic.js) stands between highways 0 and 1: they
-    // swing wide of it to either side the same way
-    if (n === 0 || n === 1) {
-      const t = 1 - Math.abs(z - PEAK.Z) / PEAK_AVOID;
-      if (t > 0) {
-        const avoid = smoothRamp(t, 0, 0.5);
-        baseSweep += ((n === 0 ? 0.6 : -0.9) - baseSweep) * avoid;
-        detailAmplitude += (150 - detailAmplitude) * avoid;
+    // The great peaks (peak-logic.js) stand between highways 0 and 1, 1 and
+    // 2, and 2 and 3: those swing wide of them the same way, each to the west
+    // but for highway 0
+    if (n < 4) {
+      let avoid = 0;
+      const all = worldPeaks();
+      for (const p of [all[n - 1], all[n]]) {
+        const t = p ? 1 - Math.abs(z - p.Z) / PEAK_AVOID : 0;
+        if (t > 0) avoid = Math.max(avoid, smoothRamp(t, 0, 0.5));
       }
+      baseSweep += ((n === 0 ? 0.6 : -0.9) - baseSweep) * avoid;
+      detailAmplitude += (150 - detailAmplitude) * avoid;
     }
 
     // Layer 1: Large sweeping curves
@@ -8316,15 +8374,15 @@ export const ChillFlightLogic = {};
         }
       }
     }
-    const way = cableLine();
-    if (
-      way &&
-      maxX > Math.min(way.x0, way.x1) - 200 &&
-      minX < Math.max(way.x0, way.x1) + 200 &&
-      maxZ > Math.min(way.z0, way.z1) - 200 &&
-      minZ < Math.max(way.z0, way.z1) + 200
-    ) {
-      return true;
+    for (const way of cableLines()) {
+      if (
+        maxX > Math.min(way.x0, way.x1) - 200 &&
+        minX < Math.max(way.x0, way.x1) + 200 &&
+        maxZ > Math.min(way.z0, way.z1) - 200 &&
+        minZ < Math.max(way.z0, way.z1) + 200
+      ) {
+        return true;
+      }
     }
     const mStart = Math.max(
       0,

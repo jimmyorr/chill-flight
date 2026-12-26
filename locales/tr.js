@@ -660,6 +660,8 @@ export default {
   Pyramids: 'Piramitler',
   Skeleton: 'İskelet',
   'Great Peak': 'Büyük Zirve',
+  'Silver Horn': 'Gümüş Boynuz',
+  'Frost Crown': 'Ayaz Taç',
   'Christmas village': 'Noel köyü',
   'East portal': 'Doğu geçidi',
   'West portal': 'Batı geçidi',

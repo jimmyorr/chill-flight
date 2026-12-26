@@ -191,6 +191,7 @@ for (const [, name] of read('chill-flight-logic.js').matchAll(
 const {ChillFlightLogic} = await import(
   path.join(rootDir, 'chill-flight-logic.js')
 );
+for (const {NAME} of ChillFlightLogic.worldPeaks()) add(NAME, 'peak-logic.js');
 for (const name of ChillFlightLogic.TOWN_NAMES) {
   add(name, 'chill-flight-logic.js');
 }

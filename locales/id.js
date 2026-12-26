@@ -661,6 +661,8 @@ export default {
   Pyramids: 'Piramida',
   Skeleton: 'Kerangka Raksasa',
   'Great Peak': 'Puncak Agung',
+  'Silver Horn': 'Tanduk Perak',
+  'Frost Crown': 'Mahkota Beku',
   'Christmas village': 'Desa Natal',
   'East portal': 'Portal timur',
   'West portal': 'Portal barat',

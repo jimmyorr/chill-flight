@@ -4872,7 +4872,9 @@ export function generateChunkData({
             : _colorMountainTint;
           _tempColorObj.lerp(rockBase, 1.0 - snowT);
         }
-        const bare = peakBare(worldX, height, worldZ, slopeFactor, simplex);
+        const peak = ChillFlightLogic.peakAt(worldX, worldZ);
+        const bare =
+          peak && peakBare(worldX, height, worldZ, slopeFactor, simplex, peak);
         if (bare > 0) {
           _colorPeakRock
             .copy(_colorMountainTint)

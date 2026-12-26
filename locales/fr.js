@@ -660,6 +660,8 @@ export default {
   Pyramids: 'Pyramides',
   Skeleton: 'Squelette',
   'Great Peak': 'Grand Pic',
+  'Silver Horn': 'Corne d’Argent',
+  'Frost Crown': 'Couronne de Givre',
   'Christmas village': 'Village de Noël',
   'East portal': 'Portail est',
   'West portal': 'Portail ouest',

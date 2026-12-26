@@ -661,6 +661,8 @@ export default {
   Pyramids: 'Piramidi',
   Skeleton: 'Scheletro',
   'Great Peak': 'Gran Picco',
+  'Silver Horn': 'Corno d’Argento',
+  'Frost Crown': 'Corona di Brina',
   'Christmas village': 'Villaggio di Natale',
   'East portal': 'Portale est',
   'West portal': 'Portale ovest',

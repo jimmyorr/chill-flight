@@ -646,6 +646,8 @@ export default {
   Pyramids: 'ピラミッド',
   Skeleton: '骸骨',
   'Great Peak': 'グレートピーク',
+  'Silver Horn': 'シルバーホルン',
+  'Frost Crown': 'フロストクラウン',
   'Christmas village': 'クリスマス村',
   'East portal': '東のポータル',
   'West portal': '西のポータル',

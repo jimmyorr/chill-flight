@@ -615,6 +615,8 @@ export default {
   Pyramids: '金字塔',
   Skeleton: '骸骨',
   'Great Peak': '大雪峰',
+  'Silver Horn': '銀角峰',
+  'Frost Crown': '霜冠峰',
   'Christmas village': '聖誕村',
   'East portal': '東傳送門',
   'West portal': '西傳送門',

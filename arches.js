@@ -402,10 +402,13 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
   }
 }
 
-// The cable car's stations and its lodge (cable-models.js)
+// The cable cars' stations and their lodges (cable-models.js)
 if (ChillFlightLogic.SHOW_OBJECTS !== false) {
-  const line = ChillFlightLogic.cableLine();
-  for (const top of line ? [false, true] : []) {
+  const ends = ChillFlightLogic.cableLines().flatMap((line) => [
+    {line, top: false},
+    {line, top: true},
+  ]);
+  for (const {line, top} of ends) {
     const {position} = stationModel(top).body.geometry().attributes;
     const grid = heightsFromTriangles(position.array, null, ARCH.STEP);
     arches.push(

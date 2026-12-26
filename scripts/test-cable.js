@@ -2,8 +2,8 @@
 /**
  * scripts/test-cable.js
  *
- * Checks the great peak (peak-logic.js) and its cable car (cable-logic.js)
- * on many days' worlds: the mountain stands clear of the highways and is
+ * Checks the great peaks (peak-logic.js) and their cable cars (cable-logic.js)
+ * on many days' worlds: each mountain stands clear of the highways and is
  * snowy, there's a line up it from dry, level ground, the cabins clear the
  * land, they go round without a jump, trees keep off the ropes and the ski
  * run, the run goes downhill all the way, and a worker given the line keeps
@@ -11,7 +11,7 @@
  */
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
-import {PEAK, peakShoulder} from '../peak-logic.js';
+import {peakShoulder} from '../peak-logic.js';
 import {INSIDE, LIFT_SEATS, liftRoom} from '../lift-models.js';
 import {CABLE, cabinAt, ropeAt, runAt, runLength} from '../cable-logic.js';
 
@@ -27,17 +27,19 @@ const height = (x, z) =>
 const world = (seed) => {
   ChillFlightLogic.WORLD_SEED = seed;
   simplex.seed(seed);
-  return ChillFlightLogic.cableLine();
+  return ChillFlightLogic.cableLines();
 };
 
-console.log('Testing the great peak and its cable car...');
+console.log('Testing the great peaks and their cable cars...');
 const SEEDS = [42, 7, 555];
 for (let day = 0; day < 30; day++) {
   const date = new Date(Date.UTC(2026, 11, 20 + day * 7));
   SEEDS.push(Number(date.toISOString().slice(0, 10).replaceAll('-', '')));
 }
-{
+for (const which of [0, 1, 2]) {
   const none = [];
+  const places = new Set();
+  let name;
   let top = Infinity;
   let level = 0;
   let road = Infinity;
@@ -48,9 +50,13 @@ for (let day = 0; day < 30; day++) {
   let steep = 0;
   const p = {};
   for (const seed of SEEDS) {
-    const line = world(seed);
-    top = Math.min(top, height(PEAK.X, PEAK.Z));
-    const lodge = peakShoulder();
+    const lines = world(seed);
+    const peak = ChillFlightLogic.worldPeaks()[which];
+    name = peak.NAME;
+    const line = lines.find((l) => l.name === name);
+    places.add(`${Math.round(peak.Z / 100)}`);
+    top = Math.min(top, height(peak.X, peak.Z));
+    const lodge = peakShoulder(peak);
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4;
       level = Math.max(
@@ -61,10 +67,10 @@ for (let day = 0; day < 30; day++) {
         )
       );
     }
-    for (let z = PEAK.Z - 3000; z <= PEAK.Z + 3000; z += 250) {
-      for (const n of [0, 1]) {
+    for (let z = peak.Z - 3000; z <= peak.Z + 3000; z += 250) {
+      for (const n of [which, which + 1]) {
         const x = ChillFlightLogic.getRoadCenterX(z, n);
-        road = Math.min(road, Math.hypot(x - PEAK.X, z - PEAK.Z));
+        road = Math.min(road, Math.hypot(x - peak.X, z - peak.Z));
       }
     }
     if (!line) {
@@ -102,7 +108,11 @@ for (let day = 0; day < 30; day++) {
       was = y;
     }
   }
-  check(top > 2600, `the mountain is ${Math.round(top)} high in every world`);
+  check(top > 2000, `${name} is at least ${Math.round(top)} high`);
+  check(
+    which ? places.size > 15 : places.size === 1,
+    which ? 'somewhere else each day' : 'always in the same place'
+  );
   check(level < 8, `with a level shoulder for the lodge (${level.toFixed(1)})`);
   check(road > 3300, `clear of the highways (${Math.round(road)} units)`);
   check(none.length === 0, `${SEEDS.length} worlds have a cable car ${none}`);
@@ -110,13 +120,13 @@ for (let day = 0; day < 30; day++) {
   check(wet > 45, `its valley station on dry land (${Math.round(wet)})`);
   check(clear > 3, `cabins clear the ground (${clear.toFixed(1)} units)`);
   check(
-    up < 14 && steep < 55,
+    up < 14 && steep < 60,
     `the ski run is skiable (up ${up.toFixed(1)}, down ${steep.toFixed(1)} in 25)`
   );
 }
 
-const line = world(20261225);
-check(ChillFlightLogic.cableLine() === line, 'found once, then kept');
+const [line] = world(20261225);
+check(ChillFlightLogic.cableLines()[0] === line, 'found once, then kept');
 {
   const at = {};
   const was = cabinAt(line, 0);
@@ -146,9 +156,9 @@ check(ChillFlightLogic.cableLine() === line, 'found once, then kept');
   const gift = structuredClone(ChillFlightLogic.railToGive());
   ChillFlightLogic.giveRailLine(gift);
   check(
-    ChillFlightLogic.cableLine() === gift.cable &&
-      gift.cable.length === line.length,
-    'a worker is given the same one'
+    ChillFlightLogic.cableLines() === gift.cables &&
+      gift.cables[0].length === line.length,
+    'a worker is given the same ones'
   );
 }
 

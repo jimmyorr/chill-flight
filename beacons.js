@@ -145,9 +145,10 @@ function* findMast(cx, cz) {
       if (d < p.half + PYRAMID_CLEAR) return null;
     }
   }
-  // Nor through the cable car's lodge
-  const line = ChillFlightLogic.cableLine();
-  if (line && Math.hypot(bx - line.x1, bz - line.z1) < 170) return null;
+  // Nor through a cable car's lodge
+  for (const line of ChillFlightLogic.cableLines()) {
+    if (Math.hypot(bx - line.x1, bz - line.z1) < 170) return null;
+  }
   // A real summit, not a high plateau or a slope running out of the cell
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4;

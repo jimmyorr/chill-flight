@@ -635,6 +635,8 @@ export default {
   Pyramids: '피라미드',
   Skeleton: '해골',
   'Great Peak': '그레이트 피크',
+  'Silver Horn': '실버 혼',
+  'Frost Crown': '프로스트 크라운',
   'Christmas village': '크리스마스 마을',
   'East portal': '동쪽 포털',
   'West portal': '서쪽 포털',

@@ -658,6 +658,8 @@ export default {
   Pyramids: 'Pirâmides',
   Skeleton: 'Esqueleto',
   'Great Peak': 'Grande Pico',
+  'Silver Horn': 'Chifre de Prata',
+  'Frost Crown': 'Coroa de Gelo',
   'Christmas village': 'Vila de Natal',
   'East portal': 'Portal leste',
   'West portal': 'Portal oeste',

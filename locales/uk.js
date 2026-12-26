@@ -658,6 +658,8 @@ export default {
   Pyramids: 'Піраміди',
   Skeleton: 'Скелет',
   'Great Peak': 'Велика Вершина',
+  'Silver Horn': 'Срібний Ріг',
+  'Frost Crown': 'Крижана Корона',
   'Christmas village': 'Різдвяне селище',
   'East portal': 'Східний портал',
   'West portal': 'Західний портал',

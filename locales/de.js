@@ -661,6 +661,8 @@ export default {
   Pyramids: 'Pyramiden',
   Skeleton: 'Skelett',
   'Great Peak': 'Großer Gipfel',
+  'Silver Horn': 'Silberhorn',
+  'Frost Crown': 'Frostkrone',
   'Christmas village': 'Weihnachtsdorf',
   'East portal': 'Ostportal',
   'West portal': 'Westportal',

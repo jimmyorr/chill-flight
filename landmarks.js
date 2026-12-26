@@ -12,7 +12,6 @@ const pyramids = ChillFlightLogic.pyramidSite(simplex, {WATER_LEVEL: 40});
 const dragon = ChillFlightLogic.dragonSite(simplex, {WATER_LEVEL: 40});
 const portals = ChillFlightLogic.portalSites(simplex, {WATER_LEVEL: 40});
 const towns = ChillFlightLogic.townSites(simplex, {WATER_LEVEL: 40});
-const cable = ChillFlightLogic.cableLine();
 // The Christmas village beside Spruce Field, only in the season
 const xmasVillage = ChillFlightLogic.XMAS
   ? ChillFlightLogic.xmasVillageSite(simplex, {WATER_LEVEL: 40})
@@ -66,20 +65,16 @@ export const LANDMARKS = [
     color: LANDMARK_COLOR,
     symbol: '⩔',
   },
-  // The great snowy mountain with a cable car and a ski run (peak-logic.js):
+  // The great snowy mountains with a cable car and a ski run (peak-logic.js):
   // where the cable car leaves from
-  ...(cable
-    ? [
-        {
-          name: 'Great Peak',
-          x: cable.x0,
-          z: cable.z0,
-          lodge: {x: cable.x1, y: cable.y1, z: cable.z1},
-          color: LANDMARK_COLOR,
-          symbol: '⩓',
-        },
-      ]
-    : []),
+  ...ChillFlightLogic.cableLines().map((line) => ({
+    name: line.name,
+    x: line.x0,
+    z: line.z0,
+    lodge: {x: line.x1, y: line.y1, z: line.z1},
+    color: LANDMARK_COLOR,
+    symbol: '⩓',
+  })),
   ...(pyramids
     ? [
         {
@@ -306,6 +301,8 @@ export const BUGGY_VIEW = {
   Falls: 800,
   Canyon: 250,
   'Great Peak': 240,
+  'Silver Horn': 240,
+  'Frost Crown': 240,
   ...Object.fromEntries(ChillFlightLogic.TOWN_NAMES.map((name) => [name, 480])),
 };
 // Landmarks seen best from one side, whichever way it's coming from (x, z

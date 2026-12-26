@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {state} from './state.js';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
-import {boardCabin, cableLine, moveCabin} from './cable-car.js';
+import {cableCars} from './cable-car.js';
 import {LIFT_SEATS, liftRoom} from './lift-models.js';
 import {seatView, tall} from './seat-view.js';
 import {bringVehicle, isFading, setFov} from './ride.js';
@@ -21,6 +21,7 @@ const SPEED = {MOST: 32, LEAST: 13, EASE: 220};
 const DAY = new THREE.Color(1, 0.98, 0.95);
 const NIGHT = new THREE.Color(0.62, 0.46, 0.3);
 
+let car = null; // The one you're in a cabin of
 let room = null;
 let up = 0; // Units up the line
 let aboard = false;
@@ -32,7 +33,7 @@ const _q = new THREE.Quaternion();
 const _turn = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
-if (cableLine) {
+if (cableCars.length) {
   // (lit as the train's room is, train-ride.js)
   room = new THREE.Mesh(
     liftRoom(),
@@ -66,12 +67,14 @@ export function liftHandlers(all) {
   handlers = all;
 }
 
-/** Into a cabin at the valley station (behind the curtain). */
-export function boardLift() {
+/** Into a cabin of `which` (cableCars) at its valley station (behind the
+ *  curtain). */
+export function boardLift(which) {
+  car = which;
   aboard = true;
   ended = false;
   up = ENDS.ON;
-  boardCabin(up);
+  car.boardCabin(up);
   sit(0);
   room.visible = true;
   view.open(t('Back to flying'), t('Skip to the top'));
@@ -82,7 +85,7 @@ export function boardLift() {
 export function leaveLift() {
   if (!aboard) return;
   aboard = false;
-  boardCabin(null);
+  car.boardCabin(null);
   room.visible = false;
   view.close();
 }
@@ -94,14 +97,14 @@ export const liftPlace = () => at;
 /** Each frame aboard: the rope and the view go on. */
 export function liftAlong(delta) {
   if (!aboard) return;
-  const {length} = cableLine;
+  const {length} = car.line;
   const last = length - ENDS.OFF;
   if (!state.isPaused && !isFading()) {
     const near = Math.min(up - ENDS.ON, last - up) / SPEED.EASE;
     const fast = THREE.MathUtils.smoothstep(near, -0.1, 1);
     up += delta * THREE.MathUtils.lerp(SPEED.LEAST, SPEED.MOST, fast);
   }
-  moveCabin(Math.min(up, last), place, at);
+  car.moveCabin(Math.min(up, last), place, at);
   view.update(delta);
   const eye = LIFT_SEATS[seat];
   camera.position.set(eye.x, eye.y, eye.z).applyMatrix4(place);

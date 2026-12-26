@@ -2,7 +2,7 @@
 /**
  * scripts/test-ski.js
  *
- * Sends scripted skiers (ski-logic.js) down the great peak on several days'
+ * Sends scripted skiers (ski-logic.js) down the great peaks on several days'
  * worlds, over flat faces like the ones drawn, with the run's jumps on them: whether you steer or not you
  * get to the bottom in a sensible time without falling, turning across the
  * hill slows you and a tuck speeds you up, letting go brings you back to the
@@ -121,11 +121,15 @@ const nearest = (some, others) =>
 console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
 const all = [];
-for (const seed of SEEDS) {
-  ChillFlightLogic.WORLD_SEED = seed;
-  simplex.seed(seed);
-  heights = new Map();
-  const line = ChillFlightLogic.cableLine();
+for (const [seed, which] of SEEDS.flatMap((s) =>
+  [0, 1, 2].map((w) => [s, w])
+)) {
+  if (!which) {
+    ChillFlightLogic.WORLD_SEED = seed;
+    simplex.seed(seed);
+    heights = new Map();
+  }
+  const line = ChillFlightLogic.cableLines()[which];
   const course = courseOf(line);
   const jumps = jumpsOn(line, seed);
   snow = (x, z) => jumpsAt(line, jumps, x, z);
@@ -223,7 +227,7 @@ check(
     .join(', ')} units`
 );
 {
-  const {course} = all.at(-1);
+  const {course} = all.at(-3); // (the Great Peak)
   // Held side on, then let go
   const s = newSkier(course, ground);
   for (let i = 0; i < 180; i++) stepSkier(s, 1 / 60, {}, course, ground);

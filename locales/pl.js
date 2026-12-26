@@ -658,6 +658,8 @@ export default {
   Pyramids: 'Piramidy',
   Skeleton: 'Szkielet',
   'Great Peak': 'Wielki Szczyt',
+  'Silver Horn': 'Srebrny Róg',
+  'Frost Crown': 'Mroźna Korona',
   'Christmas village': 'Wioska świąteczna',
   'East portal': 'Portal wschodni',
   'West portal': 'Portal zachodni',
