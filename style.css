@@ -6354,9 +6354,26 @@ body:is(.photo-mode, .riding)
     sans-serif;
   white-space: nowrap;
   cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
-.ride-offer[hidden] {
-  display: none;
+.ride-offer.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+/* It fades in as you come near and out as you leave (over the buttons' own
+   quicker transition above) */
+button.ride-offer:not(.on) {
+  transition:
+    opacity 0.7s ease,
+    visibility 0s 0.7s;
+}
+button.ride-offer.on {
+  transition:
+    opacity 0.35s ease,
+    scale 0.16s ease;
 }
 #ride-fade {
   position: fixed;

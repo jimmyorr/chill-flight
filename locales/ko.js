@@ -968,11 +968,9 @@ export default {
   'Photo mode': '사진 모드',
   'SOMETHING NEARBY': '근처에 뭔가 있어요',
   'Take its photo': '사진을 찍어 보세요',
-  'Ride the train': '기차 타기',
+  Ride: '타기',
   'Step off the train': '기차에서 내리기',
-  'Ride the ferry': '페리 타기',
   'Leave the ferry': '페리에서 내리기',
-  'Ride the balloon': '열기구 타기',
   'Light the burner': '버너 켜기',
   Ski: '스키 타기',
   'Drag left and right to steer, push up to go faster':

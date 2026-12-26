@@ -174,20 +174,23 @@ export function offerButton(board) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'ride-offer';
-  button.hidden = true;
+  let on = false;
   document.body.appendChild(button);
   keepTouches(button);
   button.addEventListener('click', board);
   return {
     get shown() {
-      return !button.hidden;
+      return on;
     },
-    show(on, text) {
-      if (on && offered && offered !== button) on = false;
-      if (on) offered = button;
+    /** It fades in and out (style.css), and can't be tapped on the way out. */
+    show(want, text) {
+      if (want && offered && offered !== button) want = false;
+      if (want) offered = button;
       else if (offered === button) offered = null;
-      if (on && button.textContent !== text) button.textContent = text;
-      if (button.hidden === on) button.hidden = !on;
+      if (want && button.textContent !== text) button.textContent = text;
+      if (want === on) return;
+      on = want;
+      button.classList.toggle('on', on);
     },
   };
 }

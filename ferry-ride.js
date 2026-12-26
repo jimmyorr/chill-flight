@@ -144,7 +144,7 @@ export function updateFerryRide() {
   const far = Math.hypot(ferry.x - x, ferry.z - z);
   offer.show(
     can && !isFading() && far < (offer.shown ? FORGET : OFFER),
-    t('Ride the ferry')
+    t('Ride')
   );
 }
 

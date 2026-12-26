@@ -1000,11 +1000,9 @@ export default {
   'Photo mode': 'Modo foto',
   'SOMETHING NEARBY': 'ALGO CERCA',
   'Take its photo': 'Hazle una foto',
-  'Ride the train': 'Subir al tren',
+  Ride: 'Subir',
   'Step off the train': 'Bajar del tren',
-  'Ride the ferry': 'Subir al ferri',
   'Leave the ferry': 'Bajar del ferri',
-  'Ride the balloon': 'Subir al globo',
   'Light the burner': 'Encender el quemador',
   Ski: 'Esquiar',
   'Drag left and right to steer, push up to go faster':

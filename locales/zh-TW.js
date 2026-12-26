@@ -944,11 +944,9 @@ export default {
   'Photo mode': '拍照模式',
   'SOMETHING NEARBY': '附近有發現',
   'Take its photo': '拍張照片吧',
-  'Ride the train': '搭乘火車',
+  Ride: '搭乘',
   'Step off the train': '下火車',
-  'Ride the ferry': '搭乘渡輪',
   'Leave the ferry': '離開渡輪',
-  'Ride the balloon': '搭乘熱氣球',
   'Light the burner': '點燃燃燒器',
   Ski: '滑雪',
   'Drag left and right to steer, push up to go faster':

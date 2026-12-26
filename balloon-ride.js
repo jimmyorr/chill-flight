@@ -180,7 +180,7 @@ export function updateBalloonRide() {
   }
   offer.show(
     can && !isFading() && found.far < (offer.shown ? FORGET : OFFER),
-    t('Ride the balloon')
+    t('Ride')
   );
 }
 

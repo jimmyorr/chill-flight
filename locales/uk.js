@@ -997,11 +997,9 @@ export default {
   'Photo mode': 'Фоторежим',
   'SOMETHING NEARBY': 'ЩОСЬ ПОРУЧ',
   'Take its photo': 'Сфотографуй це',
-  'Ride the train': 'Сісти на потяг',
+  Ride: 'Сісти',
   'Step off the train': 'Зійти з потяга',
-  'Ride the ferry': 'Покататися на поромі',
   'Leave the ferry': 'Зійти з порома',
-  'Ride the balloon': 'Політати на повітряній кулі',
   'Light the burner': 'Запалити пальник',
   Ski: 'Кататися на лижах',
   'Drag left and right to steer, push up to go faster':

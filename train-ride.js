@@ -167,7 +167,7 @@ export function updateTrainRide() {
   const far = Math.hypot(car.x - x, car.z - z);
   offer.show(
     can && !isFading() && far < (offer.shown ? FORGET : OFFER),
-    t('Ride the train')
+    t('Ride')
   );
 }
 

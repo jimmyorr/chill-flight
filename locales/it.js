@@ -1001,11 +1001,9 @@ export default {
   'Photo mode': 'Modalità foto',
   'SOMETHING NEARBY': 'QUALCOSA QUI VICINO',
   'Take its photo': 'Scattagli una foto',
-  'Ride the train': 'Sali sul treno',
+  Ride: 'Sali a bordo',
   'Step off the train': 'Scendi dal treno',
-  'Ride the ferry': 'Sali sul traghetto',
   'Leave the ferry': 'Lascia il traghetto',
-  'Ride the balloon': 'Sali sulla mongolfiera',
   'Light the burner': 'Accendi il bruciatore',
   Ski: 'Scia',
   'Drag left and right to steer, push up to go faster':

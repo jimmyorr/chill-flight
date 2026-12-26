@@ -1009,11 +1009,9 @@ export default {
   'Photo mode': 'Mode foto',
   'SOMETHING NEARBY': 'ADA SESUATU DI DEKAT SINI',
   'Take its photo': 'Ambil fotonya',
-  'Ride the train': 'Naik kereta',
+  Ride: 'Naik',
   'Step off the train': 'Turun dari kereta',
-  'Ride the ferry': 'Naik feri',
   'Leave the ferry': 'Turun dari feri',
-  'Ride the balloon': 'Naik balon',
   'Light the burner': 'Nyalakan pembakar',
   Ski: 'Main ski',
   'Drag left and right to steer, push up to go faster':

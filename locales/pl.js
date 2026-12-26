@@ -998,11 +998,9 @@ export default {
   'Photo mode': 'Tryb zdjęć',
   'SOMETHING NEARBY': 'COŚ W POBLIŻU',
   'Take its photo': 'Zrób mu zdjęcie',
-  'Ride the train': 'Wsiądź do pociągu',
+  Ride: 'Wsiądź',
   'Step off the train': 'Wysiądź z pociągu',
-  'Ride the ferry': 'Popłyń promem',
   'Leave the ferry': 'Zejdź z promu',
-  'Ride the balloon': 'Poleć balonem',
   'Light the burner': 'Zapal palnik',
   Ski: 'Jedź na nartach',
   'Drag left and right to steer, push up to go faster':

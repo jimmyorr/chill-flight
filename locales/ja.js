@@ -981,11 +981,9 @@ export default {
   'Photo mode': 'フォトモード',
   'SOMETHING NEARBY': '近くに何かある',
   'Take its photo': '写真を撮ろう',
-  'Ride the train': '汽車に乗る',
+  Ride: '乗る',
   'Step off the train': '汽車を降りる',
-  'Ride the ferry': 'フェリーに乗る',
   'Leave the ferry': 'フェリーを降りる',
-  'Ride the balloon': '気球に乗る',
   'Light the burner': 'バーナーをつける',
   Ski: 'スキーをする',
   'Drag left and right to steer, push up to go faster':
