@@ -434,42 +434,62 @@ hooks.rideControls = ({swap, act, turn}) => {
 };
 hooks.isRideFading = () => busy;
 
-// The offer on show (they share one place on the screen, so the first of two
-// near you keeps it)
+// What's near enough to get on (or play, or watch) now. They share one place on
+// the screen, so only the nearest is on show: settleOffers picks it
+const offers = [];
 let offered = null;
-let offer = null; // {text, board}
 /** What there is to get on just here, for a headset: {text, board} or null. */
-export const rideOffer = () => (busy ? null : offer);
+export const rideOffer = () => (busy ? null : offered);
 hooks.boardOffer = () => rideOffer()?.board();
+// Another takes its place only when it's this much nearer, so that the button
+// doesn't change back and forth under your thumb
+const NEARER = 0.75;
 
-/** The button that offers a ride. Returns {show(on, text)}. */
+/** The button that offers a ride. Returns {near, show(want, text, far)}. */
 export function offerButton(board) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'ride-offer';
-  let on = false;
   document.body.appendChild(button);
   keepTouches(button);
   button.addEventListener('click', board);
+  const offer = {button, board, text: '', far: 0, near: false};
+  offers.push(offer);
   return {
-    get shown() {
-      return on;
+    /** Whether it's near enough, on show or not. */
+    get near() {
+      return offer.near;
     },
-    /** It fades in and out (style.css), and can't be tapped on the way out. */
-    show(want, text) {
-      if (want && offered && offered !== button) want = false;
-      if (want) {
-        offered = button;
-        offer = {text, board};
-      } else if (offered === button) {
-        offered = offer = null;
-      }
-      if (want && button.textContent !== text) button.textContent = text;
-      if (want === on) return;
-      on = want;
-      button.classList.toggle('on', on);
+    /** `far` is how far off it is, in units. */
+    show(want, text = offer.text, far = 0) {
+      offer.near = want;
+      offer.text = text;
+      offer.far = far;
+      // (gone at once, but only settleOffers brings one up)
+      if (!want && offered === offer) present(null);
     },
   };
+}
+
+// It fades in and out (style.css), and can't be tapped on the way out
+function present(offer) {
+  offered?.button.classList.remove('on');
+  offered = offer;
+  offered?.button.classList.add('on');
+}
+
+/** Shows the nearest offer; once per frame, after they've all been asked. */
+export function settleOffers() {
+  let best = offered;
+  for (const offer of offers) {
+    if (!offer.near || offer === offered) continue;
+    const limit = best === offered && best ? best.far * NEARER : best?.far;
+    if (!best || offer.far < limit) best = offer;
+  }
+  if (best !== offered) present(best);
+  if (best && best.button.textContent !== best.text) {
+    best.button.textContent = best.text;
+  }
 }
 
 // (warping somewhere from the map leaves the ride: minimap.js, movePlane)

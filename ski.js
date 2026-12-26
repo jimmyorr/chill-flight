@@ -450,11 +450,11 @@ export function updateSkiing() {
     goSkiing(cableCars[start - 1]);
   }
   const {x, z} = planeGroup.position;
+  const away = nearRun(nearest(), x, z);
   offer.show(
-    can &&
-      !isFading() &&
-      nearRun(nearest(), x, z) < (offer.shown ? FORGET : OFFER),
-    t('Ski')
+    can && !isFading() && away < (offer.near ? FORGET : OFFER),
+    t('Ski'),
+    away
   );
 }
 

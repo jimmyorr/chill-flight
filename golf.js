@@ -22,6 +22,7 @@ import {
   M,
   clubFor,
   fromHole,
+  fromLine,
   hit,
   holeHeight,
   lieAt,
@@ -618,11 +619,12 @@ export function updateGolf() {
     goGolfing();
   }
   const {x, z} = planeGroup.position;
+  // (from anywhere along the hole, not only by the tee)
+  const away = fromLine(hole, x, z);
   offer.show(
-    can &&
-      !isFading() &&
-      Math.hypot(x - hole.x, z - hole.z) < (offer.shown ? FORGET : OFFER),
-    t('Golf')
+    can && !isFading() && away < (offer.near ? FORGET : OFFER),
+    t('Golf'),
+    away
   );
 }
 

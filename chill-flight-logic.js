@@ -4206,6 +4206,21 @@ export const ChillFlightLogic = {};
   // the same way. Being tried out: only with ?golf=1
   const links = {world: null, hole: null};
   const GOLF_ON = getSwitchParam('golf') === true;
+  // How far (x, z) is from the nearest railway, ferry or ski run, up to `most`
+  const QUIET = 1700; // Further apart than this, only one's offered at a time
+  function thingsToDo(x, z, most) {
+    const line = railLine();
+    const course = ferryCourse();
+    let far = most;
+    if (line) far = railNear(line, x, z, far)?.dist ?? far;
+    if (course) far = Math.min(far, ferryNear(course, x, z, far));
+    for (const {x0, z0, dx, dz, length} of cableLines()) {
+      const s = Math.max(0, Math.min(length, (x - x0) * dx + (z - z0) * dz));
+      far = Math.min(far, Math.hypot(x - x0 - dx * s, z - z0 - dz * s));
+    }
+    return far;
+  }
+  exports.thingsToDo = thingsToDo;
   function golfHole() {
     const world = railWorld();
     if (!world || coursesOff > 0) return null;
@@ -4219,7 +4234,9 @@ export const ChillFlightLogic = {};
       mulberry32(exports.WORLD_SEED ^ 0x601f),
       (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
       builtOn(),
-      RAIL_CONSTANTS.WATER_LEVEL
+      RAIL_CONSTANTS.WATER_LEVEL,
+      // (so that there's one thing to do at a time)
+      (x, z) => 1 - thingsToDo(x, z, QUIET) / QUIET
     );
     return links.hole;
   }

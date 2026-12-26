@@ -139,7 +139,7 @@ import {
   snowParticles,
   updateWeather,
 } from './weather-manager.js';
-import {updateHeadset} from './ride.js';
+import {settleOffers, updateHeadset} from './ride.js';
 import {
   pulseXRControllers,
   reverseHeadsetDepth,
@@ -864,6 +864,7 @@ function performFrame(timestamp) {
   updateFireworks(delta);
   updateLanterns(delta);
   updateWatch(delta);
+  settleOffers();
   // --- SHADOW TEXEL SNAPPING (View-Space) ---
   updateShadowSnapping();
   // Smoothly interpolate sky shader palettes

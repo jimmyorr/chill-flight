@@ -26,6 +26,7 @@ import {nightKind} from './night-calendar.js';
 import {nightClockState} from './fireworks-logic.js';
 import {
   HOT_AIR,
+  driftsBy,
   findField,
   flightSize,
   goodField,
@@ -100,9 +101,13 @@ let blow = 1;
 let rideTime = 0;
 const minePlace = new THREE.Matrix4();
 const _wind = {x: 0, z: 0};
-// Whether the next flight is to be there already, close ahead: now and then
-// at the start, never after a warp
-let first = FORCED || rng() < HOT_AIR.CLOSE_START;
+// How far ahead the next flight is to be there already, if it is ([least,
+// most]): now and then at the start, never after a warp
+let first = FORCED
+  ? HOT_AIR.FIRST
+  : rng() < HOT_AIR.CLOSE_START
+    ? HOT_AIR.START
+    : null;
 let wait = first ? 0 : nextWait(rng, 'day');
 const last = new THREE.Vector3();
 // Balloons nearer than this will do for a ride from the Activities screen,
@@ -124,8 +129,16 @@ const ground = (x, z) => Math.max(WATER_LEVEL, getElevation(x, z));
 const field = (x, z) =>
   goodField(x, z, getElevation, WATER_LEVEL) &&
   ChillFlightLogic.alienAt(x, z, simplex) < 0.05 &&
-  // (nor where there'll be fireworks or lanterns tonight)
-  (FORCED || !hooks.nearNightEvent?.(x, z));
+  // (nor where there'll be fireworks or lanterns tonight, or something else
+  // to do, unless they're asked for)
+  (FORCED || first === HOT_AIR.FIRST || outOfTheWay(x, z));
+function outOfTheWay(x, z) {
+  if (hooks.nearNightEvent?.(x, z)) return false;
+  const reach = HOT_AIR.KEEP_OFF;
+  if (ChillFlightLogic.thingsToDo(x, z, reach) < reach) return false;
+  const hole = ChillFlightLogic.golfHole();
+  return !hole || !driftsBy(x, z, wind, hole, reach + hole.length);
+}
 
 // By night they fly only when it's their turn, not the fireworks' or the
 // lanterns' (night-calendar.js)
@@ -147,9 +160,9 @@ function setOut(at, {least = 0, heading = null, anywhere = RIDING} = {}) {
   const site =
     findField(rng, from, wind, field, how) ??
     (anywhere && first ? findField(rng, from, wind, () => true, how) : null);
-  // (only one there at the start is close by: later ones grow from the haze)
+  // (one there at the start is full size: later ones grow from the haze)
   const close = first;
-  first = false;
+  first = null;
   if (!site) {
     wait = RETRY;
     return;
@@ -215,7 +228,7 @@ export function bringBalloons() {
   balloons.length = 0;
   for (const from of [at, HEARTLAND]) {
     for (let k = 0; k < 8 && !balloons.length; k++) {
-      first = true;
+      first = HOT_AIR.FIRST;
       const anywhere = from === HEARTLAND && k === 7;
       setOut(from, {least: 5, heading: (k * Math.PI) / 4, anywhere});
     }
@@ -265,7 +278,7 @@ export function updateHotAirBalloons(delta) {
       velocity.set(0, 0, 0);
       if (!balloons.some((b) => !isFar(b, at))) {
         balloons.length = 0;
-        first = FORCED;
+        first = FORCED ? HOT_AIR.FIRST : null;
         wait = FORCED ? 0 : nextWait(rng, hourKind(state.sunY));
       }
     }

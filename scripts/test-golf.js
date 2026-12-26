@@ -82,6 +82,7 @@ for (let day = 0; day < 12; day++) {
   const poking = [];
   const lost = [];
   const rounds = [];
+  const busy = [];
   for (const seed of SEEDS) {
     const hole = world(seed);
     if (!hole) {
@@ -106,6 +107,12 @@ for (let day = 0; day < 12; day++) {
         }
       }
     }
+    const {x: x1, z: z1} = fromHole(hole, hole.length, 0);
+    const quiet = Math.min(
+      ChillFlightLogic.thingsToDo(hole.x, hole.z, 1700),
+      ChillFlightLogic.thingsToDo(x1, z1, 1700)
+    );
+    if (quiet < 1450) busy.push(`${seed}: ${Math.round(quiet)}`);
     // Someone who aims at the flag and hits it as far as it says
     const ground = groundOf(hole);
     const ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
@@ -133,6 +140,10 @@ for (let day = 0; day < 12; day++) {
   const mean = rounds.reduce((a, b) => a + b, 0) / rounds.length;
   check(!none.length, `Every day has a hole (none on: ${none})`);
   check(!blocked.length, `Nothing in its way (${[...new Set(blocked)]})`);
+  check(
+    !busy.length,
+    `Too far from the train, ferry and skiing to be offered both (${busy})`
+  );
   check(!poking.length, `The land lies under it (${[...new Set(poking)]})`);
   check(!lost.length, `Every hole can be holed out (not: ${lost})`);
   check(

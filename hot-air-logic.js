@@ -18,12 +18,14 @@ export const HOT_AIR = {
   // Seconds after one flight is left behind until the next
   WAIT_GOLDEN: [15, 40],
   WAIT: [60, 120],
-  // How many starts of the game in all have a flight close ahead already
+  // How many starts of the game in all have a flight in sight ahead already
   // (the rest wait for theirs, as you do after a warp)
   CLOSE_START: 0.25,
-  // How far off a flight appears: one there at the start, later (a few
-  // pixels tall in the haze), and for someone hardly moving
+  // How far off a flight appears: one brought for a ride, one there at the
+  // start (something to fly to), later (a few pixels tall in the haze), and
+  // for someone hardly moving
   FIRST: [950, 1600],
+  START: [2600, 3600],
   AHEAD: [5200, 6600],
   STILL: [2800, 3800],
   STILL_SPEED: 40,
@@ -41,6 +43,10 @@ export const HOT_AIR = {
   RIDE_WIND: 2.6,
   // How far downwind they look for rising ground
   LOOK: 700,
+  // They set out this far from the train, the ferry and the ski runs, and
+  // never drift this near a golf course in the first so many units
+  KEEP_OFF: 1600,
+  DRIFT: 5000,
 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -85,13 +91,21 @@ export function goodField(x, z, elevationAt, waterLevel) {
   return true;
 }
 
+/** Whether a flight from (x, z) would drift by within `reach` of `place`. */
+export function driftsBy(x, z, wind, place, reach) {
+  const dx = place.x - x;
+  const dz = place.z - z;
+  const along = clamp(dx * wind.x + dz * wind.z, 0, HOT_AIR.DRIFT);
+  return Math.hypot(dx - wind.x * along, dz - wind.z * along) < reach;
+}
+
 /**
  * Where the next flight sets out ({x, z}), or null if there's no good field
  * that way: ahead of `at` ({x, z, vx, vz}), or upwind of someone hardly
- * moving, so it drifts by. `first` puts it close, `heading` ({x, z}) being
- * the way they look; ok(x, z) turns places down.
+ * moving, so it drifts by. `first` puts it that far off ([least, most]),
+ * `heading` ({x, z}) being the way they look; ok(x, z) turns places down.
  */
-export function findField(rng, at, wind, ok, {first = false, heading} = {}) {
+export function findField(rng, at, wind, ok, {first = null, heading} = {}) {
   const speed = Math.hypot(at.vx, at.vz);
   const still = !first && speed < HOT_AIR.STILL_SPEED;
   let dx = first ? heading.x : still ? -wind.x : at.vx;
@@ -99,7 +113,7 @@ export function findField(rng, at, wind, ok, {first = false, heading} = {}) {
   const len = Math.hypot(dx, dz) || 1;
   dx /= len;
   dz /= len;
-  const range = first ? HOT_AIR.FIRST : still ? HOT_AIR.STILL : HOT_AIR.AHEAD;
+  const range = first ? first : still ? HOT_AIR.STILL : HOT_AIR.AHEAD;
   for (let i = 0; i < 24; i++) {
     // Off to one side first, wider with each try
     const turn = (rng() < 0.5 ? -1 : 1) * lerp(0.12, 0.3 + i * 0.03, rng());

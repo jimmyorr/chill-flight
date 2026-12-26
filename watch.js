@@ -291,7 +291,7 @@ let look = 0;
 /** Shows or hides the offer; called once per frame while flying. */
 export function updateWatch(delta) {
   if (!running || seated) return;
-  if (offer.shown && !canRide()) offer.show(false);
+  if (offer.near && !canRide()) offer.show(false);
   // (a few times a second is plenty)
   look -= delta;
   if (look > 0) return;
@@ -310,8 +310,11 @@ export function updateWatch(delta) {
   const {x, z} = planeGroup.position;
   const far = Math.hypot(on.x - x, on.z - z);
   offer.show(
-    can && far < (offer.shown ? FORGET : OFFER),
-    on.kind === 'fireworks' ? t('Watch the fireworks') : t('Watch the lanterns')
+    can && far < (offer.near ? FORGET : OFFER),
+    on.kind === 'fireworks'
+      ? t('Watch the fireworks')
+      : t('Watch the lanterns'),
+    far
   );
 }
 

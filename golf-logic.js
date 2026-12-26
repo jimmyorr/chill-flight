@@ -19,6 +19,7 @@ export const GOLF = {
   FAIRWAY: 58,
   TRIES: 900,
   GOOD: 5, // A place lying this well will do (traceHole's `bad`)
+  CROWDED: 40, // As bad as this right beside something else to do
   GRADE: 0.05,
   OVER_WATER: 9,
   BED_STEP: 25,
@@ -62,6 +63,11 @@ const offMiddle = (hole, s, c) =>
   );
 
 const _at = {s: 0, c: 0};
+/** How far (x, z) is from the line between the tee and the green. */
+export function fromLine(hole, x, z) {
+  const {s, c} = toHole(hole, x, z, _at);
+  return Math.hypot(Math.max(0, -s, s - hole.length), c);
+}
 /** How far (x, z) is outside the ground laid for the hole (less than 0 on
  *  it), or Infinity well away from it. */
 export function outsideHole(hole, x, z) {
@@ -171,9 +177,10 @@ export function lieAt(hole, x, z) {
 /**
  * The hole in this world, or null if there's nowhere for one. `random` (0 to
  * 1 each call) draws it, `height(x, z)` is the land without it and
- * `blocked(x, z)` whether something's in the way.
+ * `blocked(x, z)` whether something's in the way. `crowd(x, z)`, 0 to 1, is
+ * how much else there is to do nearby: it's kept away from that if it can be.
  */
-export function traceHole(random, height, blocked, water) {
+export function traceHole(random, height, blocked, water, crowd = () => 0) {
   const {LENGTH, WIDE, BEHIND, PAST, TRIES, GOOD, BED_STEP} = GOLF;
   const between = ([lo, hi]) => lo + (hi - lo) * random();
   let best = null;
@@ -191,6 +198,10 @@ export function traceHole(random, height, blocked, water) {
       bend: between([35, 85]) * (random() < 0.5 ? 1 : -1),
     };
     let bad = 0;
+    for (const s of [0, length / 2, length]) {
+      const {x, z} = fromHole(hole, s, 0);
+      bad = Math.max(bad, crowd(x, z) * GOLF.CROWDED * 11);
+    }
     let first = 0;
     let last = 0;
     // (from end to end, giving up once it's worse than the best)

@@ -152,8 +152,9 @@ export function updateTrainRide() {
   const {x, z} = planeGroup.position;
   const far = Math.hypot(car.x - x, car.z - z);
   offer.show(
-    can && !isFading() && far < (offer.shown ? FORGET : OFFER),
-    t('Ride')
+    can && !isFading() && far < (offer.near ? FORGET : OFFER),
+    t('Ride'),
+    far
   );
 }
 

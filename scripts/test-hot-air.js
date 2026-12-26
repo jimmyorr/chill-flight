@@ -10,6 +10,7 @@
 import {BASKET, BASKET_SEATS, basketModel} from '../basket-model.js';
 import {
   HOT_AIR,
+  driftsBy,
   findField,
   flightSize,
   goodField,
@@ -84,6 +85,20 @@ check('not from a hillside', !goodField(0, 0, (x) => 200 + x * 0.6, WATER));
   check(
     'upwind of a parked player, so it drifts by',
     still.x * wind.x + still.z * wind.z < 0
+  );
+  const start = findField(rng, {x: 0, z: 0, vx: 0, vz: 0}, wind, () => true, {
+    first: HOT_AIR.START,
+    heading: {x: 0, z: -1},
+  });
+  check(
+    'one there at the start is ahead, too far to be offered a ride in',
+    start.z < 0 && Math.hypot(start.x, start.z) > 800 + HOT_AIR.SPREAD
+  );
+  check(
+    'knows what it would drift over, and what is upwind or to the side',
+    driftsBy(0, 0, wind, {x: 2400, z: 1800}, 500) &&
+      !driftsBy(0, 0, wind, {x: -2400, z: -1800}, 500) &&
+      !driftsBy(0, 0, wind, {x: -1800, z: 2400}, 500)
   );
   const none = findField(rng, {x: 0, z: 0, vx: 0, vz: 0}, wind, () => false);
   check('nowhere, over the open sea', none === null);
