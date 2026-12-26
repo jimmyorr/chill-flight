@@ -285,5 +285,58 @@ const settle = (promise) =>
   );
 }
 
+// 11. Several jobs each while loading (setJobsEach), one each in flight
+{
+  const {factory, made} = makeFactory(['ok', 'ok']);
+  const m = new TerrainWorkerManager(2, {
+    createWorker: factory,
+    jobTimeoutMs: 1000,
+  });
+  m.setJobsEach(3);
+  const all = [];
+  for (let i = 0; i < 10; i++) all.push(settle(m.requestChunk(i, 0)));
+  check(
+    'each worker is sent its share ahead of time, taking turns',
+    made.every((w) => w.jobs === 3) &&
+      m.jobQueue.length === 4 &&
+      made[0].messages[0].chunkX + made[1].messages[0].chunkX === 1,
+    made.map((w) => w.jobs).join()
+  );
+  m.setJobsEach(1);
+  made[0].onmessage({
+    data: {id: made[0].messages[0].id, status: 'success'},
+  });
+  check(
+    'back at one each, a worker finishes what it has first',
+    made[0].jobs === 3 && m.jobQueue.length === 4
+  );
+  const results = await Promise.all(all);
+  check(
+    'and every request resolves',
+    results.every((r) => r === 'resolved') &&
+      m.idleWorkers.length === 2 &&
+      m.busyWorkers.size === 0,
+    JSON.stringify(results)
+  );
+}
+
+// 12. A worker that dies with several jobs loses only the one it was on
+{
+  const {factory} = makeFactory(['ok', 'dead']);
+  const m = new TerrainWorkerManager(2, {
+    createWorker: factory,
+    jobTimeoutMs: 50,
+  });
+  m.setJobsEach(3);
+  const results = await Promise.all(
+    [0, 1, 2, 3, 4, 5, 6].map((i) => settle(m.requestChunk(i, 0)))
+  );
+  check(
+    'a dead worker with several jobs loses one, and the rest are done',
+    results.filter((r) => r.startsWith('rejected')).length === 1,
+    JSON.stringify(results)
+  );
+}
+
 if (failed) process.exit(1);
 console.log('All terrain worker manager tests passed.');
