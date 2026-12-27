@@ -53,6 +53,7 @@ export function togglePause() {
 
     updatePauseMenuMusicInfo();
     hooks.syncTimeOfDayRow?.();
+    hooks.warmMap?.(true);
 
     if (checkVRPresenting() && hooks.openVRPauseMenu) {
       hooks.openVRPauseMenu();

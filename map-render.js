@@ -5,7 +5,7 @@
 // export page (debug/debug-export-map.html) draw with it.
 import {railXAt} from './rail-logic.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {SimplexNoise} from './noise.js';
+import {simplex as defaultSimplex} from './noise.js';
 import {mapColor, shadeMapPixel} from './map-palette.js';
 
 const CONSTANTS = {
@@ -15,17 +15,23 @@ const CONSTANTS = {
   MAP_WORLD_SIZE: 10000,
 };
 
-// Workers build their own noise for the seed they're given
-let workerSimplex = null;
-let workerSeed = null;
+// At regional/overview map scales (upp >= 8), 3D road trenches and track cuts
+// are sub-pixel and drawRoads() paints every highway, slip road, track, and
+// railway cleanly over the relief. Skipping per-pixel road grading avoids
+// thousands of multi-sample highway profile lookups on coarse tiles.
+const MAP_ELEV_OPTIONS = {ignoreRoads: true};
+
+// Workers reuse noise.js's simplex (which ChillFlightLogic.giveRailLine()
+// attaches precomputed worldFacts caches to), only re-seeding when the seed
+// actually changes so those caches stay hot on the first tile.
 function simplexFor(seed) {
-  if (seed !== workerSeed) {
+  if (ChillFlightLogic.WORLD_SEED !== seed) {
     ChillFlightLogic.WORLD_SEED = seed;
-    workerSimplex = SimplexNoise();
-    ChillFlightLogic.setRoadNoise(workerSimplex);
-    workerSeed = seed;
   }
-  return workerSimplex;
+  if (defaultSimplex.currentSeed !== seed) {
+    defaultSimplex.seed(seed);
+  }
+  return defaultSimplex;
 }
 
 // RGBA pixels for rows rowStart to rowEnd of an image `width` pixels wide,
@@ -56,6 +62,8 @@ export function renderMapRows({
   const w = width + 2;
   const rows = rowEnd - rowStart + 2;
   const heights = new Float32Array(w * rows);
+  const elevOptions =
+    mode !== 'gray' && upp >= 8 ? MAP_ELEV_OPTIONS : undefined;
   for (let r = 0; r < rows; r++) {
     const wz = z0 + (rowStart - 1 + r + 0.5) * upp;
     for (let c = 0; c < w; c++) {
@@ -64,7 +72,8 @@ export function renderMapRows({
         wz,
         simplex,
         CONSTANTS,
-        null
+        null,
+        elevOptions
       );
     }
   }

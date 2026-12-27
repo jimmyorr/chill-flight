@@ -69,6 +69,7 @@ import {uiImpactHaptic} from './haptics.js';
 
   const constants = {
     WATER_LEVEL: 40,
+    MOUNTAIN_LEVEL: 180,
     MAP_WORLD_SIZE: 10000,
     MAP_HEIGHT_SCALE: 400,
   };
@@ -767,6 +768,7 @@ import {uiImpactHaptic} from './haptics.js';
     const coarse = Math.min(MAX_LEVEL, level + 2);
     const wanted = [];
     const coarseWanted = new Map();
+    let allCovered = true;
     targetCtx.imageSmoothingEnabled = true;
     targetCtx.imageSmoothingQuality = 'low';
     const tx0 = Math.floor(vMinX / tileWorld);
@@ -787,6 +789,7 @@ import {uiImpactHaptic} from './haptics.js';
           targetCtx.drawImage(tile, x, y, w, h);
           continue;
         }
+        let hadFallback = false;
         const top = Math.min(MAX_LEVEL, level + FALLBACK_LEVELS);
         for (let up = level + 1; up <= top; up++) {
           const k = 2 ** (up - level);
@@ -806,9 +809,11 @@ import {uiImpactHaptic} from './haptics.js';
               w,
               h
             );
+            hadFallback = true;
             break;
           }
         }
+        if (!hadFallback) allCovered = false;
         const d = Math.hypot(
           (tx + 0.5) * tileWorld - centerX,
           (tz + 0.5) * tileWorld - centerZ
@@ -830,25 +835,155 @@ import {uiImpactHaptic} from './haptics.js';
       ...coarseWanted.values(),
       ...wanted.map(([, lvl, tx, tz]) => [lvl, tx, tz]),
     ]);
+    return allCovered;
+  }
+
+  // Lightweight instant viewport preview shown underneath drawMapTiles on a
+  // cold map open (before workers finish the first coarse/sharp tiles), so the
+  // player never stares at a blank dark-blue screen. Rendered once on open
+  // (~20 ms) only when at least one visible tile has neither a sharp nor coarse
+  // cached tile, and cleared automatically as soon as tiles cover the view.
+  const FS_PREVIEW_MAX_DIM = 64;
+  const FS_PREVIEW_ELEV_OPTS = {ignoreRoads: true};
+  let fsPreview = null; // {canvas, x0, z0, worldW, worldH, worldKey}
+  let fsOpening = false;
+
+  function currentMapWorldKey() {
+    return `${ChillFlightLogic.WORLD_SEED}:${ChillFlightLogic.CONTINENT}:${ChillFlightLogic.customMap ? ChillFlightLogic.customMap.width : 0}`;
+  }
+
+  function hasTileCoverage(vMinX, vMinZ, unitsPerPixel, screenW, screenH) {
+    const level = MapTiles.levelFor(unitsPerPixel);
+    const tileWorld = TILE_PX * MapTiles.upp(level);
+    const tx0 = Math.floor(vMinX / tileWorld);
+    const tz0 = Math.floor(vMinZ / tileWorld);
+    const tx1 = Math.floor((vMinX + screenW * unitsPerPixel) / tileWorld);
+    const tz1 = Math.floor((vMinZ + screenH * unitsPerPixel) / tileWorld);
+    const top = Math.min(MAX_LEVEL, level + FALLBACK_LEVELS);
+    for (let tz = tz0; tz <= tz1; tz++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        if (mapTiles.get(level, tx, tz)) continue;
+        let found = false;
+        for (let up = level + 1; up <= top; up++) {
+          const k = 2 ** (up - level);
+          if (mapTiles.get(up, Math.floor(tx / k), Math.floor(tz / k))) {
+            found = true;
+            break;
+          }
+        }
+        if (!found) return false;
+      }
+    }
+    return true;
+  }
+
+  function buildFsPreview(centerX, centerZ, currentRadius, screenW, screenH) {
+    if (!simplex || screenW <= 0 || screenH <= 0) {
+      fsPreview = null;
+      return;
+    }
+    const minDim = Math.min(screenW, screenH);
+    const upp = (currentRadius * 2) / minDim;
+    const visW = screenW * upp;
+    const visH = screenH * upp;
+    const vMinX = centerX - visW / 2;
+    const vMinZ = centerZ - visH / 2;
+    if (hasTileCoverage(vMinX, vMinZ, upp, screenW, screenH)) {
+      fsPreview = null;
+      return;
+    }
+
+    // Pad slightly so an immediate small pan stays covered while tiles stream in
+    const pad = 1.15;
+    const worldW = visW * pad;
+    const worldH = visH * pad;
+    const x0 = centerX - worldW / 2;
+    const z0 = centerZ - worldH / 2;
+    const scale = FS_PREVIEW_MAX_DIM / Math.max(screenW, screenH);
+    const pw = Math.max(16, Math.round(screenW * scale));
+    const ph = Math.max(16, Math.round(screenH * scale));
+    const stepX = worldW / pw;
+    const stepZ = worldH / ph;
+    const spacing = (stepX + stepZ) * 0.5;
+
+    constants.WATER_LEVEL = WATER_LEVEL;
+    constants.MAP_WORLD_SIZE = MAP_WORLD_SIZE;
+    constants.MAP_HEIGHT_SCALE = MAP_HEIGHT_SCALE;
+
+    const previewCanvas = fsPreview?.canvas || document.createElement('canvas');
+    previewCanvas.width = pw;
+    previewCanvas.height = ph;
+    const pCtx = previewCanvas.getContext('2d');
+    const imgData = pCtx.createImageData(pw, ph);
+    const data = imgData.data;
+
+    // 1-px border all round for seamless relief hillshade
+    const gw = pw + 2;
+    const gh = ph + 2;
+    const heights = new Float32Array(gw * gh);
+    for (let r = 0; r < gh; r++) {
+      const wz = z0 + (r - 0.5) * stepZ;
+      for (let c = 0; c < gw; c++) {
+        const wx = x0 + (c - 0.5) * stepX;
+        let h;
+        try {
+          h = ChillFlightLogic.getElevation(
+            wx,
+            wz,
+            simplex,
+            constants,
+            null,
+            FS_PREVIEW_ELEV_OPTS
+          );
+        } catch {
+          h = WATER_LEVEL;
+        }
+        heights[r * gw + c] = h;
+      }
+    }
+
+    for (let r = 1; r < gh - 1; r++) {
+      const wz = z0 + (r - 0.5) * stepZ;
+      for (let c = 1; c < gw - 1; c++) {
+        const wx = x0 + (c - 0.5) * stepX;
+        const hIdx = r * gw + c;
+        mapColor(heights[hIdx], wx, wz, simplex, _color);
+        shadeMapPixel(_color, heights, hIdx, gw, gh, spacing);
+        const out = ((r - 1) * pw + (c - 1)) * 4;
+        data[out] = _color[0];
+        data[out + 1] = _color[1];
+        data[out + 2] = _color[2];
+        data[out + 3] = 255;
+      }
+    }
+    pCtx.putImageData(imgData, 0, 0);
+    fsPreview = {
+      canvas: previewCanvas,
+      x0,
+      z0,
+      worldW,
+      worldH,
+      worldKey: currentMapWorldKey(),
+    };
   }
 
   // Draws the tiles the map would open on now (around the plane, at the
   // current zoom) ahead of time, so the first open shows the map at once
   // instead of every map worker starting up and drawing while you wait.
   // Deferred until after the opening intro swoop so spawning the map worker
-  // pool never competes with the first seconds of flight, then runs every
-  // 10 seconds; cached tiles cost nothing, and opening the map early still
-  // draws immediately on demand.
+  // pool never competes with the first seconds of flight (unless the player
+  // pauses, when CPU cores are idle), then runs every 10 seconds; cached tiles
+  // cost nothing, and opening the map early still draws immediately on demand.
   const MAP_WARM_DELAY_MS = 6000;
   let mapWarmTimer = null;
   let mapWarmDelayTimer = null;
   function warmMapView() {
+    if (fsVisible || fsOpening || !planeGroup || state.isLoadingUnseen) return;
     if (!mapWarmTimer) {
       mapWarmTimer = setInterval(warmMapView, 10000);
       // Size the canvas now too: it's a large allocation
       resizeFsCanvas();
     }
-    if (fsVisible || !planeGroup) return;
     const screenW = window.innerWidth;
     const screenH = window.innerHeight;
     const upp = (fsViewRadius * 2) / Math.min(screenW, screenH);
@@ -881,7 +1016,15 @@ import {uiImpactHaptic} from './haptics.js';
       ...tilesAt(level),
     ]);
   }
-  hooks.warmMap = () => {
+  hooks.warmMap = (immediate = false) => {
+    if (immediate) {
+      if (mapWarmDelayTimer) {
+        clearTimeout(mapWarmDelayTimer);
+        mapWarmDelayTimer = null;
+      }
+      warmMapView();
+      return;
+    }
     if (mapWarmTimer || mapWarmDelayTimer) return;
     mapWarmDelayTimer = setTimeout(() => {
       mapWarmDelayTimer = null;
@@ -910,10 +1053,28 @@ import {uiImpactHaptic} from './haptics.js';
     targetCtx.fillStyle = '#142a54';
     targetCtx.fillRect(0, 0, screenW, screenH);
 
+    // 0.5 Instant cold-open preview underneath streaming tiles (cleared once
+    // every visible tile has a sharp or coarse cached tile)
+    if (
+      pixelRatio === 1 &&
+      fsPreview &&
+      fsPreview.worldKey === currentMapWorldKey()
+    ) {
+      targetCtx.imageSmoothingEnabled = true;
+      targetCtx.imageSmoothingQuality = 'low';
+      targetCtx.drawImage(
+        fsPreview.canvas,
+        (fsPreview.x0 - vMinX) / worldUnitsPerPixel,
+        (fsPreview.z0 - vMinZ) / worldUnitsPerPixel,
+        fsPreview.worldW / worldUnitsPerPixel,
+        fsPreview.worldH / worldUnitsPerPixel
+      );
+    }
+
     // 1. The map itself, from cached tiles (map-tiles.js): coarser levels
     // first, then the sharp level over them, so the view fills in at once
     // and sharpens as tiles arrive
-    drawMapTiles(
+    const allCovered = drawMapTiles(
       targetCtx,
       vMinX,
       vMinZ,
@@ -922,6 +1083,9 @@ import {uiImpactHaptic} from './haptics.js';
       screenH,
       pixelRatio
     );
+    if (allCovered && pixelRatio === 1 && fsPreview) {
+      fsPreview = null;
+    }
 
     // 1.5 Land not yet charted today (?fog=1)
     drawCharting(
@@ -1418,6 +1582,13 @@ import {uiImpactHaptic} from './haptics.js';
       fsViewCenterZ = planeGroup.position.z;
       fsHasCenteredOnPlane = true;
       stopPanInertia();
+      buildFsPreview(
+        fsViewCenterX,
+        fsViewCenterZ,
+        fsViewRadius,
+        window.innerWidth,
+        window.innerHeight
+      );
       updateCoordsDisplay();
       updateFsMapUrlParams(true);
     }
@@ -1465,7 +1636,12 @@ import {uiImpactHaptic} from './haptics.js';
       getComputedStyle(pauseOverlay).display !== 'none'
     );
     trackScreen('map');
-    if (!state.isPaused) togglePause();
+    fsOpening = true;
+    try {
+      if (!state.isPaused) togglePause();
+    } finally {
+      fsOpening = false;
+    }
     // The pause menu sits under the map, and its blurred backdrop would
     // still be redrawn every frame
     if (pauseOverlay) pauseOverlay.classList.add('under-map');
@@ -1491,6 +1667,13 @@ import {uiImpactHaptic} from './haptics.js';
     updateCoordsDisplay();
     updateWarpPanel();
     resizeFsCanvas();
+    buildFsPreview(
+      fsViewCenterX,
+      fsViewCenterZ,
+      fsViewRadius,
+      window.innerWidth,
+      window.innerHeight
+    );
     renderFullscreenMap();
     if (fsAnimFrameId) cancelAnimationFrame(fsAnimFrameId);
     fsAnimFrameId = requestAnimationFrame(fsAnimationLoop);
@@ -1762,6 +1945,7 @@ import {uiImpactHaptic} from './haptics.js';
     stopPanInertia();
     panSamples.length = 0;
     fsLastFrameTime = 0;
+    fsPreview = null;
 
     updateUrlParams({}, [
       'fullscreenmap',

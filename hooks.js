@@ -15,6 +15,7 @@ export const hooks = {
   fullscreenMap: null, // minimap.js: {open, close, toggle, isOpen, syncUrlParams}
   vrMap: null, // minimap.js: in-VR 3D world map controller
   minimap: null, // minimap.js: {toggle, isVisible}
+  warmMap: null, // minimap.js: (immediate?) => void, pre-renders map tiles around plane
   beforeRender: null, // terrain-chunks.js: (camera) => void, trims prop tiles to its view
   clearFarTerrain: null, // far-terrain.js: drops the distant terrain ring
   perfTest: null, // perf-test.js: {drawAgain, endFrame} in ?perf=test, {oldWay} in ?perf=fly
