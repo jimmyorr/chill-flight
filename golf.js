@@ -528,13 +528,16 @@ function aimWell() {
   charge = 0;
 }
 
+const gone = () => Math.hypot(ball.x - spot.x, ball.z - spot.z);
 function tellCard() {
   cardTop.textContent = t('Hole {hole} · Par {par} · Shot {shot}', {
     hole: course.holes.indexOf(hole) + 1,
     par: hole.par,
     shot: mode === 'swing' || mode === 'fly' ? shots : shots + 1,
   });
-  cardLine.textContent = `${lieName(lie)} · ${length(toGo)}`;
+  // (how far it's gone, while it's on its way)
+  cardLine.textContent =
+    mode === 'fly' ? length(gone()) : `${lieName(lie)} · ⚑ ${length(toGo)}`;
   const c = CLUBS[club];
   clubBtn.textContent = `${clubName(c.id)} · ${length(reachOf(c, lie, toGo))}`;
 }
@@ -616,6 +619,13 @@ function finish() {
   againBtn.textContent = over ? t('Play again') : t('Next hole');
   resultEl.hidden = false;
   end.hidden = false;
+}
+
+// How far that one went, and what it's come to rest on
+function sayHowFar() {
+  const where = lieAt(hole, ball.x, ball.z);
+  if (CLUBS[club].putts || where === 'out' || where === 'water') return;
+  say(`${length(gone())} · ${lieName(where)}`, 2600);
 }
 
 // Over to where it lies, for the next one
@@ -1213,9 +1223,13 @@ function golfAlong(delta) {
     else if (mode === 'fly') {
       moveBall(step);
       toGo = Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
+      tellCard();
       if (ball.holed) finish();
       else if (!ball.moving) {
-        if (!restedAt) restedAt = clock;
+        if (!restedAt) {
+          restedAt = clock;
+          sayHowFar();
+        }
         if (clock - restedAt > 0.7) walkUp();
       }
       if (mode !== 'fly') restedAt = 0;
