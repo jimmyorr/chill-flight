@@ -666,6 +666,7 @@ export default {
   'Alien track': 'Tor obcych',
   'LAP TIME': 'CZAS OKRĄŻENIA',
   'New corners every day': 'Codziennie nowe zakręty',
+  'Drive the track': 'Przejedź się po torze',
   'Leave the race track': 'Opuść tor wyścigowy',
   'New best': 'Nowy rekord',
   'East portal': 'Portal wschodni',

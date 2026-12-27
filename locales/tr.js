@@ -668,6 +668,7 @@ export default {
   'Alien track': 'Uzaylı pisti',
   'LAP TIME': 'TUR SÜRESİ',
   'New corners every day': 'Her gün yeni virajlar',
+  'Drive the track': 'Pistte sür',
   'Leave the race track': 'Yarış pistinden ayrıl',
   'New best': 'Yeni rekor',
   'East portal': 'Doğu geçidi',

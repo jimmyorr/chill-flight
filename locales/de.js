@@ -669,6 +669,7 @@ export default {
   'Alien track': 'Alien-Strecke',
   'LAP TIME': 'RUNDENZEIT',
   'New corners every day': 'Jeden Tag neue Kurven',
+  'Drive the track': 'Die Strecke fahren',
   'Leave the race track': 'Die Rennstrecke verlassen',
   'New best': 'Neuer Rekord',
   'East portal': 'Ostportal',

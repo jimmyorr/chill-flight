@@ -666,6 +666,7 @@ export default {
   'Alien track': 'Circuito alienígena',
   'LAP TIME': 'TIEMPO DE VUELTA',
   'New corners every day': 'Curvas nuevas cada día',
+  'Drive the track': 'Conducir en el circuito',
   'Leave the race track': 'Salir del circuito',
   'New best': 'Nuevo récord',
   'East portal': 'Portal este',

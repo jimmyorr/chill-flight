@@ -183,6 +183,7 @@ import {updateTrain} from './train.js';
 import {updateTrainRide} from './train-ride.js';
 import {updateSkiing} from './ski.js';
 import {updateGolf} from './golf.js';
+import {updateTrackVisit} from './track-visit.js';
 import {updateFerry} from './ferry.js';
 import {updateFerryRide} from './ferry-ride.js';
 import {updateBalloonRide} from './balloon-ride.js';
@@ -853,6 +854,7 @@ function performFrame(timestamp) {
   updateTrainRide();
   updateSkiing();
   updateGolf();
+  updateTrackVisit();
   if (state.riding !== 'ferry') updateFerry(delta);
   updateFerryRide();
   updateCableCar(delta);

@@ -669,6 +669,7 @@ export default {
   'Alien track': 'Sirkuit alien',
   'LAP TIME': 'WAKTU PUTARAN',
   'New corners every day': 'Tikungan baru setiap hari',
+  'Drive the track': 'Kendarai di sirkuit',
   'Leave the race track': 'Tinggalkan sirkuit',
   'New best': 'Rekor baru',
   'East portal': 'Portal timur',

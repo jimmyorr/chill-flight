@@ -654,6 +654,7 @@ export default {
   'Alien track': 'エイリアンコース',
   'LAP TIME': 'ラップタイム',
   'New corners every day': '毎日変わるコーナー',
+  'Drive the track': 'コースを走る',
   'Leave the race track': 'サーキットを離れる',
   'New best': '新記録',
   'East portal': '東のポータル',

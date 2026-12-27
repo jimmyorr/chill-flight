@@ -626,6 +626,7 @@ export default {
   'Alien track': '外星赛道',
   'LAP TIME': '单圈用时',
   'New corners every day': '每天都有新弯道',
+  'Drive the track': '去赛道兜风',
   'Leave the race track': '离开赛车场',
   'New best': '新纪录',
   'East portal': '东传送门',

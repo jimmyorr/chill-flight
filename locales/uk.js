@@ -666,6 +666,7 @@ export default {
   'Alien track': 'Інопланетна траса',
   'LAP TIME': 'ЧАС КОЛА',
   'New corners every day': 'Щодня нові повороти',
+  'Drive the track': 'Проїхатися трасою',
   'Leave the race track': 'Залишити трасу',
   'New best': 'Новий рекорд',
   'East portal': 'Східний портал',

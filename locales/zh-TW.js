@@ -623,6 +623,7 @@ export default {
   'Alien track': '外星賽道',
   'LAP TIME': '單圈時間',
   'New corners every day': '每天都有新彎道',
+  'Drive the track': '去賽道兜風',
   'Leave the race track': '離開賽車場',
   'New best': '新紀錄',
   'East portal': '東傳送門',
