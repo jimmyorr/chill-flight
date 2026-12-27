@@ -1403,6 +1403,7 @@ export default {
   'Next hole': 'Następny dołek',
   'A few holes on foot': 'Kilka dołków na piechotę',
   'Tap to skip': 'Dotknij, aby pominąć',
+  'Tap to go to the ball': 'Dotknij, aby przejść do piłki',
   'In the water. Have another go from the same place.':
     'W wodzie. Spróbuj jeszcze raz z tego samego miejsca.',
 };

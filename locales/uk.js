@@ -1403,6 +1403,7 @@ export default {
   'Next hole': 'Наступна лунка',
   'A few holes on foot': 'Кілька лунок пішки',
   'Tap to skip': 'Торкніться, щоб пропустити',
+  'Tap to go to the ball': 'Торкніться, щоб перейти до м’яча',
   'In the water. Have another go from the same place.':
     'У воді. Спробуй ще раз із того самого місця.',
 };

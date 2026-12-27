@@ -499,6 +499,8 @@ let struck = null; // {far, yaw} of the shot being played
 let spot = null; // Where it was hit from
 let landed = false;
 let restedAt = 0; // When it stopped
+let quiet = false; // (while it's hurried on)
+let toldOfHurry = false;
 let clubUp = 0; // How far back the club is (0 to 1), eased
 const stand = {x: 0, z: 0, yaw: 0}; // The golfer's place
 const eye = {at: new THREE.Vector3(), to: new THREE.Vector3(), ready: false};
@@ -645,6 +647,24 @@ function walkUp() {
   tellCard();
 }
 
+// No need to watch it roll once it's down (or a putt that's on its way): a tap
+// takes you to where it ends up
+const canHurry = () =>
+  mode === 'fly' && (landed || (CLUBS[club].putts && clock > 0.4));
+function hurryOn() {
+  quiet = true;
+  for (let i = 0; i < 1800 && ball.moving && !ball.holed; i++) moveBall(1 / 60);
+  quiet = false;
+  restedAt = 0;
+  if (ball.holed) {
+    finish();
+    return;
+  }
+  sayHowFar();
+  walkUp();
+  toMode('aim');
+}
+
 function nextClub() {
   if (mode !== 'aim') return;
   uiImpactHaptic('LIGHT');
@@ -667,6 +687,10 @@ root.addEventListener('pointerdown', (e) => {
   // (no need to wait for them to walk up)
   if (mode === 'walk') toMode('aim');
   if (mode === 'show') toTee();
+  if (canHurry()) {
+    hurryOn();
+    return;
+  }
   if (mode !== 'aim') return;
   finger = {id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY};
   finger.x0 = e.clientX;
@@ -712,6 +736,10 @@ window.addEventListener(
     }
     if (e.code === 'KeyC') nextClub();
     if (CHARGERS.includes(e.code)) {
+      if (canHurry()) {
+        hurryOn();
+        return;
+      }
       if (mode === 'walk') toMode('aim');
       charge = 0;
     }
@@ -891,7 +919,7 @@ function hitThings() {
     const speed = (ball.vx * dx + ball.vz * dz) / gap;
     ball.vx = (ball.vx - (1.3 * speed * dx) / gap) * 0.35;
     ball.vz = (ball.vz - (1.3 * speed * dz) / gap) * 0.35;
-    playBallLand('tree', 0.8);
+    if (!quiet) playBallLand('tree', 0.8);
   };
   forEachPropNear(ball.x, ball.z, 8, hitOne);
   for (const {x, z, y, size, kind} of hole.trees) {
@@ -908,7 +936,7 @@ function moveBall(delta) {
   // Beyond the hole, the land isn't level with what's under it
   stepBall(ball, hole, ground, delta);
   hitThings();
-  if (ball.bounced > 2) {
+  if (ball.bounced > 2 && !quiet) {
     const how = lieAt(hole, ball.x, ball.z);
     if (how === 'water') {
       playSplash(0.5);
@@ -923,6 +951,8 @@ function moveBall(delta) {
     if (!landed) {
       landed = true;
       if (!CLUBS[club].putts) uiImpactHaptic('LIGHT');
+      if (!toldOfHurry && !CLUBS[club].putts) say(t('Tap to go to the ball'));
+      toldOfHurry = true;
     }
   }
   trailOwed += delta;

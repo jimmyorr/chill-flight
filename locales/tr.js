@@ -1407,6 +1407,7 @@ export default {
   'Next hole': 'Sonraki delik',
   'A few holes on foot': 'Yürüyerek birkaç delik',
   'Tap to skip': 'Geçmek için dokun',
+  'Tap to go to the ball': 'Topa gitmek için dokun',
   'In the water. Have another go from the same place.':
     'Suya düştü. Aynı yerden tekrar dene.',
 };

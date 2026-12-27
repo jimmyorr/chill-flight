@@ -1341,6 +1341,7 @@ export default {
   'Next hole': '下一洞',
   'A few holes on foot': '步行打幾洞',
   'Tap to skip': '輕觸略過',
+  'Tap to go to the ball': '輕觸前往球的位置',
   'In the water. Have another go from the same place.':
     '掉進水裡了。在原地再打一次吧。',
 };

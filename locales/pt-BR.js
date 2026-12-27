@@ -1406,6 +1406,7 @@ export default {
   'Next hole': 'Próximo buraco',
   'A few holes on foot': 'Alguns buracos a pé',
   'Tap to skip': 'Toque para pular',
+  'Tap to go to the ball': 'Toque para ir até a bola',
   'In the water. Have another go from the same place.':
     'Na água. Tente de novo do mesmo lugar.',
 };

@@ -1370,6 +1370,7 @@ export default {
   'Next hole': '다음 홀',
   'A few holes on foot': '걸어서 몇 홀',
   'Tap to skip': '탭하여 건너뛰기',
+  'Tap to go to the ball': '탭하면 공으로 이동합니다',
   'In the water. Have another go from the same place.':
     '물에 빠졌어요. 같은 자리에서 다시 쳐 보세요.',
 };

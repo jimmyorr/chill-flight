@@ -1415,6 +1415,7 @@ export default {
   'Next hole': 'Lubang berikutnya',
   'A few holes on foot': 'Beberapa lubang, berjalan kaki',
   'Tap to skip': 'Ketuk untuk melewati',
+  'Tap to go to the ball': 'Ketuk untuk pergi ke bola',
   'In the water. Have another go from the same place.':
     'Masuk air. Coba lagi dari tempat yang sama.',
 };
