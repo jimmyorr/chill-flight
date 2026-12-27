@@ -762,7 +762,6 @@ function skiAlong(delta) {
       finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
       end.hidden = false;
-      say(t('Drag to look around'), 4200);
     }
   }
   drawSkier(delta);
