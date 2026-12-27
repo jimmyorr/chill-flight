@@ -1271,13 +1271,25 @@ function showScreen() {
   pullEl.hidden = mode !== 'aim' || power <= 0;
   if (pullEl.hidden) return;
   const full = pullOf();
-  // (with the keys, it's shown in the middle)
-  const x = finger ? finger.x0 : window.innerWidth / 2;
+  // Keep the meter off the ball itself (with the keys, stand it to the right;
+  // with a drag near the ball, sidestep so the ball never looks like a target dot)
+  let x = finger
+    ? finger.x0
+    : Math.min(window.innerWidth - 130, window.innerWidth / 2 + 84);
   const y = finger ? finger.y0 + PULL.DEAD : window.innerHeight * 0.6;
+  _v.set(ball.x, ball.y, ball.z).project(camera);
+  if (_v.z < 1) {
+    const ballX = ((_v.x + 1) / 2) * window.innerWidth;
+    const ballY = ((1 - _v.y) / 2) * window.innerHeight;
+    if (Math.abs(x - ballX) < 34 && ballY >= y - 20 && ballY <= y + full + 20) {
+      const right = ballX + 56;
+      x = right < window.innerWidth - 90 ? right : ballX - 56;
+    }
+  }
   pullEl.style.transform = `translate(${x}px, ${y}px)`;
   pullEl.style.setProperty('--full', `${full}px`);
   pullKnob.style.height = `${power * full}px`;
-  pullEl.classList.toggle('left', x > window.innerWidth * 0.6);
+  pullEl.classList.toggle('left', x > window.innerWidth * 0.65);
   pullText.textContent = length(farOf(power));
   // (a mark where it's as far as the flag, if this club gets there)
   const needs = toGo / farOf(1);
