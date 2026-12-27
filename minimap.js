@@ -302,6 +302,7 @@ import {uiImpactHaptic} from './haptics.js';
         e.key === 'ArrowDown'
       ) {
         e.preventDefault();
+        stopPanInertia();
         const step = fsViewRadius * 0.2;
         if (e.key === 'ArrowLeft') fsViewCenterX -= step;
         else if (e.key === 'ArrowRight') fsViewCenterX += step;
@@ -641,6 +642,67 @@ import {uiImpactHaptic} from './haptics.js';
   let prevPanX = 0;
   let prevPanY = 0;
   let isDragging = false;
+
+  // Inertial (kinetic) panning for the fullscreen world map
+  const INERTIA_WINDOW_MS = 75;
+  const INERTIA_STALE_MS = 60;
+  const INERTIA_DECEL = 4.6; // exponential decay rate (1/s), ~0.926 per 60Hz frame
+  const INERTIA_MIN_LAUNCH_SPEED = 80; // px/s
+  const INERTIA_STOP_SPEED = 10; // px/s
+  const INERTIA_MAX_SPEED = 3600; // px/s
+  const INERTIA_CATCH_SPEED = 60; // px/s above which tapping catches glide without dropping a pin
+
+  const panSamples = [];
+  let panVelX = 0; // screen px/s
+  let panVelY = 0; // screen px/s
+  let fsLastFrameTime = 0;
+
+  function stopPanInertia() {
+    panVelX = 0;
+    panVelY = 0;
+  }
+
+  function isPanCoasting() {
+    return Math.hypot(panVelX, panVelY) > INERTIA_STOP_SPEED;
+  }
+
+  function recordPanSample(x, y, now) {
+    panSamples.push({x, y, t: now});
+    const cutoff = now - INERTIA_WINDOW_MS;
+    while (panSamples.length > 2 && panSamples[0].t < cutoff) {
+      panSamples.shift();
+    }
+  }
+
+  function computeFlingVelocity(now) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return null;
+    }
+    if (panSamples.length < 2) return null;
+    const last = panSamples[panSamples.length - 1];
+    if (now - last.t > INERTIA_STALE_MS) return null;
+
+    const cutoff = now - INERTIA_WINDOW_MS;
+    let first = panSamples[0];
+    for (let i = 0; i < panSamples.length - 1; i++) {
+      first = panSamples[i];
+      if (first.t >= cutoff) break;
+    }
+
+    const dtMs = Math.max(now - first.t, 16);
+    const vx = ((last.x - first.x) / dtMs) * 1000;
+    const vy = ((last.y - first.y) / dtMs) * 1000;
+    const speed = Math.hypot(vx, vy);
+    if (speed < INERTIA_MIN_LAUNCH_SPEED) return null;
+    if (speed > INERTIA_MAX_SPEED) {
+      const scale = INERTIA_MAX_SPEED / speed;
+      return {vx: vx * scale, vy: vy * scale};
+    }
+    return {vx, vy};
+  }
 
   function formatLatLon(x, z) {
     const lat = -z / 5000;
@@ -1342,15 +1404,50 @@ import {uiImpactHaptic} from './haptics.js';
 
   let fsHasCenteredOnPlane = hasCustomMapCenter;
 
-  function fsAnimationLoop() {
+  function fsAnimationLoop(now) {
     if (!fsVisible) return;
+    const frameTime = typeof now === 'number' ? now : performance.now();
+    const dt =
+      fsLastFrameTime > 0
+        ? Math.min(Math.max((frameTime - fsLastFrameTime) / 1000, 0), 0.1)
+        : 0;
+    fsLastFrameTime = frameTime;
+
     if (!fsHasCenteredOnPlane && planeGroup) {
       fsViewCenterX = planeGroup.position.x;
       fsViewCenterZ = planeGroup.position.z;
       fsHasCenteredOnPlane = true;
+      stopPanInertia();
       updateCoordsDisplay();
       updateFsMapUrlParams(true);
     }
+
+    if (!isDragging && activePointers.size === 0 && dt > 0) {
+      const speed = Math.hypot(panVelX, panVelY);
+      if (speed > INERTIA_STOP_SPEED) {
+        const decay = Math.exp(-INERTIA_DECEL * dt);
+        const factor = (1 - decay) / INERTIA_DECEL;
+        const stepPxX = panVelX * factor;
+        const stepPxY = panVelY * factor;
+        const minDim = Math.min(window.innerWidth, window.innerHeight);
+        if (minDim > 0) {
+          const worldUnitsPerPixel = (fsViewRadius * 2) / minDim;
+          fsViewCenterX -= stepPxX * worldUnitsPerPixel;
+          fsViewCenterZ -= stepPxY * worldUnitsPerPixel;
+        }
+        panVelX *= decay;
+        panVelY *= decay;
+        if (Math.hypot(panVelX, panVelY) <= INERTIA_STOP_SPEED) {
+          stopPanInertia();
+          updateFsMapUrlParams(true);
+        }
+        updateCoordsDisplay();
+      } else if (speed > 0) {
+        stopPanInertia();
+        updateFsMapUrlParams(true);
+      }
+    }
+
     renderFullscreenMap();
     fsAnimFrameId = requestAnimationFrame(fsAnimationLoop);
   }
@@ -1374,6 +1471,9 @@ import {uiImpactHaptic} from './haptics.js';
     if (pauseOverlay) pauseOverlay.classList.add('under-map');
     initFullscreenMap();
     fsVisible = true;
+    stopPanInertia();
+    panSamples.length = 0;
+    fsLastFrameTime = performance.now();
     if (fsOverlay) {
       fsOverlay.style.display = 'block';
     }
@@ -1659,6 +1759,9 @@ import {uiImpactHaptic} from './haptics.js';
     activePointers.clear();
     isDragging = false;
     prevPinchDist = null;
+    stopPanInertia();
+    panSamples.length = 0;
+    fsLastFrameTime = 0;
 
     updateUrlParams({}, [
       'fullscreenmap',
@@ -1764,6 +1867,7 @@ import {uiImpactHaptic} from './haptics.js';
     const recenterBtn = document.getElementById('fullscreen-map-recenter-btn');
     attachButtonAction(recenterBtn, () => {
       if (planeGroup) {
+        stopPanInertia();
         fsViewCenterX = planeGroup.position.x;
         fsViewCenterZ = planeGroup.position.z;
         updateCoordsDisplay();
@@ -1787,9 +1891,14 @@ import {uiImpactHaptic} from './haptics.js';
       });
     }
 
-    // Pointer events for mobile pinch-zoom and drag-to-pan
+    // Pointer events for mobile pinch-zoom and drag-to-pan (with inertial fling)
     fsCanvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      const now = performance.now();
+      const caughtInertia = Math.hypot(panVelX, panVelY) > INERTIA_CATCH_SPEED;
+      stopPanInertia();
+      panSamples.length = 0;
+
       activePointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
       if (typeof fsCanvas.setPointerCapture === 'function') {
         try {
@@ -1800,11 +1909,11 @@ import {uiImpactHaptic} from './haptics.js';
       }
       fsCanvas.classList.add('dragging');
       tapStart =
-        activePointers.size === 1
+        activePointers.size === 1 && !caughtInertia
           ? {
               x: e.clientX,
               y: e.clientY,
-              t: performance.now(),
+              t: now,
               slop: e.pointerType === 'mouse' ? TAP_SLOP_MOUSE : TAP_SLOP_TOUCH,
               snap: e.pointerType === 'mouse' ? SNAP_MOUSE : SNAP_TOUCH,
             }
@@ -1814,6 +1923,7 @@ import {uiImpactHaptic} from './haptics.js';
         isDragging = true;
         prevPanX = e.clientX;
         prevPanY = e.clientY;
+        recordPanSample(e.clientX, e.clientY, now);
       } else if (activePointers.size === 2) {
         isDragging = false;
         const pts = Array.from(activePointers.values());
@@ -1840,12 +1950,14 @@ import {uiImpactHaptic} from './haptics.js';
 
         fsViewCenterX -= dx * worldUnitsPerPixel;
         fsViewCenterZ -= dy * worldUnitsPerPixel;
+        recordPanSample(e.clientX, e.clientY, performance.now());
 
         updateCoordsDisplay();
 
         renderFullscreenMap();
         updateFsMapUrlParams(false);
       } else if (activePointers.size >= 2) {
+        panSamples.length = 0;
         const pts = Array.from(activePointers.values());
         const currDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
 
@@ -1891,17 +2003,24 @@ import {uiImpactHaptic} from './haptics.js';
         prevPanY = p.y;
         isDragging = true;
         prevPinchDist = null;
+        stopPanInertia();
+        panSamples.length = 0;
+        recordPanSample(p.x, p.y, performance.now());
       } else if (activePointers.size === 0) {
         isDragging = false;
         prevPinchDist = null;
         fsCanvas.classList.remove('dragging');
-        // A tap (not a drag) pins that spot
-        if (
-          tapStart &&
-          Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) <
-            tapStart.slop &&
-          performance.now() - tapStart.t < TAP_TIME
-        ) {
+        const now = performance.now();
+        // A tap (not a drag or cancel) pins that spot
+        const wasTap =
+          e.type !== 'pointercancel' &&
+          Boolean(
+            tapStart &&
+            Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) <
+              tapStart.slop &&
+            now - tapStart.t < TAP_TIME
+          );
+        if (wasTap) {
           const vpW = window.innerWidth;
           const vpH = window.innerHeight;
           const minDim = Math.min(vpW, vpH);
@@ -1917,10 +2036,23 @@ import {uiImpactHaptic} from './haptics.js';
           setWarpPin(
             place ? {x: place.x, z: place.z, name: place.name} : {x, z}
           );
+          stopPanInertia();
+        } else if (e.type === 'pointerup') {
+          const vel = computeFlingVelocity(now);
+          if (vel) {
+            panVelX = vel.vx;
+            panVelY = vel.vy;
+            fsLastFrameTime = now;
+          } else {
+            stopPanInertia();
+          }
+        } else {
+          stopPanInertia();
         }
+        panSamples.length = 0;
         tapStart = null;
         renderFullscreenMap();
-        updateFsMapUrlParams(true);
+        updateFsMapUrlParams(!isPanCoasting());
       }
     };
 
@@ -1948,6 +2080,7 @@ import {uiImpactHaptic} from './haptics.js';
     // Double-click/tap zoom in
     fsCanvas.addEventListener('dblclick', (e) => {
       e.preventDefault();
+      stopPanInertia();
       const screenW = window.innerWidth;
       const screenH = window.innerHeight;
       const minDim = Math.min(screenW, screenH);
