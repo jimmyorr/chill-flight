@@ -10120,10 +10120,11 @@ export const ChillFlightLogic = {};
 
   // Stick to steering, -1 to 1: a deadzone, then a curve that keeps small
   // thumb motions gentle for lane keeping. The virtual joystick's full throw
-  // is 0.5; a mouse's or gyro's is 1.
+  // is 0.7167 (InputManager.JOYSTICK_SENSITIVITY); a mouse's or gyro's is 1.
+  const BUGGY_JOYSTICK_THROW = 0.7167;
   function buggySteerAxis(value, isJoystick) {
-    const maxRange = isJoystick ? 0.5 : 1.0;
-    const deadzone = isJoystick ? 0.06 : 0.12;
+    const maxRange = isJoystick ? BUGGY_JOYSTICK_THROW : 1.0;
+    const deadzone = isJoystick ? 0.08 : 0.12;
     const abs = Math.abs(value);
     if (abs <= deadzone) return 0;
     const norm = Math.min(1, (abs - deadzone) / (maxRange - deadzone));
@@ -10131,15 +10132,34 @@ export const ChillFlightLogic = {};
   }
 
   // Stick to throttle, -1 to 1 (up boosts, down brakes then reverses): a
-  // deadzone, then linear
-  function buggyThrottleAxis(value, isJoystick) {
-    const maxRange = isJoystick ? 0.5 : 1.0;
-    const deadzone = isJoystick ? 0.08 : 0.15;
-    const abs = Math.abs(value);
-    if (abs <= deadzone) return 0;
-    return (
-      Math.sign(value) * Math.min(1, (abs - deadzone) / (maxRange - deadzone))
-    );
+  // deadzone, then linear. On the circular virtual joystick, pushing forward
+  // reaches full throttle by ~60% upward throw so holding up-left or up-right
+  // to steer stays on the gas, and the downward brake deadzone widens while
+  // steering hard sideways so slight thumb drift doesn't tap the brakes.
+  function buggyThrottleAxis(value, isJoystick, steerRaw = 0) {
+    if (!isJoystick) {
+      const deadzone = 0.15;
+      const abs = Math.abs(value);
+      if (abs <= deadzone) return 0;
+      return (
+        Math.sign(value) * Math.min(1, (abs - deadzone) / (1.0 - deadzone))
+      );
+    }
+    const maxRange = BUGGY_JOYSTICK_THROW;
+    if (value > 0) {
+      const deadzone = 0.08;
+      if (value <= deadzone) return 0;
+      const upFull = maxRange * 0.6;
+      return Math.min(1, (value - deadzone) / (upFull - deadzone));
+    }
+    if (value < 0) {
+      const sideFrac = Math.min(1, Math.abs(steerRaw) / maxRange);
+      const deadzone = 0.1 + 0.12 * Math.max(0, (sideFrac - 0.35) / 0.65);
+      const abs = -value;
+      if (abs <= deadzone) return 0;
+      return -Math.min(1, (abs - deadzone) / (maxRange - deadzone));
+    }
+    return 0;
   }
 
   // The engine's or brakes' pull along the buggy (units/s^2) on the ground.

@@ -220,29 +220,39 @@ check(
 );
 
 // Joystick curve for straight highway driving: the virtual joystick's full
-// throw is 0.5, and small nudges around the centre steer very little
+// throw is 0.7167 (InputManager.JOYSTICK_SENSITIVITY), and small nudges around
+// the centre steer very little
+const JOY_THROW = 0.7167;
 const steerAxis = (v) => ChillFlightLogic.buggySteerAxis(v, true);
 check(
   'Joystick steering curve gives gentle sub-2% lane control around center for straight roads',
-  steerAxis(0.12) > 0 && steerAxis(0.12) < 0.02,
-  `steer: ${steerAxis(0.12).toFixed(4)}`
+  steerAxis(0.16) > 0 && steerAxis(0.16) < 0.02,
+  `steer: ${steerAxis(0.16).toFixed(4)}`
 );
 check(
-  'Joystick half deflection provides progressive ~18% intermediate steering',
-  steerAxis(0.25) > 0.15 && steerAxis(0.25) < 0.22,
-  `steer: ${steerAxis(0.25).toFixed(4)}`
+  'Joystick half deflection provides progressive ~19% intermediate steering',
+  steerAxis(JOY_THROW * 0.5) > 0.15 && steerAxis(JOY_THROW * 0.5) < 0.23,
+  `steer: ${steerAxis(JOY_THROW * 0.5).toFixed(4)}`
 );
 check(
-  'Joystick steering reaches 100% full steering lock on full deflection',
-  Math.abs(steerAxis(0.5) - 1) < 1e-6 && Math.abs(steerAxis(-0.5) + 1) < 1e-6,
-  `steer: ${steerAxis(0.5).toFixed(4)}`
+  'Joystick steering avoids accidental drifts until ~88% of the ring throw',
+  steerAxis(JOY_THROW * 0.75) < 0.6 && steerAxis(JOY_THROW * 0.9) > 0.75,
+  `at 75%: ${steerAxis(JOY_THROW * 0.75).toFixed(3)}, at 90%: ${steerAxis(JOY_THROW * 0.9).toFixed(3)}`
 );
-check('Joystick steering ignores the deadzone', steerAxis(0.05) === 0);
 check(
-  'Joystick throttle is linear past its deadzone, to full at full throw',
-  ChillFlightLogic.buggyThrottleAxis(0.05, true) === 0 &&
-    Math.abs(ChillFlightLogic.buggyThrottleAxis(-0.5, true) + 1) < 1e-9 &&
-    Math.abs(ChillFlightLogic.buggyThrottleAxis(0.29, true) - 0.5) < 1e-9
+  'Joystick steering reaches 100% full steering lock at the drawn rim',
+  Math.abs(steerAxis(JOY_THROW) - 1) < 1e-6 &&
+    Math.abs(steerAxis(-JOY_THROW) + 1) < 1e-6,
+  `steer: ${steerAxis(JOY_THROW).toFixed(4)}`
+);
+check('Joystick steering ignores the deadzone', steerAxis(0.07) === 0);
+check(
+  'Joystick throttle keeps full gas on up-diagonals and avoids accidental braking while steering hard',
+  ChillFlightLogic.buggyThrottleAxis(0.07, true) === 0 &&
+    Math.abs(ChillFlightLogic.buggyThrottleAxis(-JOY_THROW, true) + 1) < 1e-9 &&
+    Math.abs(ChillFlightLogic.buggyThrottleAxis(0.45, true, 0.55) - 1) < 1e-9 &&
+    ChillFlightLogic.buggyThrottleAxis(-0.15, true, 0.68) === 0 &&
+    ChillFlightLogic.buggyThrottleAxis(-0.45, true, 0.55) < -0.3
 );
 
 // --- 4. ONE-HANDED CRUISE SPEED, BOOST & REVERSE LOGIC ---

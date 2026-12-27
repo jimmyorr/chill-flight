@@ -852,7 +852,7 @@ function analogSteerAxis(value) {
   );
 }
 
-function analogThrottleAxis(value) {
+function analogThrottleAxis(value, steerValue = 0) {
   if (!stickLive()) return 0;
   if (inputManager.state.gamepad.steeringActive) {
     return ChillFlightLogic.buggyThrottleAxis(
@@ -862,7 +862,8 @@ function analogThrottleAxis(value) {
   }
   return ChillFlightLogic.buggyThrottleAxis(
     value,
-    state.currentControlScheme === 'joystick'
+    state.currentControlScheme === 'joystick',
+    steerValue
   );
 }
 
@@ -997,7 +998,7 @@ function stepBuggy(dt) {
   else if ((keys.ArrowLeft || keys.KeyA) && !shift) steerIn = 1;
   else if ((keys.ArrowRight || keys.KeyD) && !shift) steerIn = -1;
 
-  let joyY = analogThrottleAxis(state.mouseY);
+  let joyY = analogThrottleAxis(state.mouseY, state.mouseX);
   if ((keys.ArrowUp || keys.KeyW) && !shift) joyY = 1;
   else if ((keys.ArrowDown || keys.KeyS) && !shift) joyY = -1;
   // On autopilot (autopilot.js) it drives itself; steering turns it off
