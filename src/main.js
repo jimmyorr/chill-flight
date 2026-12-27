@@ -80,6 +80,7 @@ import '../breakables-logic.js';
 import '../ground-shade.js';
 import '../view-trim.js';
 import '../weld.js';
+import '../highway-ribbon.js';
 import '../terrain-chunks.js';
 import '../scene-culling.js';
 import '../water-reflection-logic.js';

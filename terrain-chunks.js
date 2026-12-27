@@ -21,6 +21,12 @@ import {
   rampEnteredIn,
   rampTopIn,
 } from './ramp-logic.js';
+import {
+  HighwayRibbonBatch,
+  RibbonBuilder,
+  addHighwayRibbon,
+  addSlipRoadRibbon,
+} from './highway-ribbon.js';
 import {createWaterfall} from './waterfalls.js';
 import {scene} from './scene.js';
 import {getBirdRigIndex} from './bird-models.js';
@@ -52,11 +58,10 @@ import {
   boatRimMat,
   boatSailGeo,
   boatSailMat,
-  bridgeDeckGeo,
   bridgeDeckMat,
-  highwayDeckMat,
+  highwayRibbonMat,
   ROAD_ASPHALT,
-  ROAD_PAINT,
+  ROAD_VERGE,
   highwayRailMat,
   ROAD_RAIL,
   townStreetGeo,
@@ -182,11 +187,6 @@ import {
   reflectionMat,
   releaseInstancedMesh,
   resetChunkQueue,
-  SLIP_EDGE_LINE_X,
-  ROAD_LANE_LINE_X,
-  ROAD_EDGE_LINE_X,
-  roadStripeGeo,
-  roadWhiteMat,
   rockArchGrassMat,
   rockGeo,
   graniteGeo,
@@ -1710,9 +1710,16 @@ class GlobalInstanceManager {
 }
 
 export var globalInstancer = new GlobalInstanceManager();
+const highwayRibbons = new HighwayRibbonBatch(
+  highwayRibbonMat,
+  TREE_TILE_CHUNKS,
+  CHUNK_SIZE
+);
+globalInstancer.group.add(highwayRibbons.group);
 
 // Everything drawn with the camera draws only the props in its view
 hooks.beforeRender = (viewCamera) => {
+  highwayRibbons.flush();
   trimToView(viewCamera, globalInstancer.types, renderer.xr.isPresenting);
 };
 
@@ -2824,17 +2831,8 @@ globalInstancer.registerType(
   {noLodColor: true}
 );
 
-// Highways, slip roads, bridges, streetlights, and wooden piers: batched across
-// 4x4-chunk tiles instead of separate per-chunk / per-highway InstancedMeshes.
-globalInstancer.registerType(
-  'highwayDeck',
-  bridgeDeckGeo,
-  highwayDeckMat,
-  60000,
-  true,
-  false,
-  {alwaysVisible: true, noLodColor: true}
-);
+// Bridges, streetlights, and wooden piers: batched across 4x4-chunk tiles
+// (highway & slip-road decks and markings are continuous ribbons in highwayRibbons).
 globalInstancer.registerType(
   'bridgeGirder',
   bridgeGirderGeo,
@@ -2889,16 +2887,6 @@ globalInstancer.setShadowGeometry(
   'bridgePierFooting',
   shadowCylinder(bridgePierFootingGeo)
 );
-globalInstancer.registerType(
-  'roadStripe',
-  roadStripeGeo,
-  roadWhiteMat,
-  140000,
-  true,
-  false,
-  {noLodColor: true}
-);
-globalInstancer.setFarGeometry('roadStripe', null);
 globalInstancer.registerType(
   'streetlightPole',
   streetlightPoleGeo,
@@ -3381,18 +3369,12 @@ function atEastJunction(x, z) {
   );
 }
 
-// The slip roads round the corners of the highway crossings
-// (ChillFlightLogic.slipRoads): the pieces whose middles are on the chunk
-// centred on (worldOffsetX, worldOffsetZ), as decks narrower than a
-// highway's with white edge lines, and in roadSegments for driving on
-const SLIP_DECK_SCALE =
-  (ChillFlightLogic.SLIP.HALF * 2 + 4) / (ChillFlightLogic.ROAD_WIDTH * 2 + 4);
-const _slipDummy = new THREE.Object3D();
 // The asphalt at world (x, z): the heartland's dark grey, weathered by the
 // biome (dusty in the desert and wearing to packed dirt further out,
 // snow-dusted in the north, faintly purple in the alien lands). Shared;
 // copy it before the next call.
 const _roadTint = new THREE.Color();
+const _vergeTint = new THREE.Color();
 // And its railings' concrete and painted lane markings
 const _railTint = new THREE.Color();
 const _paintTint = new THREE.Color();
@@ -3412,6 +3394,15 @@ function roadAsphaltAt(x, z) {
     .lerp(ROAD_ASPHALT.dust, w.dust)
     .lerp(ROAD_ASPHALT.dirt, w.dirt)
     .lerp(ROAD_ASPHALT.snow, w.snow);
+}
+function roadVergeAt(x, z) {
+  const w = ChillFlightLogic.roadWeatherAt(x, z, simplex);
+  return _vergeTint
+    .copy(ROAD_VERGE.base)
+    .lerp(ROAD_VERGE.alien, w.alien)
+    .lerp(ROAD_VERGE.dust, w.dust)
+    .lerp(ROAD_VERGE.dirt, w.dirt)
+    .lerp(ROAD_VERGE.snow, w.snow);
 }
 // Paint colour (ROAD_PAINT.white or yellow) weathered by biome and faded by
 // `fade` (0 fresh to 1 blended into the deck at (x, z))
@@ -3503,8 +3494,14 @@ class ChunkInstancer {
   }
 }
 
-const _slipNext = new THREE.Vector3();
-function addSlipRoads(chunkInst, roadSegments, worldOffsetX, worldOffsetZ) {
+function addSlipRoads(
+  ribbonBuilder,
+  roadSegments,
+  worldOffsetX,
+  worldOffsetZ,
+  tileOriginX,
+  tileOriginZ
+) {
   const half = CHUNK_SIZE / 2;
   const pieces = [];
   for (const s of ChillFlightLogic.slipRoads(simplex, {
@@ -3527,7 +3524,7 @@ function addSlipRoads(chunkInst, roadSegments, worldOffsetX, worldOffsetZ) {
       const mx = sx - worldOffsetX;
       const mz = sz - worldOffsetZ;
       if (mx < -half || mx >= half || mz < -half || mz >= half) continue;
-      pieces.push([a, b]);
+      pieces.push({pts: s.pts, idx: i});
       roadSegments.push({
         x0: a.x,
         z0: a.z,
@@ -3542,43 +3539,21 @@ function addSlipRoads(chunkInst, roadSegments, worldOffsetX, worldOffsetZ) {
     }
   }
   if (pieces.length === 0) return;
-  const dummy = _slipDummy;
-  const next = _slipNext;
-  pieces.forEach(([a, b]) => {
-    const sx = (a.x + b.x) / 2;
-    const sz = (a.z + b.z) / 2;
-    dummy.position.set(sx - worldOffsetX, (a.y + b.y) / 2, sz - worldOffsetZ);
-    next.set(b.x - worldOffsetX, b.y, b.z - worldOffsetZ);
-    dummy.lookAt(next);
-    // A little longer than the piece, so the bends have no gaps
-    const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 1.5;
-    dummy.scale.set(SLIP_DECK_SCALE, 1, length / BRIDGE_SEGMENT_LENGTH);
-    dummy.updateMatrix();
-    chunkInst.addLocal('highwayDeck', dummy.matrix, roadAsphaltAt(sx, sz));
-    const w = ChillFlightLogic.roadWeatherAt(sx, sz, simplex);
-    const slipFade = Math.max(
-      THREE.MathUtils.smoothstep(w.dirt, 0, 0.55),
-      THREE.MathUtils.smoothstep(w.alien, 0.1, ALIEN_PROPS_AT)
-    );
-    if (slipFade >= 1) return;
-    const lineColor = roadPaintAt(ROAD_PAINT.white, sx, sz, slipFade);
-    [-1, 1].forEach((side) => {
-      dummy.position.set(sx - worldOffsetX, (a.y + b.y) / 2, sz - worldOffsetZ);
-      dummy.lookAt(next);
-      dummy.translateX(side * SLIP_EDGE_LINE_X);
-      if (
-        ChillFlightLogic.highwayDistance(
-          dummy.position.x + worldOffsetX,
-          dummy.position.z + worldOffsetZ
-        ) <=
-        ChillFlightLogic.ROAD_WIDTH + 1
-      ) {
-        return;
-      }
-      dummy.scale.set(0.6, 1, length);
-      dummy.updateMatrix();
-      chunkInst.addLocal('roadStripe', dummy.matrix, lineColor);
-    });
+  addSlipRoadRibbon(ribbonBuilder, {
+    pieces,
+    tileOriginX,
+    tileOriginZ,
+    roadAsphaltAt,
+    roadVergeAt,
+    roadPaintAt,
+    slipFadeAt: (sx, sz) => {
+      const w = ChillFlightLogic.roadWeatherAt(sx, sz, simplex);
+      return Math.max(
+        THREE.MathUtils.smoothstep(w.dirt, 0, 0.55),
+        THREE.MathUtils.smoothstep(w.alien, 0.1, ALIEN_PROPS_AT)
+      );
+    },
+    getElevation,
   });
 }
 
@@ -4293,6 +4268,9 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     }
 
     const roadSegments = [];
+    const ribbonBuilder = new RibbonBuilder();
+    const {originX: tileOriginX, originZ: tileOriginZ} =
+      highwayRibbons.tileOrigin(chunkX, chunkZ);
     activeRoads.forEach((n) => {
       const crossCountry = n === ChillFlightLogic.ROAD_EW;
       // The east coast one starts at a T junction on the cross-country one
@@ -4676,6 +4654,23 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
         const forward = new THREE.Vector3();
         const lookTarget = new THREE.Vector3();
 
+        addHighwayRibbon(ribbonBuilder, {
+          bridgePositions,
+          roadIndex: n,
+          alongX,
+          worldOffsetX,
+          worldOffsetZ,
+          tileOriginX,
+          tileOriginZ,
+          sampleStep,
+          roadAsphaltAt,
+          roadVergeAt,
+          roadPaintAt,
+          inCrossingBox,
+          isOnSlipRoad: (wx, wz) =>
+            ChillFlightLogic.isOnSlipRoad(wx, wz, 1, simplex, constants),
+        });
+
         bridgePositions.forEach((pos) => {
           currentVec.set(pos.x, pos.y, pos.z);
           nextVec.set(pos.nextPos.x, pos.nextPos.y, pos.nextPos.z);
@@ -4686,91 +4681,11 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
           const mx = midVec.x + worldOffsetX;
           const mz = midVec.z + worldOffsetZ;
 
-          // 1. Deck (paper-thin, for all segments)
+          // Extract just the yaw from the segment direction for pilings & lamps
           dummy.position.copy(midVec);
           dummy.lookAt(nextVec);
-          // Extract just the yaw from the deck's rotation for pilings & lamps
           euler.setFromQuaternion(dummy.quaternion, 'YXZ');
           const yaw = euler.y;
-          // A little longer than the segment, so no seam shows where the
-          // road bends over a rise
-          dummy.scale.set(1, 1, (dist + 1) / BRIDGE_SEGMENT_LENGTH);
-          dummy.updateMatrix();
-          chunkInst.addLocal(
-            'highwayDeck',
-            dummy.matrix,
-            roadAsphaltAt(mx, mz)
-          );
-
-          // No markings in the box where it crosses another highway
-          const inBox = inCrossingBox(mx, mz, alongX, sampleStep / 2);
-          if (!inBox) {
-            const dashLen = 12 * (dist / BRIDGE_SEGMENT_LENGTH);
-            const emitStripe = (xOff, width, length, color) => {
-              dummy.position.copy(midVec);
-              dummy.lookAt(nextVec);
-              if (xOff) dummy.translateX(xOff);
-              dummy.scale.set(width, 1, length);
-              dummy.updateMatrix();
-              chunkInst.addLocal('roadStripe', dummy.matrix, color);
-            };
-            if (pos.laneFade < 1) {
-              const laneColor = roadPaintAt(
-                ROAD_PAINT.white,
-                mx,
-                mz,
-                pos.laneFade
-              );
-              emitStripe(-ROAD_LANE_LINE_X, 0.5, dashLen, laneColor);
-              emitStripe(ROAD_LANE_LINE_X, 0.5, dashLen, laneColor);
-            }
-            if (pos.centreLinesFade < 1) {
-              const centreColor = roadPaintAt(
-                ROAD_PAINT.yellow,
-                mx,
-                mz,
-                pos.centreLinesFade
-              );
-              emitStripe(-0.6, 0.45, dist, centreColor);
-              emitStripe(0.6, 0.45, dist, centreColor);
-            }
-            if (pos.centreDashFade < 1) {
-              const dashColor = roadPaintAt(
-                ROAD_PAINT.yellow,
-                mx,
-                mz,
-                pos.centreDashFade
-              );
-              emitStripe(0, 0.5, dashLen, dashColor);
-            }
-            if (pos.laneFade < 1) {
-              const edgeColor = roadPaintAt(
-                ROAD_PAINT.white,
-                mx,
-                mz,
-                pos.laneFade
-              );
-              [-1, 1].forEach((side) => {
-                dummy.position.copy(midVec);
-                dummy.lookAt(nextVec);
-                dummy.translateX(side * ROAD_EDGE_LINE_X);
-                if (
-                  ChillFlightLogic.isOnSlipRoad(
-                    dummy.position.x + worldOffsetX,
-                    dummy.position.z + worldOffsetZ,
-                    1,
-                    simplex,
-                    constants
-                  )
-                ) {
-                  return;
-                }
-                dummy.scale.set(0.7, 1, dist);
-                dummy.updateMatrix();
-                chunkInst.addLocal('roadStripe', dummy.matrix, edgeColor);
-              });
-            }
-          }
 
           // 2. Box Girder & Railings (only for elevated bridge segments)
           if (pos.needsPilings) {
@@ -4903,7 +4818,15 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
         });
       }
     }); // End activeRoads.forEach
-    addSlipRoads(chunkInst, roadSegments, worldOffsetX, worldOffsetZ);
+    addSlipRoads(
+      ribbonBuilder,
+      roadSegments,
+      worldOffsetX,
+      worldOffsetZ,
+      tileOriginX,
+      tileOriginZ
+    );
+    highwayRibbons.setChunk(chunkX, chunkZ, ribbonBuilder.pack());
     if (roadSegments.length > 0) group.userData.roadSegments = roadSegments;
   }
 
@@ -5738,6 +5661,38 @@ hooks.warmUps.push(async (at) => {
     added.add(key);
     add(createTreeInstancedMesh(weldModel(geo, mat), mat, 1, useColor));
   }
+  let ribbonGeo = null;
+  {
+    ribbonGeo = new THREE.BufferGeometry();
+    ribbonGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]),
+        3
+      )
+    );
+    ribbonGeo.setAttribute(
+      'color',
+      new THREE.BufferAttribute(
+        new Uint16Array([
+          65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535,
+          65535, 65535,
+        ]),
+        4,
+        true
+      )
+    );
+    ribbonGeo.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(
+        new Int8Array([0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0]),
+        4,
+        true
+      )
+    );
+    const ribbonMesh = new THREE.Mesh(ribbonGeo, highwayRibbonMat);
+    add(ribbonMesh);
+  }
   if (dayWater.size && !otherWater) {
     otherWater = waterMaterial.clone();
     otherWater.onBeforeCompile = waterMaterial.onBeforeCompile;
@@ -5748,6 +5703,7 @@ hooks.warmUps.push(async (at) => {
   return () => {
     scene.remove(...meshes);
     for (const mesh of meshes) mesh.dispose?.();
+    ribbonGeo?.dispose();
   };
 });
 
@@ -5870,6 +5826,7 @@ function disposeChunkGroup(group, key, poolGeometries = true) {
 
   scene.remove(group);
   chunks.delete(key);
+  highwayRibbons.removeChunk(group.userData.chunkX, group.userData.chunkZ);
   hooks.onChunkDispose?.(group);
   watercraftChunks.delete(group);
   waterfallFeet.delete(group);
@@ -5959,6 +5916,7 @@ export function clearAllChunks() {
     mat.dispose();
   }
   clearInstancedMeshPool();
+  highwayRibbons.clear();
   while (strayBirds.children.length > 0) {
     strayBirds.remove(strayBirds.children[0]);
   }

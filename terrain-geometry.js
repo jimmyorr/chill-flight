@@ -3701,33 +3701,11 @@ export var bridgeDeckGeo = new THREE.BoxGeometry(
   BRIDGE_SEGMENT_LENGTH
 );
 
-// Lane markings, laid just above the deck's top and stretched per instance.
-// Heartland highways get white edge lines, dashed lane lines (two lanes
-// each way) and a double yellow centre line; further out, only a dashed
-// yellow centre line (terrain-chunks.js picks by latitude). All markings share
-// one unit stripe geometry so they batch into a single instanced draw call.
+// Lane marking offsets and paint colours baked directly into the continuous
+// highway and slip-road ribbons (highway-ribbon.js).
 export const ROAD_LANE_LINE_X = ChillFlightLogic.ROAD_WIDTH / 2;
 export const ROAD_EDGE_LINE_X = ChillFlightLogic.ROAD_WIDTH - 1.5;
 export const SLIP_EDGE_LINE_X = ChillFlightLogic.SLIP.HALF - 1.2;
-export var roadStripeGeo = (() => {
-  const g = new THREE.PlaneGeometry(1, 1);
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.83, 0);
-  return g;
-})();
-const markingParams = {
-  color: 0xffffff,
-  flatShading: true,
-  polygonOffset: true,
-  polygonOffsetFactor: -3,
-  polygonOffsetUnits: -3,
-};
-// White, coloured per piece (ROAD_PAINT) so markings weather with the road
-// and fade smoothly into the deck where they end (and buried by settling
-// snow along with the decks: addRoadSnow)
-export var roadWhiteMat = addRoadSnow(
-  addHeadlightPool(createMaterial(markingParams), 2.2)
-);
 export var ROAD_PAINT = {
   white: new THREE.Color(0xf2f0e6),
   yellow: new THREE.Color(0xe8c24a),
@@ -3830,20 +3808,18 @@ export var bridgeDeckMat = addRoadSnow(
     2.2
   )
 ); // Asphalt gray
-// The highways' and slip roads' decks: white, so each segment's instance
-// colour sets its asphalt, weathered by the biome (terrain-chunks.js)
-// (and snow settles on them while it snows: addRoadSnow)
-export var highwayDeckMat = addRoadSnow(
+// Continuous vertex-colored highway & slip-road ribbons (highway-ribbon.js):
+// replaces both the instanced deck planks and floating paint strips with one
+// shader that keeps world-space asphalt grain, headlights, and settling snow.
+export var highwayRibbonMat = addRoadSnow(
   addHeadlightPool(
     addRoadSurface(
       createMaterial({
         color: 0xffffff,
+        vertexColors: true,
         flatShading: true,
         diffuseRoughness: 0.6,
-      }),
-      {
-        lanes: true,
-      }
+      })
     ),
     2.2
   )
@@ -3857,6 +3833,14 @@ export var ROAD_ASPHALT = {
   snow: new THREE.Color().setHex(0x8d939b, THREE.LinearSRGBColorSpace), // Snow-dusted pale grey
   alien: new THREE.Color(0x504658), // A faint purple-grey
   dirt: new THREE.Color().setHex(0xa88c64, THREE.LinearSRGBColorSpace), // Packed desert dirt
+};
+// Sloped gravel/earth verges along ground stretches of the highways
+export var ROAD_VERGE = {
+  base: new THREE.Color(0x8a826c),
+  dust: new THREE.Color().setHex(0x8e7c62, THREE.LinearSRGBColorSpace),
+  dirt: new THREE.Color().setHex(0xb0946a, THREE.LinearSRGBColorSpace),
+  snow: new THREE.Color().setHex(0xb8c0ca, THREE.LinearSRGBColorSpace),
+  alien: new THREE.Color(0x5c5166),
 };
 // The highways' railings: white, coloured per piece like the decks. Grey
 // concrete, sun-bleached to sandstone in the desert and frosted in the north.
