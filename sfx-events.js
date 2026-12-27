@@ -541,6 +541,52 @@ export function playSnowThump(loud = 1, force = false) {
   });
 }
 
+let lastSnowBrush = 0;
+/** Glancing off snowy pine boughs or a tower while skiing. */
+export function playSnowBrush(loud = 0.5, force = false) {
+  if ((!force && !isSfxEventEnabled('ski')) || !ready(force)) return;
+  const now = ctx.currentTime;
+  if (!force && now - lastSnowBrush < 0.22) return;
+  lastSnowBrush = now;
+  const s = THREE.MathUtils.clamp(loud, 0, 1);
+  if (s < 0.05) return;
+  noiseBurst(now, {
+    type: 'bandpass',
+    freq: 2400,
+    freqEnd: 1100,
+    gain: 0.16 * s,
+    attack: 0.01,
+    decay: 0.16,
+  });
+  noiseBurst(now + 0.01, {
+    type: 'lowpass',
+    freq: 520,
+    freqEnd: 160,
+    gain: 0.22 * s,
+    attack: 0.008,
+    decay: 0.18,
+  });
+}
+
+let lastSkiPop = 0;
+/** Subtle upward snow-release whoosh when popping off a jump or wind-lip. */
+export function playSkiPop(loud = 0.5, force = false) {
+  if ((!force && !isSfxEventEnabled('ski')) || !ready(force)) return;
+  const now = ctx.currentTime;
+  if (!force && now - lastSkiPop < 0.25) return;
+  lastSkiPop = now;
+  const s = THREE.MathUtils.clamp(loud, 0, 1);
+  if (s < 0.05) return;
+  noiseBurst(now, {
+    type: 'bandpass',
+    freq: 900,
+    freqEnd: 1750,
+    gain: 0.14 * s,
+    attack: 0.012,
+    decay: 0.15,
+  });
+}
+
 // --- GOLF ---
 const golfReady = (force) =>
   (force || isSfxEventEnabled('golf')) && ready(force);
@@ -2729,10 +2775,11 @@ export function updateSfxEvents(delta, rain = 0) {
   // Falling: wind rushing past as the plane drops out of the sky, below its
   // stall speed (the speed multiplier is in 150-knot steps)
   const airborne = !onGround && !onWater && !state.isFreeCamera;
+  const skiAir = skis ? skis.air || 0 : 0;
   const falling = preview.fall
     ? 0.8
     : skis
-      ? skis.wind * 0.5
+      ? skis.wind * 0.5 + skiAir * 0.16
       : airborne && speed * 150 < planeHandling().stallKts
         ? THREE.MathUtils.clamp(fallRate / 120, 0, 1)
         : 0;
@@ -2743,7 +2790,7 @@ export function updateSfxEvents(delta, rain = 0) {
       : 0,
     0.2
   );
-  setLoop(loops.fall.filter.frequency, 500 + falling * 900);
+  setLoop(loops.fall.filter.frequency, 500 + falling * 900 + skiAir * 320);
 
   // Rain on the canopy
   const rainAmount = preview.rain ? 1 : THREE.MathUtils.clamp(rain, 0, 1);

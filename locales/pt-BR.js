@@ -1035,6 +1035,7 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Arraste para os lados para virar e para cima para ir mais rápido',
   'Ski again': 'Esquiar de novo',
+  'Ride the cable car': 'Pegar o teleférico',
   'Watch the fireworks': 'Ver os fogos de artifício',
   'Watch the lanterns': 'Ver as lanternas',
   'Skip to the top': 'Ir direto ao topo',

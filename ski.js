@@ -60,7 +60,7 @@ import {t} from './i18n.js';
 import {roundCoords} from './round-logic.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
-import {playSnowThump} from './sfx-events.js';
+import {playSkiPop, playSnowBrush, playSnowThump} from './sfx-events.js';
 
 // The offer shows this near the run (units), and goes this far
 const OFFER = 1100;
@@ -111,7 +111,7 @@ const eye = {
   ready: false,
 };
 const round = lookAbout(ROUND.PITCH); // (from behind them)
-const noise = {edge: 0, wind: 0, deep: 0};
+const noise = {edge: 0, wind: 0, deep: 0, air: 0};
 let deep = 0; // 0 on the run, 1 in the powder
 
 // --- WHAT'S DRAWN ---
@@ -172,10 +172,17 @@ root.id = 'skiing';
 root.hidden = true;
 root.innerHTML = `
   <button type="button" class="photo-close"></button>
+  <button type="button" class="ski-restart">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  </button>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="ski-thumb" hidden><i></i></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
+    <button type="button" class="ski-lift"></button>
     <button type="button" class="ski-back"></button>
   </div>
 `;
@@ -183,12 +190,14 @@ document.body.appendChild(root);
 keepTouches(root);
 root.addEventListener('contextmenu', (e) => e.preventDefault());
 const closeBtn = root.querySelector('.photo-close');
+const restartBtn = root.querySelector('.ski-restart');
 const hint = root.querySelector('.photo-hint');
 const pause = pauseButton(root);
 const thumb = root.querySelector('.ski-thumb');
 const knob = thumb.querySelector('i');
 const end = root.querySelector('.ski-end');
 const againBtn = root.querySelector('.ski-again');
+const liftBtn = root.querySelector('.ski-lift');
 const backBtn = root.querySelector('.ski-back');
 
 let hintTimer = 0;
@@ -201,7 +210,10 @@ function say(text, ms = 5200) {
 
 function label() {
   againBtn.textContent = t('Ski again');
+  liftBtn.textContent = t('Ride the cable car');
   backBtn.textContent = t('Back to flying');
+  restartBtn.setAttribute('aria-label', t('Ski again'));
+  restartBtn.title = t('Ski again');
   closeBtn.textContent = '✕';
   closeBtn.setAttribute('aria-label', t('Back to flying'));
   closeBtn.title = t('Back to flying');
@@ -270,6 +282,7 @@ window.addEventListener(
     e.stopImmediatePropagation();
     if (e.repeat) return;
     if (e.key === 'Escape') pauseRide();
+    else if (e.code === 'KeyR') restartTop();
     else held.add(e.code);
   },
   {capture: true}
@@ -342,12 +355,14 @@ function toTheTop() {
   showThumb();
   held.clear();
   end.hidden = true;
+  restartBtn.hidden = false;
   eye.ready = false;
   eye.near = 1;
   eye.tip = 0;
   eye.airLift = 0;
   round.face(0, 0);
   deep = 0;
+  noise.edge = noise.wind = noise.deep = noise.air = 0;
   for (const r of ribbons) r.valid = false;
 }
 
@@ -357,6 +372,7 @@ const landReady = () => {
   const {x, z} = skier;
   if (!isGroundDrawn(x, z)) return false;
   skier.y = ground(x, z);
+  eye.ready = false;
   car.snow.lay();
   car.lights.lay();
   return true;
@@ -392,6 +408,17 @@ function goSkiing(which = nearest()) {
   }, landReady);
 }
 
+// Instant return to the summit to try another line down the mountain
+function restartTop() {
+  if (!on || isOnLift()) return;
+  uiImpactHaptic('LIGHT');
+  behindCurtain(() => {
+    if (!on) return;
+    toTheTop();
+    show(true);
+  }, landReady);
+}
+
 function goAgain() {
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
@@ -404,6 +431,7 @@ function ride() {
   show(false);
   noise.edge = 0;
   noise.wind = 0.12;
+  noise.air = 0;
   boardLift(car);
 }
 
@@ -456,8 +484,10 @@ function stepOff() {
 }
 
 closeBtn.addEventListener('click', stepOff);
+restartBtn.addEventListener('click', restartTop);
 backBtn.addEventListener('click', stepOff);
-againBtn.addEventListener('click', goAgain);
+againBtn.addEventListener('click', restartTop);
+liftBtn.addEventListener('click', goAgain);
 
 // --- EACH FRAME ---
 const start = new URLSearchParams(window.location.search).get('ski');
@@ -521,6 +551,8 @@ function bumpInto(x, z, r, top = Infinity) {
   s.vx = ux * outPush + tx * slideDir * keepSpeed;
   s.vz = uz * outPush + tz * slideDir * keepSpeed;
   if (into > 6) {
+    playSnowBrush(Math.min(1, into / 22));
+    uiImpactHaptic('LIGHT');
     for (let k = 0; k < 7; k++) {
       puff(
         s.x + spread(2.5),
@@ -559,17 +591,17 @@ function throwSnow(delta) {
   const s = skier;
   if (s.fell || s.landed > 11) {
     const hard = s.fell ? 1 : Math.min(1, s.landed / 42);
-    const burst = Math.round(12 + hard * 26);
+    const burst = Math.round(10 + hard * 20);
     for (let k = 0; k < burst; k++) {
       puff(
-        s.x + spread(4.5),
-        s.y + 0.7,
-        s.z + spread(4.5),
-        s.vx * 0.55 + spread(28),
-        5 + Math.random() * (14 + deep * 6) * hard,
-        s.vz * 0.55 + spread(28),
-        2.6 + hard * (1.4 + Math.random() * 4.2),
-        0.55 + Math.random() * (0.75 + deep * 0.4)
+        s.x + spread(4.0),
+        s.y + 0.5,
+        s.z + spread(4.0),
+        s.vx * 0.45 + spread(24),
+        3.5 + Math.random() * (8 + deep * 3.5) * hard,
+        s.vz * 0.45 + spread(24),
+        1.4 + hard * (0.9 + Math.random() * 2.2),
+        0.4 + Math.random() * (0.5 + deep * 0.3)
       );
     }
   }
@@ -888,11 +920,16 @@ function skiAlong(delta) {
     } else if (skier.landed > 12) {
       playSnowThump(skier.landed / 50);
       if (skier.landed > 22) uiImpactHaptic('LIGHT');
+    } else if (skier.tookOff > 10) {
+      playSkiPop(Math.min(1, skier.tookOff / 30));
     }
     noise.edge =
-      skier.air || skier.fallen > 0 ? 0 : 0.12 + 0.6 * skier.skid + 0.3 * deep;
+      skier.air || skier.fallen > 0
+        ? 0
+        : 0.12 + 0.6 * skier.skid + 0.3 * deep + 0.22 * skier.brake;
     noise.edge *= Math.min(1, skier.speed / 25);
     noise.wind = THREE.MathUtils.smoothstep(skier.speed, 25, 110);
+    noise.air = THREE.MathUtils.clamp(skier.air * 1.4, 0, 1);
     // Down, or come to rest somewhere else with hands off
     stillFor = skier.speed < 2 && !finger && !held.size ? stillFor + delta : 0;
     if (!over && ((skier.done && skier.speed < 6) || stillFor > 5)) {
@@ -900,6 +937,7 @@ function skiAlong(delta) {
       finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
       end.hidden = false;
+      restartBtn.hidden = true;
     }
   }
   drawSkier(delta);

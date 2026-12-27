@@ -1016,6 +1016,7 @@ export default {
   'Drag left and right to steer, push up to go faster':
     '左右にドラッグで曲がり、上に押すと速くなります',
   'Ski again': 'もう一度滑る',
+  'Ride the cable car': 'ロープウェイに乗る',
   'Watch the fireworks': '花火を眺める',
   'Watch the lanterns': 'ランタンを眺める',
   'Skip to the top': 'すぐに頂上へ',

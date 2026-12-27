@@ -979,6 +979,7 @@ export default {
   'Drag left and right to steer, push up to go faster':
     '左右拖动转弯，向上推加速',
   'Ski again': '再滑一次',
+  'Ride the cable car': '乘坐缆车',
   'Watch the fireworks': '观赏烟花',
   'Watch the lanterns': '观赏天灯',
   'Skip to the top': '直接到山顶',

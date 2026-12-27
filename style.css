@@ -6388,7 +6388,8 @@ body:is(.photo-mode, .riding)
   cursor: grabbing;
 }
 .ride-pause,
-.ride-swap {
+.ride-swap,
+.ski-restart {
   position: absolute;
   top: max(14px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
@@ -6401,11 +6402,13 @@ body:is(.photo-mode, .riding)
   color: #fff;
   cursor: pointer;
 }
-.ride-swap {
+.ride-swap,
+.ski-restart {
   margin-top: 54px; /* under pause */
 }
 .ride-pause svg,
-.ride-swap svg {
+.ride-swap svg,
+.ski-restart svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -6451,9 +6454,12 @@ body:is(.photo-mode, .riding)
 .ski-end {
   position: absolute;
   left: 50%;
-  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 90px);
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 44px);
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 32px);
   gap: 12px;
 }
 .ski-end button,

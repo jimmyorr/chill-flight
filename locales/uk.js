@@ -1032,6 +1032,7 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Тягни ліворуч і праворуч, щоб повертати, вгору, щоб їхати швидше',
   'Ski again': 'З’їхати ще раз',
+  'Ride the cable car': 'Сісти на канатну дорогу',
   'Watch the fireworks': 'Дивитися феєрверк',
   'Watch the lanterns': 'Дивитися на ліхтарики',
   'Skip to the top': 'Одразу на вершину',

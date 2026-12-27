@@ -1039,6 +1039,7 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Dönmek için sağa sola sürükle, hızlanmak için yukarı it',
   'Ski again': 'Tekrar kay',
+  'Ride the cable car': 'Teleferiğe bin',
   'Watch the fireworks': 'Havai fişekleri izle',
   'Watch the lanterns': 'Fenerleri izle',
   'Skip to the top': 'Doğrudan zirveye',
