@@ -1401,6 +1401,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Geser ke samping untuk membidik. Tarik ke belakang dan lepas untuk memukul.',
   Golf: 'Golf',
+  'Meadow golf': 'Golf padang rumput',
+  'Desert golf': 'Golf gurun',
+  'Snow golf': 'Golf salju',
+  Ice: 'Es',
   Hole: 'Lubang',
   Total: 'Total',
   Par: 'Par',

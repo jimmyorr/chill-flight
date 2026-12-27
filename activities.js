@@ -20,7 +20,7 @@ import {AIRSHIP_ON} from './airship.js';
 import {HOT_AIR_ON} from './hot-air-balloons.js';
 import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
-import {goGolfing, golfOpen} from './golf.js';
+import {golfOpen, golfPlaces} from './golf.js';
 import {canWatch, sitDown} from './watch.js';
 import {goBack, goRacing, isVisiting, tracksOpen} from './track-visit.js';
 
@@ -53,7 +53,7 @@ const ACTIVITIES = [
     about: () => t('A few holes on foot'),
     on: golfOpen,
     flat: true,
-    go: goGolfing,
+    places: golfPlaces,
   },
   {
     // (which one, and back again once you're there)

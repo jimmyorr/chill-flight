@@ -1,6 +1,6 @@
 // --- GOLF: THE HOLE AND THE BALL ---
-// A few holes, laid out from the world's seed on the gentlest open ground in the
-// heartland, and how a ball flies, bounces, rolls and drops on it. Only maths
+// Three short courses (COURSES), laid out from the world's seed on the gentlest
+// open ground in each kind of country, and how a ball flies, bounces, rolls and drops on it. Only maths
 // here, the same in the terrain workers and in tests: golf-models.js draws
 // the hole, golf.js plays it.
 // On the hole a place is (s, c): s units from the tee towards the green and c
@@ -27,46 +27,67 @@ export const GOLF = {
   BED_STEP: 25,
   WALK: [540, 950], // From one green to the next tee
   APART: 375, // The next hole keeps this far off the ground laid for another
-  // The first one's middle is within these
-  X: [-6500, 3200],
-  Z: [-6000, 6000],
   CUP: 0.5, // The cup's radius
   BALL: 0.17,
   OUT: 60, // Out of bounds, this far past the edge
 };
 
-// The holes, in the order they're played: how long (tee to green), how much
-// they bend (one way, and there and back), and how many places are tried for each. Add one for a longer
-// course.
-export const HOLES = [
-  {
-    par: 4,
+// Each kind of hole, by its par: how long (tee to green), how much it bends
+// (one way, and there and back), and how many places are tried for it
+const KINDS = {
+  3: {LENGTH: [115 * M, 150 * M], BEND: [0, 20], SNAKE: [0, 0], TRIES: 500},
+  4: {
     LENGTH: [285 * M, 325 * M],
     BEND: [130, 190],
     SNAKE: [0, 60],
     TRIES: 900,
   },
-  {
-    par: 3,
-    LENGTH: [115 * M, 150 * M],
-    BEND: [0, 20],
-    SNAKE: [0, 0],
-    TRIES: 500,
-  },
-  {
-    par: 5,
+  5: {
     LENGTH: [385 * M, 425 * M],
     BEND: [0, 70],
     SNAKE: [130, 175],
     TRIES: 700,
   },
+};
+
+// The courses, one in each kind of country: the middle of the first hole is
+// within X and Z, `pars` are its holes in the order they're played (add to
+// them for a longer course), and `look` is how it's drawn and planted:
+//   meadow: ponds, flowers, leafy trees and pines
+//   desert: green ribbons through the sand, less water, more bunkers, palms
+//           and cactus
+//   snow:   between snowbanks and firs, the ponds frozen over: a ball skids
+//           across, and can be played from there
+export const COURSES = [
+  {
+    name: 'Meadow golf',
+    look: 'meadow',
+    X: [-6500, 3200],
+    Z: [-6000, 6000],
+    pars: [4, 3, 5],
+  },
+  {
+    name: 'Desert golf',
+    look: 'desert',
+    X: [-12000, 7500],
+    Z: [16500, 27000],
+    pars: [5, 3, 4],
+  },
+  {
+    name: 'Snow golf',
+    look: 'snow',
+    X: [-18000, 3000],
+    Z: [-27000, -14500],
+    pars: [3, 5, 4],
+  },
 ];
 
-/** No ground's laid further than this outside where the first one's middle is */
-export const GOLF_REACH = HOLES.reduce(
-  (sum, {LENGTH}) => sum + LENGTH[1] + GOLF.WALK[1],
-  GOLF.REACH
-);
+/** No ground's laid further than this outside a course's X and Z */
+export const courseReach = ({pars}) =>
+  pars.reduce(
+    (sum, par) => sum + KINDS[par].LENGTH[1] + GOLF.WALK[1],
+    GOLF.REACH
+  );
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (t) => {
@@ -233,11 +254,12 @@ export function holeHeight(hole, s, c) {
   return y - (GOLF.SINK + 1) * smooth((outside(hole, s, c) + 20) / 40);
 }
 
-/** What (x, z) is: 'tee', 'green', 'sand', 'water', 'fairway', 'rough' or 'out'. */
+/** What (x, z) is: 'tee', 'green', 'sand', 'water', 'ice', 'fairway', 'rough' or 'out'. */
 export function lieAt(hole, x, z) {
   if (outsideHole(hole, x, z) > GOLF.OUT) return 'out';
   const {s, c} = _at;
-  if (hole.ponds.some((p) => outsideBlob(p, s, c) < 0)) return 'water';
+  if (hole.ponds.some((p) => outsideBlob(p, s, c) < 0))
+    return hole.look === 'snow' ? 'ice' : 'water';
   if (hole.bunkers.some((b) => outsideBlob(b, s, c) < -1)) return 'sand';
   if (outsideBlob(hole.green, s, c) < 0) return 'green';
   if (outsideBlob(hole.tee, s, c) < 0) return 'tee';
@@ -249,13 +271,20 @@ export function lieAt(hole, x, z) {
 }
 
 /**
- * The day's course: up to HOLES.length holes, each beginning a short walk from
+ * The holes of the day's course in one of COURSES: up to pars.length of them, each beginning a short walk from
  * the last green, or [] if there's nowhere for one. `random` (0 to 1 each
  * call) draws it, `height(x, z)` is the land without it and `blocked(x, z)`
  * whether something's in the way. `crowd(x, z)`, 0 to 1, is how much else
  * there is to do nearby: it's kept away from that if it can be.
  */
-export function traceCourse(random, height, blocked, water, crowd = () => 0) {
+export function traceCourse(
+  region,
+  random,
+  height,
+  blocked,
+  water,
+  crowd = () => 0
+) {
   // Looking for places, the land's only asked for every so often, and each
   // spot once: it's slow to work out
   const {GRID} = GOLF;
@@ -274,14 +303,15 @@ export function traceCourse(random, height, blocked, water, crowd = () => 0) {
   // (somewhere else, if there's no room for them all or it's too rough)
   for (let t = 0; t < 9 && least > (t < 4 ? GOLF.FAIR : 999); t++) {
     const holes = [];
-    for (const kind of HOLES) {
+    for (const par of region.pars) {
       const site = findSite(
         random,
         roughly,
         inTheWay,
         water,
         crowd,
-        kind,
+        region,
+        par,
         holes
       );
       if (!site) break;
@@ -289,7 +319,7 @@ export function traceCourse(random, height, blocked, water, crowd = () => 0) {
     }
     const bad =
       Math.max(0, ...holes.map((hole) => hole.bad)) +
-      1000 * (HOLES.length - holes.length);
+      1000 * (region.pars.length - holes.length);
     if (bad < least) {
       least = bad;
       best = holes;
@@ -302,7 +332,8 @@ export function traceCourse(random, height, blocked, water, crowd = () => 0) {
 
 // The best place for a hole of that kind, near the last of `holes` and clear
 // of them all, or null
-function findSite(random, height, inTheWay, water, crowd, kind, holes) {
+function findSite(random, height, inTheWay, water, crowd, region, par, holes) {
+  const kind = KINDS[par];
   const {GOOD, WALK, APART} = GOLF;
   const between = ([lo, hi]) => lo + (hi - lo) * random();
   const last = holes.at(-1);
@@ -317,13 +348,13 @@ function findSite(random, height, inTheWay, water, crowd, kind, holes) {
     const walk = between(WALK);
     const x = last
       ? green.x + Math.sin(off) * walk
-      : between(GOLF.X) - (dx * length) / 2;
+      : between(region.X) - (dx * length) / 2;
     const z = last
       ? green.z + Math.cos(off) * walk
-      : between(GOLF.Z) - (dz * length) / 2;
+      : between(region.Z) - (dz * length) / 2;
     const bend = between(kind.BEND) * (random() < 0.5 ? 1 : -1);
     const snake = between(kind.SNAKE) * (random() < 0.5 ? 1 : -1);
-    const hole = {x, z, dx, dz, length, bend, snake, par: kind.par};
+    const hole = {x, z, dx, dz, length, bend, snake, par, look: region.look};
     if (holes.some((other) => !clearOf(hole, other, APART))) continue;
     let bad = 0;
     for (const s of [0, length / 2, length]) {
@@ -443,6 +474,8 @@ function layHole(random, height, water, hole) {
   hole.beds = [];
   hole.trees = [];
   const {green, tee} = hole;
+  const desert = hole.look === 'desert';
+  const snow = hole.look === 'snow';
   const sideOf = () => (random() < 0.5 ? 1 : -1);
   const patches = () => [green, tee, ...hole.ponds, ...hole.bunkers];
   const clear = (s, c, gap, among = patches()) =>
@@ -471,7 +504,7 @@ function layHole(random, height, water, hole) {
   } else {
     // By the green, or in the crook of a bend; a long hole has both
     const [near, far] = [length - between([160, 195]), length * 0.52];
-    const both = hole.par > 4;
+    const both = hole.par > 4 && !desert;
     const first = random() < 0.5;
     if (both || first) {
       const side = sideOf();
@@ -498,6 +531,11 @@ function layHole(random, height, water, hole) {
       bunker(s + 30, beside(s + 30, at, 106), 18, 12);
     }
   }
+  // Great patches of bare sand down the sides
+  for (let s = 260; desert && s < length - 190; s += between([110, 190])) {
+    const a = between([30, 48]);
+    bunker(s, beside(s, sideOf(), between([92, 112])), a, between([15, 24]));
+  }
   for (const at of [-1, 1]) {
     hole.beds.push({s: between([-6, 6]), c: at * 34, a: 13, b: 5, w: 0.2});
     Object.assign(hole.beds.at(-1), wobble());
@@ -517,20 +555,36 @@ function layHole(random, height, water, hole) {
     if (Math.abs(c - middleAt(hole, s)) < fairwayHalf(hole, s) + 20) return;
     if (s < 330 && Math.abs(c) < 62) return;
     if (hole.trees.some((t) => Math.hypot(t.s - s, t.c - c) < 16)) return;
-    const pine = Math.sin(s / 170 + hole.p) + random() * 0.8 - 0.4 > 0.35;
+    // The first or the second of the look's two kinds (golf-models.js): in
+    // the desert, palms by the water and the green, and cactus elsewhere
+    const near = Math.min(
+      ...[...hole.ponds, green].map((p) => outsideBlob(p, s, c))
+    );
+    const kind = desert
+      ? Number(near > 50)
+      : Number(Math.sin(s / 170 + hole.p) + random() * 0.8 - 0.4 > 0.35);
     const size = between([0.8, 1.25]);
     const turn = random() * Math.PI * 2;
-    hole.trees.push({s, c, x, z, pine, size, turn});
+    hole.trees.push({s, c, x, z, kind, size, turn});
   };
   for (const at of [-1, 1]) {
     for (let s = -60; s < length + 60; s += 8) {
-      const clump = Math.sin(s / 62 + hole.q + at * 1.7) + 0.6;
+      const wave = Math.sin(s / 62 + hole.q + at * 1.7);
+      const clump = desert ? wave * 0.3 + 0.2 : wave + (snow ? 0.9 : 0.6);
       if (random() > clump) continue;
       const least = Math.max(46, fairwayHalf(hole, s) + 24);
       plant(s + between([-7, 7]), beside(s, at, between([least, 158])));
     }
   }
-  for (let k = 0; k < 26; k++) {
+  // (an oasis round the water)
+  for (const p of desert ? hole.ponds : []) {
+    for (let k = 0; k < 22; k++) {
+      const a = random() * Math.PI * 2;
+      const r = blobRadius(p, a) + between([18, 48]);
+      plant(p.s + Math.cos(a) * r, p.c + Math.sin(a) * r);
+    }
+  }
+  for (let k = 0; k < (desert ? 14 : 26); k++) {
     plant(length + between([84, 145]), between([-125, 125]));
   }
 
@@ -568,6 +622,7 @@ export const FROM = {
   green: 1,
   rough: 0.82,
   sand: 0.6,
+  ice: 0.9,
   out: 0.82,
 };
 
@@ -601,6 +656,7 @@ const GROUND = {
   fairway: {drag: 1.7 * M, up: 0.36, along: 0.72},
   rough: {drag: 4.6 * M, up: 0.24, along: 0.52},
   sand: {drag: 13 * M, up: 0.04, along: 0.2},
+  ice: {drag: 0.5 * M, up: 0.4, along: 0.8},
   out: {drag: 4.6 * M, up: 0.24, along: 0.52},
 };
 const WIND = 0.24; // How hard it pushes, a second, for each m/s of wind

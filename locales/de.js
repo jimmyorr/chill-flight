@@ -1401,6 +1401,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Zieh zur Seite zum Zielen. Zieh zurück und lass los zum Schwingen.',
   Golf: 'Golf',
+  'Meadow golf': 'Wiesengolf',
+  'Desert golf': 'Wüstengolf',
+  'Snow golf': 'Schneegolf',
+  Ice: 'Eis',
   Hole: 'Loch',
   Total: 'Gesamt',
   Par: 'Par',

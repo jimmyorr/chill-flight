@@ -1393,6 +1393,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Nişan almak için yana sürükle. Vurmak için geri çek ve bırak.',
   Golf: 'Golf',
+  'Meadow golf': 'Çayır golfü',
+  'Desert golf': 'Çöl golfü',
+  'Snow golf': 'Kar golfü',
+  Ice: 'Buz',
   Hole: 'Delik',
   Total: 'Toplam',
   Par: 'Par',

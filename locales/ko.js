@@ -1356,6 +1356,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     '옆으로 끌어 조준하고, 뒤로 당겼다 놓으면 스윙해요.',
   Golf: '골프',
+  'Meadow golf': '초원 골프',
+  'Desert golf': '사막 골프',
+  'Snow golf': '눈밭 골프',
+  Ice: '얼음',
   Hole: '홀',
   Total: '합계',
   Par: '파',

@@ -1328,6 +1328,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     '左右拖动瞄准，向后拉再松手即可挥杆。',
   Golf: '高尔夫',
+  'Meadow golf': '草地高尔夫',
+  'Desert golf': '沙漠高尔夫',
+  'Snow golf': '雪地高尔夫',
+  Ice: '冰面',
   Hole: '球洞',
   Total: '总计',
   Par: '标准杆',

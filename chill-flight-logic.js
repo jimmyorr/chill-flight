@@ -15,9 +15,10 @@ import {
   trackGrid,
 } from './track-logic.js';
 import {
-  GOLF,
-  GOLF_REACH,
+  COURSES,
   carveHole,
+  courseReach,
+  fromHole,
   outsideHole,
   traceCourse,
 } from './golf-logic.js';
@@ -4085,7 +4086,8 @@ export const ChillFlightLogic = {};
     circuits.world = rail.world;
     circuits.tracks = given.tracks;
     links.world = rail.world;
-    links.holes = given.golf;
+    links.courses = given.golf;
+    links.holes = given.golf.flatMap((course) => course.holes);
   };
   // What else is worked out once for each world and takes a while: the coast
   // roads, the airfields' heights, the landmarks' places, the slip roads.
@@ -4166,7 +4168,7 @@ export const ChillFlightLogic = {};
         ferry: ferryCourse(),
         cables: cableLines(),
         tracks: raceTracks(),
-        golf: golfCourse(),
+        golf: golfCourses(),
         facts: worldFacts(),
       };
     }
@@ -4355,9 +4357,10 @@ export const ChillFlightLogic = {};
   exports.raceTrackDistance = raceTrackDistance;
 
   // --- GOLF (golf-logic.js) ---
-  // This world's holes, found after the race tracks and given to the workers
+  // This world's courses, found after the race tracks and given to the workers
   // the same way. ?golf=0 leaves them out
-  const links = {world: null, holes: []};
+  const NO_HOLES = [];
+  const links = {world: null, courses: NO_HOLES, holes: NO_HOLES};
   const GOLF_ON = getSwitchParam('golf') !== false;
   // How far (x, z) is from the nearest railway, ferry or ski run, up to `most`
   const QUIET = 1700; // Further apart than this, only one's offered at a time
@@ -4374,35 +4377,89 @@ export const ChillFlightLogic = {};
     return far;
   }
   exports.thingsToDo = thingsToDo;
-  const NO_HOLES = [];
-  function golfCourse() {
+  // Whether a landmark or a great mountain is in the way at (x, z)
+  function sightsNear() {
+    const sites = [
+      pyramidSite(roadNoise, RAIL_CONSTANTS),
+      dragonSite(roadNoise, RAIL_CONSTANTS),
+      xmasVillageSite(roadNoise, RAIL_CONSTANTS),
+      ...Object.values(portalSites(roadNoise, RAIL_CONSTANTS) ?? {}),
+    ].filter(Boolean);
+    return (x, z) =>
+      sites.some((s) => Math.hypot(x - s.x, z - s.z) < 2600) ||
+      worldPeaks().some((p) => Math.hypot(x - p.X, z - p.Z) < p.RADIUS * 0.8);
+  }
+  /** Today's golf courses: {name, look, holes, and the box they're in}. */
+  function golfCourses() {
     const world = railWorld();
-    if (!world || coursesOff > 0) return NO_HOLES;
-    if (links.world === world) return links.holes;
+    // (nor while the coast roads or the landmarks are being placed: those
+    // know nothing of it, and it keeps off them)
+    if (!world || coursesOff > 0 || coastRoadsOff > 0 || tracingCoast.size) {
+      return NO_HOLES;
+    }
+    if (links.world === world) return links.courses;
     raceTracks();
-    links.holes = NO_HOLES; // (while they're looked for)
+    links.courses = links.holes = NO_HOLES; // (while they're looked for)
     links.world = world;
     if (!GOLF_ON) return NO_HOLES;
-    links.holes = traceCourse(
-      mulberry32(exports.WORLD_SEED ^ 0x601f),
-      (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
-      builtOn(),
-      RAIL_CONSTANTS.WATER_LEVEL,
-      // (so that there's one thing to do at a time)
-      (x, z) => 1 - thingsToDo(x, z, QUIET) / QUIET
-    );
-    return links.holes;
+    const built = builtOn();
+    const sights = sightsNear();
+    const courses = COURSES.map((region, i) => {
+      const holes = traceCourse(
+        region,
+        mulberry32(exports.WORLD_SEED ^ (0x601f + i * 6101)),
+        (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
+        (x, z) => sights(x, z) || built(x, z),
+        RAIL_CONSTANTS.WATER_LEVEL,
+        // (so that there's one thing to do at a time)
+        (x, z) => 1 - thingsToDo(x, z, QUIET) / QUIET
+      );
+      const ends = holes.flatMap((h) => [h, fromHole(h, h.length, 0)]);
+      const xs = ends.map((p) => p.x);
+      const zs = ends.map((p) => p.z);
+      return {
+        name: region.name,
+        look: region.look,
+        holes,
+        minX: Math.min(...xs) - GOLF_EDGE,
+        maxX: Math.max(...xs) + GOLF_EDGE,
+        minZ: Math.min(...zs) - GOLF_EDGE,
+        maxZ: Math.max(...zs) + GOLF_EDGE,
+      };
+    }).filter((course) => course.holes.length);
+    links.courses = courses;
+    links.holes = courses.flatMap((course) => course.holes);
+    return courses;
+  }
+  const GOLF_EDGE = 720; // Past this there's none of it (outsideHole)
+  exports.golfCourses = golfCourses;
+  /** The holes of them all. */
+  function golfCourse() {
+    return golfCourses().length ? links.holes : NO_HOLES;
   }
   exports.golfCourse = golfCourse;
+  const GOLF_REGIONS = COURSES.map((region) => {
+    const {X, Z} = region;
+    const r = courseReach(region);
+    return [X[0] - r, X[1] + r, Z[0] - r, Z[1] + r];
+  });
   // The holes, if (x, z) could be on the ground laid for one, else none
+  // (found without looking for them where there can't be any)
   function golfNear(x, z) {
-    const r = GOLF_REACH;
-    const [x0, x1] = GOLF.X;
-    const [z0, z1] = GOLF.Z;
-    return x < x0 - r || x > x1 + r || z < z0 - r || z > z1 + r
-      ? NO_HOLES
-      : golfCourse();
+    let could = false;
+    for (const [x0, x1, z0, z1] of GOLF_REGIONS) {
+      if (x > x0 && x < x1 && z > z0 && z < z1) could = true;
+    }
+    if (!could) return NO_HOLES;
+    let near = null;
+    for (const c of golfCourses()) {
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      if (near) return links.holes;
+      near = c.holes;
+    }
+    return near ?? NO_HOLES;
   }
+  exports.golfNear = golfNear;
   // How far (x, z) is from them, as from the middle of a road beside them, up
   // to 150
   function golfDistance(x, z) {

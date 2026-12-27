@@ -194,6 +194,8 @@ const {ChillFlightLogic} = await import(
 for (const {NAME} of ChillFlightLogic.worldPeaks()) add(NAME, 'peak-logic.js');
 const {TRACK_REGIONS} = await import(path.join(rootDir, 'track-logic.js'));
 for (const {NAME} of TRACK_REGIONS) add(NAME, 'track-logic.js');
+const {COURSES} = await import(path.join(rootDir, 'golf-logic.js'));
+for (const {name} of COURSES) add(name, 'golf-logic.js');
 for (const name of ChillFlightLogic.TOWN_NAMES) {
   add(name, 'chill-flight-logic.js');
 }

@@ -17,20 +17,53 @@ import {
   pathAt,
 } from './golf-logic.js';
 
-const ROUGH = [0x4e7f37, 0x518238, 0x4c7c36, 0x54853a];
-const SEMI = [0x669a43, 0x5f9240]; // The first cut, along the fairway
-const FAIRWAY = [0x8fc45c, 0x76ab4a];
-const APRON = 0x7fb352;
-const GREEN = [0x9ccf69, 0x95c963];
-const TEE = [0x7fb150];
 const BRIGHT = 0xffffff;
-const SAND = [0xecdcae, 0xe6d4a2];
-const LIP = 0x6d9f47;
-const WATER = [0x2b7ca6, 0x3189b0, 0x3f9cbd, 0x74c6cf];
-const PATH = [0xd8c7a0, 0xd0bd94];
-const SHORE = 0xd9cb9a;
-const PAD = 0x4f9a4c;
-const PETALS = [0xf26d8d, 0xffd257, 0xfaf6ee, 0xb77be0, 0xf08a3c];
+const LEAF = 0x6d9f47; // (under the flowers)
+// How each look is painted (COURSES in golf-logic.js)
+const MEADOW = {
+  ROUGH: [0x4e7f37, 0x518238, 0x4c7c36, 0x54853a],
+  SEMI: [0x669a43, 0x5f9240], // The first cut, along the fairway
+  FAIRWAY: [0x8fc45c, 0x76ab4a],
+  APRON: 0x7fb352,
+  GREEN: [0x9ccf69, 0x95c963],
+  TEE: [0x7fb150],
+  SAND: [0xecdcae, 0xe6d4a2],
+  LIP: 0x6d9f47,
+  WATER: [0x2b7ca6, 0x3189b0, 0x3f9cbd, 0x74c6cf],
+  SHORE: 0xd9cb9a,
+  PATH: [0xd8c7a0, 0xd0bd94],
+  PAD: 0x4f9a4c,
+  PETALS: [0xf26d8d, 0xffd257, 0xfaf6ee, 0xb77be0, 0xf08a3c],
+};
+const LOOKS = {
+  meadow: MEADOW,
+  desert: {
+    ...MEADOW,
+    ROUGH: [0xcc9a54, 0xcf9d57, 0xc99650, 0xd1a05b],
+    SEMI: [0x86a04c, 0x7f994a],
+    SAND: [0xf6e8c4, 0xf1e0b6],
+    LIP: 0xb98a56,
+    WATER: [0x1f8f9c, 0x27a0a8, 0x3bb5b4, 0x86d9cc],
+    SHORE: 0xe9d4a0,
+    PATH: [0xa9714a, 0xa06a45],
+    PETALS: [0xf0447a, 0xff9d3b, 0xffd257, 0xe85fb0, 0xf6f0e2],
+  },
+  snow: {
+    ...MEADOW,
+    ROUGH: [0xbcc7d4, 0xb8c3d1, 0xc0cad6, 0xb5c1cf],
+    SEMI: [0xa9c1a8, 0xa1baa1],
+    FAIRWAY: [0x7fb27a, 0x6ea36d],
+    APRON: 0x79ab74,
+    GREEN: [0x8cc086, 0x84b97f],
+    TEE: [0x79ab74],
+    LIP: 0xb2bfce,
+    WATER: [0xa9d3e6, 0xb4dbea, 0xc2e4ef, 0xe2f3f8], // (ice)
+    SHORE: 0xf4f8fb,
+    PATH: [0xb9a88f, 0xb19f86],
+    PAD: null,
+    PETALS: [0xd8344a, 0xf4f6fa, 0xe4566a],
+  },
+};
 
 // --- THE HOLE ---
 /** The ground as you see it, measured from the tee ({x, z} of the hole, and
@@ -38,6 +71,8 @@ const PETALS = [0xf26d8d, 0xffd257, 0xfaf6ee, 0xb77be0, 0xf08a3c];
 export function holeModel(hole) {
   const b = new Builder();
   const {length, green, tee, bunkers, ponds, beds} = hole;
+  const {ROUGH, SEMI, FAIRWAY, APRON, GREEN, TEE, SAND} = LOOKS[hole.look];
+  const {LIP, WATER, SHORE, PATH, PAD, PETALS} = LOOKS[hole.look];
   const patches = [tee, green, ...bunkers, ...ponds];
   const _p = {};
   const put = (s, c, lift = 0) => {
@@ -68,7 +103,9 @@ export function holeModel(hole) {
       across.map((a) => {
         const c = middle + a;
         const {x, z} = fromHole(hole, s, c, _p);
-        const under = patches.some((p) => outsideBlob(p, s, c) < -2);
+        const under = patches.some(
+          (p) => outsideBlob(p, s, c) < (ponds.includes(p) ? 21 : -2)
+        );
         const p = put(s, c, under ? -1.3 : 0);
         p.out = outsideHole(hole, x, z) > 24;
         return p;
@@ -171,6 +208,10 @@ export function holeModel(hole) {
       ],
       34
     );
+    if (!PAD) {
+      cracks(p, quad, put);
+      continue;
+    }
     // Lily pads by its banks, some in flower
     for (let k = 0; k < 9; k++) {
       const a = p.p + k * 2.4;
@@ -231,6 +272,29 @@ export function holeModel(hole) {
   return b.geometry();
 }
 
+// White lines wandering out across a frozen pond
+function cracks(pond, quad, put) {
+  for (let k = 0; k < 5; k++) {
+    let a = pond.p + k * 1.26;
+    let [s, c] = [pond.s, pond.c];
+    for (let i = 0; i < 6; i++) {
+      a += Math.sin(k * 7 + i * 4.3 + pond.q) * 0.6;
+      const long = Math.min(pond.a, pond.b) * 0.15;
+      const [ds, dc] = [Math.cos(a) * long, Math.sin(a) * long];
+      const w = 0.3 / (1 + i * 0.4) / long;
+      quad(
+        put(s - dc * w, c + ds * w, 0.1),
+        put(s + dc * w, c - ds * w, 0.1),
+        put(s + ds + dc * w, c + dc - ds * w, 0.1),
+        put(s + ds - dc * w, c + dc + ds * w, 0.1),
+        0xf7fcff
+      );
+      s += ds;
+      c += dc;
+    }
+  }
+}
+
 // A little pointed clump at `at`, green under its flowers
 function tuft(b, at, r, high, color) {
   const ring = (k, share, up) => {
@@ -245,13 +309,28 @@ function tuft(b, at, r, high, color) {
   const top = [at[0], at[1] + high, at[2]];
   for (let k = 0; k < 5; k++) {
     const [p, q] = [ring(k, 1, high * 0.5), ring(k + 1, 1, high * 0.5)];
-    b.quad(ring(k, 0.7, 0), ring(k + 1, 0.7, 0), q, p, LIP, from);
+    b.quad(ring(k, 0.7, 0), ring(k + 1, 0.7, 0), q, p, LEAF, from);
     b.quad(p, q, top, top, color, from);
   }
 }
 
 // --- THE TREES ---
-export const TREE = {HIGH: 40, PINE: 48, CROWN: 11};
+/** The two kinds each look has (`kind` of a hole's trees): how tall they
+ *  are, how wide their crown is, how far up it starts, and their model. */
+export const WOODS = {
+  meadow: [
+    {HIGH: 40, CROWN: 11, LOW: 14, model: leafyTree},
+    {HIGH: 48, CROWN: 11, LOW: 9, model: () => pineTree()},
+  ],
+  desert: [
+    {HIGH: 40, CROWN: 12, LOW: 28, model: palmTree},
+    {HIGH: 25, CROWN: 6, LOW: 25, model: saguaro},
+  ],
+  snow: [
+    {HIGH: 48, CROWN: 11, LOW: 9, model: () => pineTree(true)},
+    {HIGH: 40, CROWN: 8, LOW: 18, model: bareBirch},
+  ],
+};
 const BARK = 0x6e4f38;
 const LEAVES = [0x4f8d3b, 0x5c9c42, 0x6bab4b];
 const NEEDLES = [0x2f6a45, 0x387550, 0x43835a];
@@ -280,8 +359,8 @@ export function leafyTree() {
   return b.geometry();
 }
 
-/** A pine standing at the origin. */
-export function pineTree() {
+/** A pine standing at the origin, snow on its branches if it's `snowy`. */
+export function pineTree(snowy = false) {
   const b = new Builder();
   trunk(b, 1.3, 14);
   const SIDES = 8;
@@ -298,10 +377,182 @@ export function pineTree() {
     const top = [0, y + high, 0];
     for (let k = 0; k < SIDES; k++) {
       const [p, q] = [rim(k), rim((k + 1) % SIDES)];
-      b.quad(p, q, top, top, NEEDLES[Math.min(2, i)], [0, y, 0]);
+      const needles = NEEDLES[Math.min(2, i)];
+      if (snowy) {
+        // White down to a ragged hem
+        const hem = (v, u) => v.map((c, n) => c + (top[n] - c) * u);
+        const [a, z] = [hem(p, k % 2 ? 0.3 : 0.12), hem(q, k % 2 ? 0.12 : 0.3)];
+        b.quad(p, q, z, a, needles, [0, y, 0]);
+        b.quad(a, z, top, top, i % 2 ? 0xf3f8fc : 0xe8f0f7, [0, y, 0]);
+      } else b.quad(p, q, top, top, needles, [0, y, 0]);
       b.quad(p, q, [0, y + 2, 0], [0, y + 2, 0], NEEDLES[0], [0, y + 9, 0]);
     }
   });
+  return b.geometry();
+}
+
+/** A date palm, leaning a little. */
+export function palmTree() {
+  const b = new Builder();
+  const LEAN = 5;
+  // (its trunk in rings, each a little wider at the top)
+  const rings = [];
+  for (let i = 0; i <= 7; i++) {
+    const u = i / 7;
+    rings.push([
+      u * 32 - (i ? 0 : 4),
+      1.7 - u * 0.7,
+      1.7 - u * 0.7,
+      u * u * LEAN,
+    ]);
+  }
+  loft(b, rings, 6, (i) => (i % 2 ? 0x9a7650 : 0x8a6845), 'y');
+  const top = [0, 32, LEAN];
+  const FRONDS = 11;
+  for (let k = 0; k < FRONDS; k++) {
+    const a = (k / FRONDS) * Math.PI * 2;
+    const up = k % 2 ? 6.5 : 2.5;
+    const long = k % 2 ? 12.5 : 14;
+    // Out and over: along it, and half its width
+    const at = (u, side) => {
+      const r = u * long;
+      const y =
+        top[1] + up * Math.sin(u * 2.1) - 9 * u * u * (k % 2 ? 0.8 : 1.2);
+      const w = side * 2.1 * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.12));
+      return [
+        top[0] + Math.cos(a) * r - Math.sin(a) * w,
+        y - Math.abs(side) * 0.9,
+        top[2] + Math.sin(a) * r + Math.cos(a) * w,
+      ];
+    };
+    for (let i = 0; i < 4; i++) {
+      const [u, v] = [i / 4, (i + 1) / 4];
+      for (const side of [-1, 1]) {
+        for (const under of [0, 1]) {
+          b.quad(
+            at(u, 0),
+            at(v, 0),
+            at(v, side),
+            at(u, side),
+            under ? 0x4d7a36 : k % 2 ? 0x74a548 : 0x639540,
+            [top[0], under ? 90 : -40, top[2]]
+          );
+        }
+      }
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const dates = paint(new THREE.IcosahedronGeometry(1.3, 0), 0xb5692c);
+    const a = k * 1.57 + 0.4;
+    b.model(
+      dates,
+      new THREE.Matrix4().makeTranslation(
+        Math.cos(a) * 1.7,
+        30.6,
+        LEAN + Math.sin(a) * 1.7
+      )
+    );
+  }
+  return b.geometry();
+}
+
+/** A tall cactus with its arms up. */
+export function saguaro() {
+  const b = new Builder();
+  const ribs = (i, k) => (k % 2 ? 0x5f8f55 : 0x4d7c4a);
+  const post = (z, from, to, r) =>
+    loft(
+      b,
+      [
+        [from, r * 0.86, r * 0.86, z],
+        [from + (to - from) * 0.4, r, r, z],
+        [to - r, r * 0.92, r * 0.92, z],
+        [to - r * 0.3, r * 0.6, r * 0.6, z],
+        [to, 0.05, 0.05, z],
+      ],
+      10,
+      ribs,
+      'y'
+    );
+  post(0, -4, 25, 2.1);
+  for (const [out, low, high] of [
+    [5, 10, 21],
+    [-4.4, 13, 19.5],
+  ]) {
+    post(out, low - 0.6, high, 1.4);
+    const across = [0, out].map((z) => [z, 1.25, 1.25, low + 0.4]);
+    loft(b, across, 8, 0x55864f, 'z');
+  }
+  // (in flower)
+  for (const [z, y] of [
+    [0, 25],
+    [5, 21],
+    [-4.4, 19.5],
+  ]) {
+    tuft(b, [0, y - 0.3, z], 0.9, 1.1, 0xfaf0dc);
+  }
+  return b.geometry();
+}
+
+/** A white birch without its leaves, snow along its branches. */
+export function bareBirch() {
+  const b = new Builder();
+  const limb = (from, to, r, color) => {
+    // (three-sided, tapering)
+    const way = new THREE.Vector3().subVectors(to, from).normalize();
+    const across = new THREE.Vector3(0.3, 0.1, 1).cross(way).normalize();
+    const other = new THREE.Vector3().crossVectors(way, across);
+    const at = (p, share, k) => {
+      const a = (k / 3) * Math.PI * 2;
+      return new THREE.Vector3()
+        .copy(p)
+        .addScaledVector(across, Math.cos(a) * r * share)
+        .addScaledVector(other, Math.sin(a) * r * share)
+        .toArray();
+    };
+    const middle = new THREE.Vector3().lerpVectors(from, to, 0.5).toArray();
+    for (let k = 0; k < 3; k++) {
+      b.quad(
+        at(from, 1, k),
+        at(from, 1, k + 1),
+        at(to, 0.35, k + 1),
+        at(to, 0.35, k),
+        color,
+        middle
+      );
+    }
+  };
+  loft(
+    b,
+    [-4, 2, 6, 7, 12, 13, 20, 21, 30, 40].map((y) => {
+      const r = 1.35 * (1 - Math.max(0, y) / 44);
+      return [y, r, r, Math.sin(y / 9) * 0.6];
+    }),
+    6,
+    (i) => ([2, 4, 6].includes(i) ? 0x4a4744 : 0xece7dd),
+    'y'
+  );
+  for (let k = 0; k < 11; k++) {
+    const y = 14 + k * 2.2;
+    const a = k * 2.4;
+    const long = 9.5 - k * 0.55;
+    const from = new THREE.Vector3(0, y, Math.sin(y / 9) * 0.6);
+    const to = new THREE.Vector3(
+      Math.cos(a) * long,
+      y + long * 0.75,
+      Math.sin(a) * long
+    );
+    limb(from, to, 0.45, k % 2 ? 0xd9d3c8 : 0xf4f8fb);
+    for (const turn of [-0.6, 0.6]) {
+      const mid = new THREE.Vector3().lerpVectors(from, to, 0.5);
+      const tip = new THREE.Vector3(
+        mid.x + Math.cos(a + turn) * long * 0.5,
+        mid.y + long * 0.5,
+        mid.z + Math.sin(a + turn) * long * 0.5
+      );
+      limb(mid, tip, 0.28, 0xe6ebf0);
+    }
+  }
   return b.geometry();
 }
 

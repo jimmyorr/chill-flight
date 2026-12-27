@@ -1389,6 +1389,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Тягни вбік, щоб прицілитися. Відтягни назад і відпусти, щоб ударити.',
   Golf: 'Гольф',
+  'Meadow golf': 'Гольф на луках',
+  'Desert golf': 'Гольф у пустелі',
+  'Snow golf': 'Гольф на снігу',
+  Ice: 'Лід',
   Hole: 'Лунка',
   Total: 'Разом',
   Par: 'Пар',

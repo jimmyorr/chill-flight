@@ -1394,6 +1394,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     'Arrastra a los lados para apuntar. Tira hacia atrás y suelta para golpear.',
   Golf: 'Golf',
+  'Meadow golf': 'Golf en la pradera',
+  'Desert golf': 'Golf en el desierto',
+  'Snow golf': 'Golf en la nieve',
+  Ice: 'Hielo',
   Hole: 'Hoyo',
   Total: 'Total',
   Par: 'Par',

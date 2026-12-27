@@ -5173,7 +5173,7 @@ export function sampleGround(x, z, out) {
 /** The height of the golf course as it's drawn, over the land laid level
  *  under it, or -Infinity off it. */
 export function golfTop(x, z) {
-  for (const hole of ChillFlightLogic.golfCourse()) {
+  for (const hole of ChillFlightLogic.golfNear(x, z)) {
     if (outsideHole(hole, x, z) > 22) continue;
     const {s, c} = toHole(hole, x, z, _onHole);
     return holeHeight(hole, s, c);

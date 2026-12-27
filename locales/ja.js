@@ -1371,6 +1371,10 @@ export default {
   'Drag sideways to aim. Pull back and let go to swing.':
     '横にドラッグして狙い、手前に引いて離すとスイングします。',
   Golf: 'ゴルフ',
+  'Meadow golf': '草原ゴルフ',
+  'Desert golf': '砂漠ゴルフ',
+  'Snow golf': '雪原ゴルフ',
+  Ice: '氷',
   Hole: 'ホール',
   Total: '合計',
   Par: 'パー',

@@ -68,13 +68,12 @@ import {liftRoom} from '../lift-models.js';
 import {lampModel} from '../ski-lights.js';
 import {
   GOLFER_LIMBS,
+  WOODS,
   cupModel,
   flagModel,
   golferBody,
   golferColor,
   golferHead,
-  leafyTree,
-  pineTree,
   poseGolfer,
   teeMarkers,
 } from '../golf-models.js';
@@ -444,12 +443,15 @@ function golfScene() {
   const cup = new THREE.Mesh(cupModel(), boatMat);
   flag.position.set(18, 0, 0);
   cup.position.copy(flag.position);
-  const [leafy, pine] = [leafyTree(), pineTree()].map(
-    (geo) => new THREE.Mesh(geo, boatMat)
-  );
-  leafy.position.set(-24, 0, -26);
-  pine.position.set(24, 0, -26);
-  group.add(flag, cup, new THREE.Mesh(teeMarkers(14), boatMat), leafy, pine);
+  // Every course's two kinds of tree, in a row behind
+  Object.values(WOODS)
+    .flat()
+    .forEach(({model}, i) => {
+      const tree = new THREE.Mesh(model(), boatMat);
+      tree.position.set((i - 2.5) * 30, 0, -40);
+      group.add(tree);
+    });
+  group.add(flag, cup, new THREE.Mesh(teeMarkers(14), boatMat));
   return group;
 }
 

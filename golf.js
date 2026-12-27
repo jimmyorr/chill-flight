@@ -1,9 +1,10 @@
 // --- GOLF ---
-// The day's course, on foot, with one thumb: drag sideways to aim, pull back
+// The day's three courses, on foot, with one thumb: drag sideways to aim, pull back
 // and let go to swing. The further back, the further it goes; dots show where
 // it would land in still air. golf-logic.js lays the holes out and moves the
 // ball, golf-models.js has the models, and ride.js gets you on and off.
-// ?golf=1 starts on the first tee, ?golf=0 leaves it out.
+// ?golf=1 starts on the first tee (2 in the desert, 3 in the snow), ?golf=0
+// leaves it out.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -37,16 +38,14 @@ import {
 import {
   BALL_AHEAD,
   GOLFER_LIMBS,
+  WOODS,
   ballModel,
   cupModel,
   flagModel,
   golferBody,
   golferColor,
   golferHead,
-  TREE,
   holeModel,
-  leafyTree,
-  pineTree,
   poseGolfer,
   teeMarkers,
 } from './golf-models.js';
@@ -101,9 +100,12 @@ const FOV = {WIDE: 48, TALL: 62};
 const DOTS = 44;
 const WHITE = new THREE.Color(0xffffff);
 const GOLD = new THREE.Color(0xffd257);
+const ORANGE = new THREE.Color(0xff6a1f); // (white's lost on snow)
+const DUSK = new THREE.Color(0x3b5c86);
 
-const holes = ChillFlightLogic.golfCourse();
-let hole = holes[0]; // The one being played
+const courses = ChillFlightLogic.golfCourses();
+let course = courses[0]; // The one being played, and its hole
+let hole = course?.holes[0];
 
 // The ground under your feet: the hole as it's drawn, or the land beyond it
 const _sample = {height: 0, slopeX: 0, slopeZ: 0};
@@ -122,11 +124,13 @@ function ground(x, z) {
 }
 
 // --- WHAT'S DRAWN ---
-let course = null; // What lies there all the time: {hole, meshes, flag, top}
+// What lies there all the time, once you've been near enough to see it:
+// course -> {holes: [{hole, meshes, flag, top}], woods}
+const laid = new Map();
+let lay = null; // (the next hole of a course, or all of them)
 let parts = null; // The golfer
 let ballMesh = null;
 let dots = null;
-let woods = null; // The trees round the holes: a mesh for each kind
 let shadow = null;
 const around = new THREE.Sphere(new THREE.Vector3(), 60);
 const _m = new THREE.Matrix4();
@@ -148,12 +152,12 @@ function clearView() {
   const dx = ball.x - x;
   const dz = ball.z - z;
   const long = dx * dx + dz * dz || 1;
-  for (const {mesh, list} of woods) {
+  for (const {mesh, list, CROWN} of laid.get(course).woods) {
     list.forEach((tree, i) => {
       const t = ((tree.x - x) * dx + (tree.z - z) * dz) / long;
       const u = Math.max(0, Math.min(1, t));
       const off = Math.hypot(tree.x - x - dx * u, tree.z - z - dz * u);
-      const hide = off < TREE.CROWN * tree.size + 2;
+      const hide = off < CROWN * tree.size + 2;
       if (hide === Boolean(tree.hidden)) return;
       tree.hidden = hide;
       mesh.setMatrixAt(i, treeAt(tree, hide ? 0 : 1));
@@ -162,7 +166,7 @@ function clearView() {
   }
 }
 function showWoods() {
-  for (const {mesh, list} of woods) {
+  for (const {mesh, list} of laid.get(course).woods) {
     list.forEach((tree, i) => {
       if (!tree.hidden) return;
       tree.hidden = false;
@@ -172,7 +176,7 @@ function showWoods() {
   }
 }
 
-if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
+if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   // (userData.rail: drawn once while loading, with the train: train.js)
   const add = (mesh, name) => {
     mesh.name = name;
@@ -190,7 +194,7 @@ if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     return mesh;
   };
   const [cupGeo, flagGeo, teeGeo] = [cupModel(), flagModel(), teeMarkers(11)];
-  course = holes.map((hole) => {
+  const layHole = (hole) => {
     const {cup, wind} = hole;
     toHole(hole, cup.x, cup.z, _at);
     const cupY = holeHeight(hole, _at.s, _at.c) + 0.12;
@@ -209,34 +213,46 @@ if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
       still(teeGeo, 'golf-tee', back.x, backY, back.z, across),
     ];
     return {hole, meshes, flag, top: cupY + 17};
-  });
+  };
 
-  // The trees: all the holes' in one draw call for each kind
-  const trees = holes.flatMap((hole) =>
-    hole.trees.map((tree) => {
-      toHole(hole, tree.x, tree.z, _at);
-      const y =
-        outsideHole(hole, tree.x, tree.z) < 12
-          ? holeHeight(hole, _at.s, _at.c)
-          : sampleGround(tree.x, tree.z, _sample).height;
-      return Object.assign(tree, {y});
-    })
-  );
-  woods = [false, true].map((pine) => {
-    const list = trees.filter((tree) => tree.pine === pine);
-    const geo = pine ? pineTree() : leafyTree();
-    const mesh = add(
-      new THREE.InstancedMesh(geo, boatMat, Math.max(1, list.length)),
-      pine ? 'golf-pines' : 'golf-trees'
+  // Its trees: all the holes' in one draw call for each kind
+  const plant = ({holes, look}) => {
+    const trees = holes.flatMap((hole) =>
+      hole.trees.map((tree) => {
+        toHole(hole, tree.x, tree.z, _at);
+        const y =
+          outsideHole(hole, tree.x, tree.z) < 12
+            ? holeHeight(hole, _at.s, _at.c)
+            : sampleGround(tree.x, tree.z, _sample).height;
+        return Object.assign(tree, {y});
+      })
     );
-    mesh.count = list.length;
-    mesh.matrixAutoUpdate = false;
-    mesh.castShadow = true;
-    mesh.userData.skipWaterReflection = true;
-    list.forEach((tree, i) => mesh.setMatrixAt(i, treeAt(tree)));
-    mesh.computeBoundingSphere();
-    return {mesh, list};
-  });
+    return WOODS[look].map(({model, CROWN}, kind) => {
+      const list = trees.filter((tree) => tree.kind === kind);
+      const mesh = add(
+        new THREE.InstancedMesh(model(), boatMat, Math.max(1, list.length)),
+        'golf-trees'
+      );
+      mesh.count = list.length;
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = true;
+      mesh.userData.skipWaterReflection = true;
+      list.forEach((tree, i) => mesh.setMatrixAt(i, treeAt(tree)));
+      mesh.computeBoundingSphere();
+      return {mesh, list, CROWN};
+    });
+  };
+  lay = (course, all) => {
+    let it = laid.get(course);
+    if (!it) laid.set(course, (it = {holes: [], woods: []}));
+    do {
+      if (it.holes.length < course.holes.length) {
+        it.holes.push(layHole(course.holes[it.holes.length]));
+      } else if (!it.woods.length) it.woods = plant(course);
+    } while (all && !it.woods.length);
+  };
+  // (the first now, so that everything's been drawn once while loading)
+  lay(courses[0], true);
 
   const instances = (geo, name, count, mat = boatMat) => {
     const mesh = add(new THREE.InstancedMesh(geo, mat, count), name);
@@ -281,7 +297,7 @@ if (holes.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
 const mine = parts ? [...Object.values(parts), ballMesh, dots, shadow] : [];
 
 // --- THE SCREEN ---
-const offer = offerButton(() => goGolfing());
+const offer = offerButton(() => goGolfing(nearest));
 const root = document.createElement('div');
 root.id = 'golf';
 root.hidden = true;
@@ -356,6 +372,7 @@ const lieName = (lie) =>
     rough: () => t('Rough'),
     out: () => t('Rough'),
     sand: () => t('Sand'),
+    ice: () => t('Ice'),
     green: () => t('Green'),
   })[lie]();
 function resultName(strokes, par) {
@@ -369,25 +386,30 @@ function resultName(strokes, par) {
 }
 
 // --- THE ROUND ---
-let scores = []; // Shots taken on each hole so far
+// Shots taken on each hole so far, on each course
+const rounds = new Map(courses.map((c) => [c, []]));
+let scores = [];
 const sum = (list) => list.reduce((a, b) => a + b, 0);
-const pars = holes.map((h) => h.par);
 
-// The fewest shots for a round on this day's course: {seed, shots}
+// The fewest shots for a round on each of this day's courses, by its look:
+// {seed, shots (the meadow's), desert, snow}
 const BEST_KEY = 'chill_flight_golf';
 const seed = ChillFlightLogic.WORLD_SEED;
-function bestRound() {
+const bestName = () => (course.look === 'meadow' ? 'shots' : course.look);
+function bests() {
   try {
     const best = JSON.parse(localStorage.getItem(BEST_KEY));
-    if (best?.seed === seed && best.shots > 0) return best.shots;
+    if (best?.seed === seed) return best;
   } catch {
     // (nothing kept, or storage unavailable)
   }
-  return null;
+  return {seed};
 }
+const bestRound = () => bests()[bestName()] || null;
 function keepRound(shots) {
   try {
-    localStorage.setItem(BEST_KEY, JSON.stringify({seed, shots}));
+    const best = {...bests(), [bestName()]: shots};
+    localStorage.setItem(BEST_KEY, JSON.stringify(best));
   } catch {
     // (storage unavailable)
   }
@@ -395,6 +417,8 @@ function keepRound(shots) {
 
 // What you've done so far, hole by hole
 function fillCard() {
+  const {holes} = course;
+  const pars = holes.map((h) => h.par);
   const row = (name, cells, total) => {
     const tr = document.createElement('tr');
     const head = document.createElement('th');
@@ -471,7 +495,7 @@ function aimWell() {
 
 function tellCard() {
   cardTop.textContent = t('Hole {hole} · Par {par} · Shot {shot}', {
-    hole: holes.indexOf(hole) + 1,
+    hole: course.holes.indexOf(hole) + 1,
     par: hole.par,
     shot: mode === 'aim' || mode === 'walk' ? shots + 1 : shots,
   });
@@ -482,7 +506,9 @@ function tellCard() {
 
 // On the next tee, or the first once they've all been played
 function teeOff() {
-  if (scores.length >= holes.length) scores = [];
+  const {holes} = course;
+  scores = rounds.get(course);
+  if (scores.length >= holes.length) scores.length = 0;
   hole = holes[scores.length];
   ball = newBall(hole.x, ground(hole.x, hole.z) + 0.12, hole.z);
   shots = 0;
@@ -527,7 +553,7 @@ function finish() {
   notificationHaptic('SUCCESS');
   toGo = 0;
   scores.push(shots);
-  const over = scores.length >= holes.length;
+  const over = scores.length >= course.holes.length;
   resultTop.textContent = resultName(shots, hole.par);
   resultLine.textContent = '';
   if (over) {
@@ -687,13 +713,16 @@ function label() {
   pause.name();
 }
 
-export function goGolfing() {
+/** On to the next tee of a course (one of golfCourses). */
+export function goGolfing(to = courses[0]) {
   if (!parts || !canRide(false)) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
     if (!canRide(false)) return;
     on = true;
+    course = to;
+    lay(course, true);
     getOn({kind: 'golf', camera: golfAlong, stepOff}, leftIt);
     label();
     teeOff();
@@ -733,36 +762,53 @@ againBtn.addEventListener('click', () => {
   }, landReady);
 });
 
-const startHere = ChillFlightLogic.urlParams?.get('golf') === '1';
+const startHere = courses[ChillFlightLogic.urlParams?.get('golf') - 1];
 let asked = false;
+let nearest = courses[0]; // (the course the button's for)
 const _cam = new THREE.Vector3();
 /** Draws the holes in reach, and shows or hides the offer; called
  *  once per frame while flying. */
 export function updateGolf() {
   if (!parts) return;
   const eyeAt = getCameraWorldPosition(_cam);
-  let any = false;
-  for (const {hole: h, meshes, flag} of course) {
-    const far = fromLine(h, eyeAt.x, eyeAt.z);
-    const seen =
-      state._enableObjects && far < terrainUniforms.uRenderRadius.value;
-    for (const mesh of meshes) mesh.visible = seen;
-    any ||= seen;
-    // (the flag's taken out for a short putt)
-    if (on && h === hole && CLUBS[club].putts && toGo < 9 * M) {
-      flag.visible = false;
+  const reach = terrainUniforms.uRenderRadius.value;
+  for (const c of courses) {
+    const near = (margin) =>
+      c.holes.some((h) => fromLine(h, eyeAt.x, eyeAt.z) < reach + margin);
+    // (laid a piece at a time, before it comes in sight)
+    if (!laid.get(c)?.woods.length && near(1500)) lay(c, false);
+    if (!laid.has(c)) continue;
+    let any = false;
+    const {holes, woods} = laid.get(c);
+    for (const {hole: h, meshes, flag} of holes) {
+      const far = fromLine(h, eyeAt.x, eyeAt.z);
+      const seen = state._enableObjects && far < reach;
+      for (const mesh of meshes) mesh.visible = seen;
+      any ||= seen;
+      // (the flag's taken out for a short putt)
+      if (on && h === hole && CLUBS[club].putts && toGo < 9 * M) {
+        flag.visible = false;
+      }
     }
+    for (const {mesh} of woods) mesh.visible = any && mesh.count > 0;
   }
-  for (const {mesh} of woods) mesh.visible = any && mesh.count > 0;
   if (on) return;
   const can = canRide(false);
   if (startHere && can && !asked) {
     asked = true;
-    goGolfing();
+    goGolfing(startHere);
   }
   const {x, z} = planeGroup.position;
   // (from anywhere along a hole, not only by the first tee)
-  const away = Math.min(...holes.map((h) => fromLine(h, x, z)));
+  let away = Infinity;
+  for (const c of courses) {
+    for (const h of c.holes) {
+      const far = fromLine(h, x, z);
+      if (far >= away) continue;
+      away = far;
+      nearest = c;
+    }
+  }
   offer.show(
     can && !isFading() && away < (offer.near ? FORGET : OFFER),
     t('Golf'),
@@ -787,12 +833,13 @@ function hitThings() {
     playBallLand('tree', 0.8);
   };
   forEachPropNear(ball.x, ball.z, 8, hitOne);
-  for (const {x, z, y, size, pine} of hole.trees) {
+  for (const {x, z, y, size, kind} of hole.trees) {
     if (Math.abs(x - ball.x) > 16 || Math.abs(z - ball.z) > 16) continue;
     // (only the trunk, down low)
-    const low = ball.y < y + (pine ? 9 : 14) * size;
-    const r = low ? 2.2 : (TREE.CROWN * size) / 0.6;
-    hitOne(x, z, r, y, y + (pine ? TREE.PINE : TREE.HIGH) * size);
+    const {HIGH, CROWN, LOW} = WOODS[course.look][kind];
+    const low = ball.y < y + LOW * size;
+    const r = low ? 2.2 : (CROWN * size) / 0.6;
+    hitOne(x, z, r, y, y + HIGH * size);
   }
 }
 
@@ -833,6 +880,9 @@ const bigEnough = (x, y, z, size, share) =>
 
 let shown = 0;
 const putDot = (x, y, z, size, share, color = WHITE) => {
+  // (by night it's the white that shows)
+  const bright = course.look === 'snow' && (state.sunLightFactor ?? 1) > 0.4;
+  if (color === WHITE && bright) color = DUSK;
   if (shown < DOTS) {
     dots.setColorAt(shown, color);
     place(dots, shown++, x, y, z, bigEnough(x, y, z, size, share));
@@ -886,6 +936,8 @@ function drawBall(delta) {
     mode === 'done' && clock > 0.25 ? 0 : size
   );
   ballMesh.instanceMatrix.needsUpdate = true;
+  ballMesh.setColorAt(0, course.look === 'snow' ? ORANGE : WHITE);
+  ballMesh.instanceColor.needsUpdate = true;
   shown = 0;
   if (mode === 'aim' && !state.isPaused) drawAim();
   for (const p of trail) {
@@ -1028,7 +1080,7 @@ function lookOn(delta) {
 function showScreen() {
   const {cup, wind} = hole;
   _v.set(cup.x, ball.y, cup.z);
-  _v.y = course[holes.indexOf(hole)].top;
+  _v.y = laid.get(course).holes[course.holes.indexOf(hole)].top;
   const far = camera.position.distanceTo(_v);
   _v.project(camera);
   const see = far > 90 && Math.abs(_v.x) < 0.95 && Math.abs(_v.y) < 0.95;
@@ -1094,8 +1146,10 @@ function golfAlong(delta) {
   bringVehicle(ball.x, ball.y, ball.z, yaw + Math.PI);
 }
 
-/** Whether there's a course in this world. */
+/** Whether there's a course in this world, and where: [{name, go()}]. */
 export const golfOpen = () => Boolean(parts);
+export const golfPlaces = () =>
+  courses.map((c) => ({name: t(c.name), go: () => goGolfing(c)}));
 /** Whether you're playing (for tests and scripts). */
 export const isGolfing = () => on;
 export const __golf = () => ({

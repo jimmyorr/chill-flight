@@ -85,16 +85,14 @@ export const LANDMARKS = [
     color: LANDMARK_COLOR,
     symbol: '⚑',
   })),
-  // The golf course (golf-logic.js): its first tee
-  ...ChillFlightLogic.golfCourse()
-    .slice(0, 1)
-    .map((hole) => ({
-      name: 'Golf',
-      x: hole.x,
-      z: hole.z,
-      color: LANDMARK_COLOR,
-      symbol: '⚑',
-    })),
+  // The golf courses (golf-logic.js): their first tees
+  ...ChillFlightLogic.golfCourses().map(({name, holes}) => ({
+    name,
+    x: holes[0].x,
+    z: holes[0].z,
+    color: LANDMARK_COLOR,
+    symbol: '⚑',
+  })),
   ...(pyramids
     ? [
         {

@@ -2,8 +2,8 @@
 /**
  * scripts/test-golf.js
  *
- * Checks golf (golf-logic.js) on many days' worlds: there's a course, its
- * holes clear of each other and of highways, airfields and water, the land stays under what's
+ * Checks golf (golf-logic.js) on many days' worlds: there are three courses in
+ * the right kind of country, their holes clear of each other and of highways, airfields and water, the land stays under what's
  * drawn on it, a worker given it makes the same ground, and a simple player
  * gets round in a sensible number of shots. Then the ball: each club carries
  * as far as it says, a putt rolls as far as it's asked, one that's too fast
@@ -14,9 +14,9 @@ import {simplex} from '../noise.js';
 import {generateChunkData} from '../terrain-gen.js';
 import {
   CLUBS,
+  COURSES,
   FROM,
   GOLF,
-  HOLES,
   M,
   PUTTER,
   clubFor,
@@ -78,6 +78,7 @@ for (let day = 0; day < 12; day++) {
 }
 {
   const none = [];
+  const astray = [];
   const blocked = [];
   const poking = [];
   const lost = [];
@@ -85,7 +86,15 @@ for (let day = 0; day < 12; day++) {
   const busy = [];
   for (const seed of SEEDS) {
     const holes = world(seed);
-    if (holes.length < HOLES.length) none.push(seed);
+    const every = COURSES.reduce((sum, {pars}) => sum + pars.length, 0);
+    if (holes.length < every) none.push(seed);
+    for (const {look, holes} of ChillFlightLogic.golfCourses()) {
+      for (const {x, z} of holes) {
+        const {dust, snow} = ChillFlightLogic.roadWeatherAt(x, z, simplex);
+        const right = {meadow: 1 - dust - snow, desert: dust, snow}[look];
+        if (right < 0.6) astray.push(`${seed} ${look} ${right.toFixed(1)}`);
+      }
+    }
     for (const hole of holes) {
       for (const other of holes) {
         if (other === hole) continue;
@@ -151,7 +160,8 @@ for (let day = 0; day < 12; day++) {
     }
   }
   const mean = rounds.reduce((a, b) => a + b, 0) / rounds.length;
-  check(!none.length, `Every day has all its holes (not: ${none})`);
+  check(!astray.length, `Each in its own kind of country (${astray})`);
+  check(!none.length, `Every day has all its courses (not: ${none})`);
   check(!blocked.length, `Nothing in its way (${[...new Set(blocked)]})`);
   check(
     !busy.length,
@@ -221,17 +231,20 @@ for (let day = 0; day < 12; day++) {
         ]) {
           const {x, z} = fromHole(hole, p.s + ds, p.c + dc);
           const y = holeHeight(hole, p.s + ds, p.c + dc);
-          if (lieAt(hole, x, z) !== 'water' || y !== p.level) wrong.push(seed);
+          const wet = hole.look === 'snow' ? 'ice' : 'water';
+          if (lieAt(hole, x, z) !== wet || y !== p.level) wrong.push(seed);
           if (height(x, z) > y - 0.5) wrong.push(seed);
         }
         const {x, z} = fromHole(hole, p.s, p.c);
         const ball = {...newBall(x, p.level + 40, z), air: true, moving: true};
         rollOut(ball, hole, ground);
-        if (ball.moving || ball.y !== p.level) wrong.push(seed);
+        // (it skids off the ice)
+        const stuck = ball.y === p.level || hole.look === 'snow';
+        if (ball.moving || !stuck) wrong.push(seed);
       }
       // Nothing stands in it, or on the green
       for (const {x, z} of hole.trees) {
-        if (['water', 'green', 'fairway'].includes(lieAt(hole, x, z))) {
+        if (['water', 'ice', 'green', 'fairway'].includes(lieAt(hole, x, z))) {
           wrong.push(seed);
         }
       }
