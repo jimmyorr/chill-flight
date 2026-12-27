@@ -340,7 +340,7 @@ root.innerHTML = `
   <div class="golf-wind"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21V4M6 10l6-6 6 6"></path></svg><span></span></div>
   <div class="golf-flag"><span></span></div>
   <div class="photo-hint" aria-live="polite"></div>
-  <div class="golf-pull" hidden><i></i><b></b></div>
+  <div class="golf-pull" hidden><i></i><em>⚑</em><b></b></div>
   <button type="button" class="golf-club"></button>
   <div class="golf-result" hidden><b></b><span></span><table></table></div>
   <div class="ski-end" hidden>
@@ -362,6 +362,7 @@ const hint = find('.photo-hint');
 const pullEl = find('.golf-pull');
 const pullKnob = find('.golf-pull i');
 const pullText = find('.golf-pull b');
+const pullFlag = find('.golf-pull em');
 const clubBtn = find('.golf-club');
 const resultEl = find('.golf-result');
 const resultTop = find('.golf-result b');
@@ -1194,6 +1195,10 @@ function showScreen() {
   pullKnob.style.height = `${power * full}px`;
   pullEl.classList.toggle('left', x > window.innerWidth * 0.6);
   pullText.textContent = length(farOf(power));
+  // (a mark where it's as far as the flag, if this club gets there)
+  const needs = toGo / farOf(1);
+  pullFlag.hidden = needs > 1;
+  pullFlag.style.top = `${needs * full}px`;
 }
 
 let hold = false; // (for scripts)
