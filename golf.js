@@ -1156,12 +1156,18 @@ function showScreen() {
 }
 
 let hold = false; // (for scripts)
+const PLAYS = ChillFlightLogic.urlParams?.get('golfPlays') === '1';
 function golfAlong(delta) {
   if (!state.isPaused && !isFading() && !hold) {
     const step = Math.min(delta, 0.1);
     clock += step;
     time += step;
-    if (mode === 'aim') readKeys(step);
+    // (this lab build only: it plays by itself, to be timed)
+    if (PLAYS && mode === 'aim' && clock > 1.2) {
+      power = Math.min(1, (toGo * 0.96) / reachOf(CLUBS[club], lie, toGo));
+      swing();
+    } else if (PLAYS && mode === 'done' && clock > 2.5) teeOff();
+    else if (mode === 'aim') readKeys(step);
     else if (mode === 'swing' && clock >= DOWN) strike();
     else if (mode === 'fly') {
       moveBall(step);
