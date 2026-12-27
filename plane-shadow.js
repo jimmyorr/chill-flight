@@ -276,11 +276,22 @@ function waterSurfaceAt(x, z, terrain) {
   );
 }
 
-// Surface height at (x, z) at or below vehicleY (so flying under a highway
-// bridge leaves the shadow on the water or valley floor below, not on the deck)
-function surfaceFromTerrain(x, z, terrain, vehicleY, checkAll = false) {
+// Surface height at (x, z) at or below a sloped envelope from the vehicle
+// (flying directly under a highway bridge keeps ceiling = vehicleY + 2.0 so
+// the shadow stays below, while banked race tracks and hill roads rising away
+// from the vehicle stay included)
+function surfaceFromTerrain(
+  x,
+  z,
+  terrain,
+  vehicleY,
+  checkAll = false,
+  vehicleX = x,
+  vehicleZ = z
+) {
   let y = Math.max(terrain, waterSurfaceAt(x, z, terrain));
-  const ceiling = vehicleY + 2.0;
+  const ceiling =
+    vehicleY + 2.0 + Math.hypot(x - vehicleX, z - vehicleZ) * 0.35;
   if (checkAll || nearBreakwater) {
     const rocks = Math.max(breakwaterTop(x, z), rampTop(x, z));
     if (rocks > y && rocks <= ceiling) y = rocks;
@@ -344,7 +355,7 @@ function traceToSurface(p, castDir) {
   let surface = 0;
   for (let i = 0; i < 3; i++) {
     terrain = sampleGroundFast(x, z);
-    surface = surfaceFromTerrain(x, z, terrain, p.y, true);
+    surface = surfaceFromTerrain(x, z, terrain, p.y, true, p.x, p.z);
     if (i === 2) break;
     const t = Math.max(0, p.y - surface) / castDir.y;
     x = p.x - castDir.x * t;
@@ -362,7 +373,7 @@ function traceToSurface(p, castDir) {
 
 // Updates the 19x19 decal mesh to follow water, terrain, runways and roads
 // around (cx, cz), lifting cells that straddle convex ridges or kerbs
-function updateDecalMesh(cx, cz, side, vehicleY) {
+function updateDecalMesh(cx, cz, side, vehicleX, vehicleY, vehicleZ) {
   const half = side * 0.5;
   const cell = side / GRID;
 
@@ -430,16 +441,59 @@ function updateDecalMesh(cx, cz, side, vehicleY) {
     for (let i = 0; i <= GRID; i++) {
       const wx = cx - half + i * cell;
       const terrain = sampleGroundFast(wx, wz);
-      const surface = surfaceFromTerrain(wx, wz, terrain, vehicleY, false);
+      const surface = surfaceFromTerrain(
+        wx,
+        wz,
+        terrain,
+        vehicleY,
+        false,
+        vehicleX,
+        vehicleZ
+      );
       const base = Math.max(terrain, waterSurfaceAt(wx, wz, terrain));
       decalPositions[idx * 3] = wx;
       decalPositions[idx * 3 + 2] = wz;
       rawHeights[idx] = surface;
       liftHeights[idx] = 0;
-      decalDecks[idx] = surface - base > DECK_DROP ? 1 : 0;
+      // Track whether this vertex is on a deck/road above base terrain; only
+      // cells with an actual vertical cliff (> DECK_DROP) between deck and
+      // ground are discarded, so smoothly banked tracks never split mid-road
+      decalDecks[idx] = surface - base > 0.05 ? 1 : 0;
       idx++;
     }
   }
+
+  // Only keep the deck/ground split when at least one cell actually drops
+  // sharply off an elevated bridge or deck (> DECK_DROP across a single cell)
+  let hasCliff = false;
+  for (let j = 0; j < GRID && !hasCliff; j++) {
+    for (let i = 0; i < GRID; i++) {
+      const v00 = j * STRIDE + i;
+      const v10 = v00 + 1;
+      const v01 = v00 + STRIDE;
+      const v11 = v01 + 1;
+      const dSum =
+        decalDecks[v00] + decalDecks[v10] + decalDecks[v01] + decalDecks[v11];
+      if (dSum === 0 || dSum === 4) continue;
+      const hi = Math.max(
+        rawHeights[v00],
+        rawHeights[v10],
+        rawHeights[v01],
+        rawHeights[v11]
+      );
+      const lo = Math.min(
+        rawHeights[v00],
+        rawHeights[v10],
+        rawHeights[v01],
+        rawHeights[v11]
+      );
+      if (hi - lo > DECK_DROP) {
+        hasCliff = true;
+        break;
+      }
+    }
+  }
+  if (!hasCliff) decalDecks.fill(0);
 
   // Lift vertices of any cell whose shared diagonal sags under a convex
   // terrain crease or runway/road kerb (skipping bridge-edge drop cells)
@@ -460,7 +514,9 @@ function updateDecalMesh(cx, cz, side, vehicleY) {
         wzMid,
         midTerrain,
         vehicleY,
-        false
+        false,
+        vehicleX,
+        vehicleZ
       );
       const diagY = 0.5 * (rawHeights[v01] + rawHeights[v10]);
       const excess = midY - diagY;
@@ -623,6 +679,6 @@ export function updatePlaneShadow() {
   u.strength.value = strength;
 
   const side = (2.4 * halfExtent) / _castDir.y;
-  updateDecalMesh(_hit.x, _hit.z, side, p.y);
+  updateDecalMesh(_hit.x, _hit.z, side, p.x, p.y, p.z);
   decal.visible = true;
 }
