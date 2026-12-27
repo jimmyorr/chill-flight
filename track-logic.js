@@ -1,6 +1,6 @@
 // --- THE RACE TRACKS: THEIR LAYOUT ---
 // A winding circuit in the heartland and a rally's dirt road in
-// the desert, other ones in each day's world: a track's shape, where it goes
+// the desert and a band of dark glass in the western alien land, other ones in each day's world: a track's shape, where it goes
 // and its hills all come from the world's seed. It's the
 // outline of a few squares joined like a tree on a bent grid, so it never
 // crosses itself and turns both ways, with its corners rounded by different
@@ -34,7 +34,10 @@ export const TRACK = {
   CORE: 84,
   REACH: 200,
   CELL: 25, // The grid that's looked up on (finishTrack)
-  // The rally's alone:
+  SQUEEZE: [0.18, 0.34], // How near a hairpin's two corners are drawn in
+  // Not the circuit's:
+  KIND: 'circuit',
+  BANK: 0, // The steepest it leans into a bend
   SHOULDER: 0, // Its road falls away to the ground over this far
   CRESTS: 0, // The fewest humps to jump
   POOL: 0, // Layouts drawn beforehand and tried at every place, as few will do
@@ -45,6 +48,7 @@ export const TRACK = {
 // A dirt road: narrower and twistier than the circuit, bending where that runs
 // straight, over the land's rises instead of through them, with humps
 const RALLY = {
+  KIND: 'rally',
   HALF: 13,
   CURB: 0,
   SQUARE: 450,
@@ -64,6 +68,36 @@ const RALLY = {
   PLACES: 6,
   GOOD: 11,
 };
+// The alien one: wide, long and fast, its bends all gentle and banked
+const ALIEN = {
+  KIND: 'alien',
+  HALF: 26,
+  CURB: 0,
+  SPREAD: 2700,
+  LOOK: 700,
+  WINDOW: 6,
+  FINE: 150,
+  SQUARE: 760,
+  TIGHTEST: 150,
+  CORNERS: 6,
+  EACH_WAY: 2,
+  SHORTEST: 8500,
+  LONGEST: 16500,
+  RADII: [220, 2.6],
+  EASE: 44,
+  SQUEEZE: [0, 0.12],
+  EVEN: [12, 9, 8, 6],
+  CORE: 104,
+  BANK: 0.24,
+  SHOULDER: 18,
+  POOL: 12,
+  DEEP: 3,
+  TRIES: 40,
+  GOOD: 14,
+  PLACES: 7,
+};
+// A bend of this radius leans it as far as it goes
+const LEAN_AT = 210;
 // A hump: this high, up over so many points to its lip and down over more,
 // on a stretch that's straight for a while before and after
 const CREST = {HIGH: 4, UP: 8, DOWN: 7, BEFORE: 9, AFTER: 24, MOST: 6};
@@ -84,6 +118,14 @@ export const TRACK_REGIONS = [
     FROM: [-6000, 16000], // (Mesa Field, and the desert's near edge)
     DESERT: true, // Only on sand
     ...RALLY,
+  },
+  {
+    NAME: 'Alien track',
+    X: [-77000, -56000],
+    Z: [-9000, 12000],
+    FROM: [-62000, 0], // (about where the western alien land is at its fullest)
+    ALIEN: true, // Only where the land is
+    ...ALIEN,
   },
 ];
 
@@ -175,7 +217,7 @@ export function drawLayout(random, kind = TRACK) {
     const t1 = turnAt(ring2(ring[a]), ring2(ring[b]), ring2(ring[c]));
     const t2 = turnAt(ring2(ring[b]), ring2(ring[c]), ring2(ring[d]));
     if (Math.abs(t1 + t2) < 3 || random() < 0.25) continue;
-    const squeeze = between(0.18, 0.34);
+    const squeeze = between(...kind.SQUEEZE);
     const p = pts[b];
     const q = pts[c];
     const dx = (q.x - p.x) * squeeze;
@@ -183,8 +225,7 @@ export function drawLayout(random, kind = TRACK) {
     pts[b] = {x: p.x + dx, z: p.z + dz};
     pts[c] = {x: q.x - dx, z: q.z - dz};
   }
-  const swaying = kind.SHOULDER > 0;
-  if (swaying) pts = sway(pts, random);
+  if (kind.KIND === 'rally') pts = sway(pts, random);
   // A chicane half way along the second longest side
   const sides = pts
     .map((p, i) => {
@@ -192,7 +233,7 @@ export function drawLayout(random, kind = TRACK) {
       return {i, l: Math.hypot(q.x - p.x, q.z - p.z)};
     })
     .sort((a, b) => b.l - a.l);
-  if (!swaying) {
+  if (kind.KIND === 'circuit') {
     const {i, l} = sides[1];
     const p = pts[i];
     const q = pts[(i + 1) % n0];
@@ -464,8 +505,8 @@ export function cornersOf(bends) {
  * `random` (0 to 1 each call) draws it, `height(x, z)` is the land without it, `blocked(x, z)` whether something's in the way.
  */
 export function traceTrack(region, random, height, blocked, water, k = 0) {
-  const {LOOK, WINDOW, FINE, SPREAD} = TRACK;
   const kind = {...TRACK, ...region};
+  const {LOOK, WINDOW, FINE, SPREAD} = kind;
   const [X0, X1] = region.X;
   const [Z0, Z1] = region.Z;
   // Open ground: the flattest and driest, nearer the region's FROM if it's much
@@ -597,11 +638,19 @@ export function traceTrack(region, random, height, blocked, water, k = 0) {
     water,
     kind
   );
-  const track = finishTrack(best.pts, y, crestLift(y, best.crests));
+  const bank = bankOf(best.pts, kind.BANK);
+  // (its inner edge stays on the ground laid for it)
+  const lift = crestLift(y, best.crests).map(
+    (v, i) => v + Math.abs(bank[i]) * kind.HALF
+  );
+  const track = finishTrack(best.pts, y, lift);
+  track.bank = bank;
+  track.core = kind.CORE;
+  track.kind = kind.KIND;
   track.half = kind.HALF;
   track.curb = kind.CURB;
   track.shoulder = kind.SHOULDER;
-  track.dirt = kind.SHOULDER > 0;
+  track.dirt = kind.KIND === 'rally';
   track.crests = best.crests ?? [];
   track.name = region.NAME;
   track.region = k; // which of TRACK_REGIONS
@@ -642,6 +691,16 @@ function gradeTrack(ground, water, {STEP, GRADE, OVER_WATER, EVEN}) {
   return around(around(y, EVEN[2]), EVEN[3]).map((v) =>
     Math.max(v, water + OVER_WATER)
   );
+}
+
+// How far it leans at each point: how steeply it falls to the right, so + in
+// a bend that way
+function bankOf(pts, most) {
+  let bank = Float64Array.from(bendsOf(pts), (k) =>
+    most ? Math.max(-1, Math.min(1, k * LEAN_AT)) * most : 0
+  );
+  for (let pass = 0; most && pass < 30; pass++) bank = eased(bank);
+  return bank;
 }
 
 // (the ground's laid for `y`, and the road is `lift` over that)
@@ -759,8 +818,8 @@ export function trackDistance(track, x, z, most = 150) {
 export function carveTrack(track, n, x, z) {
   const p = look(track, x, z);
   if (!p) return n;
-  const {CORE, REACH, SINK} = TRACK;
-  const t = 1 - smooth((p.far - CORE) / (REACH - CORE));
+  const {REACH, SINK} = TRACK;
+  const t = 1 - smooth((p.far - track.core) / (REACH - track.core));
   return t > 0 ? n + (p.bed - SINK - n) * t : n;
 }
 
@@ -800,7 +859,11 @@ export function onTrack(track, x, z, reach = track.half) {
     _on.tx = dx / l;
     _on.tz = dz / l;
     _on.across = oz * _on.tx - ox * _on.tz;
-    _on.y = track.y[i] + (track.y[j] - track.y[i]) * t;
+    const bank = track.bank[i] + (track.bank[j] - track.bank[i]) * t;
+    _on.y =
+      track.y[i] +
+      (track.y[j] - track.y[i]) * t -
+      bank * Math.max(-track.half, Math.min(track.half, _on.across));
     _on.slope = (track.y[j] - track.y[i]) / l;
   }
   return best <= reach ? _on : null;
@@ -808,19 +871,24 @@ export function onTrack(track, x, z, reach = track.half) {
 
 /**
  * The road's surface where `on` (onTrack) is: lowers its y down the shoulder,
- * if it has one, and returns how steeply that falls to the right.
+ * if it has one, and returns how steeply it rises to the right.
  */
 export function trackEdge(track, on) {
   const out = Math.abs(on.across) - track.half;
-  if (!track.shoulder || out <= 0) return 0;
-  const fall = (track.lift[Math.floor(on.f) % track.n] + EDGE) / track.shoulder;
+  const i = Math.floor(on.f) % track.n;
+  if (out <= 0) return -track.bank[i];
+  if (!track.shoulder) return 0;
+  const fall = edgeDrop(track, i, Math.sign(on.across)) / track.shoulder;
   on.y -= fall * out;
   return -fall * Math.sign(on.across);
 }
-/** How far below the road's edge the foot of its shoulder is, at no hump. */
+/** How far the shoulder falls from the road's edge on that side (1: right). */
+export const edgeDrop = (track, i, side) =>
+  EDGE + track.lift[i] - track.bank[i] * side * track.half;
+/** The same where the road lies level on the ground. */
 export const EDGE = TRACK.SINK + 1.4;
 
-/** The track `f` points along, `across` to the right: x, y, z, tx, tz. */
+/** The track `f` points along, `across` to the right: x, y, z, tx, tz, slope, bank. */
 export function trackAt(track, f, across = 0, out = {}) {
   const {n} = track;
   const g = ((f % n) + n) % n;
@@ -842,7 +910,11 @@ export function trackAt(track, f, across = 0, out = {}) {
     at(track.x, 0) + (at(track.x, 1) - at(track.x, 0)) * t - out.tz * across;
   out.z =
     at(track.z, 0) + (at(track.z, 1) - at(track.z, 0)) * t + out.tx * across;
-  out.y = at(track.y, 0) + (at(track.y, 1) - at(track.y, 0)) * t;
+  out.bank = at(track.bank, 0) + (at(track.bank, 1) - at(track.bank, 0)) * t;
+  out.y =
+    at(track.y, 0) +
+    (at(track.y, 1) - at(track.y, 0)) * t -
+    out.bank * Math.max(-track.half, Math.min(track.half, across));
   return out;
 }
 

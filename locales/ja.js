@@ -651,6 +651,7 @@ export default {
   'Christmas village': 'クリスマス村',
   'Race track': 'サーキット',
   'Rally track': 'ラリーコース',
+  'Alien track': 'エイリアンコース',
   'LAP TIME': 'ラップタイム',
   'New corners every day': '毎日変わるコーナー',
   'Leave the race track': 'サーキットを離れる',

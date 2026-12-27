@@ -2,15 +2,21 @@
 /**
  * scripts/test-track.js
  *
- * Checks the race tracks (track-logic.js: the circuit and the rally) on many
+ * Checks the race tracks (track-logic.js: the circuit, the rally and the alien one) on many
  * days' worlds: there is one of each,
  * it winds both ways and is never an oval, keeps clear of highways, the
  * railway, the ferry and airfields, isn't too steep, the ground stays under
  * its deck, and a worker given it makes the same ground. Then the pair of
  * cars on it (racers-logic.js): they stay on the tarmac, take turns in front
  * and hardly ever touch, and your own laps are timed, but not with a corner
- * cut off. The rally pair fly off its humps.
+ * cut off. The rally pair fly off its humps,
+ * and the alien track leans into its bends. Each track is
+ * tested in a process of its own, side by side (or only the one whose number's
+ * given: 0 is the circuit).
  */
+import {execFile} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {
@@ -30,6 +36,20 @@ import {
 } from '../racers-logic.js';
 import {trackModel} from '../track-models.js';
 import {generateChunkData} from '../terrain-gen.js';
+
+const ONLY = process.argv[2];
+if (!ONLY) {
+  const run = promisify(execFile);
+  const done = await Promise.all(
+    TRACK_REGIONS.map((_, region) =>
+      run(process.execPath, [fileURLToPath(import.meta.url), String(region)])
+        .then(({stdout}) => ({stdout, ok: true}))
+        .catch(({stdout, stderr}) => ({stdout: stdout + stderr, ok: false}))
+    )
+  );
+  for (const {stdout} of done) process.stdout.write(stdout);
+  process.exit(done.every(({ok}) => ok) ? 0 : 1);
+}
 
 let failed = false;
 function check(ok, what) {
@@ -58,6 +78,7 @@ for (let day = 0; day < 17; day++) {
   SEEDS.push(Number(date.toISOString().slice(0, 10).replaceAll('-', '')));
 }
 TRACK_REGIONS.forEach((of, region) => {
+  if (Number(ONLY) !== region) return;
   const kind = {...TRACK, ...of};
   console.log(` ${of.NAME}:`);
   {
@@ -100,7 +121,7 @@ TRACK_REGIONS.forEach((of, region) => {
         const rise = track.y[(i + 1) % track.n] - track.y[i];
         if (
           Math.abs(rise) / TRACK.STEP >
-          (of.CRESTS ? 0.25 : kind.GRADE + 0.02)
+          {circuit: kind.GRADE + 0.02, rally: 0.25, alien: 0.2}[kind.KIND]
         ) {
           steep.push(seed);
           break;
@@ -137,10 +158,21 @@ TRACK_REGIONS.forEach((of, region) => {
     for (const seed of SEEDS) {
       const track = world(seed, region);
       // (the middle of each: a wall's or a house's half width further out)
-      const reach = 44; // (more than its shoulders)
+      const reach = Math.max(44, track.half + track.shoulder + 2); // (more than its shoulders)
       const chunk = (v) => Math.round(v / CHUNK);
       for (let cx = chunk(track.minX); cx <= chunk(track.maxX); cx++) {
         for (let cz = chunk(track.minZ); cz <= chunk(track.maxZ); cz++) {
+          // (a chunk the track doesn't come near has nothing on it)
+          const half = CHUNK / 2 + reach + TRACK.STEP;
+          if (
+            !track.x.some(
+              (x, i) =>
+                Math.abs(x - cx * CHUNK) < half &&
+                Math.abs(track.z[i] - cz * CHUNK) < half
+            )
+          ) {
+            continue;
+          }
           const {result} = generateChunkData({
             chunkX: cx,
             chunkZ: cz,
@@ -215,19 +247,39 @@ TRACK_REGIONS.forEach((of, region) => {
         flew / a.lap >= 2 && high > 0.5 && high < 20,
         `they jump (${(flew / a.lap).toFixed(1)} times a lap, ${high.toFixed(1)} high)`
       );
-    } else {
+    } else if (kind.KIND === 'circuit') {
       check(!flew, 'their wheels stay on the tarmac');
+    } else {
+      check(high < 25, `never far off the ground (${high.toFixed(1)} at most)`);
     }
     check(swaps > 5, `the lead changes (${swaps} times)`);
     check(apart < 200, `they stay together (${apart.toFixed(0)} at most)`);
     check(touch / STEPS < 0.005, `hardly ever touching (${touch} steps)`);
 
-    const {geometry, solid} = trackModel(track, race.line);
+    const {geometry, solid, glow, hurry} = trackModel(track, race.line);
     const ends = geometry.getAttribute('position').array;
     check(
       ends.every(Number.isFinite) && solid.length > 10,
       `its model is whole (${ends.length / 9} faces)`
     );
+    if (kind.KIND === 'alien') {
+      check(
+        glow.getAttribute('position').array.every(Number.isFinite) &&
+          hurry.length >= 15 &&
+          hurry.every((c) => Math.abs(c.across) < track.half - 4),
+        `it glows, with crystals on it to take (${hurry.length})`
+      );
+      // The inside of each bend is lower, and what's driven on is what's drawn
+      const f = track.bank.reduce((m, v, i, a) => (v > a[m] ? i : m), 0);
+      const y = (across) => trackAt(track, f, across, {}).y;
+      check(
+        track.bank[f] > 0.1 && y(-track.half) - y(track.half) > 5,
+        `it leans into its bends (${track.bank[f].toFixed(2)} at most)`
+      );
+      const p = trackAt(track, f, track.half - 6, {});
+      const on = onTrack(track, p.x, p.z);
+      check(Math.abs(on.y - p.y) < 0.4, 'and is driven on where it is drawn');
+    }
   }
   {
     // ?track=1, and warping there in the buggy

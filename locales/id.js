@@ -666,6 +666,7 @@ export default {
   'Christmas village': 'Desa Natal',
   'Race track': 'Sirkuit balap',
   'Rally track': 'Sirkuit reli',
+  'Alien track': 'Sirkuit alien',
   'LAP TIME': 'WAKTU PUTARAN',
   'New corners every day': 'Tikungan baru setiap hari',
   'Leave the race track': 'Tinggalkan sirkuit',

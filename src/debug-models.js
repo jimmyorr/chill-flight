@@ -1538,17 +1538,23 @@ function viewModel(type, e, colorSeed = 0) {
         break;
       }
       case 'race_track':
-      case 'rally_track': {
+      case 'rally_track':
+      case 'alien_track': {
         // The whole of today's, small enough to see
-        const region = Number(type === 'rally_track');
+        const region = ['race_track', 'rally_track', 'alien_track'].indexOf(
+          type
+        );
         const track = ChillFlightLogic.raceTracks().find(
           (t) => t.region === region
         );
         if (!track) break;
-        const circuit = new THREE.Mesh(
-          trackModel(track, racingLine(track)).geometry,
-          boatMat
-        );
+        const {geometry, glow} = trackModel(track, racingLine(track));
+        const circuit = new THREE.Mesh(geometry, boatMat);
+        if (glow) {
+          circuit.add(
+            new THREE.Mesh(glow, new THREE.MeshBasicMaterial({color: 0xff6be0}))
+          );
+        }
         const scale = 160 / (track.maxX - track.minX);
         circuit.scale.setScalar(scale);
         circuit.position.set(

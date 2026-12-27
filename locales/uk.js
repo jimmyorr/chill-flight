@@ -663,6 +663,7 @@ export default {
   'Christmas village': 'Різдвяне селище',
   'Race track': 'Гоночна траса',
   'Rally track': 'Ралійна траса',
+  'Alien track': 'Інопланетна траса',
   'LAP TIME': 'ЧАС КОЛА',
   'New corners every day': 'Щодня нові повороти',
   'Leave the race track': 'Залишити трасу',

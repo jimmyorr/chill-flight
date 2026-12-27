@@ -665,6 +665,7 @@ export default {
   'Christmas village': 'Village de Noël',
   'Race track': 'Circuit automobile',
   'Rally track': 'Piste de rallye',
+  'Alien track': 'Circuit extraterrestre',
   'LAP TIME': 'TEMPS AU TOUR',
   'New corners every day': 'De nouveaux virages chaque jour',
   'Leave the race track': 'Quitter le circuit',

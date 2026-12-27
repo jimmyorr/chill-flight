@@ -6,9 +6,10 @@
 // material, so it's one draw call and no shader of its own. The rally's is a
 // dirt road instead, rutted where the cars go, with straw bales, arrow boards
 // and rocks along it, and a banner, a tent and a handful of people at its
-// start.
+// start. The alien one is a band of dark glass between two glowing lines, with
+// a gate of standing stones and crystals round its bends.
 import {Builder} from './rail-models.js';
-import {EDGE, TRACK, cornersOf, trackAt} from './track-logic.js';
+import {EDGE, TRACK, cornersOf, edgeDrop, trackAt} from './track-logic.js';
 
 const {HALF, CURB, SINK} = TRACK;
 const TARMAC = [0x4b4c50, 0x505155];
@@ -29,7 +30,11 @@ const placer = (track, f) => {
   const p = trackAt(track, f, 0, {});
   return (side, up, along = 0) => [
     p.x - p.tz * side + p.tx * along,
-    p.y + up + p.slope * along,
+    // (level with the road's edge beyond it)
+    p.y +
+      up +
+      p.slope * along -
+      p.bank * Math.max(-track.half, Math.min(track.half, side)),
     p.z + p.tx * side + p.tz * along,
   ];
 };
@@ -560,9 +565,177 @@ function rally(b, track, line, block) {
   }
 }
 
+// --- THE ALIEN TRACK ---
+const GLASS = [0x2f2942, 0x352e4a, 0x2b263d];
+const GLASS_WORN = 0x463c61;
+const GLASS_EDGE = 0x4c4268;
+const SLAG = [0x4a3f4f, 0x54475a, 0x413747]; // The rough rock it lies on
+const STONES = [0x3d3a44, 0x47434f, 0x35323c];
+const GLOW_AT = 2.2; // The glowing lines, in from its edges
+const GLOW_WIDE = 0.8;
+
+const noise = (i) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+
+// Poured, not laid: long facets, a little unlike each other
+function glassRoad(b, glow, track, line) {
+  const {n, half, shoulder} = track;
+  const section = (i) => {
+    const at = placer(track, i);
+    const k = i % n;
+    // (the lines between the facets wander)
+    const w = Math.max(-10, Math.min(10, line[k]));
+    const a = w - 6 + 2 * Math.sin(k * 0.21);
+    const c = w + 6 + 2 * Math.sin(k * 0.17 + 1);
+    const rough = 1 + noise(k) * 0.25;
+    return [
+      at(-half - shoulder * rough, -edgeDrop(track, k, -1) * rough),
+      at(-half, 0),
+      at(-half + GLOW_AT, 0),
+      at(-half + GLOW_AT + GLOW_WIDE, 0),
+      at(a, 0),
+      at(c, 0),
+      at(half - GLOW_AT - GLOW_WIDE, 0),
+      at(half - GLOW_AT, 0),
+      at(half, 0),
+      at(half + shoulder * rough, -edgeDrop(track, k, 1) * rough),
+    ];
+  };
+  let p = section(0);
+  for (let i = 0; i < n; i++) {
+    const q = section(i + 1);
+    const under = placer(track, i)(0, -60);
+    const paints = [
+      SLAG[i % 3],
+      GLASS_EDGE,
+      null,
+      GLASS[(i >> 2) % 3],
+      GLASS_WORN,
+      GLASS[((i + 5) >> 2) % 3],
+      null,
+      GLASS_EDGE,
+      SLAG[(i + 1) % 3],
+    ];
+    for (let k = 0; k < 9; k++) {
+      const to = paints[k] === null ? glow : b;
+      to.quad(p[k], p[k + 1], q[k + 1], q[k], paints[k] ?? WHITE, under);
+    }
+    p = q;
+  }
+}
+
+// A standing stone: tall, uneven, leaning a little
+function stone(b, at, s, a, foot, high, wide, k) {
+  const lean = (noise(k) - 0.5) * 3;
+  const ring = (u, r, drift) =>
+    [
+      [-1, -0.7],
+      [0.9, -0.8],
+      [1, 0.75],
+      [-0.85, 0.8],
+    ].map(([x, z], i) =>
+      at(
+        s + x * r + drift,
+        u + (u > foot ? noise(k + i) * wide * 0.7 : 0),
+        a + z * r * 0.75
+      )
+    );
+  const low = ring(foot - 24, wide * 1.15, 0);
+  const mid = ring(foot + high * 0.55, wide, lean * 0.5);
+  const top = ring(foot + high, wide * 0.72, lean);
+  const hex = STONES[k % 3];
+  const within = at(s, foot + high / 2, a);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    b.quad(low[i], low[j], mid[j], mid[i], hex, within);
+    b.quad(mid[i], mid[j], top[j], top[i], hex, within);
+  }
+  b.quad(top[0], top[1], top[2], top[3], STONES[(k + 1) % 3], within);
+}
+
+// Where the crystals beside it stand: {x, y, z, scale, k}
+function besideBends(track, block) {
+  const {n, bends, half, shoulder} = track;
+  const spots = [];
+  for (let i = 24; i < n - 24; i += 1 + Math.floor(noise(i) * 8)) {
+    if (Math.abs(bends[i]) < 1 / 620) continue;
+    // Mostly round the outside, for the bend to be seen coming
+    const outside = noise(i * 3 + 1) < 0.8 ? 1 : -1;
+    const side = -Math.sign(bends[i]) * outside;
+    const scale = 0.7 + Math.pow(noise(i * 7 + 2), 3) * 1.9;
+    const across = side * (half + shoulder + 5 + noise(i * 5) * 16);
+    const up = -edgeDrop(track, i, side) - 1.5;
+    const [x, y, z] = placer(track, i)(across, up);
+    spots.push({x, y, z, scale, k: spots.length});
+    block(i, across, up + 6, 0, 3 + scale * 2.5);
+  }
+  return spots;
+}
+
+function alien(b, glow, track, line, block) {
+  const {half} = track;
+  glassRoad(b, glow, track, line);
+  // The start: a line of light, under a gate of three stones
+  const at = placer(track, 0);
+  const lay = 0.12;
+  glow.quad(
+    at(-half + 4, lay, -0.8),
+    at(half - 4, lay, -0.8),
+    at(half - 4, lay, 0.8),
+    at(-half + 4, lay, 0.8),
+    WHITE,
+    at(0, -20)
+  );
+  const post = half + 6;
+  for (const s of [-1, 1]) {
+    box(b, at, s * post - 4, s * post + 4, -12, 34, -3.4, 3.4, STONES[s + 1]);
+    block(0, s * post, 5, 0, 5);
+    // (marks cut in their faces, alight)
+    for (const f of [-1, 1]) {
+      for (let k = 0; k < 4; k++) {
+        const u = 6 + k * 6.4;
+        const wide = 1 + noise(k * 3 + s) * 1.6;
+        const z = f * 3.55;
+        glow.quad(
+          at(s * post - wide, u, z),
+          at(s * post + wide, u, z),
+          at(s * post + wide * 0.4, u + 2.6, z),
+          at(s * post - wide * 0.4, u + 2.6, z),
+          WHITE,
+          at(s * post, u, 0)
+        );
+      }
+    }
+  }
+  box(b, at, -post - 7, post + 7, 34, 42, -4.2, 4.2, STONES[0], STONES[1]);
+  // and a broken ring of others round it
+  for (let k = 0; k < 14; k++) {
+    const turn = ((k + 0.5) / 14) * Math.PI * 2;
+    const s = Math.cos(turn) * 66;
+    const a = Math.sin(turn) * 66;
+    if (Math.abs(s) < half + 16 || noise(k * 11) < 0.15) continue;
+    const foot = -EDGE;
+    stone(b, at, s, a, foot, 13 + noise(k * 5) * 12, 3.4, k);
+    block(0, s, 3, a, 4);
+  }
+}
+
+// The small crystals on the road, that hurry you along: {f, across}
+function hurriers(track, line) {
+  const {n, bends, half} = track;
+  const spots = [];
+  for (let i = 45; i < n - 30; i += 62 + Math.floor(noise(i) * 40)) {
+    // Out by the edge, away from the easy way through
+    const side = Math.sign(-bends[i] || -line[i]) || 1;
+    const far = side * (half - 8);
+    for (const k of [0, 5, 10]) spots.push({f: i + k, across: far});
+  }
+  return spots;
+}
+
 /**
  * Its geometry, and what's solid beside it: {geometry, solid: [{x, y, z,
- * radius}]}. `line` is the racers' (racers-logic.js), worn into the tarmac.
+ * radius}]}, and for the alien one `glow` (what shines), `crystals` and `hurry`
+ * (the ones on the road). `line` is the racers' (racers-logic.js), worn into the tarmac.
  */
 export function trackModel(track, line) {
   const {n, bends} = track;
@@ -572,6 +745,17 @@ export function trackModel(track, line) {
     const [x, y, z] = placer(track, f)(side, up, along);
     solid.push({x, y, z, radius});
   };
+  if (track.kind === 'alien') {
+    const glow = new Builder();
+    alien(b, glow, track, line, block);
+    return {
+      geometry: b.geometry(),
+      solid,
+      glow: glow.geometry(),
+      crystals: besideBends(track, block),
+      hurry: hurriers(track, line),
+    };
+  }
   if (track.dirt) {
     rally(b, track, line, block);
     return {geometry: b.geometry(), solid};

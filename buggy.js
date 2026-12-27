@@ -927,6 +927,19 @@ export function slowBuggy(keep) {
   velZ *= keep;
 }
 
+// Hurried along by a crystal on the alien race track (race-track.js): faster
+// than it goes by itself, for a couple of seconds
+const HURRY = {SECONDS: 2.2, MORE: 0.3, PULL: 130, KICK: 22};
+let hurryLeft = 0;
+export function hurryBuggy() {
+  hurryLeft = HURRY.SECONDS;
+  const most = TOP_SPEED * (1 + HURRY.MORE);
+  const kick = Math.min(HURRY.KICK, most - Math.hypot(velX, velZ));
+  if (kick <= 0) return;
+  velX += -Math.sin(yaw) * kick;
+  velZ += -Math.cos(yaw) * kick;
+}
+
 // Bumped (bumps.js): pushed along (dx, dz) units/s, sliding off it as the
 // tyres grip again
 export function pushBuggy(dx, dz) {
@@ -1040,7 +1053,10 @@ function stepBuggy(dt) {
   const onWater = ground.kind === 'water';
   const traction = sampleSurfaceTraction(ground, pos.x, pos.z);
   // Whoever's it in tag goes faster (multiplayer.js)
-  const top = TOP_SPEED * (state.mpSpeedBoost || 1);
+  hurryLeft = Math.max(0, hurryLeft - dt);
+  const hurried = hurryLeft > 0 && joyY > -0.05 && !hardBrake;
+  const top =
+    TOP_SPEED * (state.mpSpeedBoost || 1) * (hurried ? 1 + HURRY.MORE : 1);
 
   let netAccel = 0;
   if (!airborne) {
@@ -1080,6 +1096,9 @@ function stepBuggy(dt) {
       const prevFwd = forward;
       forward += (driveAccel + slopeAccel) * dt;
       forward -= Math.sign(forward) * Math.min(Math.abs(forward), drag * dt);
+      if (hurried && forward > 1 && forward < top) {
+        forward = Math.min(top, forward + HURRY.PULL * dt);
+      }
       netAccel = dt > 1e-6 ? (forward - prevFwd) / dt : 0;
     }
 

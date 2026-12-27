@@ -517,7 +517,9 @@ const ALPINE_MEADOW_BAND = 150;
 // Over this many meters below the tree line, the woods thin and shrink
 const TREE_LINE_FADE = 150;
 
-const ALIEN_CRYSTAL_COLORS = [0xff4fd8, 0xff7a3d, 0xffb8ec, 0xc04dff, 0xff2e7e];
+export const ALIEN_CRYSTAL_COLORS = [
+  0xff4fd8, 0xff7a3d, 0xffb8ec, 0xc04dff, 0xff2e7e,
+];
 
 // (The last two are the mushroom cottages' red and blueberry caps)
 const ALIEN_MUSHROOM_CAP_COLORS = [

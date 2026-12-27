@@ -12,12 +12,22 @@ import {state} from './state.js';
 import {scene} from './scene.js';
 import {getCameraWorldPosition} from './sky.js';
 import {activePlaneType, planeGroup} from './airplane.js';
+import {hurryBuggy} from './buggy.js';
+import {playShatter} from './sfx-events.js';
+import {uiImpactHaptic} from './haptics.js';
 import {boatMat} from './boat-models.js';
+import {ALIEN_CRYSTAL_COLORS} from './terrain-gen.js';
+import {
+  crystalClusterGeo,
+  crystalMat,
+  crystalShardGeo,
+  crystalShardMat,
+} from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {propPuffs} from './particles.js';
 import {trafficEnabled} from './traffic.js';
 import {buildCar, lightCar} from './road-traffic.js';
-import {onTrack} from './track-logic.js';
+import {onTrack, trackAt} from './track-logic.js';
 import {
   bumpRacer,
   makeLap,
@@ -47,17 +57,132 @@ const liveries = (...names) =>
   names.map((name) =>
     ChillFlightLogic.PLANE_LIVERIES.findIndex((l) => l.name === name)
   );
-// Red against blue, and on dirt yellow against green
+// Red against blue, on dirt yellow against green, and on glass
+// burgundy against teal
 const LIVERIES = {
-  tarmac: liveries('coral', 'cobalt'),
-  dirt: liveries('ochre', 'spruce'),
+  circuit: liveries('coral', 'cobalt'),
+  rally: liveries('ochre', 'spruce'),
+  alien: liveries('burgundy', 'teal'),
 };
+
+// --- WHAT SHINES (the alien track's) ---
+// Its glowing lines, the crystals beside it and the small ones on the road,
+// in the crystals' own materials: instanced, as those are, so they need no
+// shader of their own
+const LINE_DAY = new THREE.Color(0xc9a6e8);
+const LINE_NIGHT = new THREE.Color(0xff6be0);
+const HURRY_SIZE = 3.3;
+const HURRY_BACK = 7; // Seconds till one's there again
+const HURRY_REACH = 6.5; // How near across the road you take it
+const HURRY_NEAR = 1500;
+const CRYSTALS = ALIEN_CRYSTAL_COLORS.map((hex) => new THREE.Color(hex));
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _at = new THREE.Vector3();
+const _spot = {};
+const _color = new THREE.Color();
+const UP = new THREE.Vector3(0, 1, 0);
+
+function instanced(geo, mat, count, parent = scene) {
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  mesh.matrixAutoUpdate = false;
+  mesh.visible = false;
+  mesh.userData.rail = true;
+  for (let i = 0; i < count; i++) {
+    mesh.setMatrixAt(i, _m.identity());
+    mesh.setColorAt(i, _color.set(0xffffff));
+  }
+  parent.add(mesh);
+  return mesh;
+}
+
+function shineOf(track, glowGeo, crystals, hurry) {
+  const lines = instanced(glowGeo, crystalShardMat, 1);
+  const beside = instanced(crystalClusterGeo, crystalMat, crystals.length);
+  crystals.forEach(({x, y, z, scale, k}, i) => {
+    _q.setFromAxisAngle(UP, k * 2.4);
+    _m.compose(_at.set(x, y, z), _q, _s.setScalar(scale));
+    beside.setMatrixAt(i, _m);
+    beside.setColorAt(i, CRYSTALS[(k * 3 + (k >> 2)) % CRYSTALS.length]);
+  });
+  beside.receiveShadow = true;
+  const small = instanced(crystalShardGeo, crystalShardMat, hurry.length);
+  const spots = hurry.map(({f, across}, i) => {
+    const {x, y, z} = trackAt(track, f, across, _spot);
+    small.setColorAt(i, CRYSTALS[Math.floor(i / 3) % CRYSTALS.length]);
+    return {f, across, x, y: y + 5, z, gone: 0};
+  });
+  place(small, spots, 0);
+  return {
+    meshes: [lines, beside, small],
+    lines,
+    small,
+    spots,
+    turn: 0,
+    was: null,
+  };
+}
+
+function place(small, spots, turn) {
+  spots.forEach(({x, y, z, gone}, i) => {
+    _q.setFromAxisAngle(UP, turn + i);
+    // (growing back)
+    const size = HURRY_SIZE * (gone > 0 ? Math.max(0.001, 1 - gone * 2) : 1);
+    _m.compose(_at.set(x, y, z), _q, _s.setScalar(size));
+    small.setMatrixAt(i, _m);
+  });
+  small.instanceMatrix.needsUpdate = true;
+}
+
+// Turns the small ones, and takes one as you drive through it
+function stepShine({shine, track}, me, far, delta) {
+  shine.lines.setColorAt(
+    0,
+    _color.copy(LINE_NIGHT).lerp(LINE_DAY, state.dayFactor)
+  );
+  shine.lines.instanceColor.needsUpdate = true;
+  const {spots, was} = shine;
+  shine.was = me ? me.f : null;
+  if (far > HURRY_NEAR) return;
+  shine.turn += delta * 1.6;
+  for (const spot of spots) {
+    if (spot.gone > 0) {
+      spot.gone -= delta;
+      continue;
+    }
+    if (
+      !me ||
+      was === null ||
+      Math.abs(me.across - spot.across) > HURRY_REACH
+    ) {
+      continue;
+    }
+    // (passed since the last frame, or about at it)
+    let ahead = spot.f - was;
+    if (ahead > track.n / 2) ahead -= track.n;
+    let gone = me.f - was;
+    if (gone < -track.n / 2) gone += track.n;
+    if (ahead < -0.4 || ahead > Math.max(gone, 0) + 0.4 || gone > 9) continue;
+    if (planeGroup.position.y > spot.y + 5) continue;
+    spot.gone = HURRY_BACK;
+    hurryBuggy();
+    playShatter(0.5);
+    uiImpactHaptic('LIGHT');
+    const {x, y, z} = spot;
+    propPuffs(x, y, z, 3, 2, CRYSTALS[spots.indexOf(spot) % 5], 6, 4, 8);
+  }
+  place(shine.small, spots, shine.turn);
+}
 
 const circuits = [];
 if (ChillFlightLogic.SHOW_OBJECTS !== false) {
   for (const track of ChillFlightLogic.raceTracks()) {
     const race = makeRace(track, Math.floor(track.n * 0.03));
-    const {geometry, solid} = trackModel(track, race.line);
+    const {geometry, solid, glow, crystals, hurry} = trackModel(
+      track,
+      race.line
+    );
     const add = (geo, parent) => {
       const mesh = new THREE.Mesh(geo, boatMat);
       mesh.matrixAutoUpdate = false;
@@ -72,7 +197,9 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
     mesh.receiveShadow = true;
     const shadow = add(geometry, globalInstancer.shadowGroup);
     shadow.castShadow = true;
-    circuits.push({track, race, mesh, shadow, solid, lap: makeLap()});
+    const circuit = {track, race, mesh, shadow, solid, lap: makeLap()};
+    if (glow) circuit.shine = shineOf(track, glow, crystals, hurry);
+    circuits.push(circuit);
   }
 }
 
@@ -84,7 +211,7 @@ function putAway() {
 // The two cars, built once for each kind of track
 const pairs = {};
 function setOut(circuit) {
-  const kind = circuit.track.dirt ? 'dirt' : 'tarmac';
+  const {kind} = circuit.track;
   pairs[kind] ??= LIVERIES[kind].map((livery) => buildCar({livery, own: true}));
   racers = {circuit, groups: pairs[kind], smoke: [0, 0]};
 }
@@ -107,7 +234,11 @@ function playerOn(track, delta) {
   hasLast = true;
   const on = onTrack(track, p.x, p.z, track.half + 30);
   // (off a hump it's still on it)
-  if (!on || p.y < on.y - 12 || p.y > on.y + (track.dirt ? 40 : 12))
+  if (
+    !on ||
+    p.y < on.y - 12 ||
+    p.y > on.y + (track.kind === 'circuit' ? 12 : 40)
+  )
     return null;
   _me.f = on.f;
   _me.across = on.across;
@@ -163,6 +294,7 @@ export function updateRaceTracks(delta) {
   const eye = getCameraWorldPosition(_camPos);
   const reach = terrainUniforms.uRenderRadius.value + 300;
   let near = null;
+  let nearFar = 0;
   for (const c of circuits) {
     const {track} = c;
     const dx = Math.max(track.minX - eye.x, 0, eye.x - track.maxX);
@@ -170,7 +302,11 @@ export function updateRaceTracks(delta) {
     const far = Math.hypot(dx, dz);
     c.mesh.visible = state._enableObjects && far < reach;
     c.shadow.visible = c.mesh.visible && far < SHADOWS_NEAR;
-    if (far < RACE_NEAR) near = c;
+    for (const m of c.shine?.meshes ?? []) m.visible = c.mesh.visible;
+    if (far < RACE_NEAR) {
+      near = c;
+      nearFar = far;
+    }
   }
   if (!near) {
     putAway();
@@ -180,6 +316,7 @@ export function updateRaceTracks(delta) {
   const me = playerOn(near.track, delta);
   const took = stepLap(near.lap, near.track, me, delta);
   if (took) lapDone(near.track.region, took);
+  if (near.shine) stepShine(near, me, nearFar, delta);
   if (!trafficEnabled() || !state._enableObjects) {
     putAway();
     return;
@@ -197,7 +334,7 @@ export function updateRaceTracks(delta) {
     g.visible = far < CAR_RANGE;
     if (!g.visible) return;
     g.position.copy(_pos);
-    g.rotation.set(c.pitch, c.heading, 0);
+    g.rotation.set(c.pitch, c.heading, c.roll);
     lightCar(g, delta, {
       speed: c.speed,
       steer: c.steer,

@@ -730,7 +730,7 @@ export const ChillFlightLogic = {};
     return PLANE_TYPES.includes(norm) ? norm : null;
   }
   // (?track=1 starts on the race track's grid, in the buggy)
-  // (1 is the first, 2 the second)
+  // (1 is the first, 2 the second and so on)
   const START_ON_TRACK = Number(getParam('track', null)) || 0;
   const START_PLANE =
     normalizePlaneType(getParam('plane', getParam('vehicle', null))) ??
@@ -4340,6 +4340,12 @@ export const ChillFlightLogic = {};
     if (!site) return true;
     return pyramidFootDistance(x - site.x, z - site.z) > PYRAMID_PLAZA + 400;
   }
+  // Well into the western alien land, away from its portal
+  function openAlien(x, z) {
+    if (alienAt(x, z, roadNoise) < 0.6) return false;
+    const {west} = portalSites(roadNoise, RAIL_CONSTANTS);
+    return !west || Math.hypot(x - west.x, z - west.z) > 1000;
+  }
   function raceTracks() {
     const world = railWorld();
     if (!world || getParam('track', '1') === '0') return NO_TRACKS;
@@ -4358,7 +4364,11 @@ export const ChillFlightLogic = {};
         region,
         mulberry32(exports.WORLD_SEED ^ (0x7ac3 + i * 7919)),
         (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS),
-        region.DESERT ? (x, z) => blocked(x, z) || !openDesert(x, z) : blocked,
+        region.DESERT
+          ? (x, z) => blocked(x, z) || !openDesert(x, z)
+          : region.ALIEN
+            ? (x, z) => blocked(x, z) || !openAlien(x, z)
+            : blocked,
         RAIL_CONSTANTS.WATER_LEVEL,
         i
       )
@@ -4371,8 +4381,8 @@ export const ChillFlightLogic = {};
   // The one that could be within TRACK.REACH of (x, z), or null (found
   // without looking for them where there can't be any)
   function raceTrackNear(x, z) {
-    const r = TRACK.SPREAD + 500;
-    for (const {X, Z} of TRACK_REGIONS) {
+    for (const {X, Z, SPREAD = TRACK.SPREAD} of TRACK_REGIONS) {
+      const r = SPREAD + 500;
       if (x < X[0] - r || x > X[1] + r || z < Z[0] - r || z > Z[1] + r) {
         continue;
       }

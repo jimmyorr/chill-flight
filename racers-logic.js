@@ -31,9 +31,17 @@ const ON_DIRT = {
   BRAKE: 95,
   EDGE: 4.6,
 };
-const SLIDE = {TARMAC: [0.0016, 0.24], DIRT: [0.0038, 0.52]};
+// and flat out nearly all the way round the alien one's banked bends
+const ON_GLASS = {...RACER, TOP: 285, GRIP: 330, ACCEL: 70, EDGE: 7};
+const KINDS = {circuit: RACER, rally: ON_DIRT, alien: ON_GLASS};
+// How far a bend swings their tails out, and the most (radians)
+const SLIDE = {
+  circuit: [0.0016, 0.24],
+  rally: [0.0038, 0.52],
+  alien: [0.0004, 0.14],
+};
 const GRAVITY = 40; // (the buggy's: BUGGY_AIR)
-const carsOn = (track) => (track.dirt ? ON_DIRT : RACER);
+const carsOn = (track) => KINDS[track.kind];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -127,6 +135,7 @@ export function makeRace(track, f = 0) {
       z: 0,
       heading: 0,
       pitch: 0,
+      roll: 0,
       steer: 0,
       slide: 0, // how far its tail hangs out (radians)
       up: 0, // over the road, off a hump
@@ -163,13 +172,14 @@ function place(race, c, dt) {
   // Along the track and a little across it as it moves over, the tail out in
   // the tight corners
   const bend = at(track.bends, c.f);
-  const [much, most] = track.dirt ? SLIDE.DIRT : SLIDE.TARMAC;
+  const [much, most] = SLIDE[track.kind];
   const want = clamp(bend * c.speed * c.speed * much, -most, most);
   c.slide += (want - c.slide) * Math.min(1, dt * 5);
   const yaw = Math.atan2(c.drift, Math.max(c.speed, 40));
   const fx = _p.tx * Math.cos(yaw) - _p.tz * Math.sin(yaw);
   const fz = _p.tz * Math.cos(yaw) + _p.tx * Math.sin(yaw);
   c.heading = Math.atan2(-fx, -fz) - c.slide;
+  c.roll = -Math.atan(_p.bank);
   // (in the air its nose follows the way it's going)
   const slope = c.up > 0 ? (c.rise * 0.6) / Math.max(c.speed, 40) : _p.slope;
   const pitch = Math.atan(slope);
