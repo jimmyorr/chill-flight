@@ -68,7 +68,9 @@ import {tall} from './seat-view.js';
 import {IMPERIAL, t} from './i18n.js';
 import {log} from './logger.js';
 import {notificationHaptic, uiImpactHaptic} from './haptics.js';
+import {throwUp} from './particles.js';
 import {
+  playApplause,
   playBallDrop,
   playBallLand,
   playChime,
@@ -107,6 +109,10 @@ const GOLD = new THREE.Color(0xffd257);
 const ORANGE = new THREE.Color(0xff6a1f); // (white's lost on snow)
 const RIM = new THREE.Color(0x24303c);
 const DUSK = new THREE.Color(0x3b5c86);
+// What's thrown up off the ground
+const SAND = new THREE.Color(0xe6cf98);
+const SNOW = new THREE.Color(0xf4f8fd);
+const TURF = new THREE.Color(0x5b8a3a);
 
 const courses = ChillFlightLogic.golfCourses();
 let course = courses[0]; // The one being played, and its hole
@@ -582,11 +588,35 @@ function swing() {
   toMode('swing');
 }
 
+// Off what it lies on or comes down on: sand, snow, or bits of turf
+function throwGround(where, hard, dx, dz) {
+  if (where === 'water' || where === 'ice' || hard < 0.12) return;
+  const beyond = where === 'out' && course.look !== 'meadow';
+  const loose = where === 'sand' || beyond;
+  if (where === 'green') hard *= 0.4;
+  throwUp(
+    ball.x,
+    ball.y,
+    ball.z,
+    !loose ? TURF : where === 'out' && course.look === 'snow' ? SNOW : SAND,
+    Math.round((loose ? 26 : 11) * hard) + 2,
+    loose ? 1.1 : 0.55,
+    (loose ? 22 : 17) * (0.45 + 0.55 * hard),
+    dx,
+    dz,
+    loose
+  );
+}
+
 function strike() {
   const c = CLUBS[club];
   hit(ball, c, struck.far, struck.yaw);
   shots++;
   trail.length = 0;
+  // (off a tee there's nothing to dig up)
+  if (!c.putts && lie !== 'tee') {
+    throwGround(lie, struck.power, Math.sin(struck.yaw), Math.cos(struck.yaw));
+  }
   playGolfHit(
     c.putts ? 'putt' : lie === 'sand' ? 'sand' : 'shot',
     struck.power
@@ -600,6 +630,7 @@ function finish() {
   toMode('done');
   playBallDrop();
   playChime();
+  playApplause(shots <= hole.par ? 1 : 0.6);
   notificationHaptic('SUCCESS');
   toGo = 0;
   scores.push(shots);
@@ -947,7 +978,14 @@ function moveBall(delta) {
         trail.push({x, y: ball.y + 0.5 + ((k * 7) % 5) * 0.7, z, age: 0});
       }
       while (trail.length > DOTS) trail.shift();
-    } else playBallLand(how, Math.min(1, ball.bounced / 60));
+    } else {
+      const hard = Math.min(1, ball.bounced / 60);
+      playBallLand(how, hard);
+      const pace = Math.hypot(ball.vx, ball.vz) || 1;
+      if (!CLUBS[club].putts) {
+        throwGround(how, hard, ball.vx / pace, ball.vz / pace);
+      }
+    }
     if (!landed) {
       landed = true;
       if (!CLUBS[club].putts) uiImpactHaptic('LIGHT');

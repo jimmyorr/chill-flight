@@ -636,6 +636,27 @@ export function playBallDrop(force = false) {
   });
 }
 
+/** A few people clapping, politely. */
+export function playApplause(loud = 1, force = false) {
+  if (!golfReady(force)) return;
+  // (each with their own pair of hands and their own pace)
+  for (let who = 0; who < 7; who++) {
+    const freq = 900 + who * 210;
+    const every = 0.2 + ((who * 37) % 9) * 0.011;
+    const long = 1.5 + ((who * 53) % 10) * 0.09;
+    for (let at = 0.05 + who * 0.045; at < long; at += every) {
+      noiseBurst(ctx.currentTime + at + Math.random() * 0.03, {
+        type: 'bandpass',
+        freq,
+        q: 1.4,
+        gain: 0.075 * loud * Math.min(1, (long - at) * 1.6 + 0.1),
+        attack: 0.002,
+        decay: 0.045,
+      });
+    }
+  }
+}
+
 // The train's whistle: a chord of three pipes, a short note and a long one, with
 // breath in it
 export function playTrainWhistle(loud = 1, force = false) {
@@ -2361,6 +2382,7 @@ export const SFX_EVENT_PLAYERS = {
     setTimeout(() => playBallLand('fairway', 0.8, true), 900);
     setTimeout(() => playGolfHit('putt', 0.5, true), 1700);
     setTimeout(() => playBallDrop(true), 2500);
+    setTimeout(() => playApplause(1, true), 3000);
   },
   siren: () => playPoliceYelp(true),
   combat: () => {

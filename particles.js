@@ -1332,6 +1332,34 @@ export function snowPuff(x, y, z, v, size, life) {
   );
 }
 
+// What a golf ball or a club throws up (golf.js): `count` bits of `color`,
+// `size` units across, up at `speed` units/s and along (dx, dz), falling
+// back. Loose stuff (sand, snow) spreads out as it goes; turf doesn't.
+const _bit = new THREE.Color();
+export function throwUp(x, y, z, color, count, size, speed, dx, dz, loose) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const out = speed * rand(0.05, 0.4);
+    const along = speed * rand(0.1, 0.7);
+    _bit.copy(color).multiplyScalar(rand(0.82, 1.08));
+    const wide = size * rand(0.6, 1.2);
+    spawn(
+      _p.set(x + rand(-0.5, 0.5), y + 0.3, z + rand(-0.5, 0.5)),
+      {
+        x: Math.cos(a) * out + dx * along,
+        y: speed * rand(0.4, 1),
+        z: Math.sin(a) * out + dz * along,
+      },
+      -40,
+      rand(0.5, 0.9),
+      wide,
+      wide * (loose ? 2.6 : 0.8),
+      _bit,
+      loose ? rand(0.5, 0.85) : 1
+    );
+  }
+}
+
 // Leaves, petals or needles shaken off a tree (breakables.js): `count` of
 // them in `color` (give or take a shade), from within `spread` of (x, z) and
 // y up to y + height, popped out from the trunk at up to `pop` units/s and
