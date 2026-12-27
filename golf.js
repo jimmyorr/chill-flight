@@ -96,6 +96,9 @@ const VIEW = {
   putt: {back: 19, up: 9.5, ahead: 22, rise: 0},
   flight: {back: 44, up: 15},
 };
+// The way back from the green to the tee before you play a hole: seconds, how
+// far short of the cup it starts and how high, and how high it goes between
+const SHOW = {TIME: 3.6, SHORT: 85, UP: 34, OVER: 62};
 const FOV = {WIDE: 48, TALL: 62};
 const DOTS = 44;
 // (brighter than white: the picture is toned down after)
@@ -480,8 +483,9 @@ function fillCard() {
 let on = false;
 let ball = null;
 // 'aim' (yours to hit), 'swing' (the club on its way), 'fly' (watching it),
-// 'walk' (up to it) and 'done'
+// 'walk' (up to it) and 'done'. 'show' comes first, back down the hole
 let mode = 'aim';
+let toTell = ''; // What to say once you're on the tee
 let clock = 0; // Seconds in this mode
 let time = 0;
 let shots = 0;
@@ -527,7 +531,7 @@ function tellCard() {
   cardTop.textContent = t('Hole {hole} · Par {par} · Shot {shot}', {
     hole: course.holes.indexOf(hole) + 1,
     par: hole.par,
-    shot: mode === 'aim' || mode === 'walk' ? shots + 1 : shots,
+    shot: mode === 'swing' || mode === 'fly' ? shots : shots + 1,
   });
   cardLine.textContent = `${lieName(lie)} · ${length(toGo)}`;
   const c = CLUBS[club];
@@ -545,10 +549,19 @@ function teeOff() {
   trail.length = 0;
   end.hidden = resultEl.hidden = true;
   aimWell();
-  toMode('aim');
+  toMode('show');
   clubUp = 0;
   eye.ready = false;
   tellCard();
+}
+
+// On the tee, whether you've been shown the hole or couldn't wait
+function toTee() {
+  if (clock < SHOW.TIME) eye.ready = false;
+  toMode('aim');
+  hint.classList.remove('show');
+  if (toTell) say(toTell, 8000);
+  toTell = '';
 }
 
 // As far as this pull would send it
@@ -559,6 +572,7 @@ function swing() {
   spot = {x: ball.x, y: ball.y, z: ball.z};
   landed = false;
   power = 0;
+  hint.classList.remove('show');
   toMode('swing');
 }
 
@@ -641,6 +655,7 @@ root.addEventListener('pointerdown', (e) => {
   if (e.target !== root || finger) return;
   // (no need to wait for them to walk up)
   if (mode === 'walk') toMode('aim');
+  if (mode === 'show') toTee();
   if (mode !== 'aim') return;
   finger = {id: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY};
   finger.x0 = e.clientX;
@@ -689,6 +704,7 @@ window.addEventListener(
       if (mode === 'walk') toMode('aim');
       charge = 0;
     }
+    if (mode === 'show') toTee();
     held.add(e.code);
   },
   {capture: true}
@@ -728,7 +744,10 @@ function readKeys(delta) {
 const landReady = () => {
   if (!on || !isGroundDrawn(hole.x, hole.z)) return !on;
   const {cup} = hole;
-  return isGroundDrawn((hole.x + cup.x) / 2, (hole.z + cup.z) / 2);
+  return (
+    isGroundDrawn((hole.x + cup.x) / 2, (hole.z + cup.z) / 2) &&
+    isGroundDrawn(cup.x, cup.z)
+  );
 };
 
 function label() {
@@ -759,7 +778,8 @@ export function goGolfing(to = courses[0]) {
     for (const mesh of mine) mesh.visible = true;
     root.hidden = false;
     held.clear();
-    say(t('Drag sideways to aim. Pull back and let go to swing.'), 8000);
+    toTell = t('Drag sideways to aim. Pull back and let go to swing.');
+    say(t('Tap to skip'), 4200);
     log.info('[Golf] On the tee');
   }, landReady);
 }
@@ -988,7 +1008,7 @@ function drawGolfer(delta) {
   const want = mode === 'aim' ? (power > 0 ? 0.14 + 0.86 * power : 0) : 0;
   pose.walk = pose.stride = 0;
   const upright = mode === 'walk' ? 1 : 0;
-  if (mode === 'aim' || mode === 'walk') {
+  if (mode === 'aim' || mode === 'walk' || mode === 'show') {
     clubUp += (want - clubUp) * (1 - Math.exp(-delta * 16));
     pose.swing = clubUp * full;
     pose.look += (0 - pose.look) * (1 - Math.exp(-delta * 6));
@@ -1008,7 +1028,7 @@ function drawGolfer(delta) {
   pose.hinge = back * BACK.HINGE;
 
   // Where they are: by the ball, or on their way there
-  if (mode === 'aim' || mode === 'swing' || mode === 'walk') {
+  if (mode !== 'fly' && mode !== 'done') {
     stand.yaw = yaw;
     stand.x = ball.x + Math.cos(yaw) * STANCE;
     stand.z = ball.z - Math.sin(yaw) * STANCE;
@@ -1051,6 +1071,23 @@ function drawGolfer(delta) {
   );
 }
 
+// From the green back to the tee, over the middle of the hole, watching the
+// flag, and into the view you play from (`from` and `to` as they come)
+const _along = new THREE.Vector3();
+function backDownTheHole(from, to) {
+  const {smoothstep, smootherstep, lerp} = THREE.MathUtils;
+  const u = smoothstep(clock / SHOW.TIME, 0, 1);
+  const {cup} = hole;
+  const cupY = laid.get(course).holes[course.holes.indexOf(hole)].top - 17;
+  const s = (hole.length - SHOW.SHORT) * (1 - u);
+  const at = fromHole(hole, s, middleAt(hole, s));
+  const over = SHOW.UP + SHOW.OVER * Math.sin(Math.PI * u) ** 2;
+  _along.set(at.x, lerp(cupY, ball.y, u) + over, at.z);
+  const home = smootherstep(u, 0.6, 1);
+  from.lerpVectors(_along, from, home);
+  to.lerpVectors(_along.set(cup.x, cupY + 6, cup.z), to, home);
+}
+
 function lookOn(delta) {
   const putting = Boolean(CLUBS[club].putts);
   const watching = mode === 'fly' && !putting;
@@ -1079,6 +1116,10 @@ function lookOn(delta) {
       at.z - cos * (v.back + more)
     );
     _look.set(at.x + sin * ahead, at.y + v.rise, at.z + cos * ahead);
+  }
+  if (mode === 'show') {
+    backDownTheHole(_v, _look);
+    eye.ready = false;
   }
   _v.y = Math.max(_v.y, ground(_v.x, _v.z) + 5);
   if (!eye.ready) {
@@ -1161,6 +1202,7 @@ function golfAlong(delta) {
     const step = Math.min(delta, 0.1);
     clock += step;
     time += step;
+    if (mode === 'show' && clock >= SHOW.TIME) toTee();
     if (mode === 'aim') readKeys(step);
     else if (mode === 'swing' && clock >= DOWN) strike();
     else if (mode === 'fly') {

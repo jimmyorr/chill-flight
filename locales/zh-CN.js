@@ -1341,6 +1341,7 @@ export default {
   'Best today: {shots}': '今日最佳：{shots}',
   'Next hole': '下一洞',
   'A few holes on foot': '步行打几洞',
+  'Tap to skip': '点按跳过',
   'In the water. Have another go from the same place.':
     '掉进水里了。在原地再打一次吧。',
 };

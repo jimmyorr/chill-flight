@@ -1414,6 +1414,7 @@ export default {
   'Best today: {shots}': 'Heute am besten: {shots}',
   'Next hole': 'Nächstes Loch',
   'A few holes on foot': 'Ein paar Löcher zu Fuß',
+  'Tap to skip': 'Zum Überspringen tippen',
   'In the water. Have another go from the same place.':
     'Im Wasser. Versuch es von derselben Stelle noch einmal.',
 };
