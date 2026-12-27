@@ -90,6 +90,7 @@ function withRound(line) {
   const p = {};
   return {
     length,
+    wild: down.wild,
     bottomY: down.bottomY,
     lowY: down.lowY,
     summit: down.summit,
@@ -121,6 +122,7 @@ function straight(line) {
     line.length - RUN.TOP - ((x - line.x0) * line.dx + (z - line.z0) * line.dz);
   return {
     length,
+    wild: !!line.wild,
     bottomY: Math.max(SKI.WATER_FLOOR, line.y0 + 12),
     lowY: line.y0 + Math.max(60, (line.y1 - line.y0) * 0.22),
     summit: {x: line.x1, z: line.z1},
@@ -195,6 +197,7 @@ export function newSkier(course, ground, at = course.start()) {
     since: 0, // and for how long
     // What happened this frame, for the sounds and the snow
     landed: 0,
+    tookOff: 0,
     fell: false,
   };
 }
@@ -220,6 +223,7 @@ export function stepSkier(
   ground
 ) {
   s.landed = 0;
+  s.tookOff = 0;
   s.fell = false;
   const n = Math.max(1, Math.ceil(delta / SKI.STEP));
   for (let i = 0; i < n; i++) {
@@ -329,7 +333,10 @@ function step(s, dt, steer, tuck, brake, course, ground) {
   s.gx += (gx - s.gx) * soft;
   s.gz += (gz - s.gz) * soft;
 
-  const powder = 1 - (s.onTrail ?? 1);
+  // Wild peaks (Frost Crown) stay floaty deep powder everywhere, not just off-piste
+  const powder = course.wild
+    ? Math.max(0.55, 1 - (s.onTrail ?? 1))
+    : 1 - (s.onTrail ?? 1);
 
   if (!flying) {
     const pull = SKI.GRAVITY / (1 + s.gx * s.gx + s.gz * s.gz);
@@ -412,6 +419,8 @@ function step(s, dt, steer, tuck, brake, course, ground) {
     const popAt = SKI.POP * (0.9 + 0.45 * s.tuck);
     if (!down && s.speed > 25 && real < s.vy - popAt) {
       s.air = dt;
+      s.tookOff = Math.max(s.tookOff, s.vy - real);
+      s.bendRate -= 2.4;
       s.y = Math.max(y, s.y + s.vy * dt);
       s.skid = 0;
     } else {
@@ -455,8 +464,16 @@ function step(s, dt, steer, tuck, brake, course, ground) {
         0.78
       );
   s.lean += (lean - s.lean) * Math.min(1, dt * 9);
-  // The knees: a spring, that a landing presses down
-  s.bendRate += (-s.bend * 90 - s.bendRate * 13) * dt;
+  // The knees: a spring that compresses into carve apexes, unweights between
+  // S-turns, and absorbs landings
+  const carveLoad =
+    flying || down ? 0 : clamp(Math.abs(s.rate * s.speed) / 145, 0, 0.42);
+  const unweight =
+    !flying && !down && Math.abs(s.lean) > 0.16 && s.rate * s.lean < -0.15
+      ? -0.14
+      : 0;
+  const targetBend = unweight || carveLoad * 0.65;
+  s.bendRate += ((targetBend - s.bend) * 90 - s.bendRate * 13) * dt;
   s.bend = clamp(s.bend + s.bendRate * dt, -0.15, 1);
 
   if (down) {

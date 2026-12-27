@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {scene} from './scene.js';
 import {boatMat} from './boat-models.js';
+import {getElevation} from './terrain-geometry.js';
 import {drawnGroundHeight} from './terrain-chunks.js';
 import {onTopOfSnow} from './tire-tracks.js';
 import {Builder} from './rail-models.js';
@@ -44,7 +45,7 @@ let flag; // (the same on every run)
 
 /** The snow on a cable car's run: {meshes, ground(x, z), update(delta)}. */
 export function snowOn(line) {
-  const jumps = jumpsOn(line, ChillFlightLogic.WORLD_SEED);
+  const jumps = jumpsOn(line, ChillFlightLogic.WORLD_SEED, getElevation);
   const count = jumps.length * EACH;
   const g = new THREE.BufferGeometry();
   const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
@@ -53,20 +54,36 @@ export function snowOn(line) {
   g.setAttribute('color', color);
   const index = [];
   const rise = new Float32Array(count); // over the land
+  const flagSlot = [];
+  let resortCount = 0;
   const at = {};
   const shade = new THREE.Color();
+  const bounds = new THREE.Box3();
+  const pt = new THREE.Vector3();
   let i = 0;
   for (const jump of jumps) {
+    flagSlot.push(jump.natural ? -1 : resortCount++);
+    const long = jump.long ?? JUMP.LONG;
+    const drop = jump.drop ?? JUMP.DROP;
+    const half = jump.half ?? JUMP.HALF;
     for (const a of ALONG) {
-      const along = a < 0 ? a * JUMP.LONG : a * JUMP.DROP;
+      const along = a < 0 ? a * long : a * drop;
       for (const c of ACROSS) {
-        const aside = c * JUMP.HALF;
-        runAt(line, jump.down + along, jump.off + aside, at);
+        const aside = c * half;
+        if (jump.natural) {
+          at.x = jump.x + jump.dx * along + jump.dz * aside;
+          at.z = jump.z + jump.dz * along - jump.dx * aside;
+        } else {
+          runAt(line, jump.down + along, jump.off + aside, at);
+        }
         const h = jumpHeight(jump, along, aside);
         // (its edges a little under the snow around)
         rise[i] = h > 0.01 ? h + 0.1 : -0.6;
         position.setXYZ(i, at.x, 0, at.z);
-        const dyed = a >= -0.1 && a <= -0.04 && Math.abs(c) < 0.8;
+        bounds.expandByPoint(pt.set(at.x, line.y0, at.z));
+        bounds.expandByPoint(pt.set(at.x, line.y1, at.z));
+        const dyed =
+          !jump.natural && a >= -0.1 && a <= -0.04 && Math.abs(c) < 0.8;
         shade.copy(dyed ? LINE : SNOW);
         color.setXYZ(i, shade.r, shade.g, shade.b);
         i++;
@@ -88,16 +105,19 @@ export function snowOn(line) {
     new THREE.Vector3(middle.x, (line.y0 + line.y1) / 2, middle.z),
     line.length
   );
+  if (!bounds.isEmpty()) {
+    bounds.getBoundingSphere(sphere);
+    sphere.radius += 80;
+  }
   g.boundingSphere = sphere;
   const heaps = new THREE.Mesh(g, boatMat);
   heaps.name = 'ski-jumps';
-  const flags = new THREE.InstancedMesh(
-    (flag ??= pennant()),
-    boatMat,
-    jumps.length * 2
-  );
-  flags.boundingSphere = sphere;
-  const meshes = [heaps, flags];
+  const flags =
+    resortCount > 0
+      ? new THREE.InstancedMesh((flag ??= pennant()), boatMat, resortCount * 2)
+      : null;
+  if (flags) flags.boundingSphere = sphere;
+  const meshes = flags ? [heaps, flags] : [heaps];
   for (const mesh of meshes) {
     mesh.matrixAutoUpdate = false;
     mesh.receiveShadow = true;
@@ -122,15 +142,18 @@ export function snowOn(line) {
     last[j] = sum;
     position.needsUpdate = true;
     g.computeVertexNormals();
-    const jump = jumps[j];
-    for (const side of [0, 1]) {
-      const off = jump.off + (side ? 1 : -1) * (JUMP.HALF + 1);
-      runAt(line, jump.down, off, at);
-      m.makeRotationY(line.yaw + (side ? 0.5 : -0.5) + Math.PI / 2);
-      m.setPosition(at.x, drawnGroundHeight(at.x, at.z), at.z);
-      flags.setMatrixAt(j * 2 + side, m);
+    const slot = flagSlot[j];
+    if (flags && slot >= 0) {
+      const jump = jumps[j];
+      for (const side of [0, 1]) {
+        const off = jump.off + (side ? 1 : -1) * (JUMP.HALF + 1);
+        runAt(line, jump.down, off, at);
+        m.makeRotationY(line.yaw + (side ? 0.5 : -0.5) + Math.PI / 2);
+        m.setPosition(at.x, drawnGroundHeight(at.x, at.z), at.z);
+        flags.setMatrixAt(slot * 2 + side, m);
+      }
+      flags.instanceMatrix.needsUpdate = true;
     }
-    flags.instanceMatrix.needsUpdate = true;
   }
 
   const add = (x, z) => jumpsAt(line, jumps, x, z);

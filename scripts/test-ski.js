@@ -141,7 +141,9 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   // (straight down, where there's a run round the mountain too)
   const line = ChillFlightLogic.cableLines()[which];
   const course = courseOf({...line, round: null});
-  const jumps = jumpsOn(line, seed);
+  const jumps = jumpsOn(line, seed, land);
+  const resortJumps = jumps.filter((j) => !j.natural);
+  const naturalDrifts = jumps.filter((j) => j.natural);
   snow = (x, z) => jumpsAt(line, jumps, x, z);
   const free = ski(course, () => ({}), gladeTrees(line), -Infinity);
   const tucked = ski(course, () => ({tuck: 1}));
@@ -154,7 +156,7 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   const overJumps = (tuck) =>
     ski(course, (t, s) => {
       const down = course.length - s.left;
-      const jump = jumps.find((j) => j.down > down);
+      const jump = resortJumps.find((j) => j.down > down);
       if (!jump) return {tuck};
       const ahead = Math.max(25, jump.down - JUMP.LONG - down);
       const steer = Math.atan2(jump.off - s.off, ahead) * 1.1;
@@ -285,7 +287,14 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   all.push({
     wild: line.wild,
     ...{course, free, tucked, turning, hard},
-    ...{glade, jumps, jumping, flying, wood},
+    ...{
+      glade,
+      jumps: resortJumps,
+      drifts: naturalDrifts,
+      jumping,
+      flying,
+      wood,
+    },
     ...{fromLamp, towerFromLamp},
   });
 }
@@ -329,6 +338,15 @@ check(
   `the jumps give some air: ${all.map((w) => w.jumping.air.toFixed(1)).join(', ')} s, ${all
     .map((w) => w.flying.air.toFixed(1))
     .join(', ')} tucked`
+);
+check(
+  every(
+    (w) =>
+      w.drifts.length >= 3 && w.drifts.every((d) => d.natural && d.high >= 6.5)
+  ),
+  `natural backcountry snow drifts sit on every mountain (${all
+    .map((w) => w.drifts.length)
+    .join(', ')})`
 );
 check(
   every((w) => !w.jumping.falls && !w.flying.falls),
