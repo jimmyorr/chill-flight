@@ -117,7 +117,16 @@ const ACTIVITIES = [
 
 const pictureOf = (id) => `./assets/activities/${id}.webp`;
 
+let openPicker = null; // {card, places}
+
+function closePicker() {
+  if (!openPicker) return;
+  openPicker.places.replaceWith(openPicker.card);
+  openPicker = null;
+}
+
 function close() {
+  closePicker();
   overlay.style.display = 'none';
   trackScreen(state.isPaused ? 'pause' : 'flight');
 }
@@ -179,8 +188,9 @@ function card({id, name, about, go, places, ready}) {
   return b;
 }
 
-// The card gives way to where it can be done
+// The card gives way to where it can be done (only one open at a time)
 function pick(b, list) {
+  closePicker();
   const places = document.createElement('div');
   places.className = 'activity-places';
   places.setAttribute('role', 'group');
@@ -193,10 +203,12 @@ function pick(b, list) {
   // (as tall as the card was, so nothing else moves)
   places.style.minHeight = `${b.offsetHeight}px`;
   b.replaceWith(places);
+  openPicker = {card: b, places};
   places.firstChild.focus();
 }
 
 function open() {
+  openPicker = null;
   const busy = Boolean(hooks.inGameMode?.());
   note.hidden = !busy;
   note.textContent = t('Finish the game first');
