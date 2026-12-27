@@ -15,7 +15,7 @@ const LAMP = {
   BULB: [4.2, 14.2], // over the run from the post, and up
   POOL: 60, // its light's radius on the snow
 };
-const POOL_CELLS = 10; // of that, across, following the ground
+const POOL_CELLS = 14; // of that, across, following the ground
 const AMBER = [1, 0.7, 0.3];
 const GLOW = 9; // units
 // The posts shrink away over this: any further and they're thinner than a
@@ -48,13 +48,19 @@ const uniforms = (far, core) => ({
   uCore: {value: core}, // how much brighter its very middle is
   uFar: {value: new THREE.Vector2(...far)},
 });
-const glowMat = (far, core) =>
-  new THREE.ShaderMaterial({
+const glowMat = (far, core) => {
+  const isPool = core === 0;
+  return new THREE.ShaderMaterial({
     uniforms: uniforms(far, core),
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
-    forceSinglePass: true,
+    // Snow pools face strictly upward (+Y) with polygonOffset so they hug the
+    // snow without z-fighting or hovering over crests; bulb halos face the eye
+    side: isPool ? THREE.FrontSide : THREE.DoubleSide,
+    forceSinglePass: !isPool,
+    polygonOffset: isPool,
+    polygonOffsetFactor: isPool ? -2 : 0,
+    polygonOffsetUnits: isPool ? -4 : 0,
     // (added on, leaving the art style's alpha as it is)
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
@@ -72,8 +78,6 @@ const glowMat = (far, core) =>
         vAt = at;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vTint = tint * uBright * (1.0 - smoothstep(uFar.x, uFar.y, -mv.z));
-        // (a little nearer than the snow it lies on)
-        mv.xyz *= 0.985;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -85,6 +89,7 @@ const glowMat = (far, core) =>
         gl_FragColor = vec4(vTint * (d * d + uCore * pow(d, 24.0)), 1.0);
       }`,
   });
+};
 
 // A mesh of squares of `cells` by `cells`, `count` of them
 function squares(count, cells, far, core) {
@@ -216,8 +221,11 @@ export function lightsOn(line, ground) {
     }
     for (let k = 0; k < pools.each; k++) {
       const i = k % row;
-      const over = brow(k, i, 1) + brow(k, (k - i) / row, row);
-      position.setY(n * pools.each + k, heights[k] + 0.3 + over);
+      const over = Math.min(
+        0.35,
+        (brow(k, i, 1) + brow(k, (k - i) / row, row)) * 0.25
+      );
+      position.setY(n * pools.each + k, heights[k] + 0.14 + over);
     }
     position.needsUpdate = true;
   }
