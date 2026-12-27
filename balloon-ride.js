@@ -89,11 +89,11 @@ export function board(bring = false) {
     if (!balloon) return;
     aboard = asked = true;
     getOn({kind: 'balloon', camera: rideAlong, stepOff, view}, leftIt);
-    boardBalloon(balloon);
     // Looking towards the rest of the flight, to begin with
     let x = 0;
     let z = 0;
     otherBalloons((b) => {
+      if (b === balloon) return;
       const dx = b.x - balloon.x;
       const dz = b.z - balloon.z;
       const near = 1 / Math.max(120, Math.hypot(dx, dz)) ** 2;
@@ -101,6 +101,8 @@ export function board(bring = false) {
       z += dz * near;
     });
     if (x || z) balloon.heading = Math.atan2(x, z);
+    boardBalloon(balloon);
+    bringVehicle(balloon.x, balloon.y, balloon.z, balloon.heading + Math.PI);
     sit(0);
     basket.furnish();
     view.open(t('Back to flying'), t('Light the burner'));

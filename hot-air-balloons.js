@@ -236,11 +236,23 @@ export function bringBalloons() {
   }
 }
 
+const _mineAt = new THREE.Vector3();
+
 /** You get into balloon `b`, or out of yours (null). */
 export function boardBalloon(b) {
   if (mine) mine.cruise = mineCruise;
   mine = b;
-  if (b) mineCruise = b.cruise;
+  if (b) {
+    mineCruise = b.cruise;
+    _e.set(b.leanX || 0, b.heading || 0, b.leanZ || 0, 'XZY');
+    minePlace.compose(
+      _mineAt.set(b.x, b.y, b.z),
+      _q.setFromEuler(_e),
+      _s.setScalar(1)
+    );
+    last.copy(_mineAt);
+    hasLast = true;
+  }
 }
 
 /** The balloon you're in, or null, and its matrix. */
@@ -269,15 +281,17 @@ export function hotAirCount() {
 /** Called once per frame while flying (not while paused). */
 export function updateHotAirBalloons(delta) {
   if (!enabled || state.isPaused || delta <= 0) return;
-  const at = state.isFreeCamera
-    ? getCameraWorldPosition()
-    : planeGroup.position;
+  const at = mine
+    ? _mineAt.set(mine.x, mine.y, mine.z)
+    : state.isFreeCamera
+      ? getCameraWorldPosition()
+      : planeGroup.position;
   if (hasLast) {
     velocity.subVectors(at, last).divideScalar(delta);
     if (at.distanceToSquared(last) > WARP * WARP) {
       // Somewhere else altogether: leave these behind, unless they're here too
       velocity.set(0, 0, 0);
-      if (!balloons.some((b) => !isFar(b, at))) {
+      if (!mine && !balloons.some((b) => !isFar(b, at))) {
         balloons.length = 0;
         first = FORCED ? HOT_AIR.FIRST : null;
         wait = FORCED ? 0 : nextWait(rng, hourKind(state.sunY));
@@ -288,7 +302,9 @@ export function updateHotAirBalloons(delta) {
   hasLast = true;
 
   for (let i = balloons.length - 1; i >= 0; i--) {
-    if (isBalloonGone(balloons[i], at.x, at.z)) balloons.splice(i, 1);
+    if (balloons[i] !== mine && isBalloonGone(balloons[i], at.x, at.z)) {
+      balloons.splice(i, 1);
+    }
   }
   const kind = hourKind(state.sunY);
   if (balloons.length <= stragglers(kind)) {
