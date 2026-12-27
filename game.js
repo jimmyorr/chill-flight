@@ -389,6 +389,25 @@ if (disableMouseRow && disableMouseInput) {
   });
 }
 
+// Racing help on tracks (buggy.js, race-track.js)
+const racingHelpInput = document.getElementById('racing-help-input');
+if (racingHelpInput) {
+  racingHelpInput.checked = state.racingHelp;
+  racingHelpInput.addEventListener('change', (e) => {
+    state.racingHelp = e.target.checked;
+    state.racingHelpMode = state.racingHelp ? 'all' : 'off';
+    try {
+      localStorage.setItem(
+        'chill_flight_racing_help',
+        String(state.racingHelp)
+      );
+    } catch {
+      // Storage unavailable
+    }
+    if (!state.racingHelp) hooks.resetTrackAssist?.();
+  });
+}
+
 // Haptics only work in the iOS/Android apps, so the switch hides elsewhere
 const hapticsRow = document.getElementById('haptics-row');
 const hapticsInput = document.getElementById('haptics-input');

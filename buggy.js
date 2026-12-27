@@ -258,6 +258,33 @@ const _blockCtx = {
   normalZ: 0,
   halfWidth: 0,
 };
+const _assistCar = {
+  x: 0,
+  y: 0,
+  z: 0,
+  velX: 0,
+  velZ: 0,
+  yaw: 0,
+  yawRate: 0,
+  forward: 0,
+  airborne: false,
+};
+const _assistIn = {
+  steerIn: 0,
+  joyY: 0,
+  cruise: 0,
+  top: 0,
+  hardBrake: false,
+  mode: 'all',
+};
+const _assistOut = {
+  active: false,
+  steerIn: 0,
+  joyY: 0,
+  cruise: 0,
+  brakeAccel: 0,
+  brakeLight: 0,
+};
 const _glance = {
   velX: 0,
   velZ: 0,
@@ -801,6 +828,7 @@ function enter(fall) {
   _biomeCache.x = Infinity;
   _biomeCache.z = Infinity;
   resetBuggyTelemetry();
+  hooks.resetTrackAssist?.();
   const pos = planeGroup.position;
   // What it'd land on: the deck it's over and above, or else the ground
   const below = sampleSurface(pos.x, pos.z, fall ? pos.y : Infinity).height;
@@ -1059,6 +1087,47 @@ function stepBuggy(dt) {
   const top =
     TOP_SPEED * (state.mpSpeedBoost || 1) * (hurried ? 1 + HURRY.MORE : 1);
 
+  const rawJoyY = joyY;
+  const rawCruise = Math.min(
+    top,
+    Math.max(0, (state.targetFlightSpeed || 0) * KTS_PER_MULT)
+  );
+  let cruise = rawCruise;
+  let assistBrakeAccel = 0;
+  let assistBrakeLight = 0;
+  if (
+    !scriptedDrv &&
+    !state.autopilotEnabled &&
+    state.racingHelp &&
+    hooks.trackAssist
+  ) {
+    _assistCar.x = pos.x;
+    _assistCar.y = pos.y;
+    _assistCar.z = pos.z;
+    _assistCar.velX = velX;
+    _assistCar.velZ = velZ;
+    _assistCar.yaw = yaw;
+    _assistCar.yawRate = yawRate;
+    _assistCar.forward = forward;
+    _assistCar.airborne = airborne;
+    _assistIn.steerIn = steerIn;
+    _assistIn.joyY = joyY;
+    _assistIn.cruise = cruise;
+    _assistIn.top = top;
+    _assistIn.hardBrake = hardBrake;
+    _assistIn.mode = state.racingHelpMode || 'all';
+    hooks.trackAssist(_assistCar, _assistIn, _assistOut);
+    if (_assistOut.active) {
+      steerIn = _assistOut.steerIn;
+      joyY = _assistOut.joyY;
+      cruise = _assistOut.cruise;
+      assistBrakeAccel = _assistOut.brakeAccel;
+      assistBrakeLight = _assistOut.brakeLight;
+    }
+  } else {
+    hooks.resetTrackAssist?.();
+  }
+
   let netAccel = 0;
   if (!airborne) {
     // Gravity along the slope: downhill speeds up, uphill slows
@@ -1069,11 +1138,6 @@ function stepBuggy(dt) {
 
     // Rolling resistance (surface-differentiated) and air drag
     const drag = ChillFlightLogic.buggyDrag(forward, traction.rollDrag);
-    // Throttle slider sets baseline cruise speed
-    const cruise = Math.min(
-      top,
-      Math.max(0, (state.targetFlightSpeed || 0) * KTS_PER_MULT)
-    );
     _driveParams.forward = forward;
     _driveParams.joyY = joyY;
     _driveParams.cruise = cruise;
@@ -1082,7 +1146,10 @@ function stepBuggy(dt) {
     _driveParams.hardBrake = hardBrake;
     _driveParams.accelScale = traction.accel;
     _driveParams.brakeScale = traction.brake;
-    const driveAccel = ChillFlightLogic.buggyDriveAccel(_driveParams);
+    let driveAccel = ChillFlightLogic.buggyDriveAccel(_driveParams);
+    if (assistBrakeAccel > 0 && forward > 0) {
+      driveAccel -= assistBrakeAccel * traction.brake;
+    }
 
     const coasting = hardBrake || (Math.abs(joyY) <= 0.05 && cruise <= 0.5);
     if (
@@ -1097,7 +1164,10 @@ function stepBuggy(dt) {
       const prevFwd = forward;
       forward += (driveAccel + slopeAccel) * dt;
       forward -= Math.sign(forward) * Math.min(Math.abs(forward), drag * dt);
-      if (hurried && forward > 1 && forward < top) {
+      if (assistBrakeAccel > 0 && prevFwd > 0 && forward < 0) {
+        forward = 0;
+      }
+      if (hurried && assistBrakeAccel <= 0 && forward > 1 && forward < top) {
         forward = Math.min(top, forward + HURRY.PULL * dt);
       }
       netAccel = dt > 1e-6 ? (forward - prevFwd) / dt : 0;
@@ -1477,7 +1547,7 @@ function stepBuggy(dt) {
   // --- WHAT THE REST OF THE GAME READS ---
   const finalSpeed = Math.hypot(velX, velZ);
   state.flightSpeedMultiplier = finalSpeed / KTS_PER_MULT;
-  rescue((state.targetFlightSpeed || 0) * KTS_PER_MULT, joyY, finalSpeed, dt);
+  rescue(rawCruise, rawJoyY, finalSpeed, dt);
   state._nextYaw = yaw;
   state.verticalVelocity = 0;
   state.lastY = pos.y;
@@ -1515,7 +1585,7 @@ function stepBuggy(dt) {
   tel.surface = traction.surface;
   tel.wetness = traction.wetness;
   tel.roadSnow = traction.roadSnow;
-  tel.braking = braking;
+  tel.braking = Math.max(braking, assistBrakeLight * 0.5);
   tel.throttleLoad = THREE.MathUtils.clamp(netAccel / 50, -1, 1);
   tel.cornerLoad = THREE.MathUtils.clamp((forward * yawRate) / 115, -1, 1);
   tel.hoverFold = hoverFold;

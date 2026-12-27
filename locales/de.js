@@ -1418,4 +1418,7 @@ export default {
   'Tap to go to the ball': 'Tippen, um zum Ball zu gehen',
   'In the water. Have another go from the same place.':
     'Im Wasser. Versuch es von derselben Stelle noch einmal.',
+  'Racing help': 'Rennhilfe',
+  'Auto-pace, corner braking and edge steering on tracks':
+    'Automatisches Tempo, Kurvenbremsen und Randlenkhilfe auf Rennstrecken',
 };

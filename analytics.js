@@ -360,6 +360,7 @@ const SETTING_SWITCHES = {
   'zen-toggle-input': 'zen',
   'invert-y-input': 'invert_y',
   'disable-mouse-input': 'disable_mouse',
+  'racing-help-input': 'racing_help',
   'haptics-input': 'haptics',
   'music-mode-select': 'music_mode',
 };

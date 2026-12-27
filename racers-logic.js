@@ -4,7 +4,7 @@
 // they trail, pull out, pass and pass back. Pure maths, run in Node by
 // scripts/test-track.js; race-track.js draws them. They ride their line, not
 // physics.
-import {TRACK, trackAt} from './track-logic.js';
+import {TRACK, onTrack, trackAt} from './track-logic.js';
 
 export const RACER = {
   TOP: 250, // Units/s: the player's car does 300
@@ -353,4 +353,281 @@ export function stepLap(lap, track, spot, dt) {
   lap.time = since;
   lap.gone = 0;
   return whole ? took : 0;
+}
+
+// --- RACING HELP ---
+// Optional driving help on race tracks: auto-pace once rolling so you don't
+// have to hold forward or lock cruise at max, late safety-net corner braking
+// using the track's own corner speeds, and Mario-Kart-style edge-only smart
+// steering that leaves the inner corridor 100% manual while catching wide
+// slides near the kerb. Pure maths here, tested in Node by scripts/test-track.js.
+export const ASSIST = {
+  // Reach beyond the road edge where help still catches a wide run
+  REACH: 32,
+  // Auto-pace target cruise speed per track kind (below buggy's 300 top speed)
+  PACE: {circuit: 265, rally: 230, alien: 295},
+  // Buggy's comfortable grippy cornering accel (units/s^2; BUGGY_DRIVE.MAX_CORNERING
+  // is 115 at full lock, ~85 below the 0.75 drift knee)
+  CORNER_GRIP: {circuit: 82, rally: 58, alien: 84},
+  // Realistic look-ahead braking deceleration (units/s^2)
+  DECEL: {circuit: 48, rally: 36, alien: 52},
+  // Inner fraction of track half-width with zero steering intervention (free line)
+  SAFE_CORRIDOR: 0.55,
+  // Lookahead time (s) for predicting whether you're heading off the edge
+  PREDICT_TIME: 0.48,
+  // Edge cushion cap when hands-off (too weak to autopilot tight bends on its own)
+  HANDS_OFF_STEER: 0.52,
+  // Edge cushion cap when player is actively steering into a turn (just under
+  // LEAN_STEER = 0.75 on tarmac, ramping up to full lock right at the kerb)
+  MAX_EDGE_STEER: 0.74,
+  MAX_RECOVERY_STEER: 0.98,
+  // Safety-net braking deceleration cap (units/s^2)
+  BRAKE_CAP: 84,
+};
+
+export const makeAssistState = () => ({paceActive: false});
+
+// Precomputed per-track comfortable buggy corner speeds (WeakMap, zero repeat cost)
+const assistSpeedsCache = new WeakMap();
+function buggyCornerSpeeds(track) {
+  let cached = assistSpeedsCache.get(track);
+  if (cached) return cached;
+  const {n, bends, bank} = track;
+  const top = ASSIST.PACE[track.kind] ?? ASSIST.PACE.circuit;
+  const grip = ASSIST.CORNER_GRIP[track.kind] ?? ASSIST.CORNER_GRIP.circuit;
+  const decel = ASSIST.DECEL[track.kind] ?? ASSIST.DECEL.circuit;
+  const speed = new Float32Array(n);
+  // Local curvature-limited speed (including banking support on the alien track,
+  // and respecting buggySteerLimit's wide turning radius above ~235 u/s)
+  for (let i = 0; i < n; i++) {
+    let c = 0;
+    for (let d = -2; d <= 2; d++) {
+      c = Math.max(c, Math.abs(bends[(i + d + n) % n]));
+    }
+    const b = Math.abs(bank?.[i] ?? 0);
+    const lat = grip + GRAVITY * b * 0.4;
+    let v = c > 1e-4 ? Math.sqrt(lat / c) : top;
+    if (c > 1 / 480) v = Math.min(v, 225);
+    speed[i] = Math.min(top, Math.max(44, v));
+  }
+  // Backward braking pass so we begin slowing in time for every corner
+  const {STEP} = TRACK;
+  for (let i = 2 * n - 1; i >= 0; i--) {
+    const nextV = speed[(i + 1) % n];
+    const k = i % n;
+    const cap = Math.sqrt(nextV * nextV + 2 * decel * STEP);
+    if (cap < speed[k]) speed[k] = cap;
+  }
+  assistSpeedsCache.set(track, speed);
+  return speed;
+}
+
+const _aim = {};
+const _wrapAngle = (a) => {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+};
+
+/**
+ * Evaluates Racing help for the player's buggy on `track`. Writes into `out`
+ * ({active, steerIn, joyY, cruise, brakeAccel, brakeLight}) and updates
+ * `assistState` in place.
+ *
+ * `input.mode` can be 'all' (pace + brake + edge), 'edge', 'brake' (pace +
+ * brake), 'manual' (edge + brake, no auto-pace), or 'off'.
+ */
+export function assistTrackDrive(track, car, input, assistState, out = {}) {
+  out.active = false;
+  out.steerIn = input.steerIn;
+  out.joyY = input.joyY;
+  out.cruise = input.cruise;
+  out.brakeAccel = 0;
+  out.brakeLight = 0;
+
+  const mode = input.mode || 'off';
+  if (mode === 'off' || !track) {
+    if (assistState) assistState.paceActive = false;
+    return out;
+  }
+
+  const hit = onTrack(track, car.x, car.z, track.half + ASSIST.REACH);
+  if (
+    !hit ||
+    car.y < hit.y - 12 ||
+    car.y > hit.y + (track.kind === 'circuit' ? 14 : 42)
+  ) {
+    if (assistState) assistState.paceActive = false;
+    return out;
+  }
+  // Copy fields from onTrack's shared scratch object before any further calls
+  const f = hit.f;
+  const curAcross = hit.across;
+  const tx = hit.tx;
+  const tz = hit.tz;
+
+  const fx = -Math.sin(car.yaw);
+  const fz = -Math.cos(car.yaw);
+  const aligned = fx * tx + fz * tz;
+  // Facing backwards/sideways or reversing: stay out of the player's way
+  if (aligned < 0.25 || (input.joyY < -0.05 && car.forward <= 1)) {
+    if (assistState) assistState.paceActive = false;
+    return out;
+  }
+
+  out.active = true;
+  const usePace = mode === 'all' || mode === 'brake';
+  const useBrake = mode === 'all' || mode === 'brake' || mode === 'manual';
+  const useEdge = mode === 'all' || mode === 'edge' || mode === 'manual';
+
+  // --- 1. AUTO-PACE ---
+  // Wait parked on the grid until the player gives forward intent or is rolling;
+  // disengage cleanly when braked to a stop so you can park or reverse.
+  if (usePace && assistState) {
+    if (!assistState.paceActive) {
+      if (input.joyY > 0.05 || input.cruise > 10 || car.forward > 18) {
+        assistState.paceActive = true;
+      }
+    } else if ((input.joyY < -0.05 || input.hardBrake) && car.forward < 3) {
+      assistState.paceActive = false;
+    }
+    if (assistState.paceActive) {
+      const pace = ASSIST.PACE[track.kind] ?? ASSIST.PACE.circuit;
+      out.cruise = Math.min(input.top, Math.max(input.cruise, pace));
+    }
+  }
+
+  // --- 2. LATE SAFETY-NET CORNER BRAKING ---
+  if (useBrake || (usePace && assistState?.paceActive)) {
+    const cornerSpeeds = buggyCornerSpeeds(track);
+    // Look slightly ahead (~0.25 s) to account for steering/braking inertia
+    const lead = clamp((Math.max(0, car.forward) * 0.25) / TRACK.STEP, 1, 7);
+    const safeSpeed = Math.min(at(cornerSpeeds, f), at(cornerSpeeds, f + lead));
+    // Holding forward gives a slight push allowance into bends without
+    // overriding the safety net
+    const pushBonus = input.joyY > 0.05 ? 1 + 0.04 * input.joyY : 1;
+    const limitSpeed = safeSpeed * pushBonus;
+
+    if (usePace && assistState?.paceActive) {
+      out.cruise = Math.min(out.cruise, safeSpeed);
+    } else if (useBrake && car.forward > safeSpeed - 8) {
+      out.cruise = Math.min(out.cruise, safeSpeed);
+    }
+
+    if (useBrake && !car.airborne && !input.hardBrake && input.joyY >= -0.05) {
+      if (car.forward > limitSpeed - 6 && out.joyY > 0) {
+        const keep = clamp((limitSpeed + 2 - car.forward) / 8, 0, 1);
+        out.joyY *= keep;
+      }
+      if (car.forward > limitSpeed + 2) {
+        const over = car.forward - (limitSpeed + 2);
+        const frac = clamp(over / 30, 0, 1);
+        out.brakeAccel = ASSIST.BRAKE_CAP * frac;
+        out.brakeLight = clamp(frac * 0.85, 0, 0.85);
+      }
+    }
+  }
+
+  // --- 3. EDGE-ONLY SMART STEERING ---
+  if (useEdge && !car.airborne && car.forward > 12) {
+    const T = ASSIST.PREDICT_TIME;
+    const px = car.x + car.velX * T;
+    const pz = car.z + car.velZ * T;
+    const predHit = onTrack(track, px, pz, track.half + 70);
+    const latVel = car.velX * -tz + car.velZ * tx;
+    const predAcross = predHit ? predHit.across : curAcross + latVel * T;
+
+    const curAbs = Math.abs(curAcross);
+    const predAbs = Math.abs(predAcross);
+    const sideSign =
+      predAbs > curAbs ? Math.sign(predAcross) : Math.sign(curAcross);
+
+    if (sideSign !== 0) {
+      const safeHalf = track.half * ASSIST.SAFE_CORRIDOR;
+      const curExcess = Math.max(
+        0,
+        (curAbs - safeHalf) / (track.half - safeHalf)
+      );
+      const predSafe = safeHalf * 1.08;
+      const predExcess = Math.max(
+        0,
+        (predAbs - predSafe) / (track.half * 1.02 - predSafe)
+      );
+      let edgeWeight = clamp(Math.max(curExcess, predExcess), 0, 1);
+      edgeWeight = edgeWeight * edgeWeight * (3 - 2 * edgeWeight);
+
+      // Deliberate exit hatch: holding firm outward steer past the safe
+      // corridor fades edge steering off so you can always leave the track.
+      const outwardSteer = -input.steerIn * sideSign;
+      if (curAbs > safeHalf * 0.9 && outwardSteer > 0.55) {
+        edgeWeight *= clamp(1 - (outwardSteer - 0.55) / 0.3, 0, 1);
+      }
+
+      if (edgeWeight > 0.001) {
+        const v = Math.max(20, car.forward);
+        const lookSteps = clamp((v * 0.25) / TRACK.STEP, 2, 8);
+        trackAt(track, f + lookSteps, 0, _aim);
+        const trackYaw = Math.atan2(-_aim.tx, -_aim.tz);
+        // Aim back to the near edge of the safe corridor (never yanking across
+        // to the far side of the road)
+        const targetAcross = clamp(curAcross, -safeHalf, safeHalf);
+        const acrossErr = curAcross - targetAcross;
+        const returnAngle = clamp(acrossErr * 0.048, -0.62, 0.62);
+        const desiredYaw = trackYaw + returnAngle;
+        const headingErr = _wrapAngle(desiredYaw - car.yaw);
+
+        // Curvature feedforward matching BUGGY_DRIVE.MAX_CORNERING (115) and
+        // MAX_TURN_RADIUS (500): negative bend is a left turn (+steerIn)
+        const kappa =
+          (at(track.bends, f) + at(track.bends, f + lookSteps)) * 0.5;
+        const maxCurv = Math.max(115 / (v * v), 1 / 500);
+        const curveSteer = -kappa / maxCurv;
+
+        const inward = sideSign;
+        // Hands-off gets only a gentle guardrail nudge (not enough to autopilot
+        // laps); actively steering into the turn unlocks the full kerb catch.
+        const playerHelping = clamp((input.steerIn * inward) / 0.2, 0, 1);
+        const nearEdge = clamp(
+          (Math.max(curAbs, predAbs * 0.92) - track.half * 0.65) /
+            (track.half * 0.35),
+          0,
+          1
+        );
+        const activeCap =
+          ASSIST.MAX_EDGE_STEER +
+          (ASSIST.MAX_RECOVERY_STEER - ASSIST.MAX_EDGE_STEER) * nearEdge;
+        const maxSteer =
+          ASSIST.HANDS_OFF_STEER +
+          (activeCap - ASSIST.HANDS_OFF_STEER) * playerHelping;
+        const wantSteer = clamp(
+          curveSteer * (0.55 + 0.4 * playerHelping) +
+            headingErr * (1.8 + 1.0 * playerHelping) -
+            (car.yawRate || 0) * 0.32,
+          -maxSteer,
+          maxSteer
+        );
+        if (wantSteer * inward > 0) {
+          // If the player is already steering inward at least as hard, keep
+          // their stronger input untouched
+          if (input.steerIn * inward < wantSteer * inward) {
+            const assisted =
+              input.steerIn + (wantSteer - input.steerIn) * edgeWeight;
+            const cap = Math.max(Math.abs(input.steerIn), maxSteer);
+            out.steerIn = clamp(assisted, -cap, cap);
+          }
+        }
+        // Leaning on the guardrail without steering scrubs speed like brushing
+        // the kerb, so actively driving corners is always cleaner and quicker
+        if (curAbs > track.half * 0.85 && playerHelping < 0.25 && v > 55) {
+          const rub = clamp((curAbs - track.half * 0.85) / 8, 0, 1);
+          out.brakeAccel = Math.max(
+            out.brakeAccel,
+            28 * rub * (1 - playerHelping)
+          );
+        }
+      }
+    }
+  }
+
+  return out;
 }

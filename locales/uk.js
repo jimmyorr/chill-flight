@@ -1406,4 +1406,7 @@ export default {
   'Tap to go to the ball': 'Торкніться, щоб перейти до м’яча',
   'In the water. Have another go from the same place.':
     'У воді. Спробуй ще раз із того самого місця.',
+  'Racing help': 'Допомога в перегонах',
+  'Auto-pace, corner braking and edge steering on tracks':
+    'Автотемп, гальмування в поворотах і підрулювання біля краю траси',
 };

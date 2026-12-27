@@ -600,9 +600,10 @@ async function exerciseControls(page, tag, onDebugEnabled) {
   onDebugEnabled?.();
   await shifted('D');
   const a = await readUntil(
-    (s) => Number.isFinite(s.x) && Number.isFinite(s.z)
+    (s) => Number.isFinite(s.x) && Number.isFinite(s.z),
+    20000
   );
-  const b = await readUntil((s) => Math.hypot(s.x - a.x, s.z - a.z) > 1);
+  const b = await readUntil((s) => Math.hypot(s.x - a.x, s.z - a.z) > 1, 15000);
   if (!(Math.hypot(b.x - a.x, b.z - a.z) > 1)) {
     fail(`plane is not moving (${JSON.stringify(a)} -> ${JSON.stringify(b)})`);
   }
@@ -851,7 +852,7 @@ async function exerciseControls(page, tag, onDebugEnabled) {
   }
   if (
     settingsLayout.visibleSwitchIds.join(',') !==
-    'invert-y-input,disable-mouse-input'
+    'invert-y-input,disable-mouse-input,racing-help-input'
   ) {
     fail(
       `unexpected Settings switch order: ${settingsLayout.visibleSwitchIds.join(',')}`
@@ -862,6 +863,12 @@ async function exerciseControls(page, tag, onDebugEnabled) {
   );
   if (mouseSteeringOn !== false) {
     fail('Mouse steering should start off on desktop');
+  }
+  const racingHelpOn = await page.evaluate(
+    () => document.getElementById('racing-help-input')?.checked
+  );
+  if (racingHelpOn !== true) {
+    fail('Racing help should start on by default');
   }
   await page.click('#resume-btn');
   const waitFrames = (n) =>

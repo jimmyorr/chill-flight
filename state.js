@@ -7,6 +7,7 @@ import {ChillFlightLogic} from './chill-flight-logic.js';
 let storedColor = null;
 let storedVRStickMode = null;
 let storedStickSensitivity = 'normal';
+let storedRacingHelp = null;
 try {
   const rawSensitivity = localStorage.getItem('chill_flight_stick_sensitivity');
   if (['gentle', 'normal', 'sharp'].includes(rawSensitivity)) {
@@ -16,6 +17,10 @@ try {
   const rawVRStick = localStorage.getItem('chill_flight_vr_stick_mode');
   if (rawVRStick === 'sim' || rawVRStick === 'chill') {
     storedVRStickMode = rawVRStick;
+  }
+  const rawRacingHelp = localStorage.getItem('chill_flight_racing_help');
+  if (rawRacingHelp !== null) {
+    storedRacingHelp = rawRacingHelp === 'true';
   }
   // Re-evaluate web browsers whose earlier v1 hardware auto-detect saved 'low'
   // (Quest 2, 4-6 GB Android phones, 4-core desktops) before sky.js creates the
@@ -69,6 +74,10 @@ const initialVRSplashSkipRender = Boolean(
   (ChillFlightLogic.VR_ONLY_PARAM === true ||
     ChillFlightLogic.isVRHeadsetUserAgent(navigator.userAgent || ''))
 );
+
+const initialRacingHelpMode =
+  ChillFlightLogic.RACING_HELP_PARAM ??
+  (storedRacingHelp === false ? 'off' : 'all');
 
 export const state = {
   // Graphics settings (graphics presets in debug-ui.js change these)
@@ -362,4 +371,8 @@ export const state = {
   // true = the cursor doesn't steer (the Mouse steering switch is off). Only
   // steering: scroll throttle, pinch zoom and camera drags always work.
   disableMouse: false,
+  // Auto-pace, late corner braking and edge-only smart steering on race tracks
+  // (buggy.js, race-track.js, racers-logic.js); overridden by ?assist=
+  racingHelp: initialRacingHelpMode !== 'off',
+  racingHelpMode: initialRacingHelpMode,
 };
