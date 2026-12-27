@@ -195,27 +195,29 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       far.angle = Math.max(far.angle, a);
       return steer(t, s);
     };
+    const takeLeft = (t) => (t > 1.5 && t < 4.5 ? 0.55 : 0);
     rounds.push({
       free: ski(
         course,
-        look(() => ({})),
+        look((t) => ({steer: takeLeft(t)})),
         roundTrees(line),
         -Infinity
       ),
       angle: far.angle,
-      tucked: ski(course, () => ({tuck: 1})),
+      tucked: ski(course, (t) => ({steer: takeLeft(t), tuck: 1})),
       turning: ski(course, (t) => ({
-        steer: t > 8 ? Math.sin(t * 1.9) * 0.6 : 0,
+        steer: t > 8 ? Math.sin(t * 1.9) * 0.6 : takeLeft(t),
       })),
       hard: ski(
         course,
-        (t) => ({steer: Math.sin(t * 3) > 0 ? 1 : -1}),
+        (t) => ({steer: t > 6 ? (Math.sin(t * 3) > 0 ? 1 : -1) : takeLeft(t)}),
         null,
         0,
         400
       ),
-      // To the right where they part, and then with no hands
-      right: ski(course, (t) => ({steer: t < 5 ? -0.8 : 0})),
+      // Staying neutral or keeping slightly right takes you straight down
+      straight: ski(course, () => ({})),
+      right: ski(course, (t) => ({steer: t > 1.5 && t < 3.5 ? -0.35 : 0})),
       lamps: nearest(
         runLamps(line),
         line.rope
@@ -339,7 +341,7 @@ check(crowd.near > 6, `and out of your way (${crowd.near.toFixed(0)} units)`);
 check(
   rounds.length === all.length &&
     rounds.every((r) =>
-      [r.free, r.tucked, r.turning, r.hard, r.right].every(
+      [r.free, r.tucked, r.turning, r.hard, r.straight, r.right].every(
         (s) => s.done && s.finite && s.under < 0.01
       )
     ),
@@ -347,7 +349,8 @@ check(
 );
 check(
   rounds.every(
-    (r) => ![r.free, r.tucked, r.turning, r.right].some((s) => s.falls)
+    (r) =>
+      ![r.free, r.tucked, r.turning, r.straight, r.right].some((s) => s.falls)
   ),
   'nobody falls on it either'
 );
@@ -364,8 +367,10 @@ check(
   `and takes ${rounds.map((r) => [r.free.t | 0, r.tucked.t | 0, r.turning.t | 0].join(', ')).join('; ')} s`
 );
 check(
-  rounds.every((r) => r.right.t < r.free.t * 0.7),
-  `keeping right takes you straight down instead, in ${rounds.map((r) => r.right.t | 0).join(', ')} s`
+  rounds.every(
+    (r) => r.straight.t < r.free.t * 0.7 && r.right.t < r.free.t * 0.7
+  ),
+  `keeping straight or right takes you down the ridge instead, in ${rounds.map((r) => r.straight.t | 0).join(', ')} s`
 );
 {
   const {course} = all.at(-3); // (the Great Peak)

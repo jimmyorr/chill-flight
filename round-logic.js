@@ -11,7 +11,7 @@ import {RUN, runAt, runCoords, runLength} from './cable-logic.js';
 
 export const ROUND = {
   STEP: 20, // between its points
-  FORK: 25, // down the straight run, where they part
+  FORK: 85, // down the straight run, where they part
   JOIN: 210, // and from the end of that, where they meet again
   TAIL: 150, // left of that, from the end of the way round
   OWN: 12, // this near its middle you're on it, not on the straight one
@@ -100,24 +100,28 @@ function profile(ground) {
   if (flat < FLATTEST * ROUND.STEP || top - end > steep * last) return null;
   // Followed down from the top, and up from the bottom, then from one over to
   // the other, so both ends keep to the land the straight run is on
+  const drop = (k, cap) =>
+    ROUND.JOINING * ROUND.STEP * Math.min(k, cap) +
+    steep * Math.max(0, k - cap);
   const down = [top];
   for (let i = 1; i <= last; i++) {
+    const most = i <= 10 ? ROUND.JOINING * ROUND.STEP : steep;
     down.push(
       clamp(
-        clamp(ground[i], down[i - 1] - steep, down[i - 1] - flat),
+        clamp(ground[i], down[i - 1] - most, down[i - 1] - flat),
         end + flat * (last - i),
-        end + steep * (last - i)
+        end + drop(last - i, 16)
       )
     );
   }
   const up = [];
   up[last] = end;
   for (let i = last - 1; i >= 0; i--) {
-    // (as steep as the straight run where they come together)
-    const most = i > last - 16 ? ROUND.JOINING * ROUND.STEP : steep;
+    // (as steep as the straight run where they part or come together)
+    const most = i < 10 || i > last - 16 ? ROUND.JOINING * ROUND.STEP : steep;
     up[i] = clamp(
       clamp(ground[i], up[i + 1] + flat, up[i + 1] + most),
-      top - steep * i,
+      top - drop(i, 10),
       top - flat * i
     );
   }
@@ -177,8 +181,8 @@ export function traceRound(line, peak, height, avoid) {
     return no;
   };
   const end = runLength(line) - ROUND.JOIN;
-  const on = (down) => {
-    const p = runAt(line, down, 0);
+  const on = (down, off = 0) => {
+    const p = runAt(line, down, off);
     return [p.x, p.z];
   };
   // Where they part, seen so: how far out, and how far to the left
@@ -191,8 +195,8 @@ export function traceRound(line, peak, height, avoid) {
     curve([
       on(ROUND.FORK - 20),
       on(ROUND.FORK),
-      at(out + 35, side + 0.08),
-      at(r0, side + 0.25),
+      on(ROUND.FORK + 85, 42),
+      at(r0, side + 0.28),
       at(r1, a * 0.5),
       at(r2, a * 0.82),
       at((r2 + r3) / 2, a),
@@ -203,10 +207,13 @@ export function traceRound(line, peak, height, avoid) {
       on(runLength(line) - ROUND.TAIL),
     ]);
   // The land's height at (x, z), or the straight run's as far down by it, so
-  // neither's a step up from the other where they come together
+  // neither's a step up from the other where they part or come together
   const landBy = (height, x, z) => {
     const {down, off} = runCoords(line, x, z, _run);
-    const by = down > end / 2 ? smooth((180 - Math.abs(off)) / 100) : 0;
+    const by =
+      down < ROUND.FORK + 180 || down > end / 2
+        ? smooth((180 - Math.abs(off)) / 100)
+        : 0;
     const own = height(x, z);
     if (!by) return own;
     const p = runAt(line, down, 0, _run);
@@ -333,9 +340,15 @@ function onStraight(line, x, z, dist) {
   // (and as wide as the glade beside it)
   const {from, to} = line.glade ?? {from: Infinity, to: 0};
   const wide = 90 * smooth(Math.min(down - from + 130, to + 130 - down) / 130);
+  const side = Math.max(0, off);
+  const split = Math.max(
+    smooth((dist - side + 30) / 50),
+    smooth((down - (ROUND.FORK + 180)) / 80)
+  );
   return (
     (1 - smooth((off - 50 - wide * apart) / (30 + 80 * apart))) *
-    smooth((down - 30 + 30 * ropes) / (100 - 40 * ropes)) *
+    split *
+    smooth((down - (ROUND.FORK - 20) + 30 * ropes) / (80 - 40 * ropes)) *
     smooth((joined - 220 + 530 * ropes - down) / 300)
   );
 }
@@ -369,7 +382,7 @@ export function carveRound(line, n, x, z) {
   const lodge = Math.hypot(x - line.x1, z - line.z1);
   const end =
     smooth((lodge - 60) / 60) *
-    smooth(Math.min(along, round.length - along) / ENDS);
+    smooth(Math.min(along - 35, round.length - along) / ENDS);
   const wall = clamp(Math.abs(n - bed) * WALL, 60, REACH - CORE - 10);
   const t = smooth((Math.sqrt(least) - CORE) / wall);
   return (
@@ -449,11 +462,12 @@ export function whichRun(line, x, z, out = {}) {
   const {round} = line;
   runCoords(line, x, z, _straight);
   roundCoords(round, x, z, out);
-  // (that one, unless you're off it and nearer the other)
+  // Stay neutral down the main ridge until the two part, then follow whichever
+  // run you're nearer (with a small margin so staying straight never drifts left)
   const far = Math.abs(out.off);
+  const straightFar = Math.abs(_straight.off);
   out.round =
-    out.down < round.length - 60 &&
-    (far < ROUND.OWN || Math.abs(_straight.off) > far * 1.5 + 20);
+    out.down > 45 && out.down < round.length - 60 && far + 6 < straightFar;
   if (!out.round) {
     out.down = _straight.down;
     out.off = _straight.off;
@@ -501,10 +515,10 @@ export function runLamps(line) {
   return lamps;
 }
 
-/** Where the sign stands, to the left just before the two part, in sight from
- *  the top: {x, z, yaw (facing up the hill)}. */
+/** Where the sign stands, in the V where the two runs part, in sight as you
+ *  come down from the lodge: {x, z, yaw (facing up the hill)}. */
 export function forkSign(line) {
-  const {x, z} = runAt(line, 92, 30);
+  const {x, z} = runAt(line, ROUND.FORK + 80, 19);
   return {x, z, yaw: Math.atan2(line.dx, line.dz)};
 }
 
