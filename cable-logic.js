@@ -321,7 +321,7 @@ export const GLADE = {
   // As long as it can be between these (units), where the hill doesn't fall
   // away sideways by more than so much from the run to its far edge
   LONG: [420, 780],
-  FALL: 125,
+  FALL: 90,
   FIRST: 480, // units down the run, at the soonest
   LAST: 300, // and before the bottom
   IN: 56, // from the run's middle, its near edge and its far one

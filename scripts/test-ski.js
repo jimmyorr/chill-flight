@@ -337,13 +337,13 @@ check(
 );
 check(crowd.near > 6, `and out of your way (${crowd.near.toFixed(0)} units)`);
 check(
-  rounds.length === SEEDS.length &&
+  rounds.length === all.length &&
     rounds.every((r) =>
       [r.free, r.tucked, r.turning, r.hard, r.right].every(
         (s) => s.done && s.finite && s.under < 0.01
       )
     ),
-  'there is a run round Silver Horn, and every skier gets down it'
+  'there is a run round every mountain, and every skier gets down it'
 );
 check(
   rounds.every(

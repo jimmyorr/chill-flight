@@ -733,17 +733,18 @@ export function gatesModel(line, ground) {
 }
 
 /** The sign where a run round the mountain leaves the one straight down: a
- *  board pointing each way, facing +z, its foot at 0. */
-export function forkSignModel() {
+ *  board pointing each way, facing +z, its foot at 0; of plain wood if `wild`. */
+export function forkSignModel(wild) {
   const b = new Builder();
   const WOOD = 0x6b4630;
   box(b, -0.42, 0.42, -5, 12.6, -0.42, 0.42, WOOD);
   box(b, -0.62, 0.62, 12.6, 13.05, -0.62, 0.62, 0xf4f7ff);
   // Each: which way, how high, how long, and its color
-  for (const [way, y, long, hex] of [
+  for (const [way, y, long, paint] of [
     [-1, 10.6, 7.4, 0x2b62b8],
     [1, 7.2, 6.2, 0xe0701f],
   ]) {
+    const hex = wild ? 0x8a6242 : paint;
     const HALF = 1.35;
     const [from, to, tip] = [-way * 1.9, way * long, way * (long + 1.7)];
     const [x0, x1] = [Math.min(from, to), Math.max(from, to)];
@@ -762,7 +763,8 @@ export function forkSignModel() {
     box(b, x0, x1, y + HALF, y + HALF + 0.32, 0.36, 0.86, 0xf4f7ff);
     // An arrow on it: a line, and its head
     const [a, c] = [way * 0.6, way * (long - 0.4)];
-    const front = (p, q, r, t) => b.quad(p, q, r, t, 0xffffff, [to, y, -5]);
+    const front = (p, q, r, t) =>
+      b.quad(p, q, r, t, wild ? 0x4a2f1f : 0xffffff, [to, y, -5]);
     front(
       [a, y - 0.24, 0.86],
       [c, y - 0.24, 0.86],
