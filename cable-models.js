@@ -210,34 +210,47 @@ function hall(b, g, rope) {
     const x0 = s > 0 ? W - wall : -W;
     box(b, x0, x0 + wall, FLOOR, 14, BACK, FRONT - 6, PLASTER);
     box(b, x0, x0 + wall, 14, EAVES, BACK, FRONT - 6, TIMBER);
-    // Posts carrying the roof out over the front
-    box(b, x0, x0 + wall, FLOOR, EAVES, FRONT - 1.6, FRONT, TIMBER_DARK);
+    // Posts carrying the roof out over the front (stopping under the lintel)
+    box(
+      b,
+      x0,
+      x0 + wall,
+      FLOOR,
+      EAVES - wall,
+      FRONT - wall,
+      FRONT,
+      TIMBER_DARK
+    );
     beam(
       b,
       [x0 + 0.8, 20, FRONT - 6],
-      [x0 + 0.8, EAVES, FRONT - 1],
+      [x0 + 0.8, EAVES - wall, FRONT - 1],
       1,
       TIMBER_DARK
     );
   }
-  box(b, -W, W, FLOOR, EAVES, BACK, BACK + wall, TIMBER);
-  const rise = 11;
+  // Back wall between the side walls so no corner faces overlap
+  box(b, -W + wall, W - wall, FLOOR, 14, BACK, BACK + wall, PLASTER);
+  box(b, -W + wall, W - wall, 14, EAVES, BACK, BACK + wall, TIMBER);
+  const rise = 10.9;
+  // Both faces of the back gable so it's closed seen from inside the hall too
   gableEnd(b, -W, W, BACK, EAVES, rise, TIMBER, [0, EAVES, 0]);
-  box(b, -W, W, EAVES - 1.6, EAVES, FRONT - 1.6, FRONT, TIMBER_DARK);
+  gableEnd(b, -W, W, BACK + wall, EAVES, rise, TIMBER, [0, EAVES, BACK - 10]);
+  box(b, -W, W, EAVES - wall, EAVES, FRONT - wall, FRONT, TIMBER_DARK);
   gable(
     b,
     -W - 4,
     W + 4,
     BACK - 4,
     FRONT + 5,
-    EAVES - 1.2,
-    rise + 2.2,
+    EAVES - 2.3,
+    rise + 2.3,
     SNOW,
     1.7,
     TIMBER_DARK
   );
-  // The panes in the long walls and the back
-  panes(b, g, {w: W, z0: BACK, z1: FRONT - 6}, 18, 25, 7, 4.6);
+  // The panes in the long side walls (open front stays clear) and the back
+  panes(b, g, {w: W, z0: BACK, z1: FRONT - 6}, 18, 25, 7, 4.6, false);
   for (let i = -1; i <= 1; i++) {
     const x = i * 9;
     const z = BACK - 0.14;
@@ -274,6 +287,15 @@ function hall(b, g, rope) {
       RED,
       [0, rope, 0]
     );
+    b.quad(
+      p(k, r - 2, -0.6),
+      p(k + 1, r - 2, -0.6),
+      p(k + 1, r - 2, 0.6),
+      p(k, r - 2, 0.6),
+      RED,
+      [0, rope, 0],
+      true
+    );
     for (const [y, core] of [
       [0.6, rope - 5],
       [-0.6, rope + 5],
@@ -287,9 +309,9 @@ function hall(b, g, rope) {
         [0, core, 0]
       );
     }
-    if (k % 2 === 0) beam(b, [0, rope, 0], p(k, r - 1, 0), 0.7, RED);
+    if (k % 2 === 0) beam(b, p(k, 1, 0), p(k, r - 1.8, 0), 0.7, RED);
   }
-  box(b, -1.2, 1.2, rope - 2, EAVES + 6, -1.2, 1.2, STEEL);
+  box(b, -1.2, 1.2, rope - 2, EAVES + 10.8, -1.2, 1.2, STEEL);
 }
 
 // The lodge beside the top station: stone below, timber above, balconies
@@ -375,7 +397,17 @@ function lodge(b, g) {
   }
   // The terrace, on posts over the drop, with bulbs strung over it
   const front = Z1 + 34;
-  box(b, x0 - 1, x1 + 1, floor - 1.6, floor, Z1, front, TIMBER_DARK, 0xb08a5e);
+  box(
+    b,
+    x0 - 1,
+    x1 + 1,
+    floor - 1.6,
+    floor,
+    Z1 + 1,
+    front,
+    TIMBER_DARK,
+    0xb08a5e
+  );
   for (const x of [x0 + 1, X, x1 - 1]) {
     for (const z of [Z1 + 16, front - 1]) {
       box(b, x - 0.9, x + 0.9, -80, floor - 1.6, z - 0.9, z + 0.9, TIMBER_DARK);
@@ -445,26 +477,24 @@ function lodge(b, g) {
 function yard(b, g) {
   const {W, BACK, EAVES} = STATION;
   const z = BACK - 0.5;
-  const board = (x0, x1, y0, y1, d, hex) =>
-    box(b, x0, x1, y0, y1, z - d, z, hex);
-  board(-13.4, 13.4, 26.6, 34.6, 0.5, CREAM);
-  board(-12.8, 12.8, 27.2, 34, 0.7, RED);
-  // A white mountain on it
-  for (const [x, w, h] of [
-    [-3.4, 4.6, 5.4],
-    [2.6, 5.4, 4],
+  box(b, -13.4, 13.4, 26.6, 34.6, z - 0.5, z, CREAM);
+  box(b, -12.8, 12.8, 27.2, 34, z - 0.7, z - 0.5, RED);
+  // A white mountain on it (offset in z so the two peaks don't z-fight)
+  for (const [x, w, h, oz] of [
+    [-3.4, 4.6, 5.4, 0.86],
+    [2.6, 5.4, 4, 0.94],
   ]) {
     b.quad(
-      [x - w, 27.6, z - 0.9],
-      [x + w, 27.6, z - 0.9],
-      [x, 27.6 + h, z - 0.9],
-      [x, 27.6 + h, z - 0.9],
+      [x - w, 27.6, z - oz],
+      [x + w, 27.6, z - oz],
+      [x, 27.6 + h, z - oz],
+      [x, 27.6 + h, z - oz],
       SNOW,
       [x, 29, 0]
     );
   }
-  bulbs(b, g, [-W - 3, EAVES + 1, BACK - 5], [0, EAVES + 9, BACK - 5], 1);
-  bulbs(b, g, [0, EAVES + 9, BACK - 5], [W + 3, EAVES + 1, BACK - 5], 1);
+  bulbs(b, g, [-W - 3, EAVES - 1.6, BACK - 5], [0, EAVES + 9.2, BACK - 5], 1);
+  bulbs(b, g, [0, EAVES + 9.2, BACK - 5], [W + 3, EAVES - 1.6, BACK - 5], 1);
   for (const [x, back] of [
     [-13, -48],
     [13, -48],

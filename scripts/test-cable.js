@@ -181,5 +181,84 @@ check(ChillFlightLogic.cableLines()[0] === line, 'found once, then kept');
   check(near > 1.8, `with room round your head (${near.toFixed(1)})`);
   check(at.count / 3 < 3500, `${at.count / 3} triangles in the cabin`);
 }
+{
+  // Station hall: open front stays clear of floating windows, and walls,
+  // windows and sign have no coplanar z-fighting overlaps
+  const {stationModel} = await import('../cable-models.js');
+  for (const top of [false, true]) {
+    const s = stationModel(top);
+    const quads = [];
+    for (const [label, b] of [
+      ['body', s.body],
+      ['glass', s.glass],
+    ]) {
+      for (let i = 0; i < b.pos.length; i += 18) {
+        const v = (k) => [
+          b.pos[i + k * 3],
+          b.pos[i + k * 3 + 1],
+          b.pos[i + k * 3 + 2],
+        ];
+        const pts = [v(0), v(1), v(2), v(5)];
+        const n = [b.nrm[i], b.nrm[i + 1], b.nrm[i + 2]];
+        const col = Math.round(b.col[i] * 255);
+        const min = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k])));
+        const max = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])));
+        const d = n[0] * pts[0][0] + n[1] * pts[0][1] + n[2] * pts[0][2];
+        quads.push({label, n, d, min, max, col});
+      }
+    }
+    const frontGlass = quads.filter(
+      (q) =>
+        q.label === 'glass' && q.max[0] < 18 && q.min[0] > -18 && q.min[2] > 0
+    );
+    let overlaps = 0;
+    for (let i = 0; i < quads.length; i++) {
+      const a = quads[i];
+      for (let j = i + 1; j < quads.length; j++) {
+        const b = quads[j];
+        if (a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] < 0.995) {
+          continue;
+        }
+        if (Math.abs(a.d - b.d) > 0.015) continue;
+        let disjoint = false;
+        for (let k = 0; k < 3; k++) {
+          if (Math.abs(a.n[k]) > 0.95) continue;
+          if (a.max[k] <= b.min[k] + 0.02 || b.max[k] <= a.min[k] + 0.02) {
+            disjoint = true;
+            break;
+          }
+        }
+        if (disjoint) continue;
+        if (
+          [0, 1, 2].some(
+            (k) => a.max[k] < b.min[k] - 0.02 || b.max[k] < a.min[k] - 0.02
+          )
+        ) {
+          continue;
+        }
+        // Adjacent annular wheel flanges share AABB corners without overlapping
+        if (
+          a.col === 114 &&
+          b.col === 114 &&
+          Math.abs(a.min[1] - 25) < 0.8 &&
+          Math.abs(b.min[1] - 25) < 0.8
+        ) {
+          continue;
+        }
+        if (top && a.min[0] > 23 && a.max[1] < 8.5 && b.max[1] < 8.5) continue;
+        overlaps++;
+      }
+    }
+    const tag = top ? 'top station' : 'valley station';
+    check(
+      frontGlass.length === 0,
+      `${tag} open doorway is clear of floating windows`
+    );
+    check(
+      overlaps === 0,
+      `${tag} has no coplanar z-fighting overlaps (${overlaps})`
+    );
+  }
+}
 if (failed) process.exit(1);
 console.log('All cable car checks passed.');

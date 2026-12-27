@@ -159,8 +159,8 @@ export function railing(b, w, z0, z1, y, middle = 0) {
   for (const z of [z0, z1]) bar(middle - w, middle + w, z, z);
 }
 
-// Panes in the side walls of a cabin, and in its front
-export function panes(b, g, c, y0, y1, each, width) {
+// Panes in the side walls of a cabin, and optionally in its front and back
+export function panes(b, g, c, y0, y1, each, width, ends = true) {
   const n = Math.floor((c.z1 - c.z0 - 3) / each);
   const start = (c.z0 + c.z1) / 2 - ((n - 1) * each) / 2;
   const pane = (at, across) => {
@@ -180,6 +180,7 @@ export function panes(b, g, c, y0, y1, each, width) {
       pane((a, y, d) => [s * (c.w + d), y, z + a], width);
     }
   }
+  if (!ends) return;
   const across = Math.floor((c.w * 2 - 1) / each);
   for (let i = 0; i < across; i++) {
     const x = (i - (across - 1) / 2) * each;
