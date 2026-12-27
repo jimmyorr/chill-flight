@@ -182,13 +182,10 @@ import {
   reflectionMat,
   releaseInstancedMesh,
   resetChunkQueue,
-  roadCentreDashGeo,
-  roadSlipLineGeo,
   SLIP_EDGE_LINE_X,
+  ROAD_LANE_LINE_X,
   ROAD_EDGE_LINE_X,
-  roadEdgeLineGeo,
-  roadCentreLinesGeo,
-  roadLaneDashesGeo,
+  roadStripeGeo,
   roadWhiteMat,
   rockArchGrassMat,
   rockGeo,
@@ -2857,15 +2854,6 @@ globalInstancer.registerType(
   {alwaysVisible: true, noLodColor: true}
 );
 globalInstancer.registerType(
-  'roadSlipLine',
-  roadSlipLineGeo,
-  roadWhiteMat,
-  20000,
-  true,
-  false,
-  {alwaysVisible: true, noLodColor: true}
-);
-globalInstancer.registerType(
   'bridgeRail',
   bridgeRailGeo,
   highwayRailMat,
@@ -2901,23 +2889,16 @@ globalInstancer.setShadowGeometry(
   'bridgePierFooting',
   shadowCylinder(bridgePierFootingGeo)
 );
-for (const [stripeType, stripeGeo, cap] of [
-  ['roadLaneDashes', roadLaneDashesGeo, 40000],
-  ['roadCentreLines', roadCentreLinesGeo, 40000],
-  ['roadCentreDash', roadCentreDashGeo, 40000],
-  ['roadEdgeLine', roadEdgeLineGeo, 60000],
-]) {
-  globalInstancer.registerType(
-    stripeType,
-    stripeGeo,
-    roadWhiteMat,
-    cap,
-    true,
-    false,
-    {noLodColor: true}
-  );
-  globalInstancer.setFarGeometry(stripeType, null);
-}
+globalInstancer.registerType(
+  'roadStripe',
+  roadStripeGeo,
+  roadWhiteMat,
+  140000,
+  true,
+  false,
+  {noLodColor: true}
+);
+globalInstancer.setFarGeometry('roadStripe', null);
 globalInstancer.registerType(
   'streetlightPole',
   streetlightPoleGeo,
@@ -3594,9 +3575,9 @@ function addSlipRoads(chunkInst, roadSegments, worldOffsetX, worldOffsetZ) {
       ) {
         return;
       }
-      dummy.scale.set(1, 1, length / BRIDGE_SEGMENT_LENGTH);
+      dummy.scale.set(0.6, 1, length);
       dummy.updateMatrix();
-      chunkInst.addLocal('roadSlipLine', dummy.matrix, lineColor);
+      chunkInst.addLocal('roadStripe', dummy.matrix, lineColor);
     });
   });
 }
@@ -4724,33 +4705,43 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
           // No markings in the box where it crosses another highway
           const inBox = inCrossingBox(mx, mz, alongX, sampleStep / 2);
           if (!inBox) {
-            const zScale = dist / BRIDGE_SEGMENT_LENGTH;
-            if (pos.laneFade < 1) {
-              dummy.scale.set(1, 1, zScale);
+            const dashLen = 12 * (dist / BRIDGE_SEGMENT_LENGTH);
+            const emitStripe = (xOff, width, length, color) => {
+              dummy.position.copy(midVec);
+              dummy.lookAt(nextVec);
+              if (xOff) dummy.translateX(xOff);
+              dummy.scale.set(width, 1, length);
               dummy.updateMatrix();
-              chunkInst.addLocal(
-                'roadLaneDashes',
-                dummy.matrix,
-                roadPaintAt(ROAD_PAINT.white, mx, mz, pos.laneFade)
+              chunkInst.addLocal('roadStripe', dummy.matrix, color);
+            };
+            if (pos.laneFade < 1) {
+              const laneColor = roadPaintAt(
+                ROAD_PAINT.white,
+                mx,
+                mz,
+                pos.laneFade
               );
+              emitStripe(-ROAD_LANE_LINE_X, 0.5, dashLen, laneColor);
+              emitStripe(ROAD_LANE_LINE_X, 0.5, dashLen, laneColor);
             }
             if (pos.centreLinesFade < 1) {
-              dummy.scale.set(1, 1, zScale);
-              dummy.updateMatrix();
-              chunkInst.addLocal(
-                'roadCentreLines',
-                dummy.matrix,
-                roadPaintAt(ROAD_PAINT.yellow, mx, mz, pos.centreLinesFade)
+              const centreColor = roadPaintAt(
+                ROAD_PAINT.yellow,
+                mx,
+                mz,
+                pos.centreLinesFade
               );
+              emitStripe(-0.6, 0.45, dist, centreColor);
+              emitStripe(0.6, 0.45, dist, centreColor);
             }
             if (pos.centreDashFade < 1) {
-              dummy.scale.set(1, 1, zScale);
-              dummy.updateMatrix();
-              chunkInst.addLocal(
-                'roadCentreDash',
-                dummy.matrix,
-                roadPaintAt(ROAD_PAINT.yellow, mx, mz, pos.centreDashFade)
+              const dashColor = roadPaintAt(
+                ROAD_PAINT.yellow,
+                mx,
+                mz,
+                pos.centreDashFade
               );
+              emitStripe(0, 0.5, dashLen, dashColor);
             }
             if (pos.laneFade < 1) {
               const edgeColor = roadPaintAt(
@@ -4774,9 +4765,9 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
                 ) {
                   return;
                 }
-                dummy.scale.set(1, 1, zScale);
+                dummy.scale.set(0.7, 1, dist);
                 dummy.updateMatrix();
-                chunkInst.addLocal('roadEdgeLine', dummy.matrix, edgeColor);
+                chunkInst.addLocal('roadStripe', dummy.matrix, edgeColor);
               });
             }
           }

@@ -3701,44 +3701,26 @@ export var bridgeDeckGeo = new THREE.BoxGeometry(
   BRIDGE_SEGMENT_LENGTH
 );
 
-// Lane markings, laid just above the deck's top and stretched with it.
+// Lane markings, laid just above the deck's top and stretched per instance.
 // Heartland highways get white edge lines, dashed lane lines (two lanes
 // each way) and a double yellow centre line; further out, only a dashed
-// yellow centre line (terrain-chunks.js picks by latitude).
-function roadStripes(stripes) {
-  return mergeGeometries(
-    stripes.map(([x, width, length]) => {
-      const g = new THREE.PlaneGeometry(width, length);
-      g.rotateX(-Math.PI / 2);
-      g.translate(x, 0.8, 0);
-      return g;
-    })
-  );
-}
-const LANE_LINE_X = ChillFlightLogic.ROAD_WIDTH / 2;
-// The edge lines are one stripe down the middle, set out to each edge by
-// terrain-chunks.js, which leaves one out where a slip road joins
+// yellow centre line (terrain-chunks.js picks by latitude). All markings share
+// one unit stripe geometry so they batch into a single instanced draw call.
+export const ROAD_LANE_LINE_X = ChillFlightLogic.ROAD_WIDTH / 2;
 export const ROAD_EDGE_LINE_X = ChillFlightLogic.ROAD_WIDTH - 1.5;
-export var roadEdgeLineGeo = roadStripes([[0, 0.7, BRIDGE_SEGMENT_LENGTH]]);
-export var roadLaneDashesGeo = roadStripes([
-  [-LANE_LINE_X, 0.5, 12],
-  [LANE_LINE_X, 0.5, 12],
-]);
-export var roadCentreLinesGeo = roadStripes([
-  [-0.6, 0.45, BRIDGE_SEGMENT_LENGTH],
-  [0.6, 0.45, BRIDGE_SEGMENT_LENGTH],
-]);
-export var roadCentreDashGeo = roadStripes([[0, 0.5, 12]]);
-// A slip road's white edge lines, set out the same way (terrain-chunks.js
-// scales its deck down from the highway's, but not these)
 export const SLIP_EDGE_LINE_X = ChillFlightLogic.SLIP.HALF - 1.2;
-export var roadSlipLineGeo = roadStripes([[0, 0.6, BRIDGE_SEGMENT_LENGTH]]);
+export var roadStripeGeo = (() => {
+  const g = new THREE.PlaneGeometry(1, 1);
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, 0.83, 0);
+  return g;
+})();
 const markingParams = {
   color: 0xffffff,
   flatShading: true,
   polygonOffset: true,
-  polygonOffsetFactor: -2,
-  polygonOffsetUnits: -2,
+  polygonOffsetFactor: -3,
+  polygonOffsetUnits: -3,
 };
 // White, coloured per piece (ROAD_PAINT) so markings weather with the road
 // and fade smoothly into the deck where they end (and buried by settling
@@ -3746,7 +3728,6 @@ const markingParams = {
 export var roadWhiteMat = addRoadSnow(
   addHeadlightPool(createMaterial(markingParams), 2.2)
 );
-export var roadYellowMat = roadWhiteMat;
 export var ROAD_PAINT = {
   white: new THREE.Color(0xf2f0e6),
   yellow: new THREE.Color(0xe8c24a),
