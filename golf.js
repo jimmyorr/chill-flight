@@ -430,6 +430,11 @@ function resultName(strokes, par) {
 const rounds = new Map(courses.map((c) => [c, []]));
 let scores = [];
 const sum = (list) => list.reduce((a, b) => a + b, 0);
+// Over or under par on the holes played so far: +2, −1 or ±0
+function toPar() {
+  const over = sum(scores.map((n, i) => n - course.holes[i].par));
+  return over > 0 ? `+${over}` : over ? `−${-over}` : '±0';
+}
 
 // The fewest shots for a round on each of this day's courses, by its look:
 // {seed, shots (the meadow's), desert, snow}
@@ -481,7 +486,7 @@ function fillCard() {
     row(
       t('Shots'),
       holes.map((_, i) => scores[i] ?? '·'),
-      sum(scores)
+      `${sum(scores)} (${toPar()})`
     )
   );
 }
@@ -543,6 +548,7 @@ function tellCard() {
     par: hole.par,
     shot: mode === 'swing' || mode === 'fly' ? shots : shots + 1,
   });
+  if (scores.length) cardTop.textContent += ` · ${toPar()}`;
   // (how far it's gone, while it's on its way)
   cardLine.textContent =
     mode === 'fly' ? length(gone()) : `${lieName(lie)} · ⚑ ${length(toGo)}`;
