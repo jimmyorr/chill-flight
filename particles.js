@@ -1317,10 +1317,11 @@ export function propPuffs(
 }
 
 // Snow thrown up by skis (ski.js): one soft puff leaving (x, y, z) at v,
-// `size` units across as it settles
+// `size` units across as it settles (uses moonlit water light at night so it
+// reads as bright snow rather than dark brown dust against blue moonlit snow)
 const SNOW = new THREE.Color(0.97, 0.985, 1);
 export function snowPuff(x, y, z, v, size, life) {
-  spawn(
+  spawnWet(
     _p.set(x, y, z),
     v,
     -20,
