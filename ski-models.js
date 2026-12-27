@@ -220,17 +220,17 @@ const outward = new THREE.Vector3();
  * steer, sway}.
  */
 export function poseSkier(parts, base, pose) {
-  const {lean, crouch, tuck, spread, steer, sway} = pose;
+  const {lean, crouch, tuck, spread, steer, sway, air = 0, brake = 0} = pose;
   // The hips swing in over the inside ski, and the body stays more upright
   const height = 2.75 - crouch * 1.15;
   hip.set(Math.sin(lean) * height, Math.cos(lean) * height, -0.35);
-  hip.z -= crouch * 0.35;
+  hip.z -= crouch * 0.35 + brake * 0.28;
   _body.compose(
     hip,
     _q.setFromEuler(
       _e.set(
-        0.42 + tuck * 0.78 + crouch * 0.2,
-        steer * -0.16,
+        0.42 + tuck * 0.78 + crouch * 0.2 - air * 0.14,
+        steer * -0.24,
         -lean * 0.42 + sway * 0.05,
         'YXZ'
       )
@@ -242,7 +242,9 @@ export function poseSkier(parts, base, pose) {
   // The head looks where they're going
   _m.compose(
     _a,
-    _q.setFromEuler(_e.set(0.1 + tuck * 0.12, steer * 0.3, -lean * 0.2, 'YXZ')),
+    _q.setFromEuler(
+      _e.set(0.1 + tuck * 0.12, steer * 0.32, -lean * 0.2, 'YXZ')
+    ),
     _one
   );
   parts.head.setMatrixAt(0, _m.premultiply(base));
@@ -256,12 +258,23 @@ export function poseSkier(parts, base, pose) {
   };
   for (let k = 0; k < 2; k++) {
     const side = k ? -1 : 1;
-    // The skis roll on to their edges; the inside one leads a little
+    // The skis roll on to their edges; wedge on inner edges on brake; lift tips in air
     const inside = side * lean;
-    foot.set(side * (0.62 + Math.abs(lean) * 0.25), 0, inside * 0.55);
+    foot.set(
+      side * (0.62 + Math.abs(lean) * 0.25 + brake * 0.44),
+      air * 0.22,
+      inside * 0.55
+    );
     _m.compose(
       foot,
-      _q.setFromEuler(_e.set(0, side * -0.02, -lean * 0.8, 'YXZ')),
+      _q.setFromEuler(
+        _e.set(
+          -air * 0.24,
+          side * (-0.02 - brake * 0.13 + air * 0.06),
+          -lean * 0.82 - side * brake * 0.24,
+          'YXZ'
+        )
+      ),
       _one
     );
     parts.skis.setMatrixAt(k, _m.premultiply(base));
@@ -273,14 +286,14 @@ export function poseSkier(parts, base, pose) {
     limb(2 + k, knee, _b);
     tip.copy(_a).lerp(knee, 0.45);
     limb(4 + k, _a, tip);
-    // Arms: out in front for balance, wide in the air, tight in a tuck
+    // Arms: athletic forward balance in air (no stiff T-pose), tight in a tuck
     shoulder.set(side * 0.8, 1.75, 0).applyMatrix4(_body);
-    const wide = 1.55 + spread * 0.9 - tuck * 1.1;
+    const wide = 1.5 + spread * 0.52 - tuck * 1.05;
     hand
       .set(
         side * wide - lean * 0.3,
-        -0.55 + spread * 0.75 + side * lean * 0.55 + tuck * 0.1,
-        1.15 - spread * 0.55 + tuck * 0.55
+        -0.48 + spread * 0.42 + side * lean * 0.55 + tuck * 0.1,
+        1.15 - spread * 0.18 + tuck * 0.55
       )
       .add(shoulder)
       .sub(_s.set(side * 0.8, 0, 0));
@@ -290,11 +303,11 @@ export function poseSkier(parts, base, pose) {
     limb(8 + k, elbow, hand);
     _b.subVectors(hand, elbow).normalize().multiplyScalar(0.35).add(hand);
     limb(10 + k, hand, _b);
-    // Poles trail behind
+    // Poles trail cleanly behind
     tip.set(
-      side * (0.35 + spread * 0.5),
-      -2.1 + tuck * 1.75 + spread * 0.5,
-      -2.4 - tuck * 0.7
+      side * (0.35 + spread * 0.42),
+      -2.05 + tuck * 1.7 + spread * 0.85,
+      -2.4 - tuck * 0.7 - spread * 0.45
     );
     tip.add(hand);
     tip.y = Math.max(tip.y, 0.2);

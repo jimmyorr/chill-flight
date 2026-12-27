@@ -448,7 +448,16 @@ const skiMark = {strength: 0, tint: SNOW_TINT, life: TRACK_LIFE};
  * Draws a ski's track on to (x, z), `half` units to each side of there along
  * the unit vector (rx, rz) to its right; strength 0 lifts it off the snow.
  */
-export function laySkiTrack(r, x, z, rx, rz, half, strength) {
+export function laySkiTrack(
+  r,
+  x,
+  z,
+  rx,
+  rz,
+  half,
+  strength,
+  life = TRACK_LIFE
+) {
   if (!ChillFlightLogic.TIRE_TRACKS) return;
   _contact.set(x, 0, z);
   const far = r.valid ? Math.hypot(x - r.point.x, z - r.point.z) : Infinity;
@@ -458,12 +467,13 @@ export function laySkiTrack(r, x, z, rx, rz, half, strength) {
   onGround(_left);
   onGround(_right);
   skiMark.strength = strength;
+  skiMark.life = life;
   if (far > BREAK_DISTANCE || (strength <= 0 && r.strength <= 0)) {
     r.left.copy(_left);
     r.right.copy(_right);
     r.strength = strength;
     r.tint.copy(SNOW_TINT);
-    r.life = TRACK_LIFE;
+    r.life = life;
     r.valid = true;
   } else {
     laySegment(r, _left, _right, skiMark);

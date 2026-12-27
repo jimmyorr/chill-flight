@@ -67,11 +67,11 @@ const OFFER = 1100;
 const FORGET = 1400;
 const BIG = 1.35; // as the others on the run are drawn
 // The thumb's reach either way (pixels), a dead spot in the middle, and how
-// far up a full tuck is
-const THUMB = {REACH: 78, DEAD: 5, TUCK: 80};
+// far up (tuck) or down (brake) is full
+const THUMB = {REACH: 78, DEAD: 5, TUCK: 80, BRAKE: 76};
 // The camera: behind, above, and how far ahead it looks; how far round it
 // swings after the skis
-const VIEW = {BACK: 25, UP: 9.5, AHEAD: 26, FOLLOW: 0.26};
+const VIEW = {BACK: 28, UP: 13.5, AHEAD: 34, FOLLOW: 0.36};
 // Round them once the run is over: how far down and up you can look, and what
 // the camera keeps clear of, and never comes nearer than (units)
 const ROUND = {PITCH: [-0.9, 0.8], CLEAR: 3, NEAREST: 9, SLOPE: 0.25};
@@ -99,7 +99,17 @@ let time = 0;
 let stillFor = 0;
 let steer = 0; // As the thumb has it, eased
 let tuck = 0;
-const eye = {yaw: 0, y: 0, slope: 0, roll: 0, near: 1, tip: 0, ready: false};
+let brake = 0;
+const eye = {
+  yaw: 0,
+  y: 0,
+  slope: 0,
+  roll: 0,
+  near: 1,
+  tip: 0,
+  airLift: 0,
+  ready: false,
+};
 const round = lookAbout(ROUND.PITCH); // (from behind them)
 const noise = {edge: 0, wind: 0, deep: 0};
 let deep = 0; // 0 on the run, 1 in the powder
@@ -221,7 +231,7 @@ root.addEventListener('pointermove', (e) => {
   f.x = e.clientX;
   f.y = e.clientY;
   f.x0 = THREE.MathUtils.clamp(f.x0, f.x - THUMB.REACH, f.x + THUMB.REACH);
-  f.y0 = THREE.MathUtils.clamp(f.y0, f.y, f.y + THUMB.TUCK);
+  f.y0 = THREE.MathUtils.clamp(f.y0, f.y - THUMB.BRAKE, f.y + THUMB.TUCK);
   showThumb();
 });
 const letGo = (e) => {
@@ -283,10 +293,11 @@ const key = (...codes) => codes.some((c) => held.has(c));
 function readThumb(delta) {
   let side = 0;
   let up = 0;
+  let down = 0;
   if (over) {
     // (the finger and the keys are for looking about)
     round.update(delta, key);
-    steer = tuck = 0;
+    steer = tuck = brake = 0;
     return;
   }
   if (finger) {
@@ -294,14 +305,19 @@ function readThumb(delta) {
     side = Math.sign(x) * Math.max(0, Math.abs(x) - THUMB.DEAD);
     side /= THUMB.REACH - THUMB.DEAD;
     up = Math.max(0, finger.y0 - finger.y - 18) / (THUMB.TUCK - 18);
+    down = Math.max(0, finger.y - finger.y0 - 18) / (THUMB.BRAKE - 18);
   }
-  if (key('ArrowLeft', 'KeyA')) side += 0.8;
-  if (key('ArrowRight', 'KeyD')) side -= 0.8;
+  if (key('ArrowLeft', 'KeyA')) side += 1;
+  if (key('ArrowRight', 'KeyD')) side -= 1;
   if (key('ArrowUp', 'KeyW')) up = 1;
+  if (key('ArrowDown', 'KeyS')) down = 1;
   // (a finger is smooth already; keys need more easing)
-  const quick = finger ? 22 : 7;
-  steer += (side - steer) * (1 - Math.exp(-delta * quick));
+  const quick = finger ? 22 : 7.5;
+  steer +=
+    (THREE.MathUtils.clamp(side, -1, 1) - steer) *
+    (1 - Math.exp(-delta * quick));
   tuck += (Math.min(1, up) - tuck) * (1 - Math.exp(-delta * 8));
+  brake += (Math.min(1, down) - brake) * (1 - Math.exp(-delta * 12));
 }
 
 // --- ON AND OFF ---
@@ -321,7 +337,7 @@ const nearRun = ({line}, x, z) => {
 function toTheTop() {
   skier = newSkier(course, ground);
   over = false;
-  stillFor = steer = tuck = 0;
+  stillFor = steer = tuck = brake = 0;
   finger = null;
   showThumb();
   held.clear();
@@ -329,6 +345,7 @@ function toTheTop() {
   eye.ready = false;
   eye.near = 1;
   eye.tip = 0;
+  eye.airLift = 0;
   round.face(0, 0);
   deep = 0;
   for (const r of ribbons) r.valid = false;
@@ -464,8 +481,17 @@ export function updateSkiing() {
   );
 }
 
-// Into trees, the lift's towers and what else stands about: a tumble, and
-// put beside it
+const spread = (by) => (Math.random() - 0.5) * by;
+const _v = {x: 0, y: 0, z: 0};
+function puff(x, y, z, vx, vy, vz, size, life) {
+  _v.x = vx;
+  _v.y = vy;
+  _v.z = vz;
+  snowPuff(x, y, z, _v, size, life);
+}
+
+// Into trees, the lift's towers and what else stands about: glance smoothly
+// around them with a snow burst, only tumbling on hard dead-on impacts
 function bumpInto(x, z, r, top = Infinity) {
   const s = skier;
   const dx = s.x - x;
@@ -478,10 +504,36 @@ function bumpInto(x, z, r, top = Infinity) {
   s.x = x + ux * reach;
   s.z = z + uz * reach;
   const into = -(s.vx * ux + s.vz * uz);
-  if (into <= 0) return;
-  s.vx += ux * into * 1.3;
-  s.vz += uz * into * 1.3;
-  if (into > 14) tumble(s);
+  const tx = -uz;
+  const tz = ux;
+  const tang = s.vx * tx + s.vz * tz;
+  const downSign = Math.sin(s.way) * tx + Math.cos(s.way) * tz >= 0 ? 1 : -1;
+  const slideDir = Math.abs(tang) > 3 ? Math.sign(tang) : downSign;
+  if (into > 28 && into / Math.max(1, s.speed) > 0.65) {
+    s.vx += ux * into * 1.25 + tx * slideDir * 6;
+    s.vz += uz * into * 1.25 + tz * slideDir * 6;
+    tumble(s);
+    return;
+  }
+  // Deflect around the obstacle along the downhill tangent so you never wedge
+  const keepSpeed = Math.max(12, s.speed * 0.75);
+  const outPush = Math.max(4, into * 0.45);
+  s.vx = ux * outPush + tx * slideDir * keepSpeed;
+  s.vz = uz * outPush + tz * slideDir * keepSpeed;
+  if (into > 6) {
+    for (let k = 0; k < 7; k++) {
+      puff(
+        s.x + spread(2.5),
+        s.y + 1.5 + Math.random() * 2,
+        s.z + spread(2.5),
+        s.vx * 0.4 + spread(14),
+        4 + Math.random() * 9,
+        s.vz * 0.4 + spread(14),
+        1.8 + Math.random() * 2.2,
+        0.5 + Math.random() * 0.5
+      );
+    }
+  }
 }
 function hitThings() {
   const {x, z} = skier;
@@ -492,8 +544,8 @@ function hitThings() {
   const {line} = car;
   const s = (x - line.x0) * line.dx + (z - line.z0) * line.dz;
   for (const at of line.rope) {
-    if (at.height && Math.abs(at.s - s) < 20) {
-      bumpInto(line.x0 + line.dx * at.s, line.z0 + line.dz * at.s, 4);
+    if (at.height && Math.abs(at.s - s) < 24) {
+      bumpInto(line.x0 + line.dx * at.s, line.z0 + line.dz * at.s, 7.5);
     }
   }
   for (const lamp of car.lights.lamps) bumpInto(lamp.x, lamp.z, 0.6);
@@ -502,64 +554,73 @@ function hitThings() {
   if (car.signAt) bumpInto(car.signAt.x, car.signAt.z, 1);
 }
 
-const spread = (by) => (Math.random() - 0.5) * by;
-const _v = {x: 0, y: 0, z: 0};
-function puff(x, y, z, vx, vy, vz, size, life) {
-  _v.x = vx;
-  _v.y = vy;
-  _v.z = vz;
-  snowPuff(x, y, z, _v, size, life);
-}
-
 let owed = 0;
 function throwSnow(delta) {
   const s = skier;
-  if (s.fell || s.landed > 14) {
-    const hard = s.fell ? 1 : Math.min(1, s.landed / 45);
-    for (let k = 0; k < 8 + hard * 22; k++) {
+  if (s.fell || s.landed > 11) {
+    const hard = s.fell ? 1 : Math.min(1, s.landed / 42);
+    const burst = Math.round(12 + hard * 26);
+    for (let k = 0; k < burst; k++) {
       puff(
-        s.x + spread(4),
-        s.y + 0.6,
-        s.z + spread(4),
-        s.vx * 0.6 + spread(26),
-        4 + Math.random() * 14 * hard,
-        s.vz * 0.6 + spread(26),
-        2.5 + hard * (1 + Math.random() * 4),
-        0.5 + Math.random() * 0.7
+        s.x + spread(4.5),
+        s.y + 0.7,
+        s.z + spread(4.5),
+        s.vx * 0.55 + spread(28),
+        5 + Math.random() * (14 + deep * 6) * hard,
+        s.vz * 0.55 + spread(28),
+        2.6 + hard * (1.4 + Math.random() * 4.2),
+        0.55 + Math.random() * (0.75 + deep * 0.4)
       );
     }
   }
-  // A plume off the skis' edges, to the outside of the turn, and a little
-  // off the tails whenever they run
-  // (in the powder it flies up all round them, and hangs)
+  // A crisp lateral plume off the skis' outside edge, plus waist-high powder
+  // wakes off-piste (clamped so spray never floats into the camera lens)
   const edge = s.air
     ? 0
-    : s.fallen > 0.7
-      ? 0.8
-      : 0.06 + s.skid + deep * (0.5 + 0.4 * s.skid);
-  owed += delta * edge * Math.min(1, s.speed / 30) * 110;
+    : s.fallen > 0.45
+      ? 0.85
+      : Math.min(
+          1.25,
+          0.08 + s.skid * 1.05 + deep * (0.48 + 0.35 * s.skid) + s.brake * 0.65
+        );
+  owed = Math.min(16, owed + delta * edge * Math.min(1, s.speed / 24) * 140);
   const sin = Math.sin(s.yaw);
   const cos = Math.cos(s.yaw);
-  const out = -Math.sign(s.lean);
+  const leanOut = -Math.sign(s.lean);
   while (owed > 1) {
     owed -= 1;
-    const back = 0.5 + Math.random() * 3.5;
-    const side = out * (0.6 + Math.random() * 0.6) + spread(1.4);
-    const fast = 6 + Math.random() * 15 * edge;
+    const braking = s.brake > 0.35;
+    const out = braking || !leanOut ? (Math.random() < 0.5 ? 1 : -1) : leanOut;
+    const back = braking
+      ? 0.2 + Math.random() * 1.8
+      : 0.4 + Math.random() * 2.8;
+    const side = out * (0.75 + Math.random() * 0.8) + spread(1.0);
+    const fast = braking
+      ? 7 + Math.random() * 9 * edge
+      : 11 + Math.random() * 14 * edge;
     puff(
       s.x - sin * back + cos * side,
-      s.y + 0.2,
+      s.y + 0.25,
       s.z - cos * back - sin * side,
-      s.vx * 0.55 + cos * out * fast,
-      2 + Math.random() * 11 * edge + deep * Math.random() * 9,
-      s.vz * 0.55 - sin * out * fast,
-      1.1 + edge * Math.random() * 3.4 + deep * Math.random() * 1.6,
-      0.4 + Math.random() * (0.55 + deep * 0.5)
+      s.vx * 0.45 + cos * out * fast,
+      3.2 + Math.random() * 8.5 * edge + deep * Math.random() * 3.5,
+      s.vz * 0.45 - sin * out * fast,
+      1.0 + edge * Math.random() * 2.0 + deep * Math.random() * 1.0,
+      0.35 + Math.random() * (0.45 + deep * 0.35)
     );
   }
 }
 
-const pose = {lean: 0, crouch: 0, tuck: 0, spread: 0, steer: 0, sway: 0};
+const pose = {
+  lean: 0,
+  crouch: 0,
+  tuck: 0,
+  spread: 0,
+  steer: 0,
+  sway: 0,
+  air: 0,
+  brake: 0,
+};
 let arms = 0;
 function drawSkier(delta) {
   const s = skier;
@@ -585,13 +646,15 @@ function drawSkier(delta) {
   }
   const loose = s.air > 0.12 || s.fallen > 0 ? 1 : 0;
   arms += (loose - arms) * Math.min(1, delta * 7);
+  const airPose = THREE.MathUtils.clamp(s.air * 3.5, 0, 1);
   pose.lean = s.lean;
   pose.crouch = THREE.MathUtils.clamp(
     0.22 +
       s.tuck * 0.5 +
       s.bend * 0.7 +
+      s.brake * 0.28 +
       Math.abs(s.lean) * 0.25 +
-      (s.air ? 0.15 : 0) +
+      airPose * 0.42 +
       (s.fallen > 0 ? Math.min(1, (1 - down) * 2) * 0.6 : 0),
     0,
     1
@@ -600,6 +663,8 @@ function drawSkier(delta) {
   pose.spread = arms;
   pose.steer = steer;
   pose.sway = Math.sin(time * 2.1);
+  pose.air = airPose;
+  pose.brake = s.brake;
   poseSkier(parts, _base, pose);
   for (const mesh of Object.values(parts)) {
     mesh.instanceMatrix.needsUpdate = true;
@@ -621,11 +686,18 @@ function drawSkier(delta) {
     0.7 * (0.35 + 0.65 * (state.sunLightFactor ?? 1))
   );
 
-  // Their tracks, wider where they scrape
-  const mark = s.air || s.fallen > 0 ? 0 : 0.5 + 0.35 * Math.max(s.skid, deep);
-  const wide = 0.25 + 0.35 * deep + 1.5 * s.scrape * s.skid;
+  // Twin glacial ski tracks: kept distinct (never merging into a dark slab),
+  // widening cleanly on hard brakes and lasting ~38s up the snow bowl
+  const mark =
+    s.air || s.fallen > 0 ? 0 : 0.42 + 0.24 * Math.max(s.skid, deep * 0.75);
+  const wide =
+    0.22 +
+    0.14 * deep +
+    0.16 * Math.abs(s.lean) +
+    0.62 * Math.max(s.scrape * s.skid, s.brake * 0.65);
   ribbons.forEach((r, k) => {
-    const side = (k ? -1 : 1) * (0.62 + Math.abs(s.lean) * 0.25) * BIG;
+    const side =
+      (k ? -1 : 1) * (0.62 + Math.abs(s.lean) * 0.25 + s.brake * 0.44) * BIG;
     laySkiTrack(
       r,
       s.x + _x.x * side - _z.x * 2,
@@ -633,16 +705,18 @@ function drawSkier(delta) {
       -Math.cos(s.yaw),
       Math.sin(s.yaw),
       wide,
-      mark
+      mark,
+      38
     );
   });
 }
 
-// How much of the way out from the skier to (x, y, z) is clear of the
-// station and of trees. A tree between is fine, but not one the camera's in.
+// How much of the way out from the skier to (x, y, z) is clear of stations,
+// cable towers, overhanging lamp heads and trees so nothing blocks the lens.
 function clearTo(x, y, z) {
   const s = skier;
   const far = Math.hypot(x - s.x, z - s.z);
+  if (far < 0.01) return 1;
   const ux = (x - s.x) / far;
   const uz = (z - s.z) / far;
   let clear = far;
@@ -656,6 +730,21 @@ function clearTo(x, y, z) {
   const {line} = car;
   stopAt(line.x0, line.z0, 26 + ROUND.CLEAR);
   stopAt(line.x1, line.z1, 34 + ROUND.CLEAR);
+  const alongLine = (s.x - line.x0) * line.dx + (s.z - line.z0) * line.dz;
+  for (const at of line.rope) {
+    if (at.height && Math.abs(at.s - alongLine) < far + 20) {
+      stopAt(
+        line.x0 + line.dx * at.s,
+        line.z0 + line.dz * at.s,
+        8 + ROUND.CLEAR
+      );
+    }
+  }
+  for (const lamp of car.lights.lamps) {
+    if (lamp.bulb && Math.abs(y - lamp.bulb.y) < 6) {
+      stopAt(lamp.bulb.x, lamp.bulb.z, 4.2);
+    }
+  }
   forEachPropNear(s.x, s.z, far + 12, (px, pz, r, base, top) => {
     if (y < top + ROUND.CLEAR) stopAt(px, pz, r + ROUND.CLEAR);
   });
@@ -666,31 +755,57 @@ const turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const tall = () => window.innerHeight > window.innerWidth;
 function lookAfter(delta) {
   const s = skier;
-  const to = s.way + turnTo(s.yaw - s.way) * VIEW.FOLLOW;
-  // Which way the hill goes, ahead
+  const follow = VIEW.FOLLOW + (0.64 - VIEW.FOLLOW) * deep;
+  const to = s.way + turnTo(s.yaw - s.way) * follow;
+  // Look ahead down the mountain so crests and drops tilt into view early
   const way = s.way + round.yaw;
+  const wSin = Math.sin(way);
+  const wCos = Math.cos(way);
+  const localSlope = s.gx * wSin + s.gz * wCos;
+  let rawSlope = localSlope;
+  if (!over) {
+    const h0 = ground(s.x, s.z);
+    const h1 = ground(s.x + wSin * 26, s.z + wCos * 26);
+    const h2 = ground(s.x + wSin * 68, s.z + wCos * 68);
+    const aheadSlope = Math.min((h1 - h0) / 26, (h2 - h0) / 68);
+    rawSlope = Math.min(localSlope, aheadSlope * 0.85 + localSlope * 0.15);
+  }
   const slope = THREE.MathUtils.clamp(
-    s.gx * Math.sin(way) + s.gz * Math.cos(way),
+    rawSlope,
     // (hardly tipping by itself as you swing round)
-    over ? -ROUND.SLOPE : -1.6,
-    over ? ROUND.SLOPE : 0.3
+    over ? -ROUND.SLOPE : -1.45,
+    over ? ROUND.SLOPE : 0.25
   );
   if (!eye.ready) {
-    Object.assign(eye, {yaw: to, y: s.y, slope, roll: 0, ready: true});
+    Object.assign(eye, {
+      yaw: to,
+      y: s.y,
+      slope,
+      roll: 0,
+      airLift: 0,
+      ready: true,
+    });
   }
-  eye.yaw += turnTo(to - eye.yaw) * (1 - Math.exp(-delta * 3.2));
-  eye.slope += (slope - eye.slope) * (1 - Math.exp(-delta * 2.2));
+  eye.yaw += turnTo(to - eye.yaw) * (1 - Math.exp(-delta * 3.4));
+  eye.slope += (slope - eye.slope) * (1 - Math.exp(-delta * 3.2));
+  eye.airLift +=
+    (Math.min(1, s.air * 1.6) - eye.airLift) *
+    (1 - Math.exp(-delta * (s.air > 0 ? 5 : 2.8)));
   // (going down with them, so it doesn't trail; the bumps are eased out)
   eye.y += s.vy * delta;
   eye.y += (s.y - eye.y) * (1 - Math.exp(-delta * 7));
   eye.roll += (s.lean * 0.07 - eye.roll) * (1 - Math.exp(-delta * 4));
   const sin = Math.sin(eye.yaw + round.yaw);
   const cos = Math.cos(eye.yaw + round.yaw);
-  let back = VIEW.BACK;
-  let up = VIEW.UP - eye.slope * VIEW.BACK * 0.72;
-  let ahead = VIEW.AHEAD;
-  let rise = 9.5 + eye.slope * VIEW.AHEAD * 0.62;
+  let back;
+  let up;
+  let ahead;
+  let rise;
   if (over) {
+    back = VIEW.BACK;
+    up = VIEW.UP - eye.slope * VIEW.BACK * 0.6;
+    ahead = VIEW.AHEAD;
+    rise = 8.5 + eye.slope * ahead * 0.6;
     // Up over the hill, where that's behind the camera
     const hill = ground(s.x - sin * back, s.z - cos * back) + 4.5 - eye.y;
     const climb = Math.atan2(hill, back) - Math.atan2(up, back);
@@ -700,16 +815,32 @@ function lookAfter(delta) {
     const d = Math.sin(round.pitch - eye.tip);
     [back, up] = [back * c + up * d, up * c - back * d];
     [ahead, rise] = [ahead * c - rise * d, rise * c + ahead * d];
-    const near = clearTo(s.x - sin * back, eye.y + up, s.z - cos * back);
-    // (in at once, and out again gently)
-    const quick = near < eye.near ? 12 : 2.5;
-    eye.near += (near - eye.near) * (1 - Math.exp(-delta * quick));
-    back *= eye.near;
-    up *= eye.near;
+  } else {
+    // Constant-distance arc boom: swings smoothly over steep chutes and drops
+    // while keeping the skier hero-sized on every slope
+    const dist = 26 + deep * 2 + eye.airLift * 4;
+    const pitch = THREE.MathUtils.clamp(
+      0.42 - eye.slope * 0.56 + eye.airLift * 0.14,
+      0.34,
+      1.04
+    );
+    back = Math.cos(pitch) * dist;
+    up = Math.sin(pitch) * dist;
+    ahead = VIEW.AHEAD + deep * 4;
+    rise = 5.5 + eye.slope * ahead * 0.62 - eye.airLift * 4.5;
   }
+  const near = clearTo(s.x - sin * back, eye.y + up, s.z - cos * back);
+  // (in at once past towers/lamps/trees, and out again gently)
+  const quick = near < eye.near ? 12 : 2.5;
+  eye.near += (near - eye.near) * (1 - Math.exp(-delta * quick));
+  back *= eye.near;
+  up *= eye.near;
   const x = s.x - sin * back;
   const z = s.z - cos * back;
-  const y = Math.max(eye.y + up, ground(x, z) + 4.5);
+  // Clear both the ground under the camera and any ridge crest halfway to the skier
+  const midY = ground(s.x - sin * back * 0.5, s.z - cos * back * 0.5);
+  const crestNeed = Math.min(eye.y + up + 16, 2 * (midY + 4.0) - eye.y);
+  const y = Math.max(eye.y + up, ground(x, z) + 5.0, crestNeed);
   // (over a rise in the way, still looking as far up or down)
   if (over) rise += y - eye.y - up;
   camera.position.set(x, y, z);
@@ -722,7 +853,7 @@ function lookAfter(delta) {
 }
 
 // The camera is ours (ride.js), and everything else moves with it
-const input = {steer: 0, tuck: 0};
+const input = {steer: 0, tuck: 0, brake: 0};
 function skiAlong(delta) {
   if (isOnLift()) {
     liftAlong(delta);
@@ -731,17 +862,24 @@ function skiAlong(delta) {
   if (!state.isPaused && !isFading() && !hold) {
     time += delta;
     readThumb(delta);
-    if (fixed) ({steer, tuck} = fixed);
+    if (fixed) {
+      steer = fixed.steer ?? 0;
+      tuck = fixed.tuck ?? 0;
+      brake = fixed.brake ?? 0;
+    }
     input.steer = steer;
     input.tuck = tuck;
+    input.brake = brake;
     stepSkier(skier, Math.min(delta, 0.1), input, course, ground);
     hitThings();
     car.clearTheWay(skier);
     const off = Math.abs(skier.off);
     const {smoothstep} = THREE.MathUtils;
-    deep +=
-      (smoothstep(off, ...(car.line.wild ? WILD : DEEP)) - deep) *
-      Math.min(1, delta * 5);
+    const wantDeep = Math.max(
+      1 - (skier.onTrail ?? 1),
+      smoothstep(off, ...(car.line.wild ? WILD : DEEP))
+    );
+    deep += (wantDeep - deep) * Math.min(1, delta * 5);
     noise.deep = deep;
     throwSnow(delta);
     if (skier.fell) {
@@ -755,9 +893,9 @@ function skiAlong(delta) {
       skier.air || skier.fallen > 0 ? 0 : 0.12 + 0.6 * skier.skid + 0.3 * deep;
     noise.edge *= Math.min(1, skier.speed / 25);
     noise.wind = THREE.MathUtils.smoothstep(skier.speed, 25, 110);
-    // Down, or come to rest somewhere else
-    stillFor = skier.speed < 2 && !finger ? stillFor + delta : 0;
-    if (!over && ((skier.done && skier.speed < 6) || stillFor > 4)) {
+    // Down, or come to rest somewhere else with hands off
+    stillFor = skier.speed < 2 && !finger && !held.size ? stillFor + delta : 0;
+    if (!over && ((skier.done && skier.speed < 6) || stillFor > 5)) {
       over = true;
       finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
@@ -783,7 +921,7 @@ export async function __runTo(down, steerAt, tucked = 0, still = true) {
   finger = null;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 3600 && course.length - skier.left < down; i++) {
-    fixed = {steer: steerAt(i / 60), tuck: tucked};
+    fixed = {steer: steerAt(i / 60), tuck: tucked, brake: 0};
     skiAlong(1 / 60);
     if (i % 40 === 0 || course.length - skier.left > down - 25) await wait(20);
   }
@@ -792,4 +930,27 @@ export async function __runTo(down, steerAt, tucked = 0, still = true) {
   await wait(150);
   const {x, y, z, speed, air, off, lean, skid} = skier;
   return {x, y, z, speed, air, off, lean, skid};
+}
+
+/** Skis on for `seconds` of simulated time (works on any run or off-piste). */
+export async function __runFor(seconds, steerAt, tucked = 0, still = true) {
+  hold = false;
+  finger = null;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const steps = Math.max(1, Math.round(seconds * 60));
+  for (let i = 0; i < steps && !skier.done; i++) {
+    const t = i / 60;
+    const u = typeof steerAt === 'function' ? steerAt(t, skier) : steerAt;
+    fixed =
+      typeof u === 'object' && u !== null
+        ? {steer: u.steer ?? 0, tuck: u.tuck ?? tucked, brake: u.brake ?? 0}
+        : {steer: u ?? 0, tuck: tucked, brake: 0};
+    skiAlong(1 / 60);
+    if (i % 40 === 0 || i === steps - 1) await wait(25);
+  }
+  hold = still;
+  if (!still) fixed = null;
+  await wait(250);
+  const {x, y, z, speed, air, off, lean, skid, onTrail, fallen, done} = skier;
+  return {x, y, z, speed, air, off, lean, skid, onTrail, fallen, done, deep};
 }

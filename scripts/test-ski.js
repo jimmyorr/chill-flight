@@ -77,12 +77,14 @@ function ski(course, how, trees, past = GLADE.IN, most = 150) {
   let landed = 0;
   let near = Infinity;
   let wood = 0;
+  let maxOff = 0;
   while (!s.done && t < most) {
     const was = s.air;
     stepSkier(s, 1 / 60, how(t, s), course, ground);
     t += 1 / 60;
     air = Math.max(air, s.air);
     landed = Math.max(landed, s.landed);
+    maxOff = Math.max(maxOff, Math.abs(s.off));
     if (trees && s.off > past) {
       wood += 1 / 60;
       for (const p of trees) {
@@ -112,6 +114,8 @@ function ski(course, how, trees, past = GLADE.IN, most = 150) {
     landed,
     near,
     wood,
+    maxOff,
+    endY: s.y,
     done: s.done,
   };
 }
@@ -218,6 +222,26 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       // Staying neutral or keeping slightly right takes you straight down
       straight: ski(course, () => ({})),
       right: ski(course, (t) => ({steer: t > 1.5 && t < 3.5 ? -0.35 : 0})),
+      // Cut right off the upper green switchback to shortcut down the bowl
+      shortcut: ski(
+        course,
+        (t) => ({
+          steer: t > 1.5 && t < 4.5 ? 0.55 : t > 11 && t < 16 ? -0.82 : 0,
+        }),
+        null,
+        0,
+        200
+      ),
+      // Skip the groomed paths entirely and freeride out across the mountain face
+      freeride: ski(
+        course,
+        (t) => ({
+          steer: t < 11 ? -0.78 : Math.sin(t * 1.1) * 0.3,
+        }),
+        null,
+        0,
+        240
+      ),
       lamps: nearest(
         runLamps(line),
         line.rope
@@ -372,9 +396,33 @@ check(
   ),
   `keeping straight or right takes you down the ridge instead, in ${rounds.map((r) => r.straight.t | 0).join(', ')} s`
 );
+check(
+  rounds.every(
+    (r) =>
+      r.shortcut.done &&
+      r.shortcut.finite &&
+      r.shortcut.under < 0.01 &&
+      !r.shortcut.falls &&
+      r.shortcut.maxOff > 65 &&
+      r.shortcut.t < r.free.t * 0.85
+  ),
+  `cutting off the green run shortcuts down the mountain (${rounds.map((r) => r.shortcut.t | 0).join(', ')} s)`
+);
+check(
+  rounds.every(
+    (r) =>
+      r.freeride.done &&
+      r.freeride.finite &&
+      r.freeride.under < 0.01 &&
+      !r.freeride.falls &&
+      r.freeride.maxOff > 100 &&
+      r.freeride.endY > 42
+  ),
+  `freeriding off-piste finishes cleanly above water (${rounds.map((r) => `${r.freeride.maxOff | 0}u/${r.freeride.t | 0}s`).join(', ')})`
+);
 {
   const {course} = all.at(-3); // (the Great Peak)
-  // Held side on, then let go
+  // Held side on to slow down, then carve off-piste and let go
   const s = newSkier(course, ground);
   for (let i = 0; i < 180; i++) stepSkier(s, 1 / 60, {}, course, ground);
   const fast = s.speed;
@@ -386,11 +434,33 @@ check(
     s.speed < fast * 0.6,
     `side on slows you (${fast | 0}, ${s.speed | 0})`
   );
-  const strayed = s.off;
-  if (process.env.SAY) console.log(s);
-  for (let i = 0; i < 420; i++) stepSkier(s, 1 / 60, {}, course, ground);
-  check(Math.abs(s.off) < strayed * 0.6, 'letting go heads back to the run');
-  check(Math.abs(s.yaw - s.way) < 0.05, 'and faces down it');
+  // Dedicated brake (pull down / ArrowDown) checks speed cleanly
+  const brk = newSkier(course, ground);
+  for (let i = 0; i < 180; i++) stepSkier(brk, 1 / 60, {}, course, ground);
+  const preBrake = brk.speed;
+  for (let i = 0; i < 120; i++) {
+    stepSkier(brk, 1 / 60, {brake: 1}, course, ground);
+  }
+  check(
+    brk.speed < preBrake * 0.55 && brk.skid > 0.25,
+    `braking checks speed cleanly (${preBrake | 0} -> ${brk.speed | 0})`
+  );
+  // Carve cleanly off the groomed run into backcountry powder, then let go
+  const free = newSkier(course, ground);
+  for (let i = 0; i < 420; i++) {
+    stepSkier(free, 1 / 60, {steer: 0.7}, course, ground);
+  }
+  const offStart = Math.abs(free.off);
+  const yBefore = free.y;
+  for (let i = 0; i < 360; i++) stepSkier(free, 1 / 60, {}, course, ground);
+  const yawDiff = Math.abs(
+    Math.atan2(Math.sin(free.yaw - free.way), Math.cos(free.yaw - free.way))
+  );
+  check(
+    offStart > 70 && Math.abs(free.off) > 60 && free.y < yBefore - 40,
+    `leaving the trail rides the natural fall line off-piste (${offStart | 0} -> ${Math.abs(free.off) | 0}u)`
+  );
+  check(yawDiff < 0.08, 'and faces down the slope');
   tumble(s);
   check(s.fallen > 0 && s.fell, 'a tumble');
   for (let t = 0; t < SKI.TUMBLE + 1.5; t += 1 / 60) {
@@ -424,20 +494,26 @@ check(
     for (const crouch of [0, 0.5, 1]) {
       for (const tuck of [0, 1]) {
         for (const spread of [0, 1]) {
-          poseSkier(parts, new THREE.Matrix4(), {
-            lean,
-            crouch,
-            tuck,
-            spread,
-            steer: Math.sign(lean),
-            sway: 1,
-          });
-          for (const part of Object.values(parts)) {
-            ok &&= part.instanceMatrix.array.every(Number.isFinite);
+          for (const air of [0, 1]) {
+            for (const brake of [0, 1]) {
+              poseSkier(parts, new THREE.Matrix4(), {
+                lean,
+                crouch,
+                tuck,
+                spread,
+                steer: Math.sign(lean),
+                sway: 1,
+                air,
+                brake,
+              });
+              for (const part of Object.values(parts)) {
+                ok &&= part.instanceMatrix.array.every(Number.isFinite);
+              }
+              parts.head.getMatrixAt(0, m);
+              tall = Math.max(tall, m.elements[13]);
+              ok &&= m.elements[13] > 0.8;
+            }
           }
-          parts.head.getMatrixAt(0, m);
-          tall = Math.max(tall, m.elements[13]);
-          ok &&= m.elements[13] > 0.8;
         }
       }
     }
