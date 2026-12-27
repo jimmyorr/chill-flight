@@ -763,23 +763,30 @@ export function gatesModel(line, ground) {
 }
 
 /** The sign where a run round the mountain leaves the one straight down: a
- *  board pointing each way, facing +z, its foot at 0; of plain wood if `wild`. */
+ *  board pointing each way with ski trail colors/symbols (green circle for the
+ *  longer easy run to the left, blue square for the steeper run to the right),
+ *  facing +z, its foot at 0; of plain wood if `wild`. */
 export function forkSignModel(wild) {
   const b = new Builder();
   const WOOD = 0x6b4630;
-  box(b, -0.42, 0.42, -5, 12.6, -0.42, 0.42, WOOD);
-  box(b, -0.62, 0.62, 12.6, 13.05, -0.62, 0.62, 0xf4f7ff);
-  // Each: which way, how high, how long, and its color
-  for (const [way, y, long, paint] of [
-    [-1, 10.6, 7.4, 0x2b62b8],
-    [1, 7.2, 6.2, 0xe0701f],
+  const GREEN = 0x248f45;
+  const BLUE = 0x2462be;
+  const FACE = 0xf5f7fa;
+  const INK = 0x222933;
+  box(b, -0.42, 0.42, -5, 13.0, -0.42, 0.42, WOOD);
+  box(b, -0.62, 0.62, 13.0, 13.45, -0.62, 0.62, 0xf4f7ff);
+  // Each: which way (-1 left easy round run, +1 right steeper run), height,
+  // length, trail color, and whether the symbol is a circle (vs square)
+  for (const [way, y, long, paint, circle] of [
+    [-1, 10.9, 7.6, GREEN, true],
+    [1, 7.2, 6.8, BLUE, false],
   ]) {
     const hex = wild ? 0x8a6242 : paint;
-    const HALF = 1.35;
-    const [from, to, tip] = [-way * 1.9, way * long, way * (long + 1.7)];
+    const HALF = 1.5;
+    const [from, to, tip] = [-way * 2.2, way * long, way * (long + 1.8)];
     const [x0, x1] = [Math.min(from, to), Math.max(from, to)];
     box(b, x0, x1, y - HALF, y + HALF, 0.42, 0.8, hex);
-    // (its point, and snow along the top)
+    // Pointed tip and snow cap along the top
     for (const z of [0.42, 0.8]) {
       b.quad(
         [to, y - HALF, z],
@@ -791,21 +798,64 @@ export function forkSignModel(wild) {
       );
     }
     box(b, x0, x1, y + HALF, y + HALF + 0.32, 0.36, 0.86, 0xf4f7ff);
-    // An arrow on it: a line, and its head
-    const [a, c] = [way * 0.6, way * (long - 0.4)];
-    const front = (p, q, r, t) =>
-      b.quad(p, q, r, t, wild ? 0x4a2f1f : 0xffffff, [to, y, -5]);
+    // Inset white face on resort signs so the green circle / blue square read
+    // cleanly at speed while the colored border and tip still pop on snow
+    const front = (p, q, r, s, col) => b.quad(p, q, r, s, col, [to, y, -5]);
+    if (!wild) {
+      const pad = 0.26;
+      const fx0 = x0 + (way < 0 ? 0.1 : pad);
+      const fx1 = x1 - (way > 0 ? 0.1 : pad);
+      front(
+        [fx0, y - HALF + pad, 0.85],
+        [fx1, y - HALF + pad, 0.85],
+        [fx1, y + HALF - pad, 0.85],
+        [fx0, y + HALF - pad, 0.85],
+        FACE
+      );
+    }
+    const zMark = wild ? 0.86 : 0.91;
+    // Trail difficulty badge near the post end: green circle or blue square
+    const sx = -way * 0.45;
+    if (circle) {
+      const r = 0.96;
+      const sides = 16;
+      for (let k = 0; k < sides; k++) {
+        const a0 = (k / sides) * Math.PI * 2;
+        const a1 = ((k + 1) / sides) * Math.PI * 2;
+        front(
+          [sx, y, zMark],
+          [sx + Math.cos(a0) * r, y + Math.sin(a0) * r, zMark],
+          [sx + Math.cos(a1) * r, y + Math.sin(a1) * r, zMark],
+          [sx, y, zMark],
+          paint
+        );
+      }
+    } else {
+      const r = 0.86;
+      front(
+        [sx - r, y - r, zMark],
+        [sx + r, y - r, zMark],
+        [sx + r, y + r, zMark],
+        [sx - r, y + r, zMark],
+        paint
+      );
+    }
+    // Direction arrow pointing toward the tip
+    const arrowCol = wild ? 0x4a2f1f : INK;
+    const [a, c] = [way * 1.45, way * (long - 0.55)];
     front(
-      [a, y - 0.24, 0.86],
-      [c, y - 0.24, 0.86],
-      [c, y + 0.24, 0.86],
-      [a, y + 0.24, 0.86]
+      [a, y - 0.24, zMark],
+      [c, y - 0.24, zMark],
+      [c, y + 0.24, zMark],
+      [a, y + 0.24, zMark],
+      arrowCol
     );
     front(
-      [c, y - 0.85, 0.86],
-      [c + way * 1.4, y, 0.86],
-      [c + way * 1.4, y, 0.86],
-      [c, y + 0.85, 0.86]
+      [c, y - 0.85, zMark],
+      [c + way * 1.4, y, zMark],
+      [c + way * 1.4, y, zMark],
+      [c, y + 0.85, zMark],
+      arrowCol
     );
   }
   return b.geometry();
