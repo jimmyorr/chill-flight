@@ -21,7 +21,7 @@ export const GOLF = {
   FAIR: 32, // and a course, going by its worst hole
   GOOD: 5, // A place lying this well will do (traceHole's `bad`)
   CROWDED: 80, // As bad as this right beside something else to do
-  GRID: 80, // How far apart the land's looked at while finding them
+  GRID: 110, // How far apart the land's looked at while finding them
   GRADE: 0.05,
   OVER_WATER: 9,
   BED_STEP: 25,
@@ -275,7 +275,8 @@ export function lieAt(hole, x, z) {
  * the last green, or [] if there's nowhere for one. `random` (0 to 1 each
  * call) draws it, `height(x, z)` is the land without it and `blocked(x, z)`
  * whether something's in the way. `crowd(x, z)`, 0 to 1, is how much else
- * there is to do nearby: it's kept away from that if it can be.
+ * there is to do nearby: it's kept away from that if it can be. `rough(x, z)`
+ * is a quicker `height` to look for places by, without what's been built.
  */
 export function traceCourse(
   region,
@@ -283,7 +284,8 @@ export function traceCourse(
   height,
   blocked,
   water,
-  crowd = () => 0
+  crowd = () => 0,
+  rough = height
 ) {
   // Looking for places, the land's only asked for every so often, and each
   // spot once: it's slow to work out
@@ -294,10 +296,10 @@ export function traceCourse(
     const j = Math.round(z / GRID);
     const key = i * 100000 + j;
     let y = known.get(key);
-    if (y === undefined) known.set(key, (y = height(i * GRID, j * GRID)));
+    if (y === undefined) known.set(key, (y = rough(i * GRID, j * GRID)));
     return y;
   };
-  const inTheWay = (x, z) => height(x, z) < water + 6 || blocked(x, z);
+  const inTheWay = (x, z) => roughly(x, z) < water + 6 || blocked(x, z);
   let best = [];
   let least = Infinity;
   // (somewhere else, if there's no room for them all or it's too rough)
@@ -315,7 +317,7 @@ export function traceCourse(
         holes
       );
       if (!site) break;
-      holes.push(layHole(random, height, water, site));
+      holes.push(layHole(random, rough, water, site));
     }
     const bad =
       Math.max(0, ...holes.map((hole) => hole.bad)) +
@@ -357,10 +359,6 @@ function findSite(random, height, inTheWay, water, crowd, region, par, holes) {
     const hole = {x, z, dx, dz, length, bend, snake, par, look: region.look};
     if (holes.some((other) => !clearOf(hole, other, APART))) continue;
     let bad = 0;
-    for (const s of [0, length / 2, length]) {
-      const at = fromHole(hole, s, 0);
-      bad = Math.max(bad, crowd(at.x, at.z) * GOLF.CROWDED * 11);
-    }
     let first = 0;
     let before = 0;
     // (from end to end, giving up once it's worse than the best)
@@ -378,8 +376,14 @@ function findSite(random, height, inTheWay, water, crowd, region, par, holes) {
       else first = row[1];
       before = row[1];
     }
-    // (uphill hides the green)
     if (bad >= enough) continue;
+    let near = 0;
+    for (const s of [0, length / 2, length]) {
+      const at = fromHole(hole, s, 0);
+      near = Math.max(near, crowd(at.x, at.z));
+    }
+    bad += near * GOLF.CROWDED * 11;
+    // (uphill hides the green)
     bad = bad / 11 + Math.max(0, before - first) * 0.06;
     // (what's in the way is slow to ask, so only for one that would do)
     if (bad >= (best?.bad ?? Infinity) || isBlocked(hole, inTheWay)) continue;

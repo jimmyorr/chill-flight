@@ -4463,7 +4463,9 @@ export const ChillFlightLogic = {};
         (x, z) => sights(x, z) || built(x, z),
         RAIL_CONSTANTS.WATER_LEVEL,
         // (so that there's one thing to do at a time)
-        (x, z) => 1 - thingsToDo(x, z, QUIET) / QUIET
+        (x, z) => 1 - thingsToDo(x, z, QUIET) / QUIET,
+        // (the roads' own cuttings are most of the work, and in the way anyway)
+        (x, z) => getElevation(x, z, roadNoise, RAIL_CONSTANTS, null, BARE)
       );
       const ends = holes.flatMap((h) => [h, fromHole(h, h.length, 0)]);
       const xs = ends.map((p) => p.x);
@@ -4482,6 +4484,7 @@ export const ChillFlightLogic = {};
     links.holes = courses.flatMap((course) => course.holes);
     return courses;
   }
+  const BARE = {ignoreRoads: true, ignoreAirports: true};
   const GOLF_EDGE = 720; // Past this there's none of it (outsideHole)
   exports.golfCourses = golfCourses;
   /** The holes of them all. */
