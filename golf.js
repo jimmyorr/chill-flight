@@ -98,9 +98,11 @@ const VIEW = {
 };
 const FOV = {WIDE: 48, TALL: 62};
 const DOTS = 44;
-const WHITE = new THREE.Color(0xffffff);
+// (brighter than white: the picture is toned down after)
+const WHITE = new THREE.Color(1.9, 1.9, 1.9);
 const GOLD = new THREE.Color(0xffd257);
 const ORANGE = new THREE.Color(0xff6a1f); // (white's lost on snow)
+const RIM = new THREE.Color(0x24303c);
 const DUSK = new THREE.Color(0x3b5c86);
 
 const courses = ChillFlightLogic.golfCourses();
@@ -146,24 +148,51 @@ function treeAt({x, y, z, size, turn}, share = 1) {
   _turn.setFromAxisAngle(UP, turn);
   return _m.compose(_v.set(x, y, z), _turn, _s.setScalar(size * share));
 }
-// One between you and the ball would hide it: it's left out for now
-function clearView() {
-  const {x, z} = camera.position;
-  const dx = ball.x - x;
-  const dz = ball.z - z;
+// Trees between you and the ball would hide it. In the air the camera goes
+// over them; as you aim, the ones still in the way are left out till you've hit
+// it. (Never one by the ball: it would vanish just as it's hit)
+const BY_BALL = 26; // from its trunk
+function eachInTheWay(from, fn) {
+  const dx = ball.x - from.x;
+  const dz = ball.z - from.z;
   const long = dx * dx + dz * dz || 1;
-  for (const {mesh, list, CROWN} of laid.get(course).woods) {
+  for (const {mesh, list, CROWN, HIGH} of laid.get(course).woods) {
     list.forEach((tree, i) => {
-      const t = ((tree.x - x) * dx + (tree.z - z) * dz) / long;
+      const t = ((tree.x - from.x) * dx + (tree.z - from.z) * dz) / long;
       const u = Math.max(0, Math.min(1, t));
-      const off = Math.hypot(tree.x - x - dx * u, tree.z - z - dz * u);
-      const hide = off < CROWN * tree.size + 2;
-      if (hide === Boolean(tree.hidden)) return;
-      tree.hidden = hide;
-      mesh.setMatrixAt(i, treeAt(tree, hide ? 0 : 1));
-      mesh.instanceMatrix.needsUpdate = true;
+      const off = Math.hypot(
+        tree.x - from.x - dx * u,
+        tree.z - from.z - dz * u
+      );
+      const near = off < CROWN * tree.size + 2;
+      const byBall =
+        Math.hypot(tree.x - ball.x, tree.z - ball.z) < BY_BALL && t > 0.5;
+      fn(tree, near && !byBall, u, mesh, i, tree.y + HIGH * tree.size);
     });
   }
+}
+// How high `from` has to be to see over them, within reason
+function overTrees(from) {
+  let y = from.y;
+  eachInTheWay(from, (tree, inTheWay, u, mesh, i, top) => {
+    if (!inTheWay || u > 0.8) return;
+    y = Math.max(y, (top + 4 - ball.y * u) / (1 - u));
+  });
+  return Math.min(y, from.y + 60);
+}
+function clearView() {
+  const aiming = mode === 'aim' || mode === 'walk';
+  eachInTheWay(camera.position, (tree, inTheWay, u, mesh, i) => {
+    // (back once it's well behind)
+    const hide = aiming
+      ? inTheWay
+      : tree.hidden &&
+        Math.hypot(tree.x - camera.position.x, tree.z - camera.position.z) < 90;
+    if (Boolean(hide) === Boolean(tree.hidden)) return;
+    tree.hidden = Boolean(hide);
+    mesh.setMatrixAt(i, treeAt(tree, hide ? 0 : 1));
+    mesh.instanceMatrix.needsUpdate = true;
+  });
 }
 function showWoods() {
   for (const {mesh, list} of laid.get(course).woods) {
@@ -227,7 +256,7 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
         return Object.assign(tree, {y});
       })
     );
-    return WOODS[look].map(({model, CROWN}, kind) => {
+    return WOODS[look].map(({model, CROWN, HIGH}, kind) => {
       const list = trees.filter((tree) => tree.kind === kind);
       const mesh = add(
         new THREE.InstancedMesh(model(), boatMat, Math.max(1, list.length)),
@@ -239,7 +268,7 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
       mesh.userData.skipWaterReflection = true;
       list.forEach((tree, i) => mesh.setMatrixAt(i, treeAt(tree)));
       mesh.computeBoundingSphere();
-      return {mesh, list, CROWN};
+      return {mesh, list, CROWN, HIGH};
     });
   };
   lay = (course, all) => {
@@ -280,10 +309,11 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     transparent: true,
     depthWrite: false,
   });
-  ballMesh = instances(ballModel(), 'golf-ball', 1, bright);
+  ballMesh = instances(ballModel(), 'golf-ball', 2, bright.clone());
   dots = instances(ballModel(), 'golf-dots', DOTS, bright);
   for (let i = 0; i < DOTS; i++) dots.setColorAt(i, WHITE);
-  ballMesh.setColorAt(0, WHITE);
+  ballMesh.setColorAt(0, RIM); // (a dark rim behind it)
+  ballMesh.setColorAt(1, WHITE);
   ballMesh.frustumCulled = dots.frustumCulled = false;
   shadow = softShadow();
   // (shadows lie on the grass, not on the land under it)
@@ -926,24 +956,24 @@ function drawAim() {
 
 function drawBall(delta) {
   const sink = mode === 'done' ? -Math.min(1.2, clock * clock * 30) : GOLF.BALL;
-  const size = bigEnough(ball.x, ball.y, ball.z, 0.2, 0.0052);
-  place(
-    ballMesh,
-    0,
-    ball.x,
-    ball.y + (mode === 'done' ? sink : size),
-    ball.z,
-    mode === 'done' && clock > 0.25 ? 0 : size
-  );
+  const flying = mode === 'fly' && !CLUBS[club].putts;
+  const share = flying ? 0.0082 : 0.0052;
+  const size = bigEnough(ball.x, ball.y, ball.z, 0.2, share);
+  const y = ball.y + (mode === 'done' ? sink : size);
+  const drawn = mode === 'done' && clock > 0.25 ? 0 : size;
+  place(ballMesh, 0, ball.x, y, ball.z, drawn * 1.35);
+  place(ballMesh, 1, ball.x, y, ball.z, drawn);
+  // (seen through leaves and over a rise while you follow it)
+  ballMesh.material.depthTest = !flying;
   ballMesh.instanceMatrix.needsUpdate = true;
-  ballMesh.setColorAt(0, course.look === 'snow' ? ORANGE : WHITE);
+  ballMesh.setColorAt(1, course.look === 'snow' ? ORANGE : WHITE);
   ballMesh.instanceColor.needsUpdate = true;
   shown = 0;
   if (mode === 'aim' && !state.isPaused) drawAim();
   for (const p of trail) {
     p.age += delta;
-    const left = 1 - p.age / 1.4;
-    if (left > 0) putDot(p.x, p.y, p.z, 0.1 * left, 0.0026 * left);
+    const left = 1 - p.age / 2;
+    if (left > 0) putDot(p.x, p.y, p.z, 0.12 * left, 0.0045 * left);
   }
   for (let i = shown; i < DOTS; i++) dots.setMatrixAt(i, _none);
   dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true;
@@ -1036,6 +1066,7 @@ function lookOn(delta) {
   } else if (watching) {
     const {back, up} = VIEW.flight;
     _v.set(ball.x - sin * back, ball.y + up, ball.z - cos * back);
+    _v.y = overTrees(_v);
     _look.set(ball.x + sin * 16, ball.y - 1, ball.z + cos * 16);
   } else {
     // (further back for a long putt, to see the cup)
@@ -1066,6 +1097,10 @@ function lookOn(delta) {
           : 3.4;
   const ease = 1 - Math.exp(-delta * quick);
   eye.at.lerp(_v, ease);
+  // (up over the trees sooner than it follows)
+  if (watching && _v.y > eye.at.y) {
+    eye.at.y += (_v.y - eye.at.y) * (1 - Math.exp(-delta * 7));
+  }
   eye.to.lerp(_look, 1 - Math.exp(-delta * (watching ? 7 : quick)));
   eye.at.y = Math.max(eye.at.y, ground(eye.at.x, eye.at.z) + 4);
   camera.position.copy(eye.at);
