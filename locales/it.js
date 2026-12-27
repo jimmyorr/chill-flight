@@ -1411,6 +1411,6 @@ export default {
   'In the water. Have another go from the same place.':
     'In acqua. Riprova dallo stesso punto.',
   'Racing help': 'Aiuto in gara',
-  'Auto-pace, corner braking and edge steering on tracks':
-    'Andatura automatica, frenata in curva e sterzo ai bordi sui circuiti',
+  'Corner braking and edge steering on race tracks':
+    'Frenata in curva e sterzo ai bordi sui circuiti',
 };

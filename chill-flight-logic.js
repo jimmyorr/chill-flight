@@ -278,13 +278,13 @@ export const ChillFlightLogic = {};
       : null;
   // ?vrOnly=0/1: override VR-only headset flow (defaults to true on VR headsets)
   const VR_ONLY_PARAM = getSwitchParam('vrOnly');
-  // ?assist=0/1/edge/brake/manual: override Racing help on race tracks
+  // ?assist=0/1/brake/edge: override Racing help on race tracks
   const _assistRaw = getParam('assist', getParam('racingHelp', null));
   const RACING_HELP_PARAM = (() => {
     if (_assistRaw === null) return null;
     const v = _assistRaw.trim().toLowerCase();
     if (['0', 'false', 'off', 'none'].includes(v)) return 'off';
-    if (['edge', 'brake', 'manual'].includes(v)) return v;
+    if (['edge', 'brake'].includes(v)) return v;
     return 'all';
   })();
   // ?perf=1: one-line FPS / draw call readout (perf-hud.js)

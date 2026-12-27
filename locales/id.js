@@ -1419,6 +1419,6 @@ export default {
   'In the water. Have another go from the same place.':
     'Masuk air. Coba lagi dari tempat yang sama.',
   'Racing help': 'Bantuan balap',
-  'Auto-pace, corner braking and edge steering on tracks':
-    'Kecepatan otomatis, rem tikungan, dan bantu kemudi tepi di lintasan',
+  'Corner braking and edge steering on race tracks':
+    'Rem tikungan dan bantu kemudi tepi di lintasan balap',
 };

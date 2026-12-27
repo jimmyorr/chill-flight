@@ -828,7 +828,6 @@ function enter(fall) {
   _biomeCache.x = Infinity;
   _biomeCache.z = Infinity;
   resetBuggyTelemetry();
-  hooks.resetTrackAssist?.();
   const pos = planeGroup.position;
   // What it'd land on: the deck it's over and above, or else the ground
   const below = sampleSurface(pos.x, pos.z, fall ? pos.y : Infinity).height;
@@ -1124,8 +1123,6 @@ function stepBuggy(dt) {
       assistBrakeAccel = _assistOut.brakeAccel;
       assistBrakeLight = _assistOut.brakeLight;
     }
-  } else {
-    hooks.resetTrackAssist?.();
   }
 
   let netAccel = 0;

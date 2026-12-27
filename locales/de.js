@@ -1419,6 +1419,6 @@ export default {
   'In the water. Have another go from the same place.':
     'Im Wasser. Versuch es von derselben Stelle noch einmal.',
   'Racing help': 'Rennhilfe',
-  'Auto-pace, corner braking and edge steering on tracks':
-    'Automatisches Tempo, Kurvenbremsen und Randlenkhilfe auf Rennstrecken',
+  'Corner braking and edge steering on race tracks':
+    'Kurvenbremsen und Randlenkhilfe auf Rennstrecken',
 };

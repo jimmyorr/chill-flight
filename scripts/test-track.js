@@ -30,7 +30,6 @@ import {
 import {
   assistTrackDrive,
   gapBetween,
-  makeAssistState,
   makeLap,
   makeRace,
   stepLap,
@@ -335,13 +334,13 @@ TRACK_REGIONS.forEach((of, region) => {
     );
   }
   {
-    // Racing help (assistTrackDrive): stays parked until nudged, leaves the
-    // inner corridor untouched, helps an active driver finish a lap, never
-    // autopilots hands-off, lets you exit on purpose, and disengages on brake.
+    // Racing help (assistTrackDrive): never adds hidden auto-pace, leaves the
+    // inner corridor untouched, completes full laps cleanly hands-off at 100%
+    // cruise, lets active driving beat hands-off decisively, and exits cleanly
+    // when steering outward.
     const track = world(20261226, region);
     const grid = trackGrid(track);
     const out = {};
-    const st = makeAssistState();
     assistTrackDrive(
       track,
       {
@@ -356,17 +355,15 @@ TRACK_REGIONS.forEach((of, region) => {
         airborne: false,
       },
       {steerIn: 0, joyY: 0, cruise: 0, top: 300, hardBrake: false, mode: 'all'},
-      st,
       out
     );
     check(
-      out.active && !st.paceActive && out.cruise === 0 && out.brakeAccel === 0,
-      'racing help stays parked on the grid until you move'
+      out.active && out.cruise === 0 && out.brakeAccel === 0,
+      'racing help never adds hidden auto-pace when cruise is 0'
     );
 
     const mid = trackAt(track, 0, 0, {});
     const midYaw = Math.atan2(-mid.tx, -mid.tz);
-    const stMid = makeAssistState();
     assistTrackDrive(
       track,
       {
@@ -383,20 +380,18 @@ TRACK_REGIONS.forEach((of, region) => {
       {
         steerIn: 0.25,
         joyY: 0,
-        cruise: 0,
+        cruise: 150,
         top: 300,
         hardBrake: false,
         mode: 'all',
       },
-      stMid,
       out
     );
     check(
-      out.active && stMid.paceActive && out.steerIn === 0.25,
-      'racing help leaves inner-corridor steering untouched'
+      out.active && out.steerIn === 0.25 && out.cruise <= 150,
+      'racing help leaves inner-corridor steering untouched and respects cruise'
     );
 
-    const stOff = makeAssistState();
     assistTrackDrive(
       track,
       {
@@ -413,19 +408,19 @@ TRACK_REGIONS.forEach((of, region) => {
       {
         steerIn: 0.25,
         joyY: 0,
-        cruise: 0,
+        cruise: 150,
         top: 300,
         hardBrake: false,
         mode: 'off',
       },
-      stOff,
       out
     );
     check(
-      !out.active && out.steerIn === 0.25 && out.cruise === 0,
+      !out.active && out.steerIn === 0.25 && out.cruise === 150,
       'racing help off leaves inputs untouched'
     );
 
+    const race = makeRace(track);
     const traction = ChillFlightLogic.sampleBuggyTraction({
       kind: 'road',
       roadDirt: track.dirt,
@@ -437,7 +432,8 @@ TRACK_REGIONS.forEach((of, region) => {
       while (a < -Math.PI) a += Math.PI * 2;
       return a;
     };
-    const simulate = (mode, policy, maxSec) => {
+    const GRAVITY = 40;
+    const simulate = (mode, policy, cruiseSet, maxSec) => {
       const DT = 1 / 60;
       const car = {
         x: grid.x,
@@ -445,6 +441,7 @@ TRACK_REGIONS.forEach((of, region) => {
         z: grid.z,
         velX: 0,
         velZ: 0,
+        velY: 0,
         yaw: grid.yaw,
         yawRate: 0,
         steer: 0,
@@ -452,14 +449,15 @@ TRACK_REGIONS.forEach((of, region) => {
         slide: 0,
         catchTimer: 0,
         catchSign: 0,
+        airborne: false,
       };
-      const assistState = makeAssistState();
       const lap = makeLap();
       const laps = [];
       const aim = {};
       const aOut = {};
       let exitTime = null;
-      let brakedToStop = false;
+      let offTrack = false;
+      let maxSpeed = 0;
       const steps = Math.round(maxSec / DT);
       for (let i = 0; i < steps; i++) {
         const t = i * DT;
@@ -468,27 +466,35 @@ TRACK_REGIONS.forEach((of, region) => {
         const rx = Math.cos(car.yaw);
         const rz = -Math.sin(car.yaw);
         let forward = car.velX * fx + car.velZ * fz;
-        const side = car.velX * rx + car.velZ * rz;
+        let side = car.velX * rx + car.velZ * rz;
         const hit = onTrack(track, car.x, car.z, track.half + 32);
         const spot = hit ? {...hit} : null;
-        if (spot) car.y = spot.y;
-        else if (exitTime === null && t > 1) exitTime = t;
+        if (spot) {
+          if (Math.abs(spot.across) > track.half + 6) offTrack = true;
+        } else if (exitTime === null && t > 1) {
+          exitTime = t;
+          offTrack = true;
+        }
+        const groundY = spot ? spot.y : car.y;
+        const slopeAlong = spot
+          ? spot.slope * (fx * spot.tx + fz * spot.tz)
+          : 0;
+        const slopeAcross = spot
+          ? -(spot.bank || 0) * (rx * -spot.tz + rz * spot.tx)
+          : 0;
 
         let steerIn = 0;
-        let joyY = t < 0.4 ? 1 : 0;
-        if (policy === 'casual' && spot) {
-          trackAt(track, spot.f + 5, 0, aim);
+        const joyY = policy === 'holdFwd' ? 1 : 0;
+        if (policy === 'active' && spot) {
+          const nf = (Math.floor(spot.f) + 5) % track.n;
+          trackAt(track, spot.f + 5, race.line[nf] * 0.65, aim);
           const aimYaw = Math.atan2(-(aim.x - car.x), -(aim.z - car.z));
           steerIn = Math.max(
             -1,
-            Math.min(1, wrapAngle(aimYaw - car.yaw) * 1.1)
+            Math.min(1, wrapAngle(aimYaw - car.yaw) * 1.6)
           );
-        } else if (policy === 'exit' && t >= 1) {
+        } else if (policy === 'exit' && t >= 2) {
           steerIn = -1;
-          joyY = 0;
-        } else if (policy === 'brake' && t >= 2 && !brakedToStop) {
-          if (forward <= 1) brakedToStop = true;
-          else joyY = -1;
         }
 
         assistTrackDrive(
@@ -502,43 +508,47 @@ TRACK_REGIONS.forEach((of, region) => {
             yaw: car.yaw,
             yawRate: car.yawRate,
             forward,
-            airborne: false,
+            airborne: car.airborne,
           },
-          {steerIn, joyY, cruise: 0, top: 300, hardBrake: false, mode},
-          assistState,
+          {steerIn, joyY, cruise: cruiseSet, top: 300, hardBrake: false, mode},
           aOut
         );
         const useSteer = aOut.active ? aOut.steerIn : steerIn;
         const useJoyY = aOut.active ? aOut.joyY : joyY;
-        const useCruise = aOut.active ? aOut.cruise : 0;
-        const drag = ChillFlightLogic.buggyDrag(forward, traction.rollDrag);
-        let driveAccel = ChillFlightLogic.buggyDriveAccel({
-          forward,
-          joyY: useJoyY,
-          cruise: useCruise,
-          top: 300,
-          drag,
-          hardBrake: false,
-          accelScale: traction.accel,
-          brakeScale: traction.brake,
-        });
-        if (aOut.brakeAccel > 0 && forward > 0) {
-          driveAccel -= aOut.brakeAccel * traction.brake;
+        const useCruise = aOut.active ? aOut.cruise : cruiseSet;
+        let netAccel = 0;
+        if (!car.airborne) {
+          const drag = ChillFlightLogic.buggyDrag(forward, traction.rollDrag);
+          let driveAccel = ChillFlightLogic.buggyDriveAccel({
+            forward,
+            joyY: useJoyY,
+            cruise: useCruise,
+            top: 300,
+            drag,
+            hardBrake: false,
+            accelScale: traction.accel,
+            brakeScale: traction.brake,
+          });
+          if (aOut.brakeAccel > 0 && forward > 0) {
+            driveAccel -= aOut.brakeAccel * traction.brake;
+          }
+          const prevFwd = forward;
+          if (
+            Math.abs(useJoyY) <= 0.05 &&
+            useCruise <= 0.5 &&
+            Math.abs(forward) < 0.5
+          ) {
+            forward = 0;
+            side = 0;
+          } else {
+            forward += (driveAccel - GRAVITY * slopeAlong) * DT;
+            forward -=
+              Math.sign(forward) * Math.min(Math.abs(forward), drag * DT);
+            if (aOut.brakeAccel > 0 && prevFwd > 0 && forward < 0) forward = 0;
+            netAccel = (forward - prevFwd) / DT;
+          }
+          side += -GRAVITY * slopeAcross * DT;
         }
-        const prevFwd = forward;
-        if (
-          Math.abs(useJoyY) <= 0.05 &&
-          useCruise <= 0.5 &&
-          Math.abs(forward) < 0.5
-        ) {
-          forward = 0;
-        } else {
-          forward += driveAccel * DT;
-          forward -=
-            Math.sign(forward) * Math.min(Math.abs(forward), drag * DT);
-          if (aOut.brakeAccel > 0 && prevFwd > 0 && forward < 0) forward = 0;
-        }
-        const netAccel = (forward - prevFwd) / DT;
         ChillFlightLogic.stepBuggyHandling(car, {
           forward,
           side,
@@ -550,46 +560,66 @@ TRACK_REGIONS.forEach((of, region) => {
           roadSnow: 0,
           hoverFold: 0,
           driveAccel: netAccel,
-          brake: useJoyY < -0.05 && forward > 0.5 ? Math.min(1, -useJoyY) : 0,
+          brake: 0,
           slide: false,
           hopHeld: false,
-          airborne: false,
-          wheelbase: 4.1,
+          airborne: car.airborne,
+          wheelbase: 6.2,
           topSpeed: 300,
           dt: DT,
         });
         car.x += car.velX * DT;
         car.z += car.velZ * DT;
+        const nextHit = onTrack(track, car.x, car.z, track.half + 32);
+        const nextY = nextHit ? nextHit.y : groundY;
+        const climb = (nextY - groundY) / DT;
+        if (car.airborne) {
+          car.velY -= GRAVITY * DT;
+          car.y += car.velY * DT;
+          if (car.y <= nextY) {
+            car.y = nextY;
+            car.velY = 0;
+            car.airborne = false;
+          }
+        } else if (car.velY - climb > 12 && nextY < car.y - 0.15) {
+          car.airborne = true;
+          car.velY -= GRAVITY * DT;
+          car.y += car.velY * DT;
+        } else {
+          car.velY = climb;
+          car.y = nextY;
+        }
+        maxSpeed = Math.max(maxSpeed, Math.hypot(car.velX, car.velZ));
         const took = stepLap(lap, track, spot, DT);
         if (took) laps.push(took);
       }
-      return {
-        laps,
-        exitTime,
-        paceActive: assistState.paceActive,
-        speed: Math.hypot(car.velX, car.velZ),
-      };
+      return {laps, exitTime, offTrack, maxSpeed};
     };
 
-    const casual = simulate('all', 'casual', 140);
+    const handsOff = simulate('all', 'handsOff', 300, 260);
     check(
-      casual.laps.length >= 1,
-      `racing help completes a lap with casual steering (${casual.laps.map((s) => s.toFixed(1)).join(', ')}s)`
+      handsOff.laps.length >= 2 && !handsOff.offTrack,
+      `100% cruise hands-off completes laps cleanly (${handsOff.laps
+        .slice(0, 2)
+        .map((s) => s.toFixed(1))
+        .join(', ')}s)`
     );
-    const handsOff = simulate('all', 'handsOff', 140);
+    const active = simulate('all', 'active', 300, 220);
     check(
-      handsOff.laps.length === 0,
-      'racing help never autopilots a lap hands-off'
+      active.laps.length >= 2 &&
+        !active.offTrack &&
+        active.laps[1] < handsOff.laps[1] * 0.9,
+      `active steering beats hands-off (${active.laps[1]?.toFixed(1)}s vs ${handsOff.laps[1]?.toFixed(1)}s)`
     );
-    const exited = simulate('all', 'exit', 8);
+    const halfCruise = simulate('all', 'handsOff', 150, 40);
     check(
-      exited.exitTime !== null && exited.exitTime < 4.5,
+      halfCruise.maxSpeed <= 155,
+      `half cruise obeys the slider (${halfCruise.maxSpeed.toFixed(0)} max)`
+    );
+    const exited = simulate('all', 'exit', 300, 10);
+    check(
+      exited.exitTime !== null && exited.exitTime < 5,
       `deliberate outward steering exits the track (${exited.exitTime?.toFixed(1)}s)`
-    );
-    const braked = simulate('all', 'brake', 7.5);
-    check(
-      !braked.paceActive && braked.speed < 2,
-      'braking to a halt disengages auto-pace'
     );
   }
 });

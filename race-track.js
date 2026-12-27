@@ -32,7 +32,6 @@ import {
   ASSIST,
   assistTrackDrive,
   bumpRacer,
-  makeAssistState,
   makeLap,
   makeRace,
   stepLap,
@@ -398,10 +397,6 @@ export function forEachTrackPart(x, z, fn) {
 }
 
 // Racing help for the player's buggy while driving on a track (buggy.js)
-const assistState = makeAssistState();
-hooks.resetTrackAssist = () => {
-  assistState.paceActive = false;
-};
 hooks.trackAssist = (car, input, out) => {
   out.active = false;
   out.steerIn = input.steerIn;
@@ -409,10 +404,7 @@ hooks.trackAssist = (car, input, out) => {
   out.cruise = input.cruise;
   out.brakeAccel = 0;
   out.brakeLight = 0;
-  if (!circuits.length || !state._enableObjects) {
-    assistState.paceActive = false;
-    return out;
-  }
+  if (!circuits.length || !state._enableObjects) return out;
   for (const c of circuits) {
     const {track} = c;
     const pad = track.half + ASSIST.REACH;
@@ -424,9 +416,8 @@ hooks.trackAssist = (car, input, out) => {
     ) {
       continue;
     }
-    assistTrackDrive(track, car, input, assistState, out);
+    assistTrackDrive(track, car, input, out);
     if (out.active) return out;
   }
-  assistState.paceActive = false;
   return out;
 };

@@ -1411,6 +1411,6 @@ export default {
   'In the water. Have another go from the same place.':
     'Suya düştü. Aynı yerden tekrar dene.',
   'Racing help': 'Yarış yardımı',
-  'Auto-pace, corner braking and edge steering on tracks':
-    'Pistlerde otomatik tempo, viraj freni ve kenar direksiyon desteği',
+  'Corner braking and edge steering on race tracks':
+    'Yarış pistlerinde viraj freni ve kenar direksiyon desteği',
 };

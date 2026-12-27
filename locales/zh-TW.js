@@ -1345,6 +1345,6 @@ export default {
   'In the water. Have another go from the same place.':
     '掉進水裡了。在原地再打一次吧。',
   'Racing help': '競速輔助',
-  'Auto-pace, corner braking and edge steering on tracks':
-    '賽道上的自動巡航、入彎減速與邊緣轉向輔助',
+  'Corner braking and edge steering on race tracks':
+    '賽道上的入彎減速與邊緣轉向輔助',
 };

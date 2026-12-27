@@ -1389,6 +1389,6 @@ export default {
   'In the water. Have another go from the same place.':
     '池に入りました。同じ場所からもう一度どうぞ。',
   'Racing help': 'レースアシスト',
-  'Auto-pace, corner braking and edge steering on tracks':
-    'コース上の自動走行、コーナー減速、端でのステア補助',
+  'Corner braking and edge steering on race tracks':
+    'コース上のコーナー減速と端でのステア補助',
 };

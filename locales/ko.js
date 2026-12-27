@@ -1374,6 +1374,6 @@ export default {
   'In the water. Have another go from the same place.':
     '물에 빠졌어요. 같은 자리에서 다시 쳐 보세요.',
   'Racing help': '레이싱 도우미',
-  'Auto-pace, corner braking and edge steering on tracks':
-    '트랙에서 자동 주행, 코너 감속, 가장자리 조향 보조',
+  'Corner braking and edge steering on race tracks':
+    '레이스 트랙에서 코너 감속과 가장자리 조향 보조',
 };

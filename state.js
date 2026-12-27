@@ -371,7 +371,7 @@ export const state = {
   // true = the cursor doesn't steer (the Mouse steering switch is off). Only
   // steering: scroll throttle, pinch zoom and camera drags always work.
   disableMouse: false,
-  // Auto-pace, late corner braking and edge-only smart steering on race tracks
+  // Corner braking and edge-only smart steering on race tracks
   // (buggy.js, race-track.js, racers-logic.js); overridden by ?assist=
   racingHelp: initialRacingHelpMode !== 'off',
   racingHelpMode: initialRacingHelpMode,

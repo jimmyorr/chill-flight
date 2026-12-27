@@ -404,7 +404,6 @@ if (racingHelpInput) {
     } catch {
       // Storage unavailable
     }
-    if (!state.racingHelp) hooks.resetTrackAssist?.();
   });
 }
 

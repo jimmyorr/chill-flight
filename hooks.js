@@ -31,7 +31,6 @@ export const hooks = {
   isRideFading: null, // ride.js: () => whether you're getting on or off
   parkBuggy: null, // buggy.js: sets the buggy down where it is, stopped
   trackAssist: null, // race-track.js: (car, input, out) => Racing help result on a nearby track
-  resetTrackAssist: null, // race-track.js: () => resets auto-pace latch on warp/enter
   syncSmokeUI: null, // game-ui.js: updates the smoke button when forced on/off
   inGameMode: null, // multiplayer.js: () => whether tag, race or fight is on
   onFightChange: null, // fight.js: (fightState) => void
