@@ -923,3 +923,75 @@ export function trackGrid(track) {
   const p = trackAt(track, -7, 0, {});
   return {x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-p.tx, -p.tz)};
 }
+
+// Buggy horizontal footprint as two circles (front & rear) along forward (fx, fz)
+const BARRIER_SPAN = 2.5;
+const BARRIER_RADIUS = 2.75;
+
+/**
+ * Tests a buggy at (x, y, z) facing (fx, fz) against solid oriented barrier
+ * boxes beside a track ({x, z, tx, tz, halfSide, halfAlong, top}). On hit,
+ * writes inward unit normal (pointing from buggy into barrier) and penetration
+ * into `out` ({x, z, pen}) and returns true.
+ */
+export function trackBarrierHit(barriers, x, z, y, fx, fz, out = {}) {
+  if (!barriers || !barriers.length) return false;
+  let bestPen = 0;
+  let bestNx = 0;
+  let bestNz = 0;
+  const r = BARRIER_RADIUS;
+  const r2 = r * r;
+  for (let i = 0; i < barriers.length; i++) {
+    const b = barriers[i];
+    if (y >= b.top - 0.4) continue;
+    const dx = x - b.x;
+    const dz = z - b.z;
+    const reach = b.halfSide + b.halfAlong + BARRIER_SPAN + r + 1;
+    if (dx * dx + dz * dz > reach * reach) continue;
+    const rx = -b.tz;
+    const rz = b.tx;
+    for (let k = -1; k <= 1; k += 2) {
+      const px = dx + fx * (BARRIER_SPAN * k);
+      const pz = dz + fz * (BARRIER_SPAN * k);
+      const s = px * rx + pz * rz;
+      const a = px * b.tx + pz * b.tz;
+      const cs = Math.max(-b.halfSide, Math.min(b.halfSide, s));
+      const ca = Math.max(-b.halfAlong, Math.min(b.halfAlong, a));
+      const ds = s - cs;
+      const da = a - ca;
+      const d2 = ds * ds + da * da;
+      if (d2 >= r2) continue;
+      let pen;
+      let ns;
+      let na;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        pen = r - d;
+        ns = -ds / d;
+        na = -da / d;
+      } else {
+        const fs = b.halfSide - Math.abs(s);
+        const fa = b.halfAlong - Math.abs(a);
+        if (fs <= fa) {
+          pen = r + fs;
+          ns = s >= 0 ? -1 : 1;
+          na = 0;
+        } else {
+          pen = r + fa;
+          ns = 0;
+          na = a >= 0 ? -1 : 1;
+        }
+      }
+      if (pen > bestPen) {
+        bestPen = pen;
+        bestNx = rx * ns + b.tx * na;
+        bestNz = rz * ns + b.tz * na;
+      }
+    }
+  }
+  if (bestPen <= 0) return false;
+  out.x = bestNx;
+  out.z = bestNz;
+  out.pen = bestPen;
+  return true;
+}

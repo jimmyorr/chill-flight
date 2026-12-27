@@ -25,6 +25,7 @@ import {
   cornersOf,
   onTrack,
   trackAt,
+  trackBarrierHit,
   trackGrid,
 } from '../track-logic.js';
 import {
@@ -257,12 +258,106 @@ TRACK_REGIONS.forEach((of, region) => {
     check(apart < 200, `they stay together (${apart.toFixed(0)} at most)`);
     check(touch / STEPS < 0.005, `hardly ever touching (${touch} steps)`);
 
-    const {geometry, solid, glow, hurry} = trackModel(track, race.line);
+    const {geometry, solid, barriers, glow, hurry} = trackModel(
+      track,
+      race.line
+    );
     const ends = geometry.getAttribute('position').array;
     check(
-      ends.every(Number.isFinite) && solid.length > 10,
-      `its model is whole (${ends.length / 9} faces)`
+      ends.every(Number.isFinite) && solid.length > 10 && barriers.length >= 2,
+      `its model is whole (${ends.length / 9} faces, ${barriers.length} barriers)`
     );
+    // The road itself is clear of barriers; driving into a barrier from either
+    // side hits cleanly with an inward normal, and jumping above it clears it
+    {
+      const hit = {};
+      let roadBlocked = 0;
+      for (let i = 0; i < track.n; i += 2) {
+        const p = trackAt(track, i, 0, {});
+        if (trackBarrierHit(barriers, p.x, p.z, p.y, p.tx, p.tz, hit)) {
+          roadBlocked++;
+        }
+      }
+      check(roadBlocked === 0, 'barriers stay clear of the racing surface');
+      const b0 = barriers[barriers.length - 1];
+      const rx = -b0.tz;
+      const rz = b0.tx;
+      const onCenter = trackBarrierHit(
+        barriers,
+        b0.x,
+        b0.z,
+        b0.top - 2,
+        rx,
+        rz,
+        hit
+      );
+      const fromIn = trackBarrierHit(
+        barriers,
+        b0.x - rx * (b0.halfSide + 4),
+        b0.z - rz * (b0.halfSide + 4),
+        b0.top - 2,
+        rx,
+        rz,
+        hit
+      );
+      const normalIn = fromIn && hit.x * rx + hit.z * rz > 0.8;
+      const fromOut = trackBarrierHit(
+        barriers,
+        b0.x + rx * (b0.halfSide + 4),
+        b0.z + rz * (b0.halfSide + 4),
+        b0.top - 2,
+        -rx,
+        -rz,
+        hit
+      );
+      const normalOut = fromOut && hit.x * -rx + hit.z * -rz > 0.8;
+      const overTop = trackBarrierHit(
+        barriers,
+        b0.x,
+        b0.z,
+        b0.top + 1,
+        rx,
+        rz,
+        hit
+      );
+      check(
+        onCenter && normalIn && normalOut && !overTop,
+        'solid barriers block from both sides and clear overhead'
+      );
+      if (kind.KIND === 'circuit') {
+        // Every adjacent pair of red/white barricade blocks stays sealed across
+        // its seam so the buggy cannot wedge or clip between blocks
+        const wallBars = barriers.filter(
+          (b) => Math.abs(b.halfSide - 1.5) < 0.01
+        );
+        let seamGaps = 0;
+        for (let i = 1; i < wallBars.length; i++) {
+          const a = wallBars[i - 1];
+          const b = wallBars[i];
+          const d = Math.hypot(b.x - a.x, b.z - a.z);
+          if (d > 22) continue;
+          const mx = (a.x + b.x) * 0.5;
+          const mz = (a.z + b.z) * 0.5;
+          if (
+            !trackBarrierHit(
+              wallBars,
+              mx,
+              mz,
+              Math.min(a.top, b.top) - 2,
+              -a.tz,
+              a.tx,
+              hit
+            )
+          ) {
+            seamGaps++;
+          }
+        }
+        check(
+          wallBars.length > 0 && seamGaps === 0,
+          `red/white barricades have zero seam gaps (${wallBars.length} blocks)`
+        );
+      }
+    }
     if (kind.KIND === 'alien') {
       check(
         glow.getAttribute('position').array.every(Number.isFinite) &&

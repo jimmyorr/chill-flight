@@ -257,7 +257,10 @@ const _blockCtx = {
   normalX: 0,
   normalZ: 0,
   halfWidth: 0,
+  fx: 0,
+  fz: -1,
 };
+const _trackHit = {x: 0, z: 0, pen: 0};
 const _assistCar = {
   x: 0,
   y: 0,
@@ -616,6 +619,19 @@ function checkBlocker(x, z) {
   ) {
     return 'barrier';
   }
+  // Solid race track barricades, stands and posts
+  if (
+    hooks.trackBarrier?.(
+      x,
+      z,
+      _blockCtx.posY,
+      _blockCtx.fx,
+      _blockCtx.fz,
+      _trackHit
+    )
+  ) {
+    return 'barrier';
+  }
   const s = sampleSurface(x, z, _blockCtx.posY);
   // Only a railing it can see holds it on the road: where the railings
   // stop (a deck low enough over the ground under its middle) it can drive
@@ -655,10 +671,26 @@ function checkBlocker(x, z) {
 
 // Estimates an inward-pointing unit normal (nx, nz) for arbitrary barriers
 // (arches, ramp sides, angled bridge rails) using an 8-point ring probe around
-// the blocked point, with analytical railing fallback when on a railed bridge.
+// the blocked point, with analytical normals for bridge railings and track
+// barricades.
 const _RING_DX = [1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071];
 const _RING_DZ = [0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
 function estimateBarrierNormal(oldX, oldZ, tryX, tryZ, out) {
+  // Exact analytical normal for solid track barricades
+  if (
+    hooks.trackBarrier?.(
+      tryX,
+      tryZ,
+      _blockCtx.posY,
+      _blockCtx.fx,
+      _blockCtx.fz,
+      _trackHit
+    )
+  ) {
+    out.x = _trackHit.x;
+    out.z = _trackHit.z;
+    return out;
+  }
   // Analytical normal for bridge railings
   if (_blockCtx.wasOnRoad && _blockCtx.railed) {
     const projectedAcross =
@@ -1242,15 +1274,37 @@ function stepBuggy(dt) {
   _blockCtx.normalX = ground.normalX;
   _blockCtx.normalZ = ground.normalZ;
   _blockCtx.halfWidth = ground.halfWidth;
+  _blockCtx.fx = -Math.sin(yaw);
+  _blockCtx.fz = -Math.cos(yaw);
 
   const tryX = oldX + velX * dt;
   const tryZ = oldZ + velZ * dt;
-  const block = checkBlocker(tryX, tryZ);
+  let hitX = tryX;
+  let hitZ = tryZ;
+  let block = checkBlocker(tryX, tryZ);
+  if (!block && Math.hypot(tryX - oldX, tryZ - oldZ) > 3) {
+    const midX = (oldX + tryX) * 0.5;
+    const midZ = (oldZ + tryZ) * 0.5;
+    if (
+      hooks.trackBarrier?.(
+        midX,
+        midZ,
+        _blockCtx.posY,
+        _blockCtx.fx,
+        _blockCtx.fz,
+        _trackHit
+      )
+    ) {
+      hitX = midX;
+      hitZ = midZ;
+      block = 'barrier';
+    }
+  }
   if (!block) {
     pos.x = tryX;
     pos.z = tryZ;
   } else if (block === 'barrier') {
-    const n = estimateBarrierNormal(oldX, oldZ, tryX, tryZ, _barrierNormal);
+    const n = estimateBarrierNormal(oldX, oldZ, hitX, hitZ, _barrierNormal);
     const gl = ChillFlightLogic.resolveBuggyGlance(
       velX,
       velZ,
@@ -1260,12 +1314,30 @@ function stepBuggy(dt) {
     );
     velX = gl.velX;
     velZ = gl.velZ;
-    // Slide smoothly along the barrier face if clear
+    // Slide smoothly along the barrier face if clear; push out cleanly if a
+    // solid track barricade still overlaps (e.g. turning flush against a wall)
     const slideX = oldX + velX * dt;
     const slideZ = oldZ + velZ * dt;
     if (!checkBlocker(slideX, slideZ)) {
       pos.x = slideX;
       pos.z = slideZ;
+    } else if (
+      hooks.trackBarrier?.(
+        slideX,
+        slideZ,
+        _blockCtx.posY,
+        _blockCtx.fx,
+        _blockCtx.fz,
+        _trackHit
+      )
+    ) {
+      const push = _trackHit.pen + 0.05;
+      const outX = slideX - _trackHit.x * push;
+      const outZ = slideZ - _trackHit.z * push;
+      if (!checkBlocker(outX, outZ)) {
+        pos.x = outX;
+        pos.z = outZ;
+      }
     } else if (!checkBlocker(slideX - n.x * 0.5, slideZ - n.z * 0.5)) {
       pos.x = slideX - n.x * 0.5;
       pos.z = slideZ - n.z * 0.5;

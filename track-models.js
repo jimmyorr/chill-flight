@@ -491,11 +491,15 @@ function arrowBoard(b, track, i, side) {
   }
 }
 
-function rally(b, track, line, block) {
+function rally(b, track, line, block, addBarrier) {
   const {n, bends, half, shoulder, lift} = track;
   dirtRoad(b, track, line);
   banner(b, track);
-  for (const s of [-1, 1]) block(0.5, s * (half + 5), 4, 0, 2);
+  for (const s of [-1, 1]) {
+    block(0.5, s * (half + 5), 4, 0, 2, true);
+    const sx = s * (half + 5);
+    addBarrier(0.5, sx - 1.5, sx + 1.5, 14, -1.5, 1.5);
+  }
   let turn = 0;
   for (let i = 0; i < n; i++) turn += bends[i];
   const f = (n - 4) % n;
@@ -508,11 +512,15 @@ function rally(b, track, line, block) {
   for (const {at, turn: t} of cornersOf(bends)) {
     if (Math.abs(t) < 0.95) continue;
     const out = -Math.sign(t);
-    let first = null;
+    const run = [];
     for (let k = -8; k <= 8; k++) {
       const i = (at + k + n) % n;
       if (i < 14 || i > n - 16 || Math.abs(bends[i]) < 1 / 170) continue;
-      first ??= i;
+      run.push({i, k});
+    }
+    const first = run.length ? run[0].i : null;
+    for (let r = 0; r < run.length; r++) {
+      const {i, k} = run[r];
       busy[i] = 1;
       const s = out * (half + 7);
       const drop = ((EDGE + lift[i]) * 7) / shoulder;
@@ -543,7 +551,17 @@ function rally(b, track, line, block) {
           STRAW_TOP
         );
       }
-      block(i, s, 1, 0, 3.2);
+      block(i, s, 1, 0, 3.2, true);
+      const hasPrev = r > 0 && run[r - 1].k === k - 1;
+      const hasNext = r + 1 < run.length && run[r + 1].k === k + 1;
+      addBarrier(
+        i,
+        s - 1.6,
+        s + 1.6,
+        (k % 3 === 0 ? 4.4 : 2.2) - drop,
+        hasPrev ? -8 : -3.1,
+        hasNext ? 8 : 3.1
+      );
     }
     if (first === null) continue;
     const i = (first - 6 + n) % n;
@@ -671,7 +689,7 @@ function besideBends(track, block) {
   return spots;
 }
 
-function alien(b, glow, track, line, block) {
+function alien(b, glow, track, line, block, addBarrier) {
   const {half} = track;
   glassRoad(b, glow, track, line);
   // The start: a line of light, under a gate of three stones
@@ -688,7 +706,8 @@ function alien(b, glow, track, line, block) {
   const post = half + 6;
   for (const s of [-1, 1]) {
     box(b, at, s * post - 4, s * post + 4, -12, 34, -3.4, 3.4, STONES[s + 1]);
-    block(0, s * post, 5, 0, 5);
+    block(0, s * post, 5, 0, 5, true);
+    addBarrier(0, s * post - 4, s * post + 4, 34, -3.4, 3.4);
     // (marks cut in their faces, alight)
     for (const f of [-1, 1]) {
       for (let k = 0; k < 4; k++) {
@@ -734,35 +753,59 @@ function hurriers(track, line) {
 
 /**
  * Its geometry, and what's solid beside it: {geometry, solid: [{x, y, z,
- * radius}]}, and for the alien one `glow` (what shines), `crystals` and `hurry`
- * (the ones on the road). `line` is the racers' (racers-logic.js), worn into the tarmac.
+ * radius, barrier}], barriers: [{x, z, tx, tz, halfSide, halfAlong, top}]},
+ * and for the alien one `glow` (what shines), `crystals` and `hurry` (the ones
+ * on the road). `line` is the racers' (racers-logic.js), worn into the tarmac.
  */
 export function trackModel(track, line) {
   const {n, bends} = track;
   const b = new Builder();
   const solid = [];
-  const block = (f, side, up, along, radius) => {
+  const barriers = [];
+  const block = (f, side, up, along, radius, barrier = false) => {
     const [x, y, z] = placer(track, f)(side, up, along);
-    solid.push({x, y, z, radius});
+    solid.push({x, y, z, radius, barrier});
+  };
+  const addBarrier = (f, s0, s1, u1, a0, a1) => {
+    const p = trackAt(track, f, 0, {});
+    const sMid = (s0 + s1) / 2;
+    const aMid = (a0 + a1) / 2;
+    barriers.push({
+      x: p.x - p.tz * sMid + p.tx * aMid,
+      z: p.z + p.tx * sMid + p.tz * aMid,
+      tx: p.tx,
+      tz: p.tz,
+      halfSide: Math.abs(s1 - s0) / 2,
+      halfAlong: Math.abs(a1 - a0) / 2,
+      top:
+        p.y +
+        u1 +
+        p.slope * aMid -
+        p.bank * Math.max(-track.half, Math.min(track.half, sMid)),
+    });
   };
   if (track.kind === 'alien') {
     const glow = new Builder();
-    alien(b, glow, track, line, block);
+    alien(b, glow, track, line, block, addBarrier);
     return {
       geometry: b.geometry(),
       solid,
+      barriers,
       glow: glow.geometry(),
       crystals: besideBends(track, block),
       hurry: hurriers(track, line),
     };
   }
   if (track.dirt) {
-    rally(b, track, line, block);
-    return {geometry: b.geometry(), solid};
+    rally(b, track, line, block, addBarrier);
+    return {geometry: b.geometry(), solid, barriers};
   }
   surface(b, track, line);
   gantry(b, track);
-  for (const s of [-1, 1]) block(0.5, s * POST, 5, 0, 3);
+  for (const s of [-1, 1]) {
+    block(0.5, s * POST, 5, 0, 3, true);
+    addBarrier(0.5, s * POST - 2.4, s * POST + 2.4, 24, -2.4, 2.4);
+  }
   // The stand is on whichever side of the start has the room: the outside
   let turn = 0;
   for (let i = 0; i < n; i++) turn += bends[i];
@@ -770,18 +813,44 @@ export function trackModel(track, line) {
   const f = (n - 7) % n;
   grandstand(b, track, f, stand);
   for (let a = -40; a <= 40; a += 16) {
-    block(f, stand * (STAND.FROM + 13), 6, a, 12);
+    block(f, stand * (STAND.FROM + 13), 6, a, 12, true);
   }
+  addBarrier(
+    f,
+    stand * STAND.FROM,
+    stand * (STAND.FROM + STAND.ROWS * STAND.DEEP + 1.2),
+    1.5 + STAND.ROWS * STAND.RISE + 8,
+    -STAND.LONG / 2,
+    STAND.LONG / 2
+  );
   for (const {at, turn: t} of cornersOf(bends)) {
     if (Math.abs(t) < 1.1) continue;
     const side = -Math.sign(t);
+    const run = [];
     for (let k = -7; k <= 7; k++) {
       const i = (at + k + n) % n;
       // Clear of the start, and only where it does bend
       if (i < 16 || i > n - 20 || Math.abs(bends[i]) < 1 / 260) continue;
+      run.push({i, k});
+    }
+    for (let r = 0; r < run.length; r++) {
+      const {i, k} = run[r];
       tyreWall(b, track, i, side);
-      block(i, side * WALL, 1, 0, 3.5);
+      block(i, side * WALL, 1, 0, 3.5, true);
+      const s = side * WALL;
+      const hasPrev = r > 0 && run[r - 1].k === k - 1;
+      const hasNext = r + 1 < run.length && run[r + 1].k === k + 1;
+      // Seamless overlap across the narrow block-to-block seams prevents corner
+      // snagging when scraping along the wall, while end caps stay flush at 4.6
+      addBarrier(
+        i,
+        s - 1.5,
+        s + 1.5,
+        2.6,
+        hasPrev ? -8.5 : -4.6,
+        hasNext ? 8.5 : 4.6
+      );
     }
   }
-  return {geometry: b.geometry(), solid};
+  return {geometry: b.geometry(), solid, barriers};
 }

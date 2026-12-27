@@ -27,7 +27,7 @@ import {globalInstancer} from './terrain-chunks.js';
 import {propPuffs} from './particles.js';
 import {trafficEnabled} from './traffic.js';
 import {buildCar, lightCar} from './road-traffic.js';
-import {onTrack, trackAt} from './track-logic.js';
+import {onTrack, trackAt, trackBarrierHit} from './track-logic.js';
 import {
   ASSIST,
   assistTrackDrive,
@@ -181,7 +181,7 @@ const circuits = [];
 if (ChillFlightLogic.SHOW_OBJECTS !== false) {
   for (const track of ChillFlightLogic.raceTracks()) {
     const race = makeRace(track, Math.floor(track.n * 0.03));
-    const {geometry, solid, glow, crystals, hurry} = trackModel(
+    const {geometry, solid, barriers, glow, crystals, hurry} = trackModel(
       track,
       race.line
     );
@@ -199,7 +199,15 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
     mesh.receiveShadow = true;
     const shadow = add(geometry, globalInstancer.shadowGroup);
     shadow.castShadow = true;
-    const circuit = {track, race, mesh, shadow, solid, lap: makeLap()};
+    const circuit = {
+      track,
+      race,
+      mesh,
+      shadow,
+      solid,
+      barriers,
+      lap: makeLap(),
+    };
     if (glow) circuit.shine = shineOf(track, glow, crystals, hurry);
     circuits.push(circuit);
   }
@@ -387,14 +395,38 @@ export function shoveRacer(car, push, keep) {
 /** Calls fn(key, x, y, z, radius) for what's solid beside a track near
  *  (x, z), for bumps. */
 export function forEachTrackPart(x, z, fn) {
+  const buggy = activePlaneType === 'buggy';
   circuits.forEach(({mesh, solid}, k) => {
     if (!mesh.visible) return;
     solid.forEach((s, i) => {
+      // Barricades, grandstands and posts collide as solid walls in buggy.js
+      // rather than ghosted soft bumps (planes still bump off `solid`)
+      if (buggy && s.barrier) return;
       if (Math.abs(s.x - x) > 90 || Math.abs(s.z - z) > 90) return;
       fn(`track~${k}~${i}`, s.x, s.y, s.z, s.radius);
     });
   });
 }
+
+// Solid track barricades, stands and posts for the buggy (buggy.js)
+hooks.trackBarrier = (x, z, y, fx, fz, out) => {
+  if (!circuits.length || !state._enableObjects) return false;
+  for (const c of circuits) {
+    const {track, barriers} = c;
+    if (!barriers?.length) continue;
+    const pad = track.half + 90;
+    if (
+      x < track.minX - pad ||
+      x > track.maxX + pad ||
+      z < track.minZ - pad ||
+      z > track.maxZ + pad
+    ) {
+      continue;
+    }
+    if (trackBarrierHit(barriers, x, z, y, fx, fz, out)) return true;
+  }
+  return false;
+};
 
 // Racing help for the player's buggy while driving on a track (buggy.js)
 hooks.trackAssist = (car, input, out) => {
