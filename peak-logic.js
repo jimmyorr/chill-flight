@@ -23,25 +23,26 @@ export const PEAK = {
   RIDGES: [0, 1.75, 2.95, 4.75],
   // How far down it the shoulder is, how high, and how wide
   SHOULDER: {OUT: 900, Y: 1925, LEVEL: 80, RADIUS: 420},
+  // Another ski run goes round its side (round-logic.js), this many radians of
+  // which are broad and open for it
+  ROUND: 1.75,
 };
 
 // Where the other two stand, in the strips between highways 1, 2 and 3, which
 // keep to the west of theirs (getRoadCenterX): X give or take JITTER, and
 // anywhere in Z
 // (WILD: left as it is, with no jumps, gates or lamps on its run, few people,
-// and trees standing about in the deep snow. ROUND: another run goes round its
-// side, round-logic.js, which is broad and open there for it)
+// and trees standing about in the deep snow)
 const STRIPS = [
-  {NAME: 'Silver Horn', X: -22250, Z: [-12300, -7600], ROUND: true},
+  {NAME: 'Silver Horn', X: -22250, Z: [-12300, -7600]},
   {NAME: 'Frost Crown', X: -32250, Z: [-17500, -8000], WILD: true},
 ];
 const JITTER = 250;
-const OPEN = 1.75; // radians of a side with a run round it
 
 /** The other mountains in the world `random` (0 to 1 each call) makes. */
 export function dayPeaks(random) {
   const between = (lo, hi) => lo + (hi - lo) * random();
-  return STRIPS.map(({NAME, X, Z, WILD = false, ROUND = false}) => {
+  return STRIPS.map(({NAME, X, Z, WILD = false}) => {
     const SIZE = between(0.86, 1.02);
     const HORN = between(1500, 2050);
     const SKIRT = between(800, 1020);
@@ -54,7 +55,7 @@ export function dayPeaks(random) {
     const turns = [0, between(1.3, 2), between(2.7, 3.4), between(4.3, 5)];
     return {
       ...PEAK,
-      ...{NAME, SIZE, HORN, SKIRT, WILD, ROUND},
+      ...{NAME, SIZE, HORN, SKIRT, WILD},
       X: X + between(-JITTER, JITTER),
       Z: between(...Z),
       RADIUS: PEAK.RADIUS * SIZE,
@@ -105,7 +106,7 @@ export function raisePeak(n, x, z, simplex, peak = PEAK) {
     const left = (FACING - Math.atan2(dz, dx) + Math.PI * 4.5) % (Math.PI * 2);
     const open =
       smooth((left - Math.PI / 2 + 0.25) / 0.3) *
-      (1 - smooth((left - Math.PI / 2 - OPEN) / 0.7));
+      (1 - smooth((left - Math.PI / 2 - peak.ROUND) / 0.7));
     run = Math.max(
       run,
       open * 0.9 * smooth((r - 450) / 500) * smooth((RADIUS - r) / 1200)
