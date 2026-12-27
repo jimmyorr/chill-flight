@@ -15,6 +15,7 @@ import '../ferry-logic.js';
 import '../peak-logic.js';
 import '../cable-logic.js';
 import '../round-logic.js';
+import '../ski-crowd.js';
 import '../airship-logic.js';
 import '../rail-logic.js';
 import '../track-logic.js';

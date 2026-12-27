@@ -13,8 +13,9 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
-import {GLADE, gladeTrees} from '../cable-logic.js';
-import {onRound, runLamps} from '../round-logic.js';
+import {GLADE, gladeTrees, runAt} from '../cable-logic.js';
+import {onRound, roundTrees, runLamps, wayRoundAt} from '../round-logic.js';
+import {moveSkier, newcomer} from '../ski-crowd.js';
 import {JUMP, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
 import {
@@ -123,7 +124,8 @@ const nearest = (some, others) =>
 console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
 const all = [];
-const rounds = []; // (Silver Horn's run round the mountain)
+const crowd = {under: 0, over: 0, turn: 0, tip: 0, side: 0, near: Infinity};
+const rounds = []; // (the run round each mountain)
 for (const [seed, which] of SEEDS.flatMap((s) =>
   [0, 1, 2].map((w) => [s, w])
 )) {
@@ -196,11 +198,15 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
     rounds.push({
       free: ski(
         course,
-        look(() => ({}))
+        look(() => ({})),
+        roundTrees(line),
+        -Infinity
       ),
       angle: far.angle,
       tucked: ski(course, () => ({tuck: 1})),
-      turning: ski(course, (t) => ({steer: Math.sin(t * 1.9) * 0.6})),
+      turning: ski(course, (t) => ({
+        steer: t > 8 ? Math.sin(t * 1.9) * 0.6 : 0,
+      })),
       hard: ski(
         course,
         (t) => ({steer: Math.sin(t * 3) > 0 ? 1 : -1}),
@@ -217,6 +223,38 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
           .map(({s}) => ({x: line.x0 + line.dx * s, z: line.z0 + line.dz * s}))
       ),
     });
+  }
+  // Another skier, going over a jump, with you coming up behind and past
+  for (const round of line.round ? [false, true] : [false]) {
+    const off = jumps[0]?.off ?? 0;
+    const p = newcomer({
+      ...{round, down: 60, speed: 28, off, swing: 9, wave: 90, phase: 0},
+    });
+    const you = {x: 0, z: 0};
+    const DT = 1 / 60;
+    let was = null;
+    for (let t = 0; t < 45; t += DT) {
+      const lead = Math.max(5, p.down + ((t % 9) - 6) * 14);
+      (round ? wayRoundAt : runAt)(line, lead, off, you);
+      const {yaw, pitch, y, down, x, z, sideways} = moveSkier(
+        ...[line, p, DT, ground, you]
+      );
+      const now = {yaw, pitch, y, down, x, z, sideways};
+      crowd.under = Math.max(crowd.under, ground(x, z) - y);
+      crowd.over = Math.max(crowd.over, y - ground(x, z));
+      if (was && down > was.down && down > 200) {
+        const turned = Math.abs(yaw - was.yaw);
+        crowd.turn = Math.max(
+          crowd.turn,
+          Math.min(turned, Math.PI * 2 - turned) / DT
+        );
+        crowd.tip = Math.max(crowd.tip, Math.abs(pitch - was.pitch) / DT);
+        crowd.side = Math.max(crowd.side, Math.abs(sideways));
+      }
+      const far = Math.hypot(x - you.x, z - you.z);
+      if (was && down > 200 && far < 60) crowd.near = Math.min(crowd.near, far);
+      was = now;
+    }
   }
   all.push({
     wild: line.wild,
@@ -290,6 +328,15 @@ check(
     .join(', ')} units off)`
 );
 check(
+  crowd.turn < 4 && crowd.tip < 5 && crowd.side < 35,
+  `the others never jerk about: they turn ${crowd.turn.toFixed(1)}, tip ${crowd.tip.toFixed(1)} radians/s and step aside at ${crowd.side | 0} units/s, at most`
+);
+check(
+  crowd.under < 0.01 && crowd.over < 12,
+  `they keep to the snow, but for a hop (${crowd.over.toFixed(1)} up)`
+);
+check(crowd.near > 6, `and out of your way (${crowd.near.toFixed(0)} units)`);
+check(
   rounds.length === SEEDS.length &&
     rounds.every((r) =>
       [r.free, r.tucked, r.turning, r.hard, r.right].every(
@@ -303,6 +350,10 @@ check(
     (r) => ![r.free, r.tucked, r.turning, r.right].some((s) => s.falls)
   ),
   'nobody falls on it either'
+);
+check(
+  rounds.every((r) => r.free.near > 7),
+  `no trees stand in the middle of it (${rounds.map((r) => r.free.near | 0).join(', ')} units off)`
 );
 check(
   rounds.every((r) => r.angle > 1),
