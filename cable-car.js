@@ -22,8 +22,9 @@ import {
 } from './terrain-geometry.js';
 import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
-import {CABLE, RUN, cabinAt, runAt, runLength} from './cable-logic.js';
-import {forkSign, wayRoundAt, wayRoundLength} from './round-logic.js';
+import {CABLE, RUN, cabinAt, runLength} from './cable-logic.js';
+import {moveSkier, newcomer} from './ski-crowd.js';
+import {forkSign, wayRoundLength} from './round-logic.js';
 import {
   CABIN,
   cabinModel,
@@ -105,7 +106,7 @@ function cableCar(line) {
   let spray;
   const crowd = line.wild ? FEW : SKIERS;
   const racers = line.wild ? 0 : RACERS;
-  const people = []; // {down, speed, off, swing, wave, phase, aside, way}
+  const people = []; // (ski-crowd.js)
   {
     middle = new THREE.Vector3(
       (line.x0 + line.x1) / 2,
@@ -148,7 +149,7 @@ function cableCar(line) {
       gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
     }
     if (line.round) {
-      sign = instances((models.sign ??= forkSignModel()), boatMat, 1);
+      sign = instances(forkSignModel(line.wild), boatMat, 1);
       sign.setMatrixAt(0, _m.makeScale(0, 0, 0));
       signAt = forkSign(line);
     }
@@ -176,20 +177,19 @@ function cableCar(line) {
       const racer = i < racers;
       // (every other one goes round the mountain, where there's a run for it)
       const round = !racer && !!line.round && i % 2 === 0;
-      people.push({
-        round,
-        down:
-          ((i + roll(1) * 0.7) / (racer ? racers : crowd - racers)) *
-          (round ? wayRoundLength(line) : runLength(line)),
-        speed: racer ? 37 : 20 + roll(2) * 13,
-        off: racer ? RUN.COURSE : line.wild ? 0 : -34 + roll(3) * 38,
-        swing: racer ? RUN.SWING : 6 + roll(4) * 8,
-        wave: racer ? RUN.GATES * 2 : 62 + roll(5) * 60,
-        phase: racer ? 0 : roll(6) * 6,
-        aside: 0, // out of your way (stepAside)
-        way: 0, // and to which side
-        yaw: 0,
-      });
+      people.push(
+        newcomer({
+          round,
+          down:
+            ((i + roll(1) * 0.7) / (racer ? racers : crowd - racers)) *
+            (round ? wayRoundLength(line) : runLength(line)),
+          speed: racer ? 37 : 20 + roll(2) * 13,
+          off: racer ? RUN.COURSE : line.wild ? 0 : -34 + roll(3) * 38,
+          swing: racer ? RUN.SWING : 6 + roll(4) * 8,
+          wave: racer ? RUN.GATES * 2 : 62 + roll(5) * 60,
+          phase: racer ? 0 : roll(6) * 6,
+        })
+      );
     }
     for (const mesh of [skiers, spray]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -239,61 +239,16 @@ function cableCar(line) {
   function clearTheWay(skier) {
     you = skier;
   }
-  const ROOM = 15; // units to each side
-  function stepAside(p, x, z, delta) {
-    let want = 0;
-    if (you) {
-      const dx = x - you.x;
-      const dz = z - you.z;
-      // (up the run there)
-      const ux = p.round ? -Math.sin(p.yaw) : line.dx;
-      const uz = p.round ? -Math.cos(p.yaw) : line.dz;
-      const along = dx * ux + dz * uz;
-      const across = dz * ux - dx * uz;
-      // (sooner for those below you, who you're coming up to)
-      if (along > -75 && along < 30 && Math.abs(across - p.aside) < ROOM + 4) {
-        if (!p.way) p.way = across < 0 ? -1 : 1;
-        want = p.way * Math.max(0, ROOM - p.way * (across - p.aside));
-      }
-    }
-    if (!want && Math.abs(p.aside) < 0.5) p.way = 0;
-    p.aside += (want - p.aside) * (1 - Math.exp(-delta * (want ? 5 : 0.8)));
-  }
 
   // The skiers, each carving from side to side as they come down
-  const _next = {};
   const _ski = new THREE.Matrix4();
   function updateSkiers(delta) {
     people.forEach((p, i) => {
-      const length = p.round ? wayRoundLength(line) : runLength(line);
-      p.down = (p.down + p.speed * delta) % length;
-      // (a racer's furthest to each side at each gate)
-      const turn = (d) =>
-        ((d - RUN.GATE0) / p.wave) * Math.PI * 2 + p.phase - Math.PI / 2;
-      const at = (d, out) =>
-        (p.round ? wayRoundAt : runAt)(
-          line,
-          d,
-          p.off + p.aside + Math.sin(turn(d)) * p.swing,
-          out
-        );
-      at(p.down, _at);
-      stepAside(p, _at.x, _at.z, delta);
-      at(p.down + 3, _next);
-      const y = snow.ground(_at.x, _at.z);
-      const y2 = snow.ground(_next.x, _next.z);
-      const yaw = Math.atan2(_next.x - _at.x, _next.z - _at.z);
-      p.yaw = yaw;
-      const pitch = Math.atan2(
-        y - y2,
-        Math.hypot(_next.x - _at.x, _next.z - _at.z)
-      );
-      // Leaning into the turn
-      const hard =
-        Math.sin(turn(p.down)) * Math.min(1, (p.swing * 85) / p.wave / 9);
-      _q.setFromEuler(_e.set(pitch, yaw, hard * 0.5, 'YXZ'));
-      const size = _at.end * BIG;
-      _m.compose(_p.set(_at.x, y + 0.1, _at.z), _q, _s.setScalar(size));
+      const {hard} = moveSkier(line, p, delta, snow.ground, you);
+      // (leaning into the turn)
+      _q.setFromEuler(_e.set(p.pitch, p.yaw, hard * 0.5, 'YXZ'));
+      const size = p.end * BIG;
+      _m.compose(_p.set(p.x, p.y + 0.1, p.z), _q, _s.setScalar(size));
       skiers.setMatrixAt(i, _m);
       // Snow off the skis' tails
       const puff = Math.max(0, Math.abs(hard) - 0.4) * 3 * size;
