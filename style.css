@@ -6975,6 +6975,12 @@ body:is(.photo-mode, .riding)
 .fishing-reel.pulling i {
   background: linear-gradient(90deg, #f6c453, #ffd97d);
 }
+.fishing-reel.danger {
+  border-color: rgba(255, 118, 102, 0.95);
+}
+.fishing-reel.danger i {
+  background: linear-gradient(90deg, #e86254, #ff9982);
+}
 .fishing-action {
   min-width: 158px;
   min-height: 50px;
@@ -7006,6 +7012,11 @@ body:is(.photo-mode, .riding)
   background: rgba(42, 34, 22, 0.82);
   border-color: rgba(255, 217, 125, 0.92);
   color: #ffe5a8;
+}
+.fishing-action.danger {
+  background: rgba(82, 24, 22, 0.88);
+  border-color: rgba(255, 126, 112, 0.96);
+  color: #ffd5cf;
 }
 @keyframes fishing-bite-pulse {
   from {

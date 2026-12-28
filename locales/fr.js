@@ -1480,8 +1480,10 @@ export default {
   'Chill mode on: sit back and watch': 'Mode détente activé : détendez-vous',
   'Chill mode off': 'Mode détente désactivé',
   'Hold to cast': 'Maintenir pour lancer',
-  Retrieve: 'Ramener',
-  'Retrieving...': 'Remontée...',
+  'Reel in': 'Ramener',
+  'Reeling in...': 'Remontée...',
+  'It slipped the hook! Ease off when it pulls':
+    "Il s'est décroché ! Relâche quand il tire",
   'Hook!': 'Ferrer !',
   'Ease off': 'Relâcher',
   'Hold to reel': 'Maintenir pour mouliner',

@@ -1454,8 +1454,10 @@ export default {
   'Chill mode on: sit back and watch': 'のんびりモードオン：ゆっくり眺めよう',
   'Chill mode off': 'のんびりモードオフ',
   'Hold to cast': '長押しで投げる',
-  Retrieve: '引き寄せる',
-  'Retrieving...': '引き寄せ中...',
+  'Reel in': '巻き上げる',
+  'Reeling in...': '巻き上げ中...',
+  'It slipped the hook! Ease off when it pulls':
+    '針が外れた！引くときは少し緩めよう',
   'Hook!': 'ヒット！',
   'Ease off': 'ゆるめる',
   'Hold to reel': '長押しで巻く',

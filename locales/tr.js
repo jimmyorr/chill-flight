@@ -1477,8 +1477,10 @@ export default {
   'Chill mode on: sit back and watch': 'Sakin mod açık: arkana yaslan ve izle',
   'Chill mode off': 'Sakin mod kapalı',
   'Hold to cast': 'Atmak için basılı tut',
-  Retrieve: 'Yavaşça çek',
-  'Retrieving...': 'Çekiliyor...',
+  'Reel in': 'Sarmaya başla',
+  'Reeling in...': 'Sarılıyor...',
+  'It slipped the hook! Ease off when it pulls':
+    'Kancadan kurtuldu! Çekerken biraz bırak',
   'Hook!': 'Takıldı!',
   'Ease off': 'Gevşet',
   'Hold to reel': 'Sarmak için basılı tut',

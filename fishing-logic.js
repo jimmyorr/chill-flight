@@ -21,6 +21,7 @@ export const LIFT_TIME = 0.35; // smooth lift-out after slow retrieve reaches do
 export const REEL_TIME = 1.35; // reference baseline
 export const LANDING_LEAP_TIME = 0.56; // joyful 3D fish leap out of water into showcase
 export const BITE_WINDOW = 5.2; // generous, low-stress hook window (seconds)
+export const OVER_TENSION_ESCAPE_TIME = 1.45; // sustained redline before fighting fish slips hook
 export const CATCH_DISMISS_GUARD = 0.45; // ignore accidental dismiss right at landing
 export const CATCH_DISPLAY_TIME = 5.5; // chill-mode showcase display duration
 export const SWIRL_RADIUS = 8.5; // bonus landing radius around a rising-fish swirl
@@ -893,6 +894,7 @@ export function createFishingState(
     fishEffort: 'resting', // 'resting' | 'pulling'
     effortTimer: 1.35,
     tension: 0,
+    overTensionTime: 0,
     fishSway: 0,
     swayDir: 1,
     dragSlipping: false,
@@ -979,6 +981,7 @@ function beginReeling(fs, isNight) {
   fs.fishEffort = 'resting';
   fs.effortTimer = inanimate ? 99 : 1.35 + fs.rng() * 0.45;
   fs.tension = 0.22;
+  fs.overTensionTime = 0;
   fs.fishSway = 0;
   fs.swayDir = fs.rng() < 0.5 ? -1 : 1;
   fs.dragSlipping = false;
@@ -1187,8 +1190,8 @@ export function stepFishing(
           events.push('fish_pull');
         }
       } else {
-        // Easing off tires the fish 1.6x faster so it settles back to resting
-        fs.effortTimer -= delta * (pullingNow ? 1.0 : 1.6);
+        // Easing off tires the fish ~2.5x faster than brute-forcing against its pull
+        fs.effortTimer -= delta * (pullingNow ? 0.65 : 1.6);
         if (fs.effortTimer <= 0) {
           fs.fishEffort = 'resting';
           fs.effortTimer = 1.8 + fs.rng() * 0.8;
@@ -1207,6 +1210,7 @@ export function stepFishing(
 
     if (fs.fishEffort === 'resting') {
       fs.dragSlipping = false;
+      fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.5);
       if (pullingNow) {
         fs.reelProgress = Math.min(1, fs.reelProgress + baseRate * delta);
         fs.tension = Math.min(0.45, fs.tension + delta * 0.4);
@@ -1220,11 +1224,28 @@ export function stepFishing(
       if (pullingNow) {
         fs.tension = Math.min(1, fs.tension + delta * 0.55);
         if (fs.tension > 0.72) {
-          // Soft drag-clutch slip: zero line snaps, clear tactile cue to ease off
+          // Drag clutch slips and strips line back; sustained redline on
+          // fighting fish (tier >= 1) lets the fish gently slip the hook
           fs.dragSlipping = true;
-          fs.reelProgress = Math.max(0.08, fs.reelProgress - delta * 0.05);
+          fs.reelProgress = Math.max(0.06, fs.reelProgress - delta * 0.12);
+          if (!fs.isInanimate && fs.fightTier >= 1 && fs.tension >= 0.98) {
+            fs.overTensionTime += delta;
+            if (fs.overTensionTime >= OVER_TENSION_ESCAPE_TIME) {
+              fs.phase = 'idle';
+              fs.phaseTime = 0;
+              fs.hookedCatch = null;
+              fs.tension = 0;
+              fs.overTensionTime = 0;
+              fs.dragSlipping = false;
+              fs.actionHeld = false;
+              fs.chillTimer = 0;
+              events.push('escaped');
+              return events;
+            }
+          }
         } else {
           fs.dragSlipping = false;
+          fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 1.2);
           fs.reelProgress = Math.min(
             1,
             fs.reelProgress + baseRate * 0.22 * delta
@@ -1232,7 +1253,8 @@ export function stepFishing(
         }
       } else {
         fs.dragSlipping = false;
-        fs.tension = Math.max(0, fs.tension - delta * 0.95);
+        fs.tension = Math.max(0, fs.tension - delta * 1.1);
+        fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.2);
       }
     }
 

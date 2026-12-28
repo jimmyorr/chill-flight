@@ -1495,15 +1495,19 @@ function updateActionUI() {
     ui.meterFillEl.style.width = `${Math.round(fstate.charge * 100)}%`;
   }
   ui.reelEl.hidden = p !== 'reeling';
+  const danger =
+    p === 'reeling' && (fstate.dragSlipping || fstate.overTensionTime > 0.05);
   if (p === 'reeling') {
     ui.reelFillEl.style.width = `${Math.round(fstate.reelProgress * 100)}%`;
     ui.reelEl.classList.toggle('pulling', fstate.fishEffort === 'pulling');
+    ui.reelEl.classList.toggle('danger', danger);
   }
   ui.actionBtn.classList.toggle('bite', p === 'bite');
   ui.actionBtn.classList.toggle(
     'ease',
     p === 'reeling' && fstate.fishEffort === 'pulling'
   );
+  ui.actionBtn.classList.toggle('danger', danger);
   if (p === 'idle') {
     ui.actionBtn.textContent = t('Hold to cast');
   } else if (p === 'charging') {
@@ -1511,9 +1515,9 @@ function updateActionUI() {
   } else if (p === 'casting') {
     ui.actionBtn.textContent = t('Casting...');
   } else if (p === 'waiting') {
-    ui.actionBtn.textContent = t('Retrieve');
+    ui.actionBtn.textContent = t('Reel in');
   } else if (p === 'lifting') {
-    ui.actionBtn.textContent = t('Retrieving...');
+    ui.actionBtn.textContent = t('Reeling in...');
   } else if (p === 'bite') {
     ui.actionBtn.textContent = t('Hook!');
   } else if (p === 'reeling') {
@@ -2030,6 +2034,18 @@ function stepFishingFrame(delta) {
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.5);
     } else if (ev === 'swam_away') {
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.6);
+    } else if (ev === 'escaped') {
+      playFishingRelease();
+      uiImpactHaptic('MEDIUM');
+      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.35);
+      throwUp(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
+        color: SPRAY_COLOR,
+        speed: 5.4,
+        spread: 1.4,
+        size: 0.6,
+        life: 0.5,
+      });
+      showHint(t('It slipped the hook! Ease off when it pulls'), 3400);
     } else if (ev === 'landing') {
       const special =
         fstate.hookedCatch &&

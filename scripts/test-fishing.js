@@ -306,6 +306,28 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     `reeling scales naturally with cast distance (${shortReel.toFixed(1)}s short vs ${longReel.toFixed(1)}s long)`
   );
 
+  // Ignoring Ease off at sustained redline tension lets fighting fish slip the hook
+  {
+    const brute = createFishingState('boat', 888);
+    brute.phase = 'reeling';
+    brute.hookDist = 120;
+    brute.fightTier = 2;
+    brute.isInanimate = false;
+    brute.fishEffort = 'pulling';
+    brute.effortTimer = 4.0;
+    brute.tension = 0.85;
+    brute.reelProgress = 0.35;
+    setActionHeld(brute, true);
+    let escaped = false;
+    for (let i = 0; i < 60 && !escaped; i++) {
+      if (stepFishing(brute, 0.05).includes('escaped')) escaped = true;
+    }
+    check(
+      escaped && brute.phase === 'idle',
+      'ignoring Ease off at sustained redline lets fighting fish slip the hook'
+    );
+  }
+
   // All 15 sculpted catch models produce rich finite vertex/normal geometry + live tail swish
   let allModelsValid = true;
   let liveFishCount = 0;

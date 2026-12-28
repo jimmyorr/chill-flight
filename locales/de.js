@@ -1487,8 +1487,10 @@ export default {
   'Chill mode on: sit back and watch': 'Entspannungsmodus an: einfach zusehen',
   'Chill mode off': 'Entspannungsmodus aus',
   'Hold to cast': 'Halten zum Auswerfen',
-  Retrieve: 'Einholen',
-  'Retrieving...': 'Wird eingeholt...',
+  'Reel in': 'Einholen',
+  'Reeling in...': 'Wird eingeholt...',
+  'It slipped the hook! Ease off when it pulls':
+    'Vom Haken geschlüpft! Lass beim Ziehen kurz locker',
   'Hook!': 'Anbiss!',
   'Ease off': 'Nachlassen',
   'Hold to reel': 'Halten zum Einholen',

@@ -1440,8 +1440,10 @@ export default {
   'Chill mode on: sit back and watch': '여유 모드 켜짐: 편하게 감상하세요',
   'Chill mode off': '여유 모드 꺼짐',
   'Hold to cast': '길게 눌러 던지기',
-  Retrieve: '천천히 감기',
-  'Retrieving...': '감는 중...',
+  'Reel in': '감아 들이기',
+  'Reeling in...': '감는 중...',
+  'It slipped the hook! Ease off when it pulls':
+    '바늘에서 빠졌어요! 당길 때는 잠깐 힘을 빼세요',
   'Hook!': '입질!',
   'Ease off': '힘 빼기',
   'Hold to reel': '길게 눌러 감기',
