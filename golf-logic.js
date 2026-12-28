@@ -665,6 +665,9 @@ const GROUND = {
 };
 const WIND = 0.24; // How hard it pushes, a second, for each m/s of wind
 const DROPS_AT = 2.3 * M; // A ball rolling faster than this runs over the cup
+const CUP_DROP = GOLF.CUP * 1.2; // Matches drawn dark cup + overhanging lip
+const CUP_PULL = 1.6; // Generous chill "gimme" pull-in radius (~0.4m from cup center)
+const CUP_PULL_EXTRA = 1.15 * M; // Net pull over green drag so dying balls never freeze on the rim
 
 export const newBall = (x, y, z) => ({
   x,
@@ -766,9 +769,24 @@ function stepOnce(ball, hole, ground, wind) {
   }
   const like = GROUND[lie];
   const {x: gx, z: gz} = slopeAt(ground, ball.x, ball.z);
-  const pullX = (-gx * G * 5) / 7;
-  const pullZ = (-gz * G * 5) / 7;
+  let pullX = (-gx * G * 5) / 7;
+  let pullZ = (-gz * G * 5) / 7;
   let speed = Math.hypot(ball.vx, ball.vz);
+  const far0 = Math.hypot(cx, cz);
+  if (far0 < CUP_DROP && speed < DROPS_AT) {
+    drop(ball, hole);
+    return;
+  }
+  if (far0 < CUP_PULL && far0 > 1e-4) {
+    // Dying near the cup, it leans in (faster near the lip, gentle gimme pull out to CUP_PULL)
+    const t = Math.max(0, (far0 - CUP_DROP) / (CUP_PULL - CUP_DROP));
+    const maxSpeed = (0.9 - 0.45 * t) * M;
+    if (speed < maxSpeed) {
+      const pull = like.drag + CUP_PULL_EXTRA;
+      pullX += (cx / far0) * pull;
+      pullZ += (cz / far0) * pull;
+    }
+  }
   if (speed < 0.25 && Math.hypot(pullX, pullZ) < like.drag) {
     ball.vx = ball.vy = ball.vz = 0;
     ball.moving = false;
@@ -777,8 +795,6 @@ function stepOnce(ball, hole, ground, wind) {
   const slow = speed > 0 ? Math.max(0, 1 - (like.drag * h) / speed) : 0;
   ball.vx = ball.vx * slow + pullX * h;
   ball.vz = ball.vz * slow + pullZ * h;
-  const x = ball.x;
-  const z = ball.z;
   ball.x += ball.vx * h;
   ball.z += ball.vz * h;
   const y = ground(ball.x, ball.z);
@@ -792,17 +808,13 @@ function stepOnce(ball, hole, ground, wind) {
   }
   ball.y = y;
   const far = Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
-  if (far < GOLF.CUP) {
+  if (far < CUP_DROP) {
     if (speed < DROPS_AT) drop(ball, hole);
     else {
       // Too fast: it catches the rim, and loses some of its pace
       ball.vx *= 1 - 3 * h;
       ball.vz *= 1 - 3 * h;
     }
-  } else if (far < GOLF.CUP * 2.2 && speed < 0.8 * M) {
-    // (dying by the cup, it leans in: this is a kind course)
-    ball.vx += ((hole.cup.x - x) / far) * 1.5 * M * h;
-    ball.vz += ((hole.cup.z - z) / far) * 1.5 * M * h;
   }
 }
 

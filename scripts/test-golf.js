@@ -306,8 +306,22 @@ for (let day = 0; day < 12; day++) {
     return b.holed;
   };
   check(putt(3.3) && putt(4.5), 'A good putt drops');
+  check(putt(2.7), 'A putt dying inside the chill gimme zone leans in');
   check(!putt(2.5), 'A short one stops short');
   check(!putt(16), 'One hit much too hard runs over the cup');
+
+  // A ball barely moving on the lip or resting ~35cm away rolls in (even on a sloped green)
+  const rimBall = {...newBall(cup.x - 0.65, 0, cup.z), vx: 0.1, moving: true};
+  rollOut(rimBall, hole, flat);
+  const gimmeBall = {...newBall(cup.x - 1.4, 0, cup.z), vx: 0.05, moving: true};
+  rollOut(gimmeBall, hole, (x) => (x - cup.x) * 0.05);
+  const wideFast = newBall(cup.x - 3 * M, 0, cup.z + 1.45);
+  hit(wideFast, putter, 5 * M, Math.PI / 2);
+  rollOut(wideFast, hole, flat);
+  check(
+    rimBall.holed && gimmeBall.holed && !wideFast.holed,
+    'Dying balls near the cup drop in while brisk wide misses roll past'
+  );
 
   const shot = (frame) => {
     const b = newBall(start.x, 0, start.z);
