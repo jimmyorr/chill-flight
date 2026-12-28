@@ -1390,6 +1390,7 @@ export default {
   'Play again': 'Zagraj ponownie',
   'Change club': 'Zmień kij',
   Scout: 'Podgląd',
+  Slopes: 'Nachylenie',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Przeciągnij w bok, aby wycelować. Pociągnij w tył i puść, aby uderzyć.',
   Golf: 'Golf',

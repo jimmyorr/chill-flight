@@ -104,10 +104,18 @@ export function holeModel(hole) {
       across.map((a) => {
         const c = middle + a;
         const {x, z} = fromHole(hole, s, c, _p);
-        const under = patches.some(
-          (p) => outsideBlob(p, s, c) < (ponds.includes(p) ? 21 : -2)
-        );
-        const p = put(s, c, under ? -1.3 : 0);
+        let lift = 0;
+        for (const p of patches) {
+          const d = outsideBlob(p, s, c);
+          if (ponds.includes(p)) {
+            if (d < 21) lift = Math.min(lift, -1.3);
+          } else if (bunkers.includes(p)) {
+            if (d < 10) lift = Math.min(lift, -2.8);
+          } else if (d < -2) {
+            lift = Math.min(lift, -1.3);
+          }
+        }
+        const p = put(s, c, lift);
         p.out = outsideHole(hole, x, z) > 24;
         return p;
       })
@@ -135,11 +143,22 @@ export function holeModel(hole) {
 
   // The rest in rings: how far out each reaches (as a share of its radius,
   // and past it), and its color
+  const hazards = [...bunkers, ...ponds];
   const blob = (p, rings, sides) => {
     const at = ([share, past, lift], k) => {
       const a = (k / sides) * Math.PI * 2;
       const r = blobRadius(p, a) * share + past;
-      return put(p.s + Math.cos(a) * r, p.c + Math.sin(a) * r, lift);
+      const vs = p.s + Math.cos(a) * r;
+      const vc = p.c + Math.sin(a) * r;
+      // Tuck outer grass lips down if they reach into a neighboring bunker or pond
+      let l = lift;
+      if (
+        past > 0 &&
+        hazards.some((o) => o !== p && outsideBlob(o, vs, vc) < 0)
+      ) {
+        l = Math.min(l, -1.6);
+      }
+      return put(vs, vc, l);
     };
     for (let i = 1; i < rings.length; i++) {
       for (let k = 0; k < sides; k++) {
@@ -187,10 +206,10 @@ export function holeModel(hole) {
         [0.7, 0, L, SAND],
         [1, 0, L, SAND],
         [1, 4, L + 0.1, [LIP]],
-        [1, 9, L, [LIP]],
-        [1, 14, -0.7, [ROUGH[1]]],
+        [1, 10, L, [LIP]],
+        [1, 15, -0.8, [ROUGH[1]]],
       ],
-      26
+      28
     );
   }
   for (const p of ponds) {
@@ -843,56 +862,134 @@ export const CLUB_FIT = {
 export const BALL_AHEAD = CLUB_FIT.long.ahead;
 export const clubStance = (id) => (CLUB_FIT[id] ?? CLUB_FIT.long).ahead;
 
-// Helper box in Builder local coordinates
-function clubBox(b, x0, x1, y0, y1, z0, z1, hex) {
-  const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
-  b.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex, c);
-  b.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex, c);
-  b.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, c);
-  b.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, c);
-  b.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], hex, c);
-  b.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], hex, c);
+// Sculpted lofted wood head along heel-to-toe (z) with oval/teardrop cross-sections
+function loftWood(b, rings, sides, color) {
+  const at = ([z, xc, rx, yc, ry], k) => {
+    const a = ((k + 0.5) / sides) * Math.PI * 2;
+    return [xc + Math.cos(a) * rx, yc + Math.sin(a) * ry, z];
+  };
+  for (let i = 1; i < rings.length; i++) {
+    const [p, q] = [rings[i - 1], rings[i]];
+    const from = [(p[1] + q[1]) / 2, (p[3] + q[3]) / 2, (p[0] + q[0]) / 2];
+    for (let k = 0; k < sides; k++) {
+      const hex = typeof color === 'function' ? color(i, k) : color;
+      b.quad(at(p, k), at(p, k + 1), at(q, k + 1), at(q, k), hex, from);
+    }
+  }
 }
 
-/** Distinct low-poly golf club head geometry for each club id ('driver', 'long',
- *  'short', 'wedge', 'putter'). Origin is at the hosel sole (y = 0): +x is
- *  toward the ball/target, +y is up, +z is heel-to-toe away from the golfer. */
+// Thin angled golf iron / wedge blade with tapered heel-to-toe profile & real loft
+function bladeHead(
+  b,
+  {toe, heelH, toeH, thick, loftRad, bodyHex, faceHex, backHex}
+) {
+  const half = thick * 0.5;
+  const tanL = Math.tan(loftRad);
+  const hLean = heelH * tanL;
+  const tLean = toeH * tanL;
+  const p0 = [half, 0, -0.02]; // heel sole front
+  const p1 = [-half, 0, -0.02]; // heel sole back
+  const p2 = [half, 0, toe]; // toe sole front
+  const p3 = [-half - 0.015, 0, toe]; // toe sole back
+  const p4 = [half - hLean, heelH, 0.01]; // heel top front
+  const p5 = [-half - hLean, heelH, 0.01]; // heel top back
+  const p6 = [half - tLean, toeH, toe]; // toe top front
+  const p7 = [-half - 0.01 - tLean, toeH, toe]; // toe top back
+  const c = [-0.03, toeH * 0.45, toe * 0.5];
+  b.quad(p0, p2, p6, p4, faceHex, c); // angled hitting face (+x)
+  b.quad(p3, p1, p5, p7, backHex, c); // back cavity (-x)
+  b.quad(p4, p6, p7, p5, bodyHex, c); // thin topline (+y)
+  b.quad(p1, p3, p2, p0, bodyHex, c); // flat sole (-y)
+  b.quad(p2, p3, p7, p6, bodyHex, c); // toe edge (+z)
+  b.quad(p1, p0, p4, p5, bodyHex, c); // heel edge (-z)
+}
+
+/** Distinct sculpted low-poly golf club head geometry for each club id
+ *  ('driver', 'long', 'short', 'wedge', 'putter'). Origin is at the hosel sole
+ *  (y = 0): +x is toward the ball/target, +y is up, +z is heel-to-toe. */
 export function clubHeadModel(id = 'long') {
   const b = new Builder();
   const HOSEL = 0x1e242d;
+  // Compact tapered hosel collar where shaft meets heel
+  loft(
+    b,
+    [
+      [0.01, 0.036, 0.036],
+      [0.14, 0.03, 0.03],
+    ],
+    6,
+    HOSEL,
+    'y'
+  );
   if (id === 'driver') {
-    // Sleek matte-titanium driver head with bright silver face & white crown dot
-    clubBox(b, -0.07, 0.07, 0.04, 0.22, -0.06, 0.06, HOSEL);
-    clubBox(b, -0.46, 0.11, 0.0, 0.3, -0.05, 0.62, 0x202834);
-    clubBox(b, -0.38, 0.06, 0.3, 0.34, 0.03, 0.54, 0x2c3648);
-    clubBox(b, 0.11, 0.15, 0.02, 0.28, -0.01, 0.58, 0xe4eaf0);
-    clubBox(b, -0.1, 0.02, 0.34, 0.365, 0.24, 0.35, 0xffffff);
+    // Sleek sculpted teardrop matte-titanium driver with brushed silver face
+    const SIDES = 8;
+    loftWood(
+      b,
+      [
+        [-0.03, -0.02, 0.012, 0.08, 0.018],
+        [0.02, -0.05, 0.095, 0.09, 0.082],
+        [0.14, -0.11, 0.175, 0.096, 0.096],
+        [0.28, -0.105, 0.165, 0.096, 0.094],
+        [0.37, -0.065, 0.11, 0.092, 0.075],
+        [0.42, -0.03, 0.015, 0.085, 0.02],
+      ],
+      SIDES,
+      (i, k) => {
+        if (k === 0 || k === SIDES - 1) return 0xe4ebf2; // brushed silver face
+        if (k === 4 || k === 5) return 0x3b4554; // satin titanium sole
+        return i === 3 && k === 2 ? 0x2e394a : 0x1f2733; // dark titanium crown
+      }
+    );
     return b.geometry();
   }
   if (id === 'putter') {
-    // Wide flat-bottom mallet / T-bar putter head with bold white sightline
-    clubBox(b, -0.06, 0.06, 0.04, 0.18, -0.05, 0.05, HOSEL);
-    clubBox(b, -0.12, 0.12, 0.0, 0.17, -0.34, 0.4, 0x2a3240);
-    clubBox(b, -0.36, -0.12, 0.0, 0.14, -0.18, 0.24, 0x394354);
-    clubBox(b, -0.32, 0.1, 0.14, 0.18, -0.02, 0.06, 0xf8fafc);
-    clubBox(b, 0.12, 0.15, 0.01, 0.15, -0.3, 0.36, 0xd8dfe8);
+    // Slim low-profile classic blade/half-mallet putter with delicate white line
+    const SIDES = 8;
+    loftWood(
+      b,
+      [
+        [-0.22, -0.02, 0.01, 0.048, 0.012],
+        [-0.19, -0.025, 0.062, 0.048, 0.046],
+        [0.02, -0.055, 0.092, 0.05, 0.048],
+        [0.22, -0.025, 0.062, 0.048, 0.046],
+        [0.25, -0.02, 0.01, 0.048, 0.012],
+      ],
+      SIDES,
+      (i, k) => {
+        if (k === 0 || k === SIDES - 1) return 0xdce3ec; // milled face
+        if (i === 2 && k === 2) return 0xf8fafc; // crisp center alignment sightline
+        return 0x2c3544; // satin slate body
+      }
+    );
     return b.geometry();
   }
   if (id === 'wedge') {
-    // Compact high-lofted satin-copper wedge blade
-    clubBox(b, -0.06, 0.06, 0.04, 0.2, -0.05, 0.05, HOSEL);
-    clubBox(b, -0.18, 0.08, 0.0, 0.25, -0.03, 0.48, 0xbf9363);
-    clubBox(b, 0.06, 0.12, 0.01, 0.24, 0.0, 0.45, 0xe8d0ad);
-    clubBox(b, -0.21, -0.17, 0.03, 0.19, 0.06, 0.42, 0x8f6942);
+    // Compact thin high-lofted satin-copper wedge blade
+    bladeHead(b, {
+      toe: 0.34,
+      heelH: 0.11,
+      toeH: 0.2,
+      thick: 0.05,
+      loftRad: 0.84,
+      bodyHex: 0xc29563,
+      faceHex: 0xebd4b2,
+      backHex: 0x946d45,
+    });
     return b.geometry();
   }
-  // Long iron (sleeker/wider) vs. short iron (taller/lofted cavity-back blade)
-  const tall = id === 'short' ? 0.25 : 0.2;
-  const toe = id === 'short' ? 0.48 : 0.56;
-  clubBox(b, -0.06, 0.06, 0.04, 0.2, -0.05, 0.05, HOSEL);
-  clubBox(b, -0.14, 0.08, 0.0, tall, -0.03, toe, 0xcad3dc);
-  clubBox(b, 0.06, 0.11, 0.01, tall - 0.01, 0.0, toe - 0.03, 0xf0f5fa);
-  clubBox(b, -0.17, -0.13, 0.04, tall - 0.05, 0.07, toe - 0.07, 0x3b4656);
+  // Thin angled chrome iron blade: long iron (sleeker, lower loft) vs short iron
+  const isShort = id === 'short';
+  bladeHead(b, {
+    toe: isShort ? 0.35 : 0.39,
+    heelH: isShort ? 0.1 : 0.09,
+    toeH: isShort ? 0.185 : 0.155,
+    thick: 0.048,
+    loftRad: isShort ? 0.62 : 0.38,
+    bodyHex: 0xcbd4de,
+    faceHex: 0xf1f6fb,
+    backHex: 0x4b5666,
+  });
   return b.geometry();
 }
 
@@ -934,17 +1031,24 @@ export function poseGolfer(parts, base, pose) {
   const fit = CLUB_FIT[pose.club] ?? CLUB_FIT.long;
   const ballDy = THREE.MathUtils.clamp(pose.ballDy ?? 0, -0.55, 0.55);
   const bent = (1 - stand) * fit.bend;
+  const carry = THREE.MathUtils.clamp(stand, 0, 1);
+  const stillStand = carry * (1 - Math.min(1, stride * 4));
   const through = Math.max(0, -swing);
   // Turning with the arms, and on to the front foot after them
   const turn = -swing * 0.5 * bent + through * 0.18;
   hip.set(
     -swing * 0.07 * bent + through * 0.16,
-    2.7 - 0.1 * bent + Math.abs(Math.cos(walk)) * 0.08 * stride,
+    2.7 -
+      0.1 * bent +
+      stillStand * 0.21 +
+      Math.abs(Math.cos(walk)) * 0.08 * stride,
     -0.34 * bent
   );
   _body.compose(
     hip,
-    _q.setFromEuler(_e.set(0.5 * bent + 0.05, turn, 0, 'YXZ')),
+    _q.setFromEuler(
+      _e.set(0.5 * bent + 0.05 * (1 - stillStand), turn, 0, 'YXZ')
+    ),
     _one
   );
   parts.body.setMatrixAt(0, _m.multiplyMatrices(base, _body));
@@ -985,15 +1089,14 @@ export function poseGolfer(parts, base, pose) {
     tip.y = targetY;
   }
   // Carried along by the side while walking or resting upright after holing out
-  const carry = THREE.MathUtils.clamp(stand, 0, 1);
   if (carry > 0) {
     if (stride > 0.05) {
       _a.set(-0.95, 2.35, 0.15 - Math.sin(walk) * 0.35 * stride);
       _b.set(-1.15, 0.9, -2.3).add(_a);
     } else {
-      // Relaxed standing pose after finishing a hole: club resting upright beside right foot
-      _a.set(-0.95, 2.55, 0.48);
-      _b.set(-1.18, fit.lift + 0.04, 0.72);
+      // Relaxed standing pose after finishing a hole: straight legs, club beside right foot
+      _a.set(-0.88, 2.74, 0.34);
+      _b.set(-1.08, fit.lift + 0.02, 0.54);
     }
     hands.lerp(_a, carry);
     tip.lerp(_b, carry);
@@ -1003,7 +1106,8 @@ export function poseGolfer(parts, base, pose) {
     const side = k ? -1 : 1;
     const step = Math.sin(walk + (k ? Math.PI : 0)) * stride;
     const lift = Math.max(0, Math.cos(walk + (k ? Math.PI : 0))) * stride;
-    foot.set(side * (0.42 + 0.24 * bent), 0.2 + lift * 0.35, step * 0.85);
+    const stanceW = 0.42 - stillStand * 0.06 + 0.24 * bent;
+    foot.set(side * stanceW, 0.2 + lift * 0.35, step * 0.85);
     // (the back heel comes up as they follow through)
     if (k && through > 0) foot.y += Math.min(0.5, through * 0.25);
     _b.set(side * 0.34, -0.1, 0).applyMatrix4(_body);
@@ -1019,9 +1123,9 @@ export function poseGolfer(parts, base, pose) {
     grip.addScaledVector(_d, k ? 0.22 : -0.1);
     if (!k && carry > 0) {
       _a.set(
-        stride > 0.05 ? 1.0 : 0.96,
-        stride > 0.05 ? 2.35 : 2.15,
-        stride > 0.05 ? 0.15 + Math.sin(walk) * 0.75 * stride : 0.18
+        stride > 0.05 ? 1.0 : 0.88,
+        stride > 0.05 ? 2.35 : 2.66,
+        stride > 0.05 ? 0.15 + Math.sin(walk) * 0.75 * stride : 0.14
       );
       grip.lerp(_a, carry);
     }

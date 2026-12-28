@@ -1393,6 +1393,7 @@ export default {
   'Play again': 'Jogar de novo',
   'Change club': 'Trocar de taco',
   Scout: 'Explorar',
+  Slopes: 'Declives',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Arraste para os lados para mirar. Puxe para trás e solte para bater.',
   Golf: 'Golfe',

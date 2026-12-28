@@ -1394,6 +1394,7 @@ export default {
   'Play again': 'Gioca ancora',
   'Change club': 'Cambia bastone',
   Scout: 'Esplora',
+  Slopes: 'Pendenze',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Trascina di lato per mirare. Tira indietro e rilascia per colpire.',
   Golf: 'Golf',

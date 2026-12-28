@@ -1390,6 +1390,7 @@ export default {
   'Play again': 'Грати ще раз',
   'Change club': 'Змінити ключку',
   Scout: 'Огляд',
+  Slopes: 'Ухил',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Тягни вбік, щоб прицілитися. Відтягни назад і відпусти, щоб ударити.',
   Golf: 'Гольф',

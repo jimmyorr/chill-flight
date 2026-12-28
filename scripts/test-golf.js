@@ -42,6 +42,7 @@ import {
   golferHead,
   golferOutfit,
   greenGridGeometry,
+  holeModel,
   poseGolfer,
 } from '../golf-models.js';
 
@@ -444,6 +445,28 @@ for (let day = 0; day < 12; day++) {
       grid.attributes.aSlope.array.every(Number.isFinite) &&
       grid.attributes.aMask.array.some((v) => v > 0.5),
     'Green contour grid geometry is valid with upward-facing triangles'
+  );
+
+  // No green rough/fairway triangle pokes above any recessed bunker's sand bowl
+  let bunkerClip = 0;
+  for (const h of world(42).slice(0, 3)) {
+    const geo = holeModel(h);
+    const pos = geo.attributes.position;
+    const col = geo.attributes.color;
+    for (let i = 0; i < pos.count; i += 3) {
+      // Green grass triangles have higher green channel than red (sand has r > g)
+      if (col.getY(i) <= col.getX(i) * 1.02) continue;
+      const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3 + h.x;
+      const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+      const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3 + h.z;
+      if (lieAt(h, cx, cz) !== 'sand') continue;
+      const at = toHole(h, cx, cz);
+      if (cy > holeHeight(h, at.s, at.c) + 0.05) bunkerClip++;
+    }
+  }
+  check(
+    bunkerClip === 0,
+    `No green rough triangles clip into sandtraps (${bunkerClip} clipped)`
   );
 }
 

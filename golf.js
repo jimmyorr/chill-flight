@@ -87,11 +87,11 @@ const OFFER = 700;
 const FORGET = 950;
 const BIG = 1.35; // as the skiers are drawn
 // Pixels: a dead spot, and a full swing's pull (or this share of the screen)
-const PULL = {DEAD: 12, FULL: 235, SHARE: 0.34};
+const PULL = {DEAD: 14, FULL: 320, SHARE: 0.44};
 // Radians a pixel, looking round for a line and once you're pulling back
 const TURN = {FREE: 0.0042, FINE: 0.0009};
-// Calmer keyboard meter: ~2.8s full sweep on shots, ~3.6s on touch putts
-const KEYS = {TURN: 0.55, FINE: 0.12, CHARGE: 0.36, PUTT_CHARGE: 0.28};
+// Relaxed, steady keyboard meter: ~4.5s full sweep on shots, ~7s on putts
+const KEYS = {TURN: 0.55, FINE: 0.12, CHARGE: 0.22, PUTT_CHARGE: 0.14};
 // The swing (seconds): down to the ball, and on through
 const DOWN = 0.17;
 const THROUGH = 0.5;
@@ -276,7 +276,7 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   // Green-reading contour grid: subtle white grid + animated downhill slope beads
   // (alpha-preserving CustomBlending keeps anime ink outlines clean over the green)
   greenGridMat = new THREE.ShaderMaterial({
-    uniforms: {uTime: {value: 0}},
+    uniforms: {uTime: {value: 0}, uLight: {value: 1}},
     vertexShader: `
       attribute vec2 aGrid;
       attribute vec2 aSlope;
@@ -293,6 +293,7 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform float uLight;
       varying vec2 vGrid;
       varying vec2 vSlope;
       varying float vMask;
@@ -300,30 +301,30 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
         if (vMask < 0.01) discard;
         vec2 f = fract(vGrid);
         vec2 d = min(f, 1.0 - f);
-        float line = 1.0 - smoothstep(0.016, 0.04, min(d.x, d.y));
-        // Shear-free round downhill beads sliding along each grid line
+        float line = 1.0 - smoothstep(0.014, 0.036, min(d.x, d.y));
+        // Gentle, slow shear-free downhill beads gliding calmly along grid lines
         vec2 off = fract(vGrid + 0.5) - 0.5;
         float sx = vSlope.x > 0.0 ? -1.0 : 1.0;
         float sy = vSlope.y > 0.0 ? -1.0 : 1.0;
-        float bxPos = fract(vGrid.x - sx * uTime * 0.62) - 0.5;
-        float byPos = fract(vGrid.y - sy * uTime * 0.62) - 0.5;
-        float bx = (1.0 - smoothstep(0.048, 0.088, length(vec2(bxPos, off.y)))) *
-          smoothstep(0.004, 0.022, abs(vSlope.x));
-        float by = (1.0 - smoothstep(0.048, 0.088, length(vec2(off.x, byPos)))) *
-          smoothstep(0.004, 0.022, abs(vSlope.y));
+        float bxPos = fract(vGrid.x - sx * uTime * 0.16) - 0.5;
+        float byPos = fract(vGrid.y - sy * uTime * 0.16) - 0.5;
+        float bx = (1.0 - smoothstep(0.036, 0.072, length(vec2(bxPos, off.y)))) *
+          smoothstep(0.005, 0.024, abs(vSlope.x));
+        float by = (1.0 - smoothstep(0.036, 0.072, length(vec2(off.x, byPos)))) *
+          smoothstep(0.005, 0.024, abs(vSlope.y));
         float bead = max(bx, by);
         float mag = length(vSlope);
-        float steep = smoothstep(0.012, 0.055, mag);
-        vec3 cFlat = vec3(0.95, 0.99, 0.97);
-        vec3 cMid = vec3(1.0, 0.85, 0.28);
-        vec3 cSteep = vec3(1.0, 0.42, 0.24);
+        float steep = smoothstep(0.014, 0.058, mag);
+        vec3 cFlat = vec3(0.92, 0.98, 0.95);
+        vec3 cMid = vec3(1.0, 0.87, 0.36);
+        vec3 cSteep = vec3(1.0, 0.48, 0.3);
         vec3 beadCol = mix(
           mix(cFlat, cMid, smoothstep(0.0, 0.55, steep)),
           cSteep,
           smoothstep(0.45, 1.0, steep)
         );
-        vec3 col = mix(vec3(0.94, 0.98, 0.96), beadCol, clamp(bead * 1.4, 0.0, 1.0));
-        float alpha = (line * 0.24 + bead * 0.84) * vMask;
+        vec3 col = mix(vec3(0.92, 0.97, 0.95), beadCol, clamp(bead * 1.3, 0.0, 1.0));
+        float alpha = (line * 0.17 + bead * 0.58) * vMask * uLight;
         if (alpha < 0.015) discard;
         gl_FragColor = vec4(col, alpha);
       }
@@ -520,6 +521,7 @@ root.innerHTML = `
   <div class="golf-pull" hidden><i></i><em>⚑</em><b></b></div>
   <div class="golf-bar">
     <button type="button" class="golf-club"></button>
+    <button type="button" class="golf-slopes" aria-pressed="false" hidden></button>
     <button type="button" class="golf-scout" aria-pressed="false"></button>
   </div>
   <div class="golf-result" hidden><b></b><span></span><table></table></div>
@@ -545,6 +547,7 @@ const pullText = find('.golf-pull b');
 const pullFlag = find('.golf-pull em');
 const barEl = find('.golf-bar');
 const clubBtn = find('.golf-club');
+const slopesBtn = find('.golf-slopes');
 const scoutBtn = find('.golf-scout');
 const resultEl = find('.golf-result');
 const resultTop = find('.golf-result b');
@@ -683,6 +686,7 @@ let toGo = 0;
 let yaw = 0; // The way you're aiming
 let power = 0;
 let scout = false; // Elevated target / green-reading camera toggle
+let showSlopes = false; // Temporary green contour toggle (off by default)
 const scoutTarget = {x: 0, z: 0};
 let struck = null; // {far, yaw} of the shot being played
 let spot = null; // Where it was hit from
@@ -709,6 +713,7 @@ function toMode(next) {
   mode = next;
   clock = 0;
   if (next !== 'aim') scout = false;
+  if (next === 'done' || next === 'show' || next === 'walk') showSlopes = false;
 }
 
 function aimWell() {
@@ -728,6 +733,7 @@ function aimWell() {
   finger = null;
   charge = 0;
   scout = false;
+  showSlopes = false;
 }
 
 const gone = () => Math.hypot(ball.x - spot.x, ball.z - spot.z);
@@ -919,6 +925,12 @@ function toggleScout() {
   if (scout) seedScoutTarget();
 }
 
+function toggleSlopes() {
+  if (mode !== 'aim' || power > 0.03) return;
+  uiImpactHaptic('LIGHT');
+  showSlopes = !showSlopes;
+}
+
 function nextClub() {
   if (mode !== 'aim') return;
   uiImpactHaptic('LIGHT');
@@ -930,6 +942,7 @@ function nextClub() {
   tellCard();
 }
 clubBtn.addEventListener('click', nextClub);
+slopesBtn.addEventListener('click', toggleSlopes);
 scoutBtn.addEventListener('click', toggleScout);
 
 // --- THE THUMB AND THE KEYS ---
@@ -992,6 +1005,7 @@ window.addEventListener(
       return;
     }
     if (e.code === 'KeyC') nextClub();
+    if (e.code === 'KeyG') toggleSlopes();
     if (e.code === 'KeyV' || e.code === 'ArrowUp' || e.code === 'KeyW') {
       toggleScout();
     }
@@ -1035,11 +1049,10 @@ function readKeys(delta) {
     power = 0;
     return;
   }
-  // Smooth, calm sweep up to full and back down with gentle dwell near 0% and 100%
+  // Steady, unhurried linear sweep up to full and back down (never speeds up mid-bar)
   const rate = CLUBS[club].putts ? KEYS.PUTT_CHARGE : KEYS.CHARGE;
   charge += delta * rate;
-  const tri = 1 - Math.abs(1 - (charge % 2));
-  power = tri * 0.35 + (0.5 - 0.5 * Math.cos(tri * Math.PI)) * 0.65;
+  power = 1 - Math.abs(1 - (charge % 2));
 }
 
 // --- ON AND OFF ---
@@ -1058,6 +1071,8 @@ function label() {
   closeBtn.title = t('Back to flying');
   closeBtn.setAttribute('aria-label', t('Back to flying'));
   clubBtn.title = t('Change club');
+  slopesBtn.textContent = t('Slopes');
+  slopesBtn.title = t('Slopes');
   scoutBtn.textContent = t('Scout');
   scoutBtn.title = t('Scout');
   windEl.lastChild.textContent = IMPERIAL
@@ -1091,6 +1106,7 @@ export function goGolfing(to = courses[0]) {
 function leftIt() {
   on = false;
   scout = false;
+  showSlopes = false;
   finger = null;
   held.clear();
   clearRibbon();
@@ -1126,7 +1142,11 @@ const _cam = new THREE.Vector3();
  *  once per frame while flying. */
 export function updateGolf() {
   if (!parts) return;
-  if (greenGridMat) greenGridMat.uniforms.uTime.value = time;
+  if (greenGridMat) {
+    greenGridMat.uniforms.uTime.value = time;
+    greenGridMat.uniforms.uLight.value =
+      0.42 + 0.58 * (state.sunLightFactor ?? 1);
+  }
   const eyeAt = getCameraWorldPosition(_cam);
   const reach = terrainUniforms.uRenderRadius.value;
   for (const c of courses) {
@@ -1160,10 +1180,7 @@ export function updateGolf() {
           active &&
           mode !== 'done' &&
           mode !== 'show' &&
-          (CLUBS[club].putts ||
-            lie === 'green' ||
-            scout ||
-            (mode === 'aim' && toGo < 25 * M));
+          (showSlopes || scout);
       }
     }
     for (const {mesh} of woods) mesh.visible = any && mesh.count > 0;
@@ -1659,6 +1676,11 @@ function showScreen() {
   windEl.hidden = Boolean(CLUBS[club].putts) || mode === 'done';
   barEl.hidden = mode !== 'aim';
   barEl.classList.toggle('away', power > 0);
+  const nearGreen =
+    Boolean(CLUBS[club].putts) || lie === 'green' || toGo < 35 * M;
+  slopesBtn.hidden = !nearGreen;
+  slopesBtn.classList.toggle('active', showSlopes);
+  slopesBtn.setAttribute('aria-pressed', showSlopes ? 'true' : 'false');
   scoutBtn.classList.toggle('active', scout);
   scoutBtn.setAttribute('aria-pressed', scout ? 'true' : 'false');
   pullEl.hidden = mode !== 'aim' || power <= 0;
@@ -1740,6 +1762,7 @@ export const __golf = () => ({
   yaw,
   power,
   scout,
+  showSlopes,
   ball,
   hole,
   scores,

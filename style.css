@@ -6647,6 +6647,7 @@ body:is(.photo-mode, .riding)
   transition: opacity 0.2s ease;
 }
 .golf-club,
+.golf-slopes,
 .golf-scout {
   min-height: 44px;
   padding: 10px 18px;
@@ -6662,6 +6663,7 @@ body:is(.photo-mode, .riding)
     border-color 0.16s ease,
     color 0.16s ease;
 }
+.golf-slopes.active,
 .golf-scout.active {
   background: rgba(255, 210, 87, 0.92);
   border-color: rgba(255, 245, 200, 0.95);
