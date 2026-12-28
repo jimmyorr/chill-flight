@@ -17,10 +17,10 @@ export const ROUND = {
   OWN: 12, // this near its middle you're on it, not on the straight one
   GRADE: [0.27, 0.8], // how steep it can be
   JOINING: 1.3, // and just before they meet again
-  CORE: 62, // half of it, level across
+  CORE: 54, // half of it, level across
   WIDTH: 52, // and of that kept clear of trees
-  REACH: 420, // how far from it the land is changed, at most
-  WALL: 1.1, // how far a cutting or a bank runs out, of its height
+  REACH: 460, // how far from it the land is changed, at most
+  WALL: 1.75, // how far a cutting or a bank runs out, of its height
   ENDS: 100, // over which that comes and goes
 };
 
@@ -30,6 +30,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (t) => {
   t = clamp(t, 0, 1);
   return t * t * (3 - 2 * t);
+};
+const smoother = (t) => {
+  t = clamp(t, 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
 };
 
 // A smooth curve through the points, its own points STEP apart
@@ -383,8 +387,8 @@ export function carveRound(line, n, x, z) {
   const end =
     smooth((lodge - 60) / 60) *
     smooth(Math.min(along - 35, round.length - along) / ENDS);
-  const wall = clamp(Math.abs(n - bed) * WALL, 60, REACH - CORE - 10);
-  const t = smooth((Math.sqrt(least) - CORE) / wall);
+  const wall = clamp(Math.abs(n - bed) * WALL, 110, REACH - CORE - 10);
+  const t = smoother((Math.sqrt(least) - CORE) / wall);
   return (
     n +
     (bed - n) * (1 - t) * end * (1 - onStraight(line, x, z, Math.sqrt(least)))
