@@ -27,6 +27,8 @@ import {moveSkier, newcomer} from './ski-crowd.js';
 import {forkSign, wayRoundLength} from './round-logic.js';
 import {
   CABIN,
+  backcountryCairnModel,
+  backcountryHutModel,
   cabinModel,
   forkSignModel,
   gatesModel,
@@ -35,6 +37,8 @@ import {
   skierModel,
 } from './cable-models.js';
 import {puffGeometry} from './rail-models.js';
+import {snowPuff} from './particles.js';
+import {backcountryLandmarks} from './ski-jumps.js';
 import {snowOn} from './ski-snow.js';
 import {lightsOn} from './ski-lights.js';
 
@@ -102,6 +106,14 @@ function cableCar(line) {
   let gates;
   let sign;
   let signAt; // {x, z, yaw}, where two runs part
+  let hutMesh;
+  let cairnMesh;
+  const landmarkList = backcountryLandmarks(
+    line,
+    ChillFlightLogic.WORLD_SEED,
+    getElevation,
+    snow.jumps
+  );
   let skiers;
   let spray;
   const crowd = line.wild ? FEW : SKIERS;
@@ -121,6 +133,11 @@ function cableCar(line) {
       x.forEach((x, i) => {
         roam = Math.max(roam, Math.hypot(x - middle.x, z[i] - middle.z));
       });
+    }
+    for (const p of [...landmarkList.huts, ...landmarkList.cairns]) {
+      roam = Math.max(roam, Math.hypot(p.x - middle.x, p.z - middle.z) + 40);
+    }
+    if (roam > line.length / 2) {
       const high = Math.hypot(roam, line.y1 - line.y0) + 120;
       wide = new THREE.Sphere(middle, high);
     }
@@ -152,6 +169,30 @@ function cableCar(line) {
       sign = instances(forkSignModel(line.wild), boatMat, 1);
       sign.setMatrixAt(0, _m.makeScale(0, 0, 0));
       signAt = forkSign(line);
+    }
+    if (landmarkList.huts.length) {
+      hutMesh = instances(
+        (models.backcountryHut ??= backcountryHutModel()),
+        boatMat,
+        landmarkList.huts.length
+      );
+      hutMesh.name = 'ski-backcountry-huts';
+      for (let i = 0; i < landmarkList.huts.length; i++) {
+        hutMesh.setMatrixAt(i, _m.makeScale(0, 0, 0));
+      }
+      hutMesh.boundingSphere = wide;
+    }
+    if (landmarkList.cairns.length) {
+      cairnMesh = instances(
+        (models.backcountryCairn ??= backcountryCairnModel()),
+        boatMat,
+        landmarkList.cairns.length
+      );
+      cairnMesh.name = 'ski-backcountry-cairns';
+      for (let i = 0; i < landmarkList.cairns.length; i++) {
+        cairnMesh.setMatrixAt(i, _m.makeScale(0, 0, 0));
+      }
+      cairnMesh.boundingSphere = wide;
     }
     skiers = instances((models.skier ??= skierModel()), boatMat, crowd);
     skiers.name = 'skiers';
@@ -242,7 +283,9 @@ function cableCar(line) {
 
   // The skiers, each carving from side to side as they come down
   const _ski = new THREE.Matrix4();
-  function updateSkiers(delta) {
+  const _none = new THREE.Matrix4().makeScale(0, 0, 0);
+  const _vel = {x: 0, y: 0, z: 0};
+  function updateSkiers(delta, eye) {
     people.forEach((p, i) => {
       const {hard} = moveSkier(line, p, delta, snow.ground, you);
       // (leaning into the turn)
@@ -250,8 +293,46 @@ function cableCar(line) {
       const size = p.end * BIG;
       _m.compose(_p.set(p.x, p.y + 0.1, p.z), _q, _s.setScalar(size));
       skiers.setMatrixAt(i, _m);
-      // Snow off the skis' tails
-      const puff = Math.max(0, Math.abs(hard) - 0.4) * 3 * size;
+      const dist = Math.hypot(p.x - eye.x, p.z - eye.z);
+      // Up close (skiing nearby or overhead in the cabin), emit the same soft
+      // snowPuff spray as the player; far away keep the cheap 3-sphere proxy
+      const farProxy = THREE.MathUtils.smoothstep(dist, 280, 380);
+      if (dist < 300 && p.end > 0.25 && delta > 0) {
+        const edge = Math.max(0, Math.abs(hard) - 0.28);
+        p.sprayOwed = Math.min(
+          4,
+          (p.sprayOwed || 0) + delta * edge * 36 * p.end
+        );
+        if (p.sprayOwed >= 1) {
+          const sin = Math.sin(p.yaw);
+          const cos = Math.cos(p.yaw);
+          const out = Math.sign(hard) || 1;
+          while (p.sprayOwed >= 1) {
+            p.sprayOwed -= 1;
+            const back = 0.6 + Math.random() * 2.2;
+            const side =
+              out * (0.8 + Math.random() * 0.75) + (Math.random() - 0.5) * 0.8;
+            const fast = 9 + Math.random() * 11 * edge;
+            _vel.x = sin * p.speed * 0.42 + cos * out * fast;
+            _vel.y = 2.8 + Math.random() * 6.5 * edge;
+            _vel.z = cos * p.speed * 0.42 - sin * out * fast;
+            snowPuff(
+              p.x - sin * back + cos * side,
+              p.y + 0.25,
+              p.z - cos * back - sin * side,
+              _vel,
+              0.95 + edge * Math.random() * 1.75,
+              0.35 + Math.random() * 0.38
+            );
+          }
+        }
+      }
+      if (farProxy <= 0.001) {
+        for (let k = 0; k < PUFFS; k++) spray.setMatrixAt(i * PUFFS + k, _none);
+        return;
+      }
+      // Snow off the skis' tails (distant aerial view)
+      const puff = Math.max(0, Math.abs(hard) - 0.4) * 3 * size * farProxy;
       _ski.copy(_m);
       for (let k = 0; k < PUFFS; k++) {
         // (each swelling and falling behind in its own time)
@@ -305,6 +386,38 @@ function cableCar(line) {
     sign.instanceMatrix.needsUpdate = true;
   }
 
+  let landmarkSum = NaN;
+  function standLandmarks() {
+    if (!hutMesh && !cairnMesh) return;
+    let sum = 0;
+    const hutY = landmarkList.huts.map((h) => {
+      const y = snow.ground(h.x, h.z) + 0.8;
+      sum += y;
+      return y;
+    });
+    const cairnY = landmarkList.cairns.map((c) => {
+      const y = snow.ground(c.x, c.z);
+      sum += y;
+      return y;
+    });
+    if (sum === landmarkSum) return;
+    landmarkSum = sum;
+    if (hutMesh) {
+      landmarkList.huts.forEach((h, i) => {
+        _m.makeRotationY(h.yaw).setPosition(h.x, hutY[i], h.z);
+        hutMesh.setMatrixAt(i, _m);
+      });
+      hutMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (cairnMesh) {
+      landmarkList.cairns.forEach((c, i) => {
+        _m.makeRotationY(c.yaw).setPosition(c.x, cairnY[i], c.z);
+        cairnMesh.setMatrixAt(i, _m);
+      });
+      cairnMesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function update(delta) {
     turned += delta;
     if (yours < 0) gone = (gone + CABLE.SPEED * delta) % line.total;
@@ -322,8 +435,11 @@ function cableCar(line) {
       sign.visible = skiing;
       if (skiing) standSign();
     }
+    if (hutMesh) hutMesh.visible = skiing;
+    if (cairnMesh) cairnMesh.visible = skiing;
+    if (skiing) standLandmarks();
     if (skiing) snow.update();
-    if (skiing) updateSkiers(delta);
+    if (skiing) updateSkiers(delta, eye);
     if (see) lights.update(dark, skiing);
     else for (const mesh of lights.meshes) mesh.visible = false;
     if (!see) return;
@@ -353,8 +469,13 @@ function cableCar(line) {
     }
   }
 
+  const landmarks = {
+    huts: landmarkList.huts,
+    cairns: landmarkList.cairns,
+    lay: standLandmarks,
+  };
   return {
-    ...{line, snow, lights, signAt, update, forEachPart},
+    ...{line, snow, lights, signAt, landmarks, update, forEachPart},
     ...{clearTheWay, boardCabin, moveCabin},
   };
 }

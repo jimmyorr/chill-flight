@@ -111,6 +111,7 @@ const eye = {
   ready: false,
 };
 const round = lookAbout(ROUND.PITCH); // (from behind them)
+const reveal = {active: false, dir: 1, pull: 0}; // uphill track reveal on finish
 const noise = {edge: 0, wind: 0, deep: 0, air: 0};
 let deep = 0; // 0 on the run, 1 in the powder
 
@@ -239,7 +240,10 @@ root.addEventListener('pointerdown', (e) => {
 root.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger?.id) return;
   const f = finger;
-  if (over) round.drag(e.clientX - f.x, e.clientY - f.y);
+  if (over) {
+    reveal.active = false;
+    round.drag(e.clientX - f.x, e.clientY - f.y);
+  }
   f.x = e.clientX;
   f.y = e.clientY;
   f.x0 = THREE.MathUtils.clamp(f.x0, f.x - THUMB.REACH, f.x + THUMB.REACH);
@@ -308,8 +312,33 @@ function readThumb(delta) {
   let up = 0;
   let down = 0;
   if (over) {
-    // (the finger and the keys are for looking about)
-    round.update(delta, key);
+    if (
+      reveal.active &&
+      key(
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowUp',
+        'ArrowDown',
+        'KeyA',
+        'KeyD',
+        'KeyW',
+        'KeyS'
+      )
+    ) {
+      reveal.active = false;
+    }
+    if (reveal.active) {
+      const targetYaw = reveal.dir * 2.72;
+      const targetPitch = 0.05;
+      const ease = 1 - Math.exp(-delta * 1.55);
+      round.yaw += (targetYaw - round.yaw) * ease;
+      round.pitch += (targetPitch - round.pitch) * ease;
+      reveal.pull += (1 - reveal.pull) * ease;
+      if (Math.abs(targetYaw - round.yaw) < 0.015) reveal.active = false;
+    } else {
+      // (the finger and the keys are for looking about)
+      round.update(delta, key);
+    }
     steer = tuck = brake = 0;
     return;
   }
@@ -361,6 +390,8 @@ function toTheTop() {
   eye.tip = 0;
   eye.airLift = 0;
   round.face(0, 0);
+  reveal.active = false;
+  reveal.pull = 0;
   deep = 0;
   noise.edge = noise.wind = noise.deep = noise.air = 0;
   for (const r of ribbons) r.valid = false;
@@ -375,6 +406,7 @@ const landReady = () => {
   eye.ready = false;
   car.snow.lay();
   car.lights.lay();
+  car.landmarks?.lay?.();
   return true;
 };
 
@@ -584,6 +616,10 @@ function hitThings() {
   bumpInto(line.x0, line.z0, 26);
   bumpInto(line.x1, line.z1, 34);
   if (car.signAt) bumpInto(car.signAt.x, car.signAt.z, 1);
+  if (car.landmarks) {
+    for (const h of car.landmarks.huts) bumpInto(h.x, h.z, 10.5);
+    for (const c of car.landmarks.cairns) bumpInto(c.x, c.z, 2.2);
+  }
 }
 
 let owed = 0;
@@ -777,6 +813,9 @@ function clearTo(x, y, z) {
       stopAt(lamp.bulb.x, lamp.bulb.z, 4.2);
     }
   }
+  if (car.landmarks) {
+    for (const h of car.landmarks.huts) stopAt(h.x, h.z, 10.5 + ROUND.CLEAR);
+  }
   forEachPropNear(s.x, s.z, far + 12, (px, pz, r, base, top) => {
     if (y < top + ROUND.CLEAR) stopAt(px, pz, r + ROUND.CLEAR);
   });
@@ -834,8 +873,8 @@ function lookAfter(delta) {
   let ahead;
   let rise;
   if (over) {
-    back = VIEW.BACK;
-    up = VIEW.UP - eye.slope * VIEW.BACK * 0.6;
+    back = VIEW.BACK + reveal.pull * 7;
+    up = VIEW.UP + reveal.pull * 4 - eye.slope * back * 0.6;
     ahead = VIEW.AHEAD;
     rise = 8.5 + eye.slope * ahead * 0.6;
     // Up over the hill, where that's behind the camera
@@ -934,6 +973,16 @@ function skiAlong(delta) {
     stillFor = skier.speed < 2 && !finger && !held.size ? stillFor + delta : 0;
     if (!over && ((skier.done && skier.speed < 6) || stillFor > 5)) {
       over = true;
+      reveal.active = true;
+      const scoreDir = (dir) => {
+        const a = eye.yaw + dir * 2.72;
+        const cx = skier.x - Math.sin(a) * 34;
+        const cz = skier.z - Math.cos(a) * 34;
+        return (
+          Math.hypot(cx - car.line.x0, cz - car.line.z0) - ground(cx, cz) * 1.4
+        );
+      };
+      reveal.dir = scoreDir(1) >= scoreDir(-1) ? 1 : -1;
       finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
       end.hidden = false;
@@ -948,7 +997,10 @@ function skiAlong(delta) {
 /** Whether you're skiing, and the skier (for tests and scripts). */
 export const isSkiing = () => on;
 export const __skier = () => skier;
-export const __look = (yaw, pitch) => round.face(yaw, pitch);
+export const __look = (yaw, pitch) => {
+  reveal.active = false;
+  round.face(yaw, pitch);
+};
 export {goAgain, goSkiing};
 
 /** Skis on, without waiting, until `down` units of the run are done or a

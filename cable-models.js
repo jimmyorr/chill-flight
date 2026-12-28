@@ -699,9 +699,25 @@ export function shadowBoxes(line) {
   return out;
 }
 
+function loftHead(b, y0, z0, rings, sides, color) {
+  const at = ([y, w, d, off = 0], k) => {
+    const a = ((k + 0.5) / sides) * Math.PI * 2;
+    return [Math.cos(a) * w, y0 + y, z0 + Math.sin(a) * d + off];
+  };
+  for (let i = 1; i < rings.length; i++) {
+    const [p, q] = [rings[i - 1], rings[i]];
+    const mid = y0 + (p[0] + q[0]) / 2;
+    const off = z0 + ((p[3] ?? 0) + (q[3] ?? 0)) / 2;
+    const from = [0, mid, off];
+    for (let k = 0; k < sides; k++) {
+      b.quad(at(p, k), at(p, k + 1), at(q, k + 1), at(q, k), color, from);
+    }
+  }
+}
+
 // --- THE SKIERS ---
 /** A skier, crouched into a turn, facing +z with the skis on y 0. The jacket
- *  is white, for each one's own color. */
+ *  and helmet are white, for each one's own color. */
 export function skierModel() {
   const b = new Builder();
   const PANTS = 0x2f3440;
@@ -717,9 +733,47 @@ export function skierModel() {
     beam(b, [s * 1.35, 3.1, 1.7], [s * 1.9, 0.9, -1.2], 0.12, DARK);
   }
   beam(b, [0, 2.6, -0.45], [0, 4.4, 0.5], 1.5, 0xffffff);
-  box(b, -0.46, 0.46, 4.35, 5.05, 0.25, 1.15, 0xf0c49c);
-  box(b, -0.58, 0.58, 4.85, 5.6, 0.02, 1.2, 0xffffff);
-  box(b, -0.5, 0.5, 4.72, 5.0, 1.1, 1.3, DARK);
+  // Rounded head, helmet, and curved goggles matching the playable skier
+  const y0 = 4.32;
+  const z0 = 0.62;
+  loftHead(
+    b,
+    y0,
+    z0,
+    [
+      [0, 0.28, 0.28, 0.04],
+      [0.2, 0.42, 0.44, 0.08],
+      [0.52, 0.46, 0.48, 0.06],
+    ],
+    8,
+    0xf0c49c
+  );
+  loftHead(
+    b,
+    y0,
+    z0,
+    [
+      [0.22, 0.5, 0.42, -0.14],
+      [0.54, 0.58, 0.62, 0],
+      [0.88, 0.56, 0.6, 0],
+      [1.16, 0.4, 0.44, -0.02],
+      [1.28, 0.02, 0.02, -0.04],
+    ],
+    8,
+    0xffffff
+  );
+  loftHead(
+    b,
+    y0,
+    z0,
+    [
+      [0.42, 0.39, 0.15, 0.49],
+      [0.76, 0.43, 0.15, 0.51],
+      [0.78, 0.02, 0.02, 0.49],
+    ],
+    6,
+    DARK
+  );
   return b.geometry();
 }
 
@@ -856,6 +910,166 @@ export function forkSignModel(wild) {
       [c + way * 1.4, y, zMark],
       [c, y + 0.85, zMark],
       arrowCol
+    );
+  }
+  return b.geometry();
+}
+
+/** A small weathered timber alpine shelter / warming hut for backcountry bowls,
+ *  facing +z, with a deep stone plinth so it roots cleanly into steep snow,
+ *  snow-laden gable roof, stone chimney, warm amber windows, and crossed skis. */
+export function backcountryHutModel() {
+  const b = new Builder();
+  const STONE = 0x565e6b;
+  const STONE_HI = 0x6c7583;
+  const LOG = 0x7d5639;
+  const LOG_DARK = 0x523622;
+  const SLATE = 0x3b4250;
+  const SNOW = 0xf2f5fc;
+  const GLOW = 0xffd782;
+  const DOOR = 0x4b311f;
+
+  // Deep stone foundation plinth so sloping snow never leaves floating corners
+  box(b, -8.4, 8.4, -10, 0.5, -7.2, 7.8, STONE);
+  // Warm timber walls and darker corner posts
+  box(b, -7.6, 7.6, 0.5, 6.8, -6.4, 5.2, LOG);
+  for (const sx of [-7.5, 7.5]) {
+    for (const sz of [-6.3, 5.1]) {
+      box(b, sx - 0.45, sx + 0.45, 0.5, 7.1, sz - 0.45, sz + 0.45, LOG_DARK);
+    }
+  }
+  // Front wooden porch deck and overhang posts
+  box(b, -7.8, 7.8, 0.25, 0.85, 5.2, 7.9, LOG_DARK);
+  for (const sx of [-6.8, 6.8]) {
+    box(b, sx - 0.35, sx + 0.35, 0.85, 6.9, 7.0, 7.7, LOG_DARK);
+  }
+  // Gable triangular end walls (front z = 5.2, back z = -6.4)
+  for (const [z, away] of [
+    [5.22, [0, 8, -4]],
+    [-6.42, [0, 8, 4]],
+  ]) {
+    b.quad(
+      [-7.6, 6.8, z],
+      [7.6, 6.8, z],
+      [0, 12.6, z],
+      [0, 12.6, z],
+      LOG,
+      away
+    );
+  }
+  // Steep pitched roof eaves + thick cozy snow blanket on both slopes
+  const z0 = -7.6;
+  const z1 = 8.6;
+  const eaveX = 9.4;
+  const eaveY = 5.7;
+  const peakY = 13.0;
+  for (const side of [-1, 1]) {
+    const sx = side * eaveX;
+    // Dark slate soffit underside (facing down)
+    b.quad(
+      [0, peakY - 0.55, z0],
+      [0, peakY - 0.55, z1],
+      [sx, eaveY - 0.55, z1],
+      [sx, eaveY - 0.55, z0],
+      SLATE,
+      [0, 18, 0]
+    );
+    // Thick snow cap over the roof slope (facing up)
+    b.quad(
+      [0, peakY + 0.45, z0 - 0.15],
+      [0, peakY + 0.45, z1 + 0.15],
+      [sx * 1.02, eaveY + 0.35, z1 + 0.15],
+      [sx * 1.02, eaveY + 0.35, z0 - 0.15],
+      SNOW,
+      [0, 5, 0]
+    );
+    // Roof edge fascia (front, back, and outer eave)
+    for (const [zf, away] of [
+      [z1 + 0.15, [0, 8, -2]],
+      [z0 - 0.15, [0, 8, 2]],
+    ]) {
+      b.quad(
+        [0, peakY - 0.55, zf],
+        [sx, eaveY - 0.55, zf],
+        [sx * 1.02, eaveY + 0.35, zf],
+        [0, peakY + 0.45, zf],
+        SLATE,
+        away
+      );
+    }
+    b.quad(
+      [sx, eaveY - 0.55, z0],
+      [sx, eaveY - 0.55, z1],
+      [sx * 1.02, eaveY + 0.35, z1 + 0.15],
+      [sx * 1.02, eaveY + 0.35, z0 - 0.15],
+      SNOW,
+      [0, eaveY, 0]
+    );
+  }
+  // Stone chimney with snow lip
+  box(b, 3.4, 5.6, 8.2, 14.5, -4.4, -2.2, STONE_HI);
+  box(b, 3.2, 5.8, 14.5, 15.05, -4.6, -2.0, SNOW);
+  // Front door + warm amber windows (proud of walls to avoid coplanar z-fighting)
+  box(b, -1.6, 1.6, 0.85, 5.3, 5.18, 5.45, DOOR);
+  for (const wx of [-4.6, 4.6]) {
+    box(b, wx - 1.25, wx + 1.25, 2.6, 4.9, 5.18, 5.42, LOG_DARK);
+    box(b, wx - 1.0, wx + 1.0, 2.85, 4.65, 5.42, 5.52, GLOW);
+  }
+  for (const sx of [-1, 1]) {
+    const x0 = sx < 0 ? -7.82 : 7.58;
+    const x1 = sx < 0 ? -7.58 : 7.82;
+    const g0 = sx < 0 ? -7.9 : 7.82;
+    const g1 = sx < 0 ? -7.82 : 7.9;
+    box(b, x0, x1, 2.6, 4.9, -2.1, 1.1, LOG_DARK);
+    box(b, g0, g1, 2.85, 4.65, -1.85, 0.85, GLOW);
+  }
+  // Pair of bright skis leaning by the porch door
+  beam(b, [-2.9, 0.85, 6.2], [-2.0, 5.4, 5.55], 0.18, 0x2aa7a0);
+  beam(b, [-2.2, 0.85, 6.2], [-3.0, 5.4, 5.55], 0.18, 0xe0452e);
+  return b.geometry();
+}
+
+/** A rustic alpine stone cairn and weathered trail pole with a bright wind
+ *  pennant pointing down an inviting backcountry drop-in (+z). */
+export function backcountryCairnModel() {
+  const b = new Builder();
+  const ROCK_A = 0x626a77;
+  const ROCK_B = 0x7a8391;
+  const ROCK_C = 0x525a66;
+  const WOOD = 0x6d482f;
+  const SNOW = 0xf2f5fc;
+  const FLAG = 0xe85a36;
+  const STRIPE = 0xfff3dc;
+
+  // Deep stacked stone cairn base so it sits firmly in sloping snow
+  box(b, -2.0, 2.0, -4.5, 1.4, -1.9, 1.9, ROCK_C);
+  box(b, -1.5, 1.6, 1.2, 2.7, -1.4, 1.5, ROCK_A);
+  box(b, -1.0, 1.1, 2.5, 3.7, -1.0, 1.0, ROCK_B);
+  box(b, -0.75, 0.85, 3.6, 4.15, -0.75, 0.85, SNOW);
+  // Weathered timber pole rising out of the cairn
+  box(b, -0.26, 0.26, -3.5, 12.6, -0.26, 0.26, WOOD);
+  box(b, -0.36, 0.36, 12.6, 12.95, -0.36, 0.36, SNOW);
+  // High-contrast coral-red & cream wind pennant pointing +z (down the line),
+  // with offset planes so back/front faces and stripe never z-fight
+  for (const side of [-1, 1]) {
+    const fx = side * 0.03;
+    const sx = side * 0.08;
+    const away = [-side * 4, 10.8, 1];
+    b.quad(
+      [fx, 12.2, 0.26],
+      [fx, 9.6, 0.26],
+      [fx, 10.6, 4.8],
+      [fx, 11.4, 4.8],
+      FLAG,
+      away
+    );
+    b.quad(
+      [sx, 11.45, 0.28],
+      [sx, 10.55, 0.28],
+      [sx, 10.85, 3.3],
+      [sx, 11.15, 3.3],
+      STRIPE,
+      away
     );
   }
   return b.geometry();

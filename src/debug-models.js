@@ -80,6 +80,8 @@ import {
 import {lookoutModel} from '../lookout-model.js';
 import {BASKET, basketModel} from '../basket-model.js';
 import {
+  backcountryCairnModel,
+  backcountryHutModel,
   cabinModel,
   forkSignModel,
   skierModel,
@@ -1605,6 +1607,15 @@ function viewModel(type, e, colorSeed = 0) {
         const body = new THREE.Mesh(skierModel(), boatMat);
         body.position.set(14, 0, 4);
         previewGroup.add(new THREE.Mesh(forkSignModel(), boatMat), body);
+        break;
+      }
+      case 'ski-backcountry': {
+        const hut = new THREE.Mesh(backcountryHutModel(), boatMat);
+        const cairn = new THREE.Mesh(backcountryCairnModel(), boatMat);
+        cairn.position.set(20, 0, 6);
+        const body = new THREE.Mesh(skierModel(), boatMat);
+        body.position.set(-16, 0, 6);
+        previewGroup.add(hut, cairn, body);
         break;
       }
       case 'lift': {

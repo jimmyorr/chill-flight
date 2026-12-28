@@ -194,3 +194,164 @@ export function jumpsAt(line, jumps, x, z) {
   }
   return 0;
 }
+
+/** Deterministic off-piste alpine landmarks per mountain:
+ *  `{huts: [{x, z, yaw}], cairns: [{x, z, yaw}]}` - a cozy warming shelter in
+ *  the shortcut bowl or flank plus rustic trail cairns marking inviting drop-in
+ *  points off the green switchback and summit shoulder. */
+export function backcountryLandmarks(line, seed, height, jumps = []) {
+  const huts = [];
+  const cairns = [];
+  if (!height) return {huts, cairns};
+  let a = (seed + Math.round(line.x1) * 13107 + 9137) >>> 0 || 1;
+  const random = () => {
+    a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+    return a / 4294967296;
+  };
+  for (let i = 0; i < 4; i++) random();
+  const between = (lo, hi) => lo + (hi - lo) * random();
+
+  const trees = [...gladeTrees(line), ...roundTrees(line)];
+  const towers = line.rope
+    .filter((at) => at.height)
+    .map(({s}) => ({x: line.x0 + line.dx * s, z: line.z0 + line.dz * s}));
+  const jumpPts = jumps.map((j) =>
+    j.natural ? {x: j.x, z: j.z} : runAt(line, j.down, j.off)
+  );
+  const rc = {};
+  const floorY = Math.max(280, line.y0 + 180);
+
+  const slopeAt = (cx, cz) => {
+    const gx = (height(cx + 28, cz) - height(cx - 28, cz)) / 56;
+    const gz = (height(cx, cz + 28) - height(cx, cz - 28)) / 56;
+    return {gx, gz, steep: Math.hypot(gx, gz)};
+  };
+
+  // 1. One scenic alpine backcountry warming hut on a gentle bench in the
+  //    shortcut bowl or flank (checking footprint flatness so plinth seats cleanly)
+  const tryHut = (cx, cz, maxSteep = 0.38, maxSpan = 7.5) => {
+    const y = height(cx, cz);
+    if (y < floorY + 35 || y > line.y1 - 110) return false;
+    const {gx, gz, steep} = slopeAt(cx, cz);
+    if (steep < 0.05 || steep > maxSteep) return false;
+    let lo = y;
+    let hi = y;
+    for (const [ox, oz] of [
+      [-9, -9],
+      [9, -9],
+      [-9, 9],
+      [9, 9],
+    ]) {
+      const cy = height(cx + ox, cz + oz);
+      if (cy < lo) lo = cy;
+      if (cy > hi) hi = cy;
+    }
+    if (hi - lo > maxSpan) return false;
+    runCoords(line, cx, cz, rc);
+    if (Math.abs(rc.off) < 88) return false;
+    if (line.round && onRound(line, cx, cz, 72)) return false;
+    if (Math.hypot(cx - line.x0, cz - line.z0) < 150) return false;
+    if (Math.hypot(cx - line.x1, cz - line.z1) < 150) return false;
+    for (const t of towers) {
+      if (Math.hypot(cx - t.x, cz - t.z) < 62) return false;
+    }
+    for (const tr of trees) {
+      if (Math.hypot(cx - tr.x, cz - tr.z) < 42) return false;
+    }
+    for (const jp of jumpPts) {
+      if (Math.hypot(cx - jp.x, cz - jp.z) < 90) return false;
+    }
+    huts.push({x: cx, z: cz, yaw: Math.atan2(-gx, -gz)});
+    return true;
+  };
+
+  const len = runLength(line);
+  for (const [maxSteep, maxSpan] of [
+    [0.38, 7.5],
+    [0.54, 10.5],
+    [0.74, 14.0],
+    [0.96, 18.0],
+  ]) {
+    if (huts.length) break;
+    if (line.round) {
+      const rLen = wayRoundLength(line);
+      const aPt = {};
+      const bPt = {};
+      for (const u of [0.36, 0.48, 0.6, 0.26, 0.72, 0.8]) {
+        if (huts.length) break;
+        wayRoundAt(line, rLen * u, 0, aPt);
+        runAt(line, len * u, 0, bPt);
+        for (const frac of [0.45, 0.3, 0.62, 0.2, 0.78]) {
+          const cx = aPt.x + (bPt.x - aPt.x) * frac + between(-40, 40);
+          const cz = aPt.z + (bPt.z - aPt.z) * frac + between(-40, 40);
+          if (tryHut(cx, cz, maxSteep, maxSpan)) break;
+        }
+      }
+    }
+    if (!huts.length) {
+      const pt = {};
+      for (const frac of [0.32, 0.46, 0.6, 0.74, 0.22]) {
+        if (huts.length) break;
+        const down = len * frac;
+        for (const off of [-210, -290, -150, 210, 290, -360, 360]) {
+          runAt(line, down + between(-35, 35), off + between(-25, 25), pt);
+          if (tryHut(pt.x, pt.z, maxSteep, maxSpan)) break;
+        }
+      }
+    }
+  }
+
+  // 2. Rustic trail cairns marking shortcut drop-ins off the green switchback
+  //    and the open backcountry right shoulder
+  const tryCairn = (cx, cz, yaw = null) => {
+    const y = height(cx, cz);
+    if (y < floorY || y > line.y1 - 65) return false;
+    const {gx, gz, steep} = slopeAt(cx, cz);
+    if (steep < 0.08 || steep > 1.35) return false;
+    if (Math.hypot(cx - line.x0, cz - line.z0) < 110) return false;
+    if (Math.hypot(cx - line.x1, cz - line.z1) < 110) return false;
+    for (const t of towers) {
+      if (Math.hypot(cx - t.x, cz - t.z) < 36) return false;
+    }
+    for (const tr of trees) {
+      if (Math.hypot(cx - tr.x, cz - tr.z) < 22) return false;
+    }
+    for (const jp of jumpPts) {
+      if (Math.hypot(cx - jp.x, cz - jp.z) < 60) return false;
+    }
+    for (const h of huts) {
+      if (Math.hypot(cx - h.x, cz - h.z) < 55) return false;
+    }
+    for (const c of cairns) {
+      if (Math.hypot(cx - c.x, cz - c.z) < 110) return false;
+    }
+    cairns.push({
+      x: cx,
+      z: cz,
+      yaw: yaw ?? Math.atan2(-gx, -gz),
+    });
+    return true;
+  };
+
+  if (line.round) {
+    const rLen = wayRoundLength(line);
+    const p = {};
+    for (const u of [0.18, 0.34, 0.5]) {
+      // Place along the downhill bowl-side edge of the green switchback
+      for (const edge of [-46, -58, -36]) {
+        wayRoundAt(line, rLen * u, edge, p);
+        if (tryCairn(p.x, p.z)) break;
+      }
+    }
+  }
+  const pt = {};
+  for (const frac of [0.22, 0.44, 0.64]) {
+    if (cairns.length >= 5) break;
+    const down = len * frac;
+    for (const off of [-125, -165, 145]) {
+      runAt(line, down + between(-20, 20), off + between(-18, 18), pt);
+      if (tryCairn(pt.x, pt.z)) break;
+    }
+  }
+  return {huts, cairns};
+}

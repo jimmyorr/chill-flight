@@ -160,6 +160,7 @@ export function snowOn(line) {
   onTopOfSnow(add);
   return {
     meshes,
+    jumps,
     ground: (x, z) => drawnGroundHeight(x, z) + add(x, z),
     /** Called each frame while it's in sight: a jump each time. */
     update() {

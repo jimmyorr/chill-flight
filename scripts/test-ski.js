@@ -13,10 +13,15 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
+import {
+  backcountryCairnModel,
+  backcountryHutModel,
+  skierModel,
+} from '../cable-models.js';
 import {GLADE, gladeTrees, runAt} from '../cable-logic.js';
 import {onRound, roundTrees, runLamps, wayRoundAt} from '../round-logic.js';
 import {moveSkier, newcomer} from '../ski-crowd.js';
-import {JUMP, jumpsAt, jumpsOn} from '../ski-jumps.js';
+import {JUMP, backcountryLandmarks, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
 import {
   LIMB_COUNT,
@@ -144,6 +149,7 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
   const jumps = jumpsOn(line, seed, land);
   const resortJumps = jumps.filter((j) => !j.natural);
   const naturalDrifts = jumps.filter((j) => j.natural);
+  const landmarks = backcountryLandmarks(line, seed, land, jumps);
   snow = (x, z) => jumpsAt(line, jumps, x, z);
   const free = ski(course, () => ({}), gladeTrees(line), -Infinity);
   const tucked = ski(course, () => ({tuck: 1}));
@@ -291,6 +297,7 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       glade,
       jumps: resortJumps,
       drifts: naturalDrifts,
+      landmarks,
       jumping,
       flying,
       wood,
@@ -347,6 +354,22 @@ check(
   `natural backcountry snow drifts sit on every mountain (${all
     .map((w) => w.drifts.length)
     .join(', ')})`
+);
+check(
+  every(
+    (w) =>
+      w.landmarks.huts.length >= 1 &&
+      w.landmarks.cairns.length >= 2 &&
+      [...w.landmarks.huts, ...w.landmarks.cairns].every(
+        (p) =>
+          Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.yaw)
+      )
+  ),
+  `backcountry warming huts (${all
+    .map((w) => w.landmarks.huts.length)
+    .join(',')}) and trail cairns (${all
+    .map((w) => w.landmarks.cairns.length)
+    .join(',')}) sit on every mountain`
 );
 check(
   every((w) => !w.jumping.falls && !w.flying.falls),
@@ -542,6 +565,30 @@ check(
     0
   );
   check(triangles < 2500, `and is ${triangles} triangles`);
+  const hutGeo = backcountryHutModel();
+  const cairnGeo = backcountryCairnModel();
+  const landmarkOk = [hutGeo, cairnGeo].every(
+    (geo) =>
+      geo.attributes.position.count > 0 &&
+      geo.attributes.position.array.every(Number.isFinite) &&
+      geo.attributes.color.array.every(Number.isFinite)
+  );
+  const landmarkTris =
+    (hutGeo.attributes.position.count + cairnGeo.attributes.position.count) / 3;
+  check(
+    landmarkOk && landmarkTris < 600,
+    `backcountry hut and cairn models are valid (${landmarkTris} triangles combined)`
+  );
+  const npcGeo = skierModel();
+  const npcOk =
+    npcGeo.attributes.position.count > 0 &&
+    npcGeo.attributes.position.array.every(Number.isFinite) &&
+    npcGeo.attributes.color.array.every(Number.isFinite);
+  const npcTris = npcGeo.attributes.position.count / 3;
+  check(
+    npcOk && npcTris < 450,
+    `NPC skier model is valid with rounded head (${npcTris} triangles)`
+  );
 }
 
 if (failed) process.exit(1);
