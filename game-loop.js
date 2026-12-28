@@ -197,6 +197,7 @@ import {updateFireworks} from './fireworks.js';
 import {updateLanterns} from './lanterns.js';
 import {updateWatch} from './watch.js';
 import {updateFishing} from './fishing.js';
+import {updateGliding} from './glider.js';
 import {updateMultiplayer} from './multiplayer.js';
 import {updateFight} from './fight.js';
 import {updateBreakables} from './breakables.js';
@@ -868,6 +869,7 @@ function performFrame(timestamp) {
   updateLanterns(delta);
   updateWatch(delta);
   updateFishing(delta);
+  updateGliding(delta);
   settleOffers();
   // --- SHADOW TEXEL SNAPPING (View-Space) ---
   updateShadowSnapping();

@@ -1046,6 +1046,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Zieh nach links und rechts zum Lenken, nach oben für mehr Tempo',
   'Ski again': 'Noch einmal',
+  'Hang gliding': 'Drachenfliegen',
+  'Soar off giant peaks': 'Von riesigen Gipfeln gleiten',
+  'Hang glide': 'Drachenfliegen',
+  'Glide again': 'Noch einmal gleiten',
+  'Drag to steer, push up to dive, pull down to soar':
+    'Ziehen zum Lenken, nach oben zum Sinken, nach unten zum Gleiten',
   'Ride the cable car': 'Mit der Seilbahn fahren',
   'Watch the fireworks': 'Feuerwerk ansehen',
   'Watch the lanterns': 'Laternen ansehen',

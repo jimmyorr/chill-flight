@@ -39,6 +39,7 @@ export const SFX_EVENTS = [
   {key: 'railClack', label: 'Riding over rail joints'},
   {key: 'trainWhistle', label: 'Steam train whistle'},
   {key: 'ski', label: 'Skis on snow and the wind'},
+  {key: 'glider', label: 'Hang gliding wind and thermals'},
   {key: 'golf', label: 'Golf'},
   {key: 'ferryHorn', label: 'Ferry horn'},
   {key: 'bump', label: 'Bumping into other planes'},
@@ -740,6 +741,82 @@ export function playSkiPop(loud = 0.5, force = false) {
     gain: 0.14 * s,
     attack: 0.012,
     decay: 0.15,
+  });
+}
+
+// --- HANG GLIDING ---
+let lastThermalSfx = 0;
+/** Uplifting sail-snap & breeze rush as the hang glider leaps off the cliff deck. */
+export function playGlideLaunch(force = false) {
+  if ((!force && !isSfxEventEnabled('glider')) || !ready(force)) return;
+  const now = ctx.currentTime;
+  noiseBurst(now, {
+    type: 'bandpass',
+    freq: 420,
+    freqEnd: 1350,
+    gain: 0.22,
+    attack: 0.03,
+    decay: 0.42,
+  });
+  tone(now + 0.02, {
+    type: 'sine',
+    freq: 294,
+    freqEnd: 440,
+    gain: 0.07,
+    attack: 0.02,
+    decay: 0.34,
+  });
+}
+
+/** Warm airy shimmer chord when catching a rising thermal updraft. */
+export function playThermalLift(force = false) {
+  if ((!force && !isSfxEventEnabled('glider')) || !ready(force)) return;
+  const now = ctx.currentTime;
+  if (!force && now - lastThermalSfx < 2.2) return;
+  lastThermalSfx = now;
+  noiseBurst(now, {
+    type: 'bandpass',
+    freq: 620,
+    freqEnd: 1580,
+    gain: 0.11,
+    attack: 0.08,
+    decay: 0.55,
+  });
+  for (const [delay, hz] of [
+    [0, 523.25],
+    [0.09, 659.25],
+    [0.19, 783.99],
+  ]) {
+    tone(now + delay, {
+      type: 'sine',
+      freq: hz,
+      freqEnd: hz * 1.015,
+      gain: 0.05,
+      attack: 0.03,
+      decay: 0.48,
+    });
+  }
+}
+
+/** Gentle fabric rustle & soft landing step as feet meet the valley floor. */
+export function playGlideTouchdown(force = false) {
+  if ((!force && !isSfxEventEnabled('glider')) || !ready(force)) return;
+  const now = ctx.currentTime;
+  noiseBurst(now, {
+    type: 'lowpass',
+    freq: 680,
+    freqEnd: 260,
+    gain: 0.18,
+    attack: 0.015,
+    decay: 0.28,
+  });
+  tone(now, {
+    type: 'triangle',
+    freq: 150,
+    freqEnd: 78,
+    gain: 0.11,
+    attack: 0.008,
+    decay: 0.14,
   });
 }
 
@@ -2579,6 +2656,11 @@ export const SFX_EVENT_PLAYERS = {
   trainWhistle: () => playTrainWhistle(0.9, true),
   ferryHorn: () => playFerryHorn(0.9, true),
   ski: () => playSnowThump(0.9, true),
+  glider: () => {
+    playGlideLaunch(true);
+    setTimeout(() => playThermalLift(true), 650);
+    setTimeout(() => playGlideTouchdown(true), 1450);
+  },
   golf: () => {
     playGolfHit('shot', 1, true);
     setTimeout(() => playBallLand('fairway', 0.8, true), 900);
@@ -2931,24 +3013,31 @@ export function updateSfxEvents(delta, rain = 0) {
   setLoop(loops.water.filter.frequency, 450 + waterRoll * 1600);
 
   // Falling: wind rushing past as the plane drops out of the sky, below its
-  // stall speed (the speed multiplier is in 150-knot steps)
+  // stall speed (the speed multiplier is in 150-knot steps), or rushing past
+  // skis / a hang glider sail
   const airborne = !onGround && !onWater && !state.isFreeCamera;
   const skiAir = skis ? skis.air || 0 : 0;
+  const glider = state.riding === 'glide' && !paused ? state.gliderNoise : null;
+  const gliderThermal = glider ? glider.thermal || 0 : 0;
   const falling = preview.fall
     ? 0.8
     : skis
       ? skis.wind * 0.5 + skiAir * 0.16
-      : airborne && speed * 150 < planeHandling().stallKts
-        ? THREE.MathUtils.clamp(fallRate / 120, 0, 1)
-        : 0;
+      : glider
+        ? 0.14 + glider.wind * 0.52 + gliderThermal * 0.12
+        : airborne && speed * 150 < planeHandling().stallKts
+          ? THREE.MathUtils.clamp(fallRate / 120, 0, 1)
+          : 0;
+  const windKey = skis ? 'ski' : glider ? 'glider' : 'fall';
   setLoop(
     loops.fall.gain.gain,
-    isSfxEventEnabled(skis ? 'ski' : 'fall') || preview.fall
-      ? 0.45 * falling
-      : 0,
+    isSfxEventEnabled(windKey) || preview.fall ? 0.45 * falling : 0,
     0.2
   );
-  setLoop(loops.fall.filter.frequency, 500 + falling * 900 + skiAir * 320);
+  setLoop(
+    loops.fall.filter.frequency,
+    500 + falling * 900 + skiAir * 320 + gliderThermal * 420
+  );
 
   // Rain on the canopy
   const rainAmount = preview.rain ? 1 : THREE.MathUtils.clamp(rain, 0, 1);

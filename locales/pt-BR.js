@@ -1038,6 +1038,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Arraste para os lados para virar e para cima para ir mais rápido',
   'Ski again': 'Esquiar de novo',
+  'Hang gliding': 'Asa-delta',
+  'Soar off giant peaks': 'Plane de picos gigantes',
+  'Hang glide': 'Voar de asa-delta',
+  'Glide again': 'Planar de novo',
+  'Drag to steer, push up to dive, pull down to soar':
+    'Arraste para virar, empurre para cima para mergulhar, puxe para baixo para planar',
   'Ride the cable car': 'Pegar o teleférico',
   'Watch the fireworks': 'Ver os fogos de artifício',
   'Watch the lanterns': 'Ver as lanternas',

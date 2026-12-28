@@ -1019,6 +1019,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     '左右にドラッグで曲がり、上に押すと速くなります',
   'Ski again': 'もう一度滑る',
+  'Hang gliding': 'ハンググライダー',
+  'Soar off giant peaks': '巨大な峰から滑空',
+  'Hang glide': 'ハンググライダー',
+  'Glide again': 'もう一度滑空',
+  'Drag to steer, push up to dive, pull down to soar':
+    'ドラッグで旋回、上で加速、下でふわりと滑空',
   'Ride the cable car': 'ロープウェイに乗る',
   'Watch the fireworks': '花火を眺める',
   'Watch the lanterns': 'ランタンを眺める',

@@ -1042,6 +1042,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Dönmek için sağa sola sürükle, hızlanmak için yukarı it',
   'Ski again': 'Tekrar kay',
+  'Hang gliding': 'Yelken kanat',
+  'Soar off giant peaks': 'Dev zirvelerden süzül',
+  'Hang glide': 'Yelken kanatla uç',
+  'Glide again': 'Tekrar süzül',
+  'Drag to steer, push up to dive, pull down to soar':
+    'Yönlendirmek için sürükle, dalmak için yukarı it, süzülmek için aşağı çek',
   'Ride the cable car': 'Teleferiğe bin',
   'Watch the fireworks': 'Havai fişekleri izle',
   'Watch the lanterns': 'Fenerleri izle',

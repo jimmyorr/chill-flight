@@ -1006,6 +1006,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     '좌우로 끌어 방향을 바꾸고, 위로 밀면 더 빨라져요',
   'Ski again': '다시 타기',
+  'Hang gliding': '행글라이딩',
+  'Soar off giant peaks': '거대한 봉우리에서 활강',
+  'Hang glide': '행글라이딩',
+  'Glide again': '다시 활강하기',
+  'Drag to steer, push up to dive, pull down to soar':
+    '드래그로 조종하고, 위로 밀어 가속, 아래로 당겨 활공하세요',
   'Ride the cable car': '케이블카 타기',
   'Watch the fireworks': '불꽃놀이 보기',
   'Watch the lanterns': '풍등 보기',

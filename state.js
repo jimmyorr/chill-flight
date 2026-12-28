@@ -358,6 +358,8 @@ export const state = {
   riding: false,
   // How loud your skis are (ski.js): {edge, wind}, 0 to 1
   skiNoise: null,
+  // Hang-gliding wind & thermal breeze levels (glider.js): {wind, thermal}
+  gliderNoise: null,
   // Scripted post-warp chunk drain & instant sky/fog snap (dev-browser.js)
   fastChunkDrain: false,
   snapEnvironment: false,

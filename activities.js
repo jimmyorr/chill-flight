@@ -22,6 +22,7 @@ import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
 import {golfOpen, golfPlaces} from './golf.js';
 import {fishingOpen, fishingPlaces} from './fishing.js';
+import {gliderOpen, gliderPlaces} from './glider.js';
 import {canWatch, sitDown} from './watch.js';
 import {goBack, goRacing, isVisiting, tracksOpen} from './track-visit.js';
 
@@ -47,6 +48,14 @@ const ACTIVITIES = [
         name: t(car.line.name),
         go: () => goSkiing(car),
       })),
+  },
+  {
+    id: 'glider',
+    name: () => t('Hang gliding'),
+    about: () => t('Soar off giant peaks'),
+    on: gliderOpen,
+    flat: true,
+    places: gliderPlaces,
   },
   {
     id: 'golf',

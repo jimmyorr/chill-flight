@@ -6357,7 +6357,8 @@ body:is(.photo-mode, .riding)
 .seat-view,
 #golf,
 #fishing,
-#skiing {
+#skiing,
+#gliding {
   position: fixed;
   inset: 0;
   z-index: 900;
@@ -6378,13 +6379,16 @@ body:is(.photo-mode, .riding)
 #fishing [hidden],
 #fishing[hidden],
 #skiing [hidden],
-#skiing[hidden] {
+#skiing[hidden],
+#gliding [hidden],
+#gliding[hidden] {
   display: none;
 }
 .seat-view,
 #golf,
 #fishing,
-#skiing {
+#skiing,
+#gliding {
   z-index: 139; /* under the pause menu */
   cursor: grab;
 }

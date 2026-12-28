@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+/**
+ * scripts/test-glider.js
+ *
+ * Deterministic pure-Node verification of hang-gliding physics (glider-logic.js)
+ * and sculpted 3D models (glider-models.js) across all three giant mountains:
+ *  - Brisk cliff launch run transitions smoothly into gliding off every peak
+ *  - Steering left/right banks cleanly and turns the expected direction
+ *  - Diving builds speed and steeper sink; flaring slows speed and minimizes sink
+ *  - Thermals lift the glider smoothly and stay capped beneath the cloud deck
+ *  - Ridge lift activates gently near steep mountain walls
+ *  - Cliff-wall cushion prevents crashes when steering straight toward sheer rock
+ *  - Marine ground-effect water skim prevents splashdown over Jade Monolith's bay
+ *  - Soft dry-land flare completes touchdown cleanly with zero failure states
+ *  - Frame-rate independence (60 fps vs 20 fps)
+ *  - All 8 plane liveries and all 3 mountain launch decks/thermals build valid geometry
+ */
+import * as THREE from 'three';
+import {ChillFlightLogic} from '../chill-flight-logic.js';
+import {simplex} from '../noise.js';
+import {skierOutfit} from '../ski-models.js';
+import {
+  GLIDE,
+  gliderThermals,
+  newGlider,
+  ridgeLiftAt,
+  stepGlider,
+  thermalLiftAt,
+} from '../glider-logic.js';
+import {
+  buildGliderPreview,
+  gliderWingModel,
+  launchDeckModel,
+  thermalRibbonGeometry,
+  windsockConeModel,
+} from '../glider-models.js';
+
+ChillFlightLogic.WORLD_SEED = 20260101;
+simplex.seed(20260101);
+ChillFlightLogic.setRoadNoise(simplex);
+
+const CONSTANTS = {WATER_LEVEL: 40, MOUNTAIN_LEVEL: 180};
+const ground = (x, z) =>
+  ChillFlightLogic.getElevation(x, z, simplex, CONSTANTS);
+
+let failed = false;
+function check(ok, what, detail = '') {
+  if (ok) {
+    console.log(`  Passed: ${what}`);
+  } else {
+    console.error(`  FAILED: ${what}${detail ? ` (${detail})` : ''}`);
+    failed = true;
+  }
+}
+
+console.log('Testing hang gliding physics and models...');
+
+const giants = ChillFlightLogic.worldGiants();
+check(giants.length === 3, 'all 3 giant mountains available for hang gliding');
+
+// 1. Launch, hands-off glide, and thermals on every giant mountain
+for (const giant of giants) {
+  const thermals = gliderThermals(giant, ground, 40);
+  check(
+    thermals.length === 6 &&
+      thermals.every(
+        (th) => Number.isFinite(th.x) && th.topY <= GLIDE.CEILING_MAX
+      ),
+    `${giant.NAME}: 6 deterministic thermal columns generated beneath cloud deck`
+  );
+
+  const g = newGlider(giant, ground, thermals);
+  check(
+    g.phase === 'run' && g.y > 2500,
+    `${giant.NAME}: spawns on high launch deck (${Math.round(g.y)} m)`
+  );
+
+  let launched = false;
+  for (let i = 0; i < 180; i++) {
+    stepGlider(
+      g,
+      1 / 60,
+      {steer: 0, dive: 0, flare: 0},
+      giant,
+      ground,
+      thermals
+    );
+    if (g.justLaunched) launched = true;
+  }
+  check(
+    launched && g.phase === 'glide' && g.agl > 400,
+    `${giant.NAME}: cliff launch transitions into open-air soaring (agl=${Math.round(g.agl)} m, speed=${Math.round(g.speed)})`
+  );
+}
+
+// 2. Steering sign, banking, diving vs flaring
+const crest = giants[0];
+const crestThermals = gliderThermals(crest, ground, 40);
+const launchGlider = () => {
+  const g = newGlider(crest, ground, crestThermals);
+  for (let i = 0; i < 150; i++) {
+    stepGlider(
+      g,
+      1 / 60,
+      {steer: 0, dive: 0, flare: 0},
+      crest,
+      ground,
+      crestThermals
+    );
+  }
+  return g;
+};
+
+const gLeft = launchGlider();
+const yaw0 = gLeft.yaw;
+for (let i = 0; i < 120; i++) {
+  stepGlider(
+    gLeft,
+    1 / 60,
+    {steer: 1, dive: 0, flare: 0},
+    crest,
+    ground,
+    crestThermals
+  );
+}
+const leftDelta = Math.atan2(
+  Math.sin(gLeft.yaw - yaw0),
+  Math.cos(gLeft.yaw - yaw0)
+);
+check(
+  leftDelta > 0.45 && gLeft.bank > 0.35,
+  `steering left banks left and increases yaw cleanly (dYaw=${leftDelta.toFixed(2)}, bank=${gLeft.bank.toFixed(2)})`
+);
+
+const gRight = launchGlider();
+for (let i = 0; i < 120; i++) {
+  stepGlider(
+    gRight,
+    1 / 60,
+    {steer: -1, dive: 0, flare: 0},
+    crest,
+    ground,
+    crestThermals
+  );
+}
+const rightDelta = Math.atan2(
+  Math.sin(gRight.yaw - yaw0),
+  Math.cos(gRight.yaw - yaw0)
+);
+check(
+  rightDelta < -0.45 && gRight.bank < -0.35,
+  `steering right banks right and decreases yaw cleanly (dYaw=${rightDelta.toFixed(2)}, bank=${gRight.bank.toFixed(2)})`
+);
+
+const gDive = launchGlider();
+const gFlare = launchGlider();
+for (let i = 0; i < 180; i++) {
+  stepGlider(gDive, 1 / 60, {steer: 0, dive: 1, flare: 0}, crest, ground, []);
+  stepGlider(gFlare, 1 / 60, {steer: 0, dive: 0, flare: 1}, crest, ground, []);
+}
+check(
+  gDive.speed > 135 && gFlare.speed < 66 && gFlare.y > gDive.y + 80,
+  `dive accelerates & descends faster (${Math.round(gDive.speed)} u/s) while flare slows & floats (${Math.round(gFlare.speed)} u/s, +${Math.round(gFlare.y - gDive.y)} m higher)`
+);
+
+// 3. Thermal climb & ceiling cap
+const th = crestThermals[2];
+const gThermal = launchGlider();
+gThermal.x = th.x;
+gThermal.z = th.z;
+gThermal.y = 1400;
+const startThY = gThermal.y;
+let sawThermalEvent = false;
+for (let i = 0; i < 240; i++) {
+  // Circle tightly inside the thermal with gentle flare to climb
+  stepGlider(
+    gThermal,
+    1 / 60,
+    {steer: 0.75, dive: 0, flare: 0.85},
+    crest,
+    ground,
+    crestThermals
+  );
+  if (gThermal.justEnteredThermal) sawThermalEvent = true;
+}
+check(
+  sawThermalEvent &&
+    gThermal.y > startThY + 25 &&
+    gThermal.y <= GLIDE.CEILING_MAX + 5,
+  `riding a thermal lifts the glider cleanly beneath the cloud deck (${Math.round(startThY)} -> ${Math.round(gThermal.y)} m)`
+);
+
+const atCap = thermalLiftAt(th.x, GLIDE.CEILING_MAX + 150, th.z, crestThermals);
+check(
+  atCap.strength === 0,
+  'thermal updraft fades cleanly to zero above cloud ceiling'
+);
+
+// 4. Ridge lift beside steep terrain
+const ridgeWall = (x) => (x > 0 ? x * 0.95 : 100);
+const rl = ridgeLiftAt(100, 195, 0, ridgeWall);
+check(
+  rl > 3,
+  `steep mountain slope generates gentle ridge lift (${rl.toFixed(1)} u/s)`
+);
+
+// 5. Cliff-wall safety cushion (steering directly into a vertical wall)
+const steepWall = (x, z) => (z > 400 ? 120 + (z - 400) * 1.4 : 120);
+const gWall = launchGlider();
+gWall.x = 0;
+gWall.z = 320;
+gWall.y = 260;
+gWall.yaw = 0; // straight +Z into the wall
+let minWallClear = Infinity;
+let cushioned = false;
+for (let i = 0; i < 180; i++) {
+  stepGlider(
+    gWall,
+    1 / 60,
+    {steer: 0, dive: 0, flare: 0},
+    crest,
+    steepWall,
+    []
+  );
+  const clear = gWall.y - steepWall(gWall.x, gWall.z);
+  if (clear < minWallClear) minWallClear = clear;
+  if (gWall.cushioned > 0.1) cushioned = true;
+}
+check(
+  cushioned && minWallClear > 0 && gWall.phase === 'glide',
+  `cliff-wall cushion deflects smoothly away from sheer rock (min clearance ${minWallClear.toFixed(1)} m)`
+);
+
+// 6. Water-skim cushion over open cyan sea (Jade Monolith)
+const jade = giants[2];
+const openSea = () => 10; // below WATER_LEVEL = 40
+const gSea = launchGlider();
+gSea.x = 0;
+gSea.z = 0;
+gSea.y = 85;
+let minSeaY = Infinity;
+let skimmed = false;
+for (let i = 0; i < 360; i++) {
+  stepGlider(
+    gSea,
+    1 / 60,
+    {steer: 0, dive: 0.4, flare: 0},
+    jade,
+    openSea,
+    [],
+    40
+  );
+  if (gSea.y < minSeaY) minSeaY = gSea.y;
+  if (gSea.waterSkim > 0.2) skimmed = true;
+}
+check(
+  skimmed && minSeaY >= 45 && !gSea.done,
+  `marine water-skim cushion buoys glider safely above water (min y=${minSeaY.toFixed(1)} m)`
+);
+
+// 7. Soft valley touchdown & flare completion
+const flatValley = () => 112;
+const gLand = launchGlider();
+gLand.y = 240;
+let touched = false;
+for (let i = 0; i < 900 && !gLand.done; i++) {
+  stepGlider(
+    gLand,
+    1 / 60,
+    {steer: 0, dive: 0.3, flare: 0},
+    crest,
+    flatValley,
+    [],
+    40
+  );
+  if (gLand.justTouchdown) touched = true;
+}
+check(
+  touched && gLand.done && gLand.phase === 'landed' && gLand.speed === 0,
+  `glider flares and touches down smoothly to a stop on dry valley ground (t=${gLand.time.toFixed(1)}s)`
+);
+
+// 8. Frame-rate independence (60 fps vs 20 fps)
+const g60 = newGlider(crest, ground, crestThermals);
+const g20 = newGlider(crest, ground, crestThermals);
+for (let i = 0; i < 300; i++) {
+  stepGlider(
+    g60,
+    1 / 60,
+    {steer: 0.35, dive: 0.2, flare: 0},
+    crest,
+    ground,
+    crestThermals
+  );
+}
+for (let i = 0; i < 100; i++) {
+  stepGlider(
+    g20,
+    1 / 20,
+    {steer: 0.35, dive: 0.2, flare: 0},
+    crest,
+    ground,
+    crestThermals
+  );
+}
+const posDiff = Math.hypot(g60.x - g20.x, g60.y - g20.y, g60.z - g20.z);
+check(
+  posDiff < 1.5,
+  `frame-rate independent flight across 60 fps and 20 fps (diff=${posDiff.toFixed(2)} u)`
+);
+
+// 9. Sculpted 3D models & all 8 plane liveries
+const mat = new THREE.MeshBasicMaterial({vertexColors: true});
+const liveries = [
+  'red',
+  'blue',
+  'yellow',
+  'green',
+  'white',
+  'orange',
+  'purple',
+  'black',
+];
+let modelsValid = true;
+for (const liv of liveries) {
+  const geo = gliderWingModel(skierOutfit(liv));
+  const pos = geo.attributes.position.array;
+  if (!pos.length || pos.some((v) => !Number.isFinite(v))) modelsValid = false;
+  geo.dispose();
+}
+const preview = buildGliderPreview(mat, 'red');
+if (preview.children.length !== 4) modelsValid = false;
+for (const style of ['crest', 'prism', 'basalt']) {
+  for (const geo of [
+    launchDeckModel(style),
+    windsockConeModel(style),
+    thermalRibbonGeometry(style),
+  ]) {
+    const pos = geo.attributes.position.array;
+    if (!pos.length || pos.some((v) => !Number.isFinite(v)))
+      modelsValid = false;
+    geo.dispose();
+  }
+}
+check(
+  modelsValid,
+  'all 8 livery wing variants, preview rig, 3 launch decks, windsocks, and thermal ribbons build clean finite geometry'
+);
+
+if (failed) {
+  console.error('\nSome hang gliding tests failed.');
+  process.exit(1);
+}
+console.log('Hang gliding tests passed.');

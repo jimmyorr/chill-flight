@@ -1047,6 +1047,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Geser ke kiri dan kanan untuk berbelok, dorong ke atas agar lebih cepat',
   'Ski again': 'Ski lagi',
+  'Hang gliding': 'Gantole',
+  'Soar off giant peaks': 'Melayang dari puncak raksasa',
+  'Hang glide': 'Terbang gantole',
+  'Glide again': 'Melayang lagi',
+  'Drag to steer, push up to dive, pull down to soar':
+    'Geser untuk berbelok, dorong ke atas untuk menukik, tarik ke bawah untuk melayang',
   'Ride the cable car': 'Naik kereta gantung',
   'Watch the fireworks': 'Tonton kembang api',
   'Watch the lanterns': 'Tonton lentera',

@@ -1035,6 +1035,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     'Тягни ліворуч і праворуч, щоб повертати, вгору, щоб їхати швидше',
   'Ski again': 'З’їхати ще раз',
+  'Hang gliding': 'Дельтапланеризм',
+  'Soar off giant peaks': 'Ширяй з гігантських вершин',
+  'Hang glide': 'Летіти на дельтаплані',
+  'Glide again': 'Ширяти знову',
+  'Drag to steer, push up to dive, pull down to soar':
+    'Тягни для повороту, вгору для пікірування, вниз для плавного ширяння',
   'Ride the cable car': 'Сісти на канатну дорогу',
   'Watch the fireworks': 'Дивитися феєрверк',
   'Watch the lanterns': 'Дивитися на ліхтарики',

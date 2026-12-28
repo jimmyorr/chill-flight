@@ -77,6 +77,7 @@ const PAGES = [
 const RIDE_LINKS = {
   'ski=1': 'ski',
   'ski=lift': 'ski',
+  'glide=1': 'glide',
   'golf=1': 'golf',
   'fishing=1': 'fishing',
   'ride=1': 'train',

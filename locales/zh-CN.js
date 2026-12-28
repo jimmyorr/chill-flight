@@ -982,6 +982,12 @@ export default {
   'Drag left and right to steer, push up to go faster':
     '左右拖动转弯，向上推加速',
   'Ski again': '再滑一次',
+  'Hang gliding': '滑翔翼',
+  'Soar off giant peaks': '从巍峨巨峰滑翔而下',
+  'Hang glide': '滑翔翼',
+  'Glide again': '再滑翔一次',
+  'Drag to steer, push up to dive, pull down to soar':
+    '拖动转向，向上俯冲加速，向下缓降滑翔',
   'Ride the cable car': '乘坐缆车',
   'Watch the fireworks': '观赏烟花',
   'Watch the lanterns': '观赏天灯',

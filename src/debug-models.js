@@ -107,6 +107,12 @@ import {
   skierBody,
   skierHead,
 } from '../ski-models.js';
+import {
+  WINDSOCK_LOCAL,
+  buildGliderPreview,
+  launchDeckModel,
+  windsockConeModel,
+} from '../glider-models.js';
 import {airshipModel} from '../airship-models.js';
 import {gondolaRoom} from '../airship-room.js';
 import {boatMat, buildSmallBoatGeos} from '../boat-models.js';
@@ -1615,6 +1621,26 @@ function viewModel(type, e, colorSeed = 0) {
           const row = Math.floor(idx / 5);
           mesh.position.set((col - 2) * 5.2, 2, (row - 1) * 5.5);
           previewGroup.add(mesh);
+        });
+        break;
+      }
+      case 'hang_glider': {
+        previewGroup.add(buildGliderPreview(boatMat));
+        break;
+      }
+      case 'glider_deck': {
+        ['crest', 'prism', 'basalt'].forEach((style, idx) => {
+          const g = new THREE.Group();
+          g.position.x = (idx - 1) * 26;
+          g.add(new THREE.Mesh(launchDeckModel(style), boatMat));
+          const sock = new THREE.Mesh(windsockConeModel(style), boatMat);
+          sock.position.set(
+            WINDSOCK_LOCAL.x,
+            WINDSOCK_LOCAL.y,
+            WINDSOCK_LOCAL.z
+          );
+          g.add(sock);
+          previewGroup.add(g);
         });
         break;
       }
