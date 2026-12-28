@@ -28,9 +28,11 @@ import {
   thermalLiftAt,
 } from '../glider-logic.js';
 import {
+  WING_KEEL_UNDER_Y,
   buildGliderPreview,
   gliderWingModel,
   launchDeckModel,
+  poseGliderPilot,
   thermalRibbonGeometry,
   windsockConeModel,
 } from '../glider-models.js';
@@ -345,6 +347,40 @@ for (const style of ['crest', 'prism', 'basalt']) {
 check(
   modelsValid,
   'all 8 livery wing variants, preview rig, 3 launch decks, windsocks, and thermal ribbons build clean finite geometry'
+);
+
+// 10. Helmet clearance below wing canopy across every pose (launch run, prone
+// flight, dive, flare, and standing rest)
+const dummyGeo = new THREE.BufferGeometry();
+const poseParts = {
+  wing: new THREE.InstancedMesh(dummyGeo, mat, 1),
+  body: new THREE.InstancedMesh(dummyGeo, mat, 1),
+  head: new THREE.InstancedMesh(dummyGeo, mat, 1),
+  limbs: new THREE.InstancedMesh(dummyGeo, mat, 12),
+};
+const idMat = new THREE.Matrix4();
+const headMat = new THREE.Matrix4();
+const crown = new THREE.Vector3();
+let maxHelmetY = -Infinity;
+const testPoses = [
+  {airBlend: 0, landPrep: 1, stride: 0},
+  {airBlend: 0, landPrep: 1, stride: Math.PI / 2},
+  {airBlend: 0.35, landPrep: 0.65, stride: 1.2},
+  {airBlend: 1, landPrep: 0, steer: 0, dive: 0, flare: 0},
+  {airBlend: 1, landPrep: 0, steer: 1, dive: 1, flare: 0},
+  {airBlend: 1, landPrep: 0, steer: -1, dive: 0, flare: 1},
+  {airBlend: 0.5, landPrep: 0.5, steer: 0, dive: 0, flare: 1},
+];
+for (const p of testPoses) {
+  poseGliderPilot(poseParts, idMat, p);
+  poseParts.head.getMatrixAt(0, headMat);
+  // skierHead crown sits at local (0, 1.26, -0.04)
+  crown.set(0, 1.26, -0.04).applyMatrix4(headMat);
+  if (crown.y > maxHelmetY) maxHelmetY = crown.y;
+}
+check(
+  maxHelmetY <= WING_KEEL_UNDER_Y - 0.35,
+  `pilot helmet stays clear below wing canopy in every pose (max crown y=${maxHelmetY.toFixed(2)} < wing under ${WING_KEEL_UNDER_Y})`
 );
 
 if (failed) {

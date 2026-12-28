@@ -159,8 +159,12 @@ function shadeHex(hex, factor) {
 /**
  * Classic swept Rogallo delta hang glider wing + aluminum A-frame control bar
  * + kingpost + rigging stays + hang strap. Facing +z, standing feet at y = 0,
- * hang apex at (0, 5.05, 0.8), control base bar at y = 2.25, z = 1.55.
+ * wing keel at y = 6.53..6.81 (generous headroom above standing helmet <= 6.0),
+ * control base bar at y = 2.55, z = 1.55.
  */
+export const WING_TIP_Y = 5.93;
+export const WING_KEEL_UNDER_Y = 6.45;
+
 export function gliderWingModel(outfit = skierOutfit()) {
   const {jacket, trim, pack} = outfit;
   const b = new Builder();
@@ -173,25 +177,25 @@ export function gliderWingModel(outfit = skierOutfit()) {
   const accentUnder = shadeHex(accentSail, 0.84);
 
   // Swept Rogallo wing stations along span (x >= 0, mirrored to left & right).
-  // Subtle cambered billow rises in the mid-span and droops gracefully at tips.
-  const nose = [0, 5.18, 5.35];
-  const keelMid = [0, 5.36, 1.35];
-  const keelBack = [0, 5.08, -2.15];
+  // Raised cleanly above standing helmet height (~5.9) with subtle gull camber.
+  const nose = [0, 6.63, 5.35];
+  const keelMid = [0, 6.81, 1.35];
+  const keelBack = [0, 6.53, -2.15];
 
   for (const side of [1, -1]) {
     const pt = (x, y, z) => [side * x, y, z];
 
-    const le1 = pt(2.7, 5.2, 3.0);
-    const le2 = pt(6.2, 5.02, -0.05);
-    const tip = pt(10.35, 4.48, -3.25);
+    const le1 = pt(2.7, 6.65, 3.0);
+    const le2 = pt(6.2, 6.47, -0.05);
+    const tip = pt(10.35, WING_TIP_Y, -3.25);
 
-    const mid1 = pt(2.7, 5.36, 0.72);
-    const mid2 = pt(6.0, 5.08, -0.95);
-    const mid3 = pt(9.95, 4.46, -3.38);
+    const mid1 = pt(2.7, 6.81, 0.72);
+    const mid2 = pt(6.0, 6.53, -0.95);
+    const mid3 = pt(9.95, 5.91, -3.38);
 
-    const te1 = pt(2.75, 5.04, -1.78);
-    const te2 = pt(6.15, 4.82, -2.28);
-    const te3 = pt(9.45, 4.45, -3.58);
+    const te1 = pt(2.75, 6.49, -1.78);
+    const te2 = pt(6.15, 6.27, -2.28);
+    const te3 = pt(9.45, 5.9, -3.58);
 
     // Seamless 3x2 span/chord grid: zero overlap, zero degenerate faces
     // Bold livery-colored swept leading-edge chevron band
@@ -214,13 +218,13 @@ export function gliderWingModel(outfit = skierOutfit()) {
     tube(b, le2, te2, 0.045, 4, DARK);
 
     // Aluminum A-frame downtube from apex down to control bar corner
-    const apex = [0, 5.05, 1.05];
-    const corner = pt(1.92, 2.25, 1.55);
+    const apex = [0, 6.5, 1.05];
+    const corner = pt(2.05, 2.55, 1.55);
     tube(b, apex, corner, 0.085, 6, ALU);
 
     // Rigging wires: kingpost top to leading-edge mid-span, and base bar corner
     // out to mid-span & nose
-    const kingTop = [0, 7.55, 0.85];
+    const kingTop = [0, 8.95, 0.85];
     tube(b, kingTop, le2, 0.032, 4, WIRE);
     tube(b, corner, le2, 0.032, 4, WIRE);
     tube(b, corner, nose, 0.032, 4, WIRE);
@@ -229,15 +233,15 @@ export function gliderWingModel(outfit = skierOutfit()) {
 
   // Center keel tube, nose cone fairing, kingpost mast, horizontal control bar
   tube(b, nose, keelBack, 0.11, 6, ALU);
-  tube(b, [0, 5.18, 5.35], [0, 5.16, 5.95], 0.14, 6, leadSail);
-  tube(b, [0, 5.2, 0.85], [0, 7.55, 0.85], 0.075, 6, ALU);
-  tube(b, [0, 7.55, 0.85], nose, 0.032, 4, WIRE);
-  tube(b, [0, 7.55, 0.85], keelBack, 0.032, 4, WIRE);
+  tube(b, [0, 6.63, 5.35], [0, 6.61, 5.95], 0.14, 6, leadSail);
+  tube(b, [0, 6.65, 0.85], [0, 8.95, 0.85], 0.075, 6, ALU);
+  tube(b, [0, 8.95, 0.85], nose, 0.032, 4, WIRE);
+  tube(b, [0, 8.95, 0.85], keelBack, 0.032, 4, WIRE);
 
-  // Horizontal base control bar (hands grip right at y = 2.25, z = 1.55)
-  tube(b, [-1.96, 2.25, 1.55], [1.96, 2.25, 1.55], 0.095, 6, CARBON);
-  // Hang strap connecting wing keel to pilot harness
-  tube(b, [0, 5.05, 0.65], [0, 3.35, 0.05], 0.06, 4, DARK);
+  // Horizontal base control bar (hands grip right at y = 2.55, z = 1.55)
+  tube(b, [-2.08, 2.55, 1.55], [2.08, 2.55, 1.55], 0.095, 6, CARBON);
+  // Hang strap connecting wing keel down to pilot harness
+  tube(b, [0, 6.5, 0.65], [0, 3.65, 0.05], 0.06, 4, DARK);
 
   return b.geometry();
 }
@@ -289,17 +293,17 @@ export function poseGliderPilot(parts, base, pose) {
   // Weight-shift inside the A-frame while flying
   const shiftX = steer * 0.72 * airBlend;
   const shiftZ = (dive * 0.52 - flare * 0.46) * airBlend;
-  const runBob = (1 - airBlend) * Math.abs(Math.sin(stride)) * 0.22;
+  const runBob = (1 - airBlend) * Math.abs(Math.sin(stride)) * 0.16;
 
-  // Hips blend smoothly from upright standing (0, 2.7, 0.25) to prone suspended
-  // horizontal flight (shiftX, 3.15, -0.55 + shiftZ)
+  // Hips blend smoothly from athletic forward launch/landing crouch (helmet crown
+  // <= 5.95, well below wing keel at 6.53+) to prone suspended flight
   const hipX = shiftX;
-  const hipY = 2.68 + runBob + airBlend * 0.46 - landPrep * 0.18;
-  const hipZ = 0.25 * (1 - airBlend) + (-0.52 + shiftZ) * airBlend;
+  const hipY = 2.52 + runBob + airBlend * 0.92 - landPrep * 0.16;
+  const hipZ = 0.28 * (1 - airBlend) + (-0.52 + shiftZ) * airBlend;
   hip.set(hipX, hipY, hipZ);
 
-  // Body pitch: upright lean (0.28 rad) -> full prone horizontal (1.46 rad)
-  const bodyPitch = 0.26 + airBlend * 1.2 - landPrep * 0.42;
+  // Body pitch: athletic forward run lean (0.38 rad) -> full prone (1.48 rad)
+  const bodyPitch = 0.38 + airBlend * 1.1 - landPrep * 0.38;
   const bodyRoll = -steer * 0.28 * airBlend + sway * 0.03 * airBlend;
   const bodyYaw = steer * 0.14 * airBlend;
   _body.compose(
@@ -309,7 +313,7 @@ export function poseGliderPilot(parts, base, pose) {
   );
   parts.body.setMatrixAt(0, _m.multiplyMatrices(base, _body));
 
-  // Head sits at neck top of torso and gazes forward out under the wing nose
+  // Head sits at neck top of torso and gazes forward beneath the delta wing
   _a.set(0, 2.18, 0.04).applyMatrix4(_body);
   const headPitch = 0.08 * (1 - airBlend) - 0.12 * airBlend + dive * 0.14;
   _m.compose(
@@ -339,12 +343,12 @@ export function poseGliderPilot(parts, base, pose) {
     const runSwing = Math.sin(stride + k * Math.PI);
     const runLift = Math.max(0, Math.cos(stride + k * Math.PI));
     const standX = side * 0.56;
-    const standY = 0.08 + runLift * 0.45 * (1 - airBlend);
+    const standY = 0.08 + runLift * 0.42 * (1 - airBlend);
     const standZ = 0.25 + runSwing * 1.05 * (1 - airBlend);
 
     const flyX = side * 0.42 + shiftX * 0.95;
     const flyY =
-      3.06 - landPrep * 2.35 + Math.sin(sway * 1.4 + k) * 0.06 * airBlend;
+      3.34 - landPrep * 2.55 + Math.sin(sway * 1.4 + k) * 0.06 * airBlend;
     const flyZ = -3.45 + shiftZ + landPrep * 2.9;
 
     foot.set(
@@ -367,13 +371,13 @@ export function poseGliderPilot(parts, base, pose) {
     tip.copy(_a).lerp(knee, 0.38);
     limb(4 + k, _a, tip);
 
-    // Arms: on the downtubes while running -> locked firmly onto the horizontal
-    // aluminum control bar (y = 2.25, z = 1.55) during prone flight!
+    // Arms: gripping the aluminum downtubes at (±1.48, 3.65, 1.41) while running
+    // -> locked firmly onto the horizontal base bar (y = 2.55, z = 1.55) in flight
     shoulder.set(side * 0.78, 1.72, 0.04).applyMatrix4(_body);
     const barX = side * 1.02 + shiftX * 0.32;
-    const gripX = side * 1.56 * (1 - airBlend) + barX * airBlend;
-    const gripY = 3.55 * (1 - airBlend) + 2.25 * airBlend;
-    const gripZ = 1.3 * (1 - airBlend) + 1.55 * airBlend;
+    const gripX = side * 1.48 * (1 - airBlend) + barX * airBlend;
+    const gripY = 3.65 * (1 - airBlend) + 2.55 * airBlend;
+    const gripZ = 1.41 * (1 - airBlend) + 1.55 * airBlend;
     hand.set(gripX, gripY, gripZ);
 
     outward.set(side * 0.9, -0.35, -0.35);

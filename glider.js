@@ -50,6 +50,7 @@ import {
 } from './glider-logic.js';
 import {
   GLIDER_LIMB_COUNT,
+  WING_TIP_Y,
   WINDSOCK_LOCAL,
   gliderLimbColor,
   gliderWingModel,
@@ -688,8 +689,8 @@ function emitParticles(delta) {
       : 0;
   trailOwed = Math.min(8, trailOwed + delta * tipRate);
   if (trailOwed >= 1) {
-    _tipL.set(10.2, 4.48, -3.3).applyMatrix4(_base);
-    _tipR.set(-10.2, 4.48, -3.3).applyMatrix4(_base);
+    _tipL.set(10.2, WING_TIP_Y, -3.3).applyMatrix4(_base);
+    _tipR.set(-10.2, WING_TIP_Y, -3.3).applyMatrix4(_base);
     while (trailOwed >= 1) {
       trailOwed -= 1;
       _v.x = g.vx * 0.08 + spread(1.5);
@@ -819,16 +820,16 @@ function lookAfter(delta) {
     [ahead, rise] = [ahead * c - rise * d, rise * c + ahead * d];
   } else if (g.phase === 'run') {
     back = 25;
-    up = 13.5;
+    up = 15.0;
     ahead = 62;
-    rise = -6;
+    rise = -4.5;
   } else {
     // Elevated sweeping follow camera showcasing the full sunlit delta wing top
     // surface against the dramatic canyon and valley floor below
     back = 31 + g.dive * 3.5 + g.thermal * 2.5;
-    up = 22.8 - g.dive * 2.2 + g.flare * 1.4;
+    up = 24.5 - g.dive * 2.2 + g.flare * 1.4;
     ahead = 64;
-    rise = -14 - g.dive * 5 + g.thermal * 4;
+    rise = -13 - g.dive * 5 + g.thermal * 4;
   }
 
   const cx = eye.x - sin * back;
