@@ -234,16 +234,16 @@ check(
   `cliff-wall cushion deflects smoothly away from sheer rock (min clearance ${minWallClear.toFixed(1)} m)`
 );
 
-// 6. Water-skim cushion over open cyan sea (Jade Monolith)
+// 6. Soft water splashdown over open cyan sea (Jade Monolith)
 const jade = giants[2];
 const openSea = () => 10; // below WATER_LEVEL = 40
 const gSea = launchGlider();
 gSea.x = 0;
 gSea.z = 0;
 gSea.y = 85;
-let minSeaY = Infinity;
 let skimmed = false;
-for (let i = 0; i < 360; i++) {
+let splashed = false;
+for (let i = 0; i < 600 && !gSea.done; i++) {
   stepGlider(
     gSea,
     1 / 60,
@@ -253,12 +253,30 @@ for (let i = 0; i < 360; i++) {
     [],
     40
   );
-  if (gSea.y < minSeaY) minSeaY = gSea.y;
   if (gSea.waterSkim > 0.2) skimmed = true;
+  if (gSea.justTouchdown) splashed = true;
+}
+for (let i = 0; i < 120; i++) {
+  stepGlider(
+    gSea,
+    1 / 60,
+    {steer: 0, dive: 0, flare: 0},
+    jade,
+    openSea,
+    [],
+    40
+  );
 }
 check(
-  skimmed && minSeaY >= 45 && !gSea.done,
-  `marine water-skim cushion buoys glider safely above water (min y=${minSeaY.toFixed(1)} m)`
+  skimmed &&
+    splashed &&
+    gSea.done &&
+    gSea.onWater &&
+    gSea.phase === 'landed' &&
+    gSea.y === 40 &&
+    gSea.runAmp < 0.02 &&
+    gSea.restBlend > 0.95,
+  `glider skims and splashes down smoothly onto open water and settles into floating rest (y=${gSea.y.toFixed(1)} m, restBlend=${gSea.restBlend.toFixed(2)})`
 );
 
 // 7. Soft valley touchdown & flare completion
@@ -441,6 +459,26 @@ for (let k = 0; k < 8; k++) {
 check(
   allClear,
   'rest-spot selector places standing pilot cleanly on camera side of wing for all 360-degree landing headings'
+);
+
+// 12. Water-rest pose: sail floats cleanly on the waves and pilot head stays well above water
+poseGliderPilot(poseParts, idMat, {
+  airBlend: 0,
+  landPrep: 1,
+  runAmp: 0,
+  restBlend: 1,
+  onWater: true,
+});
+poseParts.wing.getMatrixAt(0, wingMat);
+poseParts.head.getMatrixAt(0, headMat);
+const floatSailPos = new THREE.Vector3(0, 6.81, 1.35).applyMatrix4(wingMat);
+const floatCrownPos = new THREE.Vector3(0, 1.26, -0.04).applyMatrix4(headMat);
+check(
+  floatSailPos.y >= 0.3 &&
+    floatSailPos.y <= 1.4 &&
+    floatCrownPos.y >= 1.9 &&
+    Math.hypot(floatCrownPos.x, floatCrownPos.z) > 4.5,
+  `water-rest pose floats delta sail on waves (sail y=${floatSailPos.y.toFixed(2)}) with pilot chest-up beside it (crown y=${floatCrownPos.y.toFixed(2)})`
 );
 
 if (failed) {

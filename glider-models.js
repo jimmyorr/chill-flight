@@ -339,6 +339,7 @@ export function poseGliderPilot(parts, base, pose) {
     landPrep = 0,
     runAmp = 0,
     restBlend = 0,
+    onWater = false,
     pilotGroundDy = 0,
     restX = REST_PILOT_OFFSET.x,
     restZ = REST_PILOT_OFFSET.z,
@@ -351,22 +352,33 @@ export function poseGliderPilot(parts, base, pose) {
   } = pose;
 
   // Staggered post-landing rest animation so pilot steps clear of the wing
-  // before the wing settles into a solid 3-point ground tripod:
-  //   stepOut    (0.00..0.65): step out into the open camera-side pocket
-  //   wingSettle (0.22..1.00): lower base bar (y=0.12) & tilt -0.55 rad so both
-  //                            rear wingtips (y=0.25) rest solidly on ground
-  //   standTall  (0.30..1.00): straighten legs & drop arms to relaxed stance
+  // before the wing settles onto dry ground (3-point tripod) or floats flat on
+  // the waves (sail raft):
+  //   stepOut    (0.00..0.65): step / slip out into the open camera-side pocket
+  //   wingSettle (0.22..1.00): lower base bar onto ground (-0.55 rad) or float
+  //                            delta sail flat onto the water surface (-0.08 rad)
+  //   standTall  (0.30..1.00): stand upright on land, or float chest-up on water
   const stepOut = smooth01(restBlend / 0.65);
   const wingSettle = smooth01((restBlend - 0.22) / 0.78);
   const standTall = smooth01((restBlend - 0.3) / 0.7);
+  const waterFloat = onWater ? standTall : 0;
 
-  // Wing: carried overhead in `base`, or settled cleanly in 3-point contact
+  // Wing: carried overhead in `base`, parked in 3-point contact on land, or
+  // floating buoyantly flat on the water surface
   if (wingSettle > 1e-4) {
-    // Pivot nose-up around control base bar (0, 2.55, 1.55), then rest bar at y = 0.12
-    _t1.makeTranslation(0, -2.55, -1.55);
-    _t2.makeRotationX(-0.55 * wingSettle);
-    _wingMat.makeTranslation(0, 2.55 - 2.43 * wingSettle, 1.55);
-    _wingMat.multiply(_t2).multiply(_t1);
+    if (onWater) {
+      // Float cambered sail snugly right on the water surface (y ~ 0.3..1.0)
+      _t1.makeTranslation(0, -6.5, -1.0);
+      _t2.makeRotationX(-0.07 * wingSettle);
+      _wingMat.makeTranslation(0, 6.5 - 5.95 * wingSettle, 1.0);
+      _wingMat.multiply(_t2).multiply(_t1);
+    } else {
+      // Pivot nose-up around control base bar (0, 2.55, 1.55), then rest bar at y = 0.12
+      _t1.makeTranslation(0, -2.55, -1.55);
+      _t2.makeRotationX(-0.55 * wingSettle);
+      _wingMat.makeTranslation(0, 2.55 - 2.43 * wingSettle, 1.55);
+      _wingMat.multiply(_t2).multiply(_t1);
+    }
     _wingMat.premultiply(base);
     parts.wing.setMatrixAt(0, _wingMat);
   } else {
@@ -374,7 +386,7 @@ export function poseGliderPilot(parts, base, pose) {
   }
 
   // Pilot frame: identical to `base` in flight/run/flare; glides smoothly out
-  // beside the wing and turns into a relaxed 3/4 stance on rest
+  // beside the wing and turns into a relaxed 3/4 stance (or float) on rest
   if (stepOut > 1e-4) {
     _pilotMat.compose(
       _a.set(restX * stepOut, pilotGroundDy * stepOut, restZ * stepOut),
@@ -392,10 +404,12 @@ export function poseGliderPilot(parts, base, pose) {
   const strideAmt = (1 - airBlend) * runAmp * (1 - stepOut);
   const runBob = strideAmt * Math.abs(Math.sin(stride)) * 0.16;
 
-  // Hips: athletic forward crouch during launch/flare (helmet well clear under
-  // wing), smooth prone suspension in flight, and tall straight standing height
-  // (3.30 -> hip-to-ankle 3.01 vs 3.12 leg length) once stepped clear
-  const groundHipY = 2.54 + runBob + (1 - runAmp) * 0.14 + standTall * 0.62;
+  // Hips: athletic forward crouch during launch/flare, prone suspension in
+  // flight, tall straight standing height (3.30) on dry land, or chest-deep
+  // buoyant float (-1.15 -> shoulders & helmet comfortably above waves) on water
+  const restHipDelta = onWater ? -3.83 + sway * 0.07 : 0.62;
+  const groundHipY =
+    2.54 + runBob + (1 - runAmp) * 0.14 + standTall * restHipDelta;
   const flyHipY = 3.44 - landPrep * 0.16;
   const hipX = shiftX;
   const hipY = groundHipY * (1 - airBlend) + flyHipY * airBlend;
@@ -405,12 +419,14 @@ export function poseGliderPilot(parts, base, pose) {
   hip.set(hipX, hipY, hipZ);
 
   // Body pitch: athletic forward run lean (0.38) -> straight proud stand (0.03)
-  // on rest, or full prone (1.48) in flight
-  const groundPitch = 0.38 * (1 - standTall) + 0.03 * standTall;
+  // on land, calm upright float (-0.06) on water, or prone (1.48) in flight
+  const restPitch = onWater ? -0.06 : 0.03;
+  const groundPitch = 0.38 * (1 - standTall) + restPitch * standTall;
   const flyPitch = 1.48 - landPrep * 0.38;
   const bodyPitch = groundPitch * (1 - airBlend) + flyPitch * airBlend;
   const bodyRoll =
-    -steer * 0.28 * airBlend + sway * (0.03 * airBlend + 0.012 * standTall);
+    -steer * 0.28 * airBlend +
+    sway * (0.03 * airBlend + (onWater ? 0.028 : 0.012) * standTall);
   const bodyYaw = steer * 0.14 * airBlend + 0.08 * standTall;
   _body.compose(
     hip,
@@ -420,9 +436,10 @@ export function poseGliderPilot(parts, base, pose) {
   parts.body.setMatrixAt(0, _m.multiplyMatrices(_pilotMat, _body));
 
   // Head sits at neck top of torso: gazes ahead under wing in flight, and holds
-  // a relaxed confident slight upward tilt once standing at rest
+  // a relaxed gaze toward the vista / camera once rested on land or water
   _a.set(0, 2.18, 0.04).applyMatrix4(_body);
-  const groundHeadPitch = 0.08 * (1 - standTall) - 0.08 * standTall;
+  const restHeadPitch = onWater ? -0.02 : -0.08;
+  const groundHeadPitch = 0.08 * (1 - standTall) + restHeadPitch * standTall;
   const flyHeadPitch = -0.12 + dive * 0.14;
   const headPitch = groundHeadPitch * (1 - airBlend) + flyHeadPitch * airBlend;
   const headYaw = steer * 0.26 * airBlend - 0.14 * standTall;
@@ -448,14 +465,22 @@ export function poseGliderPilot(parts, base, pose) {
   for (let k = 0; k < 2; k++) {
     const side = k ? -1 : 1;
 
-    // Legs: brisk running stride scaled smoothly by strideAmt (0 when stopped!),
-    // natural flat standing stance when rested, streamed smoothly behind in flight
+    // Legs: brisk running stride on dry land, flat upright standing stance when
+    // rested on land, relaxed straight underwater flutter float on water, or prone
     const runSwing = Math.sin(stride + k * Math.PI) * strideAmt;
     const runLift = Math.max(0, Math.cos(stride + k * Math.PI)) * strideAmt;
-    const standX = side * (0.54 - 0.08 * standTall);
-    const standY = 0.02 + runLift * 0.42;
-    const standZ =
+    const landStandX = side * (0.54 - 0.08 * standTall);
+    const landStandY = 0.02 + runLift * 0.42;
+    const landStandZ =
       0.24 * (1 - standTall) + side * 0.14 * standTall + runSwing * 1.05;
+
+    const floatX = side * 0.44;
+    const floatY = -4.15 + Math.sin(sway * 1.3 + k * Math.PI) * 0.14;
+    const floatZ = -0.12 + Math.cos(sway * 1.3 + k * Math.PI) * 0.24;
+
+    const standX = landStandX + (floatX - landStandX) * waterFloat;
+    const standY = landStandY + (floatY - landStandY) * waterFloat;
+    const standZ = landStandZ + (floatZ - landStandZ) * waterFloat;
 
     const flyX = side * 0.42 + shiftX * 0.95;
     const flyY =
@@ -485,17 +510,25 @@ export function poseGliderPilot(parts, base, pose) {
     // Arms:
     //  - launch/flare: gripping the aluminum downtubes at (±1.48, 3.65, 1.41)
     //  - prone flight: locked firmly onto the horizontal base bar (y=2.55, z=1.55)
-    //  - landed rest:  left arm relaxed by side, right hand casually on hip!
+    //  - landed on land: left arm relaxed by side, right hand casually on hip
+    //  - landed on water: natural relaxed treading arms (elbows down in water)
     shoulder.set(side * 0.78, 1.72, 0.04).applyMatrix4(_body);
     const barX = side * 1.02 + shiftX * 0.32;
     const activeGripX = side * 1.48 * (1 - airBlend) + barX * airBlend;
     const activeGripY = 3.65 * (1 - airBlend) + 2.55 * airBlend;
     const activeGripZ = 1.41 * (1 - airBlend) + 1.55 * airBlend;
 
-    // Relaxed post-flight hand targets (side > 0 = left relaxed, side < 0 = right on hip)
-    const restHandX = side > 0 ? 1.02 : -0.76;
-    const restHandY = side > 0 ? 2.82 : 3.48;
-    const restHandZ = side > 0 ? 0.16 : 0.14;
+    const restHandX = onWater ? side * 1.22 : side > 0 ? 1.02 : -0.76;
+    const restHandY = onWater
+      ? -0.05 + Math.sin(sway * 1.1 + k * Math.PI) * 0.14
+      : side > 0
+        ? 2.82
+        : 3.48;
+    const restHandZ = onWater
+      ? 0.56 + Math.cos(sway * 1.1 + k * Math.PI) * 0.12
+      : side > 0
+        ? 0.16
+        : 0.14;
 
     hand.set(
       activeGripX + (restHandX - activeGripX) * standTall,
@@ -504,8 +537,10 @@ export function poseGliderPilot(parts, base, pose) {
     );
 
     outward.set(
-      side * (0.9 + 0.4 * standTall),
-      -0.35 + 0.35 * standTall * (side < 0 ? 1 : -0.3),
+      side * (onWater ? 0.85 : 0.9 + 0.4 * standTall),
+      onWater
+        ? -0.35 - 0.5 * standTall
+        : -0.35 + 0.35 * standTall * (side < 0 ? 1 : -0.3),
       -0.35 + 0.1 * standTall
     );
     joint(shoulder, hand, 1.05, outward, elbow);

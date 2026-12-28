@@ -8,13 +8,13 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {giantLaunch} from './giant-logic.js';
-import {WATER_LEVEL} from './constants.js';
+import {WATER_LEVEL, waterSwell} from './constants.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {boatMat} from './boat-models.js';
-import {getElevation} from './terrain-geometry.js';
+import {getElevation, waterUniforms} from './terrain-geometry.js';
 import {
   breakwaterTop,
   drawnGroundHeight,
@@ -47,6 +47,7 @@ import {uiImpactHaptic} from './haptics.js';
 import {
   playGlideLaunch,
   playGlideTouchdown,
+  playSplash,
   playThermalLift,
 } from './sfx-events.js';
 import {
@@ -600,11 +601,13 @@ function stepOff() {
     getOff();
     const dx = Math.sin(yaw);
     const dz = Math.cos(yaw);
-    let safeY = y;
+    let safeY = Math.max(y, WATER_LEVEL + 140);
     for (let d = 0; d <= 1400; d += 100) {
       safeY = Math.max(
         safeY,
-        getElevation(x + dx * d, z + dz * d) + 140 - d * 0.08
+        Math.max(WATER_LEVEL, getElevation(x + dx * d, z + dz * d)) +
+          140 -
+          d * 0.08
       );
     }
     backToVehicle({x, y: safeY, z, yaw: Math.atan2(-dx, -dz)});
@@ -632,6 +635,7 @@ const pose = {
   landPrep: 0,
   runAmp: 0,
   restBlend: 0,
+  onWater: false,
   pilotGroundDy: 0,
   restX: REST_PILOT_OFFSET.x,
   restZ: REST_PILOT_OFFSET.z,
@@ -643,6 +647,7 @@ const pose = {
   sway: 0,
 };
 const _pilotWorld = new THREE.Vector3();
+const _swell = {height: 0, slopeX: 0, slopeZ: 0};
 
 function drawGlider() {
   dressGlider(state.planeColor);
@@ -673,7 +678,20 @@ function drawGlider() {
     airMult;
   const breezeDriftX = Math.sin(time * 0.54 + 2.0) * 0.32 * airMult;
 
-  if (grounded) {
+  if (grounded && g.onWater) {
+    // Ride the real ocean / lake swell while skimming and floating on water
+    const wTime = waterUniforms.uTime.value;
+    const depth = Math.max(4, WATER_LEVEL - getElevation(g.x, g.z));
+    waterSwell(g.x, g.z, wTime, depth, _swell);
+    const gx = THREE.MathUtils.clamp(_swell.slopeX * 0.55, -0.22, 0.22);
+    const gz = THREE.MathUtils.clamp(_swell.slopeZ * 0.55, -0.22, 0.22);
+    _y.set(-gx, 1, -gz).normalize();
+    _z.set(sinY, 0, cosY);
+    _z.addScaledVector(_y, -_z.dot(_y)).normalize();
+    _x.crossVectors(_y, _z).normalize();
+    _base.makeBasis(_x, _y, _z).scale(_s.setScalar(BIG));
+    _base.setPosition(g.x, WATER_LEVEL + _swell.height, g.z);
+  } else if (grounded) {
     // Align parked wing & boots cleanly to the drawn ground / road slope so
     // nothing floats or sinks on hillsides, viaducts, or highway shoulders
     let gx;
@@ -729,14 +747,30 @@ function drawGlider() {
     );
   }
 
-  // Ground the stepped-out resting pilot precisely onto the visible surface at
-  // their standing spot (handles road curbs & meadow undulations cleanly)
+  // Ground (or float) the stepped-out resting pilot precisely onto the visible
+  // surface at their standing/floating spot
   let pilotGroundDy = 0;
   if (g.restBlend > 0.001) {
     _pilotWorld.set(restSpot.x, 0, restSpot.z).applyMatrix4(_base);
-    const targetGround = surfaceHeight(_pilotWorld.x, _pilotWorld.z);
+    let targetSurface;
+    if (g.onWater) {
+      const pDepth = Math.max(
+        4,
+        WATER_LEVEL - getElevation(_pilotWorld.x, _pilotWorld.z)
+      );
+      waterSwell(
+        _pilotWorld.x,
+        _pilotWorld.z,
+        waterUniforms.uTime.value,
+        pDepth,
+        _swell
+      );
+      targetSurface = WATER_LEVEL + _swell.height;
+    } else {
+      targetSurface = surfaceHeight(_pilotWorld.x, _pilotWorld.z);
+    }
     pilotGroundDy = THREE.MathUtils.clamp(
-      (targetGround - _pilotWorld.y) / BIG,
+      (targetSurface - _pilotWorld.y) / BIG,
       -2.2,
       2.2
     );
@@ -746,6 +780,7 @@ function drawGlider() {
   pose.landPrep = g.landPrep;
   pose.runAmp = g.runAmp;
   pose.restBlend = g.restBlend;
+  pose.onWater = g.onWater;
   pose.pilotGroundDy = pilotGroundDy;
   pose.restX = restSpot.x;
   pose.restZ = restSpot.z;
@@ -758,13 +793,14 @@ function drawGlider() {
   poseGliderPilot(parts, _base, pose);
   for (const m of Object.values(parts)) m.instanceMatrix.needsUpdate = true;
 
-  // Soft shadow on ground below when within visible range
+  // Soft shadow on dry ground below when within visible range
   const {sunX, sunY, sunZ} = state;
   const flat = Math.hypot(sunX, sunZ) || 1;
   const away = Math.min(2.4, flat / Math.max(0.08, sunY));
-  const high = Math.max(0, g.y - surfaceHeight(g.x, g.z));
+  const groundHere = surfaceHeight(g.x, g.z);
+  const high = Math.max(0, g.y - groundHere);
   const fade = THREE.MathUtils.clamp(1 - high / 260, 0, 1);
-  if (fade > 0.02) {
+  if (!g.onWater && groundHere > WATER_LEVEL + 1 && fade > 0.02) {
     shadow.visible = true;
     laySoftShadow(
       shadow,
@@ -852,9 +888,24 @@ function emitParticles(delta) {
     );
   }
 
-  // Soft dust puffs on touchdown flare
+  // Soft dust puffs on dry touchdown, or sparkling spray burst on water splashdown
   if (g.justTouchdown) {
-    throwUp(g.x, g.y + 0.6, g.z, _dustColor, 12, 2.2, 10, 0, 0, true);
+    if (g.onWater) {
+      throwUp(
+        g.x,
+        WATER_LEVEL + 0.6,
+        g.z,
+        _sprayColor,
+        22,
+        2.5,
+        16,
+        0,
+        0,
+        true
+      );
+    } else {
+      throwUp(g.x, g.y + 0.6, g.z, _dustColor, 12, 2.2, 10, 0, 0, true);
+    }
   }
 }
 
@@ -921,7 +972,7 @@ function lookAfter(delta) {
     back = 25 + reveal.pull * 7;
     up = 7.5 + reveal.pull * 2.5;
     ahead = 65;
-    rise = 7.0 + reveal.pull * 5.0;
+    rise = (g.onWater ? 5.2 : 7.0) + reveal.pull * (g.onWater ? 4.3 : 5.0);
     const c = Math.cos(round.pitch);
     const d = Math.sin(round.pitch);
     [back, up] = [back * c + up * d, up * c - back * d];
@@ -942,7 +993,7 @@ function lookAfter(delta) {
 
   const cx = eye.x - sin * back;
   const cz = eye.z - cos * back;
-  const floorY = Math.max(WATER_LEVEL + 3, surfaceHeight(cx, cz) + 4.5);
+  const floorY = Math.max(WATER_LEVEL + 3.5, surfaceHeight(cx, cz) + 4.5);
   const cy = Math.max(eye.y + up, floorY);
 
   camera.position.set(cx, cy, cz);
@@ -992,7 +1043,8 @@ function glideAlong(delta) {
       uiImpactHaptic('LIGHT');
     }
     if (glider.justTouchdown) {
-      playGlideTouchdown();
+      if (glider.onWater) playSplash(0.85);
+      else playGlideTouchdown();
       uiImpactHaptic('LIGHT');
     }
 

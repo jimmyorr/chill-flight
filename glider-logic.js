@@ -209,17 +209,18 @@ export function newGlider(giant, ground, thermals = null) {
     flare: 0,
     agl: 0,
     phase: 'run', // 'run' | 'glide' | 'flare' | 'landed'
+    onWater: false, // true when skimming or floating after a water landing
     runTime: 0,
     glideTime: 0,
     runStride: 0,
     runAmp: 1, // 0..1 running stride amplitude (fades to 0 on landing stop)
     airBlend: 0, // 0 standing/running, 1 prone soaring
     landPrep: 0, // 0 prone, 1 legs swinging down for landing
-    restBlend: 0, // 0 active/holding wing, 1 wing parked & standing relaxed beside it
+    restBlend: 0, // 0 active/holding wing, 1 wing parked & standing/floating beside it
     thermal: 0, // 0..1 inside thermal core
     ridge: 0, // 0..1 ridge lift
     lift: 0, // current updraft speed (u/s)
-    waterSkim: 0, // 0..1 skimming marine cushion over water
+    waterSkim: 0, // 0..1 low spray wake skimming over water
     cushioned: 0, // 0..1 cliff-wall safety cushion active
     lastThermalIndex: -1,
     thermalsCaught: 0,
@@ -292,7 +293,7 @@ function stepOnce(
     g.vx *= Math.exp(-dt * 10);
     g.vz *= Math.exp(-dt * 10);
     g.vy = 0;
-    g.y = Math.max(waterLevel + 1, ground(g.x, g.z));
+    g.y = g.onWater ? waterLevel : Math.max(waterLevel + 1, ground(g.x, g.z));
     g.speed = Math.hypot(g.vx, g.vz);
     g.bank += (0 - g.bank) * (1 - Math.exp(-dt * 6));
     g.pitch += (0 - g.pitch) * (1 - Math.exp(-dt * 6));
@@ -326,6 +327,7 @@ function stepOnce(
     g.runStride += dt * (4.5 + accel * 6.5);
     g.runAmp = 1;
     g.restBlend = 0;
+    g.onWater = false;
 
     // Follow the gently sloping timber deck straight to the cliff lip
     const alongLip =
@@ -351,31 +353,44 @@ function stepOnce(
     return;
   }
 
-  // --- PHASE 3: SOFT FOOT-JOG LANDING FLARE ---
+  // --- PHASE 3: SOFT FOOT-JOG OR WATER-SKIM LANDING FLARE ---
   if (g.phase === 'flare') {
     const fx = Math.sin(g.yaw);
     const fz = Math.cos(g.yaw);
-    g.speed = Math.max(0, g.speed - GLIDE.FLARE_DECEL * dt);
+    const decel = g.onWater ? GLIDE.FLARE_DECEL * 1.15 : GLIDE.FLARE_DECEL;
+    g.speed = Math.max(0, g.speed - decel * dt);
     g.vx = fx * g.speed;
     g.vz = fz * g.speed;
     g.x += g.vx * dt;
     g.z += g.vz * dt;
     g.dist += g.speed * dt;
-    const floorY = Math.max(waterLevel + 1, ground(g.x, g.z));
-    g.y = floorY;
+    const rawFloor = ground(g.x, g.z);
+    if (g.onWater && rawFloor > waterLevel + 1.2) {
+      // Skimmed smoothly onto a shoreline beach
+      g.onWater = false;
+    }
+    g.y = g.onWater ? waterLevel : Math.max(waterLevel + 1, rawFloor);
     g.vy = 0;
     g.agl = 0;
-    g.runStride += dt * (g.speed * 0.14);
-    g.runAmp = smooth(g.speed / 26);
+    if (g.onWater) {
+      g.runAmp = 0;
+      g.waterSkim = smooth(g.speed / 28);
+    } else {
+      g.runStride += dt * (g.speed * 0.14);
+      g.runAmp = smooth(g.speed / 26);
+      g.waterSkim = 0;
+    }
     g.restBlend = 0;
     g.bank += (0 - g.bank) * (1 - Math.exp(-dt * 8));
-    g.pitch += (0.14 * g.runAmp - g.pitch) * (1 - Math.exp(-dt * 7));
+    const flarePitch = g.onWater ? 0.06 * g.waterSkim : 0.14 * g.runAmp;
+    g.pitch += (flarePitch - g.pitch) * (1 - Math.exp(-dt * 7));
     g.airBlend += (0 - g.airBlend) * (1 - Math.exp(-dt * 9));
     g.landPrep = 1;
-    g.thermal = g.ridge = g.lift = g.waterSkim = g.cushioned = 0;
+    g.thermal = g.ridge = g.lift = g.cushioned = 0;
     if (g.speed <= 3.5) {
       g.speed = 0;
       g.vx = g.vz = 0;
+      g.waterSkim = 0;
       g.phase = 'landed';
       g.done = true;
     }
@@ -386,6 +401,7 @@ function stepOnce(
   g.glideTime += dt;
   g.runAmp = 0;
   g.restBlend = 0;
+  g.onWater = false;
   // Smooth bank-to-turn steering
   const targetBank = g.steer * GLIDE.MAX_BANK;
   g.bank += (targetBank - g.bank) * (1 - Math.exp(-dt * GLIDE.BANK_EASE));
@@ -464,20 +480,16 @@ function stepOnce(
   const agl = Math.max(0, g.y - surfaceY);
   g.agl = agl;
 
-  // Gentle marine ground-effect cushion over open water (e.g. Jade Monolith's
-  // glowing cyan bay): buoys you smoothly above the swell so you never drown!
-  let waterLift = 0;
+  // Sparkling spray mist when swooping low over open water before splashdown
   let skim = 0;
-  if (!dryLand && agl < GLIDE.WATER_SKIM_HEIGHT + 16) {
-    skim = 1 - smooth((agl - 6) / (GLIDE.WATER_SKIM_HEIGHT + 10));
-    waterLift = skim * (baseSink + 14);
-    targetSpeed = Math.max(targetSpeed, 76);
+  if (!dryLand && agl < GLIDE.WATER_SKIM_HEIGHT + 12) {
+    skim = 1 - smooth(agl / (GLIDE.WATER_SKIM_HEIGHT + 12));
   }
   g.waterSkim += (skim - g.waterSkim) * (1 - Math.exp(-dt * 6));
 
-  // Gentle auto-flare cushion in the last 16 m above dry land so every landing
-  // is plush and soft even if the player was diving!
-  if (dryLand && agl < 16 && g.glideTime >= GLIDE.LIFTOFF_GRACE) {
+  // Gentle auto-flare cushion in the last 16 m above land or water so every
+  // touchdown and splashdown is plush and soft even out of a steep dive
+  if (agl < 16 && g.glideTime >= GLIDE.LIFTOFF_GRACE) {
     const autoFlare = 1 - smooth(agl / 16);
     baseSink *= 1 - autoFlare * 0.58;
     targetSpeed = Math.min(targetSpeed, 76 - autoFlare * 18);
@@ -486,7 +498,7 @@ function stepOnce(
 
   // Integrate velocity & position
   g.speed += (targetSpeed - g.speed) * (1 - Math.exp(-dt * 2.6));
-  const targetVy = -baseSink + rawLift + cushionLift + waterLift;
+  const targetVy = -baseSink + rawLift + cushionLift;
   g.vy += (targetVy - g.vy) * (1 - Math.exp(-dt * 3.8));
   g.vx = fx * g.speed;
   g.vz = fz * g.speed;
@@ -500,44 +512,57 @@ function stepOnce(
   const climbPitch = clamp(g.vy * 0.008, -0.14, 0.2);
   g.pitch += (targetPitch + climbPitch - g.pitch) * (1 - Math.exp(-dt * 4.5));
 
-  // Check ground clearance after step
+  // Check ground or water clearance after step
   const nextFloor = ground(g.x, g.z);
   const nextDry = nextFloor > waterLevel + 2;
   const nextSurface = Math.max(waterLevel, nextFloor);
   g.agl = Math.max(0, g.y - nextSurface);
 
-  // Pilot pose blends: prone in flight, swinging legs down near dry landing
+  // Pilot pose blends: prone in flight, swinging legs down near landing
+  const prepScale = nextDry ? 1 : 0.55;
   const wantPrep =
-    nextDry && g.glideTime >= GLIDE.LIFTOFF_GRACE && g.agl < GLIDE.LAND_PREP_AGL
-      ? 1 - smooth((g.agl - 4) / (GLIDE.LAND_PREP_AGL - 4))
+    g.glideTime >= GLIDE.LIFTOFF_GRACE && g.agl < GLIDE.LAND_PREP_AGL
+      ? prepScale * (1 - smooth((g.agl - 4) / (GLIDE.LAND_PREP_AGL - 4)))
       : 0;
   g.landPrep += (wantPrep - g.landPrep) * (1 - Math.exp(-dt * 5.5));
   g.airBlend += (1 - g.landPrep - g.airBlend) * (1 - Math.exp(-dt * 5.5));
 
-  if (!nextDry && g.y < waterLevel + 5.5) {
-    // Hard water floor safety: skim cleanly above the waves
-    g.y = waterLevel + 5.5;
-    if (g.vy < 0) g.vy = Math.max(2, g.vy * -0.2);
-    g.agl = g.y - waterLevel;
-  } else if (nextDry && g.glideTime >= GLIDE.LIFTOFF_GRACE) {
-    const span = 10;
-    const sx = (ground(g.x + span, g.z) - ground(g.x - span, g.z)) / (2 * span);
-    const sz = (ground(g.x, g.z + span) - ground(g.x, g.z - span)) / (2 * span);
-    const slope = Math.hypot(sx, sz);
-    if (slope > 0.65 && g.y < nextFloor + 12) {
-      // Steep upper cliff wall: buoy cleanly above the rock contour
-      g.y = nextFloor + 12;
-      g.vy = Math.max(14, g.vy + 12);
-      g.agl = 12;
-      g.cushioned = 1;
-    } else if (g.y <= nextFloor + GLIDE.TOUCHDOWN_AGL) {
-      // Smooth dry-land touchdown!
-      g.y = nextFloor;
-      g.vy = 0;
-      g.agl = 0;
-      g.phase = 'flare';
-      g.speed = Math.min(g.speed, 46);
-      g.justTouchdown = true;
+  if (g.glideTime >= GLIDE.LIFTOFF_GRACE) {
+    if (!nextDry) {
+      if (g.y <= waterLevel + GLIDE.TOUCHDOWN_AGL) {
+        // Soft water splashdown: hydroplane skim cleanly to a floating stop
+        g.y = waterLevel;
+        g.vy = 0;
+        g.agl = 0;
+        g.onWater = true;
+        g.phase = 'flare';
+        g.speed = Math.min(g.speed, 44);
+        g.waterSkim = 1;
+        g.justTouchdown = true;
+      }
+    } else {
+      const span = 10;
+      const sx =
+        (ground(g.x + span, g.z) - ground(g.x - span, g.z)) / (2 * span);
+      const sz =
+        (ground(g.x, g.z + span) - ground(g.x, g.z - span)) / (2 * span);
+      const slope = Math.hypot(sx, sz);
+      if (slope > 0.65 && g.y < nextFloor + 12) {
+        // Steep upper cliff wall: buoy cleanly above the rock contour
+        g.y = nextFloor + 12;
+        g.vy = Math.max(14, g.vy + 12);
+        g.agl = 12;
+        g.cushioned = 1;
+      } else if (g.y <= nextFloor + GLIDE.TOUCHDOWN_AGL) {
+        // Smooth dry-land touchdown!
+        g.y = nextFloor;
+        g.vy = 0;
+        g.agl = 0;
+        g.onWater = false;
+        g.phase = 'flare';
+        g.speed = Math.min(g.speed, 46);
+        g.justTouchdown = true;
+      }
     }
   }
 }
