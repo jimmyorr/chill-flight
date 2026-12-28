@@ -1393,6 +1393,7 @@ export default {
     'Fuori limite. Riprova dallo stesso punto.',
   'Play again': 'Gioca ancora',
   'Change club': 'Cambia bastone',
+  Scout: 'Esplora',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Trascina di lato per mirare. Tira indietro e rilascia per colpire.',
   Golf: 'Golf',

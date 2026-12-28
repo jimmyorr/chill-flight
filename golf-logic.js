@@ -848,3 +848,45 @@ export function tryShot(ball, hole, ground, club, far, yaw, share, each) {
   }
   return b;
 }
+
+/** Tree collision (Switch Sports Golf style): solid bounce off the wooden
+ *  trunk below `lowTop`, while flying through the leafy canopy between
+ *  `lowTop` and `highTop` passes straight through with smooth foliage drag.
+ *  Returns 'trunk', 'leaves', or null. */
+export function hitTree(
+  ball,
+  px,
+  pz,
+  base,
+  lowTop,
+  highTop,
+  trunkR,
+  crownR,
+  delta
+) {
+  if (ball.y < base - 1.5 || ball.y > highTop) return null;
+  const dx = ball.x - px;
+  const dz = ball.z - pz;
+  const gap = Math.hypot(dx, dz);
+  if (ball.y < lowTop) {
+    if (gap >= trunkR) return null;
+    const ux = gap > 0.01 ? dx / gap : 1;
+    const uz = gap > 0.01 ? dz / gap : 0;
+    const into = ball.vx * ux + ball.vz * uz;
+    if (into >= 0) return null;
+    ball.x = px + ux * trunkR;
+    ball.z = pz + uz * trunkR;
+    ball.vx = (ball.vx - 1.55 * into * ux) * 0.55;
+    ball.vz = (ball.vz - 1.55 * into * uz) * 0.55;
+    return 'trunk';
+  }
+  if (gap >= crownR) return null;
+  const speed = Math.hypot(ball.vx, ball.vy, ball.vz);
+  if (speed < 2) return null;
+  const dt = Math.min(delta, 0.05);
+  const horizDamp = Math.exp(-dt * 4.4);
+  ball.vx *= horizDamp;
+  ball.vz *= horizDamp;
+  ball.vy = Math.min(ball.vy, ball.vy * Math.exp(-dt * 2.4)) - 7.5 * dt;
+  return 'leaves';
+}

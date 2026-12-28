@@ -1356,6 +1356,7 @@ export default {
     '아웃 오브 바운즈예요. 같은 자리에서 다시 쳐 보세요.',
   'Play again': '다시 치기',
   'Change club': '클럽 바꾸기',
+  Scout: '살펴보기',
   'Drag sideways to aim. Pull back and let go to swing.':
     '옆으로 끌어 조준하고, 뒤로 당겼다 놓으면 스윙해요.',
   Golf: '골프',

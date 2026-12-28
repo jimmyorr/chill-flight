@@ -1401,6 +1401,7 @@ export default {
     'Di luar batas. Coba lagi dari tempat yang sama.',
   'Play again': 'Main lagi',
   'Change club': 'Ganti tongkat',
+  Scout: 'Pantau',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Geser ke samping untuk membidik. Tarik ke belakang dan lepas untuk memukul.',
   Golf: 'Golf',

@@ -7,6 +7,7 @@
 // leaves it out.
 import * as THREE from 'three';
 import {state} from './state.js';
+import {hooks} from './hooks.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {terrainUniforms} from './constants.js';
 import {scene} from './scene.js';
@@ -25,6 +26,7 @@ import {
   fromHole,
   fromLine,
   hit,
+  hitTree,
   holeHeight,
   lieAt,
   middleAt,
@@ -36,16 +38,18 @@ import {
   tryShot,
 } from './golf-logic.js';
 import {
-  BALL_AHEAD,
   GOLFER_LIMBS,
   WOODS,
   ballModel,
+  clubHeadModel,
+  clubStance,
   cupModel,
   flagModel,
   golferBody,
   golferColor,
   golferHead,
   golferOutfit,
+  greenGridGeometry,
   holeModel,
   poseGolfer,
   teeMarkers,
@@ -82,12 +86,12 @@ import {
 const OFFER = 700;
 const FORGET = 950;
 const BIG = 1.35; // as the skiers are drawn
-const STANCE = BALL_AHEAD * BIG; // The ball's this far in front of them
 // Pixels: a dead spot, and a full swing's pull (or this share of the screen)
-const PULL = {DEAD: 12, FULL: 190, SHARE: 0.27};
+const PULL = {DEAD: 12, FULL: 235, SHARE: 0.34};
 // Radians a pixel, looking round for a line and once you're pulling back
 const TURN = {FREE: 0.0042, FINE: 0.0009};
-const KEYS = {TURN: 0.55, FINE: 0.12, CHARGE: 0.62};
+// Calmer keyboard meter: ~2.8s full sweep on shots, ~3.6s on touch putts
+const KEYS = {TURN: 0.55, FINE: 0.12, CHARGE: 0.36, PUTT_CHARGE: 0.28};
 // The swing (seconds): down to the ball, and on through
 const DOWN = 0.17;
 const THROUGH = 0.5;
@@ -104,16 +108,18 @@ const VIEW = {
 const SHOW = {TIME: 3.6, SHORT: 85, UP: 34, OVER: 62};
 const FOV = {WIDE: 48, TALL: 62};
 const DOTS = 44;
+const RIBBON_MAX = 96;
 // (brighter than white: the picture is toned down after)
 const WHITE = new THREE.Color(1.9, 1.9, 1.9);
 const GOLD = new THREE.Color(0xffd257);
 const ORANGE = new THREE.Color(0xff6a1f); // (white's lost on snow)
 const RIM = new THREE.Color(0x24303c);
 const DUSK = new THREE.Color(0x3b5c86);
-// What's thrown up off the ground
+// What's thrown up off the ground or leaves
 const SAND = new THREE.Color(0xe6cf98);
 const SNOW = new THREE.Color(0xf4f8fd);
 const TURF = new THREE.Color(0x5b8a3a);
+const LEAF = new THREE.Color(0x4b8a3f);
 
 const courses = ChillFlightLogic.golfCourses();
 let course = courses[0]; // The one being played, and its hole
@@ -137,19 +143,27 @@ function ground(x, z) {
 
 // --- WHAT'S DRAWN ---
 // What lies there all the time, once you've been near enough to see it:
-// course -> {holes: [{hole, meshes, flag, top}], woods}
+// course -> {holes: [{hole, meshes, flag, grid, windYaw, top}], woods}
 const laid = new Map();
 let lay = null; // (the next hole of a course, or all of them)
 let parts = null; // The golfer
+let clubHeadGeos = null;
 let ballMesh = null;
 let dots = null;
+let tracer = null;
+let tracerPos = null;
+let tracerCol = null;
 let shadow = null;
+let greenGridMat = null;
 const around = new THREE.Sphere(new THREE.Vector3(), 60);
 const _m = new THREE.Matrix4();
 const _base = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _look = new THREE.Vector3();
+const _tDir = new THREE.Vector3();
+const _tSide = new THREE.Vector3();
+const _tCam = new THREE.Vector3();
 const _none = new THREE.Matrix4().makeScale(0, 0, 0);
 
 const _turn = new THREE.Quaternion();
@@ -191,7 +205,7 @@ function overTrees(from) {
   return Math.min(y, from.y + 60);
 }
 function clearView() {
-  const aiming = mode === 'aim' || mode === 'walk';
+  const aiming = (mode === 'aim' && !scout) || mode === 'walk';
   eachInTheWay(camera.position, (tree, inTheWay, u, mesh, i) => {
     // (back once it's well behind)
     const hide = aiming
@@ -216,21 +230,28 @@ function showWoods() {
 }
 
 let dressedColor = null;
+let dressedClub = null;
 const _outfitColor = new THREE.Color();
-function dressGolfer(livery) {
-  if (!parts || dressedColor === livery) return;
-  dressedColor = livery;
+function dressGolfer(livery, clubId = 'long') {
+  if (!parts || (dressedColor === livery && dressedClub === clubId)) return;
   const outfit = golferOutfit(livery);
-  const next = {
-    body: golferBody(outfit),
-    head: golferHead(outfit),
-  };
-  for (const key of ['body', 'head']) {
-    parts[key].geometry.dispose();
-    parts[key].geometry = next[key];
+  if (dressedColor !== livery) {
+    dressedColor = livery;
+    const next = {
+      body: golferBody(outfit),
+      head: golferHead(outfit),
+    };
+    for (const key of ['body', 'head']) {
+      parts[key].geometry.dispose();
+      parts[key].geometry = next[key];
+    }
+  }
+  if (dressedClub !== clubId && clubHeadGeos) {
+    dressedClub = clubId;
+    parts.clubHead.geometry = clubHeadGeos[clubId] ?? clubHeadGeos.long;
   }
   for (let i = 0; i < GOLFER_LIMBS; i++) {
-    parts.limbs.setColorAt(i, _outfitColor.set(golferColor(i, outfit)));
+    parts.limbs.setColorAt(i, _outfitColor.set(golferColor(i, outfit, clubId)));
   }
   if (parts.limbs.instanceColor) parts.limbs.instanceColor.needsUpdate = true;
 }
@@ -252,6 +273,72 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     mesh.matrixAutoUpdate = false;
     return mesh;
   };
+  // Green-reading contour grid: subtle white grid + animated downhill slope beads
+  // (alpha-preserving CustomBlending keeps anime ink outlines clean over the green)
+  greenGridMat = new THREE.ShaderMaterial({
+    uniforms: {uTime: {value: 0}},
+    vertexShader: `
+      attribute vec2 aGrid;
+      attribute vec2 aSlope;
+      attribute float aMask;
+      varying vec2 vGrid;
+      varying vec2 vSlope;
+      varying float vMask;
+      void main() {
+        vGrid = aGrid;
+        vSlope = aSlope;
+        vMask = aMask;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vGrid;
+      varying vec2 vSlope;
+      varying float vMask;
+      void main() {
+        if (vMask < 0.01) discard;
+        vec2 f = fract(vGrid);
+        vec2 d = min(f, 1.0 - f);
+        float line = 1.0 - smoothstep(0.016, 0.04, min(d.x, d.y));
+        // Shear-free round downhill beads sliding along each grid line
+        vec2 off = fract(vGrid + 0.5) - 0.5;
+        float sx = vSlope.x > 0.0 ? -1.0 : 1.0;
+        float sy = vSlope.y > 0.0 ? -1.0 : 1.0;
+        float bxPos = fract(vGrid.x - sx * uTime * 0.62) - 0.5;
+        float byPos = fract(vGrid.y - sy * uTime * 0.62) - 0.5;
+        float bx = (1.0 - smoothstep(0.048, 0.088, length(vec2(bxPos, off.y)))) *
+          smoothstep(0.004, 0.022, abs(vSlope.x));
+        float by = (1.0 - smoothstep(0.048, 0.088, length(vec2(off.x, byPos)))) *
+          smoothstep(0.004, 0.022, abs(vSlope.y));
+        float bead = max(bx, by);
+        float mag = length(vSlope);
+        float steep = smoothstep(0.012, 0.055, mag);
+        vec3 cFlat = vec3(0.95, 0.99, 0.97);
+        vec3 cMid = vec3(1.0, 0.85, 0.28);
+        vec3 cSteep = vec3(1.0, 0.42, 0.24);
+        vec3 beadCol = mix(
+          mix(cFlat, cMid, smoothstep(0.0, 0.55, steep)),
+          cSteep,
+          smoothstep(0.45, 1.0, steep)
+        );
+        vec3 col = mix(vec3(0.94, 0.98, 0.96), beadCol, clamp(bead * 1.4, 0.0, 1.0));
+        float alpha = (line * 0.24 + bead * 0.84) * vMask;
+        if (alpha < 0.015) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
   const [cupGeo, flagGeo, teeGeo] = [cupModel(), flagModel(), teeMarkers(11)];
   const layHole = (hole) => {
     const {cup, wind} = hole;
@@ -265,13 +352,22 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     land.receiveShadow = true;
     land.userData.skipWaterReflection = true;
     const flag = still(flagGeo, 'golf-flag', cup.x, cupY, cup.z, downwind);
+    const grid = add(
+      new THREE.Mesh(greenGridGeometry(hole), greenGridMat),
+      'golf-grid'
+    );
+    grid.position.set(hole.x, 0, hole.z);
+    grid.updateMatrix();
+    grid.matrixAutoUpdate = false;
+    grid.renderOrder = 2;
+    grid.userData.skipWaterReflection = true;
     const meshes = [
       land,
       still(cupGeo, 'golf-cup', cup.x, cupY, cup.z),
       flag,
       still(teeGeo, 'golf-tee', back.x, backY, back.z, across),
     ];
-    return {hole, meshes, flag, top: cupY + 17};
+    return {hole, meshes, flag, grid, windYaw: downwind, top: cupY + 17};
   };
 
   // Its trees: all the holes' in one draw call for each kind
@@ -322,15 +418,20 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     for (let i = 0; i < count; i++) mesh.setMatrixAt(i, _none);
     return mesh;
   };
+  clubHeadGeos = Object.fromEntries(
+    CLUBS.map(({id}) => [id, clubHeadModel(id)])
+  );
   const outfit = golferOutfit(state.planeColor);
   dressedColor = state.planeColor;
+  dressedClub = 'long';
   parts = {
     body: instances(golferBody(outfit), 'golfer', 1),
     head: instances(golferHead(outfit), 'golfer-head', 1),
     limbs: instances(limbModel(), 'golfer-limbs', GOLFER_LIMBS),
+    clubHead: instances(clubHeadGeos.long, 'golfer-club', 1),
   };
   for (let i = 0; i < GOLFER_LIMBS; i++) {
-    parts.limbs.setColorAt(i, _outfitColor.set(golferColor(i, outfit)));
+    parts.limbs.setColorAt(i, _outfitColor.set(golferColor(i, outfit, 'long')));
   }
   // (bright whatever the light, so they can always be seen, and left out of
   // the depths that the anime style draws its ink lines from)
@@ -346,6 +447,52 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   ballMesh.setColorAt(0, RIM); // (a dark rim behind it)
   ballMesh.setColorAt(1, WHITE);
   ballMesh.frustumCulled = dots.frustumCulled = false;
+
+  // Tapered airborne ball-flight tracer ribbon (standard MeshBasicMaterial,
+  // alpha-preserving CustomBlending so anime ink outlines stay clean)
+  const tGeo = new THREE.BufferGeometry();
+  tracerPos = new Float32Array(RIBBON_MAX * 2 * 3);
+  tracerCol = new Float32Array(RIBBON_MAX * 2 * 3);
+  const tIdx = [];
+  for (let i = 0; i < RIBBON_MAX - 1; i++) {
+    const a = i * 2;
+    tIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  tGeo.setAttribute(
+    'position',
+    new THREE.BufferAttribute(tracerPos, 3).setUsage(THREE.DynamicDrawUsage)
+  );
+  tGeo.setAttribute(
+    'color',
+    new THREE.BufferAttribute(tracerCol, 3).setUsage(THREE.DynamicDrawUsage)
+  );
+  tGeo.setIndex(tIdx);
+  tGeo.setDrawRange(0, 0);
+  const tracerMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    fog: false,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  tracer = add(new THREE.Mesh(tGeo, tracerMat), 'golf-tracer');
+  tracer.frustumCulled = false;
+  tracer.renderOrder = 5;
+  tracer.userData.skipWaterReflection = true;
+  hooks.warmUps.push(async () => {
+    tracer.geometry.setDrawRange(0, 6);
+    return () => {
+      tracer.geometry.setDrawRange(0, 0);
+    };
+  });
+
   shadow = softShadow();
   // (shadows lie on the grass, not on the land under it)
   onTopOfSnow((x, z) => {
@@ -355,7 +502,9 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     return y - _sample.height + 0.12;
   });
 }
-const mine = parts ? [...Object.values(parts), ballMesh, dots, shadow] : [];
+const mine = parts
+  ? [...Object.values(parts), ballMesh, dots, tracer, shadow]
+  : [];
 
 // --- THE SCREEN ---
 const offer = offerButton(() => goGolfing(nearest));
@@ -369,7 +518,10 @@ root.innerHTML = `
   <div class="golf-flag"><span></span></div>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="golf-pull" hidden><i></i><em>⚑</em><b></b></div>
-  <button type="button" class="golf-club"></button>
+  <div class="golf-bar">
+    <button type="button" class="golf-club"></button>
+    <button type="button" class="golf-scout" aria-pressed="false"></button>
+  </div>
   <div class="golf-result" hidden><b></b><span></span><table></table></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
@@ -391,7 +543,9 @@ const pullEl = find('.golf-pull');
 const pullKnob = find('.golf-pull i');
 const pullText = find('.golf-pull b');
 const pullFlag = find('.golf-pull em');
+const barEl = find('.golf-bar');
 const clubBtn = find('.golf-club');
+const scoutBtn = find('.golf-scout');
 const resultEl = find('.golf-result');
 const resultTop = find('.golf-result b');
 const resultLine = find('.golf-result span');
@@ -528,6 +682,8 @@ let lie = 'tee';
 let toGo = 0;
 let yaw = 0; // The way you're aiming
 let power = 0;
+let scout = false; // Elevated target / green-reading camera toggle
+const scoutTarget = {x: 0, z: 0};
 let struck = null; // {far, yaw} of the shot being played
 let spot = null; // Where it was hit from
 let landed = false;
@@ -535,14 +691,24 @@ let restedAt = 0; // When it stopped
 let quiet = false; // (while it's hurried on)
 let toldOfHurry = false;
 let clubUp = 0; // How far back the club is (0 to 1), eased
+let leafRustleAt = -10;
 const stand = {x: 0, z: 0, yaw: 0}; // The golfer's place
 const eye = {at: new THREE.Vector3(), to: new THREE.Vector3(), ready: false};
 const trail = [];
 let trailOwed = 0;
+const ribbonPts = [];
+let ribbonFade = 0;
+
+function clearRibbon() {
+  ribbonPts.length = 0;
+  ribbonFade = 0;
+  if (tracer) tracer.geometry.setDrawRange(0, 0);
+}
 
 function toMode(next) {
   mode = next;
   clock = 0;
+  if (next !== 'aim') scout = false;
 }
 
 function aimWell() {
@@ -561,6 +727,7 @@ function aimWell() {
   power = 0;
   finger = null;
   charge = 0;
+  scout = false;
 }
 
 const gone = () => Math.hypot(ball.x - spot.x, ball.z - spot.z);
@@ -587,6 +754,7 @@ function teeOff() {
   ball = newBall(hole.x, ground(hole.x, hole.z) + 0.12, hole.z);
   shots = 0;
   trail.length = 0;
+  clearRibbon();
   end.hidden = resultEl.hidden = true;
   aimWell();
   toMode('show');
@@ -612,6 +780,7 @@ function swing() {
   spot = {x: ball.x, y: ball.y, z: ball.z};
   landed = false;
   power = 0;
+  scout = false;
   hint.classList.remove('show');
   toMode('swing');
 }
@@ -641,6 +810,11 @@ function strike() {
   hit(ball, c, struck.far, struck.yaw);
   shots++;
   trail.length = 0;
+  clearRibbon();
+  if (!c.putts) {
+    ribbonFade = 1;
+    ribbonPts.push({x: ball.x, y: ball.y + 0.3, z: ball.z});
+  }
   // (off a tee there's nothing to dig up)
   if (!c.putts && lie !== 'tee') {
     throwGround(lie, struck.power, Math.sin(struck.yaw), Math.cos(struck.yaw));
@@ -702,6 +876,7 @@ function walkUp() {
   }
   aimWell();
   trail.length = 0;
+  clearRibbon();
   toMode('walk');
   tellCard();
 }
@@ -724,6 +899,26 @@ function hurryOn() {
   toMode('aim');
 }
 
+function seedScoutTarget() {
+  if (CLUBS[club].putts) {
+    scoutTarget.x = (ball.x + hole.cup.x) * 0.5;
+    scoutTarget.z = (ball.z + hole.cup.z) * 0.5;
+    return;
+  }
+  const maxFar = Math.max(1, farOf(1));
+  const preview = toGo < maxFar ? Math.max(0.35, toGo / maxFar) : 1;
+  const dist = farOf(preview);
+  scoutTarget.x = ball.x + Math.sin(yaw) * dist;
+  scoutTarget.z = ball.z + Math.cos(yaw) * dist;
+}
+
+function toggleScout() {
+  if (mode !== 'aim' || power > 0.03) return;
+  uiImpactHaptic('LIGHT');
+  scout = !scout;
+  if (scout) seedScoutTarget();
+}
+
 function nextClub() {
   if (mode !== 'aim') return;
   uiImpactHaptic('LIGHT');
@@ -731,9 +926,11 @@ function nextClub() {
   const near = lie === 'green' || (lie === 'fairway' && toGo < 30 * M);
   const count = near ? CLUBS.length : CLUBS.length - 1;
   club = (club + 1) % count;
+  if (scout) seedScoutTarget();
   tellCard();
 }
 clubBtn.addEventListener('click', nextClub);
+scoutBtn.addEventListener('click', toggleScout);
 
 // --- THE THUMB AND THE KEYS ---
 let finger = null;
@@ -761,6 +958,7 @@ root.addEventListener('pointermove', (e) => {
   // (pushing up first only moves the start)
   if (down < 0) finger.y0 = e.clientY;
   power = THREE.MathUtils.clamp((down - PULL.DEAD) / pullOf(), 0, 1);
+  if (power > 0.03 && scout) scout = false;
   yaw -=
     (e.clientX - finger.x) *
     THREE.MathUtils.lerp(TURN.FREE, TURN.FINE, Math.min(1, power * 12));
@@ -794,12 +992,16 @@ window.addEventListener(
       return;
     }
     if (e.code === 'KeyC') nextClub();
+    if (e.code === 'KeyV' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      toggleScout();
+    }
     if (CHARGERS.includes(e.code)) {
       if (canHurry()) {
         hurryOn();
         return;
       }
       if (mode === 'walk') toMode('aim');
+      scout = false;
       charge = 0;
     }
     if (mode === 'show') toTee();
@@ -833,9 +1035,11 @@ function readKeys(delta) {
     power = 0;
     return;
   }
-  // Up to full and down again, till it's let go
-  charge += delta * KEYS.CHARGE;
-  power = 1 - Math.abs(1 - (charge % 2));
+  // Smooth, calm sweep up to full and back down with gentle dwell near 0% and 100%
+  const rate = CLUBS[club].putts ? KEYS.PUTT_CHARGE : KEYS.CHARGE;
+  charge += delta * rate;
+  const tri = 1 - Math.abs(1 - (charge % 2));
+  power = tri * 0.35 + (0.5 - 0.5 * Math.cos(tri * Math.PI)) * 0.65;
 }
 
 // --- ON AND OFF ---
@@ -854,6 +1058,8 @@ function label() {
   closeBtn.title = t('Back to flying');
   closeBtn.setAttribute('aria-label', t('Back to flying'));
   clubBtn.title = t('Change club');
+  scoutBtn.textContent = t('Scout');
+  scoutBtn.title = t('Scout');
   windEl.lastChild.textContent = IMPERIAL
     ? `${Math.round(hole.wind.speed * 2.237)} mph`
     : `${Math.round(hole.wind.speed)} m/s`;
@@ -884,8 +1090,10 @@ export function goGolfing(to = courses[0]) {
 
 function leftIt() {
   on = false;
+  scout = false;
   finger = null;
   held.clear();
+  clearRibbon();
   for (const mesh of mine) mesh.visible = false;
   root.hidden = true;
   showWoods();
@@ -918,6 +1126,7 @@ const _cam = new THREE.Vector3();
  *  once per frame while flying. */
 export function updateGolf() {
   if (!parts) return;
+  if (greenGridMat) greenGridMat.uniforms.uTime.value = time;
   const eyeAt = getCameraWorldPosition(_cam);
   const reach = terrainUniforms.uRenderRadius.value;
   for (const c of courses) {
@@ -928,14 +1137,33 @@ export function updateGolf() {
     if (!laid.has(c)) continue;
     let any = false;
     const {holes, woods} = laid.get(c);
-    for (const {hole: h, meshes, flag} of holes) {
+    for (const {hole: h, meshes, flag, grid, windYaw} of holes) {
       const far = fromLine(h, eyeAt.x, eyeAt.z);
       const seen = state._enableObjects && far < reach;
       for (const mesh of meshes) mesh.visible = seen;
       any ||= seen;
+      const active = on && h === hole;
       // (the flag's taken out for a short putt)
-      if (on && h === hole && CLUBS[club].putts && toGo < 9 * M) {
+      if (active && CLUBS[club].putts && toGo < 9 * M) {
         flag.visible = false;
+      } else if (seen && active && flag.visible) {
+        const spd = h.wind.speed;
+        flag.rotation.y =
+          windYaw +
+          Math.sin(time * (3.2 + spd * 0.55)) *
+            (0.045 + Math.min(0.16, spd * 0.018));
+        flag.updateMatrix();
+      }
+      if (grid) {
+        grid.visible =
+          seen &&
+          active &&
+          mode !== 'done' &&
+          mode !== 'show' &&
+          (CLUBS[club].putts ||
+            lie === 'green' ||
+            scout ||
+            (mode === 'aim' && toGo < 25 * M));
       }
     }
     for (const {mesh} of woods) mesh.visible = any && mesh.count > 0;
@@ -965,36 +1193,57 @@ export function updateGolf() {
 }
 
 // --- EACH FRAME ---
-// Into a tree: it drops out of it, most of its pace gone
-function hitThings() {
-  if (Math.hypot(ball.vx, ball.vz) < 6) return;
-  const hitOne = (px, pz, r, base, top) => {
-    if (ball.y > top || ball.y < base - 2) return;
-    const dx = ball.x - px;
-    const dz = ball.z - pz;
-    const near = Math.min(r * 0.6, 12);
-    const gap = Math.hypot(dx, dz) || 1;
-    if (gap > near || ball.vx * dx + ball.vz * dz > 0) return;
-    const speed = (ball.vx * dx + ball.vz * dz) / gap;
-    ball.vx = (ball.vx - (1.3 * speed * dx) / gap) * 0.35;
-    ball.vz = (ball.vz - (1.3 * speed * dz) / gap) * 0.35;
-    if (!quiet) playBallLand('tree', 0.8);
+// Trunks bounce solidly; leafy canopies slow the ball as it rustles through
+function hitThings(delta) {
+  if (Math.hypot(ball.vx, ball.vz) < 4) return;
+  const onTreeHit = (res, burst = 10) => {
+    if (res === 'trunk') {
+      if (!quiet) playBallLand('tree', 0.85);
+    } else if (res === 'leaves' && !quiet && time - leafRustleAt > 0.22) {
+      leafRustleAt = time;
+      playBallLand('rough', 0.4);
+      const pace = Math.hypot(ball.vx, ball.vz) || 1;
+      throwUp(
+        ball.x,
+        ball.y,
+        ball.z,
+        course.look === 'snow' ? SNOW : LEAF,
+        burst,
+        0.7,
+        16,
+        ball.vx / pace,
+        ball.vz / pace,
+        true
+      );
+    }
   };
-  forEachPropNear(ball.x, ball.z, 8, hitOne);
+  forEachPropNear(ball.x, ball.z, 12, (px, pz, r, base, top) => {
+    const lowTop = base + (top - base) * 0.35;
+    const trunkR = Math.min(r * 0.22, 2.8);
+    const crownR = Math.min(r * 0.65, 14);
+    onTreeHit(
+      hitTree(ball, px, pz, base, lowTop, top, trunkR, crownR, delta),
+      8
+    );
+  });
   for (const {x, z, y, size, kind} of hole.trees) {
-    if (Math.abs(x - ball.x) > 16 || Math.abs(z - ball.z) > 16) continue;
-    // (only the trunk, down low)
+    if (Math.abs(x - ball.x) > 22 || Math.abs(z - ball.z) > 22) continue;
     const {HIGH, CROWN, LOW} = WOODS[course.look][kind];
-    const low = ball.y < y + LOW * size;
-    const r = low ? 2.2 : (CROWN * size) / 0.6;
-    hitOne(x, z, r, y, y + HIGH * size);
+    const lowTop = y + LOW * size;
+    const highTop = y + HIGH * size;
+    const trunkR = Math.min(2.6, Math.max(1.4, size * 1.65));
+    const crownR = CROWN * size;
+    onTreeHit(
+      hitTree(ball, x, z, y, lowTop, highTop, trunkR, crownR, delta),
+      10
+    );
   }
 }
 
 function moveBall(delta) {
   // Beyond the hole, the land isn't level with what's under it
   stepBall(ball, hole, ground, delta);
-  hitThings();
+  hitThings(delta);
   if (ball.bounced > 2 && !quiet) {
     const how = lieAt(hole, ball.x, ball.z);
     if (how === 'water') {
@@ -1027,6 +1276,16 @@ function moveBall(delta) {
     trail.push({x: ball.x, y: ball.y, z: ball.z, age: 0});
     if (trail.length > DOTS) trail.shift();
   }
+  if (!CLUBS[club].putts && ball.air) {
+    const prev = ribbonPts[ribbonPts.length - 1];
+    const dist = prev
+      ? Math.hypot(ball.x - prev.x, ball.y + 0.3 - prev.y, ball.z - prev.z)
+      : Infinity;
+    if (dist >= 2.2) {
+      ribbonPts.push({x: ball.x, y: ball.y + 0.3, z: ball.z});
+      if (ribbonPts.length > RIBBON_MAX) ribbonPts.shift();
+    }
+  }
 }
 
 const place = (mesh, i, x, y, z, size) =>
@@ -1048,16 +1307,24 @@ const putDot = (x, y, z, size, share, color = WHITE) => {
 // Where this pull would send it, or the way you're facing before you pull
 function drawAim() {
   const c = CLUBS[club];
-  if (power <= 0.03) {
+  const showScoutArc = scout && !c.putts;
+  if (power <= 0.03 && !showScoutArc) {
     const reach = Math.min(c.putts ? toGo : 90, 90);
     for (let d = 6; d < reach; d += Math.max(4, reach / 14)) {
       const x = ball.x + Math.sin(yaw) * d;
       const z = ball.z + Math.cos(yaw) * d;
       putDot(x, ground(x, z) + 0.35, z, 0.08, 0.0022);
     }
+    if (scout && c.putts) {
+      scoutTarget.x = (ball.x + hole.cup.x) * 0.5;
+      scoutTarget.z = (ball.z + hole.cup.z) * 0.5;
+    }
     return;
   }
-  const far = farOf(power);
+  const maxFar = Math.max(1, farOf(1));
+  const usePower =
+    power > 0.03 ? power : toGo < maxFar ? Math.max(0.35, toGo / maxFar) : 1;
+  const far = farOf(usePower);
   // (a dot every so often, with some kept for the ring)
   let next = 0;
   const every = c.putts ? Math.max(1.5, far / 40) : Math.max(5, far / 24);
@@ -1072,6 +1339,10 @@ function drawAim() {
     next = gone + every;
     if (shown < DOTS - 16) putDot(x, y + 0.3, z, 0.09, 0.0024);
   });
+  if (showScoutArc) {
+    scoutTarget.x = last.x;
+    scoutTarget.z = last.z;
+  }
   if (c.putts) return;
   const r = Math.max(4, far * 0.03);
   for (let k = 0; k < 16; k++) {
@@ -1079,6 +1350,66 @@ function drawAim() {
     const z = last.z + Math.sin((k / 16) * Math.PI * 2) * r;
     putDot(x, ground(x, z) + 0.5, z, 0.12, 0.003, GOLD);
   }
+}
+
+function updateTracer(delta) {
+  if (!tracer) return;
+  const flying = mode === 'fly' && !CLUBS[club].putts;
+  if (flying && ball.air) {
+    ribbonFade = 1;
+  } else if (ribbonFade > 0) {
+    ribbonFade = Math.max(0, ribbonFade - delta * (flying ? 0.85 : 4));
+  }
+  const count = ribbonPts.length + (flying && ball.air ? 1 : 0);
+  if (count < 2 || ribbonFade <= 0.01) {
+    tracer.geometry.setDrawRange(0, 0);
+    return;
+  }
+  const n = Math.min(RIBBON_MAX, count);
+  const start = count - n;
+  const ptAt = (idx) => {
+    const raw = start + idx;
+    if (raw < ribbonPts.length) return ribbonPts[raw];
+    return {x: ball.x, y: ball.y + 0.3, z: ball.z};
+  };
+  const snowy = course.look === 'snow';
+  for (let i = 0; i < n; i++) {
+    const p = ptAt(i);
+    const p0 = ptAt(Math.max(0, i - 1));
+    const p1 = ptAt(Math.min(n - 1, i + 1));
+    _tDir.set(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+    if (_tDir.lengthSq() < 1e-6) _tDir.set(0, 1, 0);
+    else _tDir.normalize();
+    _tCam.set(
+      camera.position.x - p.x,
+      camera.position.y - p.y,
+      camera.position.z - p.z
+    );
+    const dist = _tCam.length();
+    _tSide.crossVectors(_tDir, _tCam);
+    if (_tSide.lengthSq() < 1e-6) _tSide.set(1, 0, 0);
+    else _tSide.normalize();
+    const u = i / (n - 1);
+    const w =
+      Math.max(0.24, Math.min(1.85, dist * 0.0046)) * u * (1.18 - 0.36 * u);
+    const vIdx = i * 6;
+    tracerPos[vIdx] = p.x + _tSide.x * w;
+    tracerPos[vIdx + 1] = p.y + _tSide.y * w;
+    tracerPos[vIdx + 2] = p.z + _tSide.z * w;
+    tracerPos[vIdx + 3] = p.x - _tSide.x * w;
+    tracerPos[vIdx + 4] = p.y - _tSide.y * w;
+    tracerPos[vIdx + 5] = p.z - _tSide.z * w;
+    const r = snowy ? 1.0 : 1.0 + 0.55 * u;
+    const g = snowy ? 0.45 + 0.45 * u : 0.86 + 0.65 * u;
+    const b = snowy ? 0.14 + 0.22 * u : 0.35 + 1.15 * u;
+    tracerCol[vIdx] = tracerCol[vIdx + 3] = r;
+    tracerCol[vIdx + 1] = tracerCol[vIdx + 4] = g;
+    tracerCol[vIdx + 2] = tracerCol[vIdx + 5] = b;
+  }
+  tracer.geometry.attributes.position.needsUpdate = true;
+  tracer.geometry.attributes.color.needsUpdate = true;
+  tracer.geometry.setDrawRange(0, (n - 1) * 6);
+  tracer.material.opacity = 0.78 * ribbonFade;
 }
 
 function drawBall(delta) {
@@ -1104,18 +1435,30 @@ function drawBall(delta) {
   }
   for (let i = shown; i < DOTS; i++) dots.setMatrixAt(i, _none);
   dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true;
+  updateTracer(delta);
 }
 
-const pose = {swing: 0, hinge: 0, stand: 0, walk: 0, stride: 0, look: 0};
+const pose = {
+  swing: 0,
+  hinge: 0,
+  stand: 0,
+  walk: 0,
+  stride: 0,
+  look: 0,
+  club: 'long',
+  ballDy: 0,
+};
 const easeOut = (u) => 1 - (1 - u) ** 3;
 function drawGolfer(delta) {
-  dressGolfer(state.planeColor);
+  const clubId = CLUBS[club].id;
+  dressGolfer(state.planeColor, clubId);
   const putting = Boolean(CLUBS[club].putts);
   const full = putting ? BACK.PUTT : BACK.FULL;
   // (even a short one goes back a little way)
   const want = mode === 'aim' ? (power > 0 ? 0.14 + 0.86 * power : 0) : 0;
   pose.walk = pose.stride = 0;
-  const upright = mode === 'walk' ? 1 : 0;
+  pose.club = clubId;
+  const upright = mode === 'walk' || mode === 'done' ? 1 : 0;
   if (mode === 'aim' || mode === 'walk' || mode === 'show') {
     clubUp += (want - clubUp) * (1 - Math.exp(-delta * 16));
     pose.swing = clubUp * full;
@@ -1125,6 +1468,11 @@ function drawGolfer(delta) {
   } else if (mode === 'swing') {
     const u = Math.min(1, clock / DOWN);
     pose.swing = clubUp * full * (1 - u * u);
+  } else if (mode === 'done') {
+    // Relax smoothly out of follow-through into an upright standing pose
+    pose.swing += (0 - pose.swing) * (1 - Math.exp(-delta * 6));
+    pose.look += (0.45 - pose.look) * (1 - Math.exp(-delta * 4));
+    clubUp = 0;
   } else {
     const u = easeOut(Math.min(1, clock / THROUGH));
     const on = putting ? 0.45 : 0.6 + 1.5 * (struck?.power ?? 0);
@@ -1136,10 +1484,11 @@ function drawGolfer(delta) {
   pose.hinge = back * BACK.HINGE;
 
   // Where they are: by the ball, or on their way there
+  const stance = clubStance(clubId) * BIG;
   if (mode !== 'fly' && mode !== 'done') {
     stand.yaw = yaw;
-    stand.x = ball.x + Math.cos(yaw) * STANCE;
-    stand.z = ball.z - Math.sin(yaw) * STANCE;
+    stand.x = ball.x + Math.cos(yaw) * stance;
+    stand.z = ball.z - Math.sin(yaw) * stance;
   }
   let facing = stand.yaw;
   let {x, z} = stand;
@@ -1156,6 +1505,7 @@ function drawGolfer(delta) {
   pose.stand += (upright - pose.stand) * (1 - Math.exp(-delta * 9));
   if (mode === 'walk' && clock < 0.05) pose.stand = 1;
   const y = ground(x, z);
+  pose.ballDy = mode === 'fly' || mode === 'done' ? 0 : (ball.y - y) / BIG;
   // (x towards the green, z towards the ball: to the right of that)
   _base.makeRotationY(facing - Math.PI / 2);
   _base.scale(_s.setScalar(BIG)).setPosition(x, y, z);
@@ -1208,6 +1558,22 @@ function lookOn(delta) {
     const a = yaw + Math.PI + clock * 0.12;
     _v.set(ball.x + Math.sin(a) * 34, ball.y + 13, ball.z + Math.cos(a) * 34);
     _look.set(ball.x, ball.y + 5, ball.z);
+  } else if (mode === 'aim' && scout) {
+    const ty = ground(scoutTarget.x, scoutTarget.z);
+    if (putting) {
+      // Overhead green-reading vantage showing the full contour slope grid
+      const span = Math.max(24, Math.min(54, toGo * 0.65 + 22));
+      _v.set(
+        scoutTarget.x - sin * span * 0.85,
+        ty + span * 1.1,
+        scoutTarget.z - cos * span * 0.85
+      );
+      _look.set(scoutTarget.x, ty + 0.5, scoutTarget.z);
+    } else {
+      // High 3/4 overhead scout camera framing both the landing ring and green ahead
+      _v.set(scoutTarget.x - sin * 128, ty + 78, scoutTarget.z - cos * 128);
+      _look.set(scoutTarget.x + sin * 48, ty + 2, scoutTarget.z + cos * 48);
+    }
   } else if (watching) {
     const {back, up} = VIEW.flight;
     _v.set(ball.x - sin * back, ball.y + up, ball.z - cos * back);
@@ -1239,11 +1605,13 @@ function lookOn(delta) {
   const quick =
     mode === 'aim' && (finger || held.size)
       ? 18
-      : watching
-        ? 1.2 + Math.min(4, clock * 2.4)
-        : mode === 'fly'
-          ? 4
-          : 3.4;
+      : mode === 'aim' && scout
+        ? 5.5
+        : watching
+          ? 1.2 + Math.min(4, clock * 2.4)
+          : mode === 'fly'
+            ? 4
+            : 3.4;
   const ease = 1 - Math.exp(-delta * quick);
   eye.at.lerp(_v, ease);
   // (up over the trees sooner than it follows)
@@ -1289,8 +1657,10 @@ function showScreen() {
   windArrow.style.transform = `rotate(${blows.toFixed(3)}rad)`;
   cardTop.parentNode.hidden = mode === 'done';
   windEl.hidden = Boolean(CLUBS[club].putts) || mode === 'done';
-  clubBtn.hidden = mode !== 'aim';
-  clubBtn.classList.toggle('away', power > 0);
+  barEl.hidden = mode !== 'aim';
+  barEl.classList.toggle('away', power > 0);
+  scoutBtn.classList.toggle('active', scout);
+  scoutBtn.setAttribute('aria-pressed', scout ? 'true' : 'false');
   pullEl.hidden = mode !== 'aim' || power <= 0;
   if (pullEl.hidden) return;
   const full = pullOf();
@@ -1318,6 +1688,10 @@ function showScreen() {
   const needs = toGo / farOf(1);
   pullFlag.hidden = needs > 1;
   pullFlag.style.top = `${needs * full}px`;
+  pullEl.classList.toggle(
+    'sweet',
+    needs <= 1 && Math.abs(power - needs) < 0.035
+  );
 }
 
 let hold = false; // (for scripts)
@@ -1365,6 +1739,7 @@ export const __golf = () => ({
   toGo,
   yaw,
   power,
+  scout,
   ball,
   hole,
   scores,

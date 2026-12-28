@@ -69,6 +69,7 @@ import {lampModel} from '../ski-lights.js';
 import {
   GOLFER_LIMBS,
   WOODS,
+  clubHeadModel,
   cupModel,
   flagModel,
   golferBody,
@@ -433,13 +434,14 @@ function posedSkier(x, y, z) {
   return group;
 }
 
-// The golfer (golf.js), at the ball and with the club back, and the flag
+// The golfer (golf.js), showing distinct clubs, swings, and finish stance
 function golfScene() {
   const group = new THREE.Group();
   const swings = [
-    {x: -9, swing: 0, hinge: 0, look: 0},
-    {x: 0, swing: 1.95, hinge: 1.35, look: 0},
-    {x: 9, swing: -2, hinge: -1.3, look: 1},
+    {x: -16, swing: 0, hinge: 0, look: 0, stand: 1, club: 'long'},
+    {x: -8, swing: 0, hinge: 0, look: 0, stand: 0, club: 'putter'},
+    {x: 0, swing: 1.95, hinge: 1.35, look: 0, stand: 0, club: 'driver'},
+    {x: 9, swing: -2, hinge: -1.3, look: 1, stand: 0, club: 'wedge'},
   ];
   for (const {x, ...pose} of swings) {
     const mesh = (geo, count) => new THREE.InstancedMesh(geo, boatMat, count);
@@ -447,13 +449,14 @@ function golfScene() {
       body: mesh(golferBody(), 1),
       head: mesh(golferHead(), 1),
       limbs: mesh(limbModel(), GOLFER_LIMBS),
+      clubHead: mesh(clubHeadModel(pose.club), 1),
     };
     const color = new THREE.Color();
     for (let i = 0; i < GOLFER_LIMBS; i++) {
-      parts.limbs.setColorAt(i, color.set(golferColor(i)));
+      parts.limbs.setColorAt(i, color.set(golferColor(i, null, pose.club)));
     }
     const base = new THREE.Matrix4().makeTranslation(x, 0, 0);
-    poseGolfer(parts, base, {stand: 0, walk: 0, stride: 0, ...pose});
+    poseGolfer(parts, base, {walk: 0, stride: 0, ...pose});
     group.add(...Object.values(parts));
   }
   const flag = new THREE.Mesh(flagModel(), boatMat);

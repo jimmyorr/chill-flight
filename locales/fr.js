@@ -1394,6 +1394,7 @@ export default {
     'Hors limites. Rejoue du même endroit.',
   'Play again': 'Rejouer',
   'Change club': 'Changer de club',
+  Scout: 'Aperçu',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Glisse sur le côté pour viser. Tire en arrière et relâche pour frapper.',
   Golf: 'Golf',

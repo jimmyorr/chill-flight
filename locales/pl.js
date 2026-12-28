@@ -1389,6 +1389,7 @@ export default {
     'Poza polem. Spróbuj jeszcze raz z tego samego miejsca.',
   'Play again': 'Zagraj ponownie',
   'Change club': 'Zmień kij',
+  Scout: 'Podgląd',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Przeciągnij w bok, aby wycelować. Pociągnij w tył i puść, aby uderzyć.',
   Golf: 'Golf',

@@ -1393,6 +1393,7 @@ export default {
     'Saha dışı. Aynı yerden tekrar dene.',
   'Play again': 'Tekrar oyna',
   'Change club': 'Sopa değiştir',
+  Scout: 'Keşfet',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Nişan almak için yana sürükle. Vurmak için geri çek ve bırak.',
   Golf: 'Golf',

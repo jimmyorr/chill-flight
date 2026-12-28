@@ -1327,6 +1327,7 @@ export default {
     '出界了。在原地再打一次吧。',
   'Play again': '再打一次',
   'Change club': '換球桿',
+  Scout: '俯瞰',
   'Drag sideways to aim. Pull back and let go to swing.':
     '左右拖曳瞄準，向後拉再放開即可揮桿。',
   Golf: '高爾夫',

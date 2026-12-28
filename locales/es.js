@@ -1394,6 +1394,7 @@ export default {
     'Fuera de límites. Inténtalo otra vez desde el mismo sitio.',
   'Play again': 'Jugar otra vez',
   'Change club': 'Cambiar de palo',
+  Scout: 'Explorar',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Arrastra a los lados para apuntar. Tira hacia atrás y suelta para golpear.',
   Golf: 'Golf',

@@ -1371,6 +1371,7 @@ export default {
     'OBです。同じ場所からもう一度どうぞ。',
   'Play again': 'もう一度プレー',
   'Change club': 'クラブを替える',
+  Scout: '見渡す',
   'Drag sideways to aim. Pull back and let go to swing.':
     '横にドラッグして狙い、手前に引いて離すとスイングします。',
   Golf: 'ゴルフ',

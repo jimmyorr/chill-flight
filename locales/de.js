@@ -1401,6 +1401,7 @@ export default {
     'Im Aus. Versuch es von derselben Stelle noch einmal.',
   'Play again': 'Noch mal spielen',
   'Change club': 'Schläger wechseln',
+  Scout: 'Überblick',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Zieh zur Seite zum Zielen. Zieh zurück und lass los zum Schwingen.',
   Golf: 'Golf',

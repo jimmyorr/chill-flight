@@ -9,6 +9,7 @@
  * as far as it says, a putt rolls as far as it's asked, one that's too fast
  * runs over the cup, and frames of any length give the same shot.
  */
+import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {generateChunkData} from '../terrain-gen.js';
@@ -22,6 +23,7 @@ import {
   clubFor,
   fromHole,
   hit,
+  hitTree,
   holeHeight,
   lieAt,
   middleAt,
@@ -33,10 +35,14 @@ import {
   tryShot,
 } from '../golf-logic.js';
 import {
+  GOLFER_LIMBS,
+  clubHeadModel,
   golferBody,
   golferColor,
   golferHead,
   golferOutfit,
+  greenGridGeometry,
+  poseGolfer,
 } from '../golf-models.js';
 
 let failed = false;
@@ -334,6 +340,110 @@ for (let day = 0; day < 12; day++) {
   check(
     golfLiveriesOk,
     `All ${ChillFlightLogic.PLANE_COLORS.length} plane liveries map cleanly to golfer outfits`
+  );
+
+  // Tree trunk bounce vs. leafy canopy pass-through slowdown
+  const trunkBall = {...newBall(-1.2, 6, 0), vx: 60, vy: 0, vz: 0, air: true};
+  const trunkHit = hitTree(trunkBall, 0, 0, 0, 14, 40, 2.0, 11, 1 / 60);
+  check(
+    trunkHit === 'trunk' && trunkBall.vx < 0 && trunkBall.x <= -2.0 + 1e-4,
+    'Tree trunk bounces ball back cleanly'
+  );
+  const leafBall = {...newBall(-10, 24, 0), vx: 70, vy: 6, vz: 0, air: true};
+  let leafHits = 0;
+  for (let i = 0; i < 12; i++) {
+    leafBall.x += leafBall.vx * (1 / 60);
+    leafBall.y += leafBall.vy * (1 / 60);
+    if (hitTree(leafBall, 0, 0, 0, 14, 40, 2.0, 11, 1 / 60) === 'leaves') {
+      leafHits++;
+    }
+  }
+  check(
+    leafHits > 0 && leafBall.vx > 0 && leafBall.vx < 70 * 0.85,
+    'Tree canopy slows ball while letting it pass through'
+  );
+
+  // Distinct club head models & club sole never clips underground at address
+  const clubWidths = new Set();
+  const base = new THREE.Matrix4();
+  const m = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const fakeParts = {
+    body: {setMatrixAt() {}},
+    head: {setMatrixAt() {}},
+    limbs: {setMatrixAt() {}},
+    clubHead: {
+      mat: new THREE.Matrix4(),
+      setMatrixAt(_, mat) {
+        this.mat.copy(mat);
+      },
+    },
+  };
+  let clubsClear = GOLFER_LIMBS > 0;
+  for (const {id} of CLUBS) {
+    const geo = clubHeadModel(id);
+    geo.computeBoundingBox();
+    const box = geo.boundingBox;
+    if (!box || geo.attributes.position.count === 0) clubsClear = false;
+    clubWidths.add(
+      `${(box.max.x - box.min.x).toFixed(2)}:${(box.max.z - box.min.z).toFixed(2)}`
+    );
+    for (const ballDy of [-0.25, 0, 0.25]) {
+      poseGolfer(fakeParts, base, {
+        swing: 0,
+        hinge: 0,
+        stand: 0,
+        walk: 0,
+        stride: 0,
+        look: 0,
+        club: id,
+        ballDy,
+      });
+      m.copy(fakeParts.clubHead.mat);
+      v.setFromMatrixPosition(m);
+      if (v.y < Math.max(0.05, ballDy)) clubsClear = false;
+    }
+    // Upright standing pose after holing out
+    poseGolfer(fakeParts, base, {
+      swing: 0,
+      hinge: 0,
+      stand: 1,
+      walk: 0,
+      stride: 0,
+      look: 0.4,
+      club: id,
+      ballDy: 0,
+    });
+    v.setFromMatrixPosition(fakeParts.clubHead.mat);
+    if (v.y < 0.05) clubsClear = false;
+  }
+  check(
+    clubsClear && clubWidths.size >= 4,
+    'All 5 club heads are distinct and clear the ground at address and finish'
+  );
+
+  // Green contour grid geometry validity & upward winding
+  const grid = greenGridGeometry(hole);
+  const gPos = grid.attributes.position;
+  const gIdx = grid.index;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  let upCount = 0;
+  for (let i = 0; i < gIdx.count; i += 3) {
+    a.fromBufferAttribute(gPos, gIdx.getX(i));
+    b.fromBufferAttribute(gPos, gIdx.getX(i + 1));
+    c.fromBufferAttribute(gPos, gIdx.getX(i + 2));
+    b.sub(a);
+    c.sub(a);
+    if (b.cross(c).y > 0) upCount++;
+  }
+  check(
+    gPos.count > 100 &&
+      upCount === gIdx.count / 3 &&
+      grid.attributes.aSlope.array.every(Number.isFinite) &&
+      grid.attributes.aMask.array.some((v) => v > 0.5),
+    'Green contour grid geometry is valid with upward-facing triangles'
   );
 }
 

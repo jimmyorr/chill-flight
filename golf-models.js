@@ -601,6 +601,61 @@ export function cupModel() {
   return b.geometry();
 }
 
+/** Green-reading contour grid geometry conforming tightly to `hole.green`:
+ *  stores world-relative position (from hole.x/z), grid coordinates `aGrid`,
+ *  local slope gradient `aSlope` (along s, c), and green-edge mask `aMask`. */
+export function greenGridGeometry(hole) {
+  const {green} = hole;
+  const N = 22;
+  const CELL = 10; // 2.5m squares in world units (4 units = 1m)
+  const spanA = green.a * 1.12;
+  const spanB = green.b * 1.12;
+  const count = (N + 1) * (N + 1);
+  const pos = new Float32Array(count * 3);
+  const grid = new Float32Array(count * 2);
+  const slope = new Float32Array(count * 2);
+  const mask = new Float32Array(count);
+  const _p = {};
+  let idx = 0;
+  for (let j = 0; j <= N; j++) {
+    const vc = (j / N) * 2 - 1;
+    const c = green.c + vc * spanB;
+    for (let i = 0; i <= N; i++) {
+      const vs = (i / N) * 2 - 1;
+      const s = green.s + vs * spanA;
+      fromHole(hole, s, c, _p);
+      const y = holeHeight(hole, s, c);
+      pos[idx * 3] = _p.x - hole.x;
+      pos[idx * 3 + 1] = y + 0.17;
+      pos[idx * 3 + 2] = _p.z - hole.z;
+      grid[idx * 2] = (s - green.s) / CELL;
+      grid[idx * 2 + 1] = (c - green.c) / CELL;
+      slope[idx * 2] =
+        (holeHeight(hole, s + 2, c) - holeHeight(hole, s - 2, c)) / 4;
+      slope[idx * 2 + 1] =
+        (holeHeight(hole, s, c + 2) - holeHeight(hole, s, c - 2)) / 4;
+      const out = outsideBlob(green, s, c);
+      mask[idx] = THREE.MathUtils.clamp(-out / 5.5, 0, 1);
+      idx++;
+    }
+  }
+  const indices = [];
+  const row = N + 1;
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const p = j * row + i;
+      indices.push(p, p + row, p + 1, p + 1, p + row, p + row + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aGrid', new THREE.BufferAttribute(grid, 2));
+  g.setAttribute('aSlope', new THREE.BufferAttribute(slope, 2));
+  g.setAttribute('aMask', new THREE.BufferAttribute(mask, 1));
+  g.setIndex(indices);
+  return g;
+}
+
 /** The flag on its pole, flying towards +x. */
 export function flagModel() {
   const b = new Builder();
@@ -758,7 +813,7 @@ export function golferHead(outfit = golferOutfit()) {
 }
 
 // Each limb (limbModel): its thickness and color, left (+x) then right; the
-// club's shaft, grip and head are the last ones
+// club's shaft and grip are the last two (the head is its own distinct mesh)
 const LIMBS = [
   [0.52, TROUSERS], // shin
   [0.66, TROUSERS], // thigh
@@ -768,17 +823,78 @@ const LIMBS = [
   [0.36, SKIN], // hand
 ];
 const SHAFT = LIMBS.length * 2;
-export const GOLFER_LIMBS = SHAFT + 3;
-export const golferColor = (i, outfit = null) => {
-  if (i >= SHAFT) return [STEEL, DARK, STEEL][i - SHAFT];
+export const GOLFER_LIMBS = SHAFT + 2;
+export const golferColor = (i, outfit = null, clubId = 'long') => {
+  if (i === SHAFT) return clubId === 'driver' ? 0x2c3442 : STEEL;
+  if (i === SHAFT + 1) return DARK;
   if (outfit && i >> 1 === 3) return outfit.shirt;
   return LIMBS[i >> 1][1];
 };
 
-const ARMS = 1.95; // Shoulders to hands, out straight
-const CLUB = 3.05;
-/** Where the ball is, in front of the golfer (in the model's units). */
-export const BALL_AHEAD = 3.1;
+// Per-club stance reach (model units from feet to ball), arm reach, and sole lift
+export const CLUB_FIT = {
+  driver: {ahead: 3.55, arms: 1.92, lift: 0.06, bend: 0.94},
+  long: {ahead: 3.22, arms: 1.88, lift: 0.05, bend: 0.98},
+  short: {ahead: 3.0, arms: 1.84, lift: 0.05, bend: 1.0},
+  wedge: {ahead: 2.82, arms: 1.8, lift: 0.05, bend: 1.02},
+  putter: {ahead: 2.48, arms: 1.74, lift: 0.05, bend: 0.86},
+};
+/** Where the ball is, in front of the golfer (default iron stance, model units). */
+export const BALL_AHEAD = CLUB_FIT.long.ahead;
+export const clubStance = (id) => (CLUB_FIT[id] ?? CLUB_FIT.long).ahead;
+
+// Helper box in Builder local coordinates
+function clubBox(b, x0, x1, y0, y1, z0, z1, hex) {
+  const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+  b.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex, c);
+  b.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex, c);
+  b.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, c);
+  b.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, c);
+  b.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], hex, c);
+  b.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], hex, c);
+}
+
+/** Distinct low-poly golf club head geometry for each club id ('driver', 'long',
+ *  'short', 'wedge', 'putter'). Origin is at the hosel sole (y = 0): +x is
+ *  toward the ball/target, +y is up, +z is heel-to-toe away from the golfer. */
+export function clubHeadModel(id = 'long') {
+  const b = new Builder();
+  const HOSEL = 0x1e242d;
+  if (id === 'driver') {
+    // Sleek matte-titanium driver head with bright silver face & white crown dot
+    clubBox(b, -0.07, 0.07, 0.04, 0.22, -0.06, 0.06, HOSEL);
+    clubBox(b, -0.46, 0.11, 0.0, 0.3, -0.05, 0.62, 0x202834);
+    clubBox(b, -0.38, 0.06, 0.3, 0.34, 0.03, 0.54, 0x2c3648);
+    clubBox(b, 0.11, 0.15, 0.02, 0.28, -0.01, 0.58, 0xe4eaf0);
+    clubBox(b, -0.1, 0.02, 0.34, 0.365, 0.24, 0.35, 0xffffff);
+    return b.geometry();
+  }
+  if (id === 'putter') {
+    // Wide flat-bottom mallet / T-bar putter head with bold white sightline
+    clubBox(b, -0.06, 0.06, 0.04, 0.18, -0.05, 0.05, HOSEL);
+    clubBox(b, -0.12, 0.12, 0.0, 0.17, -0.34, 0.4, 0x2a3240);
+    clubBox(b, -0.36, -0.12, 0.0, 0.14, -0.18, 0.24, 0x394354);
+    clubBox(b, -0.32, 0.1, 0.14, 0.18, -0.02, 0.06, 0xf8fafc);
+    clubBox(b, 0.12, 0.15, 0.01, 0.15, -0.3, 0.36, 0xd8dfe8);
+    return b.geometry();
+  }
+  if (id === 'wedge') {
+    // Compact high-lofted satin-copper wedge blade
+    clubBox(b, -0.06, 0.06, 0.04, 0.2, -0.05, 0.05, HOSEL);
+    clubBox(b, -0.18, 0.08, 0.0, 0.25, -0.03, 0.48, 0xbf9363);
+    clubBox(b, 0.06, 0.12, 0.01, 0.24, 0.0, 0.45, 0xe8d0ad);
+    clubBox(b, -0.21, -0.17, 0.03, 0.19, 0.06, 0.42, 0x8f6942);
+    return b.geometry();
+  }
+  // Long iron (sleeker/wider) vs. short iron (taller/lofted cavity-back blade)
+  const tall = id === 'short' ? 0.25 : 0.2;
+  const toe = id === 'short' ? 0.48 : 0.56;
+  clubBox(b, -0.06, 0.06, 0.04, 0.2, -0.05, 0.05, HOSEL);
+  clubBox(b, -0.14, 0.08, 0.0, tall, -0.03, toe, 0xcad3dc);
+  clubBox(b, 0.06, 0.11, 0.01, tall - 0.01, 0.0, toe - 0.03, 0xf0f5fa);
+  clubBox(b, -0.17, -0.13, 0.04, tall - 0.05, 0.07, toe - 0.07, 0x3b4656);
+  return b.geometry();
+}
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -788,6 +904,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _s = new THREE.Vector3();
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
 const _z = new THREE.Vector3(0, 0, 1);
 const _one = new THREE.Vector3(1, 1, 1);
 const hip = new THREE.Vector3();
@@ -804,15 +922,18 @@ const forward = new THREE.Vector3(0, 0.1, 1);
 const out = new THREE.Vector3();
 
 /**
- * Poses the parts, in the instanced meshes {body, head, limbs}. `base` is
- * where they stand; `pose` {swing (radians the arms are back, less than 0
- * once they're through), hinge (the wrists'), stand (0 bent to the ball, 1
- * upright), walk (radians into a stride) and stride (0 to 1), look (radians
- * the head turns to follow the ball)}.
+ * Poses the parts, in the instanced meshes {body, head, limbs, clubHead?}.
+ * `base` is where they stand; `pose` {swing (radians the arms are back, less
+ * than 0 once they're through), hinge (the wrists'), stand (0 bent to the ball,
+ * 1 upright), walk (radians into a stride), stride (0 to 1), look (radians the
+ * head turns to follow the ball), club ('driver'|'long'|'short'|'wedge'|'putter'),
+ * ballDy (ball height minus golfer foot height, in model units)}.
  */
 export function poseGolfer(parts, base, pose) {
   const {swing, hinge, stand, walk, stride, look} = pose;
-  const bent = 1 - stand;
+  const fit = CLUB_FIT[pose.club] ?? CLUB_FIT.long;
+  const ballDy = THREE.MathUtils.clamp(pose.ballDy ?? 0, -0.55, 0.55);
+  const bent = (1 - stand) * fit.bend;
   const through = Math.max(0, -swing);
   // Turning with the arms, and on to the front foot after them
   const turn = -swing * 0.5 * bent + through * 0.18;
@@ -842,23 +963,39 @@ export function poseGolfer(parts, base, pose) {
     parts.limbs.setMatrixAt(i, _m.compose(p, _q, _s).premultiply(base));
   };
 
-  // The hands go round on a plane through the shoulders and the ball
+  // The hands go round on a plane through the shoulders and the ball, solved so
+  // the club sole sits cleanly on the turf at address without clipping underground
   pivot.set(0, 1.55, 0.1).applyMatrix4(_body);
   pivot.x *= 0.4;
-  down.set(0, 0.15, BALL_AHEAD).sub(pivot).setX(0).normalize();
+  const targetY = Math.max(fit.lift, ballDy + fit.lift);
+  down.set(0, targetY, fit.ahead).sub(pivot).setX(0);
+  const reachToBall = down.length();
+  down.normalize();
+  const armsLen = fit.arms;
+  const clubLen = Math.max(2.05, reachToBall - armsLen);
   const around = (angle, far, to) =>
     to
       .copy(down)
       .multiplyScalar(Math.cos(angle) * far)
       .setX(-Math.sin(angle) * far);
-  around(swing, ARMS, hands).add(pivot);
-  around(swing + hinge, CLUB, tip).add(hands);
-  // Carried along by the side, walking
-  const carry = 1 - bent;
+  around(swing, armsLen, hands).add(pivot);
+  around(swing + hinge, clubLen, tip).add(hands);
+  // Keep club sole clear of the turf during low swing/address arcs
+  if (stand < 0.5 && Math.abs(swing) < 0.35 && tip.y < targetY) {
+    tip.y = targetY;
+  }
+  // Carried along by the side while walking or resting upright after holing out
+  const carry = THREE.MathUtils.clamp(stand, 0, 1);
   if (carry > 0) {
-    _a.set(-0.95, 2.35, 0.15 - Math.sin(walk) * 0.35 * stride);
+    if (stride > 0.05) {
+      _a.set(-0.95, 2.35, 0.15 - Math.sin(walk) * 0.35 * stride);
+      _b.set(-1.15, 0.9, -2.3).add(_a);
+    } else {
+      // Relaxed standing pose after finishing a hole: club resting upright beside right foot
+      _a.set(-0.95, 2.55, 0.48);
+      _b.set(-1.18, fit.lift + 0.04, 0.72);
+    }
     hands.lerp(_a, carry);
-    _b.set(-1.15, 0.9, -2.3).add(_a);
     tip.lerp(_b, carry);
   }
 
@@ -881,7 +1018,11 @@ export function poseGolfer(parts, base, pose) {
     _d.subVectors(tip, hands).normalize();
     grip.addScaledVector(_d, k ? 0.22 : -0.1);
     if (!k && carry > 0) {
-      _a.set(1.0, 2.35, 0.15 + Math.sin(walk) * 0.75 * stride);
+      _a.set(
+        stride > 0.05 ? 1.0 : 0.96,
+        stride > 0.05 ? 2.35 : 2.15,
+        stride > 0.05 ? 0.15 + Math.sin(walk) * 0.75 * stride : 0.18
+      );
       grip.lerp(_a, carry);
     }
     out.set(side, -0.7, -0.5);
@@ -892,13 +1033,30 @@ export function poseGolfer(parts, base, pose) {
     limb(10 + k, grip, _b);
   }
   _d.subVectors(tip, hands).normalize();
-  limb(SHAFT, hands, tip, 0.09);
+  limb(SHAFT, hands, tip, pose.club === 'driver' ? 0.095 : 0.085);
   _a.copy(hands).addScaledVector(_d, -0.35);
   _b.copy(hands).addScaledVector(_d, 0.55);
   limb(SHAFT + 1, _a, _b, 0.15);
-  // The head of the club, its toe pointing away from them
-  out.set(0, 0, 1).addScaledVector(_d, -_d.z).normalize();
-  _a.copy(tip).addScaledVector(out, -0.12);
-  _b.copy(tip).addScaledVector(out, 0.5);
-  limb(SHAFT + 2, _a, _b, 0.34);
+  if (parts.clubHead) {
+    // Orient club head with true golf lie angle so the sole sits flat on the turf
+    // at address and stays rigidly attached to the hosel throughout the swing
+    _y.copy(_d).negate();
+    out.set(0, 0, 1).addScaledVector(_y, -_y.z);
+    if (out.lengthSq() < 0.01) out.set(1, 0, 0);
+    out.normalize();
+    _x.crossVectors(_y, out).normalize();
+    out.crossVectors(_x, _y).normalize();
+    const lie =
+      carry > 0 && stride > 0.05
+        ? 0
+        : carry > 0
+          ? Math.atan2(Math.max(0, _d.z), Math.max(0.1, -_d.y))
+          : Math.atan2(Math.max(0, down.z), Math.max(0.1, -down.y));
+    const cl = Math.cos(lie);
+    const sl = Math.sin(lie);
+    _a.copy(_y).multiplyScalar(cl).addScaledVector(out, sl);
+    _b.copy(out).multiplyScalar(cl).addScaledVector(_y, -sl);
+    _m.makeBasis(_x, _a, _b).setPosition(tip).premultiply(base);
+    parts.clubHead.setMatrixAt(0, _m);
+  }
 }
