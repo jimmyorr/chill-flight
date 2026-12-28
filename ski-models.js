@@ -4,6 +4,7 @@
 // limbs, posed each frame by how they're moving. Measured like theirs, about
 // 5.6 tall, facing +z, the feet at 0.
 import * as THREE from 'three';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {Builder} from './rail-models.js';
 
 const JACKET = 0xe0452e;
@@ -12,6 +13,24 @@ const PANTS = 0x2c3547;
 const BOOT = 0xf0f2f4;
 const DARK = 0x20252d;
 const SKIN = 0xf0c49c;
+const PACK = 0x33507a;
+const SKI_TOP = 0x2aa7a0;
+
+/** Skier outfit colors matching a plane livery (or default coral/teal if
+ *  omitted). White-bodied liveries put the accent on the jacket and skis so
+ *  the skier always pops cleanly against bright snow. */
+export function skierOutfit(planeColor) {
+  if (planeColor == null) {
+    return {jacket: JACKET, trim: TRIM, pack: PACK, skis: SKI_TOP};
+  }
+  const body = ChillFlightLogic.getPlaneBodyColor(planeColor, 0xffffff);
+  const accent = ChillFlightLogic.getPlaneAccentColor(planeColor, JACKET);
+  const pinstripe = ChillFlightLogic.getPlanePinstripeColor(planeColor, PACK);
+  const lightBody = body === 0xffffff;
+  const jacket = lightBody ? accent : body;
+  const trim = lightBody ? TRIM : accent;
+  return {jacket, trim, pack: pinstripe, skis: jacket};
+}
 
 // Rings of corners round the z or y axis, joined into a body: each is
 // [along, half width, half depth, sideways middle's offset]
@@ -35,7 +54,8 @@ export function loft(b, rings, sides, color, axis) {
 }
 
 /** The jacket, from the hips (the origin) up, with a small pack. */
-export function skierBody() {
+export function skierBody(outfit = skierOutfit()) {
+  const {jacket, trim, pack} = outfit;
   const b = new Builder();
   loft(
     b,
@@ -51,7 +71,7 @@ export function skierBody() {
       [2.3, 0.02, 0.02],
     ],
     8,
-    (i) => (i <= 2 ? PANTS : i === 5 ? TRIM : i >= 7 ? DARK : JACKET),
+    (i) => (i <= 2 ? PANTS : i === 5 ? trim : i >= 7 ? DARK : jacket),
     'y'
   );
   loft(
@@ -64,14 +84,15 @@ export function skierBody() {
       [1.88, 0.02, 0.02, -0.7],
     ],
     6,
-    0x33507a,
+    pack,
     'y'
   );
   return b.geometry();
 }
 
 /** The head, from the neck up: a helmet and goggles. */
-export function skierHead() {
+export function skierHead(outfit = skierOutfit()) {
+  const {jacket, trim} = outfit;
   const b = new Builder();
   loft(
     b,
@@ -94,7 +115,7 @@ export function skierHead() {
       [1.26, 0.02, 0.02, -0.04],
     ],
     8,
-    (i) => (i === 2 ? JACKET : TRIM),
+    (i) => (i === 2 ? jacket : trim),
     'y'
   );
   loft(
@@ -112,7 +133,8 @@ export function skierHead() {
 }
 
 /** One ski, the boot's place at the origin, its tip turned up. */
-export function skiModel() {
+export function skiModel(outfit = skierOutfit()) {
+  const {trim, skis} = outfit;
   const b = new Builder();
   const rings = [
     [-2.8, 0.02, 0.02, 0.08],
@@ -128,7 +150,7 @@ export function skiModel() {
     b,
     rings.map(([z, w, d, y]) => [z, w * 1.414, d * 1.414, y]),
     4,
-    (i, k) => (k === 0 ? (i === 3 ? TRIM : 0x2aa7a0) : DARK),
+    (i, k) => (k === 0 ? (i === 3 ? trim : skis) : DARK),
     'z'
   );
   // The binding
@@ -179,7 +201,11 @@ const LIMBS = [
   ['basket', 0.42, DARK],
 ];
 export const LIMB_COUNT = LIMBS.length * 2;
-export const limbColor = (i) => LIMBS[i >> 1][2];
+export const limbColor = (i, outfit = null) => {
+  const [name, , base] = LIMBS[i >> 1];
+  if (outfit && (name === 'arm' || name === 'forearm')) return outfit.jacket;
+  return base;
+};
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();

@@ -3,6 +3,7 @@
 // the golfer you play, jointed like the skier (ski-models.js) and posed by
 // the swing. All painted by corner, for the small boats' material.
 import * as THREE from 'three';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {Builder} from './rail-models.js';
 import {joint, loft} from './ski-models.js';
 import {
@@ -674,7 +675,21 @@ const HAIR = 0x4b3527;
 const STEEL = 0xc3c9cf;
 const DARK = 0x2a2f38;
 
-export function golferBody() {
+/** Golfer outfit colors matching a plane livery (or default cream/teal if
+ *  omitted): livery body color for polo, sleeves, and cap visor, accent color
+ *  for the chest band and cap crown. */
+export function golferOutfit(planeColor) {
+  if (planeColor == null) return {shirt: SHIRT, band: BAND};
+  const body = ChillFlightLogic.getPlaneBodyColor(planeColor, SHIRT);
+  const accent = ChillFlightLogic.getPlaneAccentColor(planeColor, BAND);
+  return {
+    shirt: body === 0xffffff ? 0xf7f4ec : body,
+    band: accent,
+  };
+}
+
+export function golferBody(outfit = golferOutfit()) {
+  const {shirt, band} = outfit;
   const b = new Builder();
   loft(
     b,
@@ -691,14 +706,15 @@ export function golferBody() {
       [2.25, 0.02, 0.02],
     ],
     8,
-    (i) => (i <= 2 ? TROUSERS : i === 3 ? DARK : i === 5 ? BAND : SHIRT),
+    (i) => (i <= 2 ? TROUSERS : i === 3 ? DARK : i === 5 ? band : shirt),
     'y'
   );
   return b.geometry();
 }
 
 /** The head, from the neck up, in a cap. */
-export function golferHead() {
+export function golferHead(outfit = golferOutfit()) {
+  const {shirt, band} = outfit;
   const b = new Builder();
   loft(
     b,
@@ -722,7 +738,7 @@ export function golferHead() {
       [1.14, 0.02, 0.02, -0.02],
     ],
     8,
-    BAND,
+    band,
     'y'
   );
   // Its peak
@@ -735,7 +751,7 @@ export function golferHead() {
       [0.75, 0.02, 0.02, 0.6],
     ],
     8,
-    SHIRT,
+    shirt,
     'y'
   );
   return b.geometry();
@@ -753,8 +769,11 @@ const LIMBS = [
 ];
 const SHAFT = LIMBS.length * 2;
 export const GOLFER_LIMBS = SHAFT + 3;
-export const golferColor = (i) =>
-  i < SHAFT ? LIMBS[i >> 1][1] : [STEEL, DARK, STEEL][i - SHAFT];
+export const golferColor = (i, outfit = null) => {
+  if (i >= SHAFT) return [STEEL, DARK, STEEL][i - SHAFT];
+  if (outfit && i >> 1 === 3) return outfit.shirt;
+  return LIMBS[i >> 1][1];
+};
 
 const ARMS = 1.95; // Shoulders to hands, out straight
 const CLUB = 3.05;

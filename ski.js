@@ -32,6 +32,7 @@ import {
   skiModel,
   skierBody,
   skierHead,
+  skierOutfit,
 } from './ski-models.js';
 import {
   backToVehicle,
@@ -148,17 +149,39 @@ function instances(geo, mat, count) {
   return mesh;
 }
 
+let dressedColor = null;
+const _outfitColor = new THREE.Color();
+function dressSkier(livery) {
+  if (!parts || dressedColor === livery) return;
+  dressedColor = livery;
+  const outfit = skierOutfit(livery);
+  const next = {
+    body: skierBody(outfit),
+    head: skierHead(outfit),
+    skis: skiModel(outfit),
+  };
+  for (const key of ['body', 'head', 'skis']) {
+    parts[key].geometry.dispose();
+    parts[key].geometry = next[key];
+  }
+  for (let i = 0; i < LIMB_COUNT; i++) {
+    parts.limbs.setColorAt(i, _outfitColor.set(limbColor(i, outfit)));
+  }
+  if (parts.limbs.instanceColor) parts.limbs.instanceColor.needsUpdate = true;
+}
+
 if (cableCars.length) {
+  dressedColor = state.planeColor;
+  const outfit = skierOutfit(dressedColor);
   parts = {
-    body: instances(skierBody(), boatMat, 1),
-    head: instances(skierHead(), boatMat, 1),
-    skis: instances(skiModel(), boatMat, 2),
+    body: instances(skierBody(outfit), boatMat, 1),
+    head: instances(skierHead(outfit), boatMat, 1),
+    skis: instances(skiModel(outfit), boatMat, 2),
     limbs: instances(limbModel(), boatMat, LIMB_COUNT),
   };
   parts.body.name = 'you-skiing';
-  const color = new THREE.Color();
   for (let i = 0; i < LIMB_COUNT; i++) {
-    parts.limbs.setColorAt(i, color.set(limbColor(i)));
+    parts.limbs.setColorAt(i, _outfitColor.set(limbColor(i, outfit)));
   }
   shadow = softShadow();
   ribbons = skiRibbons();
@@ -691,6 +714,7 @@ const pose = {
 };
 let arms = 0;
 function drawSkier(delta) {
+  dressSkier(state.planeColor);
   const s = skier;
   around.center.set(s.x, s.y, s.z);
   // Standing square to the slope, along the skis

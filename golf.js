@@ -45,6 +45,7 @@ import {
   golferBody,
   golferColor,
   golferHead,
+  golferOutfit,
   holeModel,
   poseGolfer,
   teeMarkers,
@@ -214,6 +215,26 @@ function showWoods() {
   }
 }
 
+let dressedColor = null;
+const _outfitColor = new THREE.Color();
+function dressGolfer(livery) {
+  if (!parts || dressedColor === livery) return;
+  dressedColor = livery;
+  const outfit = golferOutfit(livery);
+  const next = {
+    body: golferBody(outfit),
+    head: golferHead(outfit),
+  };
+  for (const key of ['body', 'head']) {
+    parts[key].geometry.dispose();
+    parts[key].geometry = next[key];
+  }
+  for (let i = 0; i < GOLFER_LIMBS; i++) {
+    parts.limbs.setColorAt(i, _outfitColor.set(golferColor(i, outfit)));
+  }
+  if (parts.limbs.instanceColor) parts.limbs.instanceColor.needsUpdate = true;
+}
+
 if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   // (userData.rail: drawn once while loading, with the train: train.js)
   const add = (mesh, name) => {
@@ -301,14 +322,15 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
     for (let i = 0; i < count; i++) mesh.setMatrixAt(i, _none);
     return mesh;
   };
+  const outfit = golferOutfit(state.planeColor);
+  dressedColor = state.planeColor;
   parts = {
-    body: instances(golferBody(), 'golfer', 1),
-    head: instances(golferHead(), 'golfer-head', 1),
+    body: instances(golferBody(outfit), 'golfer', 1),
+    head: instances(golferHead(outfit), 'golfer-head', 1),
     limbs: instances(limbModel(), 'golfer-limbs', GOLFER_LIMBS),
   };
-  const color = new THREE.Color();
   for (let i = 0; i < GOLFER_LIMBS; i++) {
-    parts.limbs.setColorAt(i, color.set(golferColor(i)));
+    parts.limbs.setColorAt(i, _outfitColor.set(golferColor(i, outfit)));
   }
   // (bright whatever the light, so they can always be seen, and left out of
   // the depths that the anime style draws its ink lines from)
@@ -1087,6 +1109,7 @@ function drawBall(delta) {
 const pose = {swing: 0, hinge: 0, stand: 0, walk: 0, stride: 0, look: 0};
 const easeOut = (u) => 1 - (1 - u) ** 3;
 function drawGolfer(delta) {
+  dressGolfer(state.planeColor);
   const putting = Boolean(CLUBS[club].putts);
   const full = putting ? BACK.PUTT : BACK.FULL;
   // (even a short one goes back a little way)

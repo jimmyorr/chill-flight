@@ -32,6 +32,12 @@ import {
   toHole,
   tryShot,
 } from '../golf-logic.js';
+import {
+  golferBody,
+  golferColor,
+  golferHead,
+  golferOutfit,
+} from '../golf-models.js';
 
 let failed = false;
 function check(ok, what) {
@@ -315,6 +321,19 @@ for (let day = 0; day < 12; day++) {
     reachOf(CLUBS[1], 'sand', 999) === CLUBS[1].reach * FROM.sand * M &&
       GOLF.CUP > GOLF.BALL,
     'Sand takes some of the distance'
+  );
+  const golfLiveriesOk = ChillFlightLogic.PLANE_COLORS.every((paint) => {
+    const outfit = golferOutfit(paint);
+    if (golferColor(6, outfit) !== outfit.shirt) return false;
+    return [golferBody(outfit), golferHead(outfit)].every(
+      (geo) =>
+        geo.attributes.position.count > 0 &&
+        geo.attributes.color.array.every(Number.isFinite)
+    );
+  });
+  check(
+    golfLiveriesOk,
+    `All ${ChillFlightLogic.PLANE_COLORS.length} plane liveries map cleanly to golfer outfits`
   );
 }
 

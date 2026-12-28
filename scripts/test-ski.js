@@ -25,11 +25,13 @@ import {JUMP, backcountryLandmarks, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
 import {
   LIMB_COUNT,
+  limbColor,
   limbModel,
   poseSkier,
   skiModel,
   skierBody,
   skierHead,
+  skierOutfit,
 } from '../ski-models.js';
 
 let failed = false;
@@ -588,6 +590,21 @@ check(
   check(
     npcOk && npcTris < 450,
     `NPC skier model is valid with rounded head (${npcTris} triangles)`
+  );
+  const skiLiveriesOk = ChillFlightLogic.PLANE_COLORS.every((paint) => {
+    const outfit = skierOutfit(paint);
+    if (outfit.jacket === 0xffffff || outfit.skis === 0xffffff) return false;
+    const arm = limbColor(6, outfit);
+    if (arm !== outfit.jacket) return false;
+    return [skierBody(outfit), skierHead(outfit), skiModel(outfit)].every(
+      (geo) =>
+        geo.attributes.position.count > 0 &&
+        geo.attributes.color.array.every(Number.isFinite)
+    );
+  });
+  check(
+    skiLiveriesOk,
+    `all ${ChillFlightLogic.PLANE_COLORS.length} plane liveries map cleanly to snow-contrasting skier outfits`
   );
 }
 
