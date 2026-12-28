@@ -4,6 +4,15 @@
 
 import {FERRY, ferryNear, traceFerry} from './ferry-logic.js';
 import {PEAK, dayPeaks, peakSnow, raisePeak} from './peak-logic.js';
+import {
+  dayGiants,
+  giantHold,
+  giantLanding,
+  giantLaunch,
+  giantPropClear,
+  giantSummit,
+  raiseGiant,
+} from './giant-logic.js';
 import {CABLE, cableNear, traceCable} from './cable-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
 import {ROUND, carveRound, roundCoords, traceRound} from './round-logic.js';
@@ -1250,6 +1259,38 @@ export const ChillFlightLogic = {};
     return p
       ? smoothRamp(p.RADIUS - Math.hypot(x - p.X, z - p.Z), 200, 1700)
       : 0;
+  }
+  // This world's three colossal hang-gliding mountains (giant-logic.js)
+  let giants = [];
+  let giantsSeed = null;
+  function worldGiants() {
+    const seed = exports.WORLD_SEED | 0;
+    if (giantsSeed !== seed) {
+      giantsSeed = seed;
+      giants = dayGiants(mulberry32(seed ^ 0x91a47e));
+    }
+    return giants;
+  }
+  exports.worldGiants = worldGiants;
+  /** The giant mountain whose reach contains (x, z), or null. */
+  exports.giantAt = (x, z) => {
+    for (const g of worldGiants()) {
+      if (Math.abs(x - g.X) <= g.REACH && Math.abs(z - g.Z) <= g.REACH) {
+        return g;
+      }
+    }
+    return null;
+  };
+  exports.giantPropClearAt = (x, z) => {
+    const g = exports.giantAt(x, z);
+    return g ? giantPropClear(x, z, g) : false;
+  };
+  exports.giantSummit = giantSummit;
+  exports.giantLaunch = giantLaunch;
+  exports.giantLanding = giantLanding;
+  function giantsHold(x, z) {
+    const g = exports.giantAt(x, z);
+    return g ? giantHold(x, z, g) : 0;
   }
   function peaksSnow(x, z) {
     let most = 0;
@@ -3834,6 +3875,13 @@ export const ChillFlightLogic = {};
           wx = Math.round(wx);
           wz = Math.round(wz);
           if (Math.hypot(wx - 57000, wz - -5000) < 2200) continue;
+          if (
+            worldGiants().some(
+              (g) => Math.hypot(wx - g.X, wz - g.Z) < g.REACH + 800
+            )
+          ) {
+            continue;
+          }
           if (alienAt(wx, wz, simplex) < 0.7) continue;
           let minH = Infinity;
           let maxH = -Infinity;
@@ -3882,6 +3930,13 @@ export const ChillFlightLogic = {};
         for (let x = -54000; x >= -74000; x -= 1000) {
           if (alienAt(x, z, simplex) < 0.7) continue;
           if (roadClear(x, z) < 1) continue;
+          if (
+            worldGiants().some(
+              (g) => Math.hypot(x - g.X, z - g.Z) < g.REACH + 800
+            )
+          ) {
+            continue;
+          }
           let minH = Infinity;
           let maxH = -Infinity;
           let sum = 0;
@@ -4349,9 +4404,14 @@ export const ChillFlightLogic = {};
     if (!site) return true;
     return pyramidFootDistance(x - site.x, z - site.z) > PYRAMID_PLAZA + 400;
   }
-  // Well into the western alien land, away from its portal
+  // Well into the western alien land, away from its portal and giant mountain
   function openAlien(x, z) {
     if (alienAt(x, z, roadNoise) < 0.6) return false;
+    if (
+      worldGiants().some((g) => Math.hypot(x - g.X, z - g.Z) < g.REACH + 600)
+    ) {
+      return false;
+    }
     const {west} = portalSites(roadNoise, RAIL_CONSTANTS);
     return !west || Math.hypot(x - west.x, z - west.z) > 1000;
   }
@@ -4447,7 +4507,8 @@ export const ChillFlightLogic = {};
     ].filter(Boolean);
     return (x, z) =>
       sites.some((s) => Math.hypot(x - s.x, z - s.z) < 2600) ||
-      worldPeaks().some((p) => Math.hypot(x - p.X, z - p.Z) < p.RADIUS * 0.8);
+      worldPeaks().some((p) => Math.hypot(x - p.X, z - p.Z) < p.RADIUS * 0.8) ||
+      worldGiants().some((g) => Math.hypot(x - g.X, z - g.Z) < g.REACH + 400);
   }
   /** Today's golf courses: {name, look, holes, and the box they're in}. */
   function golfCourses() {
@@ -5749,6 +5810,15 @@ export const ChillFlightLogic = {};
       if (n < WATER_LEVEL - 10) n = WATER_LEVEL - 10;
     }
 
+    // --- THE GIANT MOUNTAINS (giant-logic.js) ---
+    // After the eastern and western alien biomes so Jade Monolith rises cleanly
+    // out of Xen's basalt archipelago and Prism Spire rises cleanly out of
+    // Westworld's plateaus without random spires or chasms cutting their launch
+    // cliffs or landing terraces.
+    for (const g of worldGiants()) {
+      n = raiseGiant(n, origX, origZ, simplex, g, WATER_LEVEL);
+    }
+
     // Final water level clamp
     if (n < WATER_LEVEL - 10) {
       n = WATER_LEVEL - 10;
@@ -5791,8 +5861,10 @@ export const ChillFlightLogic = {};
           );
         }
       }
-      // (a great mountain there runs out into the sea instead)
-      const fade = heartlandFade(origX, origZ) * (1 - peaksHold(origX, origZ));
+      // (a great or giant mountain there runs out into the sea instead)
+      const fade =
+        heartlandFade(origX, origZ) *
+        (1 - Math.max(peaksHold(origX, origZ), giantsHold(origX, origZ)));
       n = _lerp(n, coastTarget, b * b * (3 - 2 * b) * fade);
       if (n < WATER_LEVEL - 10) n = WATER_LEVEL - 10;
     }
@@ -6581,6 +6653,24 @@ export const ChillFlightLogic = {};
       detailAmplitude += (150 - detailAmplitude) * avoid;
     }
 
+    // The giant mountains (giant-logic.js) Cloud Crest (between highways 3
+    // and 4) and Prism Spire (between highways 6 and 7): the bordering
+    // highways swing smoothly outward around each massif
+    if (n === 3 || n === 4 || n === 6 || n === 7) {
+      for (const g of worldGiants()) {
+        if (!g.HIGHWAYS) continue;
+        const [eastN, westN] = g.HIGHWAYS;
+        if (n !== eastN && n !== westN) continue;
+        const t = 1 - Math.abs(z - g.Z) / PEAK_AVOID;
+        if (t > 0) {
+          const avoid = smoothRamp(t, 0, 0.5);
+          const dir = n === eastN ? 0.85 : -0.85;
+          baseSweep += (dir - baseSweep) * avoid;
+          detailAmplitude += (150 - detailAmplitude) * avoid;
+        }
+      }
+    }
+
     // Layer 1: Large sweeping curves
     // Amplified to 2500 so it swings +/- 2500
     const sweep = baseSweep * 2500;
@@ -7268,11 +7358,15 @@ export const ChillFlightLogic = {};
         z: a.z,
         clear: COAST_AIRPORT_CLEAR,
       }));
-      // And the pyramids' plaza and the dragon skeleton's hollow
+      // And the pyramids' plaza, the dragon skeleton's hollow, and the giant
+      // mountains
       const p = pyramidSite(roadNoise, {WATER_LEVEL: 40}, null);
       if (p) places.push({x: p.x, z: p.z, clear: COAST_PYRAMID_CLEAR});
       const d = dragonSite(roadNoise, {WATER_LEVEL: 40}, null);
       if (d) places.push({x: d.x, z: d.z, clear: COAST_DRAGON_CLEAR});
+      for (const g of worldGiants()) {
+        places.push({x: g.X, z: g.Z, clear: g.RADIUS + 400});
+      }
       line.obstacles = places
         .filter((a) => Math.abs(coastLineZ(line, a.x) - a.z) < 6000)
         .map((a) => ({a, side: coastLineZ(line, a.x) < a.z ? -1 : 1}));

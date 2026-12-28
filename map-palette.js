@@ -81,6 +81,48 @@ function tintForRegion(out, wx, wz, elev, simplex) {
     b += (tb - b) * k;
   }
 
+  // Giant hang-gliding mountains (giant-logic.js): distinct cartographic hues
+  // so Cloud Crest doesn't read as a snowy ski peak and the alien peaks pop
+  const giant = ChillFlightLogic.giantAt(wx, wz);
+  if (giant && elev > 180) {
+    const dist = Math.hypot(wx - giant.X, wz - giant.Z);
+    const inMtn = Math.max(0, Math.min(1, (giant.RADIUS - dist) / 1100));
+    if (inMtn > 0) {
+      const high = Math.max(0, Math.min(1, (elev - 650) / 2200));
+      if (giant.STYLE === 'crest') {
+        // Warm golden granite & terracotta strata, faint frost only on top
+        const frost = Math.max(0, Math.min(1, (elev - 2900) / 400));
+        const tr = 184 + frost * 44;
+        const tg = 136 + frost * 96;
+        const tb = 98 + frost * 138;
+        const k = inMtn * Math.min(1, (elev - 450) / 450) * 0.85;
+        if (k > 0) {
+          r += (tr - r) * k;
+          g += (tg - g) * k;
+          b += (tb - b) * k;
+        }
+      } else if (giant.STYLE === 'prism') {
+        // Deep plum-obsidian rising to luminous rose-quartz crystal crown
+        const tr = 96 + high * 150;
+        const tg = 28 + high * 158;
+        const tb = 88 + high * 144;
+        const k = inMtn * 0.82;
+        r += (tr - r) * k;
+        g += (tg - g) * k;
+        b += (tb - b) * k;
+      } else {
+        // Deep indigo-jade basalt rising to glowing seafoam-chartreuse crown
+        const tr = 34 + high * 138;
+        const tg = 102 + high * 130;
+        const tb = 98 + high * 14;
+        const k = inMtn * 0.82;
+        r += (tr - r) * k;
+        g += (tg - g) * k;
+        b += (tb - b) * k;
+      }
+    }
+  }
+
   out[0] = r;
   out[1] = g;
   out[2] = b;

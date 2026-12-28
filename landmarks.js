@@ -76,6 +76,22 @@ export const LANDMARKS = [
     color: LANDMARK_COLOR,
     symbol: '⩓',
   })),
+  // The three colossal hang-gliding mountains (giant-logic.js): pinned at
+  // their cliff-edge launch terraces
+  ...ChillFlightLogic.worldGiants().map((giant) => {
+    const launch = ChillFlightLogic.giantLaunch(giant);
+    const landing = ChillFlightLogic.giantLanding(giant);
+    return {
+      name: giant.NAME,
+      x: launch.x,
+      z: launch.z,
+      giant,
+      launch,
+      landing,
+      color: LANDMARK_COLOR,
+      symbol: '◭',
+    };
+  }),
   // The race tracks (track-logic.js): their start lines
   ...ChillFlightLogic.raceTracks().map((track) => ({
     name: track.name,
@@ -201,6 +217,8 @@ export const VIEW_DISTANCE = 3000;
 export const VIEW_CLEARANCE = 300;
 // and this far from a great mountain's lodge
 export const LODGE_DISTANCE = 2600;
+// and this far out in front of a giant hang-gliding mountain's launch cliff
+export const GIANT_VIEW_DISTANCE = 3200;
 // and this far from the middle of a race track
 export const TRACK_VIEW = 2300;
 // Warping to a plain spot arrives this high above it
@@ -266,6 +284,22 @@ export function arrivalAt(place, fromX, fromZ, groundAt) {
       y: Math.max(lodge.y + 60, groundAt(x, z) + VIEW_CLEARANCE),
       z,
       yaw: Math.atan2(dx, dz),
+    };
+  }
+  if (place.giant) {
+    // Out in front of the launch amphitheater, level with the launch terrace,
+    // looking straight back at the sheer cliff and cloud-piercing summit
+    const {launch} = place;
+    const x = launch.x + launch.dx * GIANT_VIEW_DISTANCE;
+    const z = launch.z + launch.dz * GIANT_VIEW_DISTANCE;
+    return {
+      x,
+      y: Math.max(
+        launch.y + 80,
+        highestGround(x, z, launch.x, launch.z, groundAt) + VIEW_CLEARANCE
+      ),
+      z,
+      yaw: Math.atan2(launch.dx, launch.dz),
     };
   }
   if (place.track) {
@@ -340,6 +374,9 @@ export const BUGGY_VIEW = {
   'Great Peak': 240,
   'Silver Horn': 240,
   'Frost Crown': 240,
+  'Cloud Crest': 2600,
+  'Prism Spire': 2600,
+  'Jade Monolith': 2600,
   ...Object.fromEntries(ChillFlightLogic.TOWN_NAMES.map((name) => [name, 480])),
 };
 // Landmarks seen best from one side, whichever way it's coming from (x, z
@@ -408,6 +445,19 @@ export function buggyArrivalAt(place, fromX, fromZ, yaw, groundAt) {
     // On the grid, a little behind the start line, facing down the track
     const {x, z, yaw} = trackGrid(place.track);
     return {x, y: groundAt(x, z), z, yaw, speed: 0};
+  }
+  if (place.landing && place.launch) {
+    // On the dry valley landing terrace looking up at the giant cliff face
+    const {landing, launch} = place;
+    const faceX = launch.x - landing.x;
+    const faceZ = launch.z - landing.z;
+    return {
+      x: landing.x,
+      y: groundAt(landing.x, landing.z),
+      z: landing.z,
+      yaw: Math.atan2(-faceX, -faceZ),
+      speed: 0,
+    };
   }
   const view = (place.name && BUGGY_VIEW[place.name]) ?? 0;
   let dx = fromX - place.x;

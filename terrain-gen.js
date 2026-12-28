@@ -16,6 +16,7 @@ import {
 import {generateChunkBirds} from './birds-logic.js';
 import {RAMP} from './ramp-logic.js';
 import {peakBare} from './peak-logic.js';
+import {giantSurface} from './giant-logic.js';
 import {gladeTrees} from './cable-logic.js';
 import {onRound, roundTrees} from './round-logic.js';
 
@@ -247,6 +248,37 @@ const _colorSwampMud = new Color(0x3b3527);
 // (grass.js, green ground only) stays off it
 const _colorSwampMoss = new Color(0x55553a);
 const _colorSwampMossDark = new Color(0x3e402c);
+// Giant hang-gliding mountain palettes (giant-logic.js)
+const _colorCrestGranite = new Color(0xd6c1a3);
+const _colorCrestOchre = new Color(0xc4825a);
+const _colorCrestSlate = new Color(0x7c828d);
+const _colorCrestShadow = new Color(0x5d534d);
+const _colorCrestMoss = new Color(0x527d47);
+const _colorCrestFrost = new Color(0xe8eef3);
+const _colorCrestLaunch = new Color(0x9ea87a);
+const _colorCrestLaunchStone = new Color(0xc6b498);
+const _colorCrestLanding = new Color(0x76a656);
+const _colorPrismBase = new Color(0x2b0a26);
+const _colorPrismVein = new Color(0xd8446c);
+const _colorPrismEmber = new Color(0xf06838);
+const _colorPrismAmethyst = new Color(0x8e3b8e);
+const _colorPrismRose = new Color(0xe88bc8);
+const _colorPrismCrown = new Color(0xffcef0);
+const _colorPrismLaunch = new Color(0x52215c);
+const _colorPrismLaunchRim = new Color(0x9a4898);
+const _colorPrismLanding = new Color(0x6a284e);
+const _colorJadeWall = new Color(0x252540);
+const _colorJadeSlate = new Color(0x334b60);
+const _colorJadeMoss = new Color(0x1b6e5e);
+const _colorJadeTeal = new Color(0x2d8d6c);
+const _colorJadeLichen = new Color(0x78b842);
+const _colorJadeCrown = new Color(0x2ec4a6);
+const _colorJadeGlow = new Color(0xb8ef5a);
+// Indigo-teal basalt (b > g keeps Earth meadow grass.js off the alien cliff)
+const _colorJadeLaunch = new Color(0x266578);
+const _colorJadeLaunchVein = new Color(0x3b8a9c);
+const _colorJadeLanding = new Color(0x246b78);
+const _giantColTmp = new Color();
 const _tempColorObj = new Color();
 const _baseBushColor = new Color();
 const _iceHutColor = new Color();
@@ -5098,6 +5130,147 @@ export function generateChunkData({
       }
     }
 
+    // Giant hang-gliding mountain surface palettes (giant-logic.js):
+    // distinct geological looks for Cloud Crest (warm stratified granite &
+    // emerald ledges), Prism Spire (obsidian-crimson & opalescent rose
+    // crystal), and Jade Monolith (indigo basalt walls & luminous jade tiers).
+    const giant = ChillFlightLogic.giantAt(worldX, worldZ);
+    if (giant && height > WATER_LEVEL + 2) {
+      const gs = giantSurface(
+        worldX,
+        height,
+        worldZ,
+        slopeFactor,
+        simplex,
+        giant
+      );
+      if (gs) {
+        if (gs.style === 'crest') {
+          const rockMask = Math.max(
+            smoothRamp(height, 560, 1020),
+            smoothRamp(slopeFactor, 0.36, 0.62) * smoothRamp(height, 220, 480)
+          );
+          if (rockMask > 0 && gs.inMtn > 0) {
+            _giantColTmp
+              .copy(_colorCrestGranite)
+              .lerp(_colorCrestOchre, gs.strata * 0.68);
+            if (gs.band > 0.65) {
+              _giantColTmp.lerp(_colorCrestSlate, (gs.band - 0.65) * 1.4);
+            }
+            if (slopeFactor > 0.52) {
+              _giantColTmp.lerp(
+                _colorCrestShadow,
+                Math.min(0.58, (slopeFactor - 0.52) * 1.35)
+              );
+            }
+            // Lush Roraima-style highland moss on horizontal rock benches
+            if (slopeFactor < 0.34 && height < 2350) {
+              const ledge =
+                (1 - slopeFactor / 0.34) * (1 - smoothRamp(height, 1750, 2350));
+              _giantColTmp.lerp(_colorCrestMoss, ledge * 0.72);
+            }
+            // Delicate frost dusting only on the highest sheltered crest
+            if (gs.frost > 0) {
+              _giantColTmp.lerp(_colorCrestFrost, gs.frost * 0.82);
+            }
+            _tempColorObj.lerp(_giantColTmp, rockMask * gs.inMtn * 0.96);
+          }
+          if (gs.isLaunch > 0) {
+            _giantColTmp
+              .copy(_colorCrestLaunchStone)
+              .lerp(_colorCrestLaunch, Math.max(0, Math.min(1, mottle)));
+            _tempColorObj.lerp(_giantColTmp, gs.isLaunch * 0.78);
+          }
+          if (gs.isLanding > 0) {
+            _tempColorObj.lerp(_colorCrestLanding, gs.isLanding * 0.55);
+          }
+        } else if (gs.style === 'prism') {
+          if (gs.inMtn > 0) {
+            const elevMask = smoothRamp(height, 140, 560);
+            _giantColTmp
+              .copy(_colorPrismBase)
+              .lerp(_colorPrismAmethyst, smoothRamp(height, 700, 1900) * 0.78);
+            // Glowing coral-magenta veins along geometric crystal steps
+            const vein =
+              smoothRamp(gs.band, 0.62, 0.94) *
+              smoothRamp(slopeFactor, 0.25, 0.65);
+            if (vein > 0) {
+              _giantColTmp.lerp(
+                gs.strata > 0.5 ? _colorPrismVein : _colorPrismEmber,
+                vein * 0.78
+              );
+            }
+            // Radiant rose-quartz and pearl-pink upper crystal spires
+            if (gs.high > 0) {
+              _giantColTmp.lerp(_colorPrismRose, gs.high * 0.78);
+              const tip = smoothRamp(height, 2650, 3380);
+              if (tip > 0) _giantColTmp.lerp(_colorPrismCrown, tip * 0.85);
+            }
+            _tempColorObj.lerp(
+              _giantColTmp,
+              Math.max(elevMask, 0.35) * gs.inMtn * 0.96
+            );
+          }
+          if (gs.isLaunch > 0) {
+            _giantColTmp
+              .copy(_colorPrismLaunch)
+              .lerp(_colorPrismLaunchRim, Math.max(0, Math.min(1, mottle)));
+            _tempColorObj.lerp(_giantColTmp, gs.isLaunch * 0.85);
+          }
+          if (gs.isLanding > 0) {
+            _tempColorObj.lerp(_colorPrismLanding, gs.isLanding * 0.82);
+          }
+        } else {
+          // Jade Monolith: indigo-obsidian fluted basalt walls, lush teal/jade
+          // horizontal super-column terraces, and glowing jade-lime crown
+          if (gs.inMtn > 0) {
+            const wall = smoothRamp(slopeFactor, 0.26, 0.48);
+            _giantColTmp
+              .copy(_colorJadeMoss)
+              .lerp(_colorJadeTeal, gs.strata * 0.65);
+            if (height > 1100) {
+              _giantColTmp.lerp(
+                _colorJadeLichen,
+                smoothRamp(height, 1100, 2250) * 0.55
+              );
+            }
+            if (wall > 0) {
+              _giantColTmp.lerp(
+                gs.band > 0.7 ? _colorJadeSlate : _colorJadeWall,
+                wall * 0.9
+              );
+            }
+            if (gs.high > 0) {
+              _giantColTmp.lerp(
+                _colorJadeCrown,
+                gs.high * (1 - wall * 0.45) * 0.72
+              );
+              const rim = smoothRamp(height, 2600, 3320);
+              if (rim > 0) {
+                _giantColTmp.lerp(
+                  _colorJadeGlow,
+                  rim * (0.45 + 0.55 * (1 - wall)) * 0.85
+                );
+              }
+            }
+            _tempColorObj.lerp(_giantColTmp, gs.inMtn * 0.95);
+          }
+          if (gs.isLaunch > 0) {
+            _giantColTmp
+              .copy(_colorJadeLaunch)
+              .lerp(_colorJadeLaunchVein, Math.max(0, Math.min(1, mottle)));
+            _tempColorObj.lerp(_giantColTmp, gs.isLaunch * 0.9);
+          }
+          if (gs.isLanding > 0) {
+            _tempColorObj.lerp(
+              slopeFactor > 0.4 ? _colorJadeWall : _colorJadeLanding,
+              gs.isLanding * 0.9
+            );
+          }
+        }
+      }
+    }
+
     // Frozen North Zone
     let isFrozen = false;
     const freezeBoundaryZ =
@@ -5243,11 +5416,12 @@ export function generateChunkData({
     const distToVolcano = Math.sqrt(
       (worldX - VOLCANO_X) ** 2 + (worldZ - VOLCANO_Z) ** 2
     );
-    // Props stay off the road surface and the airfields (with a margin)
+    // Props stay off the road surface, airfields, and giant mountain launch/landing zones
     const isOnRoad =
       _enableObjects &&
       (ChillFlightLogic.getRoadFactor(worldX, worldZ) > 0 ||
         ChillFlightLogic.isOnAirport(worldX, worldZ, 40) ||
+        ChillFlightLogic.giantPropClearAt(worldX, worldZ) ||
         ChillFlightLogic.isOnAccessRoad(
           worldX,
           worldZ,
@@ -7738,6 +7912,7 @@ export function generateChunkData({
         ) ||
         ChillFlightLogic.highwayDistance(x, z) < road ||
         ChillFlightLogic.isOnAirport(x, z, 60) ||
+        ChillFlightLogic.giantPropClearAt(x, z) ||
         ChillFlightLogic.isOnAccessRoad(x, z, r + 6, simplex, elevParams) ||
         ChillFlightLogic.isOnSlipRoad(x, z, r + 6, simplex, elevParams)
       ) {
