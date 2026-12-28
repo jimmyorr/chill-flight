@@ -1,7 +1,7 @@
 // --- HANG GLIDING ---
-// Launch off any of the three colossal procedural giant mountains (Cloud Crest,
-// Prism Spire, Jade Monolith) via the Activities picker, an in-flight proximity
-// offer near a launch terrace, or ?glide=1/2/3 (or ?glide=cloud-crest etc.).
+// Launch off any of the three colossal procedural giant mountains (Table Mountain,
+// Glass Peak, Stepped Rock) via the Activities picker, an in-flight proximity
+// offer near a launch terrace, or ?glide=1/2/3 (or ?glide=table-mountain etc.).
 // One thumb (or arrow/WASD keys) steers with gentle bank-to-turn weight shift,
 // pushes up to dive faster, and pulls down to flare/soar slowly in rising
 // thermals and cliff ridge lift: zero failure states, soft valley touchdown.
@@ -89,11 +89,21 @@ const enabled =
 function parseStartGiant(raw) {
   if (!raw || raw === '0' || raw === 'false') return null;
   const s = raw.toLowerCase();
-  if (s === '1' || s === 'true' || s === 'cloud-crest' || s === 'crest') {
+  if (
+    s === '1' ||
+    s === 'true' ||
+    s === 'table-mountain' ||
+    s === 'table' ||
+    s === 'crest'
+  ) {
     return 0;
   }
-  if (s === '2' || s === 'prism-spire' || s === 'prism') return 1;
-  if (s === '3' || s === 'jade-monolith' || s === 'basalt') return 2;
+  if (s === '2' || s === 'glass-peak' || s === 'glass' || s === 'prism') {
+    return 1;
+  }
+  if (s === '3' || s === 'stepped-rock' || s === 'stepped' || s === 'basalt') {
+    return 2;
+  }
   return 0;
 }
 const startGiantIndex = parseStartGiant(glideParam);
@@ -870,7 +880,7 @@ function emitParticles(delta) {
     }
   }
 
-  // Sparkling marine spray mist when skimming over Jade Monolith's cyan sea
+  // Sparkling marine spray mist when skimming over Stepped Rock's cyan sea
   skimOwed = Math.min(8, skimOwed + delta * g.waterSkim * 24);
   while (skimOwed >= 1) {
     skimOwed -= 1;

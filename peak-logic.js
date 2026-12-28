@@ -34,8 +34,8 @@ export const PEAK = {
 // (WILD: left as it is, with no jumps, gates or lamps on its run, few people,
 // and trees standing about in the deep snow)
 const STRIPS = [
-  {NAME: 'Silver Horn', X: -22250, Z: [-12300, -7600]},
-  {NAME: 'Frost Crown', X: -32250, Z: [-17500, -8000], WILD: true},
+  {NAME: 'West Peak', X: -22250, Z: [-12300, -7600]},
+  {NAME: 'Wild Peak', X: -32250, Z: [-17500, -8000], WILD: true},
 ];
 const JITTER = 250;
 

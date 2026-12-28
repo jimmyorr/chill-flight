@@ -82,7 +82,7 @@ function tintForRegion(out, wx, wz, elev, simplex) {
   }
 
   // Giant hang-gliding mountains (giant-logic.js): distinct cartographic hues
-  // so Cloud Crest doesn't read as a snowy ski peak and the alien peaks pop
+  // so Table Mountain doesn't read as a snowy ski peak and the alien peaks pop
   const giant = ChillFlightLogic.giantAt(wx, wz);
   if (giant && elev > 180) {
     const dist = Math.hypot(wx - giant.X, wz - giant.Z);

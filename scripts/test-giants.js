@@ -4,7 +4,7 @@
  *
  * Checks the three colossal procedural hang-gliding mountains (giant-logic.js)
  * across many world seeds and every continent outline:
- *  - Cloud Crest (mainland), Prism Spire (alien west), Jade Monolith (alien east)
+ *  - Table Mountain (mainland), Glass Peak (alien west), Stepped Rock (alien east)
  *  - Procedural variation across seeds in location, height, and facing
  *  - Cloud-piercing summits (> 3050), level high launch terraces (< 3000),
  *    unobstructed sheer amphitheater drops, and guaranteed-dry level valley

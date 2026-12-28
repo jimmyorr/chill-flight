@@ -5131,9 +5131,9 @@ export function generateChunkData({
     }
 
     // Giant hang-gliding mountain surface palettes (giant-logic.js):
-    // distinct geological looks for Cloud Crest (warm stratified granite &
-    // emerald ledges), Prism Spire (obsidian-crimson & opalescent rose
-    // crystal), and Jade Monolith (indigo basalt walls & luminous jade tiers).
+    // distinct geological looks for Table Mountain (warm stratified granite &
+    // emerald ledges), Glass Peak (obsidian-crimson & opalescent rose
+    // crystal), and Stepped Rock (indigo basalt walls & luminous jade tiers).
     const giant = ChillFlightLogic.giantAt(worldX, worldZ);
     if (giant && height > WATER_LEVEL + 2) {
       const gs = giantSurface(
@@ -5221,7 +5221,7 @@ export function generateChunkData({
             _tempColorObj.lerp(_colorPrismLanding, gs.isLanding * 0.82);
           }
         } else {
-          // Jade Monolith: indigo-obsidian fluted basalt walls, lush teal/jade
+          // Stepped Rock: indigo-obsidian fluted basalt walls, lush teal/jade
           // horizontal super-column terraces, and glowing jade-lime crown
           if (gs.inMtn > 0) {
             const wall = smoothRamp(slopeFactor, 0.26, 0.48);

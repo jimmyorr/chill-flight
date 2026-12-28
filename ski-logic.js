@@ -333,7 +333,7 @@ function step(s, dt, steer, tuck, brake, course, ground) {
   s.gx += (gx - s.gx) * soft;
   s.gz += (gz - s.gz) * soft;
 
-  // Wild peaks (Frost Crown) stay floaty deep powder everywhere, not just off-piste
+  // Wild peaks (Wild Peak) stay floaty deep powder everywhere, not just off-piste
   const powder = course.wild
     ? Math.max(0.55, 1 - (s.onTrail ?? 1))
     : 1 - (s.onTrail ?? 1);

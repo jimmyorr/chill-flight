@@ -372,11 +372,11 @@ export const BUGGY_VIEW = {
   Falls: 800,
   Canyon: 250,
   'Great Peak': 240,
-  'Silver Horn': 240,
-  'Frost Crown': 240,
-  'Cloud Crest': 2600,
-  'Prism Spire': 2600,
-  'Jade Monolith': 2600,
+  'West Peak': 240,
+  'Wild Peak': 240,
+  'Table Mountain': 2600,
+  'Glass Peak': 2600,
+  'Stepped Rock': 2600,
   ...Object.fromEntries(ChillFlightLogic.TOWN_NAMES.map((name) => [name, 480])),
 };
 // Landmarks seen best from one side, whichever way it's coming from (x, z

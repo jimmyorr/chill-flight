@@ -5811,8 +5811,8 @@ export const ChillFlightLogic = {};
     }
 
     // --- THE GIANT MOUNTAINS (giant-logic.js) ---
-    // After the eastern and western alien biomes so Jade Monolith rises cleanly
-    // out of Xen's basalt archipelago and Prism Spire rises cleanly out of
+    // After the eastern and western alien biomes so Stepped Rock rises cleanly
+    // out of Xen's basalt archipelago and Glass Peak rises cleanly out of
     // Westworld's plateaus without random spires or chasms cutting their launch
     // cliffs or landing terraces.
     for (const g of worldGiants()) {
@@ -6653,8 +6653,8 @@ export const ChillFlightLogic = {};
       detailAmplitude += (150 - detailAmplitude) * avoid;
     }
 
-    // The giant mountains (giant-logic.js) Cloud Crest (between highways 3
-    // and 4) and Prism Spire (between highways 6 and 7): the bordering
+    // The giant mountains (giant-logic.js) Table Mountain (between highways 3
+    // and 4) and Glass Peak (between highways 6 and 7): the bordering
     // highways swing smoothly outward around each massif
     if (n === 3 || n === 4 || n === 6 || n === 7) {
       for (const g of worldGiants()) {

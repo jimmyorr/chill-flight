@@ -10,7 +10,7 @@
  *  - Thermals lift the glider smoothly and stay capped beneath the cloud deck
  *  - Ridge lift activates gently near steep mountain walls
  *  - Cliff-wall cushion prevents crashes when steering straight toward sheer rock
- *  - Marine ground-effect water skim prevents splashdown over Jade Monolith's bay
+ *  - Marine ground-effect water skim prevents splashdown over Stepped Rock's bay
  *  - Soft dry-land flare completes touchdown cleanly with zero failure states
  *  - Frame-rate independence (60 fps vs 20 fps)
  *  - All 8 plane liveries and all 3 mountain launch decks/thermals build valid geometry
@@ -234,7 +234,7 @@ check(
   `cliff-wall cushion deflects smoothly away from sheer rock (min clearance ${minWallClear.toFixed(1)} m)`
 );
 
-// 6. Soft water splashdown over open cyan sea (Jade Monolith)
+// 6. Soft water splashdown over open cyan sea (Stepped Rock)
 const jade = giants[2];
 const openSea = () => 10; // below WATER_LEVEL = 40
 const gSea = launchGlider();

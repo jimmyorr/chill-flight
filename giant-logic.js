@@ -1,12 +1,12 @@
 // --- THE GIANT MOUNTAINS ---
 // Three colossal procedural mountains built for hang gliding, one in each of
 // the world's major realms and each with its own geology:
-//   - Cloud Crest   (mainland, ~8W 2S): stratified granite & sandstone
-//                   tepui-cathedral rising above the temperate valleys
-//   - Prism Spire   (western alien land, ~14W 1.8N): faceted crystalline
-//                   prism monolith with flanking shard pinnacles
-//   - Jade Monolith (eastern alien land, ~15E 1.8S): stepped hexagonal basalt
-//                   ziggurat-citadel rising out of Xen's glowing cyan sea
+//   - Table Mountain (mainland, ~8W 2S): stratified granite & sandstone
+//                    tepui-cathedral rising above the temperate valleys
+//   - Glass Peak     (western alien land, ~14W 1.8N): faceted crystalline
+//                    prism monolith with flanking shard pinnacles
+//   - Stepped Rock   (eastern alien land, ~15E 1.8S): stepped hexagonal basalt
+//                    ziggurat-citadel rising out of Xen's glowing cyan sea
 //
 // Each rises above the 3,000 m cloud deck at its soaring back-crest while
 // presenting a level cliff-edge launch terrace (~2,550 to 2,750 m) on a
@@ -25,12 +25,12 @@ const SUMMIT_BACK = -520;
 
 // Where each giant stands, clear of every existing landmark, airport, town,
 // volcano, ski peak, portal, race track and golf course. Highways bordering
-// Cloud Crest (3 & 4) and Prism Spire (6 & 7) swing gently clear of them
+// Table Mountain (3 & 4) and Glass Peak (6 & 7) swing gently clear of them
 // (roadSweepAt in chill-flight-logic.js).
 const REGIONS = [
   {
-    ID: 'cloud-crest',
-    NAME: 'Cloud Crest',
+    ID: 'table-mountain',
+    NAME: 'Table Mountain',
     STYLE: 'crest',
     REGION: 'mainland',
     X: [-40550, -39450],
@@ -46,8 +46,8 @@ const REGIONS = [
     HIGHWAYS: [3, 4],
   },
   {
-    ID: 'prism-spire',
-    NAME: 'Prism Spire',
+    ID: 'glass-peak',
+    NAME: 'Glass Peak',
     STYLE: 'prism',
     REGION: 'west-alien',
     X: [-70550, -69450],
@@ -63,8 +63,8 @@ const REGIONS = [
     HIGHWAYS: [6, 7],
   },
   {
-    ID: 'jade-monolith',
-    NAME: 'Jade Monolith',
+    ID: 'stepped-rock',
+    NAME: 'Stepped Rock',
     STYLE: 'basalt',
     REGION: 'east-alien',
     X: [73200, 77800],
@@ -110,7 +110,7 @@ export function dayGiants(random) {
       between(3.95, 4.45), // rear-right buttress
       between(5.3, 5.5), // right amphitheater wing
     ];
-    // Secondary crystal shard pinnacles for Prism Spire (kept out of the
+    // Secondary crystal shard pinnacles for Glass Peak (kept out of the
     // front launch bowl: angles > 0.9 rad from +u)
     const SHARDS = [
       {
@@ -273,7 +273,7 @@ export function giantPropClear(x, z, giant) {
   return false;
 }
 
-// Fast 2D hexagonal cell center for Jade Monolith's colossal stepped basalt
+// Fast 2D hexagonal cell center for Stepped Rock's colossal stepped basalt
 // super-columns (size ~500 units across)
 const HEX_CELL = 500;
 const HEX_ROW = (HEX_CELL * Math.sqrt(3)) / 2;
@@ -378,7 +378,7 @@ function massifHeight(u, v, giant, simplex) {
   let h;
 
   if (STYLE === 'crest') {
-    // --- CLOUD CREST: Stratified Granite & Sandstone Tepui-Cathedral ---
+    // --- TABLE MOUNTAIN: Stratified Granite & Sandstone Tepui-Cathedral ---
     // Monumental table-and-spire silhouette with curved buttresses, deep
     // U-cirques, bold granite cliff benches, and an asymmetric soaring
     // back-ridge spine overlooking a dramatic rocky cliff prow.
@@ -437,7 +437,7 @@ function massifHeight(u, v, giant, simplex) {
 
     h = BASE + Math.max(0, raw) * smoothRange(BASE_RADIUS - r, 0, 1250);
   } else if (STYLE === 'prism') {
-    // --- PRISM SPIRE: Fractured Crystalline Monolith (Westworld) ---
+    // --- GLASS PEAK: Fractured Crystalline Monolith (Westworld) ---
     // Sharp polygonal prism faces, geometric stepped crystal ledges, and
     // towering flanking shard pinnacles framing a deep fractured glide gorge.
     const sector = (Math.PI * 2) / FACETS;
@@ -497,7 +497,7 @@ function massifHeight(u, v, giant, simplex) {
 
     h = BASE + Math.max(0, raw) * smoothRange(BASE_RADIUS - r, 0, 1200);
   } else {
-    // --- JADE MONOLITH: Colossal Hexagonal Basalt Citadel (Xen) ---
+    // --- STEPPED ROCK: Colossal Hexagonal Basalt Citadel (Xen) ---
     // Giant fused hexagonal basalt super-columns stepping up like an organic
     // alien ziggurat-cathedral right out of Xen's glowing cyan archipelago.
     const hex = giantHexCell(u, v, giant.HEX_PHASE_X, giant.HEX_PHASE_Z);
@@ -617,7 +617,7 @@ export function raiseGiant(n, x, z, simplex, giant, waterLevel = 40) {
     }
   }
 
-  // On Prism Spire, also gently tame any towering Westworld crystal spikes
+  // On Glass Peak, also gently tame any towering Westworld crystal spikes
   // sitting directly in the open glide corridor between the gorge and landing
   if (
     STYLE === 'prism' &&
@@ -709,7 +709,7 @@ export function giantSurface(x, y, z, steep, simplex, giant) {
     0.5;
   const band = Math.abs(Math.sin(y * 0.0115 + warp * 0.7));
   const high = smoothRange(y, 1700, 3080);
-  // Light frost/cloud-rime ONLY on the very highest sheltered crest of Cloud Crest
+  // Light frost/cloud-rime ONLY on the very highest sheltered crest of Table Mountain
   const frost =
     giant.STYLE === 'crest'
       ? smoothRange(y, 2880, 3260) * (1 - smoothRange(steep, 0.38, 0.68))

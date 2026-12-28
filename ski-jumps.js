@@ -137,7 +137,7 @@ export function jumpsOn(line, seed, height = null) {
     }
   }
 
-  // 3. On wild mountains (Frost Crown), add broad natural rollers along the ridge flank
+  // 3. On wild mountains (Wild Peak), add broad natural rollers along the ridge flank
   if (line.wild) {
     let wildCount = 0;
     for (const down of [360, 640, 920, 1200]) {
