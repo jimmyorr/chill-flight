@@ -78,6 +78,15 @@ import {
   teeMarkers,
 } from '../golf-models.js';
 import {lookoutModel} from '../lookout-model.js';
+import {
+  bobberModel,
+  catchModel,
+  fishingBoatModel,
+  fishingPierModel,
+  fishingPondDeckModel,
+  fishingRodModel,
+} from '../fishing-models.js';
+import {FISHING_CATCHES} from '../fishing-logic.js';
 import {BASKET, basketModel} from '../basket-model.js';
 import {
   backcountryCairnModel,
@@ -1570,6 +1579,33 @@ function viewModel(type, e, colorSeed = 0) {
       case 'golf':
         previewGroup.add(golfScene());
         break;
+      case 'fishing_spots': {
+        const pond = new THREE.Mesh(fishingPondDeckModel(), boatMat);
+        pond.position.x = -22;
+        const pier = new THREE.Mesh(fishingPierModel(), boatMat);
+        pier.position.x = 0;
+        const boat = new THREE.Mesh(fishingBoatModel(), boatMat);
+        boat.position.set(22, 0, 2);
+        const rod = new THREE.Mesh(fishingRodModel(), boatMat);
+        rod.position.set(22, 3.2, 2);
+        const bobber = new THREE.Mesh(bobberModel(), boatMat);
+        bobber.position.set(22, 0.5, 16);
+        previewGroup.add(pond, pier, boat, rod, bobber);
+        break;
+      }
+      case 'fishing_catches': {
+        FISHING_CATCHES.forEach((item, idx) => {
+          const mesh = new THREE.Mesh(
+            catchModel(item.shape, item.colors),
+            boatMat
+          );
+          const col = idx % 5;
+          const row = Math.floor(idx / 5);
+          mesh.position.set((col - 2) * 5.2, 2, (row - 1) * 5.5);
+          previewGroup.add(mesh);
+        });
+        break;
+      }
       case 'cable_car': {
         // The valley and the lodge stations, a cabin and a skier
         for (const top of [false, true]) {

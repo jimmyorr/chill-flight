@@ -1415,4 +1415,63 @@ export default {
   'Racing help': 'Yarış yardımı',
   'Corner braking and edge steering on race tracks':
     'Yarış pistlerinde viraj freni ve kenar direksiyon desteği',
+  Fishing: 'Balık tutma',
+  'Cast a quiet line': 'Sakin sularda olta at',
+  'Cast line': 'Olta at',
+  'Release to cast': 'Atmak için bırak',
+  'Casting...': 'Atılıyor...',
+  'Pull in': 'Geri çek',
+  'Reel in!': 'Sarmaya başla!',
+  'Reeling...': 'Sarılıyor...',
+  '{count} caught': '{count} yakalandı',
+  'Switch fishing spot': 'Balık noktasını değiştir',
+  'Hold or tap to cast, drag to look around':
+    'Atmak için basılı tut veya dokun, etrafa bakmak için sürükle',
+  'Go fishing': 'Balığa çık',
+  Pond: 'Gölet',
+  Pier: 'İskele',
+  'Fishing boat': 'Balıkçı teknesi',
+  'Rainbow trout': 'Gökkuşağı alabalığı',
+  'Shimmering pink stripe from the quiet shallows':
+    'Sakin sığ sulardan parıldayan pembe şerit',
+  'Golden carp': 'Altın sazan',
+  'A warm flash of gold beneath the lily pads':
+    'Nilüfer yapraklarının altında sıcak bir altın parıltısı',
+  'Pond sunfish': 'Gölet güneş balığı',
+  'Bright, round, and full of afternoon sunshine':
+    'Parlak, yuvarlak ve öğleden sonra güneşi dolu',
+  'Painted turtle': 'Süslü kaplumbağa',
+  'Gave you a polite blink before paddling off':
+    'Kibarca göz kırpıp yüzerek uzaklaştı',
+  'Old rubber boot': 'Eski lastik çizme',
+  'Someone lost this seasons ago': 'Biri bunu mevsimler önce kaybetmiş',
+  'Silver mackerel': 'Gümüş uskumru',
+  'Sleek coastal swimmer with tidal stripes':
+    'Dalga çizgili zarif kıyı yüzücüsü',
+  'Red snapper': 'Kırmızı mercan',
+  'Warm coral scales from right under the pilings':
+    'İskele kazıklarının hemen altından sıcak mercan pulları',
+  'Coastal sea bass': 'Kıyı levreği',
+  'Calm cruiser along the harbor wall': 'Liman duvarı boyunca sakin bir gezgin',
+  'Harbor starfish': 'Liman denizyıldızı',
+  'Clung gently to the hook, returned to the tide':
+    'Oltaya usulca tutundu, denize geri bırakıldı',
+  'Message in a bottle': 'Şişede mesaj',
+  'A tiny folded chart from a passing pilot':
+    'Geçen bir pilottan katlanmış minik bir harita',
+  'Bluefin tuna': 'Mavi yüzgeçli orkinos',
+  'Deep-sea silver arc from the open swell':
+    'Açık deniz dalgalarından gümüş bir yay',
+  'Mahi-mahi': 'Lambuka',
+  'Electric teal and gold in the sunlit waves':
+    'Güneşli dalgalarda canlı turkuaz ve altın',
+  'Flying fish': 'Uçan balık',
+  'Broad winged fins built for skimming the swells':
+    'Dalgaların üstünden süzülmek için geniş kanat yüzgeçler',
+  'Lantern squid': 'Fener kalamarı',
+  'Soft ocean-glow drifter of the deeper currents':
+    'Derin akıntıların yumuşak ışıltılı gezgini',
+  'Brass pocket compass': 'Pirinç cep pusulası',
+  'Still points faithfully toward the northern peaks':
+    'Hâlâ sadakatle kuzey zirvelerini gösteriyor',
 };

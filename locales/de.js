@@ -1423,4 +1423,65 @@ export default {
   'Racing help': 'Rennhilfe',
   'Corner braking and edge steering on race tracks':
     'Kurvenbremsen und Randlenkhilfe auf Rennstrecken',
+  Fishing: 'Angeln',
+  'Cast a quiet line': 'In Ruhe die Angel auswerfen',
+  'Cast line': 'Auswerfen',
+  'Release to cast': 'Zum Auswerfen loslassen',
+  'Casting...': 'Wirft aus...',
+  'Pull in': 'Einholen',
+  'Reel in!': 'Anbeißen! Einholen!',
+  'Reeling...': 'Holt ein...',
+  '{count} caught': '{count} gefangen',
+  'Switch fishing spot': 'Angelplatz wechseln',
+  'Hold or tap to cast, drag to look around':
+    'Halten oder tippen zum Auswerfen, ziehen zum Umsehen',
+  'Go fishing': 'Angeln gehen',
+  Pond: 'Teich',
+  Pier: 'Steg',
+  'Fishing boat': 'Fischerboot',
+  'Rainbow trout': 'Regenbogenforelle',
+  'Shimmering pink stripe from the quiet shallows':
+    'Schimmernder rosa Streifen aus dem ruhigen Flachwasser',
+  'Golden carp': 'Goldkarpfen',
+  'A warm flash of gold beneath the lily pads':
+    'Ein warmer goldener Schimmer unter den Seerosenblättern',
+  'Pond sunfish': 'Teich-Sonnenbarsch',
+  'Bright, round, and full of afternoon sunshine':
+    'Leuchtend, rund und voller Nachmittagssonne',
+  'Painted turtle': 'Zierschildkröte',
+  'Gave you a polite blink before paddling off':
+    'Blinzelte höflich und paddelte wieder davon',
+  'Old rubber boot': 'Alter Gummistiefel',
+  'Someone lost this seasons ago':
+    'Den hat vor vielen Jahreszeiten jemand verloren',
+  'Silver mackerel': 'Silbermakrele',
+  'Sleek coastal swimmer with tidal stripes':
+    'Schlanker Küstenschwimmer mit Gezeitenstreifen',
+  'Red snapper': 'Roter Schnapper',
+  'Warm coral scales from right under the pilings':
+    'Warme korallenrote Schuppen direkt unter den Pfählen',
+  'Coastal sea bass': 'Küsten-Wolfsbarsch',
+  'Calm cruiser along the harbor wall':
+    'Ruhiger Gleiter entlang der Hafenmauer',
+  'Harbor starfish': 'Hafen-Seestern',
+  'Clung gently to the hook, returned to the tide':
+    'Hielt sich sanft am Haken fest und kam zurück in die Flut',
+  'Message in a bottle': 'Flaschenpost',
+  'A tiny folded chart from a passing pilot':
+    'Eine winzige gefaltete Karte eines vorbeifliegenden Piloten',
+  'Bluefin tuna': 'Blauflossen-Thunfisch',
+  'Deep-sea silver arc from the open swell':
+    'Silberner Hochsee-Bogen aus der offenen Dünung',
+  'Mahi-mahi': 'Goldmakrele',
+  'Electric teal and gold in the sunlit waves':
+    'Leuchtendes Türkis und Gold in sonnigen Wellen',
+  'Flying fish': 'Fliegender Fisch',
+  'Broad winged fins built for skimming the swells':
+    'Breite Flügelflossen zum Gleiten über die Wellen',
+  'Lantern squid': 'Laternenkalmar',
+  'Soft ocean-glow drifter of the deeper currents':
+    'Sanft leuchtender Treiber der tieferen Strömungen',
+  'Brass pocket compass': 'Messing-Taschenkompass',
+  'Still points faithfully toward the northern peaks':
+    'Zeigt noch immer treu zu den nördlichen Gipfeln',
 };

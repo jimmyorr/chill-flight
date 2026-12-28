@@ -1411,4 +1411,64 @@ export default {
   'Racing help': 'Pomoc w wyścigu',
   'Corner braking and edge steering on race tracks':
     'Hamowanie w zakrętach i korekta przy krawędzi toru',
+  Fishing: 'Wędkowanie',
+  'Cast a quiet line': 'Zarzuć wędkę w spokoju',
+  'Cast line': 'Zarzuć wędkę',
+  'Release to cast': 'Puść, aby zarzucić',
+  'Casting...': 'Zarzucanie...',
+  'Pull in': 'Zwiń',
+  'Reel in!': 'Zwijaj!',
+  'Reeling...': 'Zwijanie...',
+  '{count} caught': 'Złowiono: {count}',
+  'Switch fishing spot': 'Zmień łowisko',
+  'Hold or tap to cast, drag to look around':
+    'Przytrzymaj lub stuknij, by zarzucić; przeciągnij, by się rozejrzeć',
+  'Go fishing': 'Idź na ryby',
+  Pond: 'Staw',
+  Pier: 'Pomost',
+  'Fishing boat': 'Łódź rybacka',
+  'Rainbow trout': 'Pstrąg tęczowy',
+  'Shimmering pink stripe from the quiet shallows':
+    'Lśniący różowy pasek z cichych płycizn',
+  'Golden carp': 'Złoty karp',
+  'A warm flash of gold beneath the lily pads':
+    'Ciepły błysk złota pod liśćmi lilii wodnych',
+  'Pond sunfish': 'Bass słoneczny',
+  'Bright, round, and full of afternoon sunshine':
+    'Jasny, okrągły i pełen popołudniowego słońca',
+  'Painted turtle': 'Żółw malowany',
+  'Gave you a polite blink before paddling off':
+    'Mrugnął uprzejmie i odpłynął dalej',
+  'Old rubber boot': 'Stary kalosz',
+  'Someone lost this seasons ago': 'Ktoś zgubił go wiele sezonów temu',
+  'Silver mackerel': 'Makrela srebrzysta',
+  'Sleek coastal swimmer with tidal stripes':
+    'Smukły przybrzeżny pływak w morskie paski',
+  'Red snapper': 'Lucjan czerwony',
+  'Warm coral scales from right under the pilings':
+    'Ciepłe koralowe łuski prosto spod pali pomostu',
+  'Coastal sea bass': 'Labraks przybrzeżny',
+  'Calm cruiser along the harbor wall':
+    'Spokojny wędrowiec wzdłuż portowego falochronu',
+  'Harbor starfish': 'Rozgwiazda portowa',
+  'Clung gently to the hook, returned to the tide':
+    'Delikatnie uczepiła się haczyka, wróciła do morza',
+  'Message in a bottle': 'Wiadomość w butelce',
+  'A tiny folded chart from a passing pilot':
+    'Maleńka złożona mapa od przelatującego pilota',
+  'Bluefin tuna': 'Tuńczyk błękitnopłetwy',
+  'Deep-sea silver arc from the open swell':
+    'Srebrzysty łuk z głębin otwartego morza',
+  'Mahi-mahi': 'Koryfena',
+  'Electric teal and gold in the sunlit waves':
+    'Żywy turkus i złoto w słonecznych falach',
+  'Flying fish': 'Ryba latająca',
+  'Broad winged fins built for skimming the swells':
+    'Szerokie skrzydlate płetwy do ślizgu nad falami',
+  'Lantern squid': 'Kałamarnica świetlista',
+  'Soft ocean-glow drifter of the deeper currents':
+    'Łagodnie świecący wędrowiec głębszych prądów',
+  'Brass pocket compass': 'Mosiężny kompas kieszonkowy',
+  'Still points faithfully toward the northern peaks':
+    'Wciąż wiernie wskazuje północne szczyty',
 };

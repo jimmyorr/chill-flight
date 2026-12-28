@@ -1393,4 +1393,62 @@ export default {
   'Racing help': 'レースアシスト',
   'Corner braking and edge steering on race tracks':
     'コース上のコーナー減速と端でのステア補助',
+  Fishing: '釣り',
+  'Cast a quiet line': '静かに糸を垂らす',
+  'Cast line': 'キャスト',
+  'Release to cast': '離してキャスト',
+  'Casting...': 'キャスト中...',
+  'Pull in': '引き上げる',
+  'Reel in!': '巻き上げよう！',
+  'Reeling...': '巻き上げ中...',
+  '{count} caught': '{count}匹',
+  'Switch fishing spot': '釣り場を切り替え',
+  'Hold or tap to cast, drag to look around':
+    '長押しまたはタップでキャスト、ドラッグで見回す',
+  'Go fishing': '釣りをする',
+  Pond: '池',
+  Pier: '桟橋',
+  'Fishing boat': '釣り船',
+  'Rainbow trout': 'ニジマス',
+  'Shimmering pink stripe from the quiet shallows':
+    '静かな浅瀬で光るピンクの縞模様',
+  'Golden carp': 'キンゴイ',
+  'A warm flash of gold beneath the lily pads':
+    'スイレンの葉の下で揺らめく温かな金色',
+  'Pond sunfish': 'サンフィッシュ',
+  'Bright, round, and full of afternoon sunshine':
+    '午後の日差しを浴びた明るく丸い魚',
+  'Painted turtle': 'ニシキガメ',
+  'Gave you a polite blink before paddling off':
+    'ていねいに瞬きをして泳ぎ去っていった',
+  'Old rubber boot': '古い長靴',
+  'Someone lost this seasons ago': '何季節も前に誰かが落としたらしい',
+  'Silver mackerel': 'サバ',
+  'Sleek coastal swimmer with tidal stripes':
+    '潮模様をまとったスマートな沿岸の泳ぎ手',
+  'Red snapper': 'フエダイ',
+  'Warm coral scales from right under the pilings':
+    '桟橋の杭のすぐ下にいた温かなサンゴ色のうろこ',
+  'Coastal sea bass': 'スズキ',
+  'Calm cruiser along the harbor wall': '港の防波堤沿いをゆったり泳ぐ魚',
+  'Harbor starfish': '港のヒトデ',
+  'Clung gently to the hook, returned to the tide':
+    '針にそっとつかまっていた。海へ返した',
+  'Message in a bottle': 'ボトルメッセージ',
+  'A tiny folded chart from a passing pilot':
+    '通りすがりのパイロットが折った小さな地図',
+  'Bluefin tuna': 'クロマグロ',
+  'Deep-sea silver arc from the open swell': '外洋のうねりを描く深海の銀の弧',
+  'Mahi-mahi': 'シイラ',
+  'Electric teal and gold in the sunlit waves':
+    '陽を浴びた波間で輝く青緑と黄金',
+  'Flying fish': 'トビウオ',
+  'Broad winged fins built for skimming the swells':
+    '波面をすべるための広い翼のようなヒレ',
+  'Lantern squid': 'ホタルイカ',
+  'Soft ocean-glow drifter of the deeper currents':
+    '深い海流を漂う淡い光の持ち主',
+  'Brass pocket compass': '真鍮の懐中コンパス',
+  'Still points faithfully toward the northern peaks':
+    '今も変わらず北の峰を指している',
 };

@@ -1423,4 +1423,65 @@ export default {
   'Racing help': 'Bantuan balap',
   'Corner braking and edge steering on race tracks':
     'Rem tikungan dan bantu kemudi tepi di lintasan balap',
+  Fishing: 'Memancing',
+  'Cast a quiet line': 'Lempar kail dengan tenang',
+  'Cast line': 'Lempar kail',
+  'Release to cast': 'Lepas untuk melempar',
+  'Casting...': 'Melempar...',
+  'Pull in': 'Tarik',
+  'Reel in!': 'Gulung sekarang!',
+  'Reeling...': 'Menggulung...',
+  '{count} caught': '{count} tertangkap',
+  'Switch fishing spot': 'Ganti lokasi memancing',
+  'Hold or tap to cast, drag to look around':
+    'Tahan atau ketuk untuk melempar, seret untuk melihat sekitar',
+  'Go fishing': 'Pergi memancing',
+  Pond: 'Kolam',
+  Pier: 'Dermaga',
+  'Fishing boat': 'Perahu nelayan',
+  'Rainbow trout': 'Trout pelangi',
+  'Shimmering pink stripe from the quiet shallows':
+    'Garis merah muda berkilau dari perairan dangkal yang tenang',
+  'Golden carp': 'Ikan mas',
+  'A warm flash of gold beneath the lily pads':
+    'Kilauan emas hangat di bawah daun teratai',
+  'Pond sunfish': 'Ikan matahari kolam',
+  'Bright, round, and full of afternoon sunshine':
+    'Cerah, bulat, dan penuh sinar matahari sore',
+  'Painted turtle': 'Kura-kura lukis',
+  'Gave you a polite blink before paddling off':
+    'Berkedip ramah sebelum berenang pergi',
+  'Old rubber boot': 'Sepatu bot karet tua',
+  'Someone lost this seasons ago':
+    'Seseorang kehilangannya beberapa musim lalu',
+  'Silver mackerel': 'Makarel perak',
+  'Sleek coastal swimmer with tidal stripes':
+    'Perenang pesisir ramping dengan corak pasang surut',
+  'Red snapper': 'Kakap merah',
+  'Warm coral scales from right under the pilings':
+    'Sisik koral hangat tepat di bawah tiang dermaga',
+  'Coastal sea bass': 'Kakap putih pesisir',
+  'Calm cruiser along the harbor wall':
+    'Penjelajah tenang di sepanjang dinding pelabuhan',
+  'Harbor starfish': 'Bintang laut pelabuhan',
+  'Clung gently to the hook, returned to the tide':
+    'Menempel lembut di kail, dikembalikan ke laut',
+  'Message in a bottle': 'Pesan dalam botol',
+  'A tiny folded chart from a passing pilot':
+    'Peta kecil terlipat dari pilot yang melintas',
+  'Bluefin tuna': 'Tuna sirip biru',
+  'Deep-sea silver arc from the open swell':
+    'Kilatan perak laut dalam dari ombak lepas',
+  'Mahi-mahi': 'Mahi-mahi',
+  'Electric teal and gold in the sunlit waves':
+    'Biru kehijauan cerah dan emas di ombak berkilau',
+  'Flying fish': 'Ikan terbang',
+  'Broad winged fins built for skimming the swells':
+    'Sirip lebar bersayap untuk meluncur di atas ombak',
+  'Lantern squid': 'Cumi lentera',
+  'Soft ocean-glow drifter of the deeper currents':
+    'Penjelajah bercahaya lembut di arus dalam',
+  'Brass pocket compass': 'Kompas saku kuningan',
+  'Still points faithfully toward the northern peaks':
+    'Masih setia menunjuk ke puncak utara',
 };

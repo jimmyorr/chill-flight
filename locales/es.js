@@ -1416,4 +1416,64 @@ export default {
   'Racing help': 'Ayuda en carrera',
   'Corner braking and edge steering on race tracks':
     'Frenado en curvas y asistencia en bordes en circuitos',
+  Fishing: 'Pesca',
+  'Cast a quiet line': 'Lanza el sedal con calma',
+  'Cast line': 'Lanzar',
+  'Release to cast': 'Suelta para lanzar',
+  'Casting...': 'Lanzando...',
+  'Pull in': 'Recoger',
+  'Reel in!': '¡Recoge!',
+  'Reeling...': 'Recogiendo...',
+  '{count} caught': '{count} capturados',
+  'Switch fishing spot': 'Cambiar de lugar de pesca',
+  'Hold or tap to cast, drag to look around':
+    'Mantén o toca para lanzar, arrastra para mirar',
+  'Go fishing': 'Ir a pescar',
+  Pond: 'Estanque',
+  Pier: 'Muelle',
+  'Fishing boat': 'Barco pesquero',
+  'Rainbow trout': 'Trucha arcoíris',
+  'Shimmering pink stripe from the quiet shallows':
+    'Franja rosada brillante de aguas tranquilas',
+  'Golden carp': 'Carpa dorada',
+  'A warm flash of gold beneath the lily pads':
+    'Un destello cálido de oro bajo los nenúfares',
+  'Pond sunfish': 'Pez sol de estanque',
+  'Bright, round, and full of afternoon sunshine':
+    'Brillante, redondo y lleno de sol de tarde',
+  'Painted turtle': 'Tortuga pintada',
+  'Gave you a polite blink before paddling off':
+    'Te dedicó un parpadeo cortés antes de alejarse nadando',
+  'Old rubber boot': 'Bota de goma vieja',
+  'Someone lost this seasons ago': 'Alguien la perdió hace varias temporadas',
+  'Silver mackerel': 'Caballa plateada',
+  'Sleek coastal swimmer with tidal stripes':
+    'Nadadora costera ágil con rayas marinas',
+  'Red snapper': 'Pargo rojo',
+  'Warm coral scales from right under the pilings':
+    'Escamas color coral justo bajo los pilotes',
+  'Coastal sea bass': 'Lubina costera',
+  'Calm cruiser along the harbor wall':
+    'Viajera tranquila junto al muro del puerto',
+  'Harbor starfish': 'Estrella de mar del puerto',
+  'Clung gently to the hook, returned to the tide':
+    'Se aferró suavemente al anzuelo y volvió a la marea',
+  'Message in a bottle': 'Mensaje en una botella',
+  'A tiny folded chart from a passing pilot':
+    'Una pequeña carta doblada de un piloto que pasaba',
+  'Bluefin tuna': 'Atún rojo',
+  'Deep-sea silver arc from the open swell':
+    'Arco plateado de mar abierto entre el oleaje',
+  'Mahi-mahi': 'Dorado mahi-mahi',
+  'Electric teal and gold in the sunlit waves':
+    'Turquesa vibrante y oro bajo las olas soleadas',
+  'Flying fish': 'Pez volador',
+  'Broad winged fins built for skimming the swells':
+    'Amplias aletas aladas hechas para rozar las olas',
+  'Lantern squid': 'Calamar linterna',
+  'Soft ocean-glow drifter of the deeper currents':
+    'Viajero de brillo suave en las corrientes profundas',
+  'Brass pocket compass': 'Brújula de latón de bolsillo',
+  'Still points faithfully toward the northern peaks':
+    'Aún apunta fielmente hacia las cumbres del norte',
 };

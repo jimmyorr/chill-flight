@@ -196,6 +196,14 @@ const {TRACK_REGIONS} = await import(path.join(rootDir, 'track-logic.js'));
 for (const {NAME} of TRACK_REGIONS) add(NAME, 'track-logic.js');
 const {COURSES} = await import(path.join(rootDir, 'golf-logic.js'));
 for (const {name} of COURSES) add(name, 'golf-logic.js');
+const {FISHING_CATCHES, FISHING_SPOTS} = await import(
+  path.join(rootDir, 'fishing-logic.js')
+);
+for (const {name} of FISHING_SPOTS) add(name, 'fishing-logic.js');
+for (const {name, note} of FISHING_CATCHES) {
+  add(name, 'fishing-logic.js');
+  add(note, 'fishing-logic.js');
+}
 for (const name of ChillFlightLogic.TOWN_NAMES) {
   add(name, 'chill-flight-logic.js');
 }

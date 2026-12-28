@@ -6356,6 +6356,7 @@ body:is(.photo-mode, .riding)
 #photo-mode,
 .seat-view,
 #golf,
+#fishing,
 #skiing {
   position: fixed;
   inset: 0;
@@ -6374,17 +6375,21 @@ body:is(.photo-mode, .riding)
 .seat-view[hidden],
 #golf [hidden],
 #golf[hidden],
+#fishing [hidden],
+#fishing[hidden],
 #skiing [hidden],
 #skiing[hidden] {
   display: none;
 }
 .seat-view,
 #golf,
+#fishing,
 #skiing {
   z-index: 139; /* under the pause menu */
   cursor: grab;
 }
-.seat-view:active {
+.seat-view:active,
+#fishing:active {
   cursor: grabbing;
 }
 .ride-pause,
@@ -6671,6 +6676,132 @@ body:is(.photo-mode, .riding)
 }
 .golf-result td:last-child {
   font-weight: 800;
+}
+/* Fishing (fishing.js) */
+.fishing-card {
+  position: absolute;
+  left: 50%;
+  top: max(14px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 18px;
+  border-radius: 16px;
+  background: rgba(20, 26, 34, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fishing-card b {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.fishing-card span {
+  font-size: 11px;
+  opacity: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+.fishing-catch {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 98px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: min(320px, calc(100vw - 36px));
+  padding: 12px 20px;
+  border-radius: 18px;
+  background: rgba(20, 26, 34, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.fishing-catch b {
+  font-size: 17px;
+  color: #fff;
+}
+.fishing-catch span {
+  font-size: 12px;
+  color: #ffd97d;
+  font-variant-numeric: tabular-nums;
+}
+.fishing-catch small {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.86);
+  line-height: 1.35;
+}
+.fishing-controls {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 26px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.fishing-meter {
+  width: 156px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(20, 26, 34, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+  pointer-events: none;
+}
+.fishing-meter i {
+  display: block;
+  height: 100%;
+  width: 50%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6ee7c8, #ffd97d);
+}
+.fishing-action {
+  min-width: 148px;
+  min-height: 50px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  background: var(--surface-floating);
+  border: 1px solid var(--border-control);
+  box-shadow: var(--floating-shadow);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.fishing-action:active {
+  transform: scale(0.96);
+}
+.fishing-action.bite {
+  background: rgba(246, 196, 83, 0.92);
+  border-color: rgba(255, 245, 200, 0.95);
+  color: #182026;
+  animation: fishing-bite-pulse 0.65s ease-in-out infinite alternate;
+}
+@keyframes fishing-bite-pulse {
+  from {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 217, 125, 0.55);
+  }
+  to {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 12px rgba(255, 217, 125, 0);
+  }
 }
 /* Offered while you're near the train or the ski run */
 .ride-offer {

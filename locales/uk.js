@@ -1411,4 +1411,64 @@ export default {
   'Racing help': 'Допомога в перегонах',
   'Corner braking and edge steering on race tracks':
     'Гальмування в поворотах і підрулювання біля краю траси',
+  Fishing: 'Риболовля',
+  'Cast a quiet line': 'Закинути вудку в тиші',
+  'Cast line': 'Закинути',
+  'Release to cast': 'Відпусти, щоб закинути',
+  'Casting...': 'Закидання...',
+  'Pull in': 'Витягнути',
+  'Reel in!': 'Підсікай!',
+  'Reeling...': 'Витягування...',
+  '{count} caught': 'Спіймано: {count}',
+  'Switch fishing spot': 'Змінити місце риболовлі',
+  'Hold or tap to cast, drag to look around':
+    'Утримуй або торкнись, щоб закинути; тягни, щоб озирнутися',
+  'Go fishing': 'Порибалити',
+  Pond: 'Ставок',
+  Pier: 'Пірс',
+  'Fishing boat': 'Рибальський човен',
+  'Rainbow trout': 'Райдужна форель',
+  'Shimmering pink stripe from the quiet shallows':
+    'Мерехтлива рожева смуга з тихої мілини',
+  'Golden carp': 'Золотий короп',
+  'A warm flash of gold beneath the lily pads':
+    'Теплий золотий спалах під лататтям',
+  'Pond sunfish': 'Ставковий окунь-сонцевик',
+  'Bright, round, and full of afternoon sunshine':
+    'Яскравий, кругленький і сповнений пообіднього сонця',
+  'Painted turtle': 'Розписна черепаха',
+  'Gave you a polite blink before paddling off':
+    'Чемно кліпнула й попливла далі',
+  'Old rubber boot': 'Старий гумовий чобіт',
+  'Someone lost this seasons ago': 'Хтось загубив його багато сезонів тому',
+  'Silver mackerel': 'Срібляста скумбрія',
+  'Sleek coastal swimmer with tidal stripes':
+    'Струнка прибережна плавчиня з морськими смугами',
+  'Red snapper': 'Червоний луціан',
+  'Warm coral scales from right under the pilings':
+    'Тепла коралова луска просто з-під паль пірса',
+  'Coastal sea bass': 'Прибережний лаврак',
+  'Calm cruiser along the harbor wall':
+    'Спокійний мандрівник уздовж причальної стіни',
+  'Harbor starfish': 'Гаванська морська зірка',
+  'Clung gently to the hook, returned to the tide':
+    'Легенько вчепилася за гачок і повернулася в море',
+  'Message in a bottle': 'Послання у пляшці',
+  'A tiny folded chart from a passing pilot':
+    'Крихітна складена мапа від пілота, що пролітав повз',
+  'Bluefin tuna': 'Блакитний тунець',
+  'Deep-sea silver arc from the open swell':
+    'Срібна дуга відкритого моря серед хвиль',
+  'Mahi-mahi': 'Махі-махі',
+  'Electric teal and gold in the sunlit waves':
+    'Яскрава бірюза й золото в сонячних хвилях',
+  'Flying fish': 'Летюча риба',
+  'Broad winged fins built for skimming the swells':
+    'Широкі крилаті плавці, щоб ковзати над хвилями',
+  'Lantern squid': 'Ліхтарний кальмар',
+  'Soft ocean-glow drifter of the deeper currents':
+    'Ніжно сяйливий мандрівник глибоких течій',
+  'Brass pocket compass': 'Латунний кишеньковий компас',
+  'Still points faithfully toward the northern peaks':
+    'Досі вірно вказує на північні вершини',
 };

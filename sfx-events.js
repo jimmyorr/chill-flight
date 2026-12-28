@@ -270,6 +270,95 @@ export function playSplash(strength = 0.6, force = false) {
   tone(t, {freq: 90, freqEnd: 50, gain: 0.5 * s, attack: 0.01, decay: 0.35});
 }
 
+// Gentle fishing rod cast swoosh (fishing.js)
+export function playFishingCast(power = 0.6, force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(power, 0.25, 1);
+  const t = ctx.currentTime;
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 520 + s * 420,
+    freqEnd: 1550 + s * 450,
+    q: 1.8,
+    gain: 0.28 * s,
+    attack: 0.04,
+    decay: 0.22,
+  });
+}
+
+// Soft water droplet plop when the bobber lands or gets a quiet nibble
+export function playFishingPlop(strength = 0.7, force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const s = THREE.MathUtils.clamp(strength, 0.2, 1);
+  const t = ctx.currentTime;
+  tone(t, {
+    freq: 290,
+    freqEnd: 620,
+    gain: 0.22 * s,
+    attack: 0.004,
+    decay: 0.09,
+  });
+  noiseBurst(t + 0.015, {
+    type: 'bandpass',
+    freq: 1400,
+    freqEnd: 650,
+    q: 1.1,
+    gain: 0.16 * s,
+    attack: 0.006,
+    decay: 0.14,
+  });
+}
+
+// Crisp tug + lively splash when a fish bites the bobber
+export function playFishingBite(force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {freq: 220, freqEnd: 480, gain: 0.26, attack: 0.005, decay: 0.12});
+  tone(t + 0.08, {
+    freq: 523.25,
+    gain: 0.16,
+    attack: 0.008,
+    decay: 0.22,
+  });
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 1650,
+    freqEnd: 520,
+    q: 0.9,
+    gain: 0.34,
+    attack: 0.01,
+    decay: 0.28,
+  });
+}
+
+// Soft mechanical reel ticks while pulling a catch in
+export function playFishingReel(force = false) {
+  if ((!force && !isSfxEventEnabled('chime')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const start = t + i * 0.075;
+    tone(start, {
+      type: 'triangle',
+      freq: 1280 + (i % 2) * 140,
+      freqEnd: 920,
+      gain: 0.06,
+      attack: 0.002,
+      decay: 0.028,
+    });
+  }
+}
+
+// Warm three-note wooden/bell arpeggio when a catch is landed
+export function playFishingCatch(force = false) {
+  if ((!force && !isSfxEventEnabled('chime')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  for (const [i, freq] of [523.25, 659.25, 783.99].entries()) {
+    const start = t + i * 0.095;
+    tone(start, {freq, gain: 0.18, attack: 0.008, decay: 0.95});
+    tone(start, {freq: freq * 2, gain: 0.04, attack: 0.008, decay: 0.45});
+  }
+}
+
 // Whether the landing gear plays its motor whir, as well as the clunk when it
 // locks
 const GEAR_WHIR = false;
@@ -2763,11 +2852,13 @@ export function updateSfxEvents(delta, rain = 0) {
   // Water: gentle lapping when resting, a hiss of spray when moving. The
   // buggy laps only when slow, and sprays only turning hard, braking or
   // speeding up
-  const waterOn = preview.water || (isSfxEventEnabled('water') && onWater);
+  const fishing = state.riding === 'fishing';
+  const waterOn =
+    preview.water || (isSfxEventEnabled('water') && (onWater || fishing));
   const buggySpray = Math.max(state.buggySpray || 0, buggySwell);
-  const waterRoll = preview.water ? 0 : buggy ? buggySpray : rolling;
+  const waterRoll = preview.water || fishing ? 0 : buggy ? buggySpray : rolling;
   const calm = buggy ? 1 - THREE.MathUtils.clamp(speed / 0.2, 0, 1) : 1;
-  const lap = 0.22 * calm;
+  const lap = (fishing ? 0.26 : 0.22) * calm;
   setLoop(loops.water.gain.gain, waterOn ? lap + 0.5 * waterRoll : 0, 0.2);
   setLoop(loops.water.swellDepth.gain, waterOn ? lap * 0.7 : 0, 0.2);
   setLoop(loops.water.filter.frequency, 450 + waterRoll * 1600);

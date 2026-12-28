@@ -21,6 +21,7 @@ import {HOT_AIR_ON} from './hot-air-balloons.js';
 import {cableCars} from './cable-car.js';
 import {goSkiing} from './ski.js';
 import {golfOpen, golfPlaces} from './golf.js';
+import {fishingOpen, fishingPlaces} from './fishing.js';
 import {canWatch, sitDown} from './watch.js';
 import {goBack, goRacing, isVisiting, tracksOpen} from './track-visit.js';
 
@@ -54,6 +55,14 @@ const ACTIVITIES = [
     on: golfOpen,
     flat: true,
     places: golfPlaces,
+  },
+  {
+    id: 'fishing',
+    name: () => t('Fishing'),
+    about: () => t('Cast a quiet line'),
+    on: fishingOpen,
+    flat: true,
+    places: fishingPlaces,
   },
   {
     // (which one, and back again once you're there)

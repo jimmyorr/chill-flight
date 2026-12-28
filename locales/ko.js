@@ -1378,4 +1378,63 @@ export default {
   'Racing help': '레이싱 도우미',
   'Corner braking and edge steering on race tracks':
     '레이스 트랙에서 코너 감속과 가장자리 조향 보조',
+  Fishing: '낚시',
+  'Cast a quiet line': '고요히 낚싯줄을 드리우기',
+  'Cast line': '캐스팅',
+  'Release to cast': '놓아서 캐스팅',
+  'Casting...': '캐스팅 중...',
+  'Pull in': '걷어 올리기',
+  'Reel in!': '감아 올리세요!',
+  'Reeling...': '감아 올리는 중...',
+  '{count} caught': '{count}마리',
+  'Switch fishing spot': '낚시터 바꾸기',
+  'Hold or tap to cast, drag to look around':
+    '길게 누르거나 탭해 던지고, 드래그해 둘러보기',
+  'Go fishing': '낚시하기',
+  Pond: '연못',
+  Pier: '부두',
+  'Fishing boat': '낚싯배',
+  'Rainbow trout': '무지개송어',
+  'Shimmering pink stripe from the quiet shallows':
+    '고요한 얕은 물에서 반짝이는 분홍 줄무늬',
+  'Golden carp': '황금잉어',
+  'A warm flash of gold beneath the lily pads':
+    '연잎 아래에서 반짝이는 따뜻한 금빛',
+  'Pond sunfish': '연못 해바라기어',
+  'Bright, round, and full of afternoon sunshine':
+    '오후 햇살을 머금은 밝고 둥근 물고기',
+  'Painted turtle': '비단거북',
+  'Gave you a polite blink before paddling off':
+    '예의 바르게 눈을 깜빡이고는 헤엄쳐 갔습니다',
+  'Old rubber boot': '낡은 고무장화',
+  'Someone lost this seasons ago': '오래전 누군가 잃어버린 것 같습니다',
+  'Silver mackerel': '은빛 고등어',
+  'Sleek coastal swimmer with tidal stripes':
+    '물결 무늬가 멋진 날렵한 연안 물고기',
+  'Red snapper': '붉은 도미',
+  'Warm coral scales from right under the pilings':
+    '부두 기둥 바로 아래의 따뜻한 산호빛 비늘',
+  'Coastal sea bass': '연안 농어',
+  'Calm cruiser along the harbor wall':
+    '항구 방파제를 따라 유유히 헤엄치는 녀석',
+  'Harbor starfish': '항구 불가사리',
+  'Clung gently to the hook, returned to the tide':
+    '바늘에 살며시 매달려 있어 바다로 돌려보냈습니다',
+  'Message in a bottle': '유리병 편지',
+  'A tiny folded chart from a passing pilot':
+    '지나가던 조종사가 접어 넣은 작은 항로 지도',
+  'Bluefin tuna': '참다랑어',
+  'Deep-sea silver arc from the open swell': '먼 바다 너울에서 솟은 은빛 호선',
+  'Mahi-mahi': '만새기',
+  'Electric teal and gold in the sunlit waves':
+    '햇살 어린 파도 속 청록과 황금빛',
+  'Flying fish': '날치',
+  'Broad winged fins built for skimming the swells':
+    '너울 위를 스치듯 날아가는 넓은 날개 지느러미',
+  'Lantern squid': '반딧불오징어',
+  'Soft ocean-glow drifter of the deeper currents':
+    '깊은 해류를 떠도는 은은한 빛의 오징어',
+  'Brass pocket compass': '황동 회중 나침반',
+  'Still points faithfully toward the northern peaks':
+    '여전히 변함없이 북쪽 봉우리를 가리킵니다',
 };
