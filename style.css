@@ -6725,6 +6725,23 @@ body:is(.photo-mode, .riding)
   font-weight: 800;
 }
 /* Fishing (fishing.js) */
+#fishing::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(12, 22, 32, 0.36) 0%,
+    rgba(12, 22, 32, 0.14) 24%,
+    rgba(12, 22, 32, 0) 52%
+  );
+  transition: opacity 0.35s ease;
+}
+#fishing.showcasing::before {
+  opacity: 1;
+}
 .fishing-chill {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));

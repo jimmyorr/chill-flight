@@ -16,6 +16,7 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {
   BITE_WINDOW,
+  CAST_RANGE,
   CATCH_DISMISS_GUARD,
   CATCH_DISPLAY_TIME,
   CHARGE_RISE_TIME,
@@ -29,16 +30,19 @@ import {
   dismissCatch,
   findFishingSpots,
   makeFishingRng,
+  maxWaterCastDist,
   pickCatch,
   pullLine,
   releaseCast,
   setActionHeld,
   spawnRipple,
   spawnSwirl,
+  spotCastMax,
   startCharge,
   stepAmbientFish,
   stepFishing,
 } from '../fishing-logic.js';
+import {catchModel, deformCatchGeometry} from '../fishing-models.js';
 
 let failed = false;
 function check(ok, what) {
@@ -234,22 +238,96 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   );
 }
 
-// 4. Rising-fish swirl bonus & Chill auto-fishing mode full cycle
+// 4. Rising-fish swirl bonus, expanded water-clamped cast range, & Chill mode
 {
   const fs = createFishingState('pond', 2026);
   const sw = spawnSwirl(fs, 0, 0, 0);
+  const pondMax = spotCastMax('pond');
   fs.castAimOffset = sw.aimOffset;
-  fs.charge = (sw.dist - 18) / (56 - 18);
+  fs.charge = (sw.dist - CAST_RANGE.MIN) / (pondMax - CAST_RANGE.MIN);
   fs.phase = 'charging';
   fs.phaseTime = 0.5;
   releaseCast(fs, 0, 0, 0, WATER_LEVEL);
   let swirlHit = false;
-  for (let i = 0; i < 40 && fs.phase === 'casting'; i++) {
+  for (let i = 0; i < 60 && fs.phase === 'casting'; i++) {
     if (stepFishing(fs, 0.05).includes('swirl_hit')) swirlHit = true;
   }
   check(
     swirlHit && fs.inSwirl && fs.waitDuration < 5.0,
     'casting into a rising-fish swirl triggers swirl_hit and shortens wait'
+  );
+
+  // Full-strength cast reaches far out over open water and clamps cleanly short of a bank
+  const boatFs = createFishingState('boat', 404);
+  boatFs.phase = 'charging';
+  boatFs.phaseTime = 2.2;
+  boatFs.charge = 1.0;
+  releaseCast(boatFs, 0, 0, 0, WATER_LEVEL);
+  check(
+    boatFs.castDist >= 150,
+    `full-strength boat cast reaches open water (${boatFs.castDist.toFixed(0)} u)`
+  );
+  const clamped = maxWaterCastDist(
+    0,
+    0,
+    0,
+    (_x, z) => (z >= 84 ? WATER_LEVEL + 2 : WATER_LEVEL - 5),
+    WATER_LEVEL,
+    160
+  );
+  check(
+    clamped >= 60 && clamped <= 78,
+    `maxWaterCastDist stops cleanly short of a far bank (${clamped} u)`
+  );
+
+  // Reeling duration scales naturally with hooked cast distance
+  const measureReel = (charge) => {
+    const st = createFishingState('boat', 777);
+    st.phase = 'charging';
+    st.phaseTime = 2.2;
+    st.charge = charge;
+    releaseCast(st, 0, 0, 0, WATER_LEVEL);
+    for (let i = 0; i < 400 && st.phase !== 'bite'; i++) {
+      stepFishing(st, 0.05);
+    }
+    pullLine(st, false);
+    let secs = 0;
+    for (let i = 0; i < 400 && st.phase === 'reeling'; i++) {
+      setActionHeld(st, st.fishEffort === 'resting');
+      stepFishing(st, 0.05);
+      secs += 0.05;
+    }
+    return secs;
+  };
+  const shortReel = measureReel(0.05);
+  const longReel = measureReel(1.0);
+  check(
+    longReel > shortReel + 1.5,
+    `reeling scales naturally with cast distance (${shortReel.toFixed(1)}s short vs ${longReel.toFixed(1)}s long)`
+  );
+
+  // All 15 sculpted catch models produce rich finite vertex/normal geometry + live tail swish
+  let allModelsValid = true;
+  let liveFishCount = 0;
+  for (const item of FISHING_CATCHES) {
+    const geo = catchModel(item.shape, item.colors);
+    const pos = geo.attributes.position;
+    if (!pos || pos.count < 60) allModelsValid = false;
+    for (let i = 0; i < pos.array.length; i++) {
+      if (!Number.isFinite(pos.array[i])) allModelsValid = false;
+    }
+    if (geo.userData.tailW) {
+      liveFishCount++;
+      deformCatchGeometry(geo, 1.5, 0.25);
+      for (let i = 0; i < pos.array.length; i++) {
+        if (!Number.isFinite(pos.array[i])) allModelsValid = false;
+      }
+    }
+    geo.dispose();
+  }
+  check(
+    allModelsValid && liveFishCount >= 10,
+    `all ${FISHING_CATCHES.length} sculpted catch models build cleanly (${liveFishCount} with live tail swish)`
   );
 
   const chill = createFishingState('boat', 303);

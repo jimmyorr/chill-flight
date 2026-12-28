@@ -12,17 +12,18 @@ export const FISHING_SPOTS = [
 
 export const MAX_RIPPLES = 12;
 export const RIPPLE_DURATION = 4.2; // seconds before a ring fully fades
-export const CAST_RANGE = {MIN: 18, MAX: 56}; // units ahead of the angler
+export const CAST_RANGE = {MIN: 24, MAX: 148}; // units ahead of the angler
+export const SPOT_CAST_MAX = {pond: 124, pier: 152, boat: 168};
 export const CHARGE_RISE_TIME = 2.2; // seconds to rise smoothly 0% -> 100%
 export const CAST_TAP_THRESHOLD = 0.22; // quick tap launches relaxed medium cast
-export const CAST_FLIGHT_TIME = 0.96; // default flight duration (scales by distance)
+export const CAST_FLIGHT_TIME = 1.05; // default flight duration (scales by distance)
 export const LIFT_TIME = 0.35; // smooth lift-out after slow retrieve reaches dock
 export const REEL_TIME = 1.35; // reference baseline
-export const LANDING_LEAP_TIME = 0.42; // joyful splash-out arc into showcase
+export const LANDING_LEAP_TIME = 0.56; // joyful 3D fish leap out of water into showcase
 export const BITE_WINDOW = 5.2; // generous, low-stress hook window (seconds)
 export const CATCH_DISMISS_GUARD = 0.45; // ignore accidental dismiss right at landing
 export const CATCH_DISPLAY_TIME = 5.5; // chill-mode showcase display duration
-export const SWIRL_RADIUS = 7.5; // bonus landing radius around a rising-fish swirl
+export const SWIRL_RADIUS = 8.5; // bonus landing radius around a rising-fish swirl
 export const SWIRL_LIFETIME = 16.0; // seconds a surface swirl stays active
 export const INANIMATE_SHAPES = new Set([
   'boot',
@@ -31,10 +32,44 @@ export const INANIMATE_SHAPES = new Set([
   'starfish',
 ]);
 
-export const castDistanceFor = (charge) =>
-  CAST_RANGE.MIN + charge * (CAST_RANGE.MAX - CAST_RANGE.MIN);
-export const castDurationFor = (charge) => 0.72 + charge * 0.48;
-export const castArcHeightFor = (charge) => 6.5 + charge * 6.5;
+export const spotCastMax = (spotId) => SPOT_CAST_MAX[spotId] || CAST_RANGE.MAX;
+
+/**
+ * Samples terrain elevation along the aimed cast ray and returns the farthest
+ * safe open-water cast distance (stopping cleanly short of any far shore).
+ */
+export function maxWaterCastDist(
+  originX,
+  originZ,
+  angle,
+  getElevation,
+  waterLevel,
+  maxDist = CAST_RANGE.MAX
+) {
+  if (!getElevation) return maxDist;
+  const dx = Math.sin(angle);
+  const dz = Math.cos(angle);
+  let lastSafe = CAST_RANGE.MIN;
+  for (let d = CAST_RANGE.MIN; d <= maxDist; d += 6) {
+    const depth = waterLevel - getElevation(originX + dx * d, originZ + dz * d);
+    if (depth < 0.75) {
+      return Math.max(CAST_RANGE.MIN, lastSafe - 8);
+    }
+    lastSafe = d;
+  }
+  return maxDist;
+}
+
+export const castDistanceFor = (charge, maxDist = CAST_RANGE.MAX) =>
+  CAST_RANGE.MIN + charge * Math.max(8, maxDist - CAST_RANGE.MIN);
+export const castDurationFor = (charge, dist = null) => {
+  const d = dist != null ? dist : castDistanceFor(charge);
+  return 0.74 + Math.min(1, Math.max(0, d / 160)) * 0.84;
+};
+export const castArcHeightFor = (charge, dist = null) => {
+  const d = dist != null ? dist : castDistanceFor(charge);
+  return 7.5 + Math.min(1, Math.max(0, d / 160)) * 20.5;
+};
 
 // Lighthearted assortment of catches per spot. Every name and note is
 // translated via t() at display time and checked by scripts/check-i18n.js.
@@ -56,7 +91,7 @@ export const FISHING_CATCHES = [
     spot: 'pond',
     name: 'Golden carp',
     note: 'A warm flash of gold beneath the lily pads',
-    shape: 'round',
+    shape: 'carp',
     minCm: 30,
     maxCm: 58,
     weight: 3,
@@ -67,7 +102,7 @@ export const FISHING_CATCHES = [
     spot: 'pond',
     name: 'Pond sunfish',
     note: 'Bright, round, and full of afternoon sunshine',
-    shape: 'round',
+    shape: 'sunfish',
     minCm: 14,
     maxCm: 26,
     weight: 4,
@@ -113,7 +148,7 @@ export const FISHING_CATCHES = [
     spot: 'pier',
     name: 'Red snapper',
     note: 'Warm coral scales from right under the pilings',
-    shape: 'round',
+    shape: 'snapper',
     minCm: 32,
     maxCm: 56,
     weight: 3.5,
@@ -170,7 +205,7 @@ export const FISHING_CATCHES = [
     spot: 'boat',
     name: 'Mahi-mahi',
     note: 'Electric teal and gold in the sunlit waves',
-    shape: 'sleek',
+    shape: 'mahi',
     minCm: 50,
     maxCm: 88,
     weight: 3.2,
@@ -181,7 +216,7 @@ export const FISHING_CATCHES = [
     spot: 'boat',
     name: 'Flying fish',
     note: 'Broad winged fins built for skimming the swells',
-    shape: 'trout',
+    shape: 'flying',
     minCm: 24,
     maxCm: 38,
     weight: 3.5,
@@ -701,8 +736,8 @@ export function stepAmbientFish(
     }
   }
 
-  const baseX = centerX + aheadX * 34;
-  const baseZ = centerZ + aheadZ * 34;
+  const baseX = centerX + aheadX * 48;
+  const baseZ = centerZ + aheadZ * 48;
 
   for (let i = 0; i < fishList.length; i++) {
     const f = fishList[i];
@@ -754,11 +789,17 @@ export function stepAmbientFish(
 }
 
 // --- RISING-FISH SURFACE SWIRLS ---
-export function spawnSwirl(fs, originX, originZ, yaw) {
-  // Always keep swirls strictly inside the castable cone so players can hit them
-  const dist = 22 + fs.rng() * 26; // 22..48 u
+export function spawnSwirl(fs, originX, originZ, yaw, maxDist = null) {
+  // Always keep swirls strictly inside the castable water cone
   const aimOffset = (fs.rng() - 0.5) * 0.76; // within +/-0.38 rad
   const angle = yaw + aimOffset;
+  const ceiling =
+    typeof maxDist === 'function'
+      ? maxDist(angle)
+      : maxDist || spotCastMax(fs.spotId);
+  const far = Math.max(CAST_RANGE.MIN + 8, Math.min(ceiling * 0.84, 118));
+  const dist =
+    CAST_RANGE.MIN + 4 + fs.rng() * Math.max(8, far - (CAST_RANGE.MIN + 4));
   const swirl = {
     x: originX + Math.sin(angle) * dist,
     z: originZ + Math.cos(angle) * dist,
@@ -773,7 +814,7 @@ export function spawnSwirl(fs, originX, originZ, yaw) {
   return swirl;
 }
 
-export function stepSwirls(fs, delta, originX, originZ, yaw) {
+export function stepSwirls(fs, delta, originX, originZ, yaw, maxDist = null) {
   const pulsed = [];
   for (let i = fs.swirls.length - 1; i >= 0; i--) {
     const sw = fs.swirls[i];
@@ -791,7 +832,7 @@ export function stepSwirls(fs, delta, originX, originZ, yaw) {
   fs.nextSwirlIn -= delta;
   if (fs.nextSwirlIn <= 0 && fs.swirls.length < 2) {
     fs.nextSwirlIn = 10 + fs.rng() * 6;
-    const sw = spawnSwirl(fs, originX, originZ, yaw);
+    const sw = spawnSwirl(fs, originX, originZ, yaw, maxDist);
     sw.pulseTimer = 2.6;
     pulsed.push(sw);
   }
@@ -819,9 +860,9 @@ export function createFishingState(
     phaseTime: 0,
     chargePhase: 0,
     charge: 0,
-    castDist: 34,
+    castDist: 56,
     castDuration: CAST_FLIGHT_TIME,
-    castArcHeight: 9.5,
+    castArcHeight: 14,
     castAimOffset: 0, // radians left/right from center
     bobber: {
       x: 0,
@@ -882,7 +923,7 @@ export function startCharge(fs) {
   return true;
 }
 
-export function releaseCast(fs, originX, originZ, yaw, waterY) {
+export function releaseCast(fs, originX, originZ, yaw, waterY, maxDist = null) {
   if (fs.phase === 'idle') {
     fs.charge = 0.52;
   } else if (fs.phase === 'charging') {
@@ -893,11 +934,15 @@ export function releaseCast(fs, originX, originZ, yaw, waterY) {
   } else {
     return false;
   }
-  const dist = castDistanceFor(fs.charge);
   const castYaw = yaw + fs.castAimOffset;
+  const ceiling =
+    typeof maxDist === 'function'
+      ? maxDist(castYaw)
+      : maxDist || spotCastMax(fs.spotId);
+  const dist = castDistanceFor(fs.charge, ceiling);
   fs.castDist = dist;
-  fs.castDuration = castDurationFor(fs.charge);
-  fs.castArcHeight = castArcHeightFor(fs.charge);
+  fs.castDuration = castDurationFor(fs.charge, dist);
+  fs.castArcHeight = castArcHeightFor(fs.charge, dist);
   fs.bobber.startX = originX;
   fs.bobber.startZ = originZ;
   fs.bobber.targetX = originX + Math.sin(castYaw) * dist;
@@ -915,7 +960,17 @@ export function releaseCast(fs, originX, originZ, yaw, waterY) {
 }
 
 function beginReeling(fs, isNight) {
-  const catchItem = pickCatch(fs.spotId, isNight, fs.rng, fs.inSwirl);
+  const hookDist = Math.hypot(
+    fs.bobber.startX - fs.bobber.x,
+    fs.bobber.startZ - fs.bobber.z
+  );
+  fs.hookDist = hookDist;
+  const catchItem = pickCatch(
+    fs.spotId,
+    isNight,
+    fs.rng,
+    fs.inSwirl || hookDist >= 85
+  );
   const {tier, inanimate} = computeFightTier(catchItem);
   fs.hookedCatch = catchItem;
   fs.fightTier = tier;
@@ -978,7 +1033,8 @@ export function stepFishing(
   isNight = false,
   castOrigin = null,
   castYaw = 0,
-  waterY = 40
+  waterY = 40,
+  maxDist = null
 ) {
   const events = [];
   fs.time += delta;
@@ -992,20 +1048,24 @@ export function stepFishing(
         if (fs.swirls.length > 0) {
           const sw = fs.swirls[0];
           fs.castAimOffset = Math.max(-0.42, Math.min(0.42, sw.aimOffset));
+          const ceiling =
+            typeof maxDist === 'function'
+              ? maxDist(castYaw + fs.castAimOffset)
+              : maxDist || spotCastMax(fs.spotId);
           fs.charge = Math.max(
             0.05,
             Math.min(
               0.98,
-              (sw.dist - CAST_RANGE.MIN) / (CAST_RANGE.MAX - CAST_RANGE.MIN)
+              (sw.dist - CAST_RANGE.MIN) / Math.max(8, ceiling - CAST_RANGE.MIN)
             )
           );
         } else {
           fs.castAimOffset = (fs.rng() - 0.5) * 0.36;
-          fs.charge = 0.35 + fs.rng() * 0.45;
+          fs.charge = 0.42 + fs.rng() * 0.44;
         }
         fs.phase = 'charging';
         fs.phaseTime = CAST_TAP_THRESHOLD + 0.1;
-        releaseCast(fs, castOrigin.x, castOrigin.z, castYaw, waterY);
+        releaseCast(fs, castOrigin.x, castOrigin.z, castYaw, waterY, maxDist);
         events.push('auto_cast');
       }
     }
@@ -1041,8 +1101,8 @@ export function stepFishing(
     fs.isRetrieving = retrieving;
     if (retrieving) {
       fs.retrieveHoldTime += delta;
-      const ramp = Math.min(1, Math.max(0, (fs.retrieveHoldTime - 0.6) / 0.9));
-      const speed = 10.5 + ramp * 7.5; // 10.5 -> 18 u/s
+      const ramp = Math.min(1, Math.max(0, (fs.retrieveHoldTime - 0.5) / 0.9));
+      const speed = 13.5 + ramp * 15.5; // 13.5 -> 29 u/s for smooth long retrieves
       const dx = fs.bobber.startX - fs.bobber.x;
       const dz = fs.bobber.startZ - fs.bobber.z;
       const dist = Math.hypot(dx, dz);
@@ -1137,9 +1197,13 @@ export function stepFishing(
       }
     }
 
-    const baseRate = fs.isInanimate
-      ? 0.4
-      : [0.36, 0.28, 0.22][fs.fightTier] || 0.28;
+    const distFactor = Math.max(
+      0.58,
+      Math.min(1.62, Math.sqrt((fs.hookDist || 64) / 64))
+    );
+    const baseRate =
+      (fs.isInanimate ? 0.42 : [0.38, 0.3, 0.23][fs.fightTier] || 0.3) /
+      distFactor;
 
     if (fs.fishEffort === 'resting') {
       fs.dragSlipping = false;
