@@ -25,9 +25,9 @@ export const FERRY = {
   BERTH: 21, // The ship's middle, this far off that
   TURN: 190, // How wide it turns by the landings
   STEP: 20, // Between the points of the finished course
-  SPEED: 42,
+  SPEED: 22,
   STOP: 24, // Seconds at each landing
-  SLOW: 330, // It eases off this far from one
+  SLOW: 220, // It eases off this far from one
   RADIUS: 85, // Half its length
 };
 

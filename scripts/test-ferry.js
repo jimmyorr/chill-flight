@@ -145,7 +145,8 @@ for (const fps of [60, 20]) {
   let jump = 0;
   let jolt = 0;
   let speed = ferry.speed;
-  for (let t = 0; t < 400; t += 1 / fps) {
+  const duration = Math.ceil(course.total / FERRY.SPEED + FERRY.STOP * 2 + 120);
+  for (let t = 0; t < duration; t += 1 / fps) {
     const event = stepFerry(ferry, course, 1 / fps);
     ferryAt(course, ferry.s, now);
     if (event) calls.push([event, now.x, now.z]);
