@@ -1373,6 +1373,8 @@ export default {
   'Change club': 'クラブを替える',
   Scout: '見渡す',
   Slopes: '傾斜',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    '左右にドラッグして狙いを定め、上下でコースの先を見渡せます。もう一度「見渡す」を押すと戻ります。',
   'Drag sideways to aim. Pull back and let go to swing.':
     '横にドラッグして狙い、手前に引いて離すとスイングします。',
   Golf: 'ゴルフ',

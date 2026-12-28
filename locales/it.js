@@ -1395,6 +1395,8 @@ export default {
   'Change club': 'Cambia bastone',
   Scout: 'Esplora',
   Slopes: 'Pendenze',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Trascina di lato per mirare, su o giù per guardare avanti. Tocca Esplora per tornare.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Trascina di lato per mirare. Tira indietro e rilascia per colpire.',
   Golf: 'Golf',

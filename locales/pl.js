@@ -1391,6 +1391,8 @@ export default {
   'Change club': 'Zmień kij',
   Scout: 'Podgląd',
   Slopes: 'Nachylenie',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Przeciągnij na boki, aby celować, w górę lub w dół, aby spojrzeć dalej. Stuknij Podgląd, aby wrócić.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Przeciągnij w bok, aby wycelować. Pociągnij w tył i puść, aby uderzyć.',
   Golf: 'Golf',

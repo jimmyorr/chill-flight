@@ -1358,6 +1358,8 @@ export default {
   'Change club': '클럽 바꾸기',
   Scout: '살펴보기',
   Slopes: '경사',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    '좌우로 드래그해 조준하고 위아래로 코스를 살펴보세요. 돌아가려면 살펴보기를 다시 누르세요.',
   'Drag sideways to aim. Pull back and let go to swing.':
     '옆으로 끌어 조준하고, 뒤로 당겼다 놓으면 스윙해요.',
   Golf: '골프',

@@ -1394,6 +1394,8 @@ export default {
   'Change club': 'Trocar de taco',
   Scout: 'Explorar',
   Slopes: 'Declives',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Arraste para os lados para mirar, para cima ou baixo para ver adiante. Toque em Explorar para voltar.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Arraste para os lados para mirar. Puxe para trás e solte para bater.',
   Golf: 'Golfe',

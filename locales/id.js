@@ -1403,6 +1403,8 @@ export default {
   'Change club': 'Ganti tongkat',
   Scout: 'Pantau',
   Slopes: 'Lereng',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Geser ke samping untuk membidik, naik atau turun untuk melihat ke depan. Ketuk Pantau untuk kembali.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Geser ke samping untuk membidik. Tarik ke belakang dan lepas untuk memukul.',
   Golf: 'Golf',

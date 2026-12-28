@@ -1395,6 +1395,8 @@ export default {
   'Change club': 'Sopa değiştir',
   Scout: 'Keşfet',
   Slopes: 'Eğim',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Nişan almak için yana, ileriyi görmek için yukarı veya aşağı sürükle. Dönmek için Keşfet düğmesine dokun.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Nişan almak için yana sürükle. Vurmak için geri çek ve bırak.',
   Golf: 'Golf',

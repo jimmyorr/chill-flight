@@ -1391,6 +1391,8 @@ export default {
   'Change club': 'Змінити ключку',
   Scout: 'Огляд',
   Slopes: 'Ухил',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Тягніть убік, щоб прицілитися, вгору або вниз, щоб оглянути далі. Торкніться Огляд, щоб повернутися.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Тягни вбік, щоб прицілитися. Відтягни назад і відпусти, щоб ударити.',
   Golf: 'Гольф',

@@ -517,6 +517,7 @@ root.innerHTML = `
   <div class="golf-card" aria-live="polite"><b></b><span></span></div>
   <div class="golf-wind"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21V4M6 10l6-6 6 6"></path></svg><span></span></div>
   <div class="golf-flag"><span></span></div>
+  <div class="golf-target"><span></span></div>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="golf-pull" hidden><i></i><em>⚑</em><b></b></div>
   <div class="golf-bar">
@@ -540,6 +541,7 @@ const cardLine = find('.golf-card span');
 const windEl = find('.golf-wind');
 const windArrow = find('.golf-wind svg');
 const flagTag = find('.golf-flag');
+const targetTag = find('.golf-target');
 const hint = find('.photo-hint');
 const pullEl = find('.golf-pull');
 const pullKnob = find('.golf-pull i');
@@ -685,9 +687,11 @@ let lie = 'tee';
 let toGo = 0;
 let yaw = 0; // The way you're aiming
 let power = 0;
-let scout = false; // Elevated target / green-reading camera toggle
+let scout = false; // Safe overhead inspection & aim mode
 let showSlopes = false; // Temporary green contour toggle (off by default)
-const scoutTarget = {x: 0, z: 0};
+let scoutPan = 0; // Forward/back pan offset while scouting (units)
+let toldOfScout = false;
+const scoutTarget = {x: 0, z: 0, dist: 0};
 let struck = null; // {far, yaw} of the shot being played
 let spot = null; // Where it was hit from
 let landed = false;
@@ -712,7 +716,10 @@ function clearRibbon() {
 function toMode(next) {
   mode = next;
   clock = 0;
-  if (next !== 'aim') scout = false;
+  if (next !== 'aim') {
+    scout = false;
+    scoutPan = 0;
+  }
   if (next === 'done' || next === 'show' || next === 'walk') showSlopes = false;
 }
 
@@ -733,6 +740,7 @@ function aimWell() {
   finger = null;
   charge = 0;
   scout = false;
+  scoutPan = 0;
   showSlopes = false;
 }
 
@@ -906,9 +914,11 @@ function hurryOn() {
 }
 
 function seedScoutTarget() {
+  scoutPan = 0;
   if (CLUBS[club].putts) {
     scoutTarget.x = (ball.x + hole.cup.x) * 0.5;
     scoutTarget.z = (ball.z + hole.cup.z) * 0.5;
+    scoutTarget.dist = toGo;
     return;
   }
   const maxFar = Math.max(1, farOf(1));
@@ -916,13 +926,47 @@ function seedScoutTarget() {
   const dist = farOf(preview);
   scoutTarget.x = ball.x + Math.sin(yaw) * dist;
   scoutTarget.z = ball.z + Math.cos(yaw) * dist;
+  scoutTarget.dist = dist;
 }
 
-function toggleScout() {
+function panScout(deltaUnits) {
+  if (!scout) return;
+  if (CLUBS[club].putts) {
+    const lim = Math.max(12, toGo * 0.55);
+    scoutPan = THREE.MathUtils.clamp(scoutPan + deltaUnits, -lim, lim);
+    return;
+  }
+  const fromBall = Math.hypot(scoutTarget.x - ball.x, scoutTarget.z - ball.z);
+  const toCup = Math.hypot(
+    hole.cup.x - scoutTarget.x,
+    hole.cup.z - scoutTarget.z
+  );
+  scoutPan = THREE.MathUtils.clamp(
+    scoutPan + deltaUnits,
+    -fromBall * 0.75,
+    toCup
+  );
+}
+
+function toggleScout(force) {
   if (mode !== 'aim' || power > 0.03) return;
+  const next = typeof force === 'boolean' ? force : !scout;
+  if (next === scout) return;
   uiImpactHaptic('LIGHT');
-  scout = !scout;
-  if (scout) seedScoutTarget();
+  scout = next;
+  scoutPan = 0;
+  if (scout) {
+    seedScoutTarget();
+    if (!toldOfScout) {
+      toldOfScout = true;
+      say(
+        t(
+          'Drag sideways to aim, up or down to look ahead. Tap Scout to return.'
+        ),
+        5400
+      );
+    }
+  }
 }
 
 function toggleSlopes() {
@@ -943,7 +987,7 @@ function nextClub() {
 }
 clubBtn.addEventListener('click', nextClub);
 slopesBtn.addEventListener('click', toggleSlopes);
-scoutBtn.addEventListener('click', toggleScout);
+scoutBtn.addEventListener('click', () => toggleScout());
 
 // --- THE THUMB AND THE KEYS ---
 let finger = null;
@@ -967,11 +1011,20 @@ root.addEventListener('pointerdown', (e) => {
 });
 root.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger?.id || mode !== 'aim') return;
+  if (scout) {
+    // Safe inspection mode: aim sideways, pan up/down toward the green, never swing
+    yaw -= (e.clientX - finger.x) * TURN.FREE;
+    const scale = CLUBS[club].putts ? 0.25 : 1.4;
+    panScout((finger.y - e.clientY) * scale);
+    finger.x = e.clientX;
+    finger.y = e.clientY;
+    power = 0;
+    return;
+  }
   const down = e.clientY - finger.y0;
   // (pushing up first only moves the start)
   if (down < 0) finger.y0 = e.clientY;
   power = THREE.MathUtils.clamp((down - PULL.DEAD) / pullOf(), 0, 1);
-  if (power > 0.03 && scout) scout = false;
   yaw -=
     (e.clientX - finger.x) *
     THREE.MathUtils.lerp(TURN.FREE, TURN.FINE, Math.min(1, power * 12));
@@ -981,7 +1034,9 @@ root.addEventListener('pointermove', (e) => {
 const letGo = (e) => {
   if (e.pointerId !== finger?.id) return;
   finger = null;
-  if (mode === 'aim' && e.type === 'pointerup' && power > 0.03) swing();
+  if (!scout && mode === 'aim' && e.type === 'pointerup' && power > 0.03) {
+    swing();
+  }
   power = 0;
 };
 root.addEventListener('pointerup', letGo);
@@ -1001,21 +1056,26 @@ window.addEventListener(
     e.stopImmediatePropagation();
     if (e.repeat) return;
     if (e.key === 'Escape') {
-      pauseRide();
+      if (scout) toggleScout(false);
+      else pauseRide();
       return;
     }
     if (e.code === 'KeyC') nextClub();
     if (e.code === 'KeyG') toggleSlopes();
-    if (e.code === 'KeyV' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-      toggleScout();
+    if (e.code === 'KeyV') toggleScout();
+    if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !scout) {
+      toggleScout(true);
     }
-    if (CHARGERS.includes(e.code)) {
+    if (scout && (e.code === 'Space' || e.code === 'Enter')) {
+      toggleScout(false);
+      return;
+    }
+    if (!scout && CHARGERS.includes(e.code)) {
       if (canHurry()) {
         hurryOn();
         return;
       }
       if (mode === 'walk') toMode('aim');
-      scout = false;
       charge = 0;
     }
     if (mode === 'show') toTee();
@@ -1030,7 +1090,7 @@ window.addEventListener(
     const swung = held.delete(e.code) && CHARGERS.includes(e.code);
     if (state.isPaused) return;
     e.stopImmediatePropagation();
-    if (swung && !finger && mode === 'aim' && power > 0.03) swing();
+    if (!scout && swung && !finger && mode === 'aim' && power > 0.03) swing();
   },
   {capture: true}
 );
@@ -1041,6 +1101,16 @@ window.addEventListener('blur', () => {
 
 function readKeys(delta) {
   if (finger) return;
+  if (scout) {
+    const turn = KEYS.TURN * delta;
+    if (key('ArrowLeft', 'KeyA')) yaw += turn;
+    if (key('ArrowRight', 'KeyD')) yaw -= turn;
+    const panRate = CLUBS[club].putts ? 48 : 260;
+    if (key('ArrowUp', 'KeyW')) panScout(delta * panRate);
+    if (key('ArrowDown', 'KeyS')) panScout(-delta * panRate);
+    power = 0;
+    return;
+  }
   const charging = key(...CHARGERS);
   const turn = (charging ? KEYS.FINE : KEYS.TURN) * delta;
   if (key('ArrowLeft', 'KeyA')) yaw += turn;
@@ -1359,6 +1429,7 @@ function drawAim() {
   if (showScoutArc) {
     scoutTarget.x = last.x;
     scoutTarget.z = last.z;
+    scoutTarget.dist = Math.hypot(last.x - ball.x, last.z - ball.z);
   }
   if (c.putts) return;
   const r = Math.max(4, far * 0.03);
@@ -1576,20 +1647,45 @@ function lookOn(delta) {
     _v.set(ball.x + Math.sin(a) * 34, ball.y + 13, ball.z + Math.cos(a) * 34);
     _look.set(ball.x, ball.y + 5, ball.z);
   } else if (mode === 'aim' && scout) {
-    const ty = ground(scoutTarget.x, scoutTarget.z);
     if (putting) {
-      // Overhead green-reading vantage showing the full contour slope grid
+      // Overhead green-reading vantage with optional forward/back pan along the putt
+      const fx = scoutTarget.x + sin * scoutPan;
+      const fz = scoutTarget.z + cos * scoutPan;
+      const fy = ground(fx, fz);
       const span = Math.max(24, Math.min(54, toGo * 0.65 + 22));
-      _v.set(
-        scoutTarget.x - sin * span * 0.85,
-        ty + span * 1.1,
-        scoutTarget.z - cos * span * 0.85
-      );
-      _look.set(scoutTarget.x, ty + 0.5, scoutTarget.z);
+      _v.set(fx - sin * span * 0.85, fy + span * 1.1, fz - cos * span * 0.85);
+      _look.set(fx, fy + 0.5, fz);
     } else {
-      // High 3/4 overhead scout camera framing both the landing ring and green ahead
-      _v.set(scoutTarget.x - sin * 128, ty + 78, scoutTarget.z - cos * 128);
-      _look.set(scoutTarget.x + sin * 48, ty + 2, scoutTarget.z + cos * 48);
+      // High 3/4 overhead scout camera: starts over the gold landing ring,
+      // pans forward straight along the hole to the green/flag or back toward ball
+      let fx = scoutTarget.x;
+      let fz = scoutTarget.z;
+      let dirX = sin;
+      let dirZ = cos;
+      if (scoutPan > 0) {
+        const dx = hole.cup.x - scoutTarget.x;
+        const dz = hole.cup.z - scoutTarget.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const step = Math.min(scoutPan, d);
+        fx += (dx / d) * step;
+        fz += (dz / d) * step;
+        const blend = Math.min(1, step / Math.max(80, d));
+        dirX = THREE.MathUtils.lerp(sin, dx / d, blend * 0.75);
+        dirZ = THREE.MathUtils.lerp(cos, dz / d, blend * 0.75);
+        const dl = Math.hypot(dirX, dirZ) || 1;
+        dirX /= dl;
+        dirZ /= dl;
+      } else if (scoutPan < 0) {
+        const dx = scoutTarget.x - ball.x;
+        const dz = scoutTarget.z - ball.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const step = Math.min(-scoutPan, d * 0.75);
+        fx -= (dx / d) * step;
+        fz -= (dz / d) * step;
+      }
+      const fy = ground(fx, fz);
+      _v.set(fx - dirX * 128, fy + 78, fz - dirZ * 128);
+      _look.set(fx + dirX * 48, fy + 2, fz + dirZ * 48);
     }
   } else if (watching) {
     const {back, up} = VIEW.flight;
@@ -1668,6 +1764,29 @@ function showScreen() {
     if (flagTag.firstChild.textContent !== text) {
       flagTag.firstChild.textContent = text;
     }
+  }
+  const showTarget = mode === 'aim' && scout && !CLUBS[club].putts;
+  if (showTarget) {
+    const ty = ground(scoutTarget.x, scoutTarget.z) + 4.5;
+    _v.set(scoutTarget.x, ty, scoutTarget.z);
+    const tAhead =
+      _look.x * (scoutTarget.x - camera.position.x) +
+      _look.z * (scoutTarget.z - camera.position.z);
+    _v.project(camera);
+    const onScreen =
+      tAhead > 0 && Math.abs(_v.x) < 0.94 && Math.abs(_v.y) < 0.92;
+    targetTag.classList.toggle('show', onScreen);
+    if (onScreen) {
+      const tx = ((_v.x + 1) / 2) * window.innerWidth;
+      const tpy = ((1 - _v.y) / 2) * window.innerHeight;
+      targetTag.style.transform = `translate(${tx.toFixed(1)}px, ${tpy.toFixed(1)}px)`;
+      const tText = length(scoutTarget.dist || farOf(1));
+      if (targetTag.firstChild.textContent !== tText) {
+        targetTag.firstChild.textContent = tText;
+      }
+    }
+  } else {
+    targetTag.classList.remove('show');
   }
   const facing = Math.atan2(_look.x, _look.z);
   const blows = facing - Math.atan2(wind.x, wind.z);
@@ -1762,6 +1881,7 @@ export const __golf = () => ({
   yaw,
   power,
   scout,
+  scoutPan,
   showSlopes,
   ball,
   hole,

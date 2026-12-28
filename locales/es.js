@@ -1396,6 +1396,8 @@ export default {
   'Change club': 'Cambiar de palo',
   Scout: 'Explorar',
   Slopes: 'Pendientes',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Arrastra a los lados para apuntar, arriba o abajo para mirar adelante. Toca Explorar para volver.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Arrastra a los lados para apuntar. Tira hacia atrás y suelta para golpear.',
   Golf: 'Golf',

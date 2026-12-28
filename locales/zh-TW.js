@@ -1329,6 +1329,8 @@ export default {
   'Change club': '換球桿',
   Scout: '俯瞰',
   Slopes: '坡度',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    '左右拖動瞄準，上下拖動查看球道前方。再次點擊俯瞰返回。',
   'Drag sideways to aim. Pull back and let go to swing.':
     '左右拖曳瞄準，向後拉再放開即可揮桿。',
   Golf: '高爾夫',

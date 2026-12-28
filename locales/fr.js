@@ -1396,6 +1396,8 @@ export default {
   'Change club': 'Changer de club',
   Scout: 'Aperçu',
   Slopes: 'Pentes',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Glissez sur les côtés pour viser, vers le haut ou le bas pour regarder plus loin. Touchez Aperçu pour revenir.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Glisse sur le côté pour viser. Tire en arrière et relâche pour frapper.',
   Golf: 'Golf',

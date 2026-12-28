@@ -1403,6 +1403,8 @@ export default {
   'Change club': 'Schläger wechseln',
   Scout: 'Überblick',
   Slopes: 'Gefälle',
+  'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
+    'Seitwärts ziehen zum Zielen, hoch oder runter für den Überblick. Zum Zurückkehren erneut Überblick tippen.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Zieh zur Seite zum Zielen. Zieh zurück und lass los zum Schwingen.',
   Golf: 'Golf',
