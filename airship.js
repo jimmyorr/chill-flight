@@ -126,7 +126,8 @@ let pace = 1; // It hurries a little with you aboard (airship-ride.js)
 export function updateAirship(delta) {
   if (!enabled || state.isPaused) return;
   if (climbing) {
-    for (let i = 0; i < LOOKUPS && climbing; i++) {
+    const budget = params.get('ride') === 'airship' ? Infinity : LOOKUPS;
+    for (let i = 0; i < budget && climbing; i++) {
       const {done, value} = climbing.next();
       if (done) {
         tour = value;
