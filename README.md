@@ -2,21 +2,22 @@
 
 Daily counts from `scripts/perf-track.js` on main, preset mid, 844x390, seed pinned. Counts, not frame rates: the runner has no GPU.
 
-## Latest: 2026-12-27, d3a3fcc Offer Drive the track button when flying near a race track
+## Latest: 2026-12-28, 6bbb0c4 Polish hang glider ending stance, breeze sway, and road landings
 
 | View | calls | tris | shadowCalls | shadowTris | reflCalls | reflTris | instances | lateCompiles | programs | heapMB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| land | 337 (+0.3%) | 648,919 (-2.3%) | 90 (+5.9%) | 223,872 (+6.4%) | 91 (+1.1%) | 170,537 (+11.1%) | 37,227 (-2.3%) | 0 | 110 (+1.9%) | 58.8 (+3.5%) |
-| forest | 410 (+1.5%) | 757,138 (+14.7%) | 57 | 160,704 (-0.4%) | 107 (+3.9%) | 157,793 (+12.4%) | 41,066 (-0.9%) | 0 | 106 (+1.9%) | 57.4 (+3.6%) |
-| swamp | 350 | 765,945 (+8.7%) | 40 | 89,202 | 94 | 134,724 | 44,523 (-1.1%) | 0 | 105 (+1.9%) | 66.2 (+3.0%) |
-| sunset | 265 | 317,319 (+0.0%) | 128 | 152,980 | 147 | 131,265 (+0.0%) | 9,280 | 0 | 100 (+2.0%) | 63.7 (+3.6%) |
+| land | 334 (-0.9%) | 680,795 (+4.9%) | 90 | 223,872 | 91 | 170,537 | 35,531 (-4.6%) | 0 | 113 (+2.7%) | 59.6 (+1.4%) |
+| forest | 400 (-2.4%) | 779,884 (+3.0%) | 57 | 160,704 | 107 | 157,793 | 38,984 (-5.1%) | 0 | 109 (+2.8%) | 58.2 (+1.4%) |
+| swamp | 345 (-1.4%) | 806,433 (+5.3%) | 40 | 89,202 | 94 | 134,724 | 42,018 (-5.6%) | 0 | 108 (+2.9%) | 67.1 (+1.4%) |
+| sunset | 265 | 317,319 | 128 | 152,980 | 147 | 131,265 | 9,280 | 0 | 103 (+3.0%) | 64.7 (+1.6%) |
 
-Shapes sent to the graphics chip in the first 25 frames after takeoff: 26 (was 23)
+Shapes sent to the graphics chip in the first 25 frames after takeoff: 26 (was 26)
 
 ## History (main pass triangles / draw calls / heap MB per view)
 
 | Date | Commit | land | forest | swamp | sunset |
 |---|---|---|---|---|---|
+| 2026-12-28 | 6bbb0c4 | 680,795 / 334 / 59.6 | 779,884 / 400 / 58.2 | 806,433 / 345 / 67.1 | 317,319 / 265 / 64.7 |
 | 2026-12-27 | d3a3fcc | 648,919 / 337 / 58.8 | 757,138 / 410 / 57.4 | 765,945 / 350 / 66.2 | 317,319 / 265 / 63.7 |
 | 2026-12-26 | de406bc | 664,522 / 336 / 56.8 | 659,830 / 404 / 55.4 | 704,459 / 350 / 64.3 | 317,277 / 265 / 61.5 |
 | 2026-12-25 | dcf7af1 | 671,166 / 328 / 54.8 | 639,065 / 394 / 53.2 | 703,701 / 349 / 62.4 | 317,319 / 265 / 59.7 |
