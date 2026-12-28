@@ -5,7 +5,10 @@
  * Verifies fishing-logic.js across multiple world seeds:
  * - All three scenic spots (Pond, Pier, Fishing boat) are found deterministically
  *   with valid shoreline/open-water depth and clear of roads, rails, and airports.
- * - Full chill cast/wait/nibble/bite/reel/catch state machine works without fail states.
+ * - Breathing-pace cast charge (~2.2s rise), tap-cast forgiveness, distance-scaled
+ *   flight arc, slow manual retrieve (never instant), rising-fish swirls,
+ *   Cast n Chill-inspired push-and-pull reeling (zero line snaps), manual-dismiss
+ *   catch showcase with Keep/Release & Catch log, and Chill auto-fishing mode.
  * - Catch catalog filtering, size bounds, night squid boost, ripple ring buffer,
  *   4-point swell buoyancy, and ambient underwater fish steering behave cleanly.
  */
@@ -13,22 +16,25 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {
   BITE_WINDOW,
-  CAST_FLIGHT_TIME,
+  CATCH_DISMISS_GUARD,
   CATCH_DISPLAY_TIME,
+  CHARGE_RISE_TIME,
   FISHING_CATCHES,
   FISHING_SPOTS,
   MAX_RIPPLES,
-  REEL_TIME,
   boatBuoyancy,
   createAmbientFish,
   createFishingState,
   createRipples,
+  dismissCatch,
   findFishingSpots,
   makeFishingRng,
   pickCatch,
   pullLine,
   releaseCast,
+  setActionHeld,
   spawnRipple,
+  spawnSwirl,
   startCharge,
   stepAmbientFish,
   stepFishing,
@@ -90,22 +96,31 @@ check(allClear, 'every fishing spot clears roads, railways, and airfields');
 check(allCastOverWater, 'every fishing spot casts cleanly over water');
 check(boatDeepEnough, 'fishing boat spot sits in deep open water');
 
-// 2. Full chill cast -> wait -> nibble -> bite -> reel -> catch loop
+// 2. Breathing-pace cast charge, push-and-pull reeling, and user-dismissed catch showcase
 {
   const fs = createFishingState('pond', 1234);
   check(fs.phase === 'idle', 'starts in idle phase');
   check(
-    startCharge(fs) && fs.phase === 'charging',
-    'startCharge enters charging'
+    startCharge(fs) && fs.phase === 'charging' && fs.charge === 0,
+    'startCharge enters charging smoothly from 0'
   );
-  for (let i = 0; i < 12; i++) stepFishing(fs, 0.05);
+  // Halfway through rise (~1.1s) should be near 0.5, NOT already maxed
+  for (let i = 0; i < 22; i++) stepFishing(fs, 0.05);
   check(
-    fs.charge >= 0.2 && fs.charge <= 1.0,
-    'cast charge stays in [0.2, 1.0]'
+    fs.charge > 0.42 && fs.charge < 0.58,
+    `breathing-pace charge is mid-bar after 1.1s (${fs.charge.toFixed(2)})`
+  );
+  // At 2.2s full rise reaches ~1.0
+  for (let i = 0; i < 22; i++) stepFishing(fs, 0.05);
+  check(
+    fs.charge > 0.96,
+    `charge peaks gracefully at ${CHARGE_RISE_TIME}s (${fs.charge.toFixed(2)})`
   );
   check(
-    releaseCast(fs, 0, 0, 0, WATER_LEVEL) && fs.phase === 'casting',
-    'releaseCast launches bobber'
+    releaseCast(fs, 0, 0, 0, WATER_LEVEL) &&
+      fs.phase === 'casting' &&
+      fs.castDuration > 1.0,
+    'releaseCast launches bobber with distance-scaled arc duration'
   );
 
   let landed = false;
@@ -131,7 +146,7 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     'missed bite gently returns to waiting with no fail state'
   );
 
-  // Wait for next bite and reel it in
+  // Wait for next bite and hook
   let nextBite = false;
   for (let t = 0; t < 15 && !nextBite; t += 0.05) {
     if (stepFishing(fs, 0.05).includes('bite')) nextBite = true;
@@ -141,42 +156,120 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     'pullLine hooks on bite'
   );
 
+  // Hold during resting, ease off during pulling (zero snap-off)
   let caught = false;
-  for (let t = 0; t < REEL_TIME + 0.5 && !caught; t += 0.05) {
-    if (stepFishing(fs, 0.05).includes('caught')) caught = true;
+  let reelTime = 0;
+  for (let t = 0; t < 20 && !caught; t += 0.05) {
+    setActionHeld(fs, fs.fishEffort === 'resting');
+    const evs = stepFishing(fs, 0.05);
+    reelTime += 0.05;
+    if (evs.includes('caught')) caught = true;
   }
   check(
     caught &&
+      reelTime >= 2.2 &&
       fs.phase === 'caught' &&
       fs.caughtCount === 1 &&
-      fs.lastCatch?.spot === 'pond',
-    'reeling lands a pond catch and increments counter'
+      fs.lastCatch?.spot === 'pond' &&
+      fs.lastCatchMeta?.isNewSpecies === true,
+    `push-and-pull reeling lands a pond catch in ${reelTime.toFixed(1)}s and logs new species`
   );
 
-  let cleared = false;
-  for (let t = 0; t < CATCH_DISPLAY_TIME + 0.5 && !cleared; t += 0.05) {
-    if (stepFishing(fs, 0.05).includes('cleared')) cleared = true;
-  }
+  // Manual mode MUST wait indefinitely for user dismissal (never auto-disappears)
+  for (let t = 0; t < 30; t += 0.25) stepFishing(fs, 0.25);
   check(
-    cleared && fs.phase === 'idle',
-    'catch reveal auto-clears back to idle'
+    fs.phase === 'caught',
+    'catch showcase waits indefinitely for user dismissal in manual mode'
+  );
+
+  // Accidental skip guard prevents dismissing right at landing
+  fs.phaseTime = 0.1;
+  check(
+    dismissCatch(fs, 'keep') === null && fs.phase === 'caught',
+    `dismissCatch ignores accidental taps before ${CATCH_DISMISS_GUARD}s`
+  );
+  fs.phaseTime = 1.0;
+  check(
+    dismissCatch(fs, 'keep') === 'kept' &&
+      fs.phase === 'idle' &&
+      fs.log[fs.lastCatch.id]?.keptCount === 1,
+    'dismissCatch(keep) logs kept catch and returns cleanly to idle'
   );
 }
 
-// 3. Early retrieve during waiting returns peacefully to idle
+// 3. Slow manual retrieve glides in smoothly (never instantaneous) + tap forgiveness
 {
   const fs = createFishingState('pier', 99);
+  startCharge(fs);
+  stepFishing(fs, 0.08);
   releaseCast(fs, 0, 0, 0, WATER_LEVEL);
-  stepFishing(fs, CAST_FLIGHT_TIME + 0.1);
+  check(
+    fs.charge === 0.52,
+    'quick tap cast (<0.22s) launches relaxed medium cast'
+  );
+  for (let i = 0; i < 40 && fs.phase === 'casting'; i++) stepFishing(fs, 0.05);
+  check(fs.phase === 'waiting', 'bobber settles into waiting');
+
+  const startDist = Math.hypot(fs.bobber.x, fs.bobber.z);
+  pullLine(fs);
+  stepFishing(fs, 0.1);
   check(
     fs.phase === 'waiting' &&
-      pullLine(fs) === 'retrieved' &&
-      fs.phase === 'idle',
-    'early retrieve during waiting returns smoothly to idle'
+      fs.isRetrieving &&
+      Math.hypot(fs.bobber.x, fs.bobber.z) < startDist,
+    'retrieve glides bobber smoothly across water instead of snapping instantly'
+  );
+
+  let retrieved = false;
+  for (let t = 0; t < 8 && !retrieved; t += 0.05) {
+    // Keep holding retrieve until lift completes (or a lure-tease strike hits)
+    const evs = stepFishing(fs, 0.05);
+    if (evs.includes('retrieved') || evs.includes('bite')) {
+      retrieved = true;
+    }
+  }
+  check(
+    retrieved,
+    'holding retrieve either lifts out cleanly or coaxes a lure-tease bite'
   );
 }
 
-// 4. Catch pools, size bounds, and night squid boost
+// 4. Rising-fish swirl bonus & Chill auto-fishing mode full cycle
+{
+  const fs = createFishingState('pond', 2026);
+  const sw = spawnSwirl(fs, 0, 0, 0);
+  fs.castAimOffset = sw.aimOffset;
+  fs.charge = (sw.dist - 18) / (56 - 18);
+  fs.phase = 'charging';
+  fs.phaseTime = 0.5;
+  releaseCast(fs, 0, 0, 0, WATER_LEVEL);
+  let swirlHit = false;
+  for (let i = 0; i < 40 && fs.phase === 'casting'; i++) {
+    if (stepFishing(fs, 0.05).includes('swirl_hit')) swirlHit = true;
+  }
+  check(
+    swirlHit && fs.inSwirl && fs.waitDuration < 5.0,
+    'casting into a rising-fish swirl triggers swirl_hit and shortens wait'
+  );
+
+  const chill = createFishingState('boat', 303);
+  chill.chillMode = true;
+  let sawAutoCast = false;
+  let sawCaught = false;
+  let sawAutoKept = false;
+  for (let t = 0; t < 35 && !sawAutoKept; t += 0.05) {
+    const evs = stepFishing(chill, 0.05, false, {x: 0, z: 0}, 0, WATER_LEVEL);
+    if (evs.includes('auto_cast')) sawAutoCast = true;
+    if (evs.includes('caught')) sawCaught = true;
+    if (evs.includes('kept')) sawAutoKept = true;
+  }
+  check(
+    sawAutoCast && sawCaught && sawAutoKept && chill.caughtCount >= 1,
+    `Chill mode completes full auto-cast, reel, and ${CATCH_DISPLAY_TIME}s showcase cycle`
+  );
+}
+
+// 5. Catch pools, size bounds, and night squid boost
 {
   const rng = makeFishingRng(777);
   let validAll = true;
@@ -205,7 +298,7 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   check(FISHING_CATCHES.length >= 12, 'catch catalog has rich cozy variety');
 }
 
-// 5. Ripple ring buffer wrapping & 4-point buoyancy
+// 6. Ripple ring buffer wrapping & 4-point buoyancy
 {
   const rip = createRipples();
   for (let i = 0; i < MAX_RIPPLES + 5; i++) {
@@ -228,7 +321,7 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   );
 }
 
-// 6. Ambient underwater fish approach bobber
+// 7. Ambient underwater fish approach bobber
 {
   const rng = makeFishingRng(55);
   const fish = createAmbientFish(6, rng);

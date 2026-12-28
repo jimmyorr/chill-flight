@@ -52,6 +52,21 @@ export const FISHING_EYE = {
   boat: {x: 0, y: 4.7, z: -1.8},
 };
 
+// Companion dog seat positions (deck-local, screen-left opposite the rod,
+// verified clear of creel/tackle box and visible on both 390x844 and 1280x720).
+export const FISHING_DOG_SEAT = {
+  pond: {x: 1.4, y: 0, z: 8.5, yaw: -0.25},
+  pier: {x: 1.5, y: 0, z: 16.3, yaw: -0.22},
+  boat: {x: 0.85, y: 1.08, z: 4.35, yaw: -0.18},
+};
+
+// Deck-local lantern bulb centers for dusk/night emissive glow & water reflection.
+export const FISHING_LANTERN_LOCAL = {
+  pond: {x: -3.75, y: 3.3, z: 8.4},
+  pier: {x: -3.35, y: 3.3, z: 16.4},
+  boat: {x: 0, y: 2.92, z: 6.6},
+};
+
 // Local (x, z) positions of the coastal pier's submerged wooden pilings,
 // used by fishing.js to draw subtle concentric contact rings in the water.
 export const PIER_PILINGS = [
@@ -384,10 +399,11 @@ export function fishingBoatModel() {
     box(b, s * 2.45 - 0.28, s * 2.45 + 0.28, 1.6, 1.74, -6.2, -4.5, LIGHT_WOOD);
   }
 
-  // Bait bucket and tackle box on the forward bench
-  post(b, -1.35, 4.3, 1.08, 2.05, 0.56, 0.66, 0x8ea6b5, 8);
-  post(b, -1.35, 4.3, 1.95, 2.08, 0.52, 0.52, 0x3b7699, 8);
-  addTackleCorner(b, 1.0, 1.08, 4.35);
+  // Bait bucket on forward bench (right side); tackle box tucked on aft seat
+  // so the forward bench leaves a cozy perch for the companion dog.
+  post(b, -1.45, 4.3, 1.08, 2.05, 0.56, 0.66, 0x8ea6b5, 8);
+  post(b, -1.45, 4.3, 1.95, 2.08, 0.52, 0.52, 0x3b7699, 8);
+  addTackleCorner(b, 1.15, 0.98, -4.85);
 
   // Warm bow lantern on a short brass stand
   post(b, 0, 6.6, 1.62, 2.6, 0.12, 0.12, BRASS, 6);
@@ -405,7 +421,7 @@ export const ROD_TIP_LOCAL = new THREE.Vector3(0, 2.75, 11.2);
 
 export function fishingRodModel() {
   const b = new Builder();
-  // Cork grip handle
+  // Cork grip handle + flexible 12-segment bamboo shaft
   const segs = 12;
   const pts = [];
   for (let i = 0; i <= segs; i++) {
@@ -445,7 +461,53 @@ export function fishingRodModel() {
     const p = pts[idx];
     box(b, -0.05, 0.05, p.y - 0.18, p.y - 0.02, p.z - 0.04, p.z + 0.04, IRON);
   }
-  return b.geometry();
+  const geo = b.geometry();
+  const posAttr = geo.attributes.position;
+  const restPos = new Float32Array(posAttr.array);
+  const uCoord = new Float32Array(posAttr.count);
+  for (let i = 0; i < posAttr.count; i++) {
+    const z = restPos[i * 3 + 2];
+    uCoord[i] = Math.max(0, Math.min(1, (z + 1.2) / 12.4));
+  }
+  geo.userData.restPos = restPos;
+  geo.userData.uCoord = uCoord;
+  return geo;
+}
+
+/**
+ * Smoothly bows the bamboo rod vertices past the grip (u > 0.2) and writes the
+ * matching flexed tip coordinate into `outTip` so the fishing line stays locked.
+ */
+export function deformRodGeometry(geo, bend = 0, sway = 0, outTip = null) {
+  const rest = geo.userData.restPos;
+  const uCoord = geo.userData.uCoord;
+  if (rest && uCoord) {
+    const arr = geo.attributes.position.array;
+    const n = uCoord.length;
+    for (let i = 0; i < n; i++) {
+      const o = i * 3;
+      const u = uCoord[i];
+      if (u > 0.2) {
+        const w = (u - 0.2) * (u - 0.2);
+        arr[o] = rest[o] + sway * w * 2.4;
+        arr[o + 1] = rest[o + 1] - bend * w * 5.2;
+        arr[o + 2] = rest[o + 2] - bend * bend * w * 1.1;
+      } else {
+        arr[o] = rest[o];
+        arr[o + 1] = rest[o + 1];
+        arr[o + 2] = rest[o + 2];
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+  }
+  if (outTip) {
+    const wTip = 0.8 * 0.8;
+    outTip.set(
+      ROD_TIP_LOCAL.x + sway * wTip * 2.4,
+      ROD_TIP_LOCAL.y - bend * wTip * 5.2,
+      ROD_TIP_LOCAL.z - bend * bend * wTip * 1.1
+    );
+  }
 }
 
 /** Classic red-and-white cork bobber float, centered at waterline (y = 0). */
@@ -649,4 +711,344 @@ export function catchModel(
     );
   }
   return b.geometry();
+}
+
+const DOG_COAT = 0xd99b52;
+const DOG_CREAM = 0xf4e3c1;
+const DOG_EAR = 0xb87632;
+const DOG_DARK = 0x241d18;
+const DOG_COLLAR = 0xc4513d;
+
+function addDogBody(b, ox = 0, oy = 0, oz = 0) {
+  // Seated golden torso + warm cream chest ruff
+  box(
+    b,
+    ox - 0.42,
+    ox + 0.42,
+    oy + 0.22,
+    oy + 1.12,
+    oz - 0.68,
+    oz + 0.44,
+    DOG_COAT
+  );
+  box(
+    b,
+    ox - 0.34,
+    ox + 0.34,
+    oy + 0.34,
+    oy + 1.06,
+    oz + 0.34,
+    oz + 0.52,
+    DOG_CREAM
+  );
+  // Seated hind haunches
+  for (const s of [-1, 1]) {
+    box(
+      b,
+      ox + s * 0.36 - 0.2,
+      ox + s * 0.36 + 0.2,
+      oy,
+      oy + 0.62,
+      oz - 0.72,
+      oz - 0.06,
+      DOG_COAT
+    );
+    // Front legs & cozy cream paws resting on the planks
+    box(
+      b,
+      ox + s * 0.24 - 0.13,
+      ox + s * 0.24 + 0.13,
+      oy + 0.1,
+      oy + 0.82,
+      oz + 0.14,
+      oz + 0.44,
+      DOG_COAT
+    );
+    box(
+      b,
+      ox + s * 0.24 - 0.14,
+      ox + s * 0.24 + 0.14,
+      oy,
+      oy + 0.14,
+      oz + 0.14,
+      oz + 0.58,
+      DOG_CREAM
+    );
+  }
+  // Terracotta collar + brass tag
+  box(
+    b,
+    ox - 0.38,
+    ox + 0.38,
+    oy + 1.04,
+    oy + 1.22,
+    oz - 0.06,
+    oz + 0.52,
+    DOG_COLLAR
+  );
+  box(
+    b,
+    ox - 0.09,
+    ox + 0.09,
+    oy + 0.92,
+    oy + 1.08,
+    oz + 0.49,
+    oz + 0.57,
+    BRASS
+  );
+}
+
+function addDogHead(b, ox = 0, oy = 0, oz = 0) {
+  // Head cube centered above neck pivot
+  box(
+    b,
+    ox - 0.38,
+    ox + 0.38,
+    oy + 0.02,
+    oy + 0.72,
+    oz - 0.32,
+    oz + 0.42,
+    DOG_COAT
+  );
+  // Cream muzzle + dark nose
+  box(
+    b,
+    ox - 0.22,
+    ox + 0.22,
+    oy + 0.06,
+    oy + 0.36,
+    oz + 0.4,
+    oz + 0.78,
+    DOG_CREAM
+  );
+  box(
+    b,
+    ox - 0.11,
+    ox + 0.11,
+    oy + 0.24,
+    oy + 0.39,
+    oz + 0.74,
+    oz + 0.86,
+    DOG_DARK
+  );
+  // Friendly dark eyes + warm floppy-perky ears
+  for (const s of [-1, 1]) {
+    box(
+      b,
+      ox + s * 0.22 - 0.06,
+      ox + s * 0.22 + 0.06,
+      oy + 0.38,
+      oy + 0.5,
+      oz + 0.39,
+      oz + 0.46,
+      DOG_DARK
+    );
+    box(
+      b,
+      ox + s * 0.42 - 0.09,
+      ox + s * 0.42 + 0.09,
+      oy + 0.18,
+      oy + 0.68,
+      oz - 0.16,
+      oz + 0.18,
+      DOG_EAR
+    );
+  }
+}
+
+function addDogTail(b, ox = 0, oy = 0, oz = 0) {
+  // Fluffy upturned tail from rump pivot
+  box(b, ox - 0.11, ox + 0.11, oy, oy + 0.42, oz - 0.32, oz + 0.04, DOG_COAT);
+  box(
+    b,
+    ox - 0.12,
+    ox + 0.12,
+    oy + 0.32,
+    oy + 0.78,
+    oz - 0.48,
+    oz - 0.18,
+    DOG_COAT
+  );
+  box(
+    b,
+    ox - 0.11,
+    ox + 0.11,
+    oy + 0.68,
+    oy + 0.94,
+    oz - 0.54,
+    oz - 0.28,
+    DOG_CREAM
+  );
+}
+
+/**
+ * Companion dog built as 3 lightweight parts (static seated body + head pivot
+ * + tail pivot) so it can track the bobber, perk up on bites, and wag happily.
+ */
+export function fishingDogParts() {
+  const body = new Builder();
+  addDogBody(body);
+  const head = new Builder();
+  addDogHead(head);
+  const tail = new Builder();
+  addDogTail(tail);
+  return {
+    body: body.geometry(),
+    head: head.geometry(),
+    tail: tail.geometry(),
+    headPivot: [0, 1.18, 0.24],
+    tailPivot: [0, 0.42, -0.66],
+  };
+}
+
+/** Single merged companion dog geometry for debug/debug-models.html preview. */
+export function fishingDogModel() {
+  const b = new Builder();
+  addDogBody(b, 0, 0, 0);
+  addDogHead(b, 0, 1.18, 0.24);
+  addDogTail(b, 0, 0.42, -0.66);
+  return b.geometry();
+}
+
+/** Tiny self-lit bulb overlay rendered at dusk/night over the spot's lantern. */
+export function lanternGlowBulbModel() {
+  const b = new Builder();
+  post(b, 0, 0, -0.36, 0.36, 0.31, 0.31, LANTERN_GLOW, 6);
+  return b.geometry();
+}
+
+/**
+ * Procedural 1-draw-call Pond shoreline decor (reeds, floating lily pads with
+ * blossoms, and smooth mossy river rocks) placed strictly by sampling terrain
+ * depth around the active spot so nothing floats or blocks the center cast lane.
+ */
+export function pondShoreDecorGeometry(
+  spot,
+  getElevation,
+  waterLevel,
+  seed = 1
+) {
+  const b = new Builder();
+  let s = (seed | 0) ^ 0x4a7b31;
+  const rand = () => {
+    s |= 0;
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const sin = Math.sin(spot.yaw);
+  const cos = Math.cos(spot.yaw);
+  const toLocal = (wx, wz) => {
+    const dx = wx - spot.x;
+    const dz = wz - spot.z;
+    return {
+      lx: dx * cos - dz * sin,
+      lz: dx * sin + dz * cos,
+    };
+  };
+  const clearsDock = (lx, lz) =>
+    !(lx > -7.2 && lx < 7.2 && lz > -6.5 && lz < 11.8);
+
+  let reeds = 0;
+  let padClusters = 0;
+  let rocks = 0;
+  const REED_GREENS = [0x466e43, 0x567f4c, 0x3b5f3a];
+  const PAD_GREENS = [0x3c7d48, 0x4c8c50, 0x346e42];
+  const ROCK_TONES = [0x6f7572, 0x7c7b72, 0x5f6b64];
+
+  // Place 2 cozy floating lily pad clusters on the left & right scenic flanks
+  // (14..27 u ahead, outside center cast lane) so they frame the pond cleanly.
+  for (const side of [-1, 1]) {
+    for (let attempt = 0; attempt < 24 && padClusters < 2; attempt++) {
+      const dist = 15 + rand() * 12;
+      const angleOff = side * (0.28 + rand() * 0.28);
+      const worldA = spot.yaw + angleOff;
+      const wx = spot.x + Math.sin(worldA) * dist;
+      const wz = spot.z + Math.cos(worldA) * dist;
+      const {lx, lz} = toLocal(wx, wz);
+      if (!clearsDock(lx, lz)) continue;
+      const depth = waterLevel - getElevation(wx, wz);
+      if (depth < 0.65) continue;
+      padClusters++;
+      const cx = wx - spot.x;
+      const cz = wz - spot.z;
+      const count = 4 + Math.floor(rand() * 2);
+      for (let k = 0; k < count; k++) {
+        const pa = (k / count) * Math.PI * 2 + rand() * 0.6;
+        const pd = k === 0 ? 0 : 1.5 + rand() * 2.1;
+        const px = cx + Math.cos(pa) * pd;
+        const pz = cz + Math.sin(pa) * pd;
+        const pr = 1.0 + rand() * 0.55;
+        const padCol = PAD_GREENS[(padClusters + k) % PAD_GREENS.length];
+        post(b, px, pz, 0.08, 0.16, pr, pr * 0.94, padCol, 7);
+        if (k === 0 || (k === 2 && rand() < 0.7)) {
+          const bloom = k === 0 ? 0xf7d6dc : 0xfaf2dc;
+          post(b, px, pz, 0.16, 0.44, pr * 0.3, pr * 0.12, bloom, 5);
+          post(b, px, pz, 0.2, 0.48, pr * 0.13, pr * 0.08, 0xf2c85b, 5);
+        }
+      }
+      break;
+    }
+  }
+
+  for (let tries = 0; tries < 220 && (reeds < 5 || rocks < 4); tries++) {
+    const dist = 11 + rand() * 28;
+    const angleOff = (rand() - 0.5) * 1.9;
+    const worldA = spot.yaw + angleOff;
+    const wx = spot.x + Math.sin(worldA) * dist;
+    const wz = spot.z + Math.cos(worldA) * dist;
+    const {lx, lz} = toLocal(wx, wz);
+    if (!clearsDock(lx, lz)) continue;
+
+    const elev = getElevation(wx, wz);
+    const depth = waterLevel - elev;
+    const ox = wx - spot.x;
+    const oz = wz - spot.z;
+    const oy = elev - waterLevel;
+
+    // Shoreline reeds/cattails rooted right at the shallow edge (-0.3..0.6 u depth)
+    if (reeds < 5 && depth > -0.3 && depth < 0.6 && Math.abs(angleOff) > 0.32) {
+      reeds++;
+      const stems = 4 + Math.floor(rand() * 3);
+      for (let k = 0; k < stems; k++) {
+        const sx = ox + (rand() - 0.5) * 1.7;
+        const sz = oz + (rand() - 0.5) * 1.7;
+        const h = 2.0 + rand() * 1.4;
+        const col = REED_GREENS[k % REED_GREENS.length];
+        post(b, sx, sz, oy - 0.35, oy + h, 0.08, 0.04, col, 4);
+        if (k < 2) {
+          post(
+            b,
+            sx,
+            sz,
+            oy + h - 0.72,
+            oy + h - 0.14,
+            0.14,
+            0.13,
+            0x6b4528,
+            5
+          );
+        }
+      }
+      continue;
+    }
+
+    // Low flat river stones strictly hugging the dry shoreline (-0.45..0.18 u depth)
+    if (
+      rocks < 4 &&
+      depth > -0.45 &&
+      depth < 0.18 &&
+      Math.abs(angleOff) > 0.38
+    ) {
+      rocks++;
+      const rx = 0.75 + rand() * 0.65;
+      const ry = 0.32 + rand() * 0.28;
+      const col = ROCK_TONES[rocks % ROCK_TONES.length];
+      post(b, ox, oz, oy - 0.4, oy + ry, rx, rx * 0.74, col, 6);
+    }
+  }
+
+  return b.pos.length > 0 ? b.geometry() : null;
 }

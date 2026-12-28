@@ -12,11 +12,29 @@ export const FISHING_SPOTS = [
 
 export const MAX_RIPPLES = 12;
 export const RIPPLE_DURATION = 4.2; // seconds before a ring fully fades
-export const CAST_RANGE = {MIN: 18, MAX: 54}; // units ahead of the angler
-export const CAST_FLIGHT_TIME = 0.55; // seconds bobber flies through air
-export const REEL_TIME = 1.35; // seconds smooth reel-in
-export const BITE_WINDOW = 4.5; // generous, low-stress hook window (seconds)
-export const CATCH_DISPLAY_TIME = 4.8; // auto-clear catch banner after this
+export const CAST_RANGE = {MIN: 18, MAX: 56}; // units ahead of the angler
+export const CHARGE_RISE_TIME = 2.2; // seconds to rise smoothly 0% -> 100%
+export const CAST_TAP_THRESHOLD = 0.22; // quick tap launches relaxed medium cast
+export const CAST_FLIGHT_TIME = 0.96; // default flight duration (scales by distance)
+export const LIFT_TIME = 0.35; // smooth lift-out after slow retrieve reaches dock
+export const REEL_TIME = 1.35; // reference baseline
+export const LANDING_LEAP_TIME = 0.42; // joyful splash-out arc into showcase
+export const BITE_WINDOW = 5.2; // generous, low-stress hook window (seconds)
+export const CATCH_DISMISS_GUARD = 0.45; // ignore accidental dismiss right at landing
+export const CATCH_DISPLAY_TIME = 5.5; // chill-mode showcase display duration
+export const SWIRL_RADIUS = 7.5; // bonus landing radius around a rising-fish swirl
+export const SWIRL_LIFETIME = 16.0; // seconds a surface swirl stays active
+export const INANIMATE_SHAPES = new Set([
+  'boot',
+  'bottle',
+  'compass',
+  'starfish',
+]);
+
+export const castDistanceFor = (charge) =>
+  CAST_RANGE.MIN + charge * (CAST_RANGE.MAX - CAST_RANGE.MIN);
+export const castDurationFor = (charge) => 0.72 + charge * 0.48;
+export const castArcHeightFor = (charge) => 6.5 + charge * 6.5;
 
 // Lighthearted assortment of catches per spot. Every name and note is
 // translated via t() at display time and checked by scripts/check-i18n.js.
@@ -308,13 +326,23 @@ function pickBestShoreSpot(getElevation, blocked, waterLevel, rng, opts) {
 
         let score;
         if (wantSheltered) {
-          // Prefer a cozy enclosed pond/cove with visible far bank or hills
+          // Prefer a cozy enclosed pond/cove with visible far bank and mirrored peaks
           const farBank = dWide < 0 || dHorizon < 0 ? 4.0 : 0;
           const cozyFlanks =
             (sideFarL < 1 ? 1.5 : 0) + (sideFarR < 1 ? 1.5 : 0);
           const gentleDepth = 1.5 - Math.abs(dMid - 3.6) * 0.25;
           const gentleBank = 2.0 - Math.abs(sh - (waterLevel + 1.8)) * 0.4;
-          score = farBank + cozyFlanks + gentleDepth + gentleBank;
+          const maxPeak = Math.max(
+            getElevation(sx0 + dir.dx * 450, sz0 + dir.dz * 450),
+            getElevation(sx0 + dir.dx * 750, sz0 + dir.dz * 750),
+            getElevation(sx0 + dir.dx * 1100, sz0 + dir.dz * 1100)
+          );
+          const mountainBonus = Math.min(
+            3.5,
+            Math.max(0, maxPeak - (waterLevel + 28)) / 42
+          );
+          score =
+            farBank + cozyFlanks + gentleDepth + gentleBank + mountainBonus;
         } else {
           // Pier: want open deeper coastal water ahead, clear horizon
           const openBonus =
@@ -340,7 +368,8 @@ function pickBestShoreSpot(getElevation, blocked, waterLevel, rng, opts) {
             score,
           };
         }
-        if (hits >= 10 && best.score >= 7.2) return best;
+        const earlyTarget = wantSheltered ? 9.5 : 7.2;
+        if (hits >= 10 && best.score >= earlyTarget) return best;
       }
     }
   }
@@ -521,8 +550,13 @@ export function findFishingSpots(getElevation, blocked, seed, waterLevel = 40) {
   ];
 }
 
-// --- CATCH PICKER ---
-export function pickCatch(spotId, isNight = false, rng = Math.random) {
+// --- CATCH PICKER & SESSION LOG ---
+export function pickCatch(
+  spotId,
+  isNight = false,
+  rng = Math.random,
+  sizeBias = false
+) {
   const pool = FISHING_CATCHES.filter((c) => c.spot === spotId);
   const list = pool.length ? pool : FISHING_CATCHES;
   let total = 0;
@@ -540,13 +574,47 @@ export function pickCatch(spotId, isNight = false, rng = Math.random) {
       break;
     }
   }
+  const sizeRoll = sizeBias ? Math.max(rng(), rng()) : rng();
   const sizeCm = Math.round(
-    chosen.minCm + rng() * (chosen.maxCm - chosen.minCm)
+    chosen.minCm + sizeRoll * (chosen.maxCm - chosen.minCm)
   );
   return {
     ...chosen,
     sizeCm,
   };
+}
+
+export function computeFightTier(item) {
+  if (!item) return {tier: 1, inanimate: false};
+  if (INANIMATE_SHAPES.has(item.shape)) return {tier: 0, inanimate: true};
+  if (item.shape === 'turtle' || item.sizeCm < 28) {
+    return {tier: 0, inanimate: false};
+  }
+  const span = Math.max(1, item.maxCm - item.minCm);
+  const sizeRatio = (item.sizeCm - item.minCm) / span;
+  if (
+    item.id === 'golden-carp' ||
+    item.id === 'sea-bass' ||
+    item.id === 'bluefin-tuna' ||
+    item.id === 'mahi-mahi' ||
+    sizeRatio >= 0.75
+  ) {
+    return {tier: 2, inanimate: false};
+  }
+  return {tier: 1, inanimate: false};
+}
+
+export function recordCatch(log, item, kept = false) {
+  const prev = log[item.id];
+  const isNewSpecies = !prev;
+  const prevBestCm = prev ? prev.bestCm : 0;
+  const isNewBest = !isNewSpecies && item.sizeCm > prevBestCm;
+  log[item.id] = {
+    count: (prev ? prev.count : 0) + 1,
+    bestCm: Math.max(prevBestCm, item.sizeCm),
+    keptCount: (prev ? prev.keptCount : 0) + (kept ? 1 : 0),
+  };
+  return {isNewSpecies, isNewBest, prevBestCm, kept};
 }
 
 // --- ANALYTIC WATER RIPPLES ---
@@ -602,6 +670,13 @@ export function createAmbientFish(count = 6, rng = Math.random) {
   }));
 }
 
+function wrapAngleDelta(diff) {
+  let d = diff;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
 export function stepAmbientFish(
   fishList,
   delta,
@@ -609,7 +684,8 @@ export function stepAmbientFish(
   centerZ,
   aheadX,
   aheadZ,
-  bobber = null
+  bobber = null,
+  swirls = null
 ) {
   // Choose one fish closest to the bobber to slowly investigate when waiting
   let curiousIdx = -1;
@@ -640,12 +716,21 @@ export function stepAmbientFish(
 
     if (f.curious && bobber) {
       // Approach close to the bobber; touch it on nibble/bite
-      const standOff = bobber.biting ? 1.2 : 5.5;
+      const standOff = bobber.biting ? 1.2 : bobber.retrieving ? 3.2 : 5.5;
       const toX = f.x - bobber.x;
       const toZ = f.z - bobber.z;
       const dist = Math.hypot(toX, toZ) || 1;
       targetX = bobber.x + (toX / dist) * standOff;
       targetZ = bobber.z + (toZ / dist) * standOff;
+    } else if (
+      swirls &&
+      swirls.length > 0 &&
+      i === (curiousIdx === 0 ? 1 : 0)
+    ) {
+      // Keep one fish gently circling beneath an active rising-fish swirl
+      const sw = swirls[0];
+      targetX = sw.x + Math.cos(f.angle * 1.4) * 4.5;
+      targetZ = sw.z + Math.sin(f.angle * 1.4) * 4.5;
     }
 
     if (f.x === 0 && f.z === 0) {
@@ -658,7 +743,9 @@ export function stepAmbientFish(
       const vx = nx - f.x;
       const vz = nz - f.z;
       if (vx * vx + vz * vz > 1e-6) {
-        f.heading = Math.atan2(vx, vz);
+        const desired = Math.atan2(vx, vz);
+        f.heading +=
+          wrapAngleDelta(desired - f.heading) * Math.min(1, delta * 5);
       }
       f.x = nx;
       f.z = nz;
@@ -666,51 +753,151 @@ export function stepAmbientFish(
   }
 }
 
+// --- RISING-FISH SURFACE SWIRLS ---
+export function spawnSwirl(fs, originX, originZ, yaw) {
+  // Always keep swirls strictly inside the castable cone so players can hit them
+  const dist = 22 + fs.rng() * 26; // 22..48 u
+  const aimOffset = (fs.rng() - 0.5) * 0.76; // within +/-0.38 rad
+  const angle = yaw + aimOffset;
+  const swirl = {
+    x: originX + Math.sin(angle) * dist,
+    z: originZ + Math.cos(angle) * dist,
+    aimOffset,
+    dist,
+    age: 0,
+    life: SWIRL_LIFETIME,
+    pulseTimer: 0,
+  };
+  fs.swirls.push(swirl);
+  if (fs.swirls.length > 2) fs.swirls.shift();
+  return swirl;
+}
+
+export function stepSwirls(fs, delta, originX, originZ, yaw) {
+  const pulsed = [];
+  for (let i = fs.swirls.length - 1; i >= 0; i--) {
+    const sw = fs.swirls[i];
+    sw.age += delta;
+    if (sw.age >= sw.life) {
+      fs.swirls.splice(i, 1);
+      continue;
+    }
+    sw.pulseTimer -= delta;
+    if (sw.pulseTimer <= 0) {
+      sw.pulseTimer = 2.6;
+      pulsed.push(sw);
+    }
+  }
+  fs.nextSwirlIn -= delta;
+  if (fs.nextSwirlIn <= 0 && fs.swirls.length < 2) {
+    fs.nextSwirlIn = 10 + fs.rng() * 6;
+    const sw = spawnSwirl(fs, originX, originZ, yaw);
+    sw.pulseTimer = 2.6;
+    pulsed.push(sw);
+  }
+  return pulsed;
+}
+
+export function findNearSwirl(swirls, x, z, radius = SWIRL_RADIUS) {
+  for (const sw of swirls) {
+    if (Math.hypot(sw.x - x, sw.z - z) <= radius) return sw;
+  }
+  return null;
+}
+
 // --- CHILL FISHING STATE MACHINE ---
-export function createFishingState(spotId = 'pond', seed = 1) {
+export function createFishingState(
+  spotId = 'pond',
+  seed = 1,
+  sharedLog = null
+) {
   return {
     spotId,
-    phase: 'idle', // 'idle' | 'charging' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught'
+    // 'idle' | 'charging' | 'casting' | 'waiting' | 'lifting' | 'bite' | 'reeling' | 'landing' | 'caught'
+    phase: 'idle',
     time: 0,
     phaseTime: 0,
-    charge: 0.45,
-    chargeDir: 1,
-    castDist: 32,
+    chargePhase: 0,
+    charge: 0,
+    castDist: 34,
+    castDuration: CAST_FLIGHT_TIME,
+    castArcHeight: 9.5,
     castAimOffset: 0, // radians left/right from center
-    bobber: {x: 0, y: 0, z: 0, startX: 0, startZ: 0, targetX: 0, targetZ: 0},
-    waitDuration: 5.0,
+    bobber: {
+      x: 0,
+      y: 0,
+      z: 0,
+      startX: 0,
+      startZ: 0,
+      targetX: 0,
+      targetZ: 0,
+      hookX: 0,
+      hookZ: 0,
+      liftX: 0,
+      liftZ: 0,
+    },
+    actionHeld: false,
+    isRetrieving: false,
+    retrieveHoldTime: 0,
+    inSwirl: false,
+    waitDuration: 5.5,
+    waitElapsed: 0,
     nibblesLeft: 1,
     nextNibbleAt: 3.0,
+    teaseStrikeTimer: 0,
+    hookedCatch: null,
+    fightTier: 1,
+    isInanimate: false,
+    reelProgress: 0,
+    fishEffort: 'resting', // 'resting' | 'pulling'
+    effortTimer: 1.35,
+    tension: 0,
+    fishSway: 0,
+    swayDir: 1,
+    dragSlipping: false,
+    chillMode: false,
+    chillTimer: 0,
     lastCatch: null,
+    lastCatchMeta: null,
     caughtCount: 0,
     basket: [], // recent catches (most recent first)
+    log: sharedLog || {}, // session species log: id -> {count, bestCm, keptCount}
+    swirls: [],
+    nextSwirlIn: 3.5,
     rng: makeFishingRng((seed | 0) ^ 0x2f15a7),
   };
 }
 
+export function setActionHeld(fs, held) {
+  fs.actionHeld = Boolean(held);
+}
+
 export function startCharge(fs) {
-  if (fs.phase === 'caught') {
-    fs.phase = 'idle';
-    fs.phaseTime = 0;
-  }
   if (fs.phase !== 'idle') return false;
   fs.phase = 'charging';
   fs.phaseTime = 0;
-  fs.charge = 0.35;
-  fs.chargeDir = 1;
+  fs.chargePhase = 0;
+  fs.charge = 0;
+  fs.actionHeld = true;
   return true;
 }
 
 export function releaseCast(fs, originX, originZ, yaw, waterY) {
   if (fs.phase === 'idle') {
-    // Single tap cast: comfortable medium cast
-    fs.charge = 0.55;
-  } else if (fs.phase !== 'charging') {
+    fs.charge = 0.52;
+  } else if (fs.phase === 'charging') {
+    // Quick tap (< 0.22s) launches a relaxed medium cast effortlessly
+    if (fs.phaseTime < CAST_TAP_THRESHOLD) {
+      fs.charge = 0.52;
+    }
+  } else {
     return false;
   }
-  const dist = CAST_RANGE.MIN + fs.charge * (CAST_RANGE.MAX - CAST_RANGE.MIN);
+  const dist = castDistanceFor(fs.charge);
   const castYaw = yaw + fs.castAimOffset;
   fs.castDist = dist;
+  fs.castDuration = castDurationFor(fs.charge);
+  fs.castArcHeight = castArcHeightFor(fs.charge);
   fs.bobber.startX = originX;
   fs.bobber.startZ = originZ;
   fs.bobber.targetX = originX + Math.sin(castYaw) * dist;
@@ -718,106 +905,313 @@ export function releaseCast(fs, originX, originZ, yaw, waterY) {
   fs.bobber.x = originX;
   fs.bobber.y = waterY + 6;
   fs.bobber.z = originZ;
+  fs.inSwirl = false;
+  fs.actionHeld = false;
+  fs.isRetrieving = false;
+  fs.retrieveHoldTime = 0;
   fs.phase = 'casting';
   fs.phaseTime = 0;
   return true;
 }
 
-export function pullLine(fs) {
+function beginReeling(fs, isNight) {
+  const catchItem = pickCatch(fs.spotId, isNight, fs.rng, fs.inSwirl);
+  const {tier, inanimate} = computeFightTier(catchItem);
+  fs.hookedCatch = catchItem;
+  fs.fightTier = tier;
+  fs.isInanimate = inanimate;
+  fs.reelProgress = 0;
+  fs.fishEffort = 'resting';
+  fs.effortTimer = inanimate ? 99 : 1.35 + fs.rng() * 0.45;
+  fs.tension = 0.22;
+  fs.fishSway = 0;
+  fs.swayDir = fs.rng() < 0.5 ? -1 : 1;
+  fs.dragSlipping = false;
+  fs.teaseStrikeTimer = 0;
+  fs.bobber.hookX = fs.bobber.x;
+  fs.bobber.hookZ = fs.bobber.z;
+  fs.phase = 'reeling';
+  fs.phaseTime = 0;
+}
+
+export function pullLine(fs, isNight = false) {
   if (fs.phase === 'bite') {
-    fs.phase = 'reeling';
-    fs.phaseTime = 0;
+    beginReeling(fs, isNight);
     return 'hooked';
   }
   if (fs.phase === 'waiting') {
-    // Gently retrieve the line back to idle (no penalty!)
-    fs.phase = 'idle';
-    fs.phaseTime = 0;
-    return 'retrieved';
-  }
-  if (fs.phase === 'caught') {
-    fs.phase = 'idle';
-    fs.phaseTime = 0;
-    return 'dismissed';
+    // Slow manual retrieve: holding glides bobber in; never snaps instantly
+    fs.actionHeld = true;
+    fs.isRetrieving = true;
+    return 'retrieving';
   }
   return null;
+}
+
+export function dismissCatch(fs, action = 'keep', force = false) {
+  if (fs.phase !== 'caught') return null;
+  if (!force && fs.phaseTime < CATCH_DISMISS_GUARD) return null;
+  const kept = action !== 'release';
+  if (kept && fs.lastCatch && fs.log[fs.lastCatch.id]) {
+    fs.log[fs.lastCatch.id].keptCount++;
+  }
+  if (fs.lastCatchMeta) {
+    fs.lastCatchMeta.kept = kept;
+  }
+  fs.phase = 'idle';
+  fs.phaseTime = 0;
+  fs.chillTimer = 0;
+  fs.actionHeld = false;
+  return kept ? 'kept' : 'released';
 }
 
 /**
  * Advances the fishing state machine by `delta` seconds and returns a list of
  * discrete events so fishing.js can trigger ripples, audio, and haptics:
- *   'landed' | 'nibble' | 'bite' | 'swam_away' | 'caught' | 'cleared'
+ *   'auto_cast' | 'landed' | 'swirl_hit' | 'nibble' | 'bite' | 'swam_away'
+ *   | 'lift' | 'retrieved' | 'hooked' | 'fish_pull' | 'fish_rest'
+ *   | 'landing' | 'caught' | 'kept'
  */
-export function stepFishing(fs, delta, isNight = false) {
+export function stepFishing(
+  fs,
+  delta,
+  isNight = false,
+  castOrigin = null,
+  castYaw = 0,
+  waterY = 40
+) {
   const events = [];
   fs.time += delta;
   fs.phaseTime += delta;
 
-  if (fs.phase === 'charging') {
-    fs.charge += fs.chargeDir * delta * 0.95;
-    if (fs.charge >= 1) {
-      fs.charge = 1;
-      fs.chargeDir = -1;
-    } else if (fs.charge <= 0.2) {
-      fs.charge = 0.2;
-      fs.chargeDir = 1;
+  if (fs.phase === 'idle') {
+    if (fs.chillMode && castOrigin) {
+      fs.chillTimer += delta;
+      if (fs.chillTimer >= 1.6) {
+        fs.chillTimer = 0;
+        if (fs.swirls.length > 0) {
+          const sw = fs.swirls[0];
+          fs.castAimOffset = Math.max(-0.42, Math.min(0.42, sw.aimOffset));
+          fs.charge = Math.max(
+            0.05,
+            Math.min(
+              0.98,
+              (sw.dist - CAST_RANGE.MIN) / (CAST_RANGE.MAX - CAST_RANGE.MIN)
+            )
+          );
+        } else {
+          fs.castAimOffset = (fs.rng() - 0.5) * 0.36;
+          fs.charge = 0.35 + fs.rng() * 0.45;
+        }
+        fs.phase = 'charging';
+        fs.phaseTime = CAST_TAP_THRESHOLD + 0.1;
+        releaseCast(fs, castOrigin.x, castOrigin.z, castYaw, waterY);
+        events.push('auto_cast');
+      }
     }
+  } else if (fs.phase === 'charging') {
+    // Smooth breathing raised-cosine cycle: 2.2s rise, 2.2s ease back down
+    fs.chargePhase += delta * (Math.PI / CHARGE_RISE_TIME);
+    fs.charge = 0.5 - 0.5 * Math.cos(fs.chargePhase);
   } else if (fs.phase === 'casting') {
-    const u = Math.min(1, fs.phaseTime / CAST_FLIGHT_TIME);
-    fs.bobber.x = fs.bobber.startX + (fs.bobber.targetX - fs.bobber.startX) * u;
-    fs.bobber.z = fs.bobber.startZ + (fs.bobber.targetZ - fs.bobber.startZ) * u;
+    const u = Math.min(1, fs.phaseTime / Math.max(0.1, fs.castDuration));
+    const uHoriz = 1 - Math.pow(1 - u, 1.35);
+    fs.bobber.x =
+      fs.bobber.startX + (fs.bobber.targetX - fs.bobber.startX) * uHoriz;
+    fs.bobber.z =
+      fs.bobber.startZ + (fs.bobber.targetZ - fs.bobber.startZ) * uHoriz;
     if (u >= 1) {
       fs.phase = 'waiting';
       fs.phaseTime = 0;
-      fs.waitDuration = 3.6 + fs.rng() * 4.4;
+      fs.waitElapsed = 0;
+      fs.isRetrieving = false;
+      fs.retrieveHoldTime = 0;
+      fs.teaseStrikeTimer = 0;
+      const hitSwirl = findNearSwirl(fs.swirls, fs.bobber.x, fs.bobber.z);
+      fs.inSwirl = Boolean(hitSwirl);
+      const baseWait = 4.5 + fs.rng() * 4.0;
+      fs.waitDuration = fs.inSwirl ? baseWait * 0.55 : baseWait;
       fs.nibblesLeft = 1 + (fs.rng() < 0.55 ? 1 : 0);
       fs.nextNibbleAt = fs.waitDuration * (0.45 + fs.rng() * 0.2);
       events.push('landed');
+      if (fs.inSwirl) events.push('swirl_hit');
     }
   } else if (fs.phase === 'waiting') {
-    if (fs.nibblesLeft > 0 && fs.phaseTime >= fs.nextNibbleAt) {
+    const retrieving = !fs.chillMode && fs.actionHeld;
+    fs.isRetrieving = retrieving;
+    if (retrieving) {
+      fs.retrieveHoldTime += delta;
+      const ramp = Math.min(1, Math.max(0, (fs.retrieveHoldTime - 0.6) / 0.9));
+      const speed = 10.5 + ramp * 7.5; // 10.5 -> 18 u/s
+      const dx = fs.bobber.startX - fs.bobber.x;
+      const dz = fs.bobber.startZ - fs.bobber.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= 8.0) {
+        fs.bobber.liftX = fs.bobber.x;
+        fs.bobber.liftZ = fs.bobber.z;
+        fs.phase = 'lifting';
+        fs.phaseTime = 0;
+        fs.isRetrieving = false;
+        fs.actionHeld = false;
+        events.push('lift');
+        return events;
+      }
+      const step = Math.min(dist - 7.8, speed * delta);
+      if (step > 0 && dist > 0.01) {
+        fs.bobber.x += (dx / dist) * step;
+        fs.bobber.z += (dz / dist) * step;
+      }
+      // Slowly working the lure across the water entices curious fish (1.7x)
+      fs.waitElapsed += delta * 1.7;
+    } else {
+      fs.retrieveHoldTime = Math.max(0, fs.retrieveHoldTime - delta * 2.5);
+      fs.waitElapsed += delta;
+    }
+
+    if (fs.nibblesLeft > 0 && fs.waitElapsed >= fs.nextNibbleAt) {
       fs.nibblesLeft--;
       fs.nextNibbleAt =
-        fs.phaseTime + Math.max(0.85, (fs.waitDuration - fs.phaseTime) * 0.55);
+        fs.waitElapsed +
+        Math.max(0.85, (fs.waitDuration - fs.waitElapsed) * 0.55);
       events.push('nibble');
     }
-    if (fs.phaseTime >= fs.waitDuration) {
+    if (fs.waitElapsed >= fs.waitDuration) {
       fs.phase = 'bite';
       fs.phaseTime = 0;
+      fs.isRetrieving = false;
+      // If a bite hits while actively retrieving the lure, reward with a crisp strike
+      fs.teaseStrikeTimer = retrieving ? 0.2 : 0;
       events.push('bite');
     }
+  } else if (fs.phase === 'lifting') {
+    const u = Math.min(1, fs.phaseTime / LIFT_TIME);
+    fs.bobber.x = fs.bobber.liftX + (fs.bobber.startX - fs.bobber.liftX) * u;
+    fs.bobber.z = fs.bobber.liftZ + (fs.bobber.startZ - fs.bobber.liftZ) * u;
+    if (u >= 1) {
+      fs.phase = 'idle';
+      fs.phaseTime = 0;
+      events.push('retrieved');
+    }
   } else if (fs.phase === 'bite') {
-    if (fs.phaseTime >= BITE_WINDOW) {
+    if (fs.teaseStrikeTimer > 0) {
+      fs.teaseStrikeTimer -= delta;
+      if (fs.teaseStrikeTimer <= 0) {
+        beginReeling(fs, isNight);
+        events.push('hooked');
+      }
+    } else if (fs.chillMode && fs.phaseTime >= 0.85) {
+      beginReeling(fs, isNight);
+      events.push('hooked');
+    } else if (fs.phaseTime >= BITE_WINDOW) {
       // Chill: the fish gently swims off and another comes along soon
       fs.phase = 'waiting';
       fs.phaseTime = 0;
-      fs.waitDuration = 3.2 + fs.rng() * 3.8;
+      fs.waitElapsed = 0;
+      fs.waitDuration = 4.0 + fs.rng() * 3.8;
       fs.nibblesLeft = 1;
       fs.nextNibbleAt = fs.waitDuration * 0.55;
       events.push('swam_away');
     }
   } else if (fs.phase === 'reeling') {
-    const u = Math.min(1, fs.phaseTime / REEL_TIME);
-    const ease = 1 - (1 - u) * (1 - u);
+    const pullingNow = fs.chillMode
+      ? fs.fishEffort === 'resting'
+      : fs.actionHeld;
+
+    if (!fs.isInanimate) {
+      if (fs.fishEffort === 'resting') {
+        fs.effortTimer -= delta;
+        if (fs.effortTimer <= 0 && fs.reelProgress < 0.88) {
+          fs.fishEffort = 'pulling';
+          fs.effortTimer = 1.2 + fs.rng() * 0.6;
+          fs.swayDir = fs.rng() < 0.5 ? -1 : 1;
+          events.push('fish_pull');
+        }
+      } else {
+        // Easing off tires the fish 1.6x faster so it settles back to resting
+        fs.effortTimer -= delta * (pullingNow ? 1.0 : 1.6);
+        if (fs.effortTimer <= 0) {
+          fs.fishEffort = 'resting';
+          fs.effortTimer = 1.8 + fs.rng() * 0.8;
+          events.push('fish_rest');
+        }
+      }
+    }
+
+    const baseRate = fs.isInanimate
+      ? 0.4
+      : [0.36, 0.28, 0.22][fs.fightTier] || 0.28;
+
+    if (fs.fishEffort === 'resting') {
+      fs.dragSlipping = false;
+      if (pullingNow) {
+        fs.reelProgress = Math.min(1, fs.reelProgress + baseRate * delta);
+        fs.tension = Math.min(0.45, fs.tension + delta * 0.4);
+      } else {
+        fs.tension = Math.max(0.12, fs.tension - delta * 0.7);
+      }
+      fs.fishSway += (0 - fs.fishSway) * Math.min(1, delta * 3.2);
+    } else {
+      const targetSway = fs.swayDir * (3.8 + fs.fightTier * 1.4);
+      fs.fishSway += (targetSway - fs.fishSway) * Math.min(1, delta * 2.6);
+      if (pullingNow) {
+        fs.tension = Math.min(1, fs.tension + delta * 0.55);
+        if (fs.tension > 0.72) {
+          // Soft drag-clutch slip: zero line snaps, clear tactile cue to ease off
+          fs.dragSlipping = true;
+          fs.reelProgress = Math.max(0.08, fs.reelProgress - delta * 0.05);
+        } else {
+          fs.dragSlipping = false;
+          fs.reelProgress = Math.min(
+            1,
+            fs.reelProgress + baseRate * 0.22 * delta
+          );
+        }
+      } else {
+        fs.dragSlipping = false;
+        fs.tension = Math.max(0, fs.tension - delta * 0.95);
+      }
+    }
+
+    // Move bobber smoothly toward cast origin with perpendicular fish fight sway
+    const dx = fs.bobber.startX - fs.bobber.hookX;
+    const dz = fs.bobber.startZ - fs.bobber.hookZ;
+    const lineLen = Math.hypot(dx, dz) || 1;
+    const perpX = -dz / lineLen;
+    const perpZ = dx / lineLen;
+    const swayScale = Math.sin(fs.reelProgress * Math.PI);
+    const easeP = fs.reelProgress;
     fs.bobber.x =
-      fs.bobber.targetX + (fs.bobber.startX - fs.bobber.targetX) * ease;
+      fs.bobber.hookX + dx * easeP + perpX * fs.fishSway * swayScale;
     fs.bobber.z =
-      fs.bobber.targetZ + (fs.bobber.startZ - fs.bobber.targetZ) * ease;
-    if (u >= 1) {
-      const catchItem = pickCatch(fs.spotId, isNight, fs.rng);
+      fs.bobber.hookZ + dz * easeP + perpZ * fs.fishSway * swayScale;
+
+    if (fs.reelProgress >= 1) {
+      fs.phase = 'landing';
+      fs.phaseTime = 0;
+      fs.tension = 0;
+      fs.dragSlipping = false;
+      fs.actionHeld = false;
+      events.push('landing');
+    }
+  } else if (fs.phase === 'landing') {
+    if (fs.phaseTime >= LANDING_LEAP_TIME) {
+      const catchItem =
+        fs.hookedCatch || pickCatch(fs.spotId, isNight, fs.rng, fs.inSwirl);
       fs.lastCatch = catchItem;
       fs.caughtCount++;
       fs.basket.unshift(catchItem);
       if (fs.basket.length > 24) fs.basket.length = 24;
+      fs.lastCatchMeta = recordCatch(fs.log, catchItem, false);
+      fs.hookedCatch = null;
       fs.phase = 'caught';
       fs.phaseTime = 0;
       events.push('caught');
     }
   } else if (fs.phase === 'caught') {
-    if (fs.phaseTime >= CATCH_DISPLAY_TIME) {
-      fs.phase = 'idle';
-      fs.phaseTime = 0;
-      events.push('cleared');
+    // Manual mode waits indefinitely for user dismissal; Chill mode advances calmly
+    if (fs.chillMode && fs.phaseTime >= CATCH_DISPLAY_TIME) {
+      dismissCatch(fs, 'keep', true);
+      events.push('kept');
     }
   }
 

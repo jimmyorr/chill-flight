@@ -82,6 +82,7 @@ import {
   bobberModel,
   catchModel,
   fishingBoatModel,
+  fishingDogModel,
   fishingPierModel,
   fishingPondDeckModel,
   fishingRodModel,
@@ -1590,7 +1591,15 @@ function viewModel(type, e, colorSeed = 0) {
         rod.position.set(22, 3.2, 2);
         const bobber = new THREE.Mesh(bobberModel(), boatMat);
         bobber.position.set(22, 0.5, 16);
-        previewGroup.add(pond, pier, boat, rod, bobber);
+        const dog = new THREE.Mesh(fishingDogModel(), boatMat);
+        dog.position.set(-20.6, 0, 8.5);
+        previewGroup.add(pond, pier, boat, rod, bobber, dog);
+        break;
+      }
+      case 'fishing_dog': {
+        const dog = new THREE.Mesh(fishingDogModel(), boatMat);
+        dog.scale.setScalar(2.4);
+        previewGroup.add(dog);
         break;
       }
       case 'fishing_catches': {

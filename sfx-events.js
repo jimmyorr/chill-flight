@@ -280,9 +280,9 @@ export function playFishingCast(power = 0.6, force = false) {
     freq: 520 + s * 420,
     freqEnd: 1550 + s * 450,
     q: 1.8,
-    gain: 0.28 * s,
+    gain: 0.26 * s,
     attack: 0.04,
-    decay: 0.22,
+    decay: 0.22 + s * 0.08,
   });
 }
 
@@ -292,9 +292,9 @@ export function playFishingPlop(strength = 0.7, force = false) {
   const s = THREE.MathUtils.clamp(strength, 0.2, 1);
   const t = ctx.currentTime;
   tone(t, {
-    freq: 290,
-    freqEnd: 620,
-    gain: 0.22 * s,
+    freq: 260,
+    freqEnd: 540,
+    gain: 0.2 * s,
     attack: 0.004,
     decay: 0.09,
   });
@@ -303,60 +303,127 @@ export function playFishingPlop(strength = 0.7, force = false) {
     freq: 1400,
     freqEnd: 650,
     q: 1.1,
-    gain: 0.16 * s,
+    gain: 0.15 * s,
     attack: 0.006,
     decay: 0.14,
   });
 }
 
-// Crisp tug + lively splash when a fish bites the bobber
+// Crisp tug + warm fifth chime when a fish bites the bobber
 export function playFishingBite(force = false) {
   if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
   const t = ctx.currentTime;
-  tone(t, {freq: 220, freqEnd: 480, gain: 0.26, attack: 0.005, decay: 0.12});
-  tone(t + 0.08, {
-    freq: 523.25,
-    gain: 0.16,
-    attack: 0.008,
-    decay: 0.22,
-  });
+  tone(t, {freq: 220, freqEnd: 460, gain: 0.24, attack: 0.005, decay: 0.12});
+  tone(t + 0.06, {freq: 392.0, gain: 0.13, attack: 0.008, decay: 0.26});
+  tone(t + 0.12, {freq: 587.33, gain: 0.12, attack: 0.008, decay: 0.3});
   noiseBurst(t, {
     type: 'bandpass',
     freq: 1650,
     freqEnd: 520,
     q: 0.9,
-    gain: 0.34,
+    gain: 0.3,
     attack: 0.01,
-    decay: 0.28,
+    decay: 0.26,
   });
 }
 
-// Soft mechanical reel ticks while pulling a catch in
+// Single soft brass/wooden reel click paced by active reeling or slow retrieve
+export function playFishingReelTick(tension = 0, force = false) {
+  if ((!force && !isSfxEventEnabled('chime')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  const k = THREE.MathUtils.clamp(tension, 0, 1);
+  tone(t, {
+    type: 'triangle',
+    freq: 1120 + k * 260,
+    freqEnd: 820,
+    gain: 0.045,
+    attack: 0.002,
+    decay: 0.022,
+  });
+}
+
+// Soft low wooden drag-clutch tick + water hiss when a hooked fish pulls
+export function playFishingDrag(force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {
+    type: 'triangle',
+    freq: 540,
+    freqEnd: 420,
+    gain: 0.055,
+    attack: 0.002,
+    decay: 0.03,
+  });
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 920,
+    freqEnd: 620,
+    q: 1.4,
+    gain: 0.05,
+    attack: 0.004,
+    decay: 0.05,
+  });
+}
+
+// Legacy burst helper kept for hook-set feedback
 export function playFishingReel(force = false) {
   if ((!force && !isSfxEventEnabled('chime')) || !ready(force)) return;
   const t = ctx.currentTime;
-  for (let i = 0; i < 6; i++) {
-    const start = t + i * 0.075;
-    tone(start, {
+  for (let i = 0; i < 3; i++) {
+    tone(t + i * 0.06, {
       type: 'triangle',
-      freq: 1280 + (i % 2) * 140,
-      freqEnd: 920,
-      gain: 0.06,
+      freq: 1180 + i * 90,
+      freqEnd: 860,
+      gain: 0.05,
       attack: 0.002,
-      decay: 0.028,
+      decay: 0.024,
     });
   }
 }
 
-// Warm three-note wooden/bell arpeggio when a catch is landed
-export function playFishingCatch(force = false) {
+// Warm wooden/bell arpeggio when a catch is landed (+ gentle sparkle on new/best)
+export function playFishingCatch(isSpecial = false, force = false) {
   if ((!force && !isSfxEventEnabled('chime')) || !ready(force)) return;
   const t = ctx.currentTime;
-  for (const [i, freq] of [523.25, 659.25, 783.99].entries()) {
+  const notes = isSpecial
+    ? [523.25, 659.25, 783.99, 1046.5]
+    : [523.25, 659.25, 783.99];
+  for (const [i, freq] of notes.entries()) {
     const start = t + i * 0.095;
-    tone(start, {freq, gain: 0.18, attack: 0.008, decay: 0.95});
-    tone(start, {freq: freq * 2, gain: 0.04, attack: 0.008, decay: 0.45});
+    const g = i === 3 ? 0.1 : 0.17;
+    tone(start, {freq, gain: g, attack: 0.008, decay: 0.95});
+    tone(start, {freq: freq * 2, gain: 0.035, attack: 0.008, decay: 0.45});
   }
+}
+
+// Gentle descending droplet when releasing a catch back into the water
+export function playFishingRelease(force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {freq: 420, freqEnd: 210, gain: 0.16, attack: 0.005, decay: 0.13});
+  noiseBurst(t + 0.03, {
+    type: 'bandpass',
+    freq: 1150,
+    freqEnd: 540,
+    q: 1.2,
+    gain: 0.12,
+    attack: 0.006,
+    decay: 0.16,
+  });
+}
+
+// Cozy muffled happy dog "boof" on bite alert or pet tap
+export function playFishingDogHappy(force = false) {
+  if ((!force && !isSfxEventEnabled('dialog')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {freq: 210, freqEnd: 285, gain: 0.075, attack: 0.008, decay: 0.05});
+  tone(t + 0.04, {
+    freq: 265,
+    freqEnd: 175,
+    gain: 0.065,
+    attack: 0.005,
+    decay: 0.07,
+  });
 }
 
 // Whether the landing gear plays its motor whir, as well as the clunk when it
