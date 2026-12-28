@@ -65,6 +65,26 @@ export class Builder {
     }
   }
 
+  tri(a, b, c, hex, from, toward = false) {
+    _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    _b.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    _n.crossVectors(_a, _b).normalize();
+    const out =
+      _n.x * ((a[0] + b[0] + c[0]) / 3 - from[0]) +
+      _n.y * ((a[1] + b[1] + c[1]) / 3 - from[1]) +
+      _n.z * ((a[2] + b[2] + c[2]) / 3 - from[2]);
+    if (out < 0 !== toward) {
+      [b, c] = [c, b];
+      _n.negate();
+    }
+    _color.set(hex);
+    for (const p of [a, b, c]) {
+      this.pos.push(p[0], p[1], p[2]);
+      this.col.push(_color.r, _color.g, _color.b);
+      this.nrm.push(_n.x, _n.y, _n.z);
+    }
+  }
+
   // A model's geometry, moved and turned by `matrix`
   model(geo, matrix) {
     const g = geo.clone().applyMatrix4(matrix);

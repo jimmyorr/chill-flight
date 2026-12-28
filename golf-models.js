@@ -82,6 +82,8 @@ export function holeModel(hole) {
   };
   const quad = (p, q, r, s, color) =>
     b.quad(p, q, r, s, color, [p[0], p[1] - 50, p[2]]);
+  const tri = (p, q, r, color) =>
+    b.tri(p, q, r, color, [p[0], p[1] - 50, p[2]]);
 
   // Rough and fairway: rows across, their corners along the fairway's edges.
   // It dips under the greens and so on, which are laid over it
@@ -245,7 +247,7 @@ export function holeModel(hole) {
         return put(at[0] + ds, at[1] + dc, 0.22);
       };
       const middle = put(...at, 0.24);
-      for (let j = 0; j < 6; j++) quad(middle, rim(j), rim(j + 1), middle, PAD);
+      for (let j = 0; j < 6; j++) tri(middle, rim(j), rim(j + 1), PAD);
       if (k % 3 === 0) tuft(b, put(...at, 0.2), 0.9, 1.1, PETALS[0]);
     }
   }
@@ -330,7 +332,7 @@ function tuft(b, at, r, high, color) {
   for (let k = 0; k < 5; k++) {
     const [p, q] = [ring(k, 1, high * 0.5), ring(k + 1, 1, high * 0.5)];
     b.quad(ring(k, 0.7, 0), ring(k + 1, 0.7, 0), q, p, LEAF, from);
-    b.quad(p, q, top, top, color, from);
+    b.tri(p, q, top, color, from);
   }
 }
 
@@ -364,7 +366,7 @@ export function leafyTree() {
     [5.5, 21, 3.5, 7.8, 0],
     [-3, 32.5, -2, 7.6, 2],
   ]) {
-    const ball = new THREE.IcosahedronGeometry(r, 1);
+    const ball = new THREE.IcosahedronGeometry(r, 0);
     // (a little lumpy)
     const at = ball.attributes.position;
     for (let i = 0; i < at.count; i++) {
@@ -383,7 +385,7 @@ export function leafyTree() {
 export function pineTree(snowy = false) {
   const b = new Builder();
   trunk(b, 1.3, 14);
-  const SIDES = 8;
+  const SIDES = 6;
   [
     [9, 10.5, 16],
     [18, 8.6, 15],
@@ -403,9 +405,9 @@ export function pineTree(snowy = false) {
         const hem = (v, u) => v.map((c, n) => c + (top[n] - c) * u);
         const [a, z] = [hem(p, k % 2 ? 0.3 : 0.12), hem(q, k % 2 ? 0.12 : 0.3)];
         b.quad(p, q, z, a, needles, [0, y, 0]);
-        b.quad(a, z, top, top, i % 2 ? 0xf3f8fc : 0xe8f0f7, [0, y, 0]);
-      } else b.quad(p, q, top, top, needles, [0, y, 0]);
-      b.quad(p, q, [0, y + 2, 0], [0, y + 2, 0], NEEDLES[0], [0, y + 9, 0]);
+        b.tri(a, z, top, i % 2 ? 0xf3f8fc : 0xe8f0f7, [0, y, 0]);
+      } else b.tri(p, q, top, needles, [0, y, 0]);
+      b.tri(p, q, [0, y + 2, 0], NEEDLES[0], [0, y + 9, 0]);
     }
   });
   return b.geometry();
@@ -417,8 +419,8 @@ export function palmTree() {
   const LEAN = 5;
   // (its trunk in rings, each a little wider at the top)
   const rings = [];
-  for (let i = 0; i <= 7; i++) {
-    const u = i / 7;
+  for (let i = 0; i <= 5; i++) {
+    const u = i / 5;
     rings.push([
       u * 32 - (i ? 0 : 4),
       1.7 - u * 0.7,
@@ -426,9 +428,9 @@ export function palmTree() {
       u * u * LEAN,
     ]);
   }
-  loft(b, rings, 6, (i) => (i % 2 ? 0x9a7650 : 0x8a6845), 'y');
+  loft(b, rings, 5, (i) => (i % 2 ? 0x9a7650 : 0x8a6845), 'y');
   const top = [0, 32, LEAN];
-  const FRONDS = 11;
+  const FRONDS = 8;
   for (let k = 0; k < FRONDS; k++) {
     const a = (k / FRONDS) * Math.PI * 2;
     const up = k % 2 ? 6.5 : 2.5;
@@ -445,25 +447,24 @@ export function palmTree() {
         top[2] + Math.sin(a) * r + Math.cos(a) * w,
       ];
     };
-    for (let i = 0; i < 4; i++) {
-      const [u, v] = [i / 4, (i + 1) / 4];
+    for (let i = 0; i < 3; i++) {
+      const [u, v] = [i / 3, (i + 1) / 3];
       for (const side of [-1, 1]) {
         for (const under of [0, 1]) {
-          b.quad(
-            at(u, 0),
-            at(v, 0),
-            at(v, side),
-            at(u, side),
-            under ? 0x4d7a36 : k % 2 ? 0x74a548 : 0x639540,
-            [top[0], under ? 90 : -40, top[2]]
-          );
+          const hex = under ? 0x4d7a36 : k % 2 ? 0x74a548 : 0x639540;
+          const from = [top[0], under ? 90 : -40, top[2]];
+          if (i === 2) {
+            b.tri(at(u, 0), at(v, 0), at(u, side), hex, from);
+          } else {
+            b.quad(at(u, 0), at(v, 0), at(v, side), at(u, side), hex, from);
+          }
         }
       }
     }
   }
-  for (let k = 0; k < 4; k++) {
-    const dates = paint(new THREE.IcosahedronGeometry(1.3, 0), 0xb5692c);
-    const a = k * 1.57 + 0.4;
+  for (let k = 0; k < 3; k++) {
+    const dates = paint(new THREE.OctahedronGeometry(1.3, 0), 0xb5692c);
+    const a = k * 2.09 + 0.4;
     b.model(
       dates,
       new THREE.Matrix4().makeTranslation(
@@ -490,7 +491,7 @@ export function saguaro() {
         [to - r * 0.3, r * 0.6, r * 0.6, z],
         [to, 0.05, 0.05, z],
       ],
-      10,
+      6,
       ribs,
       'y'
     );
@@ -501,7 +502,7 @@ export function saguaro() {
   ]) {
     post(out, low - 0.6, high, 1.4);
     const across = [0, out].map((z) => [z, 1.25, 1.25, low + 0.4]);
-    loft(b, across, 8, 0x55864f, 'z');
+    loft(b, across, 5, 0x55864f, 'z');
   }
   // (in flower)
   for (const [z, y] of [
@@ -544,18 +545,18 @@ export function bareBirch() {
   };
   loft(
     b,
-    [-4, 2, 6, 7, 12, 13, 20, 21, 30, 40].map((y) => {
+    [-4, 4, 10, 18, 28, 40].map((y) => {
       const r = 1.35 * (1 - Math.max(0, y) / 44);
       return [y, r, r, Math.sin(y / 9) * 0.6];
     }),
-    6,
-    (i) => ([2, 4, 6].includes(i) ? 0x4a4744 : 0xece7dd),
+    5,
+    (i) => ([1, 3].includes(i) ? 0x4a4744 : 0xece7dd),
     'y'
   );
-  for (let k = 0; k < 11; k++) {
-    const y = 14 + k * 2.2;
+  for (let k = 0; k < 8; k++) {
+    const y = 14 + k * 3.0;
     const a = k * 2.4;
-    const long = 9.5 - k * 0.55;
+    const long = 9.5 - k * 0.65;
     const from = new THREE.Vector3(0, y, Math.sin(y / 9) * 0.6);
     const to = new THREE.Vector3(
       Math.cos(a) * long,
@@ -563,15 +564,14 @@ export function bareBirch() {
       Math.sin(a) * long
     );
     limb(from, to, 0.45, k % 2 ? 0xd9d3c8 : 0xf4f8fb);
-    for (const turn of [-0.6, 0.6]) {
-      const mid = new THREE.Vector3().lerpVectors(from, to, 0.5);
-      const tip = new THREE.Vector3(
-        mid.x + Math.cos(a + turn) * long * 0.5,
-        mid.y + long * 0.5,
-        mid.z + Math.sin(a + turn) * long * 0.5
-      );
-      limb(mid, tip, 0.28, 0xe6ebf0);
-    }
+    const turn = k % 2 ? 0.6 : -0.6;
+    const mid = new THREE.Vector3().lerpVectors(from, to, 0.5);
+    const tip = new THREE.Vector3(
+      mid.x + Math.cos(a + turn) * long * 0.5,
+      mid.y + long * 0.5,
+      mid.z + Math.sin(a + turn) * long * 0.5
+    );
+    limb(mid, tip, 0.28, 0xe6ebf0);
   }
   return b.geometry();
 }
@@ -584,7 +584,7 @@ function trunk(b, r, high) {
       [1, r * 1.15, r * 1.15],
       [high, r * 0.7, r * 0.7],
     ],
-    6,
+    5,
     BARK,
     'y'
   );
@@ -600,11 +600,10 @@ export function cupModel() {
   };
   for (let k = 0; k < SIDES; k++) {
     const r = GOLF.CUP * 1.15;
-    b.quad(
+    b.tri(
       [0, 0.04, 0],
       at(r, 0.04, k),
       at(r, 0.04, k + 1),
-      [0, 0.04, 0],
       0x16210f,
       [0, -9, 0]
     );

@@ -36,6 +36,7 @@ import {
 } from '../golf-logic.js';
 import {
   GOLFER_LIMBS,
+  bareBirch,
   clubHeadModel,
   golferBody,
   golferColor,
@@ -43,7 +44,11 @@ import {
   golferOutfit,
   greenGridGeometry,
   holeModel,
+  leafyTree,
+  palmTree,
+  pineTree,
   poseGolfer,
+  saguaro,
 } from '../golf-models.js';
 
 let failed = false;
@@ -481,6 +486,35 @@ for (let day = 0; day < 12; day++) {
   check(
     bunkerClip === 0,
     `No green rough triangles clip into sandtraps (${bunkerClip} clipped)`
+  );
+
+  // Golf trees stay lean enough not to bloat forest/swamp flight views (#216)
+  const treeBudgets = [
+    ['leafy', leafyTree(), 100],
+    ['pine', pineTree(false), 90],
+    ['snowPine', pineTree(true), 130],
+    ['palm', palmTree(), 240],
+    ['saguaro', saguaro(), 220],
+    ['birch', bareBirch(), 160],
+  ];
+  const treeOk = treeBudgets.every(([, geo, maxTris]) => {
+    const triCount =
+      (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+    return (
+      triCount > 0 &&
+      triCount <= maxTris &&
+      geo.attributes.position.array.every(Number.isFinite) &&
+      geo.attributes.normal.array.every(Number.isFinite)
+    );
+  });
+  check(
+    treeOk,
+    `All 6 golf tree models stay within low-poly triangle budgets (${treeBudgets
+      .map(
+        ([name, geo]) =>
+          `${name}:${(geo.index ? geo.index.count : geo.attributes.position.count) / 3}`
+      )
+      .join(', ')})`
   );
 }
 
