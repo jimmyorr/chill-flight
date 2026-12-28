@@ -54,6 +54,7 @@ import {
   playFishingRelease,
 } from './sfx-events.js';
 import {throwUp} from './particles.js';
+import {alphaTexture} from './road-traffic.js';
 import {
   backToVehicle,
   behindCurtain,
@@ -455,7 +456,8 @@ function ensureFishingWater() {
           if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
             float dist = length(wp.xz - rp.xy);
             float front = age * 7.2;
-            float band = exp(-pow((dist - front) * 0.42, 2.0));
+            float rd = (dist - front) * 0.42;
+            float band = exp(-(rd * rd));
             float fade = (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
             rippleY += sin((dist - front) * 2.15) * band * fade * fade * rp.w * 0.22;
           }
@@ -558,11 +560,8 @@ function ensureFishingWater() {
         float lx = dot(rel, right);
         float ell = length(vec2(lx / uBoatHull.w, lz / uBoatHull.z));
         if (ell < 0.94) discard;
-        if (ell > 0.96 && ell < 1.85) {
-          float ringP = (ell - 1.0) * 14.0 - wt * 2.1;
-          float env = 1.0 - smoothstep(1.0, 1.82, ell);
-          hullFoam = max((1.0 - smoothstep(0.98, 1.2, ell)) * 0.7,
-                         smoothstep(0.55, 0.95, sin(ringP)) * env * 0.42) * rippleAA;
+        if (ell > 0.96 && ell < 1.32) {
+          hullFoam = (1.0 - smoothstep(0.98, 1.26, ell)) * 0.42 * rippleAA;
         }
       }
 
@@ -658,7 +657,7 @@ function ensureFishingWater() {
       reflDir.y = abs(reflDir.y) * 0.4 + max(reflDir.y, 0.0) * 0.6;
       reflDir = normalize(reflDir);
       vec3 nF = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.42));
-      float cosTheta = max(dot(viewDir, nF), 0.05);
+      float cosTheta = clamp(dot(viewDir, nF), 0.05, 1.0);
       float skyFresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 5.0);
       vec3 reflected = skyFromTable(reflDir, uSunDirection);
       if (uShowClouds && skyFresnel > 0.08) {
@@ -727,13 +726,16 @@ function ensureFishingWater() {
       float totalFoam = clamp(max(shoreFoam, pilingFoam), 0.0, 0.92);
       col = mix(col, foamLight, totalFoam);
 
-      // Warm golden analytic lantern pool & shimmer on the water at dusk/night
-      if (uLanternGlow > 0.01 && vRadial < 80.0) {
+      // Warm golden analytic lantern pool & subtle wave shimmer at dusk/night
+      if (uLanternGlow > 0.01 && vRadial < 44.0) {
         float lDist = length(wp - uLanternPos.xz);
-        float lRipple = 0.78 + 0.22 * sin(lDist * 1.4 - wt * 1.8 + slope.x * 16.0);
-        float lCore = exp(-lDist * 0.14) * 0.88;
-        float lPool = exp(-lDist * 0.045) * 0.36 * lRipple;
-        col += vec3(1.0, 0.72, 0.34) * (lCore + lPool) * uLanternGlow * (1.0 - totalFoam * 0.5);
+        if (lDist < 36.0) {
+          float waveMod = 0.86 + 0.14 * clamp((slope.x + slope.y) * 12.0, -1.0, 1.0);
+          float lCore = exp(-lDist * 0.22) * 0.42;
+          float lPool = exp(-lDist * 0.095) * 0.16 * waveMod;
+          float lFade = 1.0 - smoothstep(22.0, 36.0, lDist);
+          col += vec3(1.0, 0.74, 0.36) * (lCore + lPool) * lFade * uLanternGlow * (1.0 - totalFoam * 0.5);
+        }
       }
 
       // Clear translucent shallows for spotting fish shadows, opaque toward deep & horizon
@@ -798,21 +800,38 @@ function ensureFishingWater() {
   return waterObj;
 }
 
-// --- SOFT RADIAL FIREFLY TEXTURE ---
+// --- SOFT RADIAL GLOW TEXTURE ---
+// Built directly as a DataTexture (not a 2D canvas gradient): Safari dithers
+// premultiplied canvas gradients and turns faint edge texels into vivid
+// off-color polka dots when un-premultiplied for WebGL (see road-traffic.js).
 function makeFireflyTexture() {
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-  grad.addColorStop(0, 'rgba(255, 248, 185, 1)');
-  grad.addColorStop(0.35, 'rgba(255, 224, 118, 0.72)');
-  grad.addColorStop(1, 'rgba(255, 210, 90, 0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  const tex = new THREE.CanvasTexture(c);
-  tex.needsUpdate = true;
-  return tex;
+  return alphaTexture(64, 64, (x, y) => {
+    const d = Math.max(0, 1 - Math.hypot(x - 32, y - 32) / 30);
+    return d * d;
+  });
+}
+
+// Leaves the art style's outline-mask alpha channel untouched (matching
+// ski-lights.js and lanterns.js) so translucent glows/overlays never cause
+// painted-style green outline speckles over water when ART_POST is active.
+function preservePostAlpha(mat, additive = false) {
+  if (!ART_POST) return mat;
+  mat.blending = THREE.CustomBlending;
+  mat.blendSrc = THREE.SrcAlphaFactor;
+  mat.blendDst = additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor;
+  mat.blendSrcAlpha = THREE.ZeroFactor;
+  mat.blendDstAlpha = THREE.OneFactor;
+  return mat;
+}
+
+function emitSplash(
+  x,
+  y,
+  z,
+  count,
+  {color = SPRAY_COLOR, size = 0.45, speed = 10} = {}
+) {
+  throwUp(x, y, z, color, count, size, speed, 0, 0, true);
 }
 
 // --- SCENE PROPS (LAZILY BUILT ON FIRST FISHING SESSION) ---
@@ -845,24 +864,30 @@ function ensureProps() {
 
   // Warm dusk/night self-lit lantern bulb + soft golden halo sprite
   const glowTex = makeFireflyTexture();
-  const lanternBulbMat = new THREE.MeshBasicMaterial({
-    color: 0xffebb0,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  });
+  const lanternBulbMat = preservePostAlpha(
+    new THREE.MeshBasicMaterial({
+      color: 0xffebb0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    }),
+    false
+  );
   const lanternBulb = new THREE.Mesh(lanternGlowBulbModel(), lanternBulbMat);
   lanternBulb.visible = false;
   root.add(lanternBulb);
 
-  const lanternHaloMat = new THREE.SpriteMaterial({
-    map: glowTex,
-    color: 0xffc864,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
+  const lanternHaloMat = preservePostAlpha(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffc864,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+    true
+  );
   const lanternHalo = new THREE.Sprite(lanternHaloMat);
   lanternHalo.scale.set(2.4, 2.4, 1);
   lanternHalo.visible = false;
@@ -883,7 +908,7 @@ function ensureProps() {
       vec3 cN = normalize(normal);
       float cKey = max(dot(cN, normalize(vec3(0.45, 0.72, 0.55))), 0.0);
       float cFill = max(dot(cN, normalize(vec3(-0.6, -0.25, 0.45))), 0.0);
-      float cRim = pow(1.0 - abs(cN.z), 3.0) * 0.16;
+      float cRim = pow(max(0.0, 1.0 - abs(cN.z)), 3.0) * 0.16;
       totalEmissiveRadiance += diffuseColor.rgb * (0.16 + cKey * 0.48 + cFill * 0.14) + vec3(1.0, 0.95, 0.85) * cRim;`
     );
   };
@@ -911,14 +936,17 @@ function ensureProps() {
   // Diegetic cast target ring gliding over the water while charging
   const castRingGeo = new THREE.RingGeometry(1.05, 1.55, 28);
   castRingGeo.rotateX(-Math.PI / 2);
-  const castRingMat = new THREE.MeshBasicMaterial({
-    color: RING_CREAM_COLOR.clone(),
-    transparent: true,
-    opacity: 0.65,
-    side: THREE.DoubleSide,
-    forceSinglePass: true,
-    depthWrite: false,
-  });
+  const castRingMat = preservePostAlpha(
+    new THREE.MeshBasicMaterial({
+      color: RING_CREAM_COLOR.clone(),
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
+      depthWrite: false,
+    }),
+    false
+  );
   const castRing = new THREE.Mesh(castRingGeo, castRingMat);
   castRing.visible = false;
   castRing.renderOrder = 1;
@@ -933,11 +961,14 @@ function ensureProps() {
   const linePos = new Float32Array((LINE_SEGS + 1) * 3);
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
-  const lineMat = new THREE.LineBasicMaterial({
-    color: LINE_CALM_COLOR.clone(),
-    transparent: true,
-    opacity: 0.82,
-  });
+  const lineMat = preservePostAlpha(
+    new THREE.LineBasicMaterial({
+      color: LINE_CALM_COLOR.clone(),
+      transparent: true,
+      opacity: 0.82,
+    }),
+    false
+  );
   const lineMesh = new THREE.Line(lineGeo, lineMat);
   lineMesh.frustumCulled = false;
   lineMesh.visible = false;
@@ -948,14 +979,17 @@ function ensureProps() {
   catchPivot.visible = false;
   overlayRoot.add(catchPivot);
 
-  const catchHaloMat = new THREE.SpriteMaterial({
-    map: glowTex,
-    color: 0xfff0cc,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
+  const catchHaloMat = preservePostAlpha(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xfff0cc,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+    true
+  );
   const catchHalo = new THREE.Sprite(catchHaloMat);
   catchHalo.scale.set(3.0, 3.0, 1);
   catchHalo.visible = false;
@@ -964,14 +998,17 @@ function ensureProps() {
 
   // Ambient underwater fish silhouettes swimming below the water surface
   const shadowGeo = fishShadowModel();
-  const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x0c2433,
-    transparent: true,
-    opacity: 0.56,
-    side: THREE.DoubleSide,
-    forceSinglePass: true,
-    depthWrite: false,
-  });
+  const shadowMat = preservePostAlpha(
+    new THREE.MeshBasicMaterial({
+      color: 0x0c2433,
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
+      depthWrite: false,
+    }),
+    false
+  );
   const fishShadows = [];
   for (let i = 0; i < AMBIENT_FISH_COUNT; i++) {
     const m = new THREE.Mesh(shadowGeo, shadowMat);
@@ -985,15 +1022,19 @@ function ensureProps() {
   const ffPos = new Float32Array(FIREFLY_COUNT * 3);
   const ffGeo = new THREE.BufferGeometry();
   ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-  const ffMat = new THREE.PointsMaterial({
-    size: 1.35,
-    map: glowTex,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    sizeAttenuation: true,
-  });
+  const ffMat = preservePostAlpha(
+    new THREE.PointsMaterial({
+      size: 1.35,
+      color: 0xffe88a,
+      map: glowTex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    }),
+    true
+  );
   const fireflies = new THREE.Points(ffGeo, ffMat);
   fireflies.visible = false;
   fireflies.renderOrder = 2;
@@ -1473,12 +1514,10 @@ function tryPetDogAt(clientX, clientY) {
     playFishingDogHappy();
     uiImpactHaptic('LIGHT');
     const p = props.dogGroup.position;
-    throwUp(p.x, p.y + 1.85, p.z, 5, {
+    emitSplash(p.x, p.y + 1.85, p.z, 5, {
       color: PET_SPARKLE_COLOR,
-      speed: 2.6,
-      spread: 0.9,
-      size: 0.45,
-      life: 0.65,
+      speed: 7.5,
+      size: 0.4,
     });
   }
 }
@@ -1628,12 +1667,10 @@ function handleDismissCatch(action = 'keep') {
     playFishingRelease();
     const orig = castOriginWorld();
     spawnRipple(ripples, orig.x, orig.z, waterUniforms.uTime.value, 0.85);
-    throwUp(orig.x, WATER_LEVEL + 0.25, orig.z, 7, {
+    emitSplash(orig.x, WATER_LEVEL + 0.25, orig.z, 7, {
       color: SPRAY_COLOR,
-      speed: 3.8,
-      spread: 1.0,
-      size: 0.5,
-      life: 0.45,
+      speed: 9.5,
+      size: 0.45,
     });
   } else {
     uiImpactHaptic('LIGHT');
@@ -1697,12 +1734,10 @@ function onFishHooked() {
     waterUniforms.uTime.value,
     1.25
   );
-  throwUp(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
+  emitSplash(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
     color: SPRAY_COLOR,
-    speed: 6,
-    spread: 1.5,
-    size: 0.7,
-    life: 0.55,
+    speed: 13,
+    size: 0.55,
   });
 }
 
@@ -1990,12 +2025,10 @@ function stepFishingFrame(delta) {
         wTime,
         0.95 + fstate.charge * 0.45
       );
-      throwUp(fstate.bobber.x, WATER_LEVEL + 0.2, fstate.bobber.z, 6, {
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.2, fstate.bobber.z, 6, {
         color: SPRAY_COLOR,
-        speed: 4.5,
-        spread: 1.0,
-        size: 0.55,
-        life: 0.45,
+        speed: 10.5,
+        size: 0.45,
       });
     } else if (ev === 'nibble') {
       nibbleDip = 0.7;
@@ -2009,12 +2042,10 @@ function stepFishingFrame(delta) {
       playFishingBite();
       playFishingDogHappy();
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.45);
-      throwUp(fstate.bobber.x, WATER_LEVEL + 0.25, fstate.bobber.z, 9, {
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.25, fstate.bobber.z, 9, {
         color: SPRAY_COLOR,
-        speed: 5.5,
-        spread: 1.3,
-        size: 0.65,
-        life: 0.5,
+        speed: 12,
+        size: 0.52,
       });
       notificationHaptic('SUCCESS');
     } else if (ev === 'hooked') {
@@ -2022,12 +2053,10 @@ function stepFishingFrame(delta) {
     } else if (ev === 'fish_pull') {
       playFishingDrag();
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.05);
-      throwUp(fstate.bobber.x, WATER_LEVEL + 0.22, fstate.bobber.z, 6, {
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.22, fstate.bobber.z, 6, {
         color: SPRAY_COLOR,
-        speed: 4.2,
-        spread: 1.2,
-        size: 0.55,
-        life: 0.42,
+        speed: 10,
+        size: 0.45,
       });
     } else if (ev === 'lift') {
       playFishingPlop(0.35);
@@ -2038,12 +2067,10 @@ function stepFishingFrame(delta) {
       playFishingRelease();
       uiImpactHaptic('MEDIUM');
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.35);
-      throwUp(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
         color: SPRAY_COLOR,
-        speed: 5.4,
-        spread: 1.4,
-        size: 0.6,
-        life: 0.5,
+        speed: 12,
+        size: 0.5,
       });
       showHint(t('It slipped the hook! Ease off when it pulls'), 3400);
     } else if (ev === 'landing') {
@@ -2054,12 +2081,10 @@ function stepFishingFrame(delta) {
       playFishingCatch(Boolean(special));
       notificationHaptic('SUCCESS');
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.45);
-      throwUp(fstate.bobber.x, WATER_LEVEL + 0.35, fstate.bobber.z, 14, {
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.35, fstate.bobber.z, 14, {
         color: SPRAY_COLOR,
-        speed: 6.4,
-        spread: 1.6,
-        size: 0.65,
-        life: 0.58,
+        speed: 14,
+        size: 0.55,
       });
       // Spawn the actual 3D catch right at the water so it leaps into view
       _leapStart.set(fstate.bobber.x, WATER_LEVEL + 0.4, fstate.bobber.z);
@@ -2134,12 +2159,10 @@ function stepFishingFrame(delta) {
         fstate.fishEffort === 'pulling' ? 0.85 : 0.58
       );
       if (fstate.reelProgress > 0.62 && !fstate.isInanimate) {
-        throwUp(fstate.bobber.x, WATER_LEVEL + 0.2, fstate.bobber.z, 4, {
+        emitSplash(fstate.bobber.x, WATER_LEVEL + 0.2, fstate.bobber.z, 4, {
           color: SPRAY_COLOR,
-          speed: 3.4,
-          spread: 0.9,
-          size: 0.48,
-          life: 0.38,
+          speed: 8.5,
+          size: 0.4,
         });
       }
     }
@@ -2521,17 +2544,15 @@ function stepFishingFrame(delta) {
         dripAccum += dt;
         if (dripAccum >= 0.26) {
           dripAccum = 0;
-          throwUp(
+          emitSplash(
             p.catchPivot.position.x,
             p.catchPivot.position.y - 0.35,
             p.catchPivot.position.z,
             2,
             {
               color: SPRAY_COLOR,
-              speed: 1.4,
-              spread: 0.75,
-              size: 0.28,
-              life: 0.45,
+              speed: 4.5,
+              size: 0.24,
             }
           );
         }
