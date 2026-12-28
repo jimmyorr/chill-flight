@@ -30,6 +30,7 @@ import {
 import {
   WING_KEEL_UNDER_Y,
   buildGliderPreview,
+  chooseRestSpot,
   gliderWingModel,
   launchDeckModel,
   poseGliderPilot,
@@ -381,6 +382,65 @@ for (const p of testPoses) {
 check(
   maxHelmetY <= WING_KEEL_UNDER_Y - 0.35,
   `pilot helmet stays clear below wing canopy in every pose (max crown y=${maxHelmetY.toFixed(2)} < wing under ${WING_KEEL_UNDER_Y})`
+);
+
+// 11. Ending rest stance: stride decays to 0, wing parks gently on its base bar,
+// and pilot stands tall and grounded beside the wing
+for (let i = 0; i < 120; i++) {
+  stepGlider(
+    gLand,
+    1 / 60,
+    {steer: 0, dive: 0, flare: 0},
+    crest,
+    flatValley,
+    [],
+    40
+  );
+}
+check(
+  gLand.runAmp < 0.02 && gLand.restBlend > 0.95,
+  `landed state settles cleanly into rest stance (runAmp=${gLand.runAmp.toFixed(3)}, restBlend=${gLand.restBlend.toFixed(2)})`
+);
+poseGliderPilot(poseParts, idMat, {
+  airBlend: 0,
+  landPrep: 1,
+  runAmp: 0,
+  restBlend: 1,
+  stride: 1.5,
+});
+const wingMat = new THREE.Matrix4();
+const bodyMat = new THREE.Matrix4();
+const shinMat = new THREE.Matrix4();
+poseParts.wing.getMatrixAt(0, wingMat);
+poseParts.body.getMatrixAt(0, bodyMat);
+poseParts.limbs.getMatrixAt(0, shinMat);
+const baseBarPos = new THREE.Vector3(0, 2.55, 1.55).applyMatrix4(wingMat);
+const rearTipPos = new THREE.Vector3(9.45, 5.9, -3.58).applyMatrix4(wingMat);
+const hipPos = new THREE.Vector3().setFromMatrixPosition(bodyMat);
+const bootPos = new THREE.Vector3().setFromMatrixPosition(shinMat);
+check(
+  baseBarPos.y >= 0 &&
+    baseBarPos.y <= 0.35 &&
+    rearTipPos.y >= 0 &&
+    rearTipPos.y <= 0.45 &&
+    hipPos.y >= 3.2 &&
+    bootPos.y >= 0 &&
+    bootPos.y <= 0.35 &&
+    Math.hypot(hipPos.x, hipPos.z) > 4.5,
+  `parked wing rests in 3-point contact (bar y=${baseBarPos.y.toFixed(2)}, tip y=${rearTipPos.y.toFixed(2)}) and pilot stands tall beside it (hip y=${hipPos.y.toFixed(2)}, boot y=${bootPos.y.toFixed(2)})`
+);
+
+let allClear = true;
+const spot = {x: 0, z: 0, yaw: 0};
+for (let k = 0; k < 8; k++) {
+  const rel = (k / 8) * Math.PI * 2 - Math.PI;
+  chooseRestSpot(rel, spot);
+  const towardCam = spot.x * -Math.sin(rel) + spot.z * -Math.cos(rel);
+  if (towardCam <= 2.0) allClear = false;
+}
+check(
+  allClear,
+  'rest-spot selector places standing pilot cleanly on camera side of wing for all 360-degree landing headings'
 );
 
 if (failed) {

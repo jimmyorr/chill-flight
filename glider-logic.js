@@ -212,8 +212,10 @@ export function newGlider(giant, ground, thermals = null) {
     runTime: 0,
     glideTime: 0,
     runStride: 0,
+    runAmp: 1, // 0..1 running stride amplitude (fades to 0 on landing stop)
     airBlend: 0, // 0 standing/running, 1 prone soaring
     landPrep: 0, // 0 prone, 1 legs swinging down for landing
+    restBlend: 0, // 0 active/holding wing, 1 wing parked & standing relaxed beside it
     thermal: 0, // 0..1 inside thermal core
     ridge: 0, // 0..1 ridge lift
     lift: 0, // current updraft speed (u/s)
@@ -290,11 +292,14 @@ function stepOnce(
     g.vx *= Math.exp(-dt * 10);
     g.vz *= Math.exp(-dt * 10);
     g.vy = 0;
+    g.y = Math.max(waterLevel + 1, ground(g.x, g.z));
     g.speed = Math.hypot(g.vx, g.vz);
     g.bank += (0 - g.bank) * (1 - Math.exp(-dt * 6));
-    g.pitch += (0.06 - g.pitch) * (1 - Math.exp(-dt * 6));
-    g.airBlend += (0 - g.airBlend) * (1 - Math.exp(-dt * 6));
-    g.landPrep += (1 - g.landPrep) * (1 - Math.exp(-dt * 6));
+    g.pitch += (0 - g.pitch) * (1 - Math.exp(-dt * 6));
+    g.airBlend += (0 - g.airBlend) * (1 - Math.exp(-dt * 8));
+    g.landPrep += (1 - g.landPrep) * (1 - Math.exp(-dt * 8));
+    g.runAmp += (0 - g.runAmp) * (1 - Math.exp(-dt * 9));
+    g.restBlend += (1 - g.restBlend) * (1 - Math.exp(-dt * 2.8));
     g.thermal = g.ridge = g.lift = g.waterSkim = g.cushioned = 0;
     g.agl = 0;
     g.done = true;
@@ -319,6 +324,8 @@ function stepOnce(
     g.z += g.vz * dt;
     g.dist += g.speed * dt;
     g.runStride += dt * (4.5 + accel * 6.5);
+    g.runAmp = 1;
+    g.restBlend = 0;
 
     // Follow the gently sloping timber deck straight to the cliff lip
     const alongLip =
@@ -359,8 +366,10 @@ function stepOnce(
     g.vy = 0;
     g.agl = 0;
     g.runStride += dt * (g.speed * 0.14);
+    g.runAmp = smooth(g.speed / 26);
+    g.restBlend = 0;
     g.bank += (0 - g.bank) * (1 - Math.exp(-dt * 8));
-    g.pitch += (0.24 - g.pitch) * (1 - Math.exp(-dt * 7));
+    g.pitch += (0.14 * g.runAmp - g.pitch) * (1 - Math.exp(-dt * 7));
     g.airBlend += (0 - g.airBlend) * (1 - Math.exp(-dt * 9));
     g.landPrep = 1;
     g.thermal = g.ridge = g.lift = g.waterSkim = g.cushioned = 0;
@@ -375,6 +384,8 @@ function stepOnce(
 
   // --- PHASE 2: SOARING GLIDE ---
   g.glideTime += dt;
+  g.runAmp = 0;
+  g.restBlend = 0;
   // Smooth bank-to-turn steering
   const targetBank = g.steer * GLIDE.MAX_BANK;
   g.bank += (targetBank - g.bank) * (1 - Math.exp(-dt * GLIDE.BANK_EASE));
@@ -509,7 +520,7 @@ function stepOnce(
     if (g.vy < 0) g.vy = Math.max(2, g.vy * -0.2);
     g.agl = g.y - waterLevel;
   } else if (nextDry && g.glideTime >= GLIDE.LIFTOFF_GRACE) {
-    const span = 16;
+    const span = 10;
     const sx = (ground(g.x + span, g.z) - ground(g.x - span, g.z)) / (2 * span);
     const sz = (ground(g.x, g.z + span) - ground(g.x, g.z - span)) / (2 * span);
     const slope = Math.hypot(sx, sz);

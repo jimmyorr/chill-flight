@@ -272,14 +272,77 @@ const tip = new THREE.Vector3();
 const kneeDir = new THREE.Vector3();
 const outward = new THREE.Vector3();
 
+const _wingMat = new THREE.Matrix4();
+const _pilotMat = new THREE.Matrix4();
+const _t1 = new THREE.Matrix4();
+const _t2 = new THREE.Matrix4();
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smooth01 = (v) => {
+  const u = clamp01(v);
+  return u * u * (3 - 2 * u);
+};
+
+/** Default local (x, z) offset of the pilot standing beside the parked wing. */
+export const REST_PILOT_OFFSET = {x: 3.4, z: 4.3};
+
+const REST_POCKETS = [
+  {x: 3.4, z: 4.3},
+  {x: -3.4, z: 4.3},
+  {x: 3.4, z: -4.0},
+  {x: -3.4, z: -4.0},
+];
+
 /**
- * Poses the hang-glider pilot across running launch, prone soaring, weight-shift
- * turning, and legs-down landing flare into `{wing, body, head, limbs}`.
+ * Picks the unobstructed local resting spot `{x, z, yaw}` beside the parked
+ * wing for a reveal camera looking along `relYaw` (in glider-local frame).
+ * Always places the pilot in front of the wing from the camera's side, turned
+ * in a relaxed 3/4 hero stance toward the viewer and parked wing.
+ */
+export function chooseRestSpot(relYaw = Math.PI, out = {x: 0, z: 0, yaw: 0}) {
+  const camX = -Math.sin(relYaw);
+  const camZ = -Math.cos(relYaw);
+  const leftX = Math.cos(relYaw);
+  const leftZ = -Math.sin(relYaw);
+  let best = REST_POCKETS[0];
+  let bestScore = -Infinity;
+  for (const p of REST_POCKETS) {
+    // Prefer pockets closest to the camera side (unobstructed by the sail),
+    // with a gentle tie-break for front pockets when landed sideways
+    const towardCam = p.x * camX + p.z * camZ;
+    const screenSide = p.x * leftX + p.z * leftZ;
+    const score =
+      towardCam + (p.z > 0 ? 0.55 : 0) + (screenSide > 0 ? 0.12 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  const onScreenLeft = best.x * leftX + best.z * leftZ >= 0;
+  // Face 3/4 toward the reveal camera, turned gently inward toward the wing
+  const towardCamYaw = Math.atan2(camX, camZ);
+  const turn = towardCamYaw + (onScreenLeft ? -0.45 : 0.45);
+  out.x = best.x;
+  out.z = best.z;
+  out.yaw = Math.atan2(Math.sin(turn), Math.cos(turn));
+  return out;
+}
+
+/**
+ * Poses the hang-glider wing and pilot across running launch, prone soaring,
+ * weight-shift turning, landing flare, and relaxed post-landing rest beside
+ * the parked wing into `{wing, body, head, limbs}`.
  */
 export function poseGliderPilot(parts, base, pose) {
   const {
     airBlend = 1,
     landPrep = 0,
+    runAmp = 0,
+    restBlend = 0,
+    pilotGroundDy = 0,
+    restX = REST_PILOT_OFFSET.x,
+    restZ = REST_PILOT_OFFSET.z,
+    restYaw = -0.45,
     steer = 0,
     dive = 0,
     flare = 0,
@@ -287,43 +350,90 @@ export function poseGliderPilot(parts, base, pose) {
     sway = 0,
   } = pose;
 
-  // Wing sits solidly in `base`
-  parts.wing.setMatrixAt(0, base);
+  // Staggered post-landing rest animation so pilot steps clear of the wing
+  // before the wing settles into a solid 3-point ground tripod:
+  //   stepOut    (0.00..0.65): step out into the open camera-side pocket
+  //   wingSettle (0.22..1.00): lower base bar (y=0.12) & tilt -0.55 rad so both
+  //                            rear wingtips (y=0.25) rest solidly on ground
+  //   standTall  (0.30..1.00): straighten legs & drop arms to relaxed stance
+  const stepOut = smooth01(restBlend / 0.65);
+  const wingSettle = smooth01((restBlend - 0.22) / 0.78);
+  const standTall = smooth01((restBlend - 0.3) / 0.7);
+
+  // Wing: carried overhead in `base`, or settled cleanly in 3-point contact
+  if (wingSettle > 1e-4) {
+    // Pivot nose-up around control base bar (0, 2.55, 1.55), then rest bar at y = 0.12
+    _t1.makeTranslation(0, -2.55, -1.55);
+    _t2.makeRotationX(-0.55 * wingSettle);
+    _wingMat.makeTranslation(0, 2.55 - 2.43 * wingSettle, 1.55);
+    _wingMat.multiply(_t2).multiply(_t1);
+    _wingMat.premultiply(base);
+    parts.wing.setMatrixAt(0, _wingMat);
+  } else {
+    parts.wing.setMatrixAt(0, base);
+  }
+
+  // Pilot frame: identical to `base` in flight/run/flare; glides smoothly out
+  // beside the wing and turns into a relaxed 3/4 stance on rest
+  if (stepOut > 1e-4) {
+    _pilotMat.compose(
+      _a.set(restX * stepOut, pilotGroundDy * stepOut, restZ * stepOut),
+      _q.setFromEuler(_e.set(0, restYaw * stepOut, 0, 'YXZ')),
+      _one
+    );
+    _pilotMat.premultiply(base);
+  } else {
+    _pilotMat.copy(base);
+  }
 
   // Weight-shift inside the A-frame while flying
   const shiftX = steer * 0.72 * airBlend;
   const shiftZ = (dive * 0.52 - flare * 0.46) * airBlend;
-  const runBob = (1 - airBlend) * Math.abs(Math.sin(stride)) * 0.16;
+  const strideAmt = (1 - airBlend) * runAmp * (1 - stepOut);
+  const runBob = strideAmt * Math.abs(Math.sin(stride)) * 0.16;
 
-  // Hips blend smoothly from athletic forward launch/landing crouch (helmet crown
-  // <= 5.95, well below wing keel at 6.53+) to prone suspended flight
+  // Hips: athletic forward crouch during launch/flare (helmet well clear under
+  // wing), smooth prone suspension in flight, and tall straight standing height
+  // (3.30 -> hip-to-ankle 3.01 vs 3.12 leg length) once stepped clear
+  const groundHipY = 2.54 + runBob + (1 - runAmp) * 0.14 + standTall * 0.62;
+  const flyHipY = 3.44 - landPrep * 0.16;
   const hipX = shiftX;
-  const hipY = 2.52 + runBob + airBlend * 0.92 - landPrep * 0.16;
-  const hipZ = 0.28 * (1 - airBlend) + (-0.52 + shiftZ) * airBlend;
+  const hipY = groundHipY * (1 - airBlend) + flyHipY * airBlend;
+  const hipZ =
+    (0.28 * (1 - standTall) + 0.04 * standTall) * (1 - airBlend) +
+    (-0.52 + shiftZ) * airBlend;
   hip.set(hipX, hipY, hipZ);
 
-  // Body pitch: athletic forward run lean (0.38 rad) -> full prone (1.48 rad)
-  const bodyPitch = 0.38 + airBlend * 1.1 - landPrep * 0.38;
-  const bodyRoll = -steer * 0.28 * airBlend + sway * 0.03 * airBlend;
-  const bodyYaw = steer * 0.14 * airBlend;
+  // Body pitch: athletic forward run lean (0.38) -> straight proud stand (0.03)
+  // on rest, or full prone (1.48) in flight
+  const groundPitch = 0.38 * (1 - standTall) + 0.03 * standTall;
+  const flyPitch = 1.48 - landPrep * 0.38;
+  const bodyPitch = groundPitch * (1 - airBlend) + flyPitch * airBlend;
+  const bodyRoll =
+    -steer * 0.28 * airBlend + sway * (0.03 * airBlend + 0.012 * standTall);
+  const bodyYaw = steer * 0.14 * airBlend + 0.08 * standTall;
   _body.compose(
     hip,
     _q.setFromEuler(_e.set(bodyPitch, bodyYaw, bodyRoll, 'YXZ')),
     _one
   );
-  parts.body.setMatrixAt(0, _m.multiplyMatrices(base, _body));
+  parts.body.setMatrixAt(0, _m.multiplyMatrices(_pilotMat, _body));
 
-  // Head sits at neck top of torso and gazes forward beneath the delta wing
+  // Head sits at neck top of torso: gazes ahead under wing in flight, and holds
+  // a relaxed confident slight upward tilt once standing at rest
   _a.set(0, 2.18, 0.04).applyMatrix4(_body);
-  const headPitch = 0.08 * (1 - airBlend) - 0.12 * airBlend + dive * 0.14;
+  const groundHeadPitch = 0.08 * (1 - standTall) - 0.08 * standTall;
+  const flyHeadPitch = -0.12 + dive * 0.14;
+  const headPitch = groundHeadPitch * (1 - airBlend) + flyHeadPitch * airBlend;
+  const headYaw = steer * 0.26 * airBlend - 0.14 * standTall;
   _m.compose(
     _a,
     _q.setFromEuler(
-      _e.set(headPitch, steer * 0.26, -steer * 0.14 * airBlend, 'YXZ')
+      _e.set(headPitch, headYaw, -steer * 0.14 * airBlend, 'YXZ')
     ),
     _one
   );
-  parts.head.setMatrixAt(0, _m.premultiply(base));
+  parts.head.setMatrixAt(0, _m.premultiply(_pilotMat));
 
   const limb = (i, p, q) => {
     _d.subVectors(q, p);
@@ -332,19 +442,20 @@ export function poseGliderPilot(parts, base, pose) {
     const thick = GLIDER_LIMBS[i >> 1][1];
     _s.set(thick, thick, len);
     _q.setFromUnitVectors(_z, _d.divideScalar(len));
-    parts.limbs.setMatrixAt(i, _m.compose(p, _q, _s).premultiply(base));
+    parts.limbs.setMatrixAt(i, _m.compose(p, _q, _s).premultiply(_pilotMat));
   };
 
   for (let k = 0; k < 2; k++) {
     const side = k ? -1 : 1;
 
-    // Legs: brisk running stride on deck/flare -> streamed sleekly behind when
-    // prone -> swinging smoothly downward when landingPrep approaches 1
-    const runSwing = Math.sin(stride + k * Math.PI);
-    const runLift = Math.max(0, Math.cos(stride + k * Math.PI));
-    const standX = side * 0.56;
-    const standY = 0.08 + runLift * 0.42 * (1 - airBlend);
-    const standZ = 0.25 + runSwing * 1.05 * (1 - airBlend);
+    // Legs: brisk running stride scaled smoothly by strideAmt (0 when stopped!),
+    // natural flat standing stance when rested, streamed smoothly behind in flight
+    const runSwing = Math.sin(stride + k * Math.PI) * strideAmt;
+    const runLift = Math.max(0, Math.cos(stride + k * Math.PI)) * strideAmt;
+    const standX = side * (0.54 - 0.08 * standTall);
+    const standY = 0.02 + runLift * 0.42;
+    const standZ =
+      0.24 * (1 - standTall) + side * 0.14 * standTall + runSwing * 1.05;
 
     const flyX = side * 0.42 + shiftX * 0.95;
     const flyY =
@@ -362,7 +473,7 @@ export function poseGliderPilot(parts, base, pose) {
     _b.set(side * 0.34, -0.05, 0).applyMatrix4(_body);
     kneeDir.set(
       side * 0.06,
-      -0.18 * airBlend + 0.14 * (1 - airBlend),
+      -0.18 * airBlend + 0.12 * (1 - airBlend),
       1 - 1.15 * airBlend
     );
     joint(_a, _b, 1.56, kneeDir, knee);
@@ -371,16 +482,32 @@ export function poseGliderPilot(parts, base, pose) {
     tip.copy(_a).lerp(knee, 0.38);
     limb(4 + k, _a, tip);
 
-    // Arms: gripping the aluminum downtubes at (±1.48, 3.65, 1.41) while running
-    // -> locked firmly onto the horizontal base bar (y = 2.55, z = 1.55) in flight
+    // Arms:
+    //  - launch/flare: gripping the aluminum downtubes at (±1.48, 3.65, 1.41)
+    //  - prone flight: locked firmly onto the horizontal base bar (y=2.55, z=1.55)
+    //  - landed rest:  left arm relaxed by side, right hand casually on hip!
     shoulder.set(side * 0.78, 1.72, 0.04).applyMatrix4(_body);
     const barX = side * 1.02 + shiftX * 0.32;
-    const gripX = side * 1.48 * (1 - airBlend) + barX * airBlend;
-    const gripY = 3.65 * (1 - airBlend) + 2.55 * airBlend;
-    const gripZ = 1.41 * (1 - airBlend) + 1.55 * airBlend;
-    hand.set(gripX, gripY, gripZ);
+    const activeGripX = side * 1.48 * (1 - airBlend) + barX * airBlend;
+    const activeGripY = 3.65 * (1 - airBlend) + 2.55 * airBlend;
+    const activeGripZ = 1.41 * (1 - airBlend) + 1.55 * airBlend;
 
-    outward.set(side * 0.9, -0.35, -0.35);
+    // Relaxed post-flight hand targets (side > 0 = left relaxed, side < 0 = right on hip)
+    const restHandX = side > 0 ? 1.02 : -0.76;
+    const restHandY = side > 0 ? 2.82 : 3.48;
+    const restHandZ = side > 0 ? 0.16 : 0.14;
+
+    hand.set(
+      activeGripX + (restHandX - activeGripX) * standTall,
+      activeGripY + (restHandY - activeGripY) * standTall,
+      activeGripZ + (restHandZ - activeGripZ) * standTall
+    );
+
+    outward.set(
+      side * (0.9 + 0.4 * standTall),
+      -0.35 + 0.35 * standTall * (side < 0 ? 1 : -0.3),
+      -0.35 + 0.1 * standTall
+    );
     joint(shoulder, hand, 1.05, outward, elbow);
     limb(6 + k, shoulder, elbow);
     limb(8 + k, elbow, hand);

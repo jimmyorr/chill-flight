@@ -15,7 +15,14 @@ import {camera} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {boatMat} from './boat-models.js';
 import {getElevation} from './terrain-geometry.js';
-import {isGroundDrawn} from './terrain-chunks.js';
+import {
+  breakwaterTop,
+  drawnGroundHeight,
+  isGroundDrawn,
+  rampTop,
+  sampleRoad,
+} from './terrain-chunks.js';
+import {precipitation} from './weather-manager.js';
 import {snowPuff, throwUp} from './particles.js';
 import {laySoftShadow, softShadow} from './tire-tracks.js';
 import {
@@ -50,8 +57,10 @@ import {
 } from './glider-logic.js';
 import {
   GLIDER_LIMB_COUNT,
+  REST_PILOT_OFFSET,
   WING_TIP_Y,
   WINDSOCK_LOCAL,
+  chooseRestSpot,
   gliderLimbColor,
   gliderWingModel,
   launchDeckModel,
@@ -116,6 +125,7 @@ const eye = {
 };
 const round = lookAbout(ROUND.PITCH);
 const reveal = {active: false, targetYaw: Math.PI, pull: 0};
+const restSpot = {x: REST_PILOT_OFFSET.x, z: REST_PILOT_OFFSET.z, yaw: -0.45};
 
 // Scratch math objects (zero hot-loop allocations)
 const _base = new THREE.Matrix4();
@@ -606,16 +616,33 @@ restartBtn.addEventListener('click', restartLaunch);
 backBtn.addEventListener('click', stepOff);
 againBtn.addEventListener('click', restartLaunch);
 
+// Exact drawn surface height at (x, z): matches the visible terrain mesh,
+// raised highway / bridge decks, access roads, race tracks, breakwaters, and
+// ramps so landing anywhere plants boots cleanly on top of the surface.
+const _roadSample = {};
+function surfaceHeight(x, z) {
+  let y = drawnGroundHeight(x, z);
+  if (sampleRoad(x, z, _roadSample)) y = Math.max(y, _roadSample.height);
+  return Math.max(y, breakwaterTop(x, z), rampTop(x, z));
+}
+
 // --- RENDERING: GLIDER, PILOT, DECKS, THERMALS & PARTICLES ---
 const pose = {
   airBlend: 0,
   landPrep: 0,
+  runAmp: 0,
+  restBlend: 0,
+  pilotGroundDy: 0,
+  restX: REST_PILOT_OFFSET.x,
+  restZ: REST_PILOT_OFFSET.z,
+  restYaw: -0.45,
   steer: 0,
   dive: 0,
   flare: 0,
   stride: 0,
   sway: 0,
 };
+const _pilotWorld = new THREE.Vector3();
 
 function drawGlider() {
   dressGlider(state.planeColor);
@@ -624,29 +651,110 @@ function drawGlider() {
 
   const sinY = Math.sin(g.yaw);
   const cosY = Math.cos(g.yaw);
-  const cosP = Math.cos(g.pitch);
-  const sinP = Math.sin(g.pitch);
+  const grounded = g.phase === 'flare' || g.phase === 'landed';
 
-  // Forward (+Z), pilot-left (+X), and up (+Y) basis pitched and banked
-  _z.set(sinY * cosP, sinP, cosY * cosP).normalize();
-  _x0.set(cosY, 0, -sinY);
-  _y0.crossVectors(_z, _x0).normalize();
-  const cb = Math.cos(g.bank);
-  const sb = Math.sin(g.bank);
-  // Positive bank (left turn) dips +X (left wingtip) down toward -Y
-  _x.copy(_x0).multiplyScalar(cb).addScaledVector(_y0, -sb);
-  _y.copy(_y0).multiplyScalar(cb).addScaledVector(_x0, sb);
+  // Gentle organic mountain-breeze motion while soaring (matching the living
+  // air drift of Chill Flight's airplanes: livelier in thermals & rain, fading
+  // cleanly to zero on the launch deck and ground).
+  const airAmt = g.phase === 'glide' ? g.airBlend : 0;
+  const airMult =
+    airAmt *
+    (1 +
+      (precipitation?.rain || 0) * 1.15 +
+      Math.max(g.thermal, g.ridge * 0.6) * 0.45);
+  const breezeRoll =
+    (Math.sin(time * 0.72) * 0.032 + Math.sin(time * 1.48 + 1.1) * 0.016) *
+    airMult;
+  const breezePitch =
+    (Math.cos(time * 0.85 + 0.4) * 0.018 + Math.sin(time * 1.73) * 0.009) *
+    airMult;
+  const breezeBobY =
+    (Math.sin(time * 0.68) * 0.36 + Math.sin(time * 1.37 + 0.7) * 0.16) *
+    airMult;
+  const breezeDriftX = Math.sin(time * 0.54 + 2.0) * 0.32 * airMult;
 
-  _base.makeBasis(_x, _y, _z).scale(_s.setScalar(BIG));
-  _base.setPosition(g.x, g.y, g.z);
+  if (grounded) {
+    // Align parked wing & boots cleanly to the drawn ground / road slope so
+    // nothing floats or sinks on hillsides, viaducts, or highway shoulders
+    let gx;
+    let gz;
+    if (
+      sampleRoad(g.x, g.z, _roadSample) &&
+      _roadSample.height >= drawnGroundHeight(g.x, g.z) - 0.1
+    ) {
+      gx = THREE.MathUtils.clamp(_roadSample.slopeX, -0.42, 0.42);
+      gz = THREE.MathUtils.clamp(_roadSample.slopeZ, -0.42, 0.42);
+    } else {
+      const span = 7;
+      gx = THREE.MathUtils.clamp(
+        (surfaceHeight(g.x + span, g.z) - surfaceHeight(g.x - span, g.z)) /
+          (2 * span),
+        -0.42,
+        0.42
+      );
+      gz = THREE.MathUtils.clamp(
+        (surfaceHeight(g.x, g.z + span) - surfaceHeight(g.x, g.z - span)) /
+          (2 * span),
+        -0.42,
+        0.42
+      );
+    }
+    _y.set(-gx, 1, -gz).normalize();
+    _z.set(sinY, 0, cosY);
+    _z.addScaledVector(_y, -_z.dot(_y)).normalize();
+    _x.crossVectors(_y, _z).normalize();
+    _base.makeBasis(_x, _y, _z).scale(_s.setScalar(BIG));
+    _base.setPosition(g.x, g.y, g.z);
+  } else {
+    const pitch = g.pitch + breezePitch;
+    const bank = g.bank + breezeRoll;
+    const cosP = Math.cos(pitch);
+    const sinP = Math.sin(pitch);
+
+    // Forward (+Z), pilot-left (+X), and up (+Y) basis pitched and banked
+    _z.set(sinY * cosP, sinP, cosY * cosP).normalize();
+    _x0.set(cosY, 0, -sinY);
+    _y0.crossVectors(_z, _x0).normalize();
+    const cb = Math.cos(bank);
+    const sb = Math.sin(bank);
+    // Positive bank (left turn) dips +X (left wingtip) down toward -Y
+    _x.copy(_x0).multiplyScalar(cb).addScaledVector(_y0, -sb);
+    _y.copy(_y0).multiplyScalar(cb).addScaledVector(_x0, sb);
+
+    _base.makeBasis(_x, _y, _z).scale(_s.setScalar(BIG));
+    _base.setPosition(
+      g.x + _x0.x * breezeDriftX,
+      g.y + breezeBobY,
+      g.z + _x0.z * breezeDriftX
+    );
+  }
+
+  // Ground the stepped-out resting pilot precisely onto the visible surface at
+  // their standing spot (handles road curbs & meadow undulations cleanly)
+  let pilotGroundDy = 0;
+  if (g.restBlend > 0.001) {
+    _pilotWorld.set(restSpot.x, 0, restSpot.z).applyMatrix4(_base);
+    const targetGround = surfaceHeight(_pilotWorld.x, _pilotWorld.z);
+    pilotGroundDy = THREE.MathUtils.clamp(
+      (targetGround - _pilotWorld.y) / BIG,
+      -2.2,
+      2.2
+    );
+  }
 
   pose.airBlend = g.airBlend;
   pose.landPrep = g.landPrep;
+  pose.runAmp = g.runAmp;
+  pose.restBlend = g.restBlend;
+  pose.pilotGroundDy = pilotGroundDy;
+  pose.restX = restSpot.x;
+  pose.restZ = restSpot.z;
+  pose.restYaw = restSpot.yaw;
   pose.steer = g.steer;
   pose.dive = g.dive;
   pose.flare = g.flare;
   pose.stride = g.runStride;
-  pose.sway = Math.sin(time * 2.2);
+  pose.sway = Math.sin(time * 1.45);
   poseGliderPilot(parts, _base, pose);
   for (const m of Object.values(parts)) m.instanceMatrix.needsUpdate = true;
 
@@ -654,7 +762,7 @@ function drawGlider() {
   const {sunX, sunY, sunZ} = state;
   const flat = Math.hypot(sunX, sunZ) || 1;
   const away = Math.min(2.4, flat / Math.max(0.08, sunY));
-  const high = Math.max(0, g.y - getElevation(g.x, g.z));
+  const high = Math.max(0, g.y - surfaceHeight(g.x, g.z));
   const fade = THREE.MathUtils.clamp(1 - high / 260, 0, 1);
   if (fade > 0.02) {
     shadow.visible = true;
@@ -808,12 +916,12 @@ function lookAfter(delta) {
   let ahead;
   let rise;
   if (over) {
-    // Cinematic look-back reveal framing the landed pilot & wing in the lower
-    // third while gazing up at the towering giant mountain behind them
-    back = 27 + reveal.pull * 7;
-    up = 8.5 + reveal.pull * 2.5;
+    // Cinematic look-back reveal framing the parked delta wing and standing
+    // pilot comfortably above bottom buttons while gazing up at the peak
+    back = 25 + reveal.pull * 7;
+    up = 7.5 + reveal.pull * 2.5;
     ahead = 65;
-    rise = 8 + reveal.pull * 7;
+    rise = 7.0 + reveal.pull * 5.0;
     const c = Math.cos(round.pitch);
     const d = Math.sin(round.pitch);
     [back, up] = [back * c + up * d, up * c - back * d];
@@ -834,7 +942,7 @@ function lookAfter(delta) {
 
   const cx = eye.x - sin * back;
   const cz = eye.z - cos * back;
-  const floorY = Math.max(WATER_LEVEL + 3, getElevation(cx, cz) + 4.5);
+  const floorY = Math.max(WATER_LEVEL + 3, surfaceHeight(cx, cz) + 4.5);
   const cy = Math.max(eye.y + up, floorY);
 
   camera.position.set(cx, cy, cz);
@@ -870,7 +978,7 @@ function glideAlong(delta) {
       dt,
       input,
       activeGiant,
-      getElevation,
+      surfaceHeight,
       thermals,
       WATER_LEVEL
     );
@@ -898,13 +1006,15 @@ function glideAlong(delta) {
 
     if (!over && glider.done) {
       over = true;
-      // Pan gently around to gaze back up at the mountain launch summit!
+      // Pan gently around to gaze back up at the mountain launch summit, and
+      // step the pilot into the open camera-side pocket beside the parked wing
       const toPeakYaw = Math.atan2(
         activeGiant.X - glider.x,
         activeGiant.Z - glider.z
       );
       reveal.targetYaw = turnTo(toPeakYaw - eye.yaw);
       reveal.active = true;
+      chooseRestSpot(turnTo(toPeakYaw - glider.yaw), restSpot);
       finger = null;
       showThumb();
       end.hidden = false;
