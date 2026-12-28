@@ -365,6 +365,7 @@ function ensureFishingWater() {
       uLocalSpan: {value: LOCAL_DEPTH_SPAN},
       uLocalRadius: {value: LOCAL_WATER_RADIUS},
       uRipples: {value: rippleVecs},
+      uRippleCount: {value: 0},
       uPilings: {value: pilingVecs},
       uPilingCount: {value: 0},
       uSpotClarity: {value: 0.7},
@@ -413,6 +414,7 @@ function ensureFishingWater() {
     uniform vec3 uSunDirection;
     uniform float uSwellScale;
     uniform vec4 uRipples[${MAX_RIPPLES}];
+    uniform int uRippleCount;
     varying vec3 vWorldPos;
     varying vec3 vSmoothNormal;
     varying vec2 vLocalUV;
@@ -420,9 +422,16 @@ function ensureFishingWater() {
     varying float vRadial;
     varying float vDistanceXZ;
     varying float vFogDepth;
+    varying float vCloudShade;
+    #ifdef USE_FOG
+      varying float vMist;
+      varying vec3 vMistColor;
+    #endif
     ${WATER_SWELL_GLSL}
     ${SKY_TABLE_GLSL}
     ${FOG_SKY_VERTEX_GLSL}
+    ${CLOUD_SHADOW_GLSL}
+    ${GROUND_FOG_GLSL}
     void main() {
       float rawR = length(position.xz);
       vec2 localXZ = position.xz;
@@ -449,18 +458,17 @@ function ensureFishingWater() {
       vec3 swellN = swell(wp.xz, uTime) * swellCalm;
 
       float rippleY = 0.0;
-      if (vRadial < uLocalRadius) {
+      if (uRippleCount > 0 && vRadial < uLocalRadius) {
         for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+          if (i >= uRippleCount) break;
           vec4 rp = uRipples[i];
           float age = uTime - rp.z;
-          if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
-            float dist = length(wp.xz - rp.xy);
-            float front = age * 7.2;
-            float rd = (dist - front) * 0.42;
-            float band = exp(-(rd * rd));
-            float fade = (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
-            rippleY += sin((dist - front) * 2.15) * band * fade * fade * rp.w * 0.22;
-          }
+          float dist = length(wp.xz - rp.xy);
+          float front = age * 7.2;
+          float rd = (dist - front) * 0.42;
+          float band = exp(-(rd * rd));
+          float fade = (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
+          rippleY += sin((dist - front) * 2.15) * band * fade * fade * rp.w * 0.22;
         }
         rippleY *= (1.0 - outsideLocal);
       }
@@ -468,10 +476,13 @@ function ensureFishingWater() {
       wp.y += swellN.x + rippleY;
       vWorldPos = wp;
       vSmoothNormal = normalize(vec3(-swellN.y, 1.0, -swellN.z));
+      vCloudShade = cloudShadowAt(wp);
       vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
       vFogDepth = -mvPosition.z;
       #ifdef USE_FOG
         fogSkyVertex(wp);
+        vMist = groundFogAlong(cameraPosition, wp);
+        vMistColor = groundFogColor(vFogSky, cameraPosition, wp);
       #endif
       gl_Position = projectionMatrix * mvPosition;
     }
@@ -499,6 +510,7 @@ function ensureFishingWater() {
     uniform sampler2D uLocalDepthTex;
     uniform float uLocalRadius;
     uniform vec4 uRipples[${MAX_RIPPLES}];
+    uniform int uRippleCount;
     uniform vec2 uPilings[${MAX_PILINGS}];
     uniform float uPilingCount;
     uniform float uSpotClarity;
@@ -515,6 +527,8 @@ function ensureFishingWater() {
         uniform float fogNear;
         uniform float fogFar;
       #endif
+      varying float vMist;
+      varying vec3 vMistColor;
     #endif
     varying vec3 vWorldPos;
     varying vec3 vSmoothNormal;
@@ -523,13 +537,12 @@ function ensureFishingWater() {
     varying float vRadial;
     varying float vDistanceXZ;
     varying float vFogDepth;
+    varying float vCloudShade;
     ${HAZE_SUN_GLSL}
     ${SKY_TABLE_GLSL}
     ${FAR_SEA_GLSL}
     ${FOG_SKY_FRAGMENT_GLSL}
     ${CLOUD_GLSL}
-    ${CLOUD_SHADOW_GLSL}
-    ${GROUND_FOG_GLSL}
 
     void main() {
       // Compute screen-space pixel footprint before any branch or discard so
@@ -588,29 +601,28 @@ function ensureFishingWater() {
 
       // Interactive bobber, cast, swirl, nibble, and fight wake rings
       float ringSparkle = 0.0;
-      if (vRadial < uLocalRadius && rippleAA > 0.02) {
+      if (uRippleCount > 0 && vRadial < uLocalRadius && rippleAA > 0.02) {
         for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+          if (i >= uRippleCount) break;
           vec4 rp = uRipples[i];
           float age = uTime - rp.z;
-          if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
-            vec2 toP = wp - rp.xy;
-            float d = length(toP);
-            float front = age * 7.2;
-            float delta = d - front;
-            float env = exp(-delta * delta * 0.16) * (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
-            if (env > 0.004) {
-              vec2 dir = toP / max(d, 0.05);
-              float wave = cos(delta * 2.15) * env * env * rp.w * rippleAA;
-              slope += dir * (wave * 0.42);
-              ringSparkle += max(0.0, sin(delta * 2.15)) * env * env * rp.w * rippleAA;
-            }
+          vec2 toP = wp - rp.xy;
+          float d = length(toP);
+          float front = age * 7.2;
+          float delta = d - front;
+          float env = exp(-delta * delta * 0.16) * (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
+          if (env > 0.004) {
+            vec2 dir = toP / max(d, 0.05);
+            float wave = cos(delta * 2.15) * env * env * rp.w * rippleAA;
+            slope += dir * (wave * 0.42);
+            ringSparkle += max(0.0, sin(delta * 2.15)) * env * env * rp.w * rippleAA;
           }
         }
       }
 
       // Concentric contact rings hugging wooden pier pilings
       float pilingFoam = hullFoam;
-      if (uPilingCount > 0.5 && vRadial < 80.0) {
+      if (uPilingCount > 0.5 && vRadial < 28.0) {
         for (int i = 0; i < ${MAX_PILINGS}; i++) {
           if (float(i) >= uPilingCount) break;
           vec2 toPost = wp - uPilings[i];
@@ -627,7 +639,7 @@ function ensureFishingWater() {
       }
 
       vec3 n = normalize(vSmoothNormal + vec3(slope.x, 0.0, slope.y));
-      float cloudShade = cloudShadowAt(vWorldPos);
+      float cloudShade = vCloudShade;
 
       // Translucent shallow turquoise -> rich marine/tarn blue-teal
       float deep = smoothstep(1.8, 10.5, depth);
@@ -660,7 +672,7 @@ function ensureFishingWater() {
       float cosTheta = clamp(dot(viewDir, nF), 0.05, 1.0);
       float skyFresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 5.0);
       vec3 reflected = skyFromTable(reflDir, uSunDirection);
-      if (uShowClouds && skyFresnel > 0.08) {
+      if (uShowClouds && uCloudDensity > 0.02 && skyFresnel > 0.12 && vDistanceXZ < uRenderRadius * 0.95) {
         vec4 reflClouds = cloudsAlong(vWorldPos, reflDir, uCloudHeight, uCloudDensity, uSkyTime,
                                       uSunDirection, uTopColor, uBottomColor);
         reflected = mix(reflected, reflClouds.rgb, reflClouds.a);
@@ -758,8 +770,7 @@ function ensureFishingWater() {
         #endif
         float xzFogFactor = smoothstep(0.9, 0.99, vDistanceXZ / max(uRenderRadius, 1.0)) * uNearEdgeFade;
         float finalFogFactor = max(fogFactor, xzFogFactor);
-        float mistHere = groundFogAlong(cameraPosition, vWorldPos);
-        col = mix(col, groundFogColor(fogSkyColor, cameraPosition, vWorldPos), mistHere);
+        col = mix(col, vMistColor, vMist);
         col = mix(col, fogSkyColor, finalFogFactor);
       #endif
 
@@ -1811,6 +1822,7 @@ function settleSpot(which) {
   w.uniforms.uWaveCalm.value =
     spot.id === 'pond' ? 0.92 : spot.id === 'pier' ? 0.48 : 0.08;
   w.uniforms.uSwellScale.value = SPOT_SWELL_SCALE[spot.id];
+  w.uniforms.uRippleCount.value = 0;
   w.mesh.position.set(spot.x, WATER_LEVEL, spot.z);
   w.mesh.visible = true;
   hideChunkWater();
@@ -2195,12 +2207,17 @@ function stepFishingFrame(delta) {
     spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.95);
   }
 
-  // Push ripple ring buffer to the fishing water shader
+  // Push only active ripples compacted to the front of the shader buffer
   if (waterObj) {
+    let activeCount = 0;
     for (let i = 0; i < MAX_RIPPLES; i++) {
       const it = ripples.items[i];
-      waterObj.rippleVecs[i].set(it.x, it.z, it.start, it.amp);
+      const age = wTime - it.start;
+      if (age > 0 && age < RIPPLE_DURATION && it.amp > 0.001) {
+        waterObj.rippleVecs[activeCount++].set(it.x, it.z, it.start, it.amp);
+      }
     }
+    waterObj.uniforms.uRippleCount.value = activeCount;
   }
 
   // Position the spot's deck or buoyant fishing boat
