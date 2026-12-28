@@ -32,6 +32,7 @@ import {planeGroup} from './airplane.js';
 import {boatMat} from './boat-models.js';
 import {
   WATER_SWELL_GLSL,
+  chunks,
   getElevation,
   waterUniforms,
 } from './terrain-geometry.js';
@@ -97,11 +98,15 @@ const OFFER = 850;
 const FORGET = 1150;
 const FOV = {WIDE: 54, TALL: 68};
 const LOCAL_WATER_RADIUS = 235;
+const OUTER_WATER_RADIUS = 8500;
 const LOCAL_DEPTH_RES = 128;
 const LOCAL_DEPTH_SPAN = LOCAL_WATER_RADIUS * 2;
 const MAX_PILINGS = 6;
 const AMBIENT_FISH_COUNT = 6;
 const SPRAY_COLOR = new THREE.Color(0xeef7fc);
+// Shared vertical swell scale between the fishing water vertex shader,
+// floating bobber, and buoyant skiff so nothing slices or drifts apart.
+const SPOT_SWELL_SCALE = {pond: 0.06, pier: 0.45, boat: 0.85};
 
 const params = new URLSearchParams(window.location.search);
 const fishingParam = params.get('fishing');
@@ -141,19 +146,50 @@ function getSpots() {
 
 // --- LOCAL CLOSE-UP FISHING WATER ---
 // Built lazily on first entry (behind the fade curtain) so players who never
-// fish pay zero shader compile time or GPU memory.
+// fish pay zero shader compile time or GPU memory. While fishing is active,
+// chunk water meshes are hidden and this single surface spans smoothly from
+// fine close-up rings out to the draw-distance horizon, eliminating dual-mesh
+// Z-fighting and swell slicing.
 let waterObj = null; // {mesh, mat, uniforms, depthTex, depthData}
+const hiddenChunkWater = new Set();
 
-function buildPolarDiscGeometry(radius = LOCAL_WATER_RADIUS) {
-  // Dense rings near the angler (0.6..60 u), opening gradually out to 235 u
+function hideChunkWater() {
+  for (const chunk of chunks.values()) {
+    const w = chunk.userData?.water;
+    if (w && w.visible) {
+      w.visible = false;
+      hiddenChunkWater.add(w);
+    }
+  }
+}
+
+function restoreChunkWater() {
+  for (const w of hiddenChunkWater) {
+    w.visible = true;
+  }
+  hiddenChunkWater.clear();
+}
+
+function buildPolarDiscGeometry(
+  localRadius = LOCAL_WATER_RADIUS,
+  outerRadius = OUTER_WATER_RADIUS
+) {
+  // Dense rings near the angler (0.8..235 u) for close-up ripples and swells,
+  // then geometric rings out to outerRadius (rescaled in the vertex shader to
+  // match the active preset's uRenderRadius cleanly).
   const radii = [];
   let r = 0.8;
-  while (r < radius) {
+  while (r < localRadius) {
     radii.push(r);
     const step = r < 24 ? 1.4 : r < 70 ? 2.8 : r < 140 ? 6.0 : 12.0;
     r += step;
   }
-  radii.push(radius);
+  radii.push(localRadius);
+  const outerRings = 24;
+  for (let k = 1; k <= outerRings; k++) {
+    const u = k / outerRings;
+    radii.push(localRadius + (outerRadius - localRadius) * u * u);
+  }
   const segs = 64;
   const pos = [0, 0, 0];
   const idx = [];
@@ -286,6 +322,8 @@ function ensureFishingWater() {
       uTopColor: terrainUniforms.uTopColor,
       uBottomColor: terrainUniforms.uBottomColor,
       uStormSky: terrainUniforms.uStormSky,
+      uRenderRadius: terrainUniforms.uRenderRadius,
+      uNearEdgeFade: terrainUniforms.uNearEdgeFade,
       uSpecularDir: waterUniforms.uSpecularDir,
       uSunColor: waterUniforms.uSunColor,
       uGlitterWarm: waterUniforms.uGlitterWarm,
@@ -296,7 +334,6 @@ function ensureFishingWater() {
       uMoonDir: moonlightUniforms.uMoonDir,
       uMoonBright: moonlightUniforms.uMoonBright,
       uLocalDepthTex: {value: depthTex},
-      uLocalOrigin: {value: new THREE.Vector2(0, 0)},
       uLocalSpan: {value: LOCAL_DEPTH_SPAN},
       uLocalRadius: {value: LOCAL_WATER_RADIUS},
       uRipples: {value: rippleVecs},
@@ -304,6 +341,7 @@ function ensureFishingWater() {
       uPilingCount: {value: 0},
       uSpotClarity: {value: 0.7},
       uWaveCalm: {value: 0.5},
+      uSwellScale: {value: SPOT_SWELL_SCALE.pond},
       uBoatHull: {value: new THREE.Vector4(0, 0, 0, 0)},
       uBoatDir: {value: new THREE.Vector2(0, 1)},
     },
@@ -323,6 +361,8 @@ function ensureFishingWater() {
   uniforms.uTopColor = terrainUniforms.uTopColor;
   uniforms.uBottomColor = terrainUniforms.uBottomColor;
   uniforms.uStormSky = terrainUniforms.uStormSky;
+  uniforms.uRenderRadius = terrainUniforms.uRenderRadius;
+  uniforms.uNearEdgeFade = terrainUniforms.uNearEdgeFade;
   uniforms.uSpecularDir = waterUniforms.uSpecularDir;
   uniforms.uSunColor = waterUniforms.uSunColor;
   uniforms.uGlitterWarm = waterUniforms.uGlitterWarm;
@@ -337,43 +377,64 @@ function ensureFishingWater() {
   const vertexShader = `
     uniform float uTime;
     uniform sampler2D uLocalDepthTex;
-    uniform vec2 uLocalOrigin;
     uniform float uLocalSpan;
     uniform float uLocalRadius;
+    uniform float uRenderRadius;
     uniform vec3 uSunDirection;
-    uniform float uWaveCalm;
+    uniform float uSwellScale;
     uniform vec4 uRipples[${MAX_RIPPLES}];
     varying vec3 vWorldPos;
     varying vec3 vSmoothNormal;
     varying vec2 vLocalUV;
+    varying vec2 vLocalXZ;
     varying float vRadial;
+    varying float vDistanceXZ;
     varying float vFogDepth;
     ${WATER_SWELL_GLSL}
     ${SKY_TABLE_GLSL}
     ${FOG_SKY_VERTEX_GLSL}
     void main() {
-      vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
-      vRadial = length(position.xz);
-      vLocalUV = clamp((wp.xz - uLocalOrigin) / uLocalSpan + 0.5, 0.004, 0.996);
-      float depth = texture2D(uLocalDepthTex, vLocalUV).r * 24.0;
-      float swellCalm = smoothstep(1.0, 6.0, depth);
-      vec3 swellN = swell(wp.xz, uTime) * swellCalm;
-      // Lift inside the patch so coarse chunk water chords never poke through
-      // curved troughs; tapers smoothly to 0 at the outer rim.
-      float rimLift = 0.28 * (1.0 - smoothstep(uLocalRadius * 0.8, uLocalRadius, vRadial));
-      float rippleY = 0.0;
-      for (int i = 0; i < ${MAX_RIPPLES}; i++) {
-        vec4 rp = uRipples[i];
-        float age = uTime - rp.z;
-        if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
-          float dist = length(wp.xz - rp.xy);
-          float front = age * 7.2;
-          float band = exp(-pow((dist - front) * 0.42, 2.0));
-          float fade = (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
-          rippleY += sin((dist - front) * 2.15) * band * fade * fade * rp.w * 0.24;
-        }
+      float rawR = length(position.xz);
+      vec2 localXZ = position.xz;
+      if (rawR > uLocalRadius) {
+        float frac = clamp(
+          (rawR - uLocalRadius) / (${OUTER_WATER_RADIUS.toFixed(1)} - uLocalRadius),
+          0.0,
+          1.0
+        );
+        float maxR = max(uRenderRadius * 1.03, uLocalRadius + 400.0);
+        float worldR = mix(uLocalRadius, maxR, frac);
+        localXZ *= worldR / rawR;
       }
-      wp.y += swellN.x + rippleY + rimLift;
+      vec3 wp = (modelMatrix * vec4(localXZ.x, 0.0, localXZ.y, 1.0)).xyz;
+      vLocalXZ = localXZ;
+      vRadial = length(localXZ);
+      vDistanceXZ = length(wp.xz - cameraPosition.xz);
+      vLocalUV = clamp(localXZ / uLocalSpan + 0.5, 0.004, 0.996);
+
+      float outsideLocal = smoothstep(uLocalRadius * 0.82, uLocalRadius, vRadial);
+      float depth = mix(texture2D(uLocalDepthTex, vLocalUV).r * 24.0, 12.0, outsideLocal);
+      float swellDistFade = 1.0 - smoothstep(220.0, 480.0, vRadial);
+      float swellCalm = smoothstep(1.0, 6.0, depth) * uSwellScale * swellDistFade;
+      vec3 swellN = swell(wp.xz, uTime) * swellCalm;
+
+      float rippleY = 0.0;
+      if (vRadial < uLocalRadius) {
+        for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+          vec4 rp = uRipples[i];
+          float age = uTime - rp.z;
+          if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
+            float dist = length(wp.xz - rp.xy);
+            float front = age * 7.2;
+            float band = exp(-pow((dist - front) * 0.42, 2.0));
+            float fade = (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
+            rippleY += sin((dist - front) * 2.15) * band * fade * fade * rp.w * 0.22;
+          }
+        }
+        rippleY *= (1.0 - outsideLocal);
+      }
+
+      wp.y += swellN.x + rippleY;
       vWorldPos = wp;
       vSmoothNormal = normalize(vec3(-swellN.y, 1.0, -swellN.z));
       vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
@@ -399,6 +460,8 @@ function ensureFishingWater() {
     uniform float uWhitecaps;
     uniform vec3 uTopColor;
     uniform vec3 uBottomColor;
+    uniform float uRenderRadius;
+    uniform float uNearEdgeFade;
     uniform sampler2D uWaterReflTex;
     uniform mat4 uWaterReflMatrix;
     uniform float uWaterReflAmt;
@@ -423,7 +486,9 @@ function ensureFishingWater() {
     varying vec3 vWorldPos;
     varying vec3 vSmoothNormal;
     varying vec2 vLocalUV;
+    varying vec2 vLocalXZ;
     varying float vRadial;
+    varying float vDistanceXZ;
     varying float vFogDepth;
     ${HAZE_SUN_GLSL}
     ${SKY_TABLE_GLSL}
@@ -434,80 +499,99 @@ function ensureFishingWater() {
     ${GROUND_FOG_GLSL}
 
     void main() {
+      // Compute screen-space pixel footprint before any branch or discard so
+      // 2x2 pixel quads keep well-defined derivatives along shorelines and
+      // grazing high-DPI angles never alias into moire stippling.
+      vec2 dLpX = dFdx(vLocalXZ);
+      vec2 dLpY = dFdy(vLocalXZ);
+      float footprint = length(abs(dLpX) + abs(dLpY));
+      float rippleAA = 1.0 - smoothstep(1.2, 5.5, footprint);
+      float nearRippleFade = (1.0 - smoothstep(160.0, 900.0, vRadial)) * rippleAA;
+
+      float outsideLocal = smoothstep(uLocalRadius * 0.82, uLocalRadius, vRadial);
       vec4 localInfo = texture2D(uLocalDepthTex, vLocalUV);
-      float depth = localInfo.r * 24.0;
-      float shoreDist = localInfo.g * 48.0;
-      if (depth < 0.04) discard;
+      float depth = mix(localInfo.r * 24.0, 12.0, outsideLocal);
+      float shoreDist = mix(localInfo.g * 48.0, 48.0, outsideLocal);
+      if (outsideLocal < 0.5 && depth < 0.04) discard;
 
       vec2 wp = vWorldPos.xz;
+      vec2 lp = vLocalXZ;
+      float wt = mod(uTime, 628.3185);
+
       float hullFoam = 0.0;
-      if (uBoatHull.z > 0.5) {
+      if (uBoatHull.z > 0.5 && vRadial < 30.0) {
         vec2 rel = wp - uBoatHull.xy;
         vec2 fwd = uBoatDir;
         vec2 right = vec2(fwd.y, -fwd.x);
         float lz = dot(rel, fwd);
         float lx = dot(rel, right);
         float ell = length(vec2(lx / uBoatHull.w, lz / uBoatHull.z));
-        if (ell > 0.94 && ell < 1.85) {
-          float ringP = (ell - 1.0) * 14.0 - uTime * 2.1;
+        if (ell < 0.94) discard;
+        if (ell > 0.96 && ell < 1.85) {
+          float ringP = (ell - 1.0) * 14.0 - wt * 2.1;
           float env = 1.0 - smoothstep(1.0, 1.82, ell);
           hullFoam = max((1.0 - smoothstep(0.98, 1.2, ell)) * 0.7,
-                         smoothstep(0.55, 0.95, sin(ringP)) * env * 0.42);
+                         smoothstep(0.55, 0.95, sin(ringP)) * env * 0.42) * rippleAA;
         }
       }
 
       vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      float nearPatch = 1.0 - smoothstep(uLocalRadius * 0.58, uLocalRadius * 0.95, vRadial);
+      float nearPatch = 1.0 - outsideLocal;
       float dayLit = max(smoothstep(-0.14, 0.14, uSunDirection.y), 0.18 + uMoonBright * 0.36);
 
-      // Gentle close-range multi-scale ripples + analytic expanding ripple rings
-      float t = uTime * 1.45;
-      float calmScale = mix(1.0, 0.48, uWaveCalm);
-      vec2 rp1 = wp * 0.17;
-      vec2 rp2 = wp * 0.46;
-      float w1 = sin(dot(rp1, vec2(0.82, 0.57)) + t);
-      float w2 = sin(dot(rp1, vec2(-0.55, 0.83)) + t * 1.25);
-      float w3 = sin(dot(rp2, vec2(0.91, -0.41)) - t * 1.65);
-      float w4 = sin(dot(rp2, vec2(0.32, 0.95)) + t * 1.9);
-      vec2 slope = vec2(
-        (w1 * 0.65 - w2 * 0.5 + w3 * 0.4 + w4 * 0.3),
-        (w1 * 0.5 + w2 * 0.65 - w3 * 0.3 + w4 * 0.45)
-      ) * (0.068 * calmScale * smoothstep(0.15, 2.5, depth));
+      // Gentle precision-safe local ripples attenuated by pixel footprint
+      vec2 slope = vec2(0.0);
+      if (nearRippleFade > 0.002) {
+        float t = wt * 1.45;
+        float calmScale = mix(1.0, 0.34, uWaveCalm);
+        vec2 rp1 = lp * 0.16;
+        vec2 rp2 = lp * 0.42;
+        float w1 = sin(dot(rp1, vec2(0.82, 0.57)) + t);
+        float w2 = sin(dot(rp1, vec2(-0.55, 0.83)) + t * 1.25);
+        float w3 = sin(dot(rp2, vec2(0.91, -0.41)) - t * 1.65);
+        float w4 = sin(dot(rp2, vec2(0.32, 0.95)) + t * 1.9);
+        slope = vec2(
+          (w1 * 0.65 - w2 * 0.5 + w3 * 0.4 + w4 * 0.3),
+          (w1 * 0.5 + w2 * 0.65 - w3 * 0.3 + w4 * 0.45)
+        ) * (0.062 * calmScale * nearRippleFade * smoothstep(0.15, 2.5, depth));
+      }
 
       // Interactive bobber, cast, nibble, and splash rings
       float ringSparkle = 0.0;
-      for (int i = 0; i < ${MAX_RIPPLES}; i++) {
-        vec4 rp = uRipples[i];
-        float age = uTime - rp.z;
-        if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
-          vec2 toP = wp - rp.xy;
-          float d = length(toP);
-          float front = age * 7.2;
-          float delta = d - front;
-          float env = exp(-delta * delta * 0.16) * (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
-          if (env > 0.004) {
-            vec2 dir = toP / max(d, 0.05);
-            float wave = cos(delta * 2.15) * env * env * rp.w;
-            slope += dir * (wave * 0.42);
-            ringSparkle += max(0.0, sin(delta * 2.15)) * env * env * rp.w;
+      if (vRadial < uLocalRadius && rippleAA > 0.02) {
+        for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+          vec4 rp = uRipples[i];
+          float age = uTime - rp.z;
+          if (age > 0.0 && age < ${RIPPLE_DURATION.toFixed(1)} && rp.w > 0.001) {
+            vec2 toP = wp - rp.xy;
+            float d = length(toP);
+            float front = age * 7.2;
+            float delta = d - front;
+            float env = exp(-delta * delta * 0.16) * (1.0 - age / ${RIPPLE_DURATION.toFixed(1)});
+            if (env > 0.004) {
+              vec2 dir = toP / max(d, 0.05);
+              float wave = cos(delta * 2.15) * env * env * rp.w * rippleAA;
+              slope += dir * (wave * 0.4);
+              ringSparkle += max(0.0, sin(delta * 2.15)) * env * env * rp.w * rippleAA;
+            }
           }
         }
       }
 
       // Concentric contact rings hugging wooden pier pilings
       float pilingFoam = hullFoam;
-      if (uPilingCount > 0.5) {
+      if (uPilingCount > 0.5 && vRadial < 80.0) {
         for (int i = 0; i < ${MAX_PILINGS}; i++) {
           if (float(i) >= uPilingCount) break;
           vec2 toPost = wp - uPilings[i];
           float pd = length(toPost);
           if (pd < 8.5) {
-            float ringPhase = pd * 2.3 - uTime * 1.9 + float(i) * 1.1;
+            float ringPhase = pd * 2.3 - wt * 1.9 + float(i) * 1.1;
             float ringEnv = (1.0 - smoothstep(0.6, 8.2, pd)) * smoothstep(0.25, 0.9, pd);
-            slope += (toPost / max(pd, 0.1)) * (cos(ringPhase) * ringEnv * 0.11);
+            slope += (toPost / max(pd, 0.1)) * (cos(ringPhase) * ringEnv * 0.1 * rippleAA);
             float collar = 1.0 - smoothstep(0.55, 1.65, pd);
-            float crestRing = smoothstep(0.55, 0.95, sin(ringPhase)) * ringEnv * 0.5;
-            pilingFoam = max(pilingFoam, max(collar * 0.78, crestRing));
+            float crestRing = smoothstep(0.55, 0.95, sin(ringPhase)) * ringEnv * 0.48 * rippleAA;
+            pilingFoam = max(pilingFoam, max(collar * 0.72, crestRing));
           }
         }
       }
@@ -515,30 +599,30 @@ function ensureFishingWater() {
       vec3 n = normalize(vSmoothNormal + vec3(slope.x, 0.0, slope.y));
       float cloudShade = cloudShadowAt(vWorldPos);
 
-      // Translucent shallow turquoise -> rich marine/pond blue with Beer-Lambert feel
+      // Translucent shallow turquoise -> rich marine/pond blue
       float deep = smoothstep(1.8, 10.5, depth);
       vec3 shallowCol = mix(vec3(0.18, 0.64, 0.68), vec3(0.20, 0.54, 0.50), uWaveCalm) * dayLit;
       vec3 deepCol = mix(vec3(0.05, 0.25, 0.49), vec3(0.07, 0.29, 0.36), uWaveCalm) * dayLit;
       vec3 body = mix(shallowCol, deepCol, deep);
 
-      // Subtle animated underwater caustics in clear shallows (Pond & Pier)
-      if (uSpotClarity > 0.05 && depth < 7.5 && nearPatch > 0.01) {
-        vec2 cUV = wp * 0.24;
-        float c1 = sin(cUV.x * 1.3 + uTime * 1.1 + sin(cUV.y * 1.1 - uTime * 0.7) * 1.4);
-        float c2 = sin(cUV.y * 1.5 - uTime * 0.9 + sin(cUV.x * 1.2 + uTime * 0.8) * 1.3);
+      // Subtle animated underwater caustics in clear daytime shallows (Pond & Pier)
+      if (uSpotClarity > 0.05 && depth < 7.5 && nearPatch > 0.01 && rippleAA > 0.05) {
+        vec2 cUV = lp * 0.24;
+        float c1 = sin(cUV.x * 1.3 + wt * 1.1 + sin(cUV.y * 1.1 - wt * 0.7) * 1.4);
+        float c2 = sin(cUV.y * 1.5 - wt * 0.9 + sin(cUV.x * 1.2 + wt * 0.8) * 1.3);
         float caust = pow(clamp(0.5 + 0.5 * c1 * c2, 0.0, 1.0), 4.0);
         float caustMask = (1.0 - smoothstep(1.2, 6.8, depth)) * smoothstep(0.1, 0.7, depth)
-                        * uSpotClarity * nearPatch * cloudShade * smoothstep(0.02, 0.25, uSunDirection.y);
-        body += vec3(0.24, 0.46, 0.42) * caust * caustMask * 0.62;
+                        * uSpotClarity * nearPatch * rippleAA * cloudShade * smoothstep(0.02, 0.25, uSunDirection.y);
+        body += vec3(0.24, 0.46, 0.42) * caust * caustMask * 0.58;
       }
 
-      // Storm overcast cooling & night deepening matching waterMaterial
+      // Storm overcast cooling matching waterMaterial
       float stormSea = smoothstep(0.42, 0.88, uCloudDensity) * deep;
       float lum = dot(body, vec3(0.299, 0.587, 0.114));
       body = mix(body, vec3(lum) * vec3(0.56, 0.72, 0.84), stormSea * 0.65);
 
       // Sky & cloud reflection (Fresnel)
-      vec3 reflNormal = normalize(mix(vec3(0.0, 1.0, 0.0), vSmoothNormal, 0.38) + vec3(slope.x, 0.0, slope.y) * 0.95);
+      vec3 reflNormal = normalize(mix(vec3(0.0, 1.0, 0.0), vSmoothNormal, 0.38) + vec3(slope.x, 0.0, slope.y) * 0.92);
       vec3 reflDir = reflect(-viewDir, reflNormal);
       reflDir.y = abs(reflDir.y) * 0.4 + max(reflDir.y, 0.0) * 0.6;
       reflDir = normalize(reflDir);
@@ -562,7 +646,7 @@ function ensureFishingWater() {
                          * smoothstep(vec2(1.0), vec2(0.95), planarUV);
           vec2 fw = normalize(-viewDir.xz + vec2(1e-5, 0.0));
           vec2 side = vec2(-fw.y, fw.x);
-          vec2 tilt = slope * 1.35 + vSmoothNormal.xz * 0.35;
+          vec2 tilt = slope * 1.25 + vSmoothNormal.xz * 0.35;
           float tSide = dot(tilt, side) * (0.25 + 0.75 * viewDir.y);
           float tView = dot(tilt, fw);
           vec2 bend = (side * tSide + fw * tView) * 0.14 * edgeTaper * smoothstep(0.2, 2.5, depth);
@@ -581,41 +665,44 @@ function ensureFishingWater() {
       vec3 col = mix(body, reflected, clamp(reflMix, 0.0, 0.88));
       col *= mix(1.0, cloudShade, 0.32);
 
-      // Sun / moon glitter on ripples & rings
+      // Sun / moon glitter on ripples & rings (softened at grazing footprints)
       vec3 halfVec = normalize(uSpecularDir + viewDir);
-      float spec = pow(max(dot(n, halfVec), 0.0), 320.0) * 1.55
+      float spec = pow(max(dot(n, halfVec), 0.0), 320.0) * 1.45 * mix(0.35, 1.0, rippleAA)
                  + pow(max(dot(n, halfVec), 0.0), 48.0) * 0.16;
       float lowSun = (1.0 - smoothstep(0.04, 0.35, uSpecularDir.y)) * uGlitterWarm;
       vec3 glitterTint = mix(vec3(0.86, 0.93, 1.0), mix(vec3(1.0), vec3(1.0, 0.72, 0.36), lowSun), uGlitterWarm);
-      col += uSunColor * glitterTint * min(spec, 2.2) * cloudShade * cloudShade;
+      col += uSunColor * glitterTint * min(spec, 2.0) * cloudShade * cloudShade;
 
       // Crisp bright crest lift on bobber/fish ripple rings
-      vec3 foamLight = vec3(0.92, 0.97, 1.0) * dayLit;
-      col = mix(col, foamLight, clamp(ringSparkle * 0.58, 0.0, 0.68));
+      vec3 foamLight = vec3(0.88, 0.94, 0.98) * dayLit;
+      col = mix(col, foamLight, clamp(ringSparkle * 0.56, 0.0, 0.65));
 
-      // Oblique wave-set shoreline surf foam (using baked 128x128 exact shore distance)
+      // Gentle shoreline foam: subtle waterline rim on calm inland ponds,
+      // full oblique surf wash on coastal pier; zero outside local depth map.
       float shoreFoam = 0.0;
-      if (shoreDist < 24.0) {
-        float along = dot(wp, vec2(0.045, 0.061));
-        float waveSet = 0.65 + 0.35 * sin(uTime * 0.35 + along * 0.7);
-        float phase = uTime * 1.35 + shoreDist * 0.38 + along + sin(wp.x * 0.08 - wp.y * 0.09) * 0.8;
+      if (outsideLocal < 0.95 && shoreDist < 24.0) {
+        float along = dot(lp, vec2(0.045, 0.061));
+        float waveSet = 0.65 + 0.35 * sin(wt * 0.35 + along * 0.7);
+        float phase = wt * 1.35 + shoreDist * 0.38 + along + sin(lp.x * 0.08 - lp.y * 0.09) * 0.8;
         float crest = smoothstep(0.32, 0.82, 0.5 + 0.5 * sin(phase)) * waveSet;
-        float edge = 1.0 - smoothstep(1.2, 4.6, shoreDist);
-        float reach = 1.0 - smoothstep(7.0, mix(22.0, 11.0, uWaveCalm), shoreDist);
-        shoreFoam = max(edge * 0.85, crest * reach * mix(0.8, 0.38, uWaveCalm));
+        float edge = 1.0 - smoothstep(0.8, mix(4.2, 2.4, uWaveCalm), shoreDist);
+        float reach = 1.0 - smoothstep(6.0, mix(22.0, 8.5, uWaveCalm), shoreDist);
+        float surfStrength = mix(1.0, 0.2, uWaveCalm) * (1.0 - outsideLocal);
+        shoreFoam = max(edge * mix(0.82, 0.22, uWaveCalm), crest * reach * 0.76 * surfStrength);
       }
-      float totalFoam = clamp(max(shoreFoam, pilingFoam), 0.0, 0.94);
+      float totalFoam = clamp(max(shoreFoam, pilingFoam), 0.0, 0.92);
       col = mix(col, foamLight, totalFoam);
 
-      // Clear translucent shallows for spotting fish shadows, opaque toward deep & rim
+      // Clear translucent shallows for spotting fish shadows, opaque toward deep & horizon
       float clearDepth = mix(0.46, 0.78, 1.0 - uSpotClarity * nearPatch);
       float alpha = mix(clearDepth, 0.96, deep);
       alpha = max(alpha, max(skyFresnel * 0.9, totalFoam));
-      alpha *= smoothstep(0.04, 0.55, depth);
-      // Seamless open-sea match at outer rim (prevents any patch border line)
-      float rimBlend = smoothstep(uLocalRadius * 0.72, uLocalRadius, vRadial);
-      col = mix(col, farSeaColor(viewDir, uSunDirection), rimBlend * deep * (1.0 - planarStrength));
-      alpha = mix(alpha, max(alpha, 0.95), rimBlend);
+      alpha *= mix(smoothstep(0.04, 0.55, depth), 1.0, outsideLocal);
+
+      // Horizon handoff into far-terrain sea ring (matching terrain-geometry.js)
+      float farSeaBlend = smoothstep(uRenderRadius * 0.8, uRenderRadius * 0.97, vDistanceXZ) * (1.0 - uNearEdgeFade);
+      col = mix(col, farSeaColor(viewDir, uSunDirection), farSeaBlend);
+      alpha = mix(alpha, 1.0, farSeaBlend);
 
       #ifdef USE_FOG
         vec3 fogSkyColor = fogSkyColorAt(vWorldPos);
@@ -624,10 +711,17 @@ function ensureFishingWater() {
         #else
           float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
         #endif
+        float xzFogFactor = smoothstep(0.9, 0.99, vDistanceXZ / max(uRenderRadius, 1.0)) * uNearEdgeFade;
+        float finalFogFactor = max(fogFactor, xzFogFactor);
         float mistHere = groundFogAlong(cameraPosition, vWorldPos);
         col = mix(col, groundFogColor(fogSkyColor, cameraPosition, vWorldPos), mistHere);
-        col = mix(col, fogSkyColor, fogFactor);
+        col = mix(col, fogSkyColor, finalFogFactor);
       #endif
+
+      // Smoothly taper off past the draw distance when far-terrain sea takes over
+      if (uNearEdgeFade < 0.5) {
+        alpha *= 1.0 - smoothstep(uRenderRadius * 0.98, uRenderRadius * 1.03, vDistanceXZ);
+      }
 
       gl_FragColor = vec4(col, alpha);
     }
@@ -638,7 +732,7 @@ function ensureFishingWater() {
     vertexShader,
     fragmentShader,
     transparent: true,
-    depthWrite: true,
+    depthWrite: false,
     fog: true,
   });
   if (ART_POST) {
@@ -651,7 +745,7 @@ function ensureFishingWater() {
 
   const mesh = new THREE.Mesh(buildPolarDiscGeometry(), mat);
   mesh.name = 'fishing-water';
-  mesh.renderOrder = -1;
+  mesh.renderOrder = 0;
   mesh.visible = false;
   mesh.frustumCulled = false;
   mesh.userData.skipWaterReflection = true;
@@ -721,11 +815,13 @@ function ensureProps() {
     transparent: true,
     opacity: 0.56,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
   });
   const fishShadows = [];
   for (let i = 0; i < AMBIENT_FISH_COUNT; i++) {
     const m = new THREE.Mesh(shadowGeo, shadowMat);
+    m.renderOrder = -1;
     m.visible = false;
     m.userData.skipWaterReflection = true;
     root.add(m);
@@ -1074,17 +1170,18 @@ function settleSpot(which) {
   p.lineMesh.visible = false;
   showCatchModel(null);
 
-  // Configure local close-up water patch for this spot
+  // Configure single close-up-to-horizon water surface for this spot
   const w = ensureFishingWater();
   const calmByte = spot.id === 'pond' ? 230 : spot.id === 'pier' ? 110 : 30;
   bakeLocalDepthMap(spot.x, spot.z, calmByte, w.depthData, w.depthTex);
-  w.uniforms.uLocalOrigin.value.set(spot.x, spot.z);
   w.uniforms.uSpotClarity.value =
     spot.id === 'pond' ? 0.92 : spot.id === 'pier' ? 0.68 : 0.25;
   w.uniforms.uWaveCalm.value =
     spot.id === 'pond' ? 0.92 : spot.id === 'pier' ? 0.48 : 0.08;
+  w.uniforms.uSwellScale.value = SPOT_SWELL_SCALE[spot.id];
   w.mesh.position.set(spot.x, WATER_LEVEL, spot.z);
   w.mesh.visible = true;
+  hideChunkWater();
 
   // Upload pier piling world positions for concentric piling rings
   if (spot.id === 'pier') {
@@ -1102,7 +1199,7 @@ function settleSpot(which) {
     w.uniforms.uPilingCount.value = 0;
   }
   if (spot.id === 'boat') {
-    w.uniforms.uBoatHull.value.set(spot.x, spot.z, 7.6, 3.1);
+    w.uniforms.uBoatHull.value.set(spot.x, spot.z, 8.2, 3.4);
     w.uniforms.uBoatDir.value.set(Math.sin(spot.yaw), Math.cos(spot.yaw));
   } else {
     w.uniforms.uBoatHull.value.set(0, 0, 0, 0);
@@ -1118,6 +1215,21 @@ function settleSpot(which) {
   log.info(`[Fishing] ${spot.name}: X = ${spot.x | 0}, Z = ${spot.z | 0}`);
 }
 
+function deckGroundMax(s, xs, zs) {
+  const sin = Math.sin(s.yaw);
+  const cos = Math.cos(s.yaw);
+  let maxY = -Infinity;
+  for (const lx of xs) {
+    for (const lz of zs) {
+      const wx = s.x + lx * cos + lz * sin;
+      const wz = s.z - lx * sin + lz * cos;
+      if (!isGroundDrawn(wx, wz)) return null;
+      maxY = Math.max(maxY, drawnGroundHeight(wx, wz));
+    }
+  }
+  return maxY;
+}
+
 const spotLandReady = () => {
   if (!active || !spot) return true;
   if (!isGroundDrawn(spot.x, spot.z)) return false;
@@ -1125,12 +1237,14 @@ const spotLandReady = () => {
   if (spot.id === 'boat') {
     deckY = WATER_LEVEL;
   } else if (spot.id === 'pier') {
-    const bankY = drawnGroundHeight(spot.x, spot.z);
-    deckY = Math.max(WATER_LEVEL + 3.0, bankY + 0.8);
+    const bankY = deckGroundMax(spot, [-4.9, 0, 4.9], [-4.0, 0.0, 4.0]);
+    if (bankY === null) return false;
+    deckY = Math.max(WATER_LEVEL + 3.0, bankY + 2.4);
   } else {
-    // Pond deck clears the bank and stays comfortably above water
-    const bankY = drawnGroundHeight(spot.x, spot.z);
-    deckY = Math.max(WATER_LEVEL + 1.6, bankY + 0.6);
+    // Sample every corner of the Pond dock and lift clear of tall grass (~2.2 u)
+    const bankY = deckGroundMax(spot, [-5.4, 0, 5.4], [-4.5, 2.5, 9.6]);
+    if (bankY === null) return false;
+    deckY = Math.max(WATER_LEVEL + 2.3, bankY + 2.4);
   }
   deckReady = true;
   return true;
@@ -1181,6 +1295,7 @@ export function goFishing(spotId = 'pond') {
 function leftFishing() {
   active = false;
   heldKeys.clear();
+  restoreChunkWater();
   if (props) {
     props.root.visible = false;
     showCatchModel(null);
@@ -1221,6 +1336,7 @@ const keyDown = (...codes) => codes.some((c) => heldKeys.has(c));
 
 function stepFishingFrame(delta) {
   if (!active || !spot || !fstate) return;
+  hideChunkWater();
   const dt = Math.min(delta, 0.1);
   const wTime = waterUniforms.uTime.value;
   const isNight = terrainUniforms.uSunDirection.value.y < -0.04;
@@ -1329,9 +1445,9 @@ function stepFishingFrame(delta) {
       3.0,
       swellHeightAt
     );
-    curY = WATER_LEVEL + buoy.y + 0.28;
-    pitch = buoy.pitch * 0.72;
-    roll = buoy.roll * 0.72;
+    curY = WATER_LEVEL + buoy.y * SPOT_SWELL_SCALE.boat;
+    pitch = buoy.pitch * SPOT_SWELL_SCALE.boat * 0.78;
+    roll = buoy.roll * SPOT_SWELL_SCALE.boat * 0.78;
   }
   _deckEuler.set(pitch, spot.yaw, roll);
   _deckQuat.setFromEuler(_deckEuler);
@@ -1393,11 +1509,10 @@ function stepFishingFrame(delta) {
   if (showBobber) {
     const bx = fstate.bobber.x;
     const bz = fstate.bobber.z;
-    const calm = spot.id === 'pond' ? 0.22 : spot.id === 'pier' ? 0.55 : 0.92;
     const waveY =
       WATER_LEVEL +
-      waterSwell(bx, bz, wTime, spot.waterDepth || 4, _swellOut).height * calm +
-      0.14;
+      waterSwell(bx, bz, wTime, spot.waterDepth || 4, _swellOut).height *
+        SPOT_SWELL_SCALE[spot.id];
     let by = waveY;
     if (fstate.phase === 'casting') {
       const u = Math.min(1, fstate.phaseTime / CAST_FLIGHT_TIME);

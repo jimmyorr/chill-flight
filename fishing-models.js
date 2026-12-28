@@ -47,7 +47,7 @@ function faceQuad(b, p0, p1, p2, p3, hex) {
 }
 
 export const FISHING_EYE = {
-  pond: {x: 0, y: 4.9, z: -1.6},
+  pond: {x: 0, y: 4.9, z: 2.6},
   pier: {x: 0, y: 5.3, z: 8.4},
   boat: {x: 0, y: 4.7, z: -1.8},
 };
@@ -113,15 +113,15 @@ function addLanternPost(b, x, y, z) {
 }
 
 /**
- * Pond bank spot: a small weathered wooden riverside landing tucked at the
- * edge of the water with a folding stool, wicker creel, tackle box, and lantern.
- * Deck top sits at y = 0, facing +z out over the pond.
+ * Pond bank spot: a weathered wooden riverside dock extending from the bank
+ * (`z = -4.5`) out over clear pond water (`z = +9.6`), with wicker creel,
+ * tackle box, thermos, and warm lantern. Deck top sits at y = 0, facing +z.
  */
 export function fishingPondDeckModel() {
   const b = new Builder();
   const halfW = 5.4;
-  const z0 = -3.8;
-  const z1 = 4.6;
+  const z0 = -4.5;
+  const z1 = 9.6;
   const planks = 11;
   const pw = (halfW * 2) / planks;
   for (let i = 0; i < planks; i++) {
@@ -129,46 +129,36 @@ export function fishingPondDeckModel() {
     const hex = [0x917457, 0x86694c, 0x9c7f60][(i * 5) % 3];
     box(b, x + 0.05, x + pw - 0.05, -0.22, 0, z0, z1, hex);
   }
-  // Support joists & short timber pilings into the bank/shallows
-  box(
-    b,
-    -halfW + 0.2,
-    halfW - 0.2,
-    -0.58,
-    -0.22,
-    z0 + 0.5,
-    z0 + 1.0,
-    DARK_WOOD
-  );
-  box(
-    b,
-    -halfW + 0.2,
-    halfW - 0.2,
-    -0.58,
-    -0.22,
-    z1 - 1.1,
-    z1 - 0.6,
-    DARK_WOOD
-  );
-  for (const x of [-halfW + 0.6, 0, halfW - 0.6]) {
-    for (const z of [z0 + 0.75, z1 - 0.85]) {
-      post(b, x, z, -10, -0.2, 0.34, 0.34, PILING, 6);
+  // Support joists & timber pilings reaching firmly into the bank and pond bed
+  for (const jz of [z0 + 0.8, 2.2, z1 - 0.9]) {
+    box(
+      b,
+      -halfW + 0.2,
+      halfW - 0.2,
+      -0.58,
+      -0.22,
+      jz - 0.25,
+      jz + 0.25,
+      DARK_WOOD
+    );
+    for (const x of [-halfW + 0.6, 0, halfW - 0.6]) {
+      post(b, x, jz, -14, -0.2, 0.34, 0.34, PILING, 6);
     }
   }
   // Front corner bumper posts
   for (const s of [-1, 1]) {
-    post(b, s * (halfW - 0.45), z1 - 0.45, -10, 1.35, 0.36, 0.34, PILING, 6);
+    post(b, s * (halfW - 0.45), z1 - 0.45, -14, 1.35, 0.36, 0.34, PILING, 6);
   }
   // Wicker fish creel basket on the left
-  box(b, -4.4, -2.5, 0, 1.35, 1.3, 2.7, WICKER);
-  box(b, -4.45, -2.45, 1.35, 1.52, 1.25, 2.75, 0xa17a43);
+  box(b, -4.4, -2.5, 0, 1.35, 5.6, 7.0, WICKER);
+  box(b, -4.45, -2.45, 1.35, 1.52, 5.55, 7.05, 0xa17a43);
   // Tackle box on the right
-  addTackleCorner(b, 3.3, 0, 2.0);
+  addTackleCorner(b, 3.3, 0, 6.3);
   // Warm thermos beside the tackle box
-  post(b, 1.9, 2.6, 0, 1.05, 0.22, 0.22, 0x3b6d5a, 8);
-  post(b, 1.9, 2.6, 1.05, 1.28, 0.23, 0.21, TACKLE_CREAM, 8);
-  // Lantern post on left corner
-  addLanternPost(b, -4.7, 0, 3.6);
+  post(b, 1.9, 6.9, 0, 1.05, 0.22, 0.22, 0x3b6d5a, 8);
+  post(b, 1.9, 6.9, 1.05, 1.28, 0.23, 0.21, TACKLE_CREAM, 8);
+  // Lantern post on front-left corner
+  addLanternPost(b, -4.7, 0, 8.4);
   return b.geometry();
 }
 

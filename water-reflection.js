@@ -171,12 +171,14 @@ export function updateWaterReflection(scene, camera) {
     return;
   }
 
-  let hasVisibleWater = false;
-  for (const chunk of chunks.values()) {
-    const w = chunk.userData?.water;
-    if (w && w.visible && chunk.visible) {
-      hasVisibleWater = true;
-      break;
+  let hasVisibleWater = state.riding === 'fishing';
+  if (!hasVisibleWater) {
+    for (const chunk of chunks.values()) {
+      const w = chunk.userData?.water;
+      if (w && w.visible && chunk.visible) {
+        hasVisibleWater = true;
+        break;
+      }
     }
   }
 
