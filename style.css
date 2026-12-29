@@ -7234,20 +7234,21 @@ body:is(.photo-mode, .riding)
   color: #ffd97d;
   font-variant-numeric: tabular-nums;
 }
-/* Offered while you're near the train or the ski run */
+/* Offered while you're near something to do (offerButton in ride.js): a small
+   icon at the edge with its name, which folds away after a few seconds */
 .ride-offer {
   position: fixed;
   z-index: 139;
-  left: 50%;
+  right: max(12px, env(safe-area-inset-right));
   bottom: calc(max(20px, env(safe-area-inset-bottom)) + 118px);
-  transform: translateX(-50%);
-  min-height: 44px;
-  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0;
   border-radius: 999px;
-  background: var(--surface-floating);
-  border: 1px solid var(--border-control);
-  box-shadow: var(--floating-shadow);
-  color: var(--text-primary);
+  background: rgba(14, 18, 28, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #f8fafc;
   font:
     600 14px Inter,
     -apple-system,
@@ -7258,12 +7259,67 @@ body:is(.photo-mode, .riding)
   visibility: hidden;
   pointer-events: none;
 }
+.ride-offer span {
+  max-width: min(260px, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 16px;
+  transition:
+    max-width 0.6s ease,
+    padding 0.6s ease,
+    opacity 0.4s ease;
+}
+.ride-offer i {
+  display: flex;
+  flex: none;
+  margin: 0 10px;
+}
+.ride-offer svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .ride-offer.on {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
 }
-/* It fades in as you come near and out as you leave (over the buttons' own
+.ride-offer.folded.on {
+  opacity: 0.72;
+}
+.ride-offer.folded span {
+  max-width: 0;
+  padding-left: 0;
+  opacity: 0;
+}
+.ride-offer.on:focus-visible {
+  opacity: 1;
+}
+.ride-offer.on:focus-visible span {
+  max-width: min(260px, 60vw);
+  padding-left: 16px;
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ride-offer.on:hover {
+    opacity: 1;
+  }
+  .ride-offer.on:hover span {
+    max-width: min(260px, 60vw);
+    padding-left: 16px;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ride-offer span {
+    transition: none;
+  }
+}
+/* It fades in as you come near and out by itself (over the buttons' own
    quicker transition above) */
 button.ride-offer:not(.on) {
   transition:
@@ -7272,7 +7328,7 @@ button.ride-offer:not(.on) {
 }
 button.ride-offer.on {
   transition:
-    opacity 0.35s ease,
+    opacity 0.7s ease,
     scale 0.16s ease;
 }
 #ride-fade {

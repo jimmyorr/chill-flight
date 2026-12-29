@@ -11,6 +11,7 @@ import {scene} from './scene.js';
 import {camera, getCameraWorldPosition, renderer} from './sky.js';
 import {hooks} from './hooks.js';
 import {t} from './i18n.js';
+import {offerIcon} from './offer-icons.js';
 import {uiImpactHaptic} from './haptics.js';
 import {
   activePlaneType,
@@ -435,7 +436,8 @@ hooks.rideControls = ({swap, act, turn}) => {
 hooks.isRideFading = () => busy;
 
 // What's near enough to get on (or play, or watch) now. They share one place on
-// the screen, so only the nearest is on show: settleOffers picks it
+// the screen, so only the nearest is on show: settleOffers picks it. It comes up
+// quietly at the edge with its name, folds down to its icon, then goes by itself
 const offers = [];
 let offered = null;
 /** What there is to get on just here, for a headset: {text, board} or null. */
@@ -444,16 +446,61 @@ hooks.boardOffer = () => rideOffer()?.board();
 // Another takes its place only when it's this much nearer, so that the button
 // doesn't change back and forth under your thumb
 const NEARER = 0.75;
+// How long it shows its name (longer the first time you ever meet its kind),
+// then its icon alone, in seconds
+const NAMED = 3;
+const FIRST_NAMED = 7;
+const FOLDED = 5;
+// Once it has gone, or been cut short, you have to be away from it this long
+// before it comes up afresh (s), so circling near its edge doesn't nag
+const AWAY = 30;
 
-/** The button that offers a ride. Returns {near, show(want, text, far)}. */
-export function offerButton(board) {
+// The kinds you've been offered before, kept on the device
+const MET_KEY = 'chill_flight_offers_met';
+let met = [];
+try {
+  const kept = JSON.parse(localStorage.getItem(MET_KEY));
+  if (Array.isArray(kept)) met = kept;
+} catch {
+  // (none kept, or no storage)
+}
+
+function meet(kind) {
+  if (met.includes(kind)) return;
+  met.push(kind);
+  try {
+    localStorage.setItem(MET_KEY, JSON.stringify(met));
+  } catch {
+    // (no storage)
+  }
+}
+
+/** The button that offers something to do. `kind` picks its icon
+ *  (offer-icons.js). Returns {near, show(want, text, far, kind)}. */
+export function offerButton(kind, board) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'ride-offer';
+  const name = document.createElement('span');
+  const icon = document.createElement('i');
+  button.append(name, icon);
   document.body.appendChild(button);
   keepTouches(button);
   button.addEventListener('click', board);
-  const offer = {button, board, text: '', far: 0, near: false};
+  const offer = {
+    button,
+    name,
+    icon,
+    board,
+    kind,
+    drawn: '', // the kind whose icon it has
+    text: '',
+    far: 0,
+    near: false,
+    named: NAMED,
+    shown: 0, // for how long so far (s)
+    away: 0, // since you were near (s)
+  };
   offers.push(offer);
   return {
     /** Whether it's near enough, on show or not. */
@@ -461,10 +508,11 @@ export function offerButton(board) {
       return offer.near;
     },
     /** `far` is how far off it is, in units. */
-    show(want, text = offer.text, far = 0) {
+    show(want, text = offer.text, far = 0, kind = offer.kind) {
       offer.near = want;
       offer.text = text;
       offer.far = far;
+      offer.kind = kind;
       // (gone at once, but only settleOffers brings one up)
       if (!want && offered === offer) present(null);
     },
@@ -475,21 +523,45 @@ export function offerButton(board) {
 function present(offer) {
   offered?.button.classList.remove('on');
   offered = offer;
-  offered?.button.classList.add('on');
+  if (!offer) return;
+  if (!offer.shown) {
+    offer.named = met.includes(offer.kind) ? NAMED : FIRST_NAMED;
+  }
+  offer.button.classList.add('on');
 }
 
+// It has had its time (in a headset, where it's a sign beside you, it stays)
+const isSpent = (offer) =>
+  !state.isVRPresenting && offer.shown >= offer.named + FOLDED;
+
 /** Shows the nearest offer; once per frame, after they've all been asked. */
-export function settleOffers() {
+export function settleOffers(delta) {
+  for (const offer of offers) {
+    if (offer.near) offer.away = 0;
+    else if ((offer.away += delta) > AWAY) offer.shown = 0;
+  }
+  if (offered && isSpent(offered)) present(null);
   let best = offered;
   for (const offer of offers) {
-    if (!offer.near || offer === offered) continue;
+    if (!offer.near || offer === offered || isSpent(offer)) continue;
     const limit = best === offered && best ? best.far * NEARER : best?.far;
     if (!best || offer.far < limit) best = offer;
   }
   if (best !== offered) present(best);
-  if (best && best.button.textContent !== best.text) {
-    best.button.textContent = best.text;
+  if (!best) return;
+  const {button, name, icon} = best;
+  if (name.textContent !== best.text) {
+    name.textContent = best.text;
+    button.setAttribute('aria-label', best.text);
   }
+  if (best.drawn !== best.kind) {
+    best.drawn = best.kind;
+    icon.innerHTML = offerIcon(best.kind);
+  }
+  // (it waits while you point at it)
+  if (!button.matches(':hover, :focus-visible')) best.shown += delta;
+  button.classList.toggle('folded', best.shown >= best.named);
+  if (best.shown >= best.named) meet(best.kind);
 }
 
 // (warping somewhere from the map leaves the ride: minimap.js, movePlane)

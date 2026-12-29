@@ -57,7 +57,7 @@ if (HOT_AIR_ON) {
   basket = interior('balloon-basket', basketModel);
 }
 
-const offer = offerButton(() => board());
+const offer = offerButton('balloon', () => board());
 const view = seatView({
   pitch: [-1.1, 1.35],
   leave: () => stepOff(),

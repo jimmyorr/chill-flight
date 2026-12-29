@@ -423,7 +423,7 @@ function showThermals(visible, style = 'crest') {
 }
 
 // --- UI OVERLAY & ONE-THUMB CONTROLS ---
-const offer = offerButton(() => goGliding());
+const offer = offerButton('glider', () => goGliding());
 
 const root = document.createElement('div');
 root.id = 'gliding';

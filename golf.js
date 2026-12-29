@@ -522,7 +522,7 @@ const mine = parts
   : [];
 
 // --- THE SCREEN ---
-const offer = offerButton(() => goGolfing(nearest));
+const offer = offerButton('golf', () => goGolfing(nearest));
 const root = document.createElement('div');
 root.id = 'golf';
 root.hidden = true;

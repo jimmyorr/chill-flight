@@ -198,7 +198,7 @@ if (cableCars.length) {
 const meshes = parts ? [...Object.values(parts), shadow] : [];
 
 // --- THE BUTTONS ---
-const offer = offerButton(() => goSkiing());
+const offer = offerButton('ski', () => goSkiing());
 
 const root = document.createElement('div');
 root.id = 'skiing';

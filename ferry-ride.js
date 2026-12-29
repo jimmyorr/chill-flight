@@ -57,7 +57,7 @@ if (ferry) {
   lining = interior('ferry-awning', awningLining);
 }
 
-const offer = offerButton(() => board());
+const offer = offerButton('ferry', () => board());
 const view = seatView({
   pitch: [-0.9, 0.9],
   leave: () => stepOff(),

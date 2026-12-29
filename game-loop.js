@@ -871,7 +871,7 @@ function performFrame(timestamp) {
   updateWatch(delta);
   updateFishing(delta);
   updateGliding(delta);
-  settleOffers();
+  settleOffers(delta);
   // --- SHADOW TEXEL SNAPPING (View-Space) ---
   updateShadowSnapping();
   // Smoothly interpolate sky shader palettes

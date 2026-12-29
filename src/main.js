@@ -183,6 +183,7 @@ import '../logbook-screen.js';
 import '../journal-screen.js';
 import '../photo-logic.js';
 import '../photo-mode.js';
+import '../offer-icons.js';
 import '../ride.js';
 import '../track-visit.js';
 import '../seat-view.js';

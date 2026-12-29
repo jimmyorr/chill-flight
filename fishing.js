@@ -2790,7 +2790,7 @@ function stepFishingFrame(delta) {
 }
 
 // --- IN-FLIGHT PROXIMITY OFFER & START LINK ---
-const offer = offerButton(() => {
+const offer = offerButton('fishing', () => {
   if (nearestSpot) goFishing(nearestSpot.id);
 });
 let nearestSpot = null;

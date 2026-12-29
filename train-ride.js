@@ -60,7 +60,7 @@ if (train) {
 }
 
 // --- THE BUTTONS ---
-const offer = offerButton(() => board());
+const offer = offerButton('train', () => board());
 
 // (its yaw is from the carriage's front, + to its left)
 const view = seatView({

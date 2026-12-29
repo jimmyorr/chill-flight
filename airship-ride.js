@@ -45,7 +45,7 @@ if (AIRSHIP_ON) {
   room = interior('airship-room', gondolaRoom);
 }
 
-const offer = offerButton(() => board());
+const offer = offerButton('airship', () => board());
 const view = seatView({
   pitch: [-1.1, 0.9],
   leave: () => stepOff(),

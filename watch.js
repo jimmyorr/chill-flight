@@ -135,7 +135,7 @@ function nearest(venues) {
   return best;
 }
 
-const offer = offerButton(() => sitDown());
+const offer = offerButton('lanterns', () => sitDown());
 const view = seatView({
   pitch: [-0.8, 1.2],
   leave: () => getUp(),
@@ -314,7 +314,8 @@ export function updateWatch(delta) {
     on.kind === 'fireworks'
       ? t('Watch the fireworks')
       : t('Watch the lanterns'),
-    far
+    far,
+    on.kind
   );
 }
 

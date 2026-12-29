@@ -42,7 +42,7 @@ function setDown({x, y, z, yaw, speed}) {
   if (activePlaneType === 'buggy') hooks.parkBuggy?.();
 }
 
-const offer = offerButton(() => {
+const offer = offerButton('race', () => {
   if (!nearest) return;
   uiImpactHaptic('LIGHT');
   offer.show(false);
