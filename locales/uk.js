@@ -50,18 +50,10 @@ export default {
   '{name} joined': '{name} приєднується',
   '{name} left': '{name} виходить',
   'A friend': 'Друг',
-  "You're it": 'Ти водиш!',
-  '{name} is it': 'Водить {name}',
   "Time's up · {points}": 'Час вийшов · {points}',
   '1 point': '1 бал',
   '{n} points': 'рахунок {n}',
   You: 'Ти',
-  'Tag is over · {who} share the win':
-    'Квачик завершено · спільна перемога: {who}',
-  'Tag is over · {who} won with {points}':
-    'Квачик завершено · перемога: {who} ({points})',
-  'Tag is over': 'Квачик завершено',
-  'You tagged {name}': 'Дотик! Тепер водить {name}',
   'A race is on · join the next one':
     'Перегони вже тривають · приєднуйся до наступних',
   'Race! Get ready': 'Перегони! Приготуйся',
@@ -103,7 +95,6 @@ export default {
   'Fly with me in Chill Flight! Room code {code}':
     'Летімо разом у Chill Flight! Код кімнати {code}',
   'Link copied': 'Посилання скопійовано',
-  it: 'водить',
   paused: 'на паузі',
   Reconnecting: 'Перепідключення',
   'Flying with bots': 'Політ із ботами',
@@ -112,7 +103,6 @@ export default {
   Room: 'Кімната',
   'Invite friends': 'Запросити друзів',
   'Share link': 'Поділитися посиланням',
-  'Stop tag': 'Зупинити квачик',
   'Stop race': 'Зупинити перегони',
   'How many bots': 'Скільки ботів',
   Games: 'Ігри',
@@ -207,7 +197,6 @@ export default {
   Code: 'Код',
   Join: 'Увійти',
   'Fill empty seats with bots': 'Заповнити вільні місця ботами',
-  Tag: 'Квачик',
   Race: 'Перегони',
   Leave: 'Вийти',
   'R E S U M E': 'П Р О Д О В Ж И Т И',

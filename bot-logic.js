@@ -1,7 +1,7 @@
 // --- BOTS: FLIGHT LOGIC ---
 // Pure math for the bots that fill empty seats when flying together
 // (multiplayer.js runs them): a loose wingman out of games, and a beatable
-// chaser or runner in tag. No three.js or DOM, so scripts/test-bots.js can
+// cop or runner in a pursuit. No three.js or DOM, so scripts/test-bots.js can
 // run it in Node.
 //
 // A bot is {x, y, z, heading, pitch, bank, speed, vs, ...}: heading as the
@@ -30,7 +30,7 @@ export const PARKED_SPEED = 30;
 export const ORBIT_RADIUS = 380;
 export const ORBIT_HEIGHT = 160;
 
-// Driving (a round of tag in buggies): beside the leader, turning no faster
+// Driving (a round in buggies): beside the leader, turning no faster
 // than TURN (rad/s). Ground steeper than MAX_GRADE (rise over run) along
 // the way ahead is steered around; at WALL_GRADE it stops a buggy dead.
 // Held up for STUCK_AFTER seconds, a bot turns toward the most open ground
@@ -94,10 +94,10 @@ const MAX_SINK = 45;
 const ACCEL = 45; // units/s² fallback when ctx.accel is not provided
 const MIN_SPEED = 90;
 
-// In tag, as fractions of the bot's top speed (whoever's it is 15% faster
-// on top, multiplayer-logic.js): a bot runner can be caught, and a bot
-// chaser puts real pressure on turning players
-export const CHASE_SPEED = 0.95;
+// In a pursuit, as fractions of the bot's top speed (police are a little
+// faster on top, multiplayer-logic.js): a bot runner can be caught, and bot
+// police put real pressure on turning players. RUN_SPEED is a bot's with the
+// star in keepaway
 export const PURSUIT_CHASE_SPEED = 1.0;
 export const RUN_SPEED = 0.88;
 export const PURSUIT_RUN_SPEED = 0.96;
@@ -148,11 +148,6 @@ export function pursuitFlyChase(gap) {
 export const PURSUIT_DRIVE_RUN_SPEED = 0.86;
 // Bot cops' speed while a new runner has their head start after a bust
 export const PURSUIT_GRACE_EASE = 0.88;
-// Other bots count as this many times further off when picking who to
-// chase, so bots go after people
-const BOT_TARGET_WEIGHT = 3;
-// A chase that hasn't got any closer for this long switches to someone else
-export const CHASE_GIVE_UP = 30;
 // Runners score for staying near whoever's it (multiplayer-logic.js: most
 // within 583 units, some out to 1555), so a bot runner hangs about at
 // HOVER_NEAR in daring spells and HOVER_FAR in wary ones, circling, and
@@ -202,22 +197,6 @@ export function driveSpot(leader, slot) {
 }
 
 /**
- * Where a runner waits when a game of tag starts: fanned out ahead of
- * whoever's it (as players are, multiplayer.js flyTo), slot 0 to the left,
- * 1 to the right, 2 further out in the middle.
- */
-export function fanSpot(it, slot) {
-  const f = forwardOf(it.heading);
-  const side = [-80, 80, 0][slot % 3];
-  const ahead = slot % 3 === 2 ? 320 : 260;
-  return {
-    x: it.x - f.z * side + f.x * ahead,
-    y: it.y + 15,
-    z: it.z + f.x * side + f.z * ahead,
-  };
-}
-
-/**
  * Where a police pursuer lines up when a pursuit round starts: fanned out
  * behind the fugitive (`runner`) in hot pursuit, facing their heading.
  */
@@ -249,7 +228,6 @@ export function newBot(slot, leader, plane) {
     age: 0,
     chaseId: null,
     chaseFor: 0,
-    chaseBest: Infinity,
     aim: null,
     stuckFor: 0,
     escapeFor: 0,
@@ -631,54 +609,34 @@ function stepDrivingWingman(bot, dt, ctx) {
   drive(bot, dt, ctx, speed);
 }
 
-// In tag, as it: after the nearest player (people before bots, and not
-// whoever just tagged it), steering for where they're
-// headed with a moment's lag, and giving up on a chase that's getting
-// nowhere for someone else
+// Police in a pursuit: after the runner, steering for where they're headed
+// with a moment's lag
 function stepChaser(bot, dt, ctx) {
-  // No tag-backs: whoever just tagged it is left alone while there's
-  // anyone else
-  const fair = ctx.tag.targets.filter((t) => !t.tagger);
-  const targets = fair.length ? fair : ctx.tag.targets;
-  if (!targets.length) {
+  const target = ctx.tag.targets[0];
+  if (!target) {
     stepWingman(bot, dt, ctx);
     return;
   }
-  bot.chaseFor += dt;
-  let target = targets.find((t) => t.id === bot.chaseId);
-  if (!target || (bot.chaseFor > CHASE_GIVE_UP && targets.length > 1)) {
-    const others = targets.filter((t) => !target || t.id !== target.id);
-    // People before other bots, unless the bots are a lot nearer
-    const score = (t) => distance2d(bot, t) * (t.bot ? BOT_TARGET_WEIGHT : 1);
-    others.sort((a, b) => score(a) - score(b));
-    target = others[0] ?? target;
+  if (bot.chaseId !== target.id) {
     bot.chaseId = target.id;
-    bot.chaseFor = 0;
-    bot.chaseBest = Infinity;
     bot.aim = null;
   }
   const gap = distance2d(bot, target);
-  if (gap < bot.chaseBest - 50) {
-    bot.chaseBest = gap;
-    bot.chaseFor = 0;
-  }
   // Where the target will be when the bot gets there, roughly, eased so the
-  // bot reacts late to a turn. In flying pursuit, slot 2 presses straight down
+  // bot reacts late to a turn. In the air, slot 2 presses straight down
   // the runner's tail while slots 0 and 1 run left/right lead pincers to cut
   // across weaves before collapsing inward at bust range.
-  const pursuitFly = Boolean(ctx.tag.pursuit && !ctx.driving);
+  const flying = !ctx.driving;
   const role = bot.slot % 3;
   const distScale = ctx.driving
     ? 1
     : clamp((ctx.topSpeed || 280) / 280, 1, 2.2);
-  const t = pursuitFly
+  const t = flying
     ? role === 2
       ? clamp((gap - 120 * distScale) / Math.max(1, bot.speed), 0, 0.55)
       : clamp((gap / Math.max(1, bot.speed)) * 0.95, 0.25, 1.35)
     : clamp(gap / Math.max(1, bot.speed), 0, 1.8);
-  const flankScale = ctx.tag.pursuit
-    ? clamp((gap - 180 * distScale) / (260 * distScale), 0, 1)
-    : 0;
+  const flankScale = clamp((gap - 180 * distScale) / (260 * distScale), 0, 1);
   const flankSide = [-45, 45, 0][role] * flankScale * distScale;
   const toTarget = headingToward(bot.x, bot.z, target.x, target.z);
   const tf = forwardOf(toTarget);
@@ -688,7 +646,7 @@ function stepChaser(bot, dt, ctx) {
     z: target.z + (target.vz || 0) * t + tf.x * flankSide,
   };
   if (!bot.aim) bot.aim = {...ahead};
-  const reaction = pursuitFly ? PURSUIT_CHASE_REACTION : CHASE_REACTION;
+  const reaction = flying ? PURSUIT_CHASE_REACTION : CHASE_REACTION;
   const k = 1 - Math.exp(-dt / reaction);
   bot.aim.x = lerp(bot.aim.x, ahead.x, k);
   bot.aim.y = lerp(bot.aim.y, ahead.y, k);
@@ -698,14 +656,10 @@ function stepChaser(bot, dt, ctx) {
     ctx,
     dt,
     headingToward(bot.x, bot.z, bot.aim.x, bot.aim.z),
-    pursuitFly ? PURSUIT_CHASE_TURN : CHASE_TURN
+    flying ? PURSUIT_CHASE_TURN : CHASE_TURN
   );
-  const chaseMult = ctx.tag.pursuit
-    ? ctx.driving
-      ? pursuitDriveChase(gap)
-      : pursuitFlyChase(gap)
-    : CHASE_SPEED;
-  const ease = ctx.tag.pursuit && ctx.tag.grace ? PURSUIT_GRACE_EASE : 1;
+  const chaseMult = flying ? pursuitFlyChase(gap) : pursuitDriveChase(gap);
+  const ease = ctx.tag.grace ? PURSUIT_GRACE_EASE : 1;
   move(
     bot,
     dt,
@@ -716,10 +670,10 @@ function stepChaser(bot, dt, ctx) {
   );
 }
 
-// In tag, running: hanging about near whoever's it to score, circling at a
-// distance that comes and goes, and away (weaving and ducking low) when
-// they get close, with the odd dawdle; with nobody to run from, drifting
-// back toward the others
+// On the run in a pursuit, or with the star in keepaway: circling whoever's
+// after it at a distance that comes and goes, and away (weaving and ducking
+// low) when they get close, with the odd dawdle; with nobody to run from,
+// drifting back toward the others
 function stepRunner(bot, dt, ctx) {
   const {chaser, centre, pursuit} = ctx.tag;
   const distScale = ctx.driving
@@ -1151,11 +1105,11 @@ function stepStriker(bot, dt, ctx) {
  * - driving: a buggy on the ground, with surfaceAt(x, z, y) the height it
  *   rests at there (the ground, a road's deck, or the water it hovers on)
  * - leader {x, y, z, heading, speed}: who it flies with (whoever brought it)
- * - topSpeed: its plane's top speed (units/s), with any tag boost
+ * - topSpeed: its plane's top speed (units/s), with any game's boost
  * - tag: null out of games; else {it: true, targets: [{id, x, y, z, vx?,
- *   vy?, vz?}]} as whoever's it, or {it: false, chaser: {x, y, z} or
- *   null, centre: {x, y, z} or null} as a runner. A target's `bot` marks
- *   another bot, and `tagger` whoever just tagged this one
+ *   vy?, vz?}]} as police after the runner, or {it: false, chaser: {x, y,
+ *   z} or null, centre: {x, y, z} or null} as the runner; `pursuit` in a
+ *   pursuit, and not with the star in keepaway
  * - race: null out of races; else {hold, holdSpeed, gate: {x, y, z} the
  *   next gate (null once finished), road: a road course's road or null,
  *   speed: share of top speed (botRaceSpeed)}

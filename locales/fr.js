@@ -50,18 +50,10 @@ export default {
   '{name} joined': '{name} a rejoint',
   '{name} left': '{name} est parti',
   'A friend': 'Un ami',
-  "You're it": "C'est toi le loup !",
-  '{name} is it': '{name} est le loup',
   "Time's up · {points}": 'Temps écoulé · {points}',
   '1 point': '1 point',
   '{n} points': '{n} points',
   You: 'Toi',
-  'Tag is over · {who} share the win':
-    'Fin du loup · {who} partagent la victoire',
-  'Tag is over · {who} won with {points}':
-    'Fin du loup · {who} gagne avec {points}',
-  'Tag is over': 'Fin du loup',
-  'You tagged {name}': 'Tu as touché {name}',
   'A race is on · join the next one':
     'Une course est en cours · rejoins la suivante',
   'Race! Get ready': 'Course ! Prépare-toi',
@@ -103,7 +95,6 @@ export default {
   'Fly with me in Chill Flight! Room code {code}':
     'Vole avec moi dans Chill Flight ! Code du salon {code}',
   'Link copied': 'Lien copié',
-  it: 'le loup',
   paused: 'en pause',
   Reconnecting: 'Reconnexion',
   'Flying with bots': 'En vol avec des bots',
@@ -112,7 +103,6 @@ export default {
   Room: 'Salon',
   'Invite friends': 'Inviter des amis',
   'Share link': 'Partager le lien',
-  'Stop tag': 'Arrêter le loup',
   'Stop race': 'Arrêter la course',
   'How many bots': 'Combien de bots',
   Games: 'Jeux',
@@ -208,7 +198,6 @@ export default {
   Code: 'Code',
   Join: 'Rejoindre',
   'Fill empty seats with bots': 'Remplir les places libres avec des bots',
-  Tag: 'Loup',
   Race: 'Course',
   Leave: 'Quitter',
   'R E S U M E': 'R E P R E N D R E',

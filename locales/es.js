@@ -50,18 +50,10 @@ export default {
   '{name} joined': '{name} se ha unido',
   '{name} left': '{name} se ha ido',
   'A friend': 'Un amigo',
-  "You're it": '¡La llevas tú!',
-  '{name} is it': '{name} la lleva',
   "Time's up · {points}": 'Se acabó el tiempo · {points}',
   '1 point': '1 punto',
   '{n} points': '{n} puntos',
   You: 'Tú',
-  'Tag is over · {who} share the win':
-    'Fin del pilla-pilla · {who} comparten la victoria',
-  'Tag is over · {who} won with {points}':
-    'Fin del pilla-pilla · gana {who} con {points}',
-  'Tag is over': 'Fin del pilla-pilla',
-  'You tagged {name}': 'Has pillado a {name}',
   'A race is on · join the next one':
     'Hay una carrera en marcha · únete a la próxima',
   'Race! Get ready': '¡Carrera! Prepárate',
@@ -103,7 +95,6 @@ export default {
   'Fly with me in Chill Flight! Room code {code}':
     '¡Vuela conmigo en Chill Flight! Código de sala {code}',
   'Link copied': 'Enlace copiado',
-  it: 'la lleva',
   paused: 'en pausa',
   Reconnecting: 'Reconectando',
   'Flying with bots': 'Volando con bots',
@@ -112,7 +103,6 @@ export default {
   Room: 'Sala',
   'Invite friends': 'Invitar amigos',
   'Share link': 'Compartir enlace',
-  'Stop tag': 'Parar pilla-pilla',
   'Stop race': 'Parar carrera',
   'How many bots': 'Cuántos bots',
   Games: 'Juegos',
@@ -209,7 +199,6 @@ export default {
   Code: 'Código',
   Join: 'Unirse',
   'Fill empty seats with bots': 'Llenar los asientos libres con bots',
-  Tag: 'Pilla-pilla',
   Race: 'Carrera',
   Leave: 'Salir',
   'R E S U M E': 'R E A N U D A R',

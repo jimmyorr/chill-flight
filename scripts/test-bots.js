@@ -4,24 +4,19 @@
  *
  * Checks the bots' flying (bot-logic.js): out of games they settle on their
  * leader's wing, keep clear of hills, rejoin after a warp and circle over a
- * parked leader; in tag a bot that's it catches a player flying straight
- * and gives up a hopeless chase for someone else, and a bot running can be
- * caught. In a buggy round they drive: beside their leader past a cliff
+ * parked leader; in keepaway a bot running with the star can be caught; and
+ * in a pursuit, police catch a runner flying straight. In a buggy round they drive: beside their leader past a cliff
  * without sticking or climbing it, calling for rescue from a pit they
  * can't leave, and catching a player who drives straight.
  */
 import {
-  TAG_FAR,
-  TAG_NEAR,
   TAG_RADIUS,
   TAG_ROUND_MS,
   TAG_SPEED_BOOST,
   pursuitCopBoost,
-  tagPointsRate,
 } from '../multiplayer-logic.js';
 import {forwardOf, headingToward} from '../traffic-logic.js';
 import {
-  CHASE_GIVE_UP,
   DRIVE,
   driveSpot,
   MIN_CLEARANCE,
@@ -220,92 +215,11 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   );
 }
 
-// --- Tag: a bot that's it ---
-function chase(targets, seconds, moveTargets) {
-  const lead = player(0, 600, 0, 0, 150);
-  const bot = newBot(0, lead, 'biplane');
-  bot.x = 0;
-  bot.z = 1500;
-  bot.y = 600;
-  bot.heading = 0;
-  const caught = [];
-  for (let i = 0; i < seconds * 60 && !caught.length; i++) {
-    for (const t of targets) moveTargets(t, DT);
-    stepBot(bot, DT, {
-      elevationAt: flat,
-      waterLevel: WATER,
-      leader: lead,
-      topSpeed: 280 * TAG_SPEED_BOOST,
-      tag: {it: true, targets},
-    });
-    for (const t of targets)
-      if (dist(bot, t) < TAG_RADIUS) caught.push({id: t.id, at: i / 60});
-  }
-  return {bot, caught};
-}
-{
-  const runner = {id: 'a', ...player(800, 600, -400, Math.PI / 2, 280)};
-  const {caught} = chase([runner], 120, (t, dt) => stepPlayer(t, dt));
-  check(
-    'a bot that is it catches a player flying straight at full speed',
-    caught.length === 1,
-    'not caught in 2 min'
-  );
-  if (caught.length) console.log(`    (in ${caught[0].at.toFixed(0)} s)`);
-}
-{
-  // One player outrunning it (a faster plane) can't be caught; the bot
-  // gives up for another
-  const circler = {id: 'a', ...player(0, 600, 0, 0, 380)};
-  const cruiser = {id: 'b', ...player(3000, 600, 3000, 1, 150, 0.05)};
-  const {caught, bot} = chase([circler, cruiser], 240, (t, dt) =>
-    stepPlayer(t, dt)
-  );
-  check(
-    'a bot gives up a hopeless chase for someone else',
-    caught.length === 1 && caught[0].id === 'b' && caught[0].at > CHASE_GIVE_UP,
-    JSON.stringify(caught) + ` chasing ${bot.chaseId}`
-  );
-}
-
-{
-  // People before bots, and no tag-backs
-  const lead = player(0, 600, 0, 0, 150);
-  const pick = (targets) => {
-    const bot = newBot(0, lead, 'biplane');
-    stepBot(bot, DT, {
-      elevationAt: flat,
-      waterLevel: WATER,
-      leader: lead,
-      topSpeed: 300,
-      tag: {it: true, targets},
-    });
-    return bot.chaseId;
-  };
-  const near = {id: 'bot', ...player(0, 600, -300, 0, 0), bot: true};
-  const person = {id: 'you', ...player(0, 600, -700, 0, 0)};
-  check(
-    'a bot that is it goes after people before bots',
-    pick([near, person]) === 'you'
-  );
-  check(
-    'a bot that is it does not tag straight back',
-    pick([
-      {...person, tagger: true},
-      {...near, id: 'b2', x: 900},
-    ]) === 'b2'
-  );
-  check(
-    'a tag-back is fine with no one else',
-    pick([{...person, tagger: true}]) === 'you'
-  );
-}
-
-// --- Tag: a bot running ---
+// --- Keepaway: a bot running with the star ---
 {
   const lead = player(0, 600, 0, 0, 150);
   const bot = newBot(0, lead, 'biplane');
-  // A player who's it, chasing straight at the bot
+  // A player chasing straight at the bot
   const it = player(0, 600, 2000, 0, 280 * TAG_SPEED_BOOST);
   let at = null;
   for (let i = 0; i < 180 * 60 && at === null; i++) {
@@ -329,8 +243,8 @@ function chase(targets, seconds, moveTargets) {
     `caught in ${at?.toFixed(1)} s`
   );
 
-  // Whoever's it cruising about: the bot hangs about near them to score,
-  // in and out, without getting caught
+  // Whoever's after it cruising about: the bot hangs about near them, in and
+  // out, without getting caught
   for (const [name, turn] of [
     ['straight', 0],
     ['circling', 0.12],
@@ -339,7 +253,6 @@ function chase(targets, seconds, moveTargets) {
     const cruiser = player(0, 600, 1200, 0, 220, turn);
     let near = 0;
     let inRange = 0;
-    let points = 0;
     let closest = Infinity;
     const steps = (TAG_ROUND_MS / 1000) * 60;
     for (let i = 0; i < steps; i++) {
@@ -353,13 +266,12 @@ function chase(targets, seconds, moveTargets) {
       });
       const d = dist(hoverer, cruiser);
       closest = Math.min(closest, d);
-      if (d <= TAG_NEAR) near++;
-      if (d <= TAG_FAR) inRange++;
-      points += tagPointsRate(d) * DT;
+      if (d <= 583) near++;
+      if (d <= 1555) inRange++;
     }
-    const detail = `near ${((100 * near) / steps).toFixed(0)}%, in range ${((100 * inRange) / steps).toFixed(0)}%, ${points.toFixed(0)} points, closest ${closest.toFixed(0)}`;
+    const detail = `near ${((100 * near) / steps).toFixed(0)}%, in range ${((100 * inRange) / steps).toFixed(0)}%, closest ${closest.toFixed(0)}`;
     check(
-      `a bot running hangs about near whoever's it (${name})`,
+      `a bot running hangs about near whoever's after it (${name})`,
       inRange / steps > 0.75 &&
         near / steps > 0.2 &&
         near / steps < 0.85 &&
@@ -494,7 +406,7 @@ const driving = (surface, leader, tag = null, topSpeed = 240) => ({
   );
 }
 {
-  // As it, catching a player driving straight at 200
+  // As police, catching a player driving straight at 200
   const lead = player(0, 100, 0, 0, 0);
   const bot = newBot(0, lead, 'buggy');
   Object.assign(bot, {x: 0, y: 100, z: 1200, heading: 0});
@@ -506,12 +418,17 @@ const driving = (surface, leader, tag = null, topSpeed = 240) => ({
     stepBot(
       bot,
       DT,
-      driving(mesa, lead, {it: true, targets: [runner]}, 240 * TAG_SPEED_BOOST)
+      driving(
+        mesa,
+        lead,
+        {it: true, pursuit: true, targets: [runner]},
+        240 * TAG_SPEED_BOOST
+      )
     );
     if (dist(bot, runner) < TAG_RADIUS) at = i / 60;
   }
   check(
-    'a buggy bot that is it catches a player driving straight',
+    'a buggy police bot catches a player driving straight',
     at !== null,
     'not caught in 2 min'
   );

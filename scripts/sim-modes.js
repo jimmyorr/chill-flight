@@ -3,7 +3,7 @@
  * scripts/sim-modes.js
  *
  * Full-match deterministic gameplay simulator for Chill Flight's multiplayer
- * modes: Tag, Pursuit, and Race (pair with scripts/sim-fight.js for Fight
+ * modes: Pursuit and Race (pair with scripts/sim-fight.js for Fight
  * Flight). Simulates 4-player matches (1 scripted average human + 3 bots)
  * using the real game rules (multiplayer-logic.js, bot-logic.js, race-logic.js)
  * on seeded terrain and prints a gameplay-design scorecard covering pacing,
@@ -11,7 +11,7 @@
  *
  * Usage:
  *   node scripts/sim-modes.js
- *   node scripts/sim-modes.js --modes=tag,pursuit,race --seeds=4
+ *   node scripts/sim-modes.js --modes=pursuit,race --seeds=4
  */
 import {PLANE_HANDLING} from '../constants.js';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
@@ -19,24 +19,15 @@ import {simplex} from '../noise.js';
 import {forwardOf, headingToward} from '../traffic-logic.js';
 import {
   TAG_FAR,
-  TAG_GRACE_MS,
   TAG_ROUND_MS,
-  TAG_SPEED_BOOST,
   PURSUIT_BUST_POINTS,
   PURSUIT_GRACE_MS,
   pursuitPointsRate,
   pursuitSpeedBoost,
   speedDistScale,
-  tagPointsRate,
   tagRadiusFor,
 } from '../multiplayer-logic.js';
-import {
-  fanSpot,
-  newBot,
-  pursuitSpot,
-  stepBot,
-  wrapAngle,
-} from '../bot-logic.js';
+import {newBot, pursuitSpot, stepBot, wrapAngle} from '../bot-logic.js';
 import {
   SLIP,
   SLIP_HOLD,
@@ -50,16 +41,6 @@ import {
 const DT = 0.05; // 20 Hz deterministic tick
 const WATER_LEVEL = 40;
 const ROUND_SEC = TAG_ROUND_MS / 1000;
-
-function makeRng(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const TERRAIN_CONSTS = {WATER_LEVEL, MOUNTAIN_LEVEL: 180};
 
@@ -107,239 +88,7 @@ function moveHuman(
 }
 
 // =========================================================================
-// 1. TAG FULL-MATCH SIMULATOR (2-minute round, 1 scripted human + 3 bots)
-// =========================================================================
-
-function simulateTagMatch({plane, seed}) {
-  const rng = makeRng(seed);
-  const elevAt = makeTerrain(seed);
-  const handling = PLANE_HANDLING[plane] || {};
-  const baseTop = handling.topKts ?? 280;
-  const accelKts = handling.accelKts ?? 45;
-  const decelKts = handling.decelKts ?? 45;
-  const radius = tagRadiusFor(baseTop);
-  const dScale = speedDistScale(baseTop);
-  const startY = Math.max(elevAt(0, 0), WATER_LEVEL) + 220;
-
-  const human = {
-    id: 'human',
-    x: 0,
-    y: startY,
-    z: 0,
-    heading: 0,
-    speed: baseTop * 0.9,
-    vx: 0,
-    vy: 0,
-    vz: -baseTop * 0.9,
-    points: 0,
-  };
-
-  const bots = [0, 1, 2].map((slot) => {
-    const spot = fanSpot(human, slot);
-    const b = newBot(slot, human, plane);
-    b.x = spot.x;
-    b.z = spot.z;
-    b.y = Math.max(spot.y, elevAt(spot.x, spot.z) + 90);
-    b.speed = baseTop * 0.85;
-    return {id: `bot-${slot}`, bot: b, points: 0};
-  });
-
-  // Start with human or random bot as "it" depending on seed parity
-  let itId = seed % 2 === 0 ? 'human' : `bot-${seed % 3}`;
-  let tagBefore = null;
-  let tagSince = 0;
-  let tags = 0;
-  let humanItSteps = 0;
-  let humanNonItSteps = 0;
-  let humanScoringSteps = 0;
-  let humanNearSteps = 0;
-  const totalSteps = Math.round(ROUND_SEC / DT);
-
-  for (let step = 0; step < totalSteps; step++) {
-    const nowSec = step * DT;
-    const grace = (nowSec - tagSince) * 1000 < TAG_GRACE_MS;
-
-    const spots = [
-      {
-        id: 'human',
-        x: human.x,
-        y: human.y,
-        z: human.z,
-        vx: human.vx,
-        vy: human.vy,
-        vz: human.vz,
-        bot: false,
-      },
-      ...bots.map(({id, bot}) => {
-        const f = forwardOf(bot.heading);
-        return {
-          id,
-          x: bot.x,
-          y: bot.y,
-          z: bot.z,
-          vx: f.x * bot.speed,
-          vy: bot.vs || 0,
-          vz: f.z * bot.speed,
-          bot: true,
-        };
-      }),
-    ];
-    const itSpot = spots.find((s) => s.id === itId);
-    const centre = {
-      x: spots.reduce((s, p) => s + p.x, 0) / spots.length,
-      y: spots.reduce((s, p) => s + p.y, 0) / spots.length,
-      z: spots.reduce((s, p) => s + p.z, 0) / spots.length,
-    };
-
-    // Human AI: chases nearest runner when "it", else orbits at daring range and flees when close
-    if (itId === 'human') {
-      humanItSteps++;
-      let best = null;
-      let bestD = Infinity;
-      for (const s of spots) {
-        if (s.id === 'human') continue;
-        const d = dist3(human, s);
-        if (d < bestD) {
-          bestD = d;
-          best = s;
-        }
-      }
-      const aimH = best
-        ? headingToward(human.x, human.z, best.x, best.z)
-        : human.heading;
-      moveHuman(
-        human,
-        DT,
-        aimH,
-        best?.y ?? human.y,
-        baseTop * TAG_SPEED_BOOST * 0.94,
-        humanTurnRate(plane),
-        elevAt,
-        accelKts,
-        decelKts
-      );
-    } else {
-      humanNonItSteps++;
-      const dIt = dist3(human, itSpot);
-      let aimH;
-      if (dIt < 240 * dScale) {
-        // Break away from "it"
-        aimH = wrapAngle(
-          headingToward(itSpot.x, itSpot.z, human.x, human.z) +
-            Math.sin(nowSec * 0.8) * 0.5
-        );
-      } else if (dIt > 540 * dScale) {
-        // Turn back in to keep scoring near "it"
-        aimH = headingToward(human.x, human.z, itSpot.x, itSpot.z);
-      } else {
-        // Orbit around "it"
-        const toIt = headingToward(human.x, human.z, itSpot.x, itSpot.z);
-        aimH = wrapAngle(toIt + Math.PI * 0.48);
-      }
-      moveHuman(
-        human,
-        DT,
-        aimH,
-        itSpot.y + 20,
-        baseTop * 0.93,
-        humanTurnRate(plane),
-        elevAt,
-        accelKts,
-        decelKts
-      );
-    }
-
-    // Bots step via real stepBot()
-    const leader = {
-      x: human.x,
-      y: human.y,
-      z: human.z,
-      heading: human.heading,
-      speed: human.speed,
-    };
-    for (const entry of bots) {
-      const isIt = itId === entry.id;
-      const topSpeed = isIt ? baseTop * TAG_SPEED_BOOST : baseTop;
-      const tagCtx = isIt
-        ? {
-            it: true,
-            targets: spots
-              .filter((p) => p.id !== entry.id)
-              .map((p) => ({...p, tagger: p.id === tagBefore})),
-          }
-        : {it: false, chaser: itSpot, centre};
-      stepBot(entry.bot, DT, {
-        elevationAt: elevAt,
-        waterLevel: WATER_LEVEL,
-        leader,
-        topSpeed,
-        accel: accelKts,
-        tag: tagCtx,
-      });
-    }
-
-    // Scoring
-    const itNow =
-      itId === 'human' ? human : bots.find((b) => b.id === itId).bot;
-    if (itId !== 'human') {
-      const rate = tagPointsRate(dist3(human, itNow), baseTop);
-      human.points += rate * DT;
-      if (rate > 0) humanScoringSteps++;
-      if (rate >= 3) humanNearSteps++;
-    }
-    for (const entry of bots) {
-      if (entry.id === itId) continue;
-      entry.points += tagPointsRate(dist3(entry.bot, itNow), baseTop) * DT;
-    }
-
-    // Tag handoff check
-    if (!grace) {
-      const candidates = [
-        {id: 'human', pos: human},
-        ...bots.map((b) => ({id: b.id, pos: b.bot})),
-      ].filter((c) => c.id !== itId);
-      let tagged = null;
-      let bestD = radius;
-      for (const c of candidates) {
-        if (itId !== 'human' && c.id === tagBefore) continue;
-        const d = dist3(itNow, c.pos);
-        if (d < bestD) {
-          bestD = d;
-          tagged = c.id;
-        }
-      }
-      if (tagged) {
-        tagBefore = itId;
-        itId = tagged;
-        tagSince = nowSec;
-        tags++;
-      }
-    }
-  }
-
-  const allScores = [
-    {id: 'human', pts: Math.floor(human.points)},
-    ...bots.map((b) => ({id: b.id, pts: Math.floor(b.points)})),
-  ].sort((a, b) => b.pts - a.pts);
-
-  const humanRank = allScores.findIndex((s) => s.id === 'human') + 1;
-  return {
-    tags,
-    humanWon: allScores[0].id === 'human' ? 1 : 0,
-    humanRank,
-    humanPts: Math.floor(human.points),
-    winPts: allScores[0].pts,
-    margin1v2: allScores[0].pts - allScores[1].pts,
-    humanItPct: (humanItSteps / totalSteps) * 100,
-    scoringPct:
-      humanNonItSteps > 0 ? (humanScoringSteps / humanNonItSteps) * 100 : 0,
-    nearPct: humanNonItSteps > 0 ? (humanNearSteps / humanNonItSteps) * 100 : 0,
-    rngCheck: rng(),
-  };
-}
-
-// =========================================================================
-// 2. PURSUIT FULL-MATCH SIMULATOR (2-minute cops-and-runner, 1 human + 3 bots)
+// 1. PURSUIT FULL-MATCH SIMULATOR (2-minute cops-and-runner, 1 human + 3 bots)
 // =========================================================================
 
 function simulatePursuitMatch({plane, seed}) {
@@ -619,7 +368,7 @@ function simulatePursuitMatch({plane, seed}) {
 }
 
 // =========================================================================
-// 3. RACE FULL-MATCH SIMULATOR (8-gate plane race, 1 human + 3 bots)
+// 2. RACE FULL-MATCH SIMULATOR (8-gate plane race, 1 human + 3 bots)
 // =========================================================================
 
 function simulateRaceMatch({plane, seed}) {
@@ -825,7 +574,7 @@ const modesArg = args.find((a) => a.startsWith('--modes='));
 const seedsArg = args.find((a) => a.startsWith('--seeds='));
 const modes = modesArg
   ? modesArg.split('=')[1].split(',').filter(Boolean)
-  : ['tag', 'pursuit', 'race'];
+  : ['pursuit', 'race'];
 const seedCount = seedsArg ? Math.max(1, Number(seedsArg.split('=')[1])) : 4;
 
 const avg = (arr, k) => arr.reduce((s, r) => s + r[k], 0) / arr.length;
@@ -834,38 +583,6 @@ const warnings = [];
 console.log(
   `Multiplayer mode gameplay simulator (${seedCount} seeded matches per plane)\n`
 );
-
-if (modes.includes('tag')) {
-  console.log('--- TAG (2 min) ---');
-  for (const plane of ['biplane', 'jet']) {
-    const runs = [];
-    for (let s = 0; s < seedCount; s++) {
-      runs.push(simulateTagMatch({plane, seed: 20260101 + s * 101}));
-    }
-    const tags = avg(runs, 'tags');
-    const winRate = avg(runs, 'humanWon') * 100;
-    const rank = avg(runs, 'humanRank');
-    const winPts = avg(runs, 'winPts');
-    const margin = avg(runs, 'margin1v2');
-    const itPct = avg(runs, 'humanItPct');
-    const scorePct = avg(runs, 'scoringPct');
-    console.log(
-      `[tag     | ${plane.padEnd(7)}] ` +
-        `tags=${tags.toFixed(1)} humanWin=${winRate.toFixed(0)}% avgRank=${rank.toFixed(2)} ` +
-        `winPts=${winPts.toFixed(0)} margin=${margin.toFixed(0)} ` +
-        `itTime=${itPct.toFixed(0)}% scoring=${scorePct.toFixed(0)}%`
-    );
-    if (tags < 1.5)
-      warnings.push(`tag/${plane}: too few tag handoffs (${tags.toFixed(1)})`);
-    if (tags > 14)
-      warnings.push(`tag/${plane}: chaotic tag ping-pong (${tags.toFixed(1)})`);
-    if (scorePct < 45)
-      warnings.push(
-        `tag/${plane}: low scoring uptime (${scorePct.toFixed(0)}%)`
-      );
-  }
-  console.log('');
-}
 
 if (modes.includes('pursuit')) {
   console.log('--- PURSUIT (2 min) ---');

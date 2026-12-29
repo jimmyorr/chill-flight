@@ -799,7 +799,7 @@
                 </div>
               </div>
               <div class="fly-players">
-                <!-- You, with your name to tap and change (out of tag games,
+                <!-- You, with your name to tap and change (out of pursuits,
                      where the list is sorted by time) -->
                 <label id="fly-self" class="fly-player fly-self">
                   <span id="fly-self-dot" class="fly-player-dot"></span>
@@ -880,9 +880,6 @@
               <div id="fly-games-block" class="fly-games-block" hidden>
                 <div class="fly-or fly-games-label">Games</div>
                 <div id="fly-games" class="fly-games">
-                  <button id="fly-game-tag" class="fly-game">
-                    <span class="fly-game-name">Tag</span>
-                  </button>
                   <button id="fly-game-pursuit" class="fly-game">
                     <span class="fly-game-name">Pursuit</span>
                   </button>
@@ -903,7 +900,7 @@
                   </button>
                 </div>
                 <button id="fly-tag-btn" class="fly-btn fly-stop-btn" hidden>
-                  Stop tag
+                  Stop pursuit
                 </button>
               </div>
             </div>
@@ -1931,7 +1928,7 @@
     </div>
 
     <!-- Friends flying with you: names and distances, at the screen's edge
-         when they're out of view; who's it in a game of tag; and a
+         when they're out of view; who's wanted in a pursuit; and a
          race's next gate (multiplayer.js, race-gates.js) -->
     <div id="tag-glow" aria-hidden="true"></div>
     <div id="friend-markers" aria-hidden="true"></div>
@@ -2080,7 +2077,7 @@
           <span class="job-hud-auto" id="job-hud-auto" hidden>AUTO</span>
         </div>
       </div>
-      <!-- Who's it in a game of tag (multiplayer.js) -->
+      <!-- How the game on is going (multiplayer.js) -->
       <div id="tag-chip" hidden></div>
       <!-- The room you're flying in; opens it in the pause menu
            (multiplayer.js) -->

@@ -50,18 +50,10 @@ export default {
   '{name} joined': '{name} entrou',
   '{name} left': '{name} saiu',
   'A friend': 'Um amigo',
-  "You're it": 'Você está pegando!',
-  '{name} is it': '{name} está pegando',
   "Time's up · {points}": 'Acabou o tempo · {points}',
   '1 point': '1 ponto',
   '{n} points': '{n} pontos',
   You: 'Você',
-  'Tag is over · {who} share the win':
-    'Fim do pega-pega · {who} dividem a vitória',
-  'Tag is over · {who} won with {points}':
-    'Fim do pega-pega · {who} venceu com {points}',
-  'Tag is over': 'Fim do pega-pega',
-  'You tagged {name}': 'Você pegou {name}',
   'A race is on · join the next one':
     'Tem uma corrida rolando · entre na próxima',
   'Race! Get ready': 'Corrida! Prepare-se',
@@ -104,7 +96,6 @@ export default {
   'Fly with me in Chill Flight! Room code {code}':
     'Voe comigo no Chill Flight! Código da sala {code}',
   'Link copied': 'Link copiado',
-  it: 'pegando',
   paused: 'pausado',
   Reconnecting: 'Reconectando',
   'Flying with bots': 'Voando com bots',
@@ -113,7 +104,6 @@ export default {
   Room: 'Sala',
   'Invite friends': 'Convidar amigos',
   'Share link': 'Compartilhar link',
-  'Stop tag': 'Parar pega-pega',
   'Stop race': 'Parar corrida',
   'How many bots': 'Quantos bots',
   Games: 'Jogos',
@@ -209,7 +199,6 @@ export default {
   Code: 'Código',
   Join: 'Entrar',
   'Fill empty seats with bots': 'Preencher lugares vazios com bots',
-  Tag: 'Pega-pega',
   Race: 'Corrida',
   Leave: 'Sair',
   'R E S U M E': 'C O N T I N U A R',

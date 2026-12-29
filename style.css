@@ -1724,7 +1724,7 @@ input[type='number'].customization-input {
   background: linear-gradient(90deg, transparent, var(--accent-soft-bg));
 }
 
-/* Tag: whoever's it gets a gold stretch past the usual top speed, from
+/* Pursuit: police get a gold stretch past the usual top speed, from
    --boost-from (the usual top speed as a fraction of the boosted one) */
 #throttle .throttle-boost {
   --boost-from: 1;
@@ -4494,8 +4494,8 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
    with their name and distance, over their plane when it's far off and at
    the screen's edge (a chevron pointing the way) when it's out of view.
    Placed like the waypoint marker; --friend-angle turns the chevron. */
-/* A soft glow round the screen's edge while scoring in tag (multiplayer.js):
-   faint when within 800 m of whoever's it, brighter within 300 m */
+/* A soft glow round the screen's edge in a pursuit (multiplayer.js): blue for
+   police on the runner, red for the runner with police near */
 #tag-glow {
   position: fixed;
   inset: 0;
@@ -4723,7 +4723,7 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   background: #fa5252;
 }
 
-/* Who's it, in a game of tag (multiplayer.js). Sits centered right below
+/* How the game on is going (multiplayer.js). Sits centered right below
    the cockpit HUD, tracking its bottom edge without hardcoded offsets */
 #tag-chip {
   position: absolute;

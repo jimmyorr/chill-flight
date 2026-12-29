@@ -514,48 +514,39 @@ export function waggleRoll(ms) {
   return WAGGLE_ROLL * swell * Math.sin((2 * Math.PI * ms) / WAGGLE_PERIOD_MS);
 }
 
-// --- TAG ---
-// One player is "it" and chases the others; flying within TAG_RADIUS of one
-// makes them it. A round lasts TAG_ROUND_MS, and everyone who isn't it
-// scores points for each second they stay near whoever is (tagPointsRate):
-// most points wins. Everyone flies the plane of whoever started the game,
-// whoever is it can fly TAG_SPEED_BOOST faster, and everyone else has smoke
-// forced on. Whoever is it decides the tag, on what their own screen shows,
-// so nobody argues over lag; each player counts their own points and sends
-// them with their position. Each change counts up `n`; a message with a
-// lower count is old news, and two at once (two players starting a game) are
-// settled by the sender's id, the same way on every screen.
-//   {t: 'tag', it, plane, n, by, left, points}
-//   it: who's it (null: game over); plane: locked plane; left: ms of the
-//   round to go; points: {id: points} so far (at the end, the final score)
-// mode: 'tag' or 'pursuit' (reverse tag). Any other is played as tag: app
-// versions up to December 2026 may still start 'follow' (follow the leader)
+// --- PURSUIT ---
+// Police pursuit (#186), once a kind of tag (the names here still say so):
+// one player is "it", the lone fugitive, in their own livery with smoke
+// forced on, and everyone else is police. Flying within TAG_RADIUS of the
+// fugitive busts them, and whoever did it goes on the run. A round lasts
+// TAG_ROUND_MS, both sides score (pursuitPointsRate), and most points wins.
+// Everyone uses the vehicle of whoever started it. A cop decides the bust, on
+// what their own screen shows, so nobody argues over lag; each player counts
+// their own points and sends them with their position. Each change counts up
+// `n`; a message with a lower count is old news, and two at once (two players
+// starting a game) are settled by the sender's id, the same way on every
+// screen.
+//   {t: 'tag', mode: 'pursuit', it, plane, n, by, left, points}
+//   it: who's on the run (null: game over); plane: locked plane; left: ms of
+//   the round to go; points: {id: points} so far (at the end, the final score)
+// Older apps have two more modes, 'tag' and 'follow' (readTag).
 
 // 117 m (1 unit is 1 m)
 export const TAG_RADIUS = 117;
-// After a tag, the new "it" waits this long before they can tag (ms), so
-// the one who tagged them can get away
-export const TAG_GRACE_MS = 4000;
-// Top-speed multiplier for whoever is it (+15%)
+// Top-speed multiplier for police left far behind (+15%)
 export const TAG_SPEED_BOOST = 1.15;
 // A friend not heard from for this long (a stalled connection) is drawn as
-// a ghost and can't be tagged, until their updates come back (ms)
+// a ghost and can't be busted, until their updates come back (ms)
 export const QUIET_MS = 3000;
-// A round of tag (ms)
+// A round (ms)
 export const TAG_ROUND_MS = 2 * 60 * 1000;
-// Points a second for staying within TAG_NEAR (583 m) of whoever's it, and
-// fewer out to TAG_FAR (1,555 m)
-export const TAG_NEAR = 583;
+// The fugitive's under heat with police this near (1,555 m)
 export const TAG_FAR = 1555;
-export const TAG_NEAR_POINTS = 3;
-export const TAG_FAR_POINTS = 1;
 // When time's up, whoever's it ends the round this long after (ms), once
 // everyone's last points have come in; anyone does, should they not have
 export const TAG_END_MS = 1000;
 export const TAG_END_LATE_MS = 4000;
 
-// Reverse tag / police pursuit (#186): `it` is the lone fugitive (own livery,
-// forced smoke) and everyone else is police in pursuit.
 export const PURSUIT_GRACE_MS = 5000;
 export const PURSUIT_BUST_POINTS = 60;
 export const PURSUIT_EVADE_POINTS = 1;
@@ -566,7 +557,7 @@ export const PURSUIT_GETAWAY_BOOST = 1.12;
 export const PURSUIT_CATCHUP_DIST = 1800;
 
 export const NO_TAG = Object.freeze({
-  mode: 'tag',
+  mode: 'pursuit',
   it: null,
   plane: null,
   n: 0,
@@ -601,40 +592,41 @@ function readPoints(map) {
   return out;
 }
 
-/** A tag message tidied up, or null if it isn't one. */
+/**
+ * A tag message tidied up, or null if it isn't one. A game from an older app
+ * that's gone now (tag, follow the leader) reads as no game on: this player
+ * sits it out, but keeps count, so the next pursuit is newer for everyone.
+ */
 export function readTag(msg) {
   if (!msg || !Number.isInteger(msg.n) || msg.n < 0) return null;
   if (msg.it !== null && typeof msg.it !== 'string') return null;
-  const mode = msg.mode === 'pursuit' ? 'pursuit' : 'tag';
+  const it = msg.mode === 'pursuit' ? msg.it : null;
   const plane =
-    msg.it && typeof msg.plane === 'string' && msg.plane
+    it && typeof msg.plane === 'string' && msg.plane
       ? tagPlane(msg.plane)
       : null;
   const left =
     typeof msg.left === 'number' && Number.isFinite(msg.left)
       ? Math.min(TAG_ROUND_MS, Math.max(0, Math.round(msg.left)))
-      : msg.it
-        ? TAG_ROUND_MS
-        : 0;
+      : TAG_ROUND_MS;
   return {
-    mode,
-    it: msg.it,
+    mode: 'pursuit',
+    it,
     plane,
     n: msg.n,
     by: typeof msg.by === 'string' ? msg.by : '',
-    bustedBy: typeof msg.bustedBy === 'string' ? msg.bustedBy : '',
-    road: mode === 'pursuit' ? readRoad(msg.road) : null,
-    // A pursuit starting from its dash to the crate: 1 someone got it, 2
-    // nobody did (the closest goes on the run)
-    dash:
-      mode === 'pursuit' && (msg.dash === 1 || msg.dash === 2) ? msg.dash : 0,
-    left,
+    bustedBy: it && typeof msg.bustedBy === 'string' ? msg.bustedBy : '',
+    road: it ? readRoad(msg.road) : null,
+    // Starting from its dash to the crate: 1 someone got it, 2 nobody did
+    // (the closest goes on the run)
+    dash: it && (msg.dash === 1 || msg.dash === 2) ? msg.dash : 0,
+    left: it ? left : 0,
     points: readPoints(msg.points),
   };
 }
 
 /**
- * The vehicle everyone uses in a game of tag started from `type`: the
+ * The vehicle everyone uses in a pursuit started from `type`: the
  * starter's, so a game started from the buggy is played in buggies (planes
  * and buggies never mix, since a plane could swoop on a buggy at will).
  */
@@ -644,7 +636,7 @@ export function tagPlane(type) {
 
 /**
  * Gentle spatial distance multiplier for faster aircraft (1.0 for biplane/buggy
- * up to 2.2 for jet) so Tag and Pursuit engagement rings stay playable at high speed.
+ * up to 2.2 for jet) so a pursuit's rings stay playable at high speed.
  */
 export function speedDistScale(topKts = 280) {
   return Math.min(2.2, Math.max(1, (topKts || 280) / 280));
@@ -657,14 +649,6 @@ export function speedDistScale(topKts = 280) {
 export function tagRadiusFor(topKts = 280) {
   const s = Math.min(1.5, Math.max(1, Math.sqrt((topKts || 280) / 280)));
   return Math.round(TAG_RADIUS * s);
-}
-
-/** Points a second for being `dist` (units) from whoever's it. */
-export function tagPointsRate(dist, topKts = 280) {
-  const s = speedDistScale(topKts);
-  if (dist <= TAG_NEAR * s) return TAG_NEAR_POINTS;
-  if (dist <= TAG_FAR * s) return TAG_FAR_POINTS;
-  return 0;
 }
 
 /**
@@ -780,25 +764,6 @@ export function isNewerTag(next, cur) {
  */
 export function nextIt(ids) {
   return [...ids].sort()[0] ?? null;
-}
-
-/**
- * The nearest player in reach of whoever is it, or null. `others` are
- * [{id, pos, paused?}], with `pos` as drawn on the tagger's screen. Paused
- * players are excluded.
- */
-export function tagTarget(itPos, others, radius = TAG_RADIUS) {
-  let best = null;
-  let bestDist = radius;
-  for (const o of others) {
-    if (o.paused) continue;
-    const d = itPos.distanceTo(o.pos);
-    if (d < bestDist) {
-      best = o.id;
-      bestDist = d;
-    }
-  }
-  return best;
 }
 
 /** Clamps a chosen local bot count to 1..MAX_PLAYERS - 1 (defaulting to full). */

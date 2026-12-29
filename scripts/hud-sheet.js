@@ -3,7 +3,7 @@
  * scripts/hud-sheet.js
  *
  * Multi-viewport HUD and layout auditor for Chill Flight multiplayer modes
- * (fight, tag, pursuit, race). Reuses a single headless Chrome tab across
+ * (fight, pursuit, race). Reuses a single headless Chrome tab across
  * Desktop, iPhone Portrait (dark & light), and iPad Landscape, checks
  * deterministic DOM bounding-box overlap and viewport-clipping invariants,
  * and saves a labeled 2x2 JPEG contact sheet for visual critique.
@@ -11,7 +11,7 @@
  * Usage:
  *   node scripts/hud-sheet.js out.jpg fight
  *   node scripts/hud-sheet.js out.jpg fight --plane=jet
- *   node scripts/hud-sheet.js out.jpg tag
+ *   node scripts/hud-sheet.js out.jpg pursuit
  *   node scripts/hud-sheet.js out.jpg pursuit
  *   node scripts/hud-sheet.js out.jpg race
  */
@@ -28,7 +28,7 @@ const plane = planeArg ? planeArg.split('=')[1] : 'biplane';
 const seedArg = args.find((a) => a.startsWith('--seed='));
 const seed = seedArg ? seedArg.split('=')[1] : '20260101';
 
-const VALID_MODES = ['fight', 'tag', 'pursuit', 'race'];
+const VALID_MODES = ['fight', 'pursuit', 'race'];
 if (!VALID_MODES.includes(mode)) {
   console.error(
     `Unknown mode "${mode}". Expected one of: ${VALID_MODES.join(', ')}`

@@ -4,10 +4,10 @@
 // who open it fly the same world and see each other's planes, names and
 // smoke. Everyone's smoke takes their livery's colour while in a room.
 // Friends out of view show at the screen's edge and on the maps; H (or the
-// quick menu's 👋) waggles your wings at them; and the panel starts a game
-// of tag or a race. Empty seats can be filled with bots (bot-logic.js): the player
-// who turns them on flies them on their device, and sends them along with
-// their own updates, so to everyone else they're players like any other.
+// quick menu's 👋) waggles your wings at them; and the panel starts a
+// pursuit, a race or another game. Empty seats can be filled with bots
+// (bot-logic.js): the player who turns them on flies them on their device,
+// and sends them along with their own updates, so to everyone else they're players like any other.
 //
 // A small relay passes messages between the players in a room
 // (relay/README.md); it knows nothing about the game. Each player sends
@@ -17,9 +17,10 @@
 //   {t: 'hello', name, plane, livery, tag}  who you are; on joining and on
 //                                            change (tag: the game so far)
 //   {t: 's', ts, p, q, v, fl, pt}      where you are (packState), and in
-//                                      a game of tag, your points
+//                                      a pursuit, your points
 //   {t: 'waggle'}                      a wave
-//   {t: 'tag', it, n, left, points}    who's it (multiplayer-logic.js)
+//   {t: 'tag', mode: 'pursuit', it, n, left, points}  who's on the run
+//                                      (multiplayer-logic.js)
 //   {t: 'race', n, plane, course, grid, go}  a race (race-logic.js); with
 //                                      rg and rf (gates passed, finish ms)
 //                                      in 's' while it's on
@@ -120,7 +121,6 @@ import {
 import {
   BOT_PLANES,
   REJOIN_DISTANCE,
-  fanSpot,
   newBot,
   pursuitSpot,
   rejoin as rejoinBot,
@@ -143,10 +143,8 @@ import {
   SEND_INTERVAL_MS,
   TAG_END_LATE_MS,
   TAG_END_MS,
-  TAG_GRACE_MS,
   TAG_RADIUS,
   TAG_ROUND_MS,
-  TAG_SPEED_BOOST,
   WAGGLE_MS,
   clampBotCount,
   cleanName,
@@ -166,9 +164,7 @@ import {
   roomFromLink,
   roomSocketUrl,
   tagPlane,
-  tagPointsRate,
   tagRadiusFor,
-  tagTarget,
   tagWinner,
   unpackState,
   waggleRoll,
@@ -304,7 +300,6 @@ const statusText = document.getElementById('fly-status');
 const tagBtn = document.getElementById('fly-tag-btn');
 const gamesBlock = document.getElementById('fly-games-block');
 const gamesPicker = document.getElementById('fly-games');
-const gameTagBtn = document.getElementById('fly-game-tag');
 const gamePursuitBtn = document.getElementById('fly-game-pursuit');
 const gameRaceBtn = document.getElementById('fly-game-race');
 const gameFightBtn = document.getElementById('fly-game-fight');
@@ -363,7 +358,7 @@ let smoothNow = null;
 let sentProfile = '';
 // When your own last waggle started (performance.now())
 let waggleAt = -Infinity;
-// The game of tag ({it, plane, n, by, left, points}), when its "it" became
+// The pursuit on ({it, plane, n, by, left, points}), when its "it" became
 // it, and when the round ends (performance.now())
 let tag = NO_TAG;
 let tagSince = 0;
@@ -392,12 +387,10 @@ try {
 } catch {
   /* default */
 }
-// A game of tag just started: this player's bots are to gather for it
+// A pursuit just started: this player's bots are to gather for it
 let gatherBotsPending = false;
 // A buggy pursuit just started on a highway: lining up on it
 let roadLineUpPending = false;
-// Who was it before whoever's it now (a bot doesn't tag them straight back)
-let tagBefore = null;
 // The race ({n, by, plane, course, grid, go, results}, race-logic.js),
 // and when it starts (performance.now())
 let race = NO_RACE;
@@ -607,7 +600,7 @@ function newPeer(id) {
     marker: null,
     // When their waggle shows (performance.now(), after RENDER_DELAY_MS)
     waggleAt: -Infinity,
-    // Their points in a game of tag (as they last said)
+    // Their points in a pursuit (as they last said)
     points: 0,
   };
   addMarker(peer);
@@ -635,8 +628,7 @@ function onHello(peer, msg) {
   const name = cleanName(msg.name) || defaultCallsign;
   const homePlane = typeof msg.plane === 'string' ? msg.plane : 'biplane';
   const plane = gamePlane() || homePlane;
-  const wantPolice =
-    !!room && !!tag.it && tag.mode === 'pursuit' && tag.it !== peer.id;
+  const wantPolice = !!room && !!tag.it && tag.it !== peer.id;
   const livery =
     Number.isInteger(msg.livery) &&
     msg.livery >= 0 &&
@@ -791,10 +783,6 @@ let lastGamePlane = null;
 let lastBustAward = null;
 const _scorePos = new THREE.Vector3();
 
-function isPursuitMode() {
-  return !!tag.it && tag.mode === 'pursuit';
-}
-
 function copCountNow() {
   if (!room || !tag.it) return 1;
   let count = tag.it !== room.id ? 1 : 0;
@@ -834,25 +822,21 @@ function gamePlane() {
           : null;
 }
 
-// The top-speed boost now: whoever's it in tag, police/runner in pursuit, a
-// racer in a slipstream; and on the grid before a race, held to a slow
+// The top-speed boost now: police/runner in pursuit, a racer in a slipstream; and on the grid before a race, held to a slow
 // formation (planes) or standing still (buggies)
 function speedBoost() {
   if (!room) return 1;
   if (tag.it) {
-    if (tag.mode === 'pursuit') {
-      const now = performance.now();
-      const isRunner = tag.it === room.id;
-      const itPos = !isRunner ? findItPosition(now) : null;
-      const runnerDist = itPos ? planeGroup.position.distanceTo(itPos) : 0;
-      return pursuitSpeedBoost({
-        isRunner,
-        sinceMs: now - tagSince,
-        runnerDist,
-        copCount: copCountNow(),
-      });
-    }
-    return tag.it === room.id ? TAG_SPEED_BOOST : 1;
+    const now = performance.now();
+    const isRunner = tag.it === room.id;
+    const itPos = !isRunner ? findItPosition(now) : null;
+    const runnerDist = itPos ? planeGroup.position.distanceTo(itPos) : 0;
+    return pursuitSpeedBoost({
+      isRunner,
+      sinceMs: now - tagSince,
+      runnerDist,
+      copCount: copCountNow(),
+    });
   }
   if (fight.active) {
     const top = PLANE_HANDLING[fight.plane]?.topKts ?? 280;
@@ -896,18 +880,17 @@ function applyBoost() {
 
 function refreshTag() {
   const inTag = !!room && !!tag.it;
-  const pursuit = inTag && tag.mode === 'pursuit';
   const amIt = inTag && tag.it === room.id;
   appliedPlane = undefined;
   applyBoost();
-  setPoliceMode(pursuit && !amIt);
-  state.mpForceSmoke = inTag && (pursuit ? amIt : !amIt);
+  setPoliceMode(inTag && !amIt);
+  state.mpForceSmoke = amIt;
   hooks.syncSmokeUI?.();
 
   const locked = gamePlane();
   for (const peer of peers.values()) {
     peer.markerKey = '';
-    const wantPolice = pursuit && tag.it !== peer.id;
+    const wantPolice = inTag && tag.it !== peer.id;
     const wantPlane = locked || peer.homePlane || peer.plane;
     if (
       peer.name &&
@@ -931,7 +914,7 @@ function killsText(n) {
   return n === 1 ? t('1 kill') : t('{n} kills', {n});
 }
 
-// The chip under the HUD in a game of tag, pursuit, race or fight
+// The chip under the HUD in a pursuit, race, balloon battle or fight
 function renderTagChip() {
   if (!tagChip) return;
   if (room && race.course) {
@@ -947,7 +930,6 @@ function renderTagChip() {
     return;
   }
   const inTag = !!room && !!tag.it;
-  const pursuit = inTag && tag.mode === 'pursuit';
   const amIt = inTag && tag.it === room.id;
   tagChip.hidden = !inTag;
   tagChip.classList.toggle('mine', amIt);
@@ -956,15 +938,11 @@ function renderTagChip() {
     return;
   }
   const left = timeLeft();
-  const who = pursuit
-    ? amIt
-      ? myOffRoad
-        ? t('Off the highway')
-        : t('On the run')
-      : t('Chasing {name}', {name: nameOf(tag.it)})
-    : amIt
-      ? t("You're it")
-      : t('{name} is it', {name: nameOf(tag.it)});
+  const who = amIt
+    ? myOffRoad
+      ? t('Off the highway')
+      : t('On the run')
+    : t('Chasing {name}', {name: nameOf(tag.it)});
   const text =
     left > 0
       ? `${who} · ${pointsText(Math.floor(myPoints))} · ${formatTagTime(left)}`
@@ -1002,7 +980,7 @@ function currentPoints() {
 }
 
 // A friend whose updates have stopped (a stalled connection), or who has
-// paused: drawn as a ghost, and can't be tagged
+// paused: drawn as a ghost, and can't be busted
 function isAway(peer, now) {
   if (peer.track.latest?.flags & FLAGS.paused) return true;
   return now - (peer.heardAt ?? now) > QUIET_MS;
@@ -1020,8 +998,6 @@ function adjustOwnedPoints(id, delta) {
 
 function setTag(next) {
   const was = tag.it;
-  const wasPursuit = tag.mode === 'pursuit';
-  if (next.it !== was) tagBefore = was;
   const starting = !was && !!next.it;
   // Started by the dash to the crate this player was in: everyone's
   // already there, so nobody's lined up or gathered
@@ -1040,9 +1016,9 @@ function setTag(next) {
     if (fight.active) clearFight();
     if (balloonGame.n > 0) clearBalloons();
   }
-  // Award +25 bust bounty to whoever landed the catch in pursuit (rolling back
+  // Award the bust bounty to whoever landed the catch (rolling back
   // if a simultaneous optimistic local bust lost a tie-breaker on the same `n`).
-  if (tag.mode === 'pursuit' && tag.bustedBy && tag.n > 0) {
+  if (tag.bustedBy && tag.n > 0) {
     if (
       lastBustAward &&
       lastBustAward.n === tag.n &&
@@ -1072,27 +1048,21 @@ function setTag(next) {
     gatherToId = null;
     gatherBotsPending = false;
     roadLineUpPending = false;
-  } else if (starting && tag.mode === 'pursuit' && tag.road) {
+  } else if (starting && tag.road) {
     // Everyone to their places on the highway (pursuitLineUp)
     gatherToId = null;
     gatherBotsPending = false;
     roadLineUpPending = true;
-  } else if (starting && tag.mode === 'pursuit') {
+  } else if (starting) {
     const mineIt = [...myBots.values()].find((m) => m.peer.id === tag.it);
     gatherToId = tag.it !== room?.id && !mineIt ? tag.it : null;
     gatherBotsPending = myBots.size > 0;
-  } else if (!was && tag.it && tag.it !== room?.id && tag.by === tag.it) {
-    gatherToId = tag.it;
-    gatherBotsPending = false;
-  } else if (!tag.it) {
-    gatherToId = null;
-    gatherBotsPending = false;
   } else {
-    gatherBotsPending = starting && tag.by === tag.it;
+    if (!tag.it) gatherToId = null;
+    gatherBotsPending = false;
   }
   if (tag.it !== was) {
-    const pursuitMsg = tag.it ? tag.mode === 'pursuit' : wasPursuit;
-    if (tag.it && pursuitMsg) playPoliceYelp();
+    if (tag.it) playPoliceYelp();
     if (!tag.it) {
       const win = room
         ? tagWinner(tag.points, [room.id, ...peers.keys()])
@@ -1102,28 +1072,19 @@ function setTag(next) {
           id === room.id ? t('You') : nameOf(id)
         );
         const who = joinList(names);
-        toast(
-          pursuitMsg
-            ? t('Pursuit over · {who} share the win', {who})
-            : t('Tag is over · {who} share the win', {who})
-        );
+        toast(t('Pursuit over · {who} share the win', {who}));
       } else if (win) {
         const who = win.id === room.id ? t('You') : nameOf(win.id);
         toast(
-          pursuitMsg
-            ? t('Pursuit over · {who} won with {points}', {
-                who,
-                points: pointsText(win.points),
-              })
-            : t('Tag is over · {who} won with {points}', {
-                who,
-                points: pointsText(win.points),
-              })
+          t('Pursuit over · {who} won with {points}', {
+            who,
+            points: pointsText(win.points),
+          })
         );
       } else {
-        toast(pursuitMsg ? t('Pursuit over') : t('Tag is over'));
+        toast(t('Pursuit over'));
       }
-    } else if (pursuitMsg) {
+    } else {
       if (fromDash && next.dash === 1) {
         toast(
           tag.it === room?.id
@@ -1144,27 +1105,19 @@ function setTag(next) {
           starting && t('Cops chase one runner')
         );
       }
-    } else if (tag.it === room?.id) toast(t("You're it"));
-    else if (was === room?.id) {
-      toast(t('You tagged {name}', {name: nameOf(tag.it)}));
-    } else toast(t('{name} is it', {name: nameOf(tag.it)}));
+    }
   }
   refreshTag();
   // A pursuit starting, or this player just going on the run: full
   // throttle, or the cops (at their top speed) bust a cruising runner the
   // moment the head start's over
-  if (
-    room &&
-    tag.it &&
-    tag.mode === 'pursuit' &&
-    (starting || (tag.it === room.id && was !== room.id))
-  ) {
+  if (room && tag.it && (starting || (tag.it === room.id && was !== room.id))) {
     state.targetFlightSpeed = getMaxFlightSpeedMult();
   }
   if (gatherToId && !state.isIntroTransitionActive) gatherForTag();
 }
 
-// A game of tag as someone else sent it: kept if it's newer than ours
+// A pursuit as someone else sent it: kept if it's newer than ours
 function applyTag(next) {
   if (!next || !room || !isNewerTag(next, tag)) return;
   if (next.it && next.it !== room.id && !peers.has(next.it)) {
@@ -1184,31 +1137,24 @@ function applyTag(next) {
 // Says who's it now (null ends the game)
 function sendTag(
   it,
-  {
-    mode = null,
-    bustedBy = '',
-    road = null,
-    plane: startPlane = null,
-    dash = 0,
-  } = {}
+  {bustedBy = '', road = null, plane: startPlane = null, dash = 0} = {}
 ) {
   if (!room) return;
   const starting = !tag.it && !!it;
-  const gameMode = mode || (tag.mode === 'tag' ? 'tag' : tag.mode);
   const plane = it
     ? starting
       ? tagPlane(startPlane || activePlaneType)
       : tag.plane || tagPlane(activePlaneType)
     : null;
   const next = {
-    mode: gameMode,
+    mode: 'pursuit',
     it,
     plane,
     n: tag.n + 1,
     by: room.id,
     bustedBy: it ? bustedBy : '',
-    road: it && gameMode === 'pursuit' ? (starting ? road : tag.road) : null,
-    dash: starting && gameMode === 'pursuit' ? dash : 0,
+    road: it ? (starting ? road : tag.road) : null,
+    dash: starting ? dash : 0,
     left: starting ? TAG_ROUND_MS : it ? Math.round(timeLeft()) : 0,
     points: starting ? {} : currentPoints(),
   };
@@ -1239,7 +1185,7 @@ function startPursuit() {
   if (!course) {
     const ids = [room.id];
     for (const peer of peers.values()) if (peer.name) ids.push(peer.id);
-    sendTag(pickPursuitRunner(ids) || room.id, {mode: 'pursuit'});
+    sendTag(pickPursuitRunner(ids) || room.id);
     return;
   }
   if (tag.it) sendTag(null);
@@ -1274,7 +1220,6 @@ function claimCrate(id, closest = false) {
       }
     : null;
   sendTag(id, {
-    mode: 'pursuit',
     road,
     plane: race.plane,
     dash: closest ? 2 : 1,
@@ -1329,7 +1274,7 @@ function tagAfterLeaving(id) {
   const points = currentPoints();
   if (peers.size === 0) {
     setTag({
-      mode: tag.mode,
+      mode: 'pursuit',
       it: null,
       plane: null,
       n: tag.n + 1,
@@ -1341,7 +1286,7 @@ function tagAfterLeaving(id) {
     });
   } else if (tag.it === id) {
     setTag({
-      mode: tag.mode,
+      mode: 'pursuit',
       it: nextIt([room.id, ...peers.keys()]),
       plane: tag.plane,
       n: tag.n + 1,
@@ -1371,74 +1316,55 @@ function scoreTag(rawNow) {
     const itPos = findItPosition(rawNow);
     const tagTopKts =
       PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
-    if (tag.mode === 'pursuit') {
-      const spots = playerSpots(rawNow);
-      const nearestCopTo = (rx, ry, rz) => {
-        let best = Infinity;
-        for (const p of spots) {
-          if (p.id === tag.it || p.paused) continue;
-          const d = Math.hypot(p.x - rx, p.y - ry, p.z - rz);
-          if (d < best) best = d;
-        }
-        return best;
-      };
-      if (!state.isPaused && !state.isCrashed) {
-        if (tag.it === room.id) {
-          const {x, y, z} = planeGroup.position;
-          runnerCopDist = nearestCopTo(x, y, z);
-          myOffRoad = !!tag.road && (state.isOnWater || !onHighway(x, z));
-          scoringRate = pursuitPointsRate({
-            isRunner: true,
-            nearestCopDist: runnerCopDist,
-            onRoad: !myOffRoad,
-            topKts: tagTopKts,
-          });
-          myPoints += scoringRate * dt;
-        } else if (itPos) {
-          scoringRate = pursuitPointsRate({
-            isRunner: false,
-            runnerDist: planeGroup.position.distanceTo(itPos),
-            topKts: tagTopKts,
-          });
-          myPoints += scoringRate * dt;
-        }
+    const spots = playerSpots(rawNow);
+    const nearestCopTo = (rx, ry, rz) => {
+      let best = Infinity;
+      for (const p of spots) {
+        if (p.id === tag.it || p.paused) continue;
+        const d = Math.hypot(p.x - rx, p.y - ry, p.z - rz);
+        if (d < best) best = d;
       }
-      for (const {bot, peer} of myBots.values()) {
-        if (peer.id === tag.it) {
-          const rate = pursuitPointsRate({
-            isRunner: true,
-            nearestCopDist: nearestCopTo(bot.x, bot.y, bot.z),
-            onRoad:
-              !tag.road || (bot.y > WATER_LEVEL + 1 && onHighway(bot.x, bot.z)),
-            topKts: tagTopKts,
-          });
-          peer.points = (peer.points || 0) + rate * dt;
-        } else if (itPos) {
-          const d = Math.hypot(
-            bot.x - itPos.x,
-            bot.y - itPos.y,
-            bot.z - itPos.z
-          );
-          const rate = pursuitPointsRate({
-            isRunner: false,
-            runnerDist: d,
-            topKts: tagTopKts,
-          });
-          peer.points = (peer.points || 0) + rate * dt;
-        }
-      }
-    } else if (itPos) {
-      if (tag.it !== room.id && !state.isPaused && !state.isCrashed) {
-        scoringRate = tagPointsRate(
-          planeGroup.position.distanceTo(itPos),
-          tagTopKts
-        );
+      return best;
+    };
+    if (!state.isPaused && !state.isCrashed) {
+      if (tag.it === room.id) {
+        const {x, y, z} = planeGroup.position;
+        runnerCopDist = nearestCopTo(x, y, z);
+        myOffRoad = !!tag.road && (state.isOnWater || !onHighway(x, z));
+        scoringRate = pursuitPointsRate({
+          isRunner: true,
+          nearestCopDist: runnerCopDist,
+          onRoad: !myOffRoad,
+          topKts: tagTopKts,
+        });
+        myPoints += scoringRate * dt;
+      } else if (itPos) {
+        scoringRate = pursuitPointsRate({
+          isRunner: false,
+          runnerDist: planeGroup.position.distanceTo(itPos),
+          topKts: tagTopKts,
+        });
         myPoints += scoringRate * dt;
       }
-      for (const {bot, peer} of myBots.values()) {
-        if (peer.id === tag.it) continue;
+    }
+    for (const {bot, peer} of myBots.values()) {
+      if (peer.id === tag.it) {
+        const rate = pursuitPointsRate({
+          isRunner: true,
+          nearestCopDist: nearestCopTo(bot.x, bot.y, bot.z),
+          onRoad:
+            !tag.road || (bot.y > WATER_LEVEL + 1 && onHighway(bot.x, bot.z)),
+          topKts: tagTopKts,
+        });
+        peer.points = (peer.points || 0) + rate * dt;
+      } else if (itPos) {
         const d = Math.hypot(bot.x - itPos.x, bot.y - itPos.y, bot.z - itPos.z);
-        peer.points = (peer.points || 0) + tagPointsRate(d, tagTopKts) * dt;
+        const rate = pursuitPointsRate({
+          isRunner: false,
+          runnerDist: d,
+          topKts: tagTopKts,
+        });
+        peer.points = (peer.points || 0) + rate * dt;
       }
     }
   } else {
@@ -1452,8 +1378,8 @@ function scoreTag(rawNow) {
   renderTagChip();
 }
 
-// The soft glow round the screen's edge while scoring: gold in tag, red/blue
-// strobe heat on the runner or blue pursuit glow on close cops in pursuit
+// The soft glow round the screen's edge: red/blue strobe heat on the runner,
+// or blue on close cops
 const PURSUIT_FLASH_DIST = TAG_RADIUS * 3;
 const PURSUIT_WARN_DIST = 800;
 
@@ -1461,7 +1387,7 @@ function showGlow() {
   if (!tagGlow) return;
   let level = '';
   let mode = '';
-  if (isPursuitMode()) {
+  if (tag.it) {
     if (tag.it === room?.id && !state.isPaused && !state.isCrashed) {
       // Red/blue flashing only once a cop is about to bust you, a steady
       // red glow as one closes in; nothing while they're far behind
@@ -1476,8 +1402,6 @@ function showGlow() {
       level = 'far';
       mode = 'pursuit-cop';
     }
-  } else {
-    level = scoringRate > 1 ? 'near' : scoringRate > 0 ? 'far' : '';
   }
   if (tagGlow.dataset.level !== level) tagGlow.dataset.level = level;
   if (tagGlow.dataset.mode !== mode) tagGlow.dataset.mode = mode;
@@ -1578,7 +1502,7 @@ function racers() {
   return out;
 }
 
-// No race, and no results either (a game of tag starting, leaving)
+// No race, and no results either (a pursuit starting, leaving)
 function clearRace() {
   race = {...NO_RACE, n: race.n};
   hideCourse();
@@ -1593,7 +1517,7 @@ function setRace(next) {
   raceOverSince = null;
   if (race.course) {
     raceGoAt = performance.now() + race.go;
-    // Any game of tag or fight gives way
+    // Any pursuit or fight gives way
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
     if (fight.active) clearFight();
     if (balloonGame.n > 0) clearBalloons();
@@ -3387,17 +3311,15 @@ function boardStandings() {
     };
   }
   if (tag.it) {
-    const pursuit = tag.mode === 'pursuit';
     const points = currentPoints();
     for (const [id, n] of Object.entries(points)) {
       const w = who(id);
       if (!w) continue;
-      const note = tag.it !== id ? '' : pursuit ? t('wanted') : t('it');
+      const note = tag.it === id ? t('wanted') : '';
       rows.push({id, ...w, value: String(n), note, n, it: true});
     }
     rows.sort((a, b) => b.n - a.n);
-    const title = pursuit ? t('Pursuit') : t('Tag');
-    return {title, rows};
+    return {title: t('Pursuit'), rows};
   }
   return null;
 }
@@ -3453,7 +3375,7 @@ function renderBoard(now) {
 
 function wave() {
   if (!room || state.isPaused) return;
-  if (isPursuitMode() && tag.it !== room.id) playPoliceYelp();
+  if (tag.it && tag.it !== room.id) playPoliceYelp();
   if (state.isOnGround || state.isOnWater) return;
   const now = performance.now();
   if (now - waggleAt < WAGGLE_MS) return;
@@ -3549,7 +3471,7 @@ function trackLeaderTurn(delta) {
   leaderTurn.heading = h;
 }
 
-// Everyone in the room where they are now, for the bots' games of tag:
+// Everyone in the room where they are now, for the bots' games:
 // [{id, x, y, z, vx, vy, vz, paused}]. Others are as drawn; this player's
 // own bots as flown.
 function playerSpots(rawNow) {
@@ -3857,22 +3779,18 @@ function stepMyBots(delta, rawNow) {
     const baseTop = PLANE_HANDLING[plane]?.topKts ?? 280;
     let topSpeed = baseTop;
     if (tag.it) {
-      if (tag.mode === 'pursuit') {
-        const runnerDist =
-          !isIt && itSpot
-            ? Math.hypot(bot.x - itSpot.x, bot.y - itSpot.y, bot.z - itSpot.z)
-            : 0;
-        topSpeed =
-          baseTop *
-          pursuitSpeedBoost({
-            isRunner: isIt,
-            sinceMs: rawNow - tagSince,
-            runnerDist,
-            copCount: copCountNow(),
-          });
-      } else if (isIt) {
-        topSpeed = baseTop * TAG_SPEED_BOOST;
-      }
+      const runnerDist =
+        !isIt && itSpot
+          ? Math.hypot(bot.x - itSpot.x, bot.y - itSpot.y, bot.z - itSpot.z)
+          : 0;
+      topSpeed =
+        baseTop *
+        pursuitSpeedBoost({
+          isRunner: isIt,
+          sinceMs: rawNow - tagSince,
+          runnerDist,
+          copCount: copCountNow(),
+        });
     }
     if (fight.active) {
       topSpeed = baseTop * fightSpeed(baseTop);
@@ -3931,50 +3849,32 @@ function stepMyBots(delta, rawNow) {
     }
     let tagCtx = null;
     if (tag.it) {
-      if (tag.mode === 'pursuit') {
-        if (isIt) {
-          let nearestCop = null;
-          let bestD = Infinity;
-          for (const p of spots) {
-            if (p.id === peer.id || p.paused) continue;
-            const d = Math.hypot(p.x - bot.x, p.z - bot.z);
-            if (d < bestD) {
-              bestD = d;
-              nearestCop = p;
-            }
+      if (isIt) {
+        let nearestCop = null;
+        let bestD = Infinity;
+        for (const p of spots) {
+          if (p.id === peer.id || p.paused) continue;
+          const d = Math.hypot(p.x - bot.x, p.z - bot.z);
+          if (d < bestD) {
+            bestD = d;
+            nearestCop = p;
           }
-          tagCtx = {
-            it: false,
-            pursuit: true,
-            chaser: nearestCop,
-            centre,
-            // A buggy pursuit's runner keeps to the highways
-            road: !!tag.road && driving,
-            roadRuns: highwayRuns,
-          };
-        } else {
-          const targets =
-            itSpot && !itSpot.paused
-              ? [{...itSpot, bot: !!ownerOf(itSpot.id), tagger: false}]
-              : [];
-          // Easing off in the new runner's head start, so the rest of the
-          // pack doesn't bust them again the moment it ends
-          const grace = rawNow - tagSince < PURSUIT_GRACE_MS;
-          tagCtx = {it: true, pursuit: true, grace, targets};
         }
+        tagCtx = {
+          it: false,
+          pursuit: true,
+          chaser: nearestCop,
+          centre,
+          // A buggy pursuit's runner keeps to the highways
+          road: !!tag.road && driving,
+          roadRuns: highwayRuns,
+        };
       } else {
-        tagCtx = isIt
-          ? {
-              it: true,
-              targets: spots
-                .filter((p) => p.id !== peer.id && !p.paused)
-                .map((p) => ({
-                  ...p,
-                  bot: !!ownerOf(p.id),
-                  tagger: p.id === tagBefore,
-                })),
-            }
-          : {it: false, chaser: itSpot, centre};
+        const targets = itSpot && !itSpot.paused ? [itSpot] : [];
+        // Easing off in the new runner's head start, so the rest of the
+        // pack doesn't bust them again the moment it ends
+        const grace = rawNow - tagSince < PURSUIT_GRACE_MS;
+        tagCtx = {it: true, pursuit: true, grace, targets};
       }
     }
     let fightCtx = null;
@@ -4138,14 +4038,11 @@ function backOnCourse(bot, peer) {
   });
 }
 
-// When a game of tag starts, bots fan out ahead of whoever's it; in pursuit,
-// police bots fan out behind the fugitive (and if one of this player's own
+// When a pursuit starts, police bots fan out behind the fugitive (and if one of this player's own
 // bots rolled fugitive, it starts out ahead of the player!).
 function gatherBots() {
   if (!room || !tag.it) return true;
   if (!myBots.size) return true;
-  // Pursuit's police line up behind
-  const pursuit = tag.mode === 'pursuit';
   let it;
   const mineIt = [...myBots.values()].find((m) => m.peer.id === tag.it);
   if (tag.it === room.id) {
@@ -4179,7 +4076,8 @@ function gatherBots() {
   for (const {bot, peer} of myBots.values()) {
     if (peer.id === tag.it) continue;
     const slot = Math.max(0, nonIt.indexOf(peer.id));
-    const spot = pursuit ? pursuitSpot(it, slot) : fanSpot(it, slot);
+    // The police line up behind
+    const spot = pursuitSpot(it, slot);
     if (tag.plane === 'buggy') spot.y = surfaceAt(spot.x, spot.z, Infinity);
     else spot.y = Math.max(spot.y, getElevation(spot.x, spot.z) + 75);
     Object.assign(bot, spot, {heading: it.heading, vs: 0, aim: null});
@@ -4209,9 +4107,7 @@ function packMyBots(now) {
   const units = BASE_FLIGHT_SPEED * 60;
   for (const [k, {bot, peer}] of myBots) {
     let flags = 0;
-    const forceSmoke =
-      tag.it && (tag.mode === 'tag' ? tag.it !== peer.id : tag.it === peer.id);
-    if (forceSmoke) flags |= FLAGS.smoke;
+    if (tag.it === peer.id) flags |= FLAGS.smoke;
     if (bot.plane === 'buggy') {
       flags |= FLAGS.ground;
       surfaceAt(bot.x, bot.z, bot.y + 1);
@@ -4241,48 +4137,22 @@ function packMyBots(now) {
   return out;
 }
 
-// One of this player's bots tags or busts anyone in reach
+// One of this player's bots busts the runner in reach
 function botTags(rawNow) {
   if (!tag.it || state.isPaused) return;
-  const pursuit = tag.mode === 'pursuit';
-  const graceMs = pursuit ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
-  if (rawNow - tagSince <= graceMs || rawNow >= tagEndsAt) return;
+  if (rawNow - tagSince <= PURSUIT_GRACE_MS || rawNow >= tagEndsAt) return;
   const tagTopKts = PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
   const radius = tagRadiusFor(tagTopKts);
-  if (pursuit) {
-    const itSpot = playerSpots(rawNow).find((p) => p.id === tag.it);
-    if (!itSpot || itSpot.paused) return;
-    _botPos.set(itSpot.x, itSpot.y, itSpot.z);
-    for (const {bot, peer} of myBots.values()) {
-      if (peer.id === tag.it) continue;
-      const d = Math.hypot(
-        bot.x - _botPos.x,
-        bot.y - _botPos.y,
-        bot.z - _botPos.z
-      );
-      if (d < radius) {
-        sendTag(peer.id, {mode: 'pursuit', bustedBy: peer.id});
-        return;
-      }
+  const itSpot = playerSpots(rawNow).find((p) => p.id === tag.it);
+  if (!itSpot || itSpot.paused) return;
+  for (const {bot, peer} of myBots.values()) {
+    if (peer.id === tag.it) continue;
+    const d = Math.hypot(bot.x - itSpot.x, bot.y - itSpot.y, bot.z - itSpot.z);
+    if (d < radius) {
+      sendTag(peer.id, {bustedBy: peer.id});
+      return;
     }
-    return;
   }
-  if (ownerOf(tag.it) !== room.id) return;
-  const mine = [...myBots.values()].find((m) => m.peer.id === tag.it);
-  if (!mine) return;
-  let spots = playerSpots(rawNow).filter((p) => p.id !== tag.it);
-  // No tag-backs from a bot (as it chases, bot-logic.js)
-  if (spots.some((p) => p.id !== tagBefore)) {
-    spots = spots.filter((p) => p.id !== tagBefore);
-  }
-  const others = spots.map((p) => ({
-    id: p.id,
-    pos: new THREE.Vector3(p.x, p.y, p.z),
-    paused: p.paused,
-  }));
-  _botPos.set(mine.bot.x, mine.bot.y, mine.bot.z);
-  const target = tagTarget(_botPos, others, radius);
-  if (target) sendTag(target);
 }
 
 const _botQuat = new THREE.Quaternion();
@@ -4787,9 +4657,8 @@ const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _side = new THREE.Vector3();
 
 // Puts the plane just off a friend's wing, heading their way; or, when
-// `gatherSlot >= 0`, fans runners out ahead of `it` in tag (`behind = false`)
-// or fans police pursuers behind the fugitive in pursuit (`behind = true`)
-function flyTo(peer, gatherSlot = -1, behind = false) {
+// `gatherSlot >= 0`, fans police out behind the fugitive in pursuit
+function flyTo(peer, gatherSlot = -1) {
   if (!peer.track.ready || !hooks.movePlane) return false;
   const now = state.isPaused
     ? performance.now()
@@ -4799,20 +4668,8 @@ function flyTo(peer, gatherSlot = -1, behind = false) {
   const yaw = _euler.y;
   _side.set(Math.cos(yaw), 0, -Math.sin(yaw));
   const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const sideDist =
-    gatherSlot >= 0
-      ? (behind ? [-75, 75, 0] : [-80, 80, 0])[gatherSlot % 3]
-      : 60;
-  const backDist =
-    gatherSlot >= 0
-      ? behind
-        ? gatherSlot % 3 === 2
-          ? 340
-          : 280
-        : gatherSlot % 3 === 2
-          ? -320
-          : -260
-      : 40;
+  const sideDist = gatherSlot >= 0 ? [-75, 75, 0][gatherSlot % 3] : 60;
+  const backDist = gatherSlot >= 0 ? (gatherSlot % 3 === 2 ? 340 : 280) : 40;
   const x = _pos.x + _side.x * sideDist + back.x * backDist;
   const z = _pos.z + _side.z * sideDist + back.z * backDist;
   const latest = peer.track.latest;
@@ -4844,7 +4701,7 @@ function gatherForTag() {
     .filter((id) => id !== gatherToId)
     .sort();
   const slot = Math.max(0, nonIt.indexOf(room.id));
-  if (flyTo(peer, slot, tag.mode !== 'tag')) gatherToId = null;
+  if (flyTo(peer, slot)) gatherToId = null;
 }
 
 // --- MARKERS ---
@@ -4888,7 +4745,7 @@ function placeMarker(peer, dist) {
     : typeof hpVal === 'number'
       ? Math.max(0, Math.min(100, Math.round((hpVal / FIGHT.MAX_HP) * 100)))
       : -1;
-  const key = `${peer.name}|${distText}|${tag.it === peer.id}|${tag.mode}|${isPaused}|${hpPct}|${hasStar}`;
+  const key = `${peer.name}|${distText}|${tag.it === peer.id}|${isPaused}|${hpPct}|${hasStar}`;
   if (key === peer.markerKey) return;
   peer.markerKey = key;
   peer.markerText.textContent =
@@ -4896,7 +4753,7 @@ function placeMarker(peer, dist) {
   if (tag.it === peer.id) {
     const it = document.createElement('span');
     it.className = 'friend-it';
-    it.textContent = tag.mode === 'pursuit' ? t('wanted') : t('it');
+    it.textContent = t('wanted');
     peer.markerText.append(it);
   }
   if (hasStar) {
@@ -5215,7 +5072,7 @@ export function updateMultiplayer(delta) {
   renderBoard(rawNow);
   backToCar();
   if (!room) return;
-  if (isPursuitMode()) applyBoost();
+  if (tag.it) applyBoost();
   const dtMs = delta * 1000;
   if (smoothNow === null || Math.abs(rawNow - smoothNow) > 500) {
     smoothNow = rawNow;
@@ -5328,37 +5185,22 @@ export function updateMultiplayer(delta) {
   placeSiteMarker();
   stepKeepaway(delta, rawNow);
   layoutMarkers();
-  // In tag, whoever's it tags anyone in reach; in pursuit, any cop busts the
-  // fugitive in reach (after the round's or handoff's grace window).
-  const graceMs = isPursuitMode() ? PURSUIT_GRACE_MS : TAG_GRACE_MS;
+  // In pursuit, any cop busts the fugitive in reach (after the round's or
+  // handoff's grace window)
   if (
+    tag.it &&
+    tag.it !== room.id &&
     !state.isPaused &&
     !state.isCrashed &&
-    rawNow - tagSince > graceMs &&
+    rawNow - tagSince > PURSUIT_GRACE_MS &&
     rawNow < tagEndsAt
   ) {
     const tagTopKts =
       PLANE_HANDLING[tag.plane || activePlaneType]?.topKts ?? 280;
     const radius = tagRadiusFor(tagTopKts);
-    if (isPursuitMode()) {
-      if (tag.it !== room.id) {
-        const itPos = findItPosition(rawNow);
-        if (itPos && planeGroup.position.distanceTo(itPos) < radius) {
-          sendTag(room.id, {mode: 'pursuit', bustedBy: room.id});
-        }
-      }
-    } else if (tag.mode === 'tag' && tag.it === room.id) {
-      const others = [];
-      for (const peer of peers.values()) {
-        if (peer.group?.visible)
-          others.push({
-            id: peer.id,
-            pos: peer.group.position,
-            paused: isAway(peer, rawNow) || !!peer.crashed,
-          });
-      }
-      const target = tagTarget(planeGroup.position, others, radius);
-      if (target) sendTag(target);
+    const itPos = findItPosition(rawNow);
+    if (itPos && planeGroup.position.distanceTo(itPos) < radius) {
+      sendTag(room.id, {bustedBy: room.id});
     }
   }
   botTags(rawNow);
@@ -5472,7 +5314,6 @@ function renderPanel() {
   // Nobody to play with alone, or while the connection is down
   const offline = !socket && !room.local;
   for (const btn of [
-    gameTagBtn,
     gamePursuitBtn,
     gameRaceBtn,
     gameFightBtn,
@@ -5484,20 +5325,17 @@ function renderPanel() {
   }
   if (tagBtn) {
     tagBtn.hidden = !gameOn;
-    tagBtn.textContent =
-      tag.mode === 'pursuit' && tag.it
-        ? t('Stop pursuit')
-        : tag.it
-          ? t('Stop tag')
-          : fight.active
-            ? fight.mode === 'waves'
-              ? t('Stop waves')
-              : fight.mode === 'keepaway'
-                ? t('Stop keepaway')
-                : t('Stop dogfight')
-            : balloonList
-              ? t('Stop balloons')
-              : t('Stop race');
+    tagBtn.textContent = tag.it
+      ? t('Stop pursuit')
+      : fight.active
+        ? fight.mode === 'waves'
+          ? t('Stop waves')
+          : fight.mode === 'keepaway'
+            ? t('Stop keepaway')
+            : t('Stop dogfight')
+        : balloonList
+          ? t('Stop balloons')
+          : t('Stop race');
   }
   if (localBotsRow) localBotsRow.hidden = !room.local;
   // In a game, live points or race places; after one, how it ended
@@ -5561,17 +5399,17 @@ function renderPanel() {
     }
     return el;
   };
-  // The small grey words under a name: "you, it" or "it, paused". You're
+  // The small grey words under a name: "you, wanted" or "wanted, paused". You're
   // always paused while this menu shows, so your row doesn't say it
   const noteOf = (id, p) =>
     [
       !p && t('you'),
-      tag.it === id && (tag.mode === 'pursuit' ? t('wanted') : t('it')),
+      tag.it === id && t('wanted'),
       p?.track?.latest?.flags & FLAGS.paused && t('paused'),
     ]
       .filter(Boolean)
       .join(t(', '));
-  // Out of tag games you're your own row at the top, with your name to tap
+  // Out of a pursuit you're your own row at the top, with your name to tap
   // and change; in one, the list is sorted by points, you included
   selfRow.hidden = showPoints || !!raceRows;
   selfDot.style.background = hexColor(myLivery());
@@ -5785,12 +5623,6 @@ if (RELAY && tabBtn && panel) {
     else if (fight.active) stopFight();
     else if (balloonList) endBalloons();
     renderPanel();
-  });
-  gameTagBtn?.addEventListener('click', () => {
-    if (!room) return;
-    // Whoever starts the game is it
-    sendTag(room.id, {mode: 'tag'});
-    closePanel();
   });
   gamePursuitBtn?.addEventListener('click', () => {
     if (!room) return;

@@ -49,18 +49,10 @@ export default {
   '{name} joined': '{name} ist dabei',
   '{name} left': '{name} ist weg',
   'A friend': 'Ein Freund',
-  "You're it": 'Du bist dran!',
-  '{name} is it': '{name} ist dran',
   "Time's up · {points}": 'Zeit um · {points}',
   '1 point': '1 Punkt',
   '{n} points': '{n} Punkte',
   You: 'Du',
-  'Tag is over · {who} share the win':
-    'Fangen vorbei · {who} teilen sich den Sieg',
-  'Tag is over · {who} won with {points}':
-    'Fangen vorbei · {who} gewinnt mit {points}',
-  'Tag is over': 'Fangen vorbei',
-  'You tagged {name}': 'Du hast {name} gefangen',
   'A race is on · join the next one':
     'Ein Rennen läuft · mach beim nächsten mit',
   'Race! Get ready': 'Rennen! Mach dich bereit',
@@ -103,7 +95,6 @@ export default {
   'Fly with me in Chill Flight! Room code {code}':
     'Flieg mit mir in Chill Flight! Raumcode {code}',
   'Link copied': 'Link kopiert',
-  it: 'dran',
   paused: 'pausiert',
   Reconnecting: 'Verbinde neu',
   'Flying with bots': 'Fliege mit Bots',
@@ -112,7 +103,6 @@ export default {
   Room: 'Raum',
   'Invite friends': 'Freunde einladen',
   'Share link': 'Link teilen',
-  'Stop tag': 'Fangen beenden',
   'Stop race': 'Rennen beenden',
   'How many bots': 'Wie viele Bots',
   Games: 'Spiele',
@@ -209,7 +199,6 @@ export default {
   Code: 'Code',
   Join: 'Beitreten',
   'Fill empty seats with bots': 'Freie Plätze mit Bots füllen',
-  Tag: 'Fangen',
   Race: 'Rennen',
   Leave: 'Verlassen',
   'R E S U M E': 'W E I T E R',

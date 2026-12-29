@@ -101,7 +101,7 @@ export function collapseQuickMenu({restoreFocus = false} = {}) {
 export function toggleAutopilot(forceState) {
   const want =
     forceState !== undefined ? !!forceState : !state.autopilotEnabled;
-  // Not during tag or a race: it's too easy to turn on by accident there
+  // Not during a pursuit or a race: it's too easy to turn on by accident there
   // (multiplayer.js turns it off when one starts)
   if (want && hooks.inGameMode?.()) return;
   state.autopilotEnabled = want;
@@ -451,7 +451,7 @@ export function updateThrottle(now) {
   lastThrottleMax = max;
   lastThrottlePlane = activePlaneType;
   wakeThrottle(now);
-  // Tag's speed boost (multiplayer.js): a gold stretch past the usual top
+  // Pursuit's speed boost (multiplayer.js): a gold stretch past the usual top
   // speed, which the knob glides into at full throttle
   const boost = state.mpSpeedBoost || 1;
   if (boost !== lastThrottleBoost) {

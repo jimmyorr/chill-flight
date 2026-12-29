@@ -49,18 +49,10 @@ export default {
   '{name} joined': '{name} bergabung',
   '{name} left': '{name} keluar',
   'A friend': 'Seorang teman',
-  "You're it": 'Kamu penjaganya!',
-  '{name} is it': '{name} penjaganya',
   "Time's up · {points}": 'Waktu habis · {points}',
   '1 point': '1 poin',
   '{n} points': '{n} poin',
   You: 'Kamu',
-  'Tag is over · {who} share the win':
-    'Kejar-kejaran selesai · {who} berbagi kemenangan',
-  'Tag is over · {who} won with {points}':
-    'Kejar-kejaran selesai · {who} menang dengan {points}',
-  'Tag is over': 'Kejar-kejaran selesai',
-  'You tagged {name}': 'Kamu menyentuh {name}',
   'A race is on · join the next one':
     'Balapan sedang berlangsung · ikut yang berikutnya',
   'Race! Get ready': 'Balapan! Bersiaplah',
@@ -104,7 +96,6 @@ export default {
   'Fly with me in Chill Flight! Room code {code}':
     'Ayo terbang bersamaku di Chill Flight! Kode ruang {code}',
   'Link copied': 'Tautan disalin',
-  it: 'penjaga',
   paused: 'dijeda',
   Reconnecting: 'Menyambung ulang',
   'Flying with bots': 'Terbang bersama bot',
@@ -113,7 +104,6 @@ export default {
   Room: 'Ruang',
   'Invite friends': 'Undang teman',
   'Share link': 'Bagikan tautan',
-  'Stop tag': 'Hentikan kejar-kejaran',
   'Stop race': 'Hentikan balapan',
   'How many bots': 'Berapa bot',
   Games: 'Permainan',
@@ -209,7 +199,6 @@ export default {
   Code: 'Kode',
   Join: 'Gabung',
   'Fill empty seats with bots': 'Isi kursi kosong dengan bot',
-  Tag: 'Kejar-kejaran',
   Race: 'Balapan',
   Leave: 'Keluar',
   'R E S U M E': 'L A N J U T',

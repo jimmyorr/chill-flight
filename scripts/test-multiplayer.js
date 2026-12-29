@@ -38,10 +38,6 @@ import {
   ROOM_CODE_LENGTH,
   SEND_INTERVAL_MS,
   TAG_FAR,
-  TAG_FAR_POINTS,
-  TAG_NEAR,
-  TAG_NEAR_POINTS,
-  TAG_RADIUS,
   TAG_ROUND_MS,
   TAG_SPEED_BOOST,
   WAGGLE_MS,
@@ -62,8 +58,6 @@ import {
   roomFromLink,
   roomSocketUrl,
   tagPlane,
-  tagPointsRate,
-  tagTarget,
   tagWinner,
   unpackState,
   waggleRoll,
@@ -589,57 +583,72 @@ function fly(path, {seconds = 10, skew = 0, delay = () => 60} = {}) {
 
   check(
     'A tag message is read, and junk is not',
-    readTag({it: 'abc', plane: 'seaplane', n: 2, by: 'x', points: {abc: 15}})
-      ?.plane === 'seaplane' &&
-      readTag({it: 'abc', n: 2, by: 'x', points: {abc: 15.7, bad: -5}})?.points
-        .abc === 15 &&
-      readTag({it: 'abc', n: 2, by: 'x', points: {bad: -5}})?.points.bad ===
-        undefined &&
-      readTag({it: 'abc', n: 2, by: 'x', points: [3]})?.points[0] ===
-        undefined &&
-      readTag({it: null, plane: 'jet', n: 3})?.plane === null &&
-      readTag({it: null, n: 3})?.by === '' &&
-      readTag({it: 5, n: 1}) === null &&
-      readTag({it: 'a', n: -1}) === null &&
-      readTag({it: 'a', n: 1.5}) === null &&
+    readTag({
+      mode: 'pursuit',
+      it: 'abc',
+      plane: 'seaplane',
+      n: 2,
+      by: 'x',
+      points: {abc: 15},
+    })?.plane === 'seaplane' &&
+      readTag({
+        mode: 'pursuit',
+        it: 'abc',
+        n: 2,
+        by: 'x',
+        points: {abc: 15.7, bad: -5},
+      })?.points.abc === 15 &&
+      readTag({mode: 'pursuit', it: 'abc', n: 2, by: 'x', points: {bad: -5}})
+        ?.points.bad === undefined &&
+      readTag({mode: 'pursuit', it: 'abc', n: 2, by: 'x', points: [3]})
+        ?.points[0] === undefined &&
+      readTag({mode: 'pursuit', it: null, plane: 'jet', n: 3})?.plane ===
+        null &&
+      readTag({mode: 'pursuit', it: null, n: 3})?.by === '' &&
+      readTag({mode: 'pursuit', it: 5, n: 1}) === null &&
+      readTag({mode: 'pursuit', it: 'a', n: -1}) === null &&
+      readTag({mode: 'pursuit', it: 'a', n: 1.5}) === null &&
       readTag(undefined) === null &&
       TAG_SPEED_BOOST === 1.15
   );
 
   check(
-    'An older app starting follow the leader is played as tag',
-    (() => {
-      const old = readTag({mode: 'follow', it: 'a', n: 2, led: ['a'], left: 9});
-      return old.mode === 'tag' && old.it === 'a' && old.left === 9;
-    })() && readTag({mode: 'pursuit', it: 'a', n: 2}).mode === 'pursuit'
+    "An older app's tag or follow the leader is sat out, but counted",
+    ['tag', 'follow', undefined].every((mode) => {
+      const old = readTag({
+        mode,
+        it: 'a',
+        plane: 'jet',
+        n: 7,
+        by: 'a',
+        left: 9,
+      });
+      return (
+        old.it === null &&
+        old.plane === null &&
+        old.left === 0 &&
+        old.n === 7 &&
+        isNewerTag(old, NO_TAG)
+      );
+    })
   );
 
   check(
     "A round is 2 minutes, and a message says how long it's got to go",
     TAG_ROUND_MS === 120000 &&
-      readTag({it: 'a', n: 1, left: 60000.4})?.left === 60000 &&
-      readTag({it: 'a', n: 1, left: -5})?.left === 0 &&
-      readTag({it: 'a', n: 1, left: 1e9})?.left === TAG_ROUND_MS &&
+      readTag({mode: 'pursuit', it: 'a', n: 1, left: 60000.4})?.left ===
+        60000 &&
+      readTag({mode: 'pursuit', it: 'a', n: 1, left: -5})?.left === 0 &&
+      readTag({mode: 'pursuit', it: 'a', n: 1, left: 1e9})?.left ===
+        TAG_ROUND_MS &&
       // From an older game: a whole round
-      readTag({it: 'a', n: 1})?.left === TAG_ROUND_MS &&
-      readTag({it: null, n: 2})?.left === 0 &&
+      readTag({mode: 'pursuit', it: 'a', n: 1})?.left === TAG_ROUND_MS &&
+      readTag({mode: 'pursuit', it: null, n: 2})?.left === 0 &&
       formatTagTime(TAG_ROUND_MS) === '2:00' &&
       formatTagTime(119001) === '2:00' &&
       formatTagTime(65000) === '1:05' &&
       formatTagTime(400) === '0:01' &&
       formatTagTime(0) === '0:00'
-  );
-
-  check(
-    'Points for being near whoever is it: more within 583 m, some to 1,555 m',
-    tagPointsRate(0) === TAG_NEAR_POINTS &&
-      tagPointsRate(TAG_NEAR) === TAG_NEAR_POINTS &&
-      tagPointsRate(TAG_NEAR + 1) === TAG_FAR_POINTS &&
-      tagPointsRate(TAG_FAR) === TAG_FAR_POINTS &&
-      tagPointsRate(TAG_FAR + 1) === 0 &&
-      TAG_NEAR_POINTS > TAG_FAR_POINTS &&
-      TAG_NEAR === 583 &&
-      TAG_FAR === 1555
   );
 
   check(
@@ -675,32 +684,16 @@ function fly(path, {seconds = 10, skew = 0, delay = () => 60} = {}) {
       nextIt(new Set(['m11', '0az'])) === '0az' &&
       nextIt([]) === null
   );
-
-  const me = new THREE.Vector3(0, 500, 0);
-  const near = TAG_RADIUS - 1;
-  check(
-    'Tagging picks the nearest friend in reach and ignores paused friends',
-    tagTarget(me, [
-      {id: 'far', pos: new THREE.Vector3(TAG_RADIUS + 5, 500, 0)},
-      {id: 'near', pos: new THREE.Vector3(0, 500 + near, 0)},
-      {id: 'nearer', pos: new THREE.Vector3(near / 2, 500, 0)},
-    ]) === 'nearer' &&
-      tagTarget(me, [
-        {id: 'paused', pos: new THREE.Vector3(10, 500, 0), paused: true},
-        {id: 'active', pos: new THREE.Vector3(20, 500, 0), paused: false},
-      ]) === 'active' &&
-      tagTarget(me, [{id: 'x', pos: new THREE.Vector3(0, 0, 0)}]) === null &&
-      tagTarget(me, []) === null &&
-      FLAGS.paused === 16
-  );
+  check('A paused friend is flagged', FLAGS.paused === 16);
 }
 
-// Tag started from the buggy is played in buggies
+// A pursuit started from the buggy is played in buggies
 check(
-  'Tag from the buggy locks everyone to the buggy',
+  'A pursuit from the buggy locks everyone to the buggy',
   tagPlane('buggy') === 'buggy' &&
     tagPlane('jet') === 'jet' &&
-    readTag({it: 'abc', plane: 'buggy', n: 1})?.plane === 'buggy'
+    readTag({mode: 'pursuit', it: 'abc', plane: 'buggy', n: 1})?.plane ===
+      'buggy'
 );
 
 // The relay's per-address limits on failed joins and new rooms
@@ -739,7 +732,7 @@ check(
     wantedBotSeats(2, 1, 0, false) === 0
 );
 
-// Reverse tag / police pursuit (#186): protocol parsing, fair scoring, speed
+// Police pursuit (#186): protocol parsing, fair scoring, speed
 // boosts, deterministic opening runner, and police interceptor vehicle models
 {
   const parsed = readTag({
@@ -753,13 +746,13 @@ check(
   });
   const def = readTag({it: 'a', plane: 'biplane', n: 1});
   check(
-    'readTag preserves pursuit mode and bustedBy and defaults to classic tag',
+    'readTag preserves pursuit mode and bustedBy, and other games read as none',
     parsed?.mode === 'pursuit' &&
       parsed?.bustedBy === 'cop2' &&
       parsed?.plane === 'jet' &&
-      def?.mode === 'tag' &&
+      def?.it === null &&
       def?.bustedBy === '' &&
-      NO_TAG.mode === 'tag' &&
+      NO_TAG.mode === 'pursuit' &&
       PURSUIT_BUST_POINTS === 60
   );
 
@@ -826,7 +819,8 @@ check(
       roaded.road.d === -1 &&
       readTag({mode: 'pursuit', it: 'a', n: 2, road: {n: 3, a: 1, d: 2}})
         ?.road === null &&
-      readTag({it: 'a', n: 2, road: {n: 3, a: 1, d: 1}})?.road === null &&
+      readTag({mode: 'tag', it: 'a', n: 2, road: {n: 3, a: 1, d: 1}})?.road ===
+        null &&
       pursuitPointsRate({
         isRunner: true,
         nearestCopDist: 400,

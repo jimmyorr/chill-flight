@@ -2,7 +2,7 @@
 name: gameplay-critic
 description: >-
   Gameplay balance simulation and multi-viewport HUD critic workflow for Chill
-  Flight multiplayer modes (Fight Flight, Tag, Pursuit, Race, and future FFA,
+  Flight multiplayer modes (Fight Flight, Pursuit, Race, and future FFA,
   Red vs. Blue, Capture the Flag, and 99-NPC Hunt). Use this skill whenever
   designing, tuning, or auditing combat weapons, AI bots, match pacing, scoring
   balance, or responsive multiplayer HUD layouts across desktop, phone, and
@@ -29,9 +29,9 @@ Run the deterministic Node balance harness for the mode(s) being tuned:
 npm run sim:fight
 node scripts/sim-fight.js --planes=biplane,jet --seeds=6
 
-# Tag, Pursuit, and Race full-match gameplay simulator (pacing, busts/tags, close finishes)
+# Pursuit and Race full-match gameplay simulator (pacing, busts, close finishes)
 npm run sim:modes
-node scripts/sim-modes.js --modes=tag,pursuit,race --seeds=6
+node scripts/sim-modes.js --modes=pursuit,race --seeds=6
 
 # Unit checks for bots, race courses, multiplayer, and fight mechanics
 npm run test:bots
@@ -43,7 +43,7 @@ npm run test:fight
 Record the key metrics before making any changes:
 
 - **Fight Flight:** `kills`, `deaths`, `botVsBot`, `msl/m` (incoming missiles per minute), `3v1%` (frames where all 3 bots simultaneously focus the player), `density%` (time with an enemy within 1,500 m), and `avgDist`.
-- **Tag & Pursuit:** catch time (seconds), near-range scoring %, runaway gap, and bust bounty balance.
+- **Pursuit:** catch time (seconds), runaway gap, and bust bounty balance.
 - **Race:** gate completion rate across all planes/buggy, slipstream value, and finish spread.
 
 ## Step 2: Capture multi-viewport HUD & layout contact sheet
@@ -55,7 +55,7 @@ With the dev server running on `http://localhost:5173`, run the single-tab HUD a
 # and fails immediately on any DOM overlap, viewport clipping, or JS error
 npm run hud:sheet -- scratch/hud-fight.jpg fight
 npm run hud:sheet -- scratch/hud-fight-jet.jpg fight --plane=jet
-npm run hud:sheet -- scratch/hud-tag.jpg tag
+npm run hud:sheet -- scratch/hud-pursuit.jpg pursuit
 npm run hud:sheet -- scratch/hud-pursuit.jpg pursuit
 npm run hud:sheet -- scratch/hud-race.jpg race
 ```
@@ -88,9 +88,9 @@ Separate **building** from **critiquing** by invoking a read-only `research` sub
 - **Exciting but fair pressure:** Bot tracers streak visibly near the player without laser-beaming (`deaths <= 3.5` per 2m for an active player), while still posing enough threat that ignoring them feels risky.
 - **Tight engagement density:** Active fights keep at least one opponent within 1,500 m for >= 55% of the round so players spend time dogfighting instead of flying in empty sky.
 
-### Tag, Pursuit, and Race invariants
+### Pursuit and Race invariants
 
-- **Tag / Pursuit:** Chasers can close on a straight-flying runner within a reasonable window (~10-25 s), while a weaving runner can survive and score; no bot gets wedged on cliffs or bridges.
+- **Pursuit:** Police can close on a straight-flying runner within a reasonable window (~10-25 s), while a weaving runner can survive and score; no bot gets wedged on cliffs or bridges.
 - **Race:** Bots clear all rings/arches across biplane, seaplane, twin, jet, and buggy without stalling or missing checkpoints; slipstream creates real passing opportunities without breaking formation fairness.
 
 ### Future Fight Flight modes checklist (Phases 2 to 4)
