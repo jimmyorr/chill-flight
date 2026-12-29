@@ -36,7 +36,6 @@ const urlOverride = readUrlTheme();
 let currentPreference = urlOverride || readStoredPreference();
 let resolvedTheme = 'dark';
 let lastChromeSignature = '';
-const listeners = new Set();
 const chromeListeners = new Set();
 
 // Ordered from topmost z-index down so stacked overlays (such as the dark
@@ -123,32 +122,13 @@ function syncAppearanceButtons() {
 }
 
 function applyTheme(notify = true) {
-  const next = computeResolvedTheme(currentPreference);
-  const changed = next !== resolvedTheme;
-  resolvedTheme = next;
+  resolvedTheme = computeResolvedTheme(currentPreference);
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = resolvedTheme;
     document.documentElement.style.colorScheme = resolvedTheme;
     syncThemeMeta(notify);
     syncAppearanceButtons();
   }
-  if (notify && changed) {
-    for (const fn of listeners) {
-      try {
-        fn(resolvedTheme, currentPreference);
-      } catch (err) {
-        log.warn('[UI Theme] Listener error:', err);
-      }
-    }
-  }
-}
-
-export function getThemePreference() {
-  return currentPreference;
-}
-
-export function getResolvedTheme() {
-  return resolvedTheme;
 }
 
 export function refreshThemeChrome() {
@@ -173,19 +153,7 @@ export function setThemePreference(pref, {persist = true} = {}) {
     log.info(
       `[UI Theme] Preference: ${currentPreference} (resolved: ${resolvedTheme})`
     );
-    for (const fn of listeners) {
-      try {
-        fn(resolvedTheme, currentPreference);
-      } catch (err) {
-        log.warn('[UI Theme] Listener error:', err);
-      }
-    }
   }
-}
-
-export function onThemeChange(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
 }
 
 export function onChromeThemeChange(fn) {

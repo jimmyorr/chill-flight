@@ -18,12 +18,8 @@ export const FAR_CELL = 9000;
 export const FAR_SEGMENTS = 54;
 // The ring is drawn this much lower, so near terrain always draws over it
 export const FAR_SINK = 12;
-export const CLOUD_OPACITY = 0.55;
 
 // Lighthouse parameters
-export const LIGHTHOUSE_CHUNK_X = 5;
-export const LIGHTHOUSE_CHUNK_Z = 2;
-export const LIGHTHOUSE_CHUNK_KEY = `${LIGHTHOUSE_CHUNK_X},${LIGHTHOUSE_CHUNK_Z}`;
 // three.js r155+ uses physical light units (candela) for spotlights.
 // Converted from the legacy-tuned 3.5 to preserve illuminance at the ~600 m
 // beam target distance. Verify visually on a night flight.

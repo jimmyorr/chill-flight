@@ -317,10 +317,6 @@ window.addEventListener(
 window.addEventListener('blur', () => held.clear());
 
 // --- IN AND OUT ---
-export function isPhotoMode() {
-  return active;
-}
-
 export function enter() {
   if (active || !planeGroup || state.isVRPresenting) return;
   if (state.isPaused || state.riding) return;

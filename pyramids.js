@@ -330,7 +330,3 @@ export function updateTownPlazas(
     }
   }
 }
-
-export function updateFerrisWheel(timeSec, windStrength = 0.7) {
-  updateTownPlazas(timeSec, windStrength);
-}

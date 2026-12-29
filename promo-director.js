@@ -165,10 +165,6 @@ export function clearPromoWingmen() {
   wingmen.length = 0;
 }
 
-export function getPromoWingmenCount() {
-  return wingmen.length;
-}
-
 function updateSingleWingmanPose(w, delta, nowTime) {
   const t = (nowTime - w.startMs) / 1000;
   if (w.isFormation) {

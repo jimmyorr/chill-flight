@@ -69,12 +69,6 @@ export function paceFrame(pacer, rawMs) {
   return snapped;
 }
 
-export function resetFramePacer(pacer) {
-  pacer.gaps.length = 0;
-  pacer.period = 0;
-  pacer.carry = 0;
-}
-
 // --- FRAME LIMIT ---
 // Fast screens don't need every refresh drawn: 60 fps looks smooth and spares
 // the battery. But a limit can only skip whole refreshes, and dropping every

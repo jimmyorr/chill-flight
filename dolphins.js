@@ -136,11 +136,6 @@ function trySpawn() {
   spawnDolphins(x, z, _fwd.x * c - _fwd.z * s, _fwd.x * s + _fwd.z * c);
 }
 
-// Seconds into the current sighting, or -1 between sightings
-export function dolphinAge() {
-  return age;
-}
-
 function hidePod() {
   age = -1;
   dolphins.forEach((d) => (d.holder.visible = false));

@@ -522,9 +522,6 @@ export function buildTentGeos() {
 // with two more sections, an arm about 28 long at z 31 to 42.
 const PIER_SECTIONS = 3;
 export const PIER_DECK_TOP = 1.2 * S;
-// Where the L's arm runs (in model units, before rotation): its far end's
-// centre, for the pilings and the open-water check
-export const PIER_ARM_END = {x: -10 * S, z: 10.5 * S};
 export function buildPierGeo(ell = false) {
   const row = new THREE.Group();
   for (let i = 0; i < PIER_SECTIONS; i++) {

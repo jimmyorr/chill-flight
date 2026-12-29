@@ -18,7 +18,7 @@ import {ART_PAINTED, ART_POST} from './art-style.js';
 import {fillVertexColor} from './low-poly.js';
 import {holeHeight, outsideHole, toHole} from './golf-logic.js';
 import {RAMP, rampProfile} from './ramp-logic.js';
-import {assembleBird, getBirdPropParts} from './bird-models.js';
+import {getBirdPropParts} from './bird-models.js';
 import * as polyforkLighthouse from './third-party/polyfork/old-lighthouse-48ca6c.mjs';
 import * as polyforkCottage from './third-party/polyfork/porch-front-cottage-620c29.mjs';
 import {createAsset as createPolyforkDolphin} from './third-party/polyfork/dolphin-base.mjs';
@@ -2014,7 +2014,6 @@ export var palmGeos = {
   fullTrunk: _palmGeos.fullTrunk,
   fullLeaves: _palmGeos.fullLeaves,
 };
-export var palmSimpleLeavesGeo = _palmGeos.simpleLeaves;
 
 function createDeadTreeGeometry() {
   const trunk = new THREE.CylinderGeometry(0.5, 1.8, 14, 5);
@@ -3431,15 +3430,6 @@ export var castleRuinsMat = createMaterial({
   flatShading: true,
   roughness: 0.88,
 });
-
-// Bird assemblies & prop descriptors live in bird-models.js (3-mesh shared
-// vertex-color rigs across all eight species).
-export function assembleHawk(scale) {
-  return assembleBird('hawk', scale);
-}
-export function assembleSeagull(scale) {
-  return assembleBird('seagull', scale);
-}
 
 // Windmill geometries
 // Windmills: Polyfork's Windmill (farm-models.js), the tower and its sails

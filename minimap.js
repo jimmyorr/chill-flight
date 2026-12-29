@@ -47,7 +47,6 @@ import {trackScreen, trackWarp} from './analytics.js';
 import {IMPERIAL, joinList, t} from './i18n.js';
 import {uiImpactHaptic} from './haptics.js';
 
-/* global WATER_LEVEL, MAP_WORLD_SIZE, MAP_HEIGHT_SCALE, simplex, ChillFlightLogic, planeGroup */
 // minimap.js - Simple lightweight scrolling minimap overlay
 (function () {
   let minimapContainer = null;

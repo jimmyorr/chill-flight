@@ -273,11 +273,6 @@ export function burnAboard() {
   mine.burning = Math.max(mine.burning, BURN.SECONDS);
 }
 
-/** How many are flying now. */
-export function hotAirCount() {
-  return balloons.length;
-}
-
 /** Called once per frame while flying (not while paused). */
 export function updateHotAirBalloons(delta) {
   if (!enabled || state.isPaused || delta <= 0) return;

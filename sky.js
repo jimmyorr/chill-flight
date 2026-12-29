@@ -569,7 +569,6 @@ export const moonLight = new THREE.DirectionalLight(0xbad2ff, 0.3 * Math.PI); //
 scene.add(moonLight);
 
 // --- DAY / NIGHT CYCLE SETUP ---
-export const BASE_DAY_SPEED = 0.02;
 
 // Sky Objects Group (follows player, hosts celestial bodies)
 export const skyGroup = new THREE.Group();

@@ -101,8 +101,6 @@ export const MOVES = [
 ];
 
 export const moveById = (id) => MOVES.find((m) => m.id === id);
-export const moveForAchievement = (id) =>
-  MOVES.find((m) => m.achievement === id);
 
 // Where on the screen (or which key) a move is: 'top', 'bottom' or 'side'.
 // Pitch moves swap with Invert y axis; the buggy's never do.

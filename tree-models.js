@@ -46,11 +46,6 @@ export const SCULPTED_PINE_LEAF_COLOR = 0x7fa95c;
 export const BIRCH_LEAF_COLOR = 0xb3d47f;
 export const BROADLEAF_OAK_LEAF_COLOR = 0x77b258;
 export const OAK_LEAF_COLOR = 0x7d8a5a;
-// Neutral base tint for canopies that carry both green leaves and contrasting
-// blossoms, fruit or snow caps (magnolia, apple, plum, orchard fruit, snow
-// spruce, mountain rowan), keeping both hues intact while still taking subtle
-// per-tree variation and snow tinting.
-export const MULTI_TONE_LEAF_COLOR = 0xf2f2f2;
 
 // Fills a geometry's vertex colour attribute with a uniform colour so
 // procedural trunks and canopies can share vertex-coloured materials with
@@ -168,7 +163,6 @@ export function buildPalmGeos() {
   return {
     trunk: lowTrunk,
     leaves: lowLeaves,
-    simpleLeaves: lowLeaves,
     fullTrunk: full.trunk,
     fullLeaves: full.leaves,
   };
