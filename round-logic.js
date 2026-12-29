@@ -37,7 +37,7 @@ const smoother = (t) => {
 };
 
 // A smooth curve through the points, its own points STEP apart
-function curve(points) {
+export function curve(points) {
   const last = points.length - 1;
   // Which way it goes at each: along the circle through it and its neighbors
   const ways = points.map(([x, z], i) => {
@@ -92,15 +92,12 @@ function curve(points) {
 // The heights a skier could go down, as near to `ground` as can be: never
 // steeper or flatter than GRADE, the ends where they are (null if they're too
 // far apart for that, or too near)
-function profile(ground) {
+export function profile(ground, GRADE = ROUND.GRADE) {
   const last = ground.length - 1;
   const [top, end] = [ground[0], ground[last]];
-  const steep = ROUND.GRADE[1] * ROUND.STEP;
+  const steep = GRADE[1] * ROUND.STEP;
   // (flatter if there's little to come down, to have some to spare)
-  const flat = Math.min(
-    ROUND.GRADE[0] * ROUND.STEP,
-    ((top - end) / last) * 0.7
-  );
+  const flat = Math.min(GRADE[0] * ROUND.STEP, ((top - end) / last) * 0.7);
   if (flat < FLATTEST * ROUND.STEP || top - end > steep * last) return null;
   // Followed down from the top, and up from the bottom, then from one over to
   // the other, so both ends keep to the land the straight run is on
@@ -303,7 +300,8 @@ export function traceRound(line, peak, height, avoid) {
 const SQUARE = 200;
 const grids = new WeakMap();
 const NONE = [];
-function pointsBy(round, x, z) {
+export function pointsBy(round, x, z) {
+  const REACH = round.reach ?? ROUND.REACH;
   if (x < round.x0 || x > round.x1 || z < round.z0 || z > round.z1) return NONE;
   let grid = grids.get(round);
   if (!grid) grids.set(round, (grid = new Map()));
@@ -322,7 +320,7 @@ function pointsBy(round, x, z) {
         j * SQUARE - round.z[k],
         round.z[k] - (j + 1) * SQUARE
       );
-      if (Math.hypot(Math.max(0, dx), Math.max(0, dz)) < ROUND.REACH) {
+      if (Math.hypot(Math.max(0, dx), Math.max(0, dz)) < REACH) {
         list.push(k);
       }
     }
@@ -480,11 +478,24 @@ export function whichRun(line, x, z, out = {}) {
 }
 
 const _round = {};
-/** Whether (x, z) is on the run round the mountain, if there is one, or within
- *  `more` of it. */
-export const onRound = ({round}, x, z, more = 0) =>
-  !!round &&
-  Math.abs(roundCoords(round, x, z, _round).off) < ROUND.WIDTH + more;
+const onBranch = ({branches = []}, x, z, more) =>
+  branches.some(
+    (b) => Math.abs(roundCoords(b, x, z, _round).off) < b.width + more
+  );
+/** Whether (x, z) is on the run round the mountain, if there is one, or on one
+ *  of the branches (branch-logic.js), or within `more` of them. */
+export const onRound = (line, x, z, more = 0) =>
+  !!line.round && roundDistance(line, x, z) < more;
+/** How far (x, z) is from the edge of the nearest of those (less than 0 on
+ *  it). */
+export function roundDistance({round, branches = []}, x, z) {
+  let least = Math.abs(roundCoords(round, x, z, _round).off) - ROUND.WIDTH;
+  for (const branch of branches) {
+    const off = Math.abs(roundCoords(branch, x, z, _round).off);
+    least = Math.min(least, off - branch.width);
+  }
+  return least;
+}
 
 // The runs' lamps: the first, how far apart, to one side and then the other,
 // and how far from its middle
@@ -513,6 +524,8 @@ export function runLamps(line) {
     const {x, z} = roundAt(line.round, down, side * LAMPS.OUT);
     side = -side;
     if (Math.abs(runCoords(line, x, z, over).off) < LAMPS.OUT + 14) continue;
+    // (nor where a branch leaves it or comes in)
+    if (onBranch(line, x, z, 6)) continue;
     roundAt(line.round, down, 0, over);
     lamps.push({x, z, tx: over.x, tz: over.z});
   }
@@ -533,8 +546,10 @@ const PINES = {FROM: 420, TO: 260, APART: 20, IN: 58, OUT: 128, MORE: 0};
 const WOOD = {...PINES, FROM: 300, IN: 36, MORE: 0.3};
 const planted = new WeakMap();
 /** Those trees: [{x, z, size, roll (0 to 1)}], more of them lower down. */
-export function roundTrees(line) {
-  const {round} = line;
+export const roundTrees = (line) =>
+  plantAlong(line, line.round, line.wild ? WOOD : PINES);
+/** Trees along `round` (or a branch), in clumps, clear of every other run. */
+export function plantAlong(line, round, {FROM, TO, APART, IN, OUT, MORE}) {
   let trees = planted.get(round);
   if (trees) return trees;
   planted.set(round, (trees = []));
@@ -542,7 +557,9 @@ export function roundTrees(line) {
     const v = Math.sin(i * 12.9898 + j * 78.233 + k * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
-  const {FROM, TO, APART, IN, OUT, MORE} = line.wild ? WOOD : PINES;
+  const runs = [line.round, ...(line.branches ?? [])].filter(
+    (r) => r !== round
+  );
   const over = {};
   for (let i = 0; FROM + i * APART < round.length - TO; i++) {
     for (let j = 0; IN + j * APART < OUT; j++) {
@@ -561,6 +578,9 @@ export function roundTrees(line) {
         if (Math.abs(roundCoords(round, x, z, over).off) < IN - 3) continue;
         const straight = runCoords(line, x, z, over);
         if (Math.abs(straight.off) < 190 && straight.down > 0) continue;
+        if (runs.some((r) => Math.abs(roundCoords(r, x, z, over).off) < 60)) {
+          continue;
+        }
         const size = 0.7 + roll(i, k, 4) * 0.8;
         trees.push({x, z, size, roll: roll(i, k, 5)});
       }

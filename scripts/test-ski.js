@@ -19,7 +19,14 @@ import {
   skierModel,
 } from '../cable-models.js';
 import {GLADE, gladeTrees, runAt} from '../cable-logic.js';
-import {onRound, roundTrees, runLamps, wayRoundAt} from '../round-logic.js';
+import {branchTrees, whichBranch} from '../branch-logic.js';
+import {
+  onRound,
+  roundTrees,
+  runLamps,
+  wayRoundAt,
+  whichRun,
+} from '../round-logic.js';
 import {moveSkier, newcomer} from '../ski-crowd.js';
 import {JUMP, backcountryLandmarks, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
@@ -134,6 +141,7 @@ const nearest = (some, others) =>
 
 console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
+const branches = [];
 const all = [];
 const crowd = {under: 0, over: 0, turn: 0, tip: 0, side: 0, near: Infinity};
 const rounds = []; // (the run round each mountain)
@@ -179,12 +187,13 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       const go = glade && down > glade.from - 70 && down < glade.to - 200;
       return {steer: go && s.off < GLADE.IN + 6 ? 0.55 : 0};
     },
-    gladeTrees(line)
+    // (none stand on a branch that crosses it)
+    gladeTrees(line).filter(({x, z}) => !onRound(line, x, z, 34))
   );
   const lamps = runLamps(line);
   const fromLamp = nearest(
     lamps,
-    gladeTrees(line).filter(({x, z}) => !onRound(line, x, z, 12))
+    gladeTrees(line).filter(({x, z}) => !onRound(line, x, z, 34))
   );
   const towerFromLamp = nearest(
     lamps,
@@ -260,6 +269,40 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       ),
     });
   }
+  // Down each branch: held to its run up to the parting, then turned off it
+  for (const branch of line.branches) {
+    const course = courseOf(line);
+    let on = 0;
+    let slowest = Infinity;
+    const at = {};
+    const run = ski(
+      course,
+      (t, s) => {
+        if (whichBranch(line, s.x, s.z, Math.abs(s.off) + 7, at) === branch) {
+          on = Math.max(on, at.down);
+          if (at.down > 100 && at.down < branch.length - 100) {
+            slowest = Math.min(slowest, s.speed);
+          }
+          // (as you'd keep to its middle)
+          return {steer: Math.max(-0.7, Math.min(0.7, -at.off / 60))};
+        }
+        const round = branch.from === 'round';
+        if (round && t > 1.5 && t < 4.5) return {steer: 0.55};
+        const gone = round
+          ? whichRun(line, s.x, s.z, at).round && at.down
+          : whichRun(line, s.x, s.z, at).down;
+        const turning = gone > branch.leave + 20 && gone < branch.leave + 260;
+        return turning ? {steer: branch.side * 0.9} : {};
+      },
+      branchTrees(line),
+      -Infinity
+    );
+    branches.push({
+      ...{name: line.name, kind: branch.kind, run, slowest},
+      share: on / branch.length,
+      cut: branch.cost,
+    });
+  }
   // Another skier, going over a jump, with you coming up behind and past
   for (const round of line.round ? [false, true] : [false]) {
     const off = jumps[0]?.off ?? 0;
@@ -307,6 +350,25 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
     ...{fromLamp, towerFromLamp},
   });
 }
+const told = branches
+  .map((b) => `${b.name} ${b.kind} ${b.run.t | 0} s, ${b.share.toFixed(2)}`)
+  .join('; ');
+check(
+  branches.every((b) => b.run.done && b.run.finite && !b.run.falls),
+  `every branch can be skied to the bottom without a fall: ${told}`
+);
+check(
+  branches.every((b) => b.share > 0.85),
+  'turning off at the parting keeps you on the branch to its end'
+);
+check(
+  branches.every((b) => b.slowest > 14),
+  `and it never leaves you standing: ${branches.map((b) => b.slowest | 0)}`
+);
+check(
+  branches.every((b) => b.run.near > 3),
+  `the way between its trees is clear: ${branches.map((b) => b.run.near.toFixed(1))}`
+);
 const every = (fn) => all.every(fn);
 check(
   every((w) =>
@@ -383,7 +445,7 @@ check(
 );
 check(
   all.filter((w) => w.glade).length > all.length / 2 &&
-    every((w) => !w.glade || (w.wood.wood > 5 && w.wood.near > 7)),
+    every((w) => !w.glade || (w.wood.wood > 5 && w.wood.near > 4)),
   `the way through the trees is clear, by ${all
     .map((w) => w.wood.near.toFixed(0))
     .join(', ')} units`

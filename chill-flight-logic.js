@@ -15,7 +15,8 @@ import {
 } from './giant-logic.js';
 import {CABLE, cableNear, traceCable} from './cable-logic.js';
 import {carveRail, railNear, traceRail} from './rail-logic.js';
-import {ROUND, carveRound, roundCoords, traceRound} from './round-logic.js';
+import {ROUND, carveRound, roundDistance, traceRound} from './round-logic.js';
+import {carveBranches, traceBranches} from './branch-logic.js';
 import {
   TRACK,
   TRACK_REGIONS,
@@ -4283,7 +4284,8 @@ export const ChillFlightLogic = {};
   // --- THE CABLE CARS (cable-logic.js) ---
   // This world's lines up its great mountains, found and given to the workers
   // the same way: [{...line, name (the mountain's), wild,
-  // round (the run round it, round-logic.js, or null)}], the Great Peak's first
+  // round (the run round it, round-logic.js, or null), branches
+  // (branch-logic.js)}], the Great Peak's first
   const cable = {world: null, ways: []};
   function cableLines() {
     const world = railWorld();
@@ -4304,15 +4306,25 @@ export const ChillFlightLogic = {};
         RAIL_CONSTANTS.WATER_LEVEL
       );
       if (!way) continue;
-      const round = peak.ROUND
-        ? traceRound(
-            way,
-            peak,
-            height,
-            (x, z) => roadDistance(x, z) < 149 || isOnAirport(x, z, 400)
+      const avoid = (x, z) =>
+        roadDistance(x, z) < 149 || isOnAirport(x, z, 400);
+      const round = peak.ROUND ? traceRound(way, peak, height, avoid) : null;
+      const line = {...way, name: peak.NAME, wild: !!peak.WILD, round};
+      line.branches = round
+        ? traceBranches(
+            line,
+            (x, z) => carveRound(line, height(x, z), x, z),
+            avoid
           )
-        : null;
-      ways.push({...way, name: peak.NAME, wild: !!peak.WILD, round});
+        : [];
+      // (where the land's changed for any of them)
+      for (const branch of line.branches) {
+        round.x0 = Math.min(round.x0, branch.x0);
+        round.x1 = Math.max(round.x1, branch.x1);
+        round.z0 = Math.min(round.z0, branch.z0);
+        round.z1 = Math.max(round.z1, branch.z1);
+      }
+      ways.push(line);
     }
     coursesOff--;
     cable.ways = ways;
@@ -4367,14 +4379,12 @@ export const ChillFlightLogic = {};
   exports.cableNearby = cableNearby;
   // How far (x, z) is from the strip kept clear under the ropes and round
   // the stations, up to 150
-  const _round = {};
   function cableDistance(x, z) {
     const line = cableNearby(x, z);
     const near = line ? cableNear(line, x, z, 150) : 150;
     const lift = near > 0 && roundNearby(x, z);
     if (!lift) return near;
-    const off = Math.abs(roundCoords(lift.round, x, z, _round).off);
-    return Math.min(near, Math.max(0, off - ROUND.WIDTH));
+    return Math.min(near, Math.max(0, roundDistance(lift, x, z)));
   }
   exports.cableDistance = cableDistance;
 
@@ -6195,7 +6205,10 @@ export const ChillFlightLogic = {};
     // The shelf of the ski run round a mountain
     if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       const lift = roundNearby(origX, origZ);
-      if (lift) n = carveRound(lift, n, origX, origZ);
+      if (lift) {
+        n = carveRound(lift, n, origX, origZ);
+        n = carveBranches(lift, n, origX, origZ);
+      }
     }
 
     // The race tracks' cuttings and embankments

@@ -24,6 +24,7 @@ import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
 import {CABLE, RUN, cabinAt, runLength} from './cable-logic.js';
 import {moveSkier, newcomer} from './ski-crowd.js';
+import {branchSigns} from './branch-logic.js';
 import {forkSign, wayRoundLength} from './round-logic.js';
 import {
   CABIN,
@@ -106,6 +107,8 @@ function cableCar(line) {
   let gates;
   let sign;
   let signAt; // {x, z, yaw}, where two runs part
+  let signs; // where the branches leave them
+  let branchesAt = [];
   let hutMesh;
   let cairnMesh;
   const landmarkList = backcountryLandmarks(
@@ -169,6 +172,16 @@ function cableCar(line) {
       sign = instances(forkSignModel(line.wild), boatMat, 1);
       sign.setMatrixAt(0, _m.makeScale(0, 0, 0));
       signAt = forkSign(line);
+      branchesAt = branchSigns(line);
+      if (branchesAt.length) {
+        // (plain wood, as on a wild mountain)
+        signs = instances(forkSignModel(true), boatMat, branchesAt.length);
+        signs.name = 'ski-branch-signs';
+        branchesAt.forEach((at, i) => {
+          signs.setMatrixAt(i, _m.makeScale(0, 0, 0));
+        });
+        signs.boundingSphere = wide;
+      }
     }
     if (landmarkList.huts.length) {
       hutMesh = instances(
@@ -388,6 +401,18 @@ function cableCar(line) {
     sign.instanceMatrix.needsUpdate = true;
   }
 
+  let signsSum = NaN;
+  function standBranchSigns() {
+    const heights = branchesAt.map(({x, z}) => snow.ground(x, z));
+    const sum = heights.reduce((a, b) => a + b, 0);
+    if (sum === signsSum) return;
+    signsSum = sum;
+    branchesAt.forEach(({x, z, yaw}, i) => {
+      signs.setMatrixAt(i, _m.makeRotationY(yaw).setPosition(x, heights[i], z));
+    });
+    signs.instanceMatrix.needsUpdate = true;
+  }
+
   let landmarkSum = NaN;
   function standLandmarks() {
     if (!hutMesh && !cairnMesh) return;
@@ -437,6 +462,10 @@ function cableCar(line) {
       sign.visible = skiing;
       if (skiing) standSign();
     }
+    if (signs) {
+      signs.visible = skiing;
+      if (skiing) standBranchSigns();
+    }
     if (hutMesh) hutMesh.visible = skiing;
     if (cairnMesh) cairnMesh.visible = skiing;
     if (skiing) standLandmarks();
@@ -477,7 +506,7 @@ function cableCar(line) {
     lay: standLandmarks,
   };
   return {
-    ...{line, snow, lights, signAt, landmarks, update, forEachPart},
+    ...{line, snow, lights, signAt, branchesAt, landmarks, update, forEachPart},
     ...{clearTheWay, boardCabin, moveCabin},
   };
 }

@@ -390,7 +390,10 @@ const _near = {};
 const nearRun = ({line}, x, z) => {
   const {x0, z0, x1, z1, dx, dz, length, round} = line;
   if (round) {
-    const off = Math.abs(roundCoords(round, x, z, _near).off);
+    let off = Math.abs(roundCoords(round, x, z, _near).off);
+    for (const branch of line.branches) {
+      off = Math.min(off, Math.abs(roundCoords(branch, x, z, _near).off));
+    }
     if (off < Infinity) return off;
   }
   const s = (x - x0) * dx + (z - z0) * dz;
@@ -639,6 +642,7 @@ function hitThings() {
   bumpInto(line.x0, line.z0, 26);
   bumpInto(line.x1, line.z1, 34);
   if (car.signAt) bumpInto(car.signAt.x, car.signAt.z, 1);
+  for (const {x, z} of car.branchesAt) bumpInto(x, z, 1);
   if (car.landmarks) {
     for (const h of car.landmarks.huts) bumpInto(h.x, h.z, 10.5);
     for (const c of car.landmarks.cairns) bumpInto(c.x, c.z, 2.2);

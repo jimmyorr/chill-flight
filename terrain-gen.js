@@ -18,6 +18,7 @@ import {RAMP} from './ramp-logic.js';
 import {peakBare} from './peak-logic.js';
 import {giantSurface} from './giant-logic.js';
 import {gladeTrees} from './cable-logic.js';
+import {branchTrees} from './branch-logic.js';
 import {onRound, roundTrees} from './round-logic.js';
 
 function hue2rgb(p, q, t) {
@@ -7514,13 +7515,16 @@ export function generateChunkData({
     _enableObjects && ChillFlightLogic.cableNearby(worldOffsetX, worldOffsetZ);
   if (lift) {
     gladeTrees(lift)
-      .filter(({x, z}) => !onRound(lift, x, z, 12))
+      .filter(({x, z}) => !onRound(lift, x, z, 34))
       .forEach(pine);
   }
   const winding =
     _enableObjects &&
     ChillFlightLogic.roundNearby(worldOffsetX, worldOffsetZ, halfSize);
-  if (winding) roundTrees(winding).forEach(pine);
+  if (winding) {
+    roundTrees(winding).forEach(pine);
+    branchTrees(winding).forEach(pine);
+  }
 
   // Road villages (see roadVillageHouses): each house on this chunk's
   // ground, if that ground is dry, flat and fit for a house, with the woods

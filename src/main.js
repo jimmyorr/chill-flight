@@ -16,6 +16,7 @@ import '../peak-logic.js';
 import '../giant-logic.js';
 import '../cable-logic.js';
 import '../round-logic.js';
+import '../branch-logic.js';
 import '../ski-crowd.js';
 import '../airship-logic.js';
 import '../rail-logic.js';

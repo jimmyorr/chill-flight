@@ -11,6 +11,7 @@
 // mountain down to the valley.
 import {GLADE, RUN, gladeLane, runAt, runLength} from './cable-logic.js';
 import {wayRoundAt, wayRoundLength, whichRun} from './round-logic.js';
+import {branchAt, branchLength, whichBranch} from './branch-logic.js';
 
 export const SKI = {
   STEP: 1 / 120, // seconds, at most
@@ -87,7 +88,9 @@ function withRound(line) {
   const down = straight(line);
   const length = wayRoundLength(line);
   const AHEAD = 150;
+  const BRANCH_AHEAD = 95; // (they're narrower, and wind more)
   const p = {};
+  const b = {};
   return {
     length,
     wild: down.wild,
@@ -97,6 +100,21 @@ function withRound(line) {
     start: down.start,
     way(x, z, out = {}) {
       const {round, down: gone, off} = whichRun(line, x, z, p);
+      const branch = whichBranch(line, x, z, Math.abs(off), b);
+      if (branch) {
+        out.left = branchLength(line, branch) - b.down;
+        out.off = out.stray = b.off;
+        const aside = Math.abs(b.off);
+        out.onTrail =
+          1 -
+          smooth((aside - branch.width - 6) / (SKI.TRAIL_OUT - SKI.TRAIL_IN));
+        const {width} = branch;
+        const aimOff =
+          clamp(b.off, -width, width) * smooth((aside - width + 6) / 14);
+        branchAt(line, branch, b.down + BRANCH_AHEAD, aimOff, p);
+        out.yaw = Math.atan2(p.x - x, p.z - z);
+        return out;
+      }
       if (!round) return down.way(x, z, out);
       out.left = length - gone;
       out.off = out.stray = off;

@@ -3,6 +3,7 @@
 // snow drifts in the backcountry bowls and wild mountains, new ones in each
 // day's world. ski-snow.js draws them in one mesh and adds them to the ground
 // you ski on. No THREE.js here (npm run test:ski).
+import {branchTrees} from './branch-logic.js';
 import {gladeTrees, runAt, runCoords, runLength} from './cable-logic.js';
 import {
   onRound,
@@ -52,7 +53,11 @@ export function jumpsOn(line, seed, height = null) {
   if (!height) return jumps;
 
   // Deterministic organic backcountry snow drifts / wind-lip kickers
-  const trees = [...gladeTrees(line), ...roundTrees(line)];
+  const trees = [
+    ...gladeTrees(line),
+    ...roundTrees(line),
+    ...branchTrees(line),
+  ];
   const towers = line.rope
     .filter((at) => at.height)
     .map(({s}) => ({x: line.x0 + line.dx * s, z: line.z0 + line.dz * s}));
@@ -211,7 +216,11 @@ export function backcountryLandmarks(line, seed, height, jumps = []) {
   for (let i = 0; i < 4; i++) random();
   const between = (lo, hi) => lo + (hi - lo) * random();
 
-  const trees = [...gladeTrees(line), ...roundTrees(line)];
+  const trees = [
+    ...gladeTrees(line),
+    ...roundTrees(line),
+    ...branchTrees(line),
+  ];
   const towers = line.rope
     .filter((at) => at.height)
     .map(({s}) => ({x: line.x0 + line.dx * s, z: line.z0 + line.dz * s}));
