@@ -124,6 +124,8 @@ roadMaskTex.needsUpdate = true;
 
 const uniforms = {
   uGrassCenter: {value: new THREE.Vector2()},
+  // The way the camera looks, along the ground
+  uGrassAhead: {value: new THREE.Vector2()},
   uGrassRadius: {value: 85},
   uGrassTile: {value: 170},
   uGrassFade: {value: 0},
@@ -151,6 +153,7 @@ const VERTEX_PARS = `
   uniform float uTime;
   uniform float uWindStrength;
   uniform vec2 uGrassCenter;
+  uniform vec2 uGrassAhead;
   uniform float uGrassRadius;
   uniform float uGrassTile;
   uniform float uGrassFade;
@@ -275,7 +278,10 @@ const VERTEX_MAIN = `
     density *= 1.0 - max(strip, apron);
   }
   float dC = length(wxz - uGrassCenter);
-  float edge = smoothstep(uGrassRadius, uGrassRadius * 0.4, dC);
+  // Thinning out from far off its edge ahead, but close to it on the camera's
+  // side, where it's out of view and the grass in front should be thick
+  float nearSide = smoothstep(0.1, 0.6, -dot(wxz - uGrassCenter, uGrassAhead) / uGrassRadius);
+  float edge = smoothstep(uGrassRadius, uGrassRadius * mix(0.4, 0.85, nearSide), dC);
   float cover = max(max(grass, wheat), max(cCorn, max(cTulip, cWild)));
   float keepHash = max(1e-4, mix(fract(rnd * 7.13 + bladeIdx * 0.29), fract(rnd * 7.13), sharedStem));
   float keep = step(keepHash, cover * density * edge);
@@ -910,6 +916,18 @@ function disposeMesh() {
   hasLast = false;
 }
 
+// How far ahead of the camera, along the ground, the bottom of the view meets
+// it, from `height` up and looking along a direction this steep (its y).
+// Negative when it sees the ground behind it (looking straight down)
+function nearestInView(height, lookY) {
+  const p = camera.projectionMatrix.elements;
+  const down = Math.atan((1 - p[9]) / p[5]) - Math.asin(lookY);
+  const at =
+    Math.max(0, height) / Math.tan(THREE.MathUtils.clamp(down, 0.1, 2.4));
+  // Closer in a wide view, whose corners the round field would miss
+  return at * Math.min(1, 1 / camera.aspect);
+}
+
 export function updateGrass(delta) {
   if (!GRASS_ON) return;
   const preset = state.graphicsPreset;
@@ -946,13 +964,19 @@ export function updateGrass(delta) {
     geometry.userData.tufts * (state.riding ? THIN : 1)
   );
 
-  // The field reaches further ahead of the camera than behind it
+  // The field starts just short of the nearest ground in view and reaches
+  // ahead from there, however far back the camera sits from the vehicle (on
+  // phones it's 86 units behind a parked plane, which left all the grass
+  // behind the plane when the field started at the camera)
   camera.getWorldDirection(_fwd);
+  const near = nearestInView(camAgl, _fwd.y);
   _fwd.y = 0;
   if (_fwd.lengthSq() > 1e-6) _fwd.normalize();
-  const cx = cam.x + _fwd.x * field.radius * 0.45;
-  const cz = cam.z + _fwd.z * field.radius * 0.45;
+  const ahead = Math.min(near + field.radius * 0.75, field.radius * 2);
+  const cx = cam.x + _fwd.x * ahead;
+  const cz = cam.z + _fwd.z * ahead;
   uniforms.uGrassCenter.value.set(cx, cz);
+  uniforms.uGrassAhead.value.set(_fwd.x, _fwd.z);
   // Tyre tracks flattening it, in a map just wider than the field
   drawTrample(renderer, cx, cz, field.radius * 2 + 16);
   uniforms.uTrampleSpan.value = trample.live ? trample.span : 0;
