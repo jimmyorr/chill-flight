@@ -649,6 +649,11 @@ export function reachOf(club, lie, far) {
   return club.reach * FROM[lie] * M;
 }
 
+/** Whether the putter's any use for a ball lying there, `far` units from the
+ *  cup: on the green, or on grass close by it. */
+export const canPutt = (lie, far) =>
+  lie === 'green' || ((lie === 'fairway' || lie === 'rough') && far < 30 * M);
+
 /** The club to hand for a ball lying there, `far` units from the cup. */
 export function clubFor(lie, far) {
   if (lie === 'green') return PUTTER;
@@ -696,14 +701,31 @@ export const newBall = (x, y, z) => ({
   owed: 0,
 });
 
+// What a ball rolling `far` units along the ground towards `yaw` loses
+function dragOver(hole, ball, far, yaw) {
+  const n = Math.max(1, Math.ceil(far / 2));
+  const step = far / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const d = (i + 0.5) * step;
+    const x = ball.x + Math.sin(yaw) * d;
+    const z = ball.z + Math.cos(yaw) * d;
+    sum += GROUND[lieAt(hole, x, z)].drag * step;
+  }
+  return sum;
+}
+
 /** Hits it: `far` units (carried, or rolled on a level green) towards
  *  `yaw` (sin x, cos z), bending `drift` units to the right (or left, if
- *  less than 0) by the time it's down. */
-export function hit(ball, club, far, yaw, drift = 0) {
+ *  less than 0) by the time it's down. On a `hole`, a putt is hit as hard as
+ *  it takes over what's in its way, so it gets there through the rough too. */
+export function hit(ball, club, far, yaw, drift = 0, hole = null) {
   let along;
   let curl = 0;
   if (club.putts) {
-    along = Math.sqrt(2 * GROUND.green.drag * far);
+    along = Math.sqrt(
+      2 * (hole ? dragOver(hole, ball, far, yaw) : GROUND.green.drag * far)
+    );
     ball.vy = 0;
     ball.air = false;
   } else {
@@ -876,7 +898,7 @@ export function tryShot(
   drift = 0
 ) {
   const b = newBall(ball.x, ball.y, ball.z);
-  hit(b, club, far, yaw, drift);
+  hit(b, club, far, yaw, drift, hole);
   let gone = 0;
   let time = 0;
   while (b.moving && time < 12) {

@@ -22,6 +22,7 @@ import {
   CLUBS,
   GOLF,
   M,
+  canPutt,
   clubFor,
   fromHole,
   fromLine,
@@ -849,7 +850,7 @@ function throwGround(where, hard, dx, dz) {
 
 function strike() {
   const c = CLUBS[club];
-  hit(ball, c, struck.far, struck.yaw, struck.drift);
+  hit(ball, c, struck.far, struck.yaw, struck.drift, hole);
   shots++;
   trail.length = 0;
   clearRibbon();
@@ -1007,8 +1008,7 @@ function nextClub() {
   if (mode !== 'aim') return;
   uiImpactHaptic('LIGHT');
   // (the putter only on the green or by it)
-  const near = lie === 'green' || (lie === 'fairway' && toGo < 30 * M);
-  const count = near ? CLUBS.length : CLUBS.length - 1;
+  const count = canPutt(lie, toGo) ? CLUBS.length : CLUBS.length - 1;
   club = (club + 1) % count;
   if (scout) seedScoutTarget();
   tellCard();

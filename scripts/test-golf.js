@@ -20,6 +20,7 @@ import {
   GOLF,
   M,
   PUTTER,
+  canPutt,
   clubFor,
   fromHole,
   PAST,
@@ -336,6 +337,17 @@ for (let day = 0; day < 12; day++) {
     rollOut(b, hole, flat);
     return b.holed;
   };
+  // From the rough beside the green, over that and the fringe
+  let edge = 0;
+  while (lieAt(hole, cup.x - edge, cup.z) !== 'rough' && edge < 60 * M) edge++;
+  const rough = newBall(cup.x - edge - 2 * M, 0, cup.z);
+  const roll = edge + 2 * M;
+  hit(rough, putter, roll + 0.8 * M, Math.PI / 2, 0, hole);
+  rollOut(rough, hole, flat);
+  check(
+    rough.holed && canPutt('rough', 14 * M) && !canPutt('sand', 14 * M),
+    `A putt gets to the cup from the rough too (${Math.round(roll / M)} m)`
+  );
   check(putt(3.3) && putt(4.5), 'A good putt drops');
   check(putt(2.7), 'A putt dying inside the chill gimme zone leans in');
   check(!putt(2.5), 'A short one stops short');
