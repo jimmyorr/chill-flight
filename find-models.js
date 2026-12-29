@@ -68,7 +68,6 @@ const M = {
     color: 0xf7f9fc,
     emissive: 0x161a20,
     flatShading: true,
-    side: THREE.DoubleSide,
   }),
   foam: createMaterial({
     color: 0xdff2f6,
@@ -772,7 +771,14 @@ function radioDish() {
     const t = i / 6;
     profile.push(new THREE.Vector2(t * 9.5, t * t * 3.2));
   }
-  const dishGeo = new THREE.LatheGeometry(profile, 16);
+  // Its inside and outside as faces of their own: a DoubleSide material would
+  // be one more shader, set up as the dish first comes into view
+  const inside = new THREE.LatheGeometry(profile, 16);
+  const outside = inside.clone();
+  outside.index.array.reverse();
+  for (let i = 0; i < outside.attributes.normal.array.length; i++)
+    outside.attributes.normal.array[i] *= -1;
+  const dishGeo = mergeGeometries([inside, outside]);
   const dishMesh = new THREE.Mesh(dishGeo, M.dish);
   dishMesh.castShadow = true;
   dishMesh.receiveShadow = true;

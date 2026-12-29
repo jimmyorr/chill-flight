@@ -188,6 +188,7 @@ import {
   releaseInstancedMesh,
   resetChunkQueue,
   rockArchGrassMat,
+  rockArchMat,
   rockGeo,
   graniteGeo,
   graniteFarGeo,
@@ -4015,7 +4016,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
   if (rockArchPositions.length > 0) {
     rockArchPositions.forEach((pos) => {
       const geos = createRockArchGeometries(rng);
-      const mesh = new THREE.Mesh(geos.rock, rockMat);
+      const mesh = new THREE.Mesh(geos.rock, rockArchMat);
       mesh.position.set(worldOffsetX + pos.x, pos.y, worldOffsetZ + pos.z);
       mesh.rotation.y = pos.rotY;
 
@@ -4032,7 +4033,7 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
     rockArchGrassPositions.forEach((pos) => {
       const geos = createRockArchGeometries(rng);
 
-      const rockMesh = new THREE.Mesh(geos.rock, rockMat);
+      const rockMesh = new THREE.Mesh(geos.rock, rockArchMat);
       rockMesh.position.set(worldOffsetX + pos.x, pos.y, worldOffsetZ + pos.z);
       rockMesh.rotation.y = pos.rotY;
       rockMesh.geometry.userData.unique = true;
@@ -5668,6 +5669,12 @@ hooks.warmUps.push(async (at) => {
     mesh.customDepthMaterial = type.customDepthMaterial;
     mesh.castShadow = true;
     add(mesh);
+  }
+  // The lighthouses, whose parts are ordinary meshes
+  const lighthouse = ModelAssembler.getStructure('lighthouse', 0, {});
+  for (const mat of new Set(lighthouse.map((part) => part.mat))) {
+    const {geo} = lighthouse.find((part) => part.mat === mat);
+    add(new THREE.Mesh(geo, mat));
   }
   let ribbonGeo = null;
   {

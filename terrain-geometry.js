@@ -2092,12 +2092,13 @@ function graniteBoulderGeometry(detail, base = -0.35) {
 export var rockGeo = ART_PAINTED
   ? graniteBoulderGeometry(1, -0.7).scale(3, 3, 3)
   : new THREE.DodecahedronGeometry(3, 0); // Base flat shaded rock
-export var rockMat = createMaterial({
+const ROCK_LOOK = {
   color: 0x888888,
   flatShading: true,
   rounded: true,
   diffuseRoughness: 0.65,
-});
+};
+export var rockMat = createMaterial(ROCK_LOOK);
 export var snowRockMat = createMaterial({
   color: 0xdddddd,
   flatShading: true,
@@ -3417,6 +3418,10 @@ export function createRockArchGeometries(rng) {
 if (typeof window !== 'undefined')
   window.createRockArchGeometries = createRockArchGeometries;
 
+// The boulders' look in a material of its own: theirs has shorter code
+// (shortenPropLight in terrain-chunks.js), so an arch, which isn't instanced,
+// needed another shader for it in flight
+export var rockArchMat = createMaterial(ROCK_LOOK);
 export var rockArchGrassMat = createMaterial({color: 0x7cb342});
 
 export var castleRuinsGeo = buildCastleRuinsGeo();

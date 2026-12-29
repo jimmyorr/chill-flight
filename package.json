@@ -102,6 +102,7 @@
     "audit:rebuild": "node scripts/audit-rebuild.js",
     "audit:models": "node scripts/audit-models.js",
     "audit:birds": "node scripts/audit-birds.js",
+    "audit:shaders": "node scripts/audit-shaders.js",
     "perf:track": "node scripts/perf-track.js",
     "sky:sheet": "node scripts/sky-sheet.js",
     "hud:sheet": "node scripts/hud-sheet.js",

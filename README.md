@@ -903,10 +903,11 @@ npm run audit:render [-- --table]
 npm run audit:memory [-- --tour]
 npm run audit:rebuild
 npm run audit:models
+npm run audit:shaders [-- alienWest volcano]
 npm run perf:track
 ```
 
-`bench` times full frames of fixed views (grassland, sunset over the sea, mountains, forest) at the mid preset's resolution on a 1440x900 Retina screen, and prints median GPU time per frame (from WebGL timer queries), wall time, JavaScript time, draw calls and triangles (`VIEWS`, `PRESET`, and `QUERY` configure the run; alternate runs when comparing two versions). `bench:startup` profiles cold-start load, intro swoop, steady flight, and first/second map-open hitches (long tasks, jank, late shader compiles, and canvas resizes). The `audit:*` and `perf:track` scripts break down per-pass and per-category draw calls and triangles (`audit:render`, across main, shadow, water reflection, cloud shadow, and post passes), instanced-buffer, chunk CPU array, pool, and JS heap memory (`audit:memory`, with `--tour` for a single-tab multi-biome, night, and preset-switch tour), `globalInstancer.rebuildAll()` upload costs (`audit:rebuild`), per-prop near/base/far/shadow triangle budgets (`audit:models`), and deterministic CI regression counts (`perf:track`).
+`bench` times full frames of fixed views (grassland, sunset over the sea, mountains, forest) at the mid preset's resolution on a 1440x900 Retina screen, and prints median GPU time per frame (from WebGL timer queries), wall time, JavaScript time, draw calls and triangles (`VIEWS`, `PRESET`, and `QUERY` configure the run; alternate runs when comparing two versions). `bench:startup` profiles cold-start load, intro swoop, steady flight, and first/second map-open hitches (long tasks, jank, late shader compiles, and canvas resizes). The `audit:*` and `perf:track` scripts break down per-pass and per-category draw calls and triangles (`audit:render`, across main, shadow, water reflection, cloud shadow, and post passes), instanced-buffer, chunk CPU array, pool, and JS heap memory (`audit:memory`, with `--tour` for a single-tab multi-biome, night, and preset-switch tour), `globalInstancer.rebuildAll()` upload costs (`audit:rebuild`), per-prop near/base/far/shadow triangle budgets (`audit:models`), shaders set up only after takeoff on a tour of the world, each a freeze on a phone (`audit:shaders`; `STYLE` and `START='golf=1'` configure it), and deterministic CI regression counts (`perf:track`).
 
 ### Promotional screenshots and video
 
