@@ -61,6 +61,25 @@ export const BALLOON = Object.freeze({
   TRAIL_FIRST: 24,
   TRAIL_SCALE: 0.5,
   TRAIL_DRAWN: 40,
+  // A plane's hang a little below its path, a buggy's float over the road
+  TRAIL_DROP: -4,
+  TRAIL_FLOAT: 8,
+  // Where the first one's string is tied: this far back from the middle
+  TRAIL_TIE: 6,
+  // How fast they close up or make room when one's taken (a second)
+  TRAIL_EASE: 4,
+  // Your own, as you see them: smaller, closer together and lower, so the
+  // chase camera looks over them. (Stealing goes by the trail above.)
+  OWN_FIRST: 12,
+  OWN_GAP: 6,
+  OWN_SCALE: 0.14,
+  OWN_SCALE_ROAD: 0.075,
+  OWN_DROP: -5,
+  OWN_FLOAT: 3.5,
+  // ...and shrinking away as they near the camera: gone at the first of
+  // these shares of its distance from you, full size past the second
+  OWN_GONE: 0.35,
+  OWN_FULL: 0.7,
   // Stealing from a trail: passing within this of a trailing balloon
   STEAL_REACH: 30,
   // ...and no more than one in this long (ms) for each thief
@@ -259,14 +278,16 @@ export function trailOf(popped, id) {
 }
 
 /**
- * The point `dist` back along a path flown ([{x, y, z}], newest first,
- * from where the plane is now), or the path's last point if it's shorter.
+ * The point `dist` back along a path flown ([{x, y, z}], newest first),
+ * measured from `from`, where the plane is now: the path only gains a point
+ * every few metres, so measuring from its newest one would hold the trail
+ * still and then jump it. The path's last point if it's shorter.
  */
-export function alongPath(path, dist, out = {x: 0, y: 0, z: 0}) {
+export function alongPath(path, dist, from, out = {x: 0, y: 0, z: 0}) {
   if (!path.length) return null;
   let left = dist;
-  for (let k = 1; k < path.length; k++) {
-    const a = path[k - 1];
+  for (let k = 0; k < path.length; k++) {
+    const a = k ? path[k - 1] : from;
     const b = path[k];
     const seg = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
     if (seg >= left && seg > 0) {
@@ -288,6 +309,26 @@ export function alongPath(path, dist, out = {x: 0, y: 0, z: 0}) {
 /** How far back along the trail the k-th balloon (0: nearest) hangs. */
 export function trailDistance(k) {
   return BALLOON.TRAIL_FIRST + k * BALLOON.TRAIL_GAP;
+}
+
+/**
+ * A trailing balloon's place in line (0: nearest, and between two while it
+ * moves up), eased towards `k` over `delta` seconds.
+ */
+export function easeSlot(slot, k, delta) {
+  return slot + (k - slot) * (1 - Math.exp(-delta * BALLOON.TRAIL_EASE));
+}
+
+/**
+ * How much of its size one of your own trailing balloons shows at, `d` from
+ * a camera that's `view` from you: 0 close to the camera, up to 1.
+ */
+export function ownBalloonShown(d, view) {
+  const t =
+    (d / Math.max(view, 1) - BALLOON.OWN_GONE) /
+    (BALLOON.OWN_FULL - BALLOON.OWN_GONE);
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
 }
 
 /**

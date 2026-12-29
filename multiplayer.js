@@ -211,6 +211,7 @@ import {
   bumpSteals,
   balloonScores,
   balloonStandings,
+  easeSlot,
   formatBalloonTime,
   isNewerBalloons,
   packPopped,
@@ -2114,13 +2115,15 @@ function popAlong(by, a, b, sinceGo) {
 const balloonPaths = new Map();
 // When each player or bot last stole (ms after Go)
 const balloonStoleAt = new Map();
-// Where each taken balloon hangs now: i -> {x, y, z, by}
+// Where each taken balloon hangs now: i -> {x, y, z, by, slot, drawn}, with
+// `drawn` ({x, y, z, tie, scale}) where it's drawn and what its string is
+// tied to: the balloon ahead, or for the first one the plane's tail
 let balloonTrail = new Map();
 const BALLOON_PATH_STEP = 8;
 const BALLOON_STEAL_GRACE_MS = 2500;
 
 // The paths flown and the trails behind them, a frame on
-function stepTrails(spots) {
+function stepTrails(spots, delta) {
   const seen = new Set();
   const longest = Math.ceil(
     trailDistance(BALLOON.TRAIL_DRAWN) / BALLOON_PATH_STEP + 8
@@ -2144,15 +2147,33 @@ function stepTrails(spots) {
   for (const id of balloonPaths.keys()) {
     if (!seen.has(id)) balloonPaths.delete(id);
   }
+  const before = balloonTrail;
   balloonTrail = new Map();
-  const owners = new Set(Object.values(balloonGame.popped).map((c) => c.by));
-  for (const id of owners) {
+  const buggy = balloonGame.plane === 'buggy';
+  const lift = buggy ? BALLOON.TRAIL_FLOAT : BALLOON.TRAIL_DROP;
+  const ownScale = buggy ? BALLOON.OWN_SCALE_ROAD : BALLOON.OWN_SCALE;
+  const ownLift = buggy ? BALLOON.OWN_FLOAT : BALLOON.OWN_DROP;
+  for (const from of spots) {
+    const {id} = from;
     const path = balloonPaths.get(id);
-    if (!path?.length) continue;
     const line = trailOf(balloonGame.popped, id);
+    if (!line.length || !path?.length) continue;
+    const own = id === room.id;
+    let tie = {...alongPath(path, BALLOON.TRAIL_TIE, from), tail: true};
     line.slice(0, BALLOON.TRAIL_DRAWN).forEach((i, k) => {
-      const at = alongPath(path, trailDistance(k));
-      if (at) balloonTrail.set(i, {x: at.x, y: at.y - 4, z: at.z, by: id});
+      // One taken from ahead of it: the rest move up, not jump
+      const had = before.get(i);
+      const slot = had?.by === id ? easeSlot(had.slot, k, delta) : k;
+      const at = alongPath(path, trailDistance(slot), from);
+      at.y += lift;
+      const drawn = own
+        ? alongPath(path, BALLOON.OWN_FIRST + slot * BALLOON.OWN_GAP, from)
+        : {...at};
+      if (own) drawn.y += ownLift;
+      drawn.scale = own ? ownScale : BALLOON.TRAIL_SCALE;
+      drawn.tie = tie;
+      tie = drawn;
+      balloonTrail.set(i, {...at, by: id, slot, drawn});
     });
   }
 }
@@ -2240,7 +2261,7 @@ function balloonLineUp() {
 
 // A frame of the round: the countdown, this player's pops, a new wave,
 // the balloons, and once it's over, ending it
-function stepBalloons(rawNow) {
+function stepBalloons(rawNow, delta) {
   if (!balloonsOn()) return;
   const sinceGo = rawNow - balloonGoAt;
   const pos = planeGroup.position;
@@ -2249,7 +2270,7 @@ function stepBalloons(rawNow) {
   else if (sinceGo < 900) showCount(GO);
   else showCount('');
   const left = BALLOON.ROUND_MS - sinceGo;
-  stepTrails(playerSpots(rawNow));
+  stepTrails(playerSpots(rawNow), delta);
   if (
     sinceGo >= 0 &&
     left > 0 &&
@@ -4936,7 +4957,7 @@ export function updateMultiplayer(delta) {
   if (roadLineUpPending && !state.isIntroTransitionActive) pursuitLineUp();
   stepRace(rawNow);
   if (balloonLineUpPending && !state.isIntroTransitionActive) balloonLineUp();
-  stepBalloons(rawNow);
+  stepBalloons(rawNow, delta);
   if (fightLineUpPending && !state.isIntroTransitionActive) fightLineUp();
   stepFight(rawNow);
   if (gatherBotsPending && !state.isIntroTransitionActive) {

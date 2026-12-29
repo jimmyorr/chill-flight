@@ -14,6 +14,8 @@ import {simplex} from '../noise.js';
 import {
   BALLOON,
   alongPath,
+  easeSlot,
+  ownBalloonShown,
   bumpSteals,
   trailDistance,
   trailOf,
@@ -244,11 +246,36 @@ const groundAt = (x, z) =>
     {x: 0, y: 0, z: 10},
     {x: 0, y: 0, z: 30},
   ];
-  const p = alongPath(path, 20);
+  const p = alongPath(path, 20, path[0]);
   check('A trail hangs along the path flown', p.z === 20 && p.x === 0);
   check(
     'Past the end of the path, the last point',
-    alongPath(path, 99).z === 30
+    alongPath(path, 99, path[0]).z === 30
+  );
+  // Flying on at an even speed, a trailing balloon moves evenly too, though
+  // the path only gains a point every 8 m
+  {
+    const flown = [{x: 0, y: 0, z: 0}];
+    let last = null;
+    let worst = 0;
+    for (let z = -2.5; z > -400; z -= 2.5) {
+      const now = {x: 0, y: 0, z};
+      if (flown[0].z - z >= 8) flown.unshift(now);
+      const at = alongPath(flown, 24, now);
+      if (last !== null && z < -40) {
+        worst = Math.max(worst, Math.abs(last - at.z - 2.5));
+      }
+      last = at.z;
+    }
+    check('A trail follows smoothly, with no jumps', worst < 1e-6);
+  }
+  check(
+    'A balloon moves up the line, rather than jumping',
+    easeSlot(3, 2, 1 / 60) > 2.9 && easeSlot(3, 2, 2) < 2.01
+  );
+  check(
+    'Your own shrink away by the camera, and show in full by the plane',
+    ownBalloonShown(5, 50) === 0 && ownBalloonShown(45, 50) === 1
   );
   check(
     'Trail balloons hang further back in turn',
