@@ -1030,8 +1030,9 @@ export function backcountryHutModel() {
 }
 
 /** A rustic alpine stone cairn and weathered trail pole with a bright wind
- *  pennant pointing down an inviting backcountry drop-in (+z). */
-export function backcountryCairnModel() {
+ *  pennant pointing down an inviting backcountry drop-in (+z); no pennant if
+ *  `wild`. */
+export function backcountryCairnModel(wild) {
   const b = new Builder();
   const ROCK_A = 0x626a77;
   const ROCK_B = 0x7a8391;
@@ -1049,6 +1050,7 @@ export function backcountryCairnModel() {
   // Weathered timber pole rising out of the cairn
   box(b, -0.26, 0.26, -3.5, 12.6, -0.26, 0.26, WOOD);
   box(b, -0.36, 0.36, 12.6, 12.95, -0.36, 0.36, SNOW);
+  if (wild) return b.geometry();
   // High-contrast coral-red & cream wind pennant pointing +z (down the line),
   // with offset planes so back/front faces and stripe never z-fight
   for (const side of [-1, 1]) {

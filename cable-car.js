@@ -184,7 +184,9 @@ function cableCar(line) {
     }
     if (landmarkList.cairns.length) {
       cairnMesh = instances(
-        (models.backcountryCairn ??= backcountryCairnModel()),
+        line.wild
+          ? (models.wildCairn ??= backcountryCairnModel(true))
+          : (models.backcountryCairn ??= backcountryCairnModel()),
         boatMat,
         landmarkList.cairns.length
       );
