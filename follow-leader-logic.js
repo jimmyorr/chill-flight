@@ -45,6 +45,13 @@ export const FOLLOW = {
   AIR: 8,
   TURN: 0.15,
   STYLE_POINTS: 0.5,
+  // The leader's own rings stay out of their way: hidden within their
+  // camera's distance behind them plus this many ring radii (no more than
+  // OWN_CLEAR_MAX, so bird's eye still shows the trail), full size at
+  // OWN_FULL times that
+  OWN_CLEAR: 2,
+  OWN_CLEAR_MAX: 320,
+  OWN_FULL: 1.5,
   // Followers' top speed, so one who's dropped back can catch up
   SPEED: 1.08,
   // A bot leader flies a gentle weave at this much of its top speed, legs
@@ -75,6 +82,23 @@ export function followScale(topKts = 280) {
 /** Units between two rings for a vehicle with top speed topKts. */
 export function ringSpacing(topKts = 280) {
   return Math.max(FOLLOW.SPACING_MIN, (topKts || 280) * FOLLOW.SPACING_S);
+}
+
+/**
+ * How big (0 to 1) the leader sees one of their own rings, `dist` from
+ * their camera, which sits `camDist` from their vehicle; `radius` is the
+ * ring's. A ring is laid at the vehicle and the chase camera then flies
+ * right through it, so every one would sweep past the leader's eyes. Those
+ * stay hidden, and the trail shows only from further off, as when the
+ * leader turns back toward it.
+ */
+export function ownRingSize(dist, camDist, radius) {
+  const clear = Math.min(
+    FOLLOW.OWN_CLEAR_MAX,
+    camDist + FOLLOW.OWN_CLEAR * radius
+  );
+  const t = (dist - clear) / (clear * (FOLLOW.OWN_FULL - 1));
+  return Math.min(1, Math.max(0, t));
 }
 
 /**

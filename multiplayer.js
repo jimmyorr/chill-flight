@@ -1607,7 +1607,8 @@ function stepFollow(rawNow) {
     leaderColor(tag.it),
     (driving ? FOLLOW.BUGGY_RING : FOLLOW.RING) * (driving ? 1 : scale),
     driving ? FOLLOW.BUGGY_UP : 0,
-    room.id
+    room.id,
+    tag.it === room.id ? lead : null
   );
 }
 

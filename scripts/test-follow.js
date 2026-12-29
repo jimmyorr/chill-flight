@@ -20,6 +20,7 @@ import {
   followPace,
   leadLine,
   nextLeader,
+  ownRingSize,
   reachedPoint,
   readLed,
   ringGate,
@@ -49,6 +50,33 @@ const elevationAt = (x, z) =>
   ChillFlightLogic.getElevation(x, z, simplex, CONSTANTS);
 
 console.log('Follow the leader');
+
+// --- THE LEADER'S OWN RINGS ---
+{
+  // Flying straight on: a ring laid at the vehicle, the camera camDist
+  // behind it (a desktop, a phone, a phone zoomed out behind a jet)
+  for (const [camDist, radius] of [
+    [45, 32],
+    [130, 32],
+    [170, 70],
+    [30, 16],
+  ]) {
+    let most = 0;
+    for (let ahead = camDist; ahead > -camDist; ahead -= 5) {
+      most = Math.max(most, ownRingSize(Math.abs(ahead), camDist, radius));
+    }
+    check(
+      `no own ring sweeps past a camera ${camDist} back`,
+      most === 0,
+      `size ${most}`
+    );
+    check(
+      `the trail still shows from far off (camera ${camDist} back)`,
+      ownRingSize(500, camDist, radius) === 1
+    );
+  }
+  check("bird's eye still shows the trail", ownRingSize(620, 600, 32) === 1);
+}
 
 // --- TURNS ---
 {

@@ -6,7 +6,8 @@
 // shrinks away at once, so the next one to aim for stands out.
 import * as THREE from 'three';
 import {scene} from './scene.js';
-import {FOLLOW} from './follow-leader-logic.js';
+import {getCameraWorldPosition} from './sky.js';
+import {FOLLOW, ownRingSize} from './follow-leader-logic.js';
 
 // A ring of radius 1, facing +z (scaled to the ring's size when drawn)
 const ringGeo = new THREE.TorusGeometry(1, 0.085, 6, 40);
@@ -21,6 +22,7 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _z = new THREE.Vector3(0, 0, 1);
+const _eye = new THREE.Vector3();
 const _color = new THREE.Color();
 const _white = new THREE.Color(0xffffff);
 
@@ -40,10 +42,24 @@ function ensureMesh() {
  * Draws `rings` (Ribbon.rings) at time `now`: `color` the leader's smoke
  * colour (THREE.Color), `radius` the ring size, `up` how far over the
  * laid point its middle is (buggies), `mine` the id whose hits shrink a
- * ring away at once (this player's).
+ * ring away at once (this player's). `own` is where this player's vehicle
+ * is while they lead, else null: their own rings keep clear of their view.
  */
-export function drawRings(rings, now, color, radius, up = 0, mine = null) {
+export function drawRings(
+  rings,
+  now,
+  color,
+  radius,
+  up = 0,
+  mine = null,
+  own = null
+) {
   const m = ensureMesh();
+  let camDist = 0;
+  if (own) {
+    getCameraWorldPosition(_eye);
+    camDist = _eye.distanceTo(own);
+  }
   let n = 0;
   for (const ring of rings) {
     const age = now - ring.at;
@@ -57,7 +73,11 @@ export function drawRings(rings, now, color, radius, up = 0, mine = null) {
     _dir.set(ring.dx, ring.dy, ring.dz);
     _q.setFromUnitVectors(_z, _dir);
     _p.set(ring.x, ring.y + up, ring.z);
-    const r = radius * (0.35 + 0.65 * k);
+    let r = radius * (0.35 + 0.65 * k);
+    if (own) {
+      r *= ownRingSize(_eye.distanceTo(_p), camDist, radius);
+      if (r <= 0.5) continue;
+    }
     _s.set(r, r, r * (0.4 + 0.6 * k));
     _m.compose(_p, _q, _s);
     m.setMatrixAt(n, _m);
