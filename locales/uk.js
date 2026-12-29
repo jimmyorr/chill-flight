@@ -1042,6 +1042,9 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     'Тягни для повороту, вгору для пікірування, вниз для плавного ширяння',
   'Ride the cable car': 'Сісти на канатну дорогу',
+  'Ways down skied today: {n} of {all}':
+    'Спуски, пройдені сьогодні: {n} з {all}',
+  'Every way down skied today!': 'Сьогодні пройдено всі спуски!',
   'Watch the fireworks': 'Дивитися феєрверк',
   'Watch the lanterns': 'Дивитися на ліхтарики',
   'Skip to the top': 'Одразу на вершину',

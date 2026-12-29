@@ -197,6 +197,7 @@ import '../airship-room.js';
 import '../airship-ride.js';
 import '../ski-logic.js';
 import '../ski-models.js';
+import '../ski-map.js';
 import '../lift-models.js';
 import '../tap-help.js';
 import '../prop-spin-logic.js';

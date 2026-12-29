@@ -6460,6 +6460,54 @@ body:is(.photo-mode, .riding)
   background: rgba(255, 255, 255, 0.55);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
 }
+/* The ways down the mountain, once you're at the bottom (ski-map.js) */
+.ski-map {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+  width: 132px;
+  border-radius: 16px;
+  background: rgba(20, 26, 34, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+}
+.ski-map svg {
+  display: block;
+  width: 100%;
+}
+.ski-map span {
+  display: block;
+  padding: 0 10px 10px;
+}
+.ski-map polyline {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ski-map .way {
+  stroke-width: 2;
+  stroke-dasharray: 0.1 5;
+  opacity: 0.75;
+}
+.ski-map .done {
+  stroke-width: 4.5;
+  stroke-dasharray: none;
+  opacity: 0.45;
+}
+.ski-map .mine {
+  stroke: #ffd257;
+  stroke-width: 2;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ski-map svg {
+    height: 130px;
+  }
+}
 .ski-end {
   position: absolute;
   left: 50%;

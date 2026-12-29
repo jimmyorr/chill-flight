@@ -1049,6 +1049,8 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     'Yönlendirmek için sürükle, dalmak için yukarı it, süzülmek için aşağı çek',
   'Ride the cable car': 'Teleferiğe bin',
+  'Ways down skied today: {n} of {all}': 'Bugün kayılan inişler: {n}/{all}',
+  'Every way down skied today!': 'Bugün bütün inişlerden kaydın!',
   'Watch the fireworks': 'Havai fişekleri izle',
   'Watch the lanterns': 'Fenerleri izle',
   'Skip to the top': 'Doğrudan zirveye',

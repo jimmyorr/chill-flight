@@ -23,6 +23,7 @@ import {
 import {snowPuff} from './particles.js';
 import {boatMat} from './boat-models.js';
 import {cableCars} from './cable-car.js';
+import {ChillFlightLogic} from './chill-flight-logic.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from './ski-logic.js';
 import {
   LIMB_COUNT,
@@ -59,6 +60,14 @@ import {
 import {lookAbout} from './seat-view.js';
 import {t} from './i18n.js';
 import {roundCoords} from './round-logic.js';
+import {
+  countWay,
+  drawWays,
+  keepWays,
+  newOuting,
+  skied,
+  waysDown,
+} from './ski-map.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
 import {playSkiPop, playSnowBrush, playSnowThump} from './sfx-events.js';
@@ -204,6 +213,7 @@ root.innerHTML = `
   </button>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="ski-thumb" hidden><i></i></div>
+  <div class="ski-map" hidden><svg aria-hidden="true"></svg><span></span></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
     <button type="button" class="ski-lift"></button>
@@ -220,6 +230,7 @@ const pause = pauseButton(root);
 const thumb = root.querySelector('.ski-thumb');
 const knob = thumb.querySelector('i');
 const end = root.querySelector('.ski-end');
+const mapEl = root.querySelector('.ski-map');
 const againBtn = root.querySelector('.ski-again');
 const liftBtn = root.querySelector('.ski-lift');
 const backBtn = root.querySelector('.ski-back');
@@ -402,7 +413,39 @@ const nearRun = ({line}, x, z) => {
   return Math.abs((z - z0) * dx - (x - x0) * dz);
 };
 
+// The ways down this mountain once it's over, and the one you took
+let outing = newOuting();
+const MAP = {WIDE: 132, TALL: 176};
+function showMap() {
+  const ways = (car.ways ??= waysDown(car.line));
+  const done = keepWays(
+    ChillFlightLogic.WORLD_SEED,
+    cableCars.indexOf(car),
+    skied(outing, ways)
+  );
+  const svg = mapEl.firstElementChild;
+  svg.setAttribute('viewBox', `0 0 ${MAP.WIDE} ${MAP.TALL}`);
+  svg.innerHTML = drawWays(
+    car.line,
+    ways,
+    done,
+    outing.points,
+    MAP.WIDE,
+    MAP.TALL
+  );
+  mapEl.lastElementChild.textContent =
+    done.length < ways.length
+      ? t('Ways down skied today: {n} of {all}', {
+          n: done.length,
+          all: ways.length,
+        })
+      : t('Every way down skied today!');
+  mapEl.hidden = ways.length < 2;
+}
+
 function toTheTop() {
+  outing = newOuting();
+  mapEl.hidden = true;
   skier = newSkier(course, ground);
   over = false;
   stillFor = steer = tuck = brake = 0;
@@ -970,6 +1013,7 @@ function skiAlong(delta) {
     input.tuck = tuck;
     input.brake = brake;
     stepSkier(skier, Math.min(delta, 0.1), input, course, ground);
+    countWay(outing, car.line, skier.x, skier.z);
     hitThings();
     car.clearTheWay(skier);
     const off = Math.abs(skier.off);
@@ -1014,6 +1058,7 @@ function skiAlong(delta) {
       finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
       end.hidden = false;
+      showMap();
       restartBtn.hidden = true;
     }
   }

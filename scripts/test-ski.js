@@ -27,6 +27,7 @@ import {
   wayRoundAt,
   whichRun,
 } from '../round-logic.js';
+import {countWay, drawWays, newOuting, skied, waysDown} from '../ski-map.js';
 import {moveSkier, newcomer} from '../ski-crowd.js';
 import {JUMP, backcountryLandmarks, jumpsAt, jumpsOn} from '../ski-jumps.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
@@ -142,6 +143,7 @@ const nearest = (some, others) =>
 console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
 const branches = [];
+const maps = [];
 const all = [];
 const crowd = {under: 0, over: 0, turn: 0, tip: 0, side: 0, near: Infinity};
 const rounds = []; // (the run round each mountain)
@@ -269,15 +271,37 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       ),
     });
   }
+  // What the trail map says you've skied, going straight down and round
+  if (line.round) {
+    const ways = waysDown(line);
+    const go = (how) => {
+      const outing = newOuting();
+      ski(courseOf(line), (t, s) => {
+        countWay(outing, line, s.x, s.z);
+        return how(t);
+      });
+      return outing;
+    };
+    const down = go(() => ({}));
+    const around = go((t) => ({steer: t > 1.5 && t < 4.5 ? 0.55 : 0}));
+    maps.push({
+      ways: ways.length === 2 + line.branches.length,
+      straight: skied(down, ways).join(),
+      round: skied(around, ways).join(),
+      svg: drawWays(line, ways, ['round'], around.points, 132, 176),
+    });
+  }
   // Down each branch: held to its run up to the parting, then turned off it
   for (const branch of line.branches) {
     const course = courseOf(line);
+    const outing = newOuting();
     let on = 0;
     let slowest = Infinity;
     const at = {};
     const run = ski(
       course,
       (t, s) => {
+        countWay(outing, line, s.x, s.z);
         if (whichBranch(line, s.x, s.z, Math.abs(s.off) + 7, at) === branch) {
           on = Math.max(on, at.down);
           if (at.down > 100 && at.down < branch.length - 100) {
@@ -299,6 +323,7 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
     );
     branches.push({
       ...{name: line.name, kind: branch.kind, run, slowest},
+      skied: skied(outing, waysDown(line)),
       share: on / branch.length,
       cut: branch.cost,
     });
@@ -364,6 +389,22 @@ check(
 check(
   branches.every((b) => b.slowest > 14),
   `and it never leaves you standing: ${branches.map((b) => b.slowest | 0)}`
+);
+check(
+  branches.every((b) => b.skied.includes(b.kind)) &&
+    maps.every((m) => m.ways && m.straight === 'straight' && m.round) &&
+    // (with hands off a bend may carry you on to a branch)
+    maps.filter((m) => m.round !== 'round').length < 2,
+  `the trail map knows which way you came (${maps.map((m) => `${m.straight} ${m.round}`).join(', ')}; ${branches.map((b) => `${b.kind}: ${b.skied.join('+')}`).join(', ')})`
+);
+check(
+  maps.every((m) =>
+    m.svg
+      .match(/-?[\d.]+,-?[\d.]+/g)
+      .map((p) => p.split(',').map(Number))
+      .every(([x, y]) => x > -40 && x < 172 && y > -20 && y < 196)
+  ),
+  'and draws it all on its paper'
 );
 check(
   branches.every((b) => b.run.near > 3),
