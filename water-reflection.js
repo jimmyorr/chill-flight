@@ -37,23 +37,31 @@ let reflTarget = null;
 // the shader looks it up with the matrix it was drawn with, so it stays in
 // place, and the plane's own reflection, which moves, is far below. A turn of
 // more than REUSE_TURN (radians) redraws it, or its edge would come into view.
+// Fishing looks at the same shore from the same spot, with water over half the
+// screen: every third frame there, as drawing the land twice slows an iPhone.
 const REUSE_HEIGHT = 150;
+const FISHING_REUSES = 2;
 const REUSE_TURN = 0.01;
 const _drawnFrom = new THREE.Quaternion();
 const _facing = new THREE.Quaternion();
 let drawnTier = null;
-let canReuse = false; // the last frame drew the mirror image
+let reusesLeft = 0; // frames that may show the mirror image drawn last
 
 function reuseLastMirror(camera, height, tier) {
   camera.getWorldQuaternion(_facing);
+  const fishing = state.riding === 'fishing';
   const reuse =
-    canReuse &&
+    reusesLeft > 0 &&
     hooks.perfTest?.oldWay !== 'mirror' &&
     tier === drawnTier &&
-    height > REUSE_HEIGHT &&
+    (fishing || height > REUSE_HEIGHT) &&
     _facing.angleTo(_drawnFrom) < REUSE_TURN;
-  canReuse = !reuse;
-  if (!reuse) _drawnFrom.copy(_facing);
+  if (reuse) {
+    reusesLeft--;
+  } else {
+    reusesLeft = fishing ? FISHING_REUSES : 1;
+    _drawnFrom.copy(_facing);
+  }
   drawnTier = tier;
   return reuse;
 }
@@ -195,7 +203,7 @@ export function updateWaterReflection(scene, camera) {
   });
 
   if (!plan) {
-    canReuse = false;
+    reusesLeft = 0;
     waterUniforms.uWaterReflAmt.value = 0;
     waterUniforms.uPlaneReflWake.value.set(0, 0, 0, 0);
     return;
