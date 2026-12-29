@@ -8064,6 +8064,10 @@ body.ui-hidden #fight-touch-controls {
   justify-content: center;
 }
 
+#fight-lock-box[hidden] {
+  display: none;
+}
+
 #fight-lock-ring {
   position: absolute;
   inset: 0;
