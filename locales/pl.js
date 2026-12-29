@@ -1039,6 +1039,10 @@ export default {
   'Hang gliding': 'Lotniarstwo',
   'Soar off giant peaks': 'Szybuj z wielkich szczytów',
   'Hang glide': 'Leć na lotni',
+  '{time} in the air': '{time} w powietrzu',
+  'Right in the middle!': 'W sam środek!',
+  'In the landing circle!': 'W kręgu lądowania!',
+  '{distance} from the landing circle': '{distance} od kręgu lądowania',
   'Glide again': 'Szybuj jeszcze raz',
   'Drag to steer, push up to dive, pull down to soar':
     'Przeciągnij, by skręcać, w górę, by przyspieszyć, w dół, by szybować',

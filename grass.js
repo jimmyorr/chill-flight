@@ -48,6 +48,7 @@ import {
   sampleFarmlandCrop,
 } from './terrain-gen.js';
 import {ART_POST} from './art-style.js';
+import {LANDING_CIRCLE} from './giant-logic.js';
 import {RAIL, railNear} from './rail-logic.js';
 import {drawTrample, trample} from './tire-tracks.js';
 
@@ -775,6 +776,14 @@ function updateRoads(cx, cz) {
   forEachTownStreetNear(cx, cz, reach, _elevParams, (x0, z0, x1, z1, hw) =>
     consider(x0, z0, x1, z1, hw + 2.5)
   );
+  // The hang gliders' landing circle, at the foot of a giant mountain
+  const giant = ChillFlightLogic.giantAt(cx, cz);
+  if (giant) {
+    const {x, z} = ChillFlightLogic.giantLanding(giant);
+    if (Math.hypot(x - cx, z - cz) < reach + LANDING_CIRCLE.OUT + 20) {
+      consider(x - 0.1, z, x + 0.1, z, LANDING_CIRCLE.OUT + 5);
+    }
+  }
   for (const plaza of ChillFlightLogic.townPlazaSites(simplex, _elevParams)) {
     if (Math.hypot(plaza.x - cx, plaza.z - cz) >= reach + 65) continue;
     if (plaza.grassClear > 0) {

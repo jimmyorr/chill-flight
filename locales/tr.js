@@ -1045,6 +1045,10 @@ export default {
   'Hang gliding': 'Yelken kanat',
   'Soar off giant peaks': 'Dev zirvelerden süzül',
   'Hang glide': 'Yelken kanatla uç',
+  '{time} in the air': 'Havada {time}',
+  'Right in the middle!': 'Tam ortasına!',
+  'In the landing circle!': 'İniş çemberinin içinde!',
+  '{distance} from the landing circle': 'İniş çemberine {distance}',
   'Glide again': 'Tekrar süzül',
   'Drag to steer, push up to dive, pull down to soar':
     'Yönlendirmek için sürükle, dalmak için yukarı it, süzülmek için aşağı çek',

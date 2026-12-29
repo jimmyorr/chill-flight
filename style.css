@@ -6552,6 +6552,13 @@ body:is(.photo-mode, .riding)
   white-space: nowrap;
   pointer-events: none;
 }
+/* (below the buttons in the corners, as its line is longer) */
+#gliding .golf-card {
+  top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  text-align: center;
+}
 .golf-card b {
   font-size: 12px;
   opacity: 0.85;

@@ -3,6 +3,7 @@
 // posed with skierBody / skierHead / limbModel (ski-models.js) so the pilot
 // matches the active plane livery and shares the warmed-up boatMat shader.
 import * as THREE from 'three';
+import {LANDING_CIRCLE} from './giant-logic.js';
 import {Builder} from './rail-models.js';
 import {
   joint,
@@ -681,6 +682,9 @@ export function launchDeckModel(style = 'crest') {
   return b.geometry();
 }
 
+/** Local position of the windsock pivot by `landingCircleModel`. */
+export const LANDING_SOCK = {x: LANDING_CIRCLE.OUT + 14, y: 17, z: 0};
+
 /** Local position of the windsock pivot on `launchDeckModel`. */
 export const WINDSOCK_LOCAL = {x: 8.6, y: 12.5 + 1.5 + 26.5 * -0.085, z: 5.25};
 
@@ -705,6 +709,45 @@ export function windsockConeModel(style = 'crest') {
     (i) => (i % 2 === 1 ? pal.sockA : pal.sockB),
     'z'
   );
+  return b.geometry();
+}
+
+/**
+ * The landing circle painted on the valley floor (origin at its middle, flat on
+ * the ground): two rings and a spot, a pennant at each eighth, and a windsock's
+ * mast. `LANDING_CIRCLE` in giant-logic.js gives its size.
+ */
+export function landingCircleModel(style = 'crest') {
+  const pal = DECK_THEME[style] || DECK_THEME.crest;
+  const b = new Builder();
+  const under = [0, -1000, 0];
+  const at = (r, a, y = 0) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  const ring = (r0, r1, sides, hexes) => {
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2;
+      const c = ((i + 1) / sides) * Math.PI * 2;
+      const hex = hexes[Math.floor((i / sides) * 16) % hexes.length];
+      b.quad(at(r0, a), at(r1, a), at(r1, c), at(r0, c), hex, under);
+    }
+  };
+  const {OUT, MIDDLE} = LANDING_CIRCLE;
+  ring(OUT - 10, OUT, 48, [pal.sockA, pal.sockB]);
+  ring(MIDDLE - 6, MIDDLE, 32, [pal.sockB]);
+  ring(0, 7, 16, [pal.sockA]);
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    const [x, , z] = at(OUT + 3, a);
+    tube(b, [x, -2, z], [x, 9, z], 0.2, 5, pal.pole);
+    // (a pennant each side, as a face shows from one side only)
+    const p = [x, 8.8, z];
+    const q = [x, 6.2, z];
+    const r = [x + 4.6, 7.3, z + 1.2];
+    const hex = i % 2 ? pal.sockA : pal.sockB;
+    b.tri(p, q, r, hex, [x, 7, z - 9]);
+    b.tri(p, q, r, hex, [x, 7, z + 9]);
+  }
+  const {x, y, z} = LANDING_SOCK;
+  tube(b, [x, -2, z], [x, y, z], 0.3, 6, pal.pole);
   return b.geometry();
 }
 

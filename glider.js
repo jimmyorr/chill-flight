@@ -7,7 +7,7 @@
 // thermals and cliff ridge lift: zero failure states, soft valley touchdown.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {giantLaunch} from './giant-logic.js';
+import {LANDING_CIRCLE, giantLanding, giantLaunch} from './giant-logic.js';
 import {WATER_LEVEL, waterSwell} from './constants.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
@@ -41,6 +41,7 @@ import {
 } from './ride.js';
 import {lookAbout} from './seat-view.js';
 import {limbModel, skierBody, skierHead, skierOutfit} from './ski-models.js';
+import {formatDistance} from './waypoint.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
@@ -53,17 +54,20 @@ import {
 import {
   gliderDeckOrigin,
   gliderThermals,
+  landingResult,
   newGlider,
   stepGlider,
 } from './glider-logic.js';
 import {
   GLIDER_LIMB_COUNT,
+  LANDING_SOCK,
   REST_PILOT_OFFSET,
   WING_TIP_Y,
   WINDSOCK_LOCAL,
   chooseRestSpot,
   gliderLimbColor,
   gliderWingModel,
+  landingCircleModel,
   launchDeckModel,
   poseGliderPilot,
   thermalRibbonGeometry,
@@ -219,7 +223,7 @@ const gliderMeshes = parts ? [...Object.values(parts), shadow] : [];
 // Built lazily per mountain only when the player flies within DECK_DRAW_DIST
 // (or starts hang gliding), so distant flights pay zero geometry or elevation cost.
 let decksSeed = null;
-let deckEntries = []; // [{giant, launch, group, deckMesh, sockMesh}]
+let deckEntries = []; // [{giant, launch, group, deckMesh, sockMesh, circle}]
 
 function clearDecks() {
   for (const d of deckEntries) {
@@ -227,6 +231,8 @@ function clearDecks() {
       scene.remove(d.group);
       d.deckMesh.geometry.dispose();
       d.sockMesh.geometry.dispose();
+      scene.remove(d.circle);
+      d.circle.geometry.dispose();
     }
   }
   deckEntries = [];
@@ -245,6 +251,8 @@ function ensureDeckSlots() {
       group: null,
       deckMesh: null,
       sockMesh: null,
+      circle: null,
+      circleSock: null,
     });
   }
 }
@@ -271,6 +279,22 @@ function furnishDeck(entry) {
   group.add(sockMesh);
 
   scene.add(group);
+  // And the circle on the valley floor below, to aim for
+  const land = giantLanding(giant);
+  const circle = new THREE.Mesh(landingCircleModel(giant.STYLE), boatMat);
+  circle.name = `glider-landing-${giant.ID}`;
+  circle.position.set(land.x, getElevation(land.x, land.z) + 0.35, land.z);
+  circle.receiveShadow = true;
+  circle.userData.skipWaterReflection = true;
+  circle.visible = false;
+  const circleSock = new THREE.Mesh(sockMesh.geometry, boatMat);
+  circleSock.position.set(LANDING_SOCK.x, LANDING_SOCK.y, LANDING_SOCK.z);
+  circleSock.userData.skipWaterReflection = true;
+  circle.add(circleSock);
+  scene.add(circle);
+
+  entry.circle = circle;
+  entry.circleSock = circleSock;
   entry.group = group;
   entry.deckMesh = deckMesh;
   entry.sockMesh = sockMesh;
@@ -348,6 +372,7 @@ root.innerHTML = `
   </button>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="ski-thumb" hidden><i></i></div>
+  <div class="golf-card" aria-live="polite" hidden><b></b><span></span></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
     <button type="button" class="ski-back"></button>
@@ -362,6 +387,9 @@ const hint = root.querySelector('.photo-hint');
 const pause = pauseButton(root);
 const thumb = root.querySelector('.ski-thumb');
 const knob = thumb.querySelector('i');
+const card = root.querySelector('.golf-card');
+const cardTop = card.querySelector('b');
+const cardLine = card.querySelector('span');
 const end = root.querySelector('.ski-end');
 const againBtn = root.querySelector('.ski-again');
 const backBtn = root.querySelector('.ski-back');
@@ -383,6 +411,25 @@ function label() {
   closeBtn.setAttribute('aria-label', t('Back to flying'));
   closeBtn.title = t('Back to flying');
   pause.name();
+}
+
+// How the glide went: where it came down, and how long it lasted
+function showResult() {
+  const {away, kind, airTime} = landingResult(glider);
+  const s = Math.round(airTime);
+  const time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  cardTop.textContent = t('{time} in the air', {time});
+  cardLine.hidden = kind === 'far';
+  cardLine.textContent =
+    kind === 'middle'
+      ? t('Right in the middle!')
+      : kind === 'circle'
+        ? t('In the landing circle!')
+        : t('{distance} from the landing circle', {
+            distance: formatDistance(away - LANDING_CIRCLE.OUT),
+          });
+  hint.classList.remove('show');
+  card.hidden = false;
 }
 
 let finger = null;
@@ -537,7 +584,7 @@ function toLaunchDeck() {
   finger = null;
   showThumb();
   held.clear();
-  end.hidden = true;
+  end.hidden = card.hidden = true;
   restartBtn.hidden = false;
   eye.ready = false;
   round.face(0, 0);
@@ -926,11 +973,12 @@ function animateDecksAndThermals(delta) {
     const vis = dist < DECK_DRAW_DIST;
     if (vis && !d.group) furnishDeck(d);
     if (d.group) {
-      d.group.visible = vis;
+      d.group.visible = d.circle.visible = vis;
       if (vis) {
         const breeze = time * 2.5 + d.launch.x * 0.001;
         d.sockMesh.rotation.y = Math.sin(breeze) * 0.16;
         d.sockMesh.rotation.x = -0.14 + Math.sin(breeze * 1.9) * 0.09;
+        d.circleSock.rotation.copy(d.sockMesh.rotation);
       }
     }
   }
@@ -1080,6 +1128,7 @@ function glideAlong(delta) {
       finger = null;
       showThumb();
       end.hidden = false;
+      showResult();
       restartBtn.hidden = true;
     }
   }

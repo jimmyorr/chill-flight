@@ -1038,6 +1038,10 @@ export default {
   'Hang gliding': 'Дельтапланеризм',
   'Soar off giant peaks': 'Ширяй з гігантських вершин',
   'Hang glide': 'Летіти на дельтаплані',
+  '{time} in the air': '{time} у повітрі',
+  'Right in the middle!': 'Точно в центр!',
+  'In the landing circle!': 'У колі для посадки!',
+  '{distance} from the landing circle': '{distance} від кола для посадки',
   'Glide again': 'Ширяти знову',
   'Drag to steer, push up to dive, pull down to soar':
     'Тягни для повороту, вгору для пікірування, вниз для плавного ширяння',

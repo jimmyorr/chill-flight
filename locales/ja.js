@@ -1022,6 +1022,10 @@ export default {
   'Hang gliding': 'ハンググライダー',
   'Soar off giant peaks': '巨大な峰から滑空',
   'Hang glide': 'ハンググライダー',
+  '{time} in the air': '飛行時間 {time}',
+  'Right in the middle!': 'ど真ん中！',
+  'In the landing circle!': '着陸サークルに着地！',
+  '{distance} from the landing circle': '着陸サークルまで {distance}',
   'Glide again': 'もう一度滑空',
   'Drag to steer, push up to dive, pull down to soar':
     'ドラッグで旋回、上で加速、下でふわりと滑空',

@@ -1041,6 +1041,10 @@ export default {
   'Hang gliding': 'Asa-delta',
   'Soar off giant peaks': 'Plane de picos gigantes',
   'Hang glide': 'Voar de asa-delta',
+  '{time} in the air': '{time} no ar',
+  'Right in the middle!': 'Bem no centro!',
+  'In the landing circle!': 'Dentro do círculo de pouso!',
+  '{distance} from the landing circle': 'A {distance} do círculo de pouso',
   'Glide again': 'Planar de novo',
   'Drag to steer, push up to dive, pull down to soar':
     'Arraste para virar, empurre para cima para mergulhar, puxe para baixo para planar',

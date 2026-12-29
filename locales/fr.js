@@ -1044,6 +1044,10 @@ export default {
   'Hang gliding': 'Deltaplane',
   'Soar off giant peaks': 'Planer depuis des sommets géants',
   'Hang glide': 'Faire du deltaplane',
+  '{time} in the air': '{time} dans les airs',
+  'Right in the middle!': 'En plein centre !',
+  'In the landing circle!': "Dans le cercle d'atterrissage !",
+  '{distance} from the landing circle': "À {distance} du cercle d'atterrissage",
   'Glide again': 'Planer encore',
   'Drag to steer, push up to dive, pull down to soar':
     'Glissez pour diriger, poussez vers le haut pour piquer, tirez vers le bas pour planer',

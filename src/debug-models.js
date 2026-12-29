@@ -110,6 +110,7 @@ import {
 import {
   WINDSOCK_LOCAL,
   buildGliderPreview,
+  landingCircleModel,
   launchDeckModel,
   windsockConeModel,
 } from '../glider-models.js';
@@ -1626,6 +1627,14 @@ function viewModel(type, e, colorSeed = 0) {
       }
       case 'hang_glider': {
         previewGroup.add(buildGliderPreview(boatMat));
+        break;
+      }
+      case 'glider_landing': {
+        ['crest', 'prism', 'basalt'].forEach((style, idx) => {
+          const m = new THREE.Mesh(landingCircleModel(style), boatMat);
+          m.position.x = (idx - 1) * 190;
+          previewGroup.add(m);
+        });
         break;
       }
       case 'glider_deck': {

@@ -985,6 +985,10 @@ export default {
   'Hang gliding': '滑翔翼',
   'Soar off giant peaks': '从巍峨巨峰滑翔而下',
   'Hang glide': '滑翔翼',
+  '{time} in the air': '在空中 {time}',
+  'Right in the middle!': '正中圆心！',
+  'In the landing circle!': '落在着陆圈里！',
+  '{distance} from the landing circle': '距着陆圈 {distance}',
   'Glide again': '再滑翔一次',
   'Drag to steer, push up to dive, pull down to soar':
     '拖动转向，向上俯冲加速，向下缓降滑翔',

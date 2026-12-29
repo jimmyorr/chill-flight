@@ -23,6 +23,10 @@ const LAUNCH_LEVEL = 68;
 const LAUNCH_RADIUS = 285;
 const SUMMIT_BACK = -520;
 
+// The circle painted in the middle of each landing zone for hang gliders to
+// aim for (radii, units)
+export const LANDING_CIRCLE = {OUT: 75, MIDDLE: 28};
+
 // Where each giant stands, clear of every existing landmark, airport, town,
 // volcano, ski peak, portal, race track and golf course. Highways bordering
 // Table Mountain (3 & 4) and Glass Peak (6 & 7) swing gently clear of them

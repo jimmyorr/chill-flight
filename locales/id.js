@@ -1050,6 +1050,10 @@ export default {
   'Hang gliding': 'Gantole',
   'Soar off giant peaks': 'Melayang dari puncak raksasa',
   'Hang glide': 'Terbang gantole',
+  '{time} in the air': '{time} di udara',
+  'Right in the middle!': 'Tepat di tengah!',
+  'In the landing circle!': 'Di dalam lingkaran pendaratan!',
+  '{distance} from the landing circle': '{distance} dari lingkaran pendaratan',
   'Glide again': 'Melayang lagi',
   'Drag to steer, push up to dive, pull down to soar':
     'Geser untuk berbelok, dorong ke atas untuk menukik, tarik ke bawah untuk melayang',

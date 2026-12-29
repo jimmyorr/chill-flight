@@ -1009,6 +1009,10 @@ export default {
   'Hang gliding': '행글라이딩',
   'Soar off giant peaks': '거대한 봉우리에서 활강',
   'Hang glide': '행글라이딩',
+  '{time} in the air': '비행 시간 {time}',
+  'Right in the middle!': '정중앙이에요!',
+  'In the landing circle!': '착륙 원 안에 내렸어요!',
+  '{distance} from the landing circle': '착륙 원에서 {distance}',
   'Glide again': '다시 활강하기',
   'Drag to steer, push up to dive, pull down to soar':
     '드래그로 조종하고, 위로 밀어 가속, 아래로 당겨 활공하세요',

@@ -3,7 +3,7 @@
 // landing state for hang gliding off the three giant mountains (giant-logic.js).
 // No Three.js or DOM here so npm run test:glider can test every mountain and
 // flight phase deterministically.
-import {giantLanding, giantLaunch} from './giant-logic.js';
+import {LANDING_CIRCLE, giantLanding, giantLaunch} from './giant-logic.js';
 
 export const GLIDE = {
   STEP: 1 / 90, // max integration step (seconds)
@@ -50,6 +50,21 @@ export const GLIDE = {
   TOUCHDOWN_AGL: 2.3, // feet touch down
   FLARE_DECEL: 38, // comfortable jog-to-stop deceleration (units/s^2)
 };
+
+/** How a landed glide ended: how far it stopped from the circle's middle. */
+export function landingResult(g) {
+  const away = Math.hypot(g.x - g.landing.x, g.z - g.landing.z);
+  const {OUT, MIDDLE} = LANDING_CIRCLE;
+  const kind =
+    away <= MIDDLE
+      ? 'middle'
+      : away <= OUT + 12 // (the wing or the pilot over the edge counts)
+        ? 'circle'
+        : away <= 1500
+          ? 'near'
+          : 'far';
+  return {away, kind, airTime: g.glideTime};
+}
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const smooth = (t) => {

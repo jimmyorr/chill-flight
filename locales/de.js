@@ -1049,6 +1049,10 @@ export default {
   'Hang gliding': 'Drachenfliegen',
   'Soar off giant peaks': 'Von riesigen Gipfeln gleiten',
   'Hang glide': 'Drachenfliegen',
+  '{time} in the air': '{time} in der Luft',
+  'Right in the middle!': 'Genau in der Mitte!',
+  'In the landing circle!': 'Im Landekreis!',
+  '{distance} from the landing circle': '{distance} vom Landekreis entfernt',
   'Glide again': 'Noch einmal gleiten',
   'Drag to steer, push up to dive, pull down to soar':
     'Ziehen zum Lenken, nach oben zum Sinken, nach unten zum Gleiten',

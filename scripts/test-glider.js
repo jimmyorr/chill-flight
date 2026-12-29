@@ -22,6 +22,7 @@ import {skierOutfit} from '../ski-models.js';
 import {
   GLIDE,
   gliderThermals,
+  landingResult,
   newGlider,
   ridgeLiftAt,
   stepGlider,
@@ -32,6 +33,7 @@ import {
   buildGliderPreview,
   chooseRestSpot,
   gliderWingModel,
+  landingCircleModel,
   launchDeckModel,
   poseGliderPilot,
   thermalRibbonGeometry,
@@ -343,6 +345,37 @@ check(
   `glider flares and touches down smoothly to a stop on dry valley ground (t=${gLand.time.toFixed(1)}s)`
 );
 
+// The landing circle and how a glide ended
+const landedAt = (off) =>
+  landingResult({
+    x: gLand.landing.x + off,
+    z: gLand.landing.z,
+    landing: gLand.landing,
+    glideTime: 65,
+  }).kind;
+check(
+  [0, 60, 400, 5000].map(landedAt).join() === 'middle,circle,near,far',
+  'a landing counts as in the middle, in the circle, near it or far away'
+);
+for (const seed of [20260101, 20260704, 20261229]) {
+  ChillFlightLogic.WORLD_SEED = seed;
+  for (const giant of ChillFlightLogic.worldGiants()) {
+    const {x, z} = ChillFlightLogic.giantLanding(giant);
+    const heights = [];
+    for (let a = 0; a < 6.28; a += 0.4) {
+      for (const r of [0, 40, 95]) {
+        heights.push(ground(x + Math.cos(a) * r, z + Math.sin(a) * r));
+      }
+    }
+    const rough = Math.max(...heights) - Math.min(...heights);
+    check(
+      rough < 0.2 && heights[0] > 60,
+      `${giant.NAME} (${seed}): the landing circle lies on flat, dry ground`
+    );
+  }
+}
+ChillFlightLogic.WORLD_SEED = 20260101;
+
 // 8. Frame-rate independence (60 fps vs 20 fps)
 const g60 = newGlider(crest, ground, crestThermals);
 const g20 = newGlider(crest, ground, crestThermals);
@@ -396,6 +429,7 @@ if (preview.children.length !== 4) modelsValid = false;
 for (const style of ['crest', 'prism', 'basalt']) {
   for (const geo of [
     launchDeckModel(style),
+    landingCircleModel(style),
     windsockConeModel(style),
     thermalRibbonGeometry(style),
   ]) {
