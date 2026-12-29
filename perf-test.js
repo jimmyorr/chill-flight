@@ -283,6 +283,54 @@ const waterWithout = (...parts) =>
     parts.flatMap((id) => WATER_CHANGES[id])
   );
 
+// The water you fish in (fishing.js), as a flat colour or with parts of its
+// shader changed. Nothing to swap when you aren't fishing.
+function swapFishingWater(make) {
+  const mesh = scene.getObjectByName('fishing-water');
+  return swapMaterials(
+    mesh ? [[mesh, mesh.material, make(mesh.material)]] : []
+  );
+}
+function flattenFishingWater() {
+  return swapFishingWater(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: 0x2a6aa8,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+  );
+}
+const FISHING_CHANGES = {
+  clouds: [['if (uShowClouds && ', 'if (false && ']],
+  rings: [
+    [
+      'if (uRippleCount > 0 && vRadial < uLocalRadius && rippleAA',
+      'if (false && rippleAA',
+    ],
+  ],
+  posts: [['if (uPilingCount > 0.5 &&', 'if (false &&']],
+  near: [
+    ['if (uBoatHull.z > 0.5 &&', 'if (false &&'],
+    ['if (uSpotClarity > 0.05 &&', 'if (false &&'],
+    ['if (uLanternGlow > 0.01 &&', 'if (false &&'],
+    ['if (outsideLocal < 0.95 && shoreDist', 'if (false && shoreDist'],
+  ],
+};
+const fishingWithout = (...parts) =>
+  swapFishingWater((own) => {
+    const changed = own.clone();
+    changed.uniforms = own.uniforms;
+    for (const [from, to] of parts.flatMap((id) => FISHING_CHANGES[id])) {
+      if (!changed.fragmentShader.includes(from)) {
+        throw new Error(`The fishing water's shader has no "${from}"`);
+      }
+      changed.fragmentShader = changed.fragmentShader.replace(from, to);
+    }
+    return changed;
+  });
+
 // Parts of the land's shader to leave out, each as [what, by what] pairs
 const LAND_CHANGES = {
   detail: [['terrainSurfaceDetail(diffuseColor.rgb, snowWhiteness);', '']],
@@ -534,6 +582,19 @@ const SETTINGS = {
   waterBare: {
     label: 'Water without details',
     prepare: () => waterWithout(...Object.keys(WATER_CHANGES)),
+  },
+  fish: {label: 'Fishing water, flat', prepare: flattenFishingWater},
+  fishClouds: {
+    label: 'Fishing, no clouds',
+    prepare: () => fishingWithout('clouds'),
+  },
+  fishRings: {
+    label: 'Fishing, no rings',
+    prepare: () => fishingWithout('rings', 'posts'),
+  },
+  fishBare: {
+    label: 'Fishing, none of it',
+    prepare: () => fishingWithout(...Object.keys(FISHING_CHANGES)),
   },
   // Compare these three with each other, not with everything on
   smooth0: {label: 'Jagged edges', prepare: () => drawOffscreen(0)},
