@@ -250,6 +250,8 @@ export function updateDiscoveries(delta) {
   // Close to one you haven't photographed, the first time ever (and not if
   // you've photographed one already): a nudge to take its picture
   if (photoTipShown || Object.keys(photos.sites).length) return;
+  // Not while flying together: it waits for a solo flight
+  if (hooks.inRoom?.()) return;
   const s = spotted(findLog, sites, x, y, z);
   if (s) {
     photoTipShown = true;

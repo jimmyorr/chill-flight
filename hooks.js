@@ -35,6 +35,7 @@ export const hooks = {
   trackBarrier: null, // race-track.js: (x, z, y, fx, fz, out) => solid track barrier hit for buggy
   syncSmokeUI: null, // game-ui.js: updates the smoke button when forced on/off
   inGameMode: null, // multiplayer.js: () => whether tag, race or fight is on
+  inRoom: null, // multiplayer.js: () => whether you're flying together (friends or bots)
   onFightChange: null, // fight.js: (fightState) => void
   onCombatMessage: null, // fight.js: (msg) => void
   getPeerHp: null, // fight.js: (id) => number | null

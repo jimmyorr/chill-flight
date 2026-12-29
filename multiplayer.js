@@ -4417,6 +4417,7 @@ export function inGameMode() {
   );
 }
 hooks.inGameMode = inGameMode;
+hooks.inRoom = () => !!room;
 
 // --- FIGHT FLIGHT BRIDGE (consumed by fight.js) ---
 
