@@ -326,6 +326,25 @@ const DIRS_8 = Array.from({length: 8}, (_, i) => {
   return {yaw: a, dx: Math.sin(a), dz: Math.cos(a)};
 });
 
+// Whether it's water all the way out from (x, z) towards `yaw` and to either
+// side of that, with no bar or island in it
+function openWaterAhead(getElevation, x, z, yaw, waterLevel) {
+  for (const [aside, far] of [
+    [0, 560],
+    [0.3, 500],
+    [-0.3, 500],
+    [0.62, 320],
+    [-0.62, 320],
+  ]) {
+    const dx = Math.sin(yaw + aside);
+    const dz = Math.cos(yaw + aside);
+    for (let d = far; d >= 80; d -= 30) {
+      if (waterLevel - getElevation(x + dx * d, z + dz * d) < 2.5) return false;
+    }
+  }
+  return true;
+}
+
 function pickBestShoreSpot(getElevation, blocked, waterLevel, rng, opts) {
   const {
     xMin,
@@ -337,6 +356,7 @@ function pickBestShoreSpot(getElevation, blocked, waterLevel, rng, opts) {
     minWaterDepth,
     maxWaterDepth,
     avoid,
+    clearAhead,
   } = opts;
   let best = null;
   let hits = 0;
@@ -404,6 +424,12 @@ function pickBestShoreSpot(getElevation, blocked, waterLevel, rng, opts) {
         const dHorizon =
           waterLevel - getElevation(sx0 + dir.dx * 440, sz0 + dir.dz * 440);
         if (!wantSheltered && (dWide < 3.0 || dHorizon < 3.5)) continue;
+        if (
+          clearAhead &&
+          !openWaterAhead(getElevation, sx0, sz0, dir.yaw, waterLevel)
+        ) {
+          continue;
+        }
 
         if (blocked(sx0, sz0)) continue;
 
@@ -472,6 +498,24 @@ function pickBestShoreSpot(getElevation, blocked, waterLevel, rng, opts) {
   return best;
 }
 
+// How far the boat keeps from land (units), and how deep it is on the way
+export const BOAT_OPEN = 520;
+function openWaterRound(getElevation, x, z, waterLevel) {
+  for (const [dist, deep, ways] of [
+    [120, 5.5, 8],
+    [BOAT_OPEN, 2, 16],
+    [240, 4, 12],
+    [380, 3, 16],
+  ]) {
+    for (let i = 0; i < ways; i++) {
+      const a = (i / ways) * Math.PI * 2;
+      const h = getElevation(x + Math.sin(a) * dist, z + Math.cos(a) * dist);
+      if (waterLevel - h < deep) return false;
+    }
+  }
+  return true;
+}
+
 function pickBestBoatSpot(getElevation, blocked, waterLevel, rng, bounds) {
   const {xMin, xMax, zMin, zMax, step} = bounds;
   let best = null;
@@ -483,28 +527,16 @@ function pickBestBoatSpot(getElevation, blocked, waterLevel, rng, bounds) {
       const depth = waterLevel - getElevation(x, z);
       if (depth < 7.0) continue;
 
-      // Require deep open water all around the boat (120 units)
-      let openAllRound = true;
-      for (const dir of DIRS_8) {
-        if (
-          waterLevel - getElevation(x + dir.dx * 120, z + dir.dz * 120) <
-          5.5
-        ) {
-          openAllRound = false;
-          break;
-        }
-      }
-      if (!openAllRound || blocked(x, z)) continue;
+      if (blocked(x, z)) continue;
+      // Nothing but water all around, well out past the longest cast
+      if (!openWaterRound(getElevation, x, z, waterLevel)) continue;
 
-      // Scenic view: prefer a spot with coastline/hills visible 420-950 units away
+      // Scenic view: the coast and its hills across the water
       let bestViewYaw = 0;
       let scenicScore = 0;
       for (const dir of DIRS_8) {
-        if (waterLevel - getElevation(x + dir.dx * 80, z + dir.dz * 80) < 5.0) {
-          continue;
-        }
         let landSight = 0;
-        for (const dist of [420, 650, 900]) {
+        for (const dist of [650, 850, 1100, 1450]) {
           const h = getElevation(x + dir.dx * dist, z + dir.dz * dist);
           if (h > waterLevel + 8) {
             landSight += Math.min(2.5, (h - waterLevel) / 45);
@@ -567,29 +599,28 @@ export function findFishingSpots(getElevation, blocked, seed, waterLevel = 40) {
     });
 
   // 2. Pier: wooden dock along the coast/bay opening to deeper water
-  let pier =
-    pickBestShoreSpot(getElevation, safeBlocked, waterLevel, rng, {
-      xMin: -1200,
-      xMax: 7600,
-      zMin: -6400,
-      zMax: 6400,
-      step: 640,
-      wantSheltered: false,
-      minWaterDepth: 3.5,
-      maxWaterDepth: 0,
-      avoid: pond,
-    }) ||
-    pickBestShoreSpot(getElevation, safeBlocked, waterLevel, rng, {
-      xMin: -6000,
-      xMax: 9500,
-      zMin: -9000,
-      zMax: 9000,
-      step: 720,
-      wantSheltered: false,
-      minWaterDepth: 2.0,
-      maxWaterDepth: 0,
-      avoid: pond,
-    });
+  const coast = {
+    ...{xMin: -1200, xMax: 7600, zMin: -6400, zMax: 6400, step: 640},
+    wantSheltered: false,
+    minWaterDepth: 3.5,
+    maxWaterDepth: 0,
+    avoid: pond,
+  };
+  const farther = {xMin: -6000, xMax: 9500, zMin: -9000, zMax: 9000};
+  let pier = null;
+  for (const opts of [
+    {...coast, clearAhead: true},
+    {...coast, ...farther, step: 480, clearAhead: true},
+    {...coast, ...farther, step: 720, minWaterDepth: 2.0},
+  ]) {
+    pier ??= pickBestShoreSpot(
+      getElevation,
+      safeBlocked,
+      waterLevel,
+      rng,
+      opts
+    );
+  }
 
   // 3. Fishing boat: drifting gently out on open scenic coastal water
   let boat =

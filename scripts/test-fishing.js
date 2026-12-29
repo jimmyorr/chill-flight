@@ -83,6 +83,7 @@ let allThree = true;
 let allClear = true;
 let allCastOverWater = true;
 let boatDeepEnough = true;
+const inTheWay = [];
 for (const seed of SEEDS) {
   ChillFlightLogic.WORLD_SEED = seed;
   simplex.seed(seed);
@@ -99,6 +100,17 @@ for (const seed of SEEDS) {
     const castX = s.x + Math.sin(s.yaw) * 45;
     const castZ = s.z + Math.cos(s.yaw) * 45;
     if (height(castX, castZ) >= WATER_LEVEL) allCastOverWater = false;
+    // Nothing but water in front of the pier, and all round the boat
+    const ways = s.id === 'pond' ? 0 : s.id === 'pier' ? 7 : 24;
+    const far = s.id === 'pier' ? 300 : 400;
+    for (let i = 0; i < ways; i++) {
+      const yaw =
+        s.yaw + (s.id === 'pier' ? (i - 3) * 0.2 : (i / 24) * Math.PI * 2);
+      for (let d = 80; d <= far; d += 20) {
+        const h = height(s.x + Math.sin(yaw) * d, s.z + Math.cos(yaw) * d);
+        if (h > WATER_LEVEL) inTheWay.push(`${seed} ${s.id} ${d}`);
+      }
+    }
     if (s.id === 'boat' && WATER_LEVEL - height(s.x, s.z) < 5.5) {
       boatDeepEnough = false;
     }
@@ -107,6 +119,10 @@ for (const seed of SEEDS) {
 check(allThree, `all 3 fishing spots found across ${SEEDS.length} world seeds`);
 check(allClear, 'every fishing spot clears roads, railways, and airfields');
 check(allCastOverWater, 'every fishing spot casts cleanly over water');
+check(
+  !inTheWay.length,
+  `no land close ahead of the pier or round the boat (${inTheWay})`
+);
 check(boatDeepEnough, 'fishing boat spot sits in deep open water');
 
 // 2. Breathing-pace cast charge, push-and-pull reeling, and user-dismissed catch showcase
