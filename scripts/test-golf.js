@@ -30,6 +30,7 @@ import {
   holeHeight,
   lieAt,
   middleAt,
+  mownToCup,
   newBall,
   outsideHole,
   reachOf,
@@ -155,7 +156,8 @@ for (let day = 0; day < 12; day++) {
       while (!ball.holed && shots < 12) {
         const lie = lieAt(hole, ball.x, ball.z);
         const far = toCup(hole, ball);
-        const club = CLUBS[clubFor(lie, far)];
+        const mown = lie === 'fairway' && mownToCup(hole, ball);
+        const club = CLUBS[clubFor(lie, far, mown)];
         const reach = reachOf(club, lie, far);
         const want = club.putts ? far * 1.05 + 1.5 : far * 0.95;
         let {x, z} = hole.cup;
@@ -359,6 +361,19 @@ for (let day = 0; day < 12; day++) {
     rollOut(b, hole, flat);
     return b.holed;
   };
+  // The putter's handed over off the green if it's short grass all the way
+  const aside = (off) => ({x: cup.x - off, z: cup.z});
+  const at = (off) => lieAt(hole, cup.x - off, cup.z);
+  let fringe = 0;
+  while (at(fringe) === 'green') fringe++;
+  check(
+    mownToCup(hole, aside(fringe + 2)) &&
+      clubFor('fairway', fringe + 2, true) === PUTTER &&
+      !mownToCup(hole, aside(fringe + 40)) &&
+      clubFor('fairway', 30 * M) === PUTTER - 1,
+    'Just off the green you are handed the putter'
+  );
+
   // From the rough beside the green, over that and the fringe
   let edge = 0;
   while (lieAt(hole, cup.x - edge, cup.z) !== 'rough' && edge < 60 * M) edge++;

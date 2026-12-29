@@ -1354,6 +1354,7 @@ export default {
   Shots: '桿數',
   'Your best round today!': '今天的最佳成績！',
   'Best today: {shots}': '今日最佳：{shots}',
+  'Closest today!': '今天離旗桿最近！',
   'Next hole': '下一洞',
   'A few holes on foot': '步行打幾洞',
   'Tap to skip': '輕觸略過',

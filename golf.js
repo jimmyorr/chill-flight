@@ -32,6 +32,7 @@ import {
   hitTree,
   holeHeight,
   lieAt,
+  mownToCup,
   middleAt,
   newBall,
   outsideHole,
@@ -654,6 +655,38 @@ function keepRound(shots) {
   }
 }
 
+// Closest to the pin: how near the flag (units) the best tee shot of the day
+// came to rest on each course's par 3, by its look: {seed, meadow, ...}
+const PIN_KEY = 'chill_flight_golf_pin';
+function pins() {
+  try {
+    const best = JSON.parse(localStorage.getItem(PIN_KEY));
+    if (best?.seed === seed) return best;
+  } catch {
+    // (nothing kept, or storage unavailable)
+  }
+  return {seed};
+}
+const bestPin = () => pins()[course.look];
+const forPin = () => hole.par === 3 && shots === 1;
+// One that stopped `far` units off: what to say of it, next to the best
+function countPin(far) {
+  const best = bestPin();
+  if (best !== undefined && far >= best) {
+    return t('Best today: {shots}', {shots: length(best)});
+  }
+  try {
+    localStorage.setItem(
+      PIN_KEY,
+      JSON.stringify({...pins(), [course.look]: far})
+    );
+  } catch {
+    // (storage unavailable)
+  }
+  // (the first has nothing to beat)
+  return best === undefined ? '' : t('Closest today!');
+}
+
 // What you've done so far, hole by hole
 function fillCard() {
   const {holes} = course;
@@ -742,7 +775,7 @@ function aimWell() {
   const {cup} = hole;
   lie = lieAt(hole, ball.x, ball.z);
   toGo = Math.hypot(cup.x - ball.x, cup.z - ball.z);
-  club = clubFor(lie, toGo);
+  club = clubFor(lie, toGo, lie === 'fairway' && mownToCup(hole, ball));
   yaw = Math.atan2(cup.x - ball.x, cup.z - ball.z);
   const reach = reachOf(CLUBS[club], lie, toGo);
   if (!CLUBS[club].putts && toGo > reach * 1.15) {
@@ -797,7 +830,11 @@ function toTee() {
   if (clock < SHOW.TIME) eye.ready = false;
   toMode('aim');
   hint.classList.remove('show');
-  if (toTell) say(toTell, 8000);
+  const pin = hole.par === 3 ? bestPin() : undefined;
+  // (who's been here before knows how to swing: here's what to beat)
+  if (pin !== undefined) {
+    say(`⚑ ${t('Best today: {shots}', {shots: length(pin)})}`);
+  } else if (toTell) say(toTell, 8000);
   toTell = '';
 }
 
@@ -878,6 +915,7 @@ function finish() {
   playApplause(shots <= hole.par ? 1 : 0.6);
   notificationHaptic('SUCCESS');
   toGo = 0;
+  if (forPin()) countPin(0);
   scores.push(shots);
   const over = scores.length >= course.holes.length;
   resultTop.textContent = resultName(shots, hole.par);
@@ -899,11 +937,18 @@ function finish() {
   end.hidden = false;
 }
 
-// How far that one went, and what it's come to rest on
+// How far that one went, and what it's come to rest on, or on the green how
+// far from the flag
 function sayHowFar() {
   const where = lieAt(hole, ball.x, ball.z);
   if (CLUBS[club].putts || where === 'out' || where === 'water') return;
-  say(`${length(gone())} · ${lieName(where)}`, 2600);
+  if (where !== 'green') {
+    say(`${length(gone())} · ${lieName(where)}`, 2600);
+    return;
+  }
+  const left = Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z);
+  const pin = forPin() ? countPin(left) : '';
+  say(`⚑ ${length(left)}${pin && ` · ${pin}`}`, pin ? 4200 : 2600);
 }
 
 // Over to where it lies, for the next one

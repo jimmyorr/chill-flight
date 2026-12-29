@@ -654,9 +654,25 @@ export function reachOf(club, lie, far) {
 export const canPutt = (lie, far) =>
   lie === 'green' || ((lie === 'fairway' || lie === 'rough') && far < 30 * M);
 
-/** The club to hand for a ball lying there, `far` units from the cup. */
-export function clubFor(lie, far) {
-  if (lie === 'green') return PUTTER;
+/** Whether it's mown grass all the way to the cup from a ball just off the
+ *  green, for the putter to be handed to you there. */
+export function mownToCup(hole, {x, z}) {
+  const {cup} = hole;
+  const far = Math.hypot(cup.x - x, cup.z - z);
+  if (far > 20 * M) return false;
+  const n = Math.ceil(far / 3);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const lie = lieAt(hole, x + (cup.x - x) * t, z + (cup.z - z) * t);
+    if (lie !== 'fairway' && lie !== 'green') return false;
+  }
+  return true;
+}
+
+/** The club to hand for a ball lying there, `far` units from the cup (`mown`
+ *  if it's short grass all the way). */
+export function clubFor(lie, far, mown = false) {
+  if (lie === 'green' || mown) return PUTTER;
   let pick = 0;
   for (let i = 0; i < PUTTER; i++) {
     if (reachOf(CLUBS[i], lie, far) >= far * 0.98) pick = i;

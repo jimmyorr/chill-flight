@@ -1399,6 +1399,7 @@ export default {
   Shots: '打数',
   'Your best round today!': '今日のベストラウンド！',
   'Best today: {shots}': '今日のベスト: {shots}',
+  'Closest today!': '今日いちばん近い！',
   'Next hole': '次のホール',
   'A few holes on foot': '歩いて数ホール',
   'Tap to skip': 'タップでスキップ',

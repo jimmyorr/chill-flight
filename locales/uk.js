@@ -1417,6 +1417,7 @@ export default {
   Shots: 'Удари',
   'Your best round today!': 'Твій найкращий раунд сьогодні!',
   'Best today: {shots}': 'Найкраще сьогодні: {shots}',
+  'Closest today!': 'Найближче сьогодні!',
   'Next hole': 'Наступна лунка',
   'A few holes on foot': 'Кілька лунок пішки',
   'Tap to skip': 'Торкніться, щоб пропустити',

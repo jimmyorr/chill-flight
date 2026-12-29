@@ -1421,6 +1421,7 @@ export default {
   Shots: 'Vuruş',
   'Your best round today!': 'Bugünkü en iyi turun!',
   'Best today: {shots}': 'Bugünün en iyisi: {shots}',
+  'Closest today!': 'Bugünün en yakını!',
   'Next hole': 'Sonraki delik',
   'A few holes on foot': 'Yürüyerek birkaç delik',
   'Tap to skip': 'Geçmek için dokun',

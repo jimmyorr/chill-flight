@@ -1420,6 +1420,7 @@ export default {
   Shots: 'Tacadas',
   'Your best round today!': 'Sua melhor rodada de hoje!',
   'Best today: {shots}': 'Melhor de hoje: {shots}',
+  'Closest today!': 'O mais perto de hoje!',
   'Next hole': 'Próximo buraco',
   'A few holes on foot': 'Alguns buracos a pé',
   'Tap to skip': 'Toque para pular',

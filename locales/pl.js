@@ -1417,6 +1417,7 @@ export default {
   Shots: 'Uderzenia',
   'Your best round today!': 'Twoja najlepsza runda dzisiaj!',
   'Best today: {shots}': 'Najlepszy wynik dzisiaj: {shots}',
+  'Closest today!': 'Dziś najbliżej!',
   'Next hole': 'Następny dołek',
   'A few holes on foot': 'Kilka dołków na piechotę',
   'Tap to skip': 'Dotknij, aby pominąć',

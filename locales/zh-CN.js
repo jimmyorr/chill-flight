@@ -1355,6 +1355,7 @@ export default {
   Shots: '杆数',
   'Your best round today!': '今天的最佳成绩！',
   'Best today: {shots}': '今日最佳：{shots}',
+  'Closest today!': '今天离旗杆最近！',
   'Next hole': '下一洞',
   'A few holes on foot': '步行打几洞',
   'Tap to skip': '点按跳过',

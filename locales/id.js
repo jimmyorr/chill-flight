@@ -1429,6 +1429,7 @@ export default {
   Shots: 'Pukulan',
   'Your best round today!': 'Ronde terbaikmu hari ini!',
   'Best today: {shots}': 'Terbaik hari ini: {shots}',
+  'Closest today!': 'Terdekat hari ini!',
   'Next hole': 'Lubang berikutnya',
   'A few holes on foot': 'Beberapa lubang, berjalan kaki',
   'Tap to skip': 'Ketuk untuk melewati',

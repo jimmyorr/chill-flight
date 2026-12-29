@@ -1384,6 +1384,7 @@ export default {
   Shots: '타수',
   'Your best round today!': '오늘의 최고 라운드예요!',
   'Best today: {shots}': '오늘 최고 기록: {shots}',
+  'Closest today!': '오늘 가장 가까워요!',
   'Next hole': '다음 홀',
   'A few holes on foot': '걸어서 몇 홀',
   'Tap to skip': '탭하여 건너뛰기',
