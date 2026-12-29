@@ -1534,4 +1534,15 @@ export default {
   '{place} is safe!': '¡{place} está a salvo!',
   '{place} fell on wave {n}': '{place} cayó en la oleada {n}',
   'Stop waves': 'Terminar oleadas',
+  Keepaway: 'Quédate la estrella',
+  '{name} started keepaway': '{name} ha empezado Quédate la estrella',
+  "Hold the star to score. You can't shoot while you have it":
+    'Ten la estrella para puntuar. Mientras la tengas no puedes disparar',
+  'Hold the star to score': 'Ten la estrella para puntuar',
+  Star: 'Estrella',
+  'Grab the star': 'Coge la estrella',
+  'You have the star': 'Tienes la estrella',
+  '{name} has the star': '{name} tiene la estrella',
+  'Keepaway over': 'Quédate la estrella: fin',
+  'Stop keepaway': 'Terminar el juego de la estrella',
 };

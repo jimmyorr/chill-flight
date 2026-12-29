@@ -672,6 +672,10 @@ function handleCombatMessage(msg) {
 
 hooks.onCombatMessage = handleCombatMessage;
 hooks.onFightChange = () => resetCombatSession();
+hooks.onStarTaken = (id) => {
+  const me = id === getFightSession()?.roomId;
+  resetHealth(me ? myHealth : getOrCreateHealth(id, 0), nowSeconds(), true);
+};
 hooks.getPeerHp = (id) => {
   if (!state.fightActive) return null;
   const hs = peerHealth.get(id);
@@ -796,15 +800,16 @@ export function updateFight(delta) {
   const canAct =
     session.live && !state.isPaused && !state.isCrashed && !state.isFreeCamera;
   const combatIn = inputManager.state.combat;
+  const armed = canAct && !session.unarmed;
   const wantMg =
-    canAct &&
+    armed &&
     Boolean(
       combatIn.mgKey ||
       combatIn.mgMouse ||
       combatIn.mgGamepad ||
       combatIn.mgTouch
     );
-  const wantMissile = canAct && combatIn.missilePressed;
+  const wantMissile = armed && combatIn.missilePressed;
   const wantFlare = canAct && combatIn.flarePressed;
   combatIn.missilePressed = false;
   combatIn.flarePressed = false;
@@ -843,7 +848,7 @@ export function updateFight(delta) {
 
   // Missile lock-on & launch
   stepMissileCooldown(myWeapons, dt);
-  if (canAct && myWeapons.missileCooldown <= 0) {
+  if (armed && myWeapons.missileCooldown <= 0) {
     stepMissileLock(myLock, pos, _fwd, targets, dt, myTeam);
   } else {
     myLock.targetId = null;
@@ -1036,6 +1041,7 @@ export function updateFight(delta) {
           other.id === tg.id ||
           other.crashed ||
           other.away ||
+          (session.prey !== null && other.id !== session.prey) ||
           !canDamage(tg.team, other.team)
         ) {
           continue;
@@ -1436,7 +1442,7 @@ export function updateFight(delta) {
   if (crosshairEl) {
     _lookTarget.copy(pos).addScaledVector(_fwd, 450);
     const ch = projectToScreen(_lookTarget.x, _lookTarget.y, _lookTarget.z);
-    if (ch && !state.isCrashed) {
+    if (ch && !state.isCrashed && !session.unarmed) {
       crosshairEl.hidden = false;
       crosshairEl.style.transform = `translate(${ch.sx.toFixed(1)}px, ${ch.sy.toFixed(1)}px)`;
     } else {
@@ -1485,7 +1491,7 @@ export function updateFight(delta) {
 
   // Lead pip: show on locked target, or closest enemy inside a forward 28 deg cone
   let leadTarget = lockedTarget;
-  if (!leadTarget && !state.isCrashed) {
+  if (!leadTarget && !state.isCrashed && !session.unarmed) {
     let bestDot = Math.cos((28 * Math.PI) / 180);
     for (const tg of targets) {
       if (tg.crashed || tg.away || !canDamage(myTeam, tg.team)) continue;
@@ -1562,17 +1568,20 @@ export function updateFight(delta) {
   const mslReady = myWeapons.missileCooldown <= 0;
   if (mslPillEl && mslStateEl) {
     mslPillEl.classList.toggle('ready', mslReady && myLock.locked);
-    mslPillEl.classList.toggle('cooling', !mslReady);
-    mslStateEl.textContent = !mslReady
-      ? `${Math.ceil(myWeapons.missileCooldown)}s`
-      : myLock.locked
-        ? t('LOCK')
-        : t('READY');
+    mslPillEl.classList.toggle('cooling', !mslReady || session.unarmed);
+    mslStateEl.textContent = session.unarmed
+      ? '✕'
+      : !mslReady
+        ? `${Math.ceil(myWeapons.missileCooldown)}s`
+        : myLock.locked
+          ? t('LOCK')
+          : t('READY');
   }
   if (touchMslBtn) {
     touchMslBtn.classList.toggle('ready', mslReady && myLock.locked);
-    touchMslBtn.classList.toggle('cooling', !mslReady);
+    touchMslBtn.classList.toggle('cooling', !mslReady || session.unarmed);
   }
+  touchMgBtn?.classList.toggle('cooling', session.unarmed);
 
   // Flare status pill & touch button
   const flrReady = myWeapons.flareCooldown <= 0;

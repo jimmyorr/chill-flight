@@ -1506,4 +1506,15 @@ export default {
   '{place} is safe!': '{place}を守りきった！',
   '{place} fell on wave {n}': '{place}はウェーブ{n}で陥落',
   'Stop waves': 'ウェーブをやめる',
+  Keepaway: 'スターキープ',
+  '{name} started keepaway': '{name}がスターキープを始めました',
+  "Hold the star to score. You can't shoot while you have it":
+    'スターを持っている間は得点が入ります。その間は撃てません',
+  'Hold the star to score': 'スターを持って得点しよう',
+  Star: 'スター',
+  'Grab the star': 'スターを取ろう',
+  'You have the star': 'スターを持っています',
+  '{name} has the star': '{name}がスターを持っています',
+  'Keepaway over': 'スターキープ終了',
+  'Stop keepaway': 'スターキープをやめる',
 };

@@ -1540,4 +1540,15 @@ export default {
   '{place} is safe!': '{place} selamat!',
   '{place} fell on wave {n}': '{place} jatuh di gelombang {n}',
   'Stop waves': 'Hentikan gelombang',
+  Keepaway: 'Rebut bintang',
+  '{name} started keepaway': '{name} memulai Rebut bintang',
+  "Hold the star to score. You can't shoot while you have it":
+    'Pegang bintang untuk mencetak poin. Kamu tidak bisa menembak selama memegangnya',
+  'Hold the star to score': 'Pegang bintang untuk mencetak poin',
+  Star: 'Bintang',
+  'Grab the star': 'Ambil bintangnya',
+  'You have the star': 'Kamu memegang bintang',
+  '{name} has the star': '{name} memegang bintang',
+  'Keepaway over': 'Rebut bintang selesai',
+  'Stop keepaway': 'Hentikan Rebut bintang',
 };

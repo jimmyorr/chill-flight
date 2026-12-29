@@ -1455,4 +1455,15 @@ export default {
   '{place} is safe!': '{place}安全了！',
   '{place} fell on wave {n}': '{place}在第{n}波失守',
   'Stop waves': '结束波次',
+  Keepaway: '抢星星',
+  '{name} started keepaway': '{name} 开始了抢星星',
+  "Hold the star to score. You can't shoot while you have it":
+    '拿着星星就能得分，但拿着时不能开火',
+  'Hold the star to score': '拿着星星就能得分',
+  Star: '星星',
+  'Grab the star': '快去抢星星',
+  'You have the star': '星星在你手里',
+  '{name} has the star': '星星在 {name} 手里',
+  'Keepaway over': '抢星星结束',
+  'Stop keepaway': '结束抢星星',
 };

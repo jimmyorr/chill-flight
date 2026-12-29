@@ -1528,4 +1528,15 @@ export default {
   '{place} is safe!': '{place}: врятовано!',
   '{place} fell on wave {n}': '{place}: втрачено на хвилі {n}',
   'Stop waves': 'Зупинити хвилі',
+  Keepaway: 'Полювання на зірку',
+  '{name} started keepaway': '{name} починає полювання на зірку',
+  "Hold the star to score. You can't shoot while you have it":
+    'Тримай зірку, щоб набирати очки. Поки вона в тебе, стріляти не можна',
+  'Hold the star to score': 'Тримай зірку, щоб набирати очки',
+  Star: 'Зірка',
+  'Grab the star': 'Хапай зірку',
+  'You have the star': 'Зірка в тебе',
+  '{name} has the star': '{name} має зірку',
+  'Keepaway over': 'Полювання на зірку завершено',
+  'Stop keepaway': 'Зупинити полювання на зірку',
 };

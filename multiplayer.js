@@ -69,7 +69,12 @@ import {PLANE_BUILDERS, buildPlaneModel} from './plane-models.js';
 import {Achievements} from './achievements.js';
 import {isSmokeOn, setSmokeTint, smokeColor, trailSmoke} from './particles.js';
 import {isPlaneWrecked, triggerPeerCrash} from './crash.js';
-import {playChime, playPoliceYelp, playRaceBeep} from './sfx-events.js';
+import {
+  playBalloonLost,
+  playChime,
+  playPoliceYelp,
+  playRaceBeep,
+} from './sfx-events.js';
 import {notificationHaptic} from './haptics.js';
 import {forEachTrafficPlane} from './traffic.js';
 import {forwardOf} from './traffic-logic.js';
@@ -226,6 +231,17 @@ import {
   readWaves,
   stepWaves,
 } from './waves-logic.js';
+import {
+  KEEPAWAY,
+  botOrder,
+  dropStar,
+  isNewerStar,
+  newStar,
+  packStar,
+  readStar,
+  takeStar,
+} from './keepaway-logic.js';
+import {hideStar, showStar, starBurst} from './keepaway.js';
 import {LANDMARKS} from './landmarks.js';
 import {joinList, t} from './i18n.js';
 import {trackShare} from './analytics.js';
@@ -291,6 +307,7 @@ const gamePursuitBtn = document.getElementById('fly-game-pursuit');
 const gameRaceBtn = document.getElementById('fly-game-race');
 const gameFightBtn = document.getElementById('fly-game-fight');
 const gameWavesBtn = document.getElementById('fly-game-waves');
+const gameKeepawayBtn = document.getElementById('fly-game-keepaway');
 const gameBalloonsBtn = document.getElementById('fly-game-balloons');
 const raceCount = document.getElementById('race-count');
 const tagChip = document.getElementById('tag-chip');
@@ -428,7 +445,14 @@ let waveShown = 0;
 let waveShownAt = -Infinity;
 // Raiders shot down, to fly again: building a plane takes a moment
 const raiderHangar = [];
-// Everyone's kills this fight ({id: kills})
+// Keepaway (keepaway-logic.js): the star, this player's place last frame,
+// the parts of a second held so far ({id: s}), and since when whoever has
+// it has been away
+let star = null;
+let starPrev = null;
+let starHeld = {};
+let starAwaySince = null;
+// Everyone's kills this fight, or points in keepaway ({id: n})
 let fightKills = {};
 
 function myName() {
@@ -680,6 +704,7 @@ function onMessage(event) {
       peer.track.push(s, peer.heardAt);
       if (tag.it) peer.points = readPt(msg.pt, peer.points);
       if (race.course) readProgress(peer, msg);
+      readStarPoints(peer, msg);
     }
     // Their bots, at the same moment
     if (Array.isArray(msg.b)) {
@@ -693,6 +718,7 @@ function onMessage(event) {
         peer.track.push(bs, heardAt);
         if (tag.it) peer.points = readPt(b.pt, peer.points);
         if (race.course) readProgress(peer, b);
+        readStarPoints(peer, b);
       }
     }
     readWaveUpdate(msg, heardAt);
@@ -726,6 +752,12 @@ function onMessage(event) {
     applyRace(readRace({...msg, by: msg.f}));
   } else if (msg.t === 'fight') {
     applyFight(readFight({...msg, by: msg.f}));
+  } else if (msg.t === 'star') {
+    // Only whoever flies a plane says it took the star
+    const next = readStar(msg);
+    if (msg.n !== fight.n || !next) return;
+    if (next.by && next.by !== msg.f && ownerOf(next.by) !== msg.f) return;
+    changeStar(next);
   } else if (msg.t === 'balloons') {
     applyBalloons(readBalloons({...msg, by: msg.f}));
   } else if (msg.t === 'pop') {
@@ -820,7 +852,8 @@ function speedBoost() {
   if (fight.active) {
     const top = PLANE_HANDLING[fight.plane]?.topKts ?? 280;
     if (performance.now() < fightGoAt) return holdKts(fight.plane) / top;
-    return fightSpeed(top);
+    const held = star?.by === room.id ? KEEPAWAY.HOLDER_SPEED : 1;
+    return fightSpeed(top) * held;
   }
   if (!race.course || !race.grid.includes(room.id)) return 1;
   if (myRace.finish !== null) return 1;
@@ -2195,6 +2228,7 @@ function clearFight() {
   fightKills = {};
   if (state.fightActive) showCount('');
   clearWaves();
+  clearStar();
   hideFightCard();
   state.fightActive = false;
   state.fightFiring = false;
@@ -2212,6 +2246,7 @@ function setFight(next) {
   state.fightFiring = false;
   for (const {bot} of myBots.values()) calmBot(bot);
   clearWaves();
+  clearStar();
   if (fight.active) {
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
     if (race.n > 0) clearRace();
@@ -2233,6 +2268,8 @@ function setFight(next) {
         waves = newWaves();
         // The first come from beyond the landmark, ahead of everyone
         waveAngle = fight.side + Math.PI;
+      } else if (fight.mode === 'keepaway') {
+        star = fight.star || newStar(fightCenter);
       }
     } else {
       const lead = leaderNow();
@@ -2246,6 +2283,13 @@ function setFight(next) {
             ? t('Waves')
             : t('{name} started Waves', {name: nameOf(fight.by)}),
           t('Defend {place}: shoot down the raiders', {place: t(fight.site)})
+        );
+      } else if (star) {
+        toast(
+          mine
+            ? t('Keepaway')
+            : t('{name} started keepaway', {name: nameOf(fight.by)}),
+          t("Hold the star to score. You can't shoot while you have it")
         );
       } else {
         toast(
@@ -2395,6 +2439,10 @@ function stepFight(rawNow) {
 function renderFightChip() {
   if (waves) {
     renderWavesChip();
+    return;
+  }
+  if (star) {
+    renderStarChip();
     return;
   }
   const mine = fightStandings(fightKills, fighterIds()).find(
@@ -2661,11 +2709,217 @@ export function damageLandmark(amount) {
   if (runsWaves()) hitBase(waves, amount);
 }
 
+// --- KEEPAWAY ---
+// Whoever flies a plane says when it takes the star or loses it, and counts
+// its points (`kp` in their updates)
+
+// The star's marker, while nobody has it
+const starMarker = {id: '~star', name: '', mark: true};
+
+function clearStar() {
+  star = null;
+  starPrev = null;
+  starHeld = {};
+  starAwaySince = null;
+  hideStar();
+  if (starMarker.marker) starMarker.marker.hidden = true;
+}
+
+// The star as this device or someone else has it now
+function changeStar(next) {
+  if (!star || !next || !isNewerStar(next, star)) return;
+  const had = star.by;
+  const at = next.by ? starSpot(next.by) : null;
+  star = next;
+  starAwaySince = null;
+  const {x, y, z} = at || star;
+  starBurst(x, y, z);
+  if (next.by) hooks.onStarTaken?.(next.by);
+  if (next.by === room.id) playChime();
+  else if (had === room.id) playBalloonLost();
+  renderTagChip();
+}
+
+function sendStar(next) {
+  changeStar(next);
+  if (!room.local) send({t: 'star', n: fight.n, ...packStar(star)});
+}
+
+// Where `id` is on this device: {x, y, z}, or null
+function starSpot(id) {
+  if (id === room.id) return planeGroup.position;
+  const peer = peers.get(id);
+  if (!peer) return null;
+  return ownBot(peer) || (peer.group?.visible ? peer.group.position : null);
+}
+
+function starGround(x, z) {
+  return Math.max(getElevation(x, z), WATER_LEVEL);
+}
+
+// Someone else has the star but they've left, or been away a while: the
+// player with the lowest id who's here says where they left it
+function starFromAway(rawNow) {
+  const peer = peers.get(star.by);
+  if (star.by === room.id || (peer && ownerOf(star.by) === room.id)) return;
+  if (peer && !isAway(peer, rawNow)) {
+    starAwaySince = null;
+    const {x, y, z} = peer.group.position;
+    // Kept for should they leave
+    Object.assign(star, {x, y, z});
+    return;
+  }
+  starAwaySince ??= rawNow;
+  if (peer && rawNow - starAwaySince < KEEPAWAY.AWAY_MS) return;
+  for (const p of peers.values()) {
+    if (!p.isBot && p.name && !isAway(p, rawNow) && p.id < room.id) return;
+  }
+  sendStar(dropStar(star, star, fight.arena, starGround));
+}
+
+// A frame of keepaway: this player and their bots taking the star, losing it
+// or scoring with it
+function stepKeepaway(delta, rawNow) {
+  if (!star || !room) return;
+  if (fightLive()) {
+    if (star.by) starFromAway(rawNow);
+    const step = (id, at, prev, down) => {
+      if (star.by === id) {
+        if (down) {
+          sendStar(dropStar(star, at, fight.arena, starGround));
+        } else if (!outOfFight(fight.arena, at.x, at.z)) {
+          starHeld[id] = (starHeld[id] || 0) + Math.min(delta, 0.1);
+          if (starHeld[id] >= 1) {
+            starHeld[id] -= 1;
+            fightKills[id] = (fightKills[id] || 0) + 1;
+          }
+        }
+      } else if (
+        !star.by &&
+        !down &&
+        prev &&
+        passesNear(prev, at, star, KEEPAWAY.GRAB)
+      ) {
+        sendStar(takeStar(star, id));
+      }
+    };
+    const {x, y, z} = planeGroup.position;
+    const down = state.isCrashed || state.isFreeCamera;
+    step(room.id, {x, y, z}, starPrev, down);
+    starPrev = down ? null : {x, y, z};
+    for (const {bot, peer} of myBots.values()) {
+      step(peer.id, bot, bot.starPrev, !!bot.crashedUntil);
+      bot.starPrev = bot.crashedUntil ? null : {x: bot.x, y: bot.y, z: bot.z};
+    }
+  }
+  drawStar(delta);
+}
+
+function drawStar(delta) {
+  if (!star.by) {
+    showStar(star.x, star.y, star.z, false, delta);
+    if (!starMarker.marker) addMarker(starMarker);
+    if (!starMarker.marker) return;
+    starMarker.marker.style.setProperty('--friend-color', '#ffc23d');
+    starMarker.name = t('Star');
+    _pos.set(star.x, star.y + 12, star.z);
+    placeMarker(starMarker, getCameraWorldPosition().distanceTo(_pos));
+    return;
+  }
+  if (starMarker.marker) starMarker.marker.hidden = true;
+  const group = star.by === room.id ? planeGroup : peers.get(star.by)?.group;
+  if (!group?.visible) {
+    hideStar();
+    return;
+  }
+  // In tow, a little way behind and above; one's own rides over the plane,
+  // clear of the view ahead
+  const own = group === planeGroup;
+  _pos
+    .set(0, own ? 9 : 5, own ? 4 : 20)
+    .applyQuaternion(group.quaternion)
+    .add(group.position);
+  showStar(_pos.x, _pos.y, _pos.z, true, delta, own);
+}
+
+// What one of this player's bots does about the star (botOrder), as the
+// parts of a stepBot context
+function starOrder(bot, id, spots) {
+  const here = spots.filter(
+    (p) =>
+      !p.paused &&
+      !(p.id === room.id && state.isCrashed) &&
+      !peers.get(p.id)?.crashed
+  );
+  const order = botOrder(id, bot, star, here, fight.arena);
+  if (order.fetch) {
+    // Through it the way the bot's coming from, one object for as long as
+    // it hangs there (stepRacer)
+    if (bot.starGate?.v !== star.v) {
+      bot.starGate = {
+        v: star.v,
+        x: star.x,
+        y: star.y,
+        z: star.z,
+        heading: Math.atan2(bot.x - star.x, bot.z - star.z),
+      };
+      bot.lineUp = null;
+    }
+    return {
+      race: {hold: false, gate: bot.starGate, road: null, speed: 1},
+      tag: null,
+      fight: null,
+    };
+  }
+  if ('run' in order) {
+    return {
+      race: null,
+      tag: {it: false, chaser: order.run, centre: fightCenter},
+      fight: null,
+    };
+  }
+  return {
+    race: null,
+    tag: null,
+    fight: {
+      targets: order.chase ? [{...order.chase, bot: true}] : [],
+      evade: false,
+      center: fightCenter,
+    },
+  };
+}
+
+// Someone's points, as they count them
+function readStarPoints(peer, msg) {
+  if (star && Number.isInteger(msg.kp) && msg.kp > 0) {
+    fightKills[peer.id] = msg.kp;
+  }
+}
+
+function renderStarChip() {
+  const mine = pointsText(fightKills[room.id] || 0);
+  const sinceGo = performance.now() - fightGoAt;
+  const left = DOGFIGHT.ROUND_MS - sinceGo;
+  const {x, z} = planeGroup.position;
+  if (sinceGo < 0) showChip(t('Hold the star to score'));
+  else if (left <= 0) showChip(t("Time's up · {points}", {points: mine}));
+  else if (outOfFight(fight.arena, x, z)) showChip(t('Head back to the fight'));
+  else {
+    const who = !star.by
+      ? t('Grab the star')
+      : star.by === room.id
+        ? t('You have the star')
+        : t('{name} has the star', {name: nameOf(star.by)});
+    showChip(`${who} · ${mine} · ${formatBalloonTime(left)}`);
+  }
+}
+
 // --- HOW A FIGHT ENDED ---
 // A card over the view with everyone's kills and a rematch, gone after a
 // while or once flying on
 
 const FIGHT_CARD_MS = 20000;
+const FIGHT_GAMES = ['dogfight', 'waves', 'keepaway'];
 const fightCard = document.getElementById('fight-card');
 const fightCardTitle = document.getElementById('fight-card-title');
 const fightCardRows = document.getElementById('fight-card-rows');
@@ -2696,7 +2950,9 @@ function showFightCard() {
         : t('{place} fell on wave {n}', {place, n: result.wave});
   } else
     fightCardTitle.textContent = !top.length
-      ? t('Dogfight over')
+      ? fight.mode === 'keepaway'
+        ? t('Keepaway over')
+        : t('Dogfight over')
       : top.length > 1
         ? t('{who} share the win', {who: joinList(top.map((r) => who(r.id)))})
         : top[0].id === room.id
@@ -2719,7 +2975,8 @@ function showFightCard() {
         r.id === room.id ? myLivery() : peers.get(r.id).livery
       );
       cell(r.id === room.id ? myName() : nameOf(r.id), 'fight-card-name');
-      cell(killsText(r.kills), 'fight-card-kills');
+      const score = fight.mode === 'keepaway' ? pointsText : killsText;
+      cell(score(r.kills), 'fight-card-kills');
       return el;
     })
   );
@@ -2731,7 +2988,7 @@ function showFightCard() {
 fightCardAgain?.addEventListener('click', () => {
   hideFightCard();
   if (room && !inGameMode()) {
-    startFight(fight.mode === 'waves' ? 'waves' : 'dogfight');
+    startFight(FIGHT_GAMES.includes(fight.mode) ? fight.mode : undefined);
   }
 });
 document
@@ -2786,6 +3043,7 @@ function fightMessage() {
     ...fight,
     go: Math.round(fightGoAt - performance.now()),
     kills: fightKills,
+    star: star && packStar(star),
   };
 }
 
@@ -3087,10 +3345,14 @@ function boardStandings() {
       const w = who(id);
       if (!w) continue;
       const kills = fightKills[id] || 0;
-      rows.push({id, ...w, value: String(kills), note: '', n: kills});
+      const note = star?.by === id ? '★' : '';
+      rows.push({id, ...w, value: String(kills), note, n: kills});
     }
     rows.sort((a, b) => b.n - a.n);
-    return {title: waves ? t('Waves') : t('Dogfight'), rows};
+    return {
+      title: waves ? t('Waves') : star ? t('Keepaway') : t('Dogfight'),
+      rows,
+    };
   }
   if (tag.it) {
     const pursuit = tag.mode === 'pursuit';
@@ -3580,7 +3842,10 @@ function stepMyBots(delta, rawNow) {
         topSpeed = baseTop * TAG_SPEED_BOOST;
       }
     }
-    if (fight.active) topSpeed = baseTop * fightSpeed(baseTop);
+    if (fight.active) {
+      topSpeed = baseTop * fightSpeed(baseTop);
+      if (star?.by === peer.id) topSpeed *= KEEPAWAY.HOLDER_SPEED;
+    }
     let raceCtx = null;
     // Forming up before Go
     if (fight.active && rawNow < fightGoAt) {
@@ -3698,6 +3963,12 @@ function stepMyBots(delta, rawNow) {
         evade: Boolean(bot.fightEvade),
         center: fightCenter || leader,
       };
+    }
+    if (star && !raceCtx) {
+      const order = starOrder(bot, peer.id, spots);
+      raceCtx = order.race;
+      tagCtx = order.tag;
+      fightCtx = order.fight;
     }
     const prev = racing || ballooning ? {x: bot.x, y: bot.y, z: bot.z} : null;
     stepBot(bot, Math.min(delta, 0.1), {
@@ -3928,6 +4199,7 @@ function packMyBots(now) {
     }
     const entry = {k, p: packed.p, q: packed.q, v: packed.v, fl: packed.fl};
     if (tag.it) entry.pt = Math.floor(peer.points || 0);
+    if (star) entry.kp = fightKills[peer.id] || 0;
     if (race.course && race.grid.includes(peer.id)) {
       entry.rg = peer.raceGates || 0;
       if (peer.raceFinish != null) entry.rf = peer.raceFinish;
@@ -4468,6 +4740,7 @@ function sendState(frameClock) {
     update.e = flown;
   }
   if (tag.it) update.pt = Math.floor(myPoints);
+  if (star) update.kp = fightKills[room.id] || 0;
   if (race.course && race.grid.includes(room.id)) {
     update.rg = myRace.gates;
     if (myRace.finish !== null) update.rf = myRace.finish;
@@ -4574,13 +4847,16 @@ function placeMarker(peer, dist) {
   const isPaused = !!(peer.track?.latest?.flags & FLAGS.paused);
   const distText = formatDistance(dist);
   const hpVal =
-    fight.active && !peer.crashed ? hooks.getPeerHp?.(peer.id) : null;
+    fight.active && !peer.crashed && !peer.mark
+      ? hooks.getPeerHp?.(peer.id)
+      : null;
+  const hasStar = star?.by === peer.id;
   const hpPct = peer.site
     ? basePercent(waves.hp)
     : typeof hpVal === 'number'
       ? Math.max(0, Math.min(100, Math.round((hpVal / FIGHT.MAX_HP) * 100)))
       : -1;
-  const key = `${peer.name}|${distText}|${tag.it === peer.id}|${tag.mode}|${isPaused}|${hpPct}`;
+  const key = `${peer.name}|${distText}|${tag.it === peer.id}|${tag.mode}|${isPaused}|${hpPct}|${hasStar}`;
   if (key === peer.markerKey) return;
   peer.markerKey = key;
   peer.markerText.textContent =
@@ -4590,6 +4866,12 @@ function placeMarker(peer, dist) {
     it.className = 'friend-it';
     it.textContent = tag.mode === 'pursuit' ? t('wanted') : t('it');
     peer.markerText.append(it);
+  }
+  if (hasStar) {
+    const badge = document.createElement('span');
+    badge.className = 'friend-star';
+    badge.textContent = '★';
+    peer.markerText.prepend(badge, ' ');
   }
   if (isPaused) {
     const paused = document.createElement('span');
@@ -4731,6 +5013,10 @@ export function getFightSession() {
     // In Waves everyone's on one side, and the landmark's with them
     team: waves ? HOME : null,
     landmark: waves ? landmarkTarget() : null,
+    // In keepaway whoever has the star can't shoot, and bots only shoot at
+    // them ('': nobody)
+    unarmed: star?.by === room.id,
+    prey: star ? star.by : null,
     // Weapons only between Go and time up
     live: fightLive(),
     plane: fight.plane,
@@ -4767,7 +5053,10 @@ export function getPeerName(id) {
 
 /** Increments local kill counter shown in the top chip when this player scores a kill. */
 export function recordFightKill(killerId) {
-  if (!room || !fight.active || !killerId || isRaider(killerId)) return;
+  // In keepaway only holding the star scores
+  if (!room || !fight.active || !killerId || star || isRaider(killerId)) {
+    return;
+  }
   fightKills[killerId] = (fightKills[killerId] || 0) + 1;
   renderTagChip();
 }
@@ -5004,6 +5293,7 @@ export function updateMultiplayer(delta) {
     placeMarker(peer, dist);
   }
   placeSiteMarker();
+  stepKeepaway(delta, rawNow);
   layoutMarkers();
   // In tag, whoever's it tags anyone in reach; in pursuit, any cop busts the
   // fugitive in reach (after the round's or handoff's grace window).
@@ -5154,6 +5444,7 @@ function renderPanel() {
     gameRaceBtn,
     gameFightBtn,
     gameWavesBtn,
+    gameKeepawayBtn,
     gameBalloonsBtn,
   ]) {
     if (btn) btn.disabled = offline || !canPlay;
@@ -5168,7 +5459,9 @@ function renderPanel() {
           : fight.active
             ? fight.mode === 'waves'
               ? t('Stop waves')
-              : t('Stop dogfight')
+              : fight.mode === 'keepaway'
+                ? t('Stop keepaway')
+                : t('Stop dogfight')
             : balloonList
               ? t('Stop balloons')
               : t('Stop race');
@@ -5487,6 +5780,11 @@ if (RELAY && tabBtn && panel) {
     startFight('waves');
     closePanel();
   });
+  gameKeepawayBtn?.addEventListener('click', () => {
+    if (!room) return;
+    startFight('keepaway');
+    closePanel();
+  });
   gameBalloonsBtn?.addEventListener('click', () => {
     if (!room) return;
     startBalloons();
@@ -5540,10 +5838,14 @@ if (RELAY && tabBtn && panel) {
       if (!room || fight.active) return;
       if (ChillFlightLogic.START_FIGHT) startFight();
       else if (ChillFlightLogic.START_WAVES) startFight('waves');
+      else if (ChillFlightLogic.START_KEEPAWAY) startFight('keepaway');
     });
   } else if (ChillFlightLogic.START_FIGHT) {
     flyWithBots();
     startFight();
+  } else if (ChillFlightLogic.START_KEEPAWAY) {
+    flyWithBots();
+    startFight('keepaway');
   } else if (ChillFlightLogic.START_WAVES) {
     flyWithBots();
     startFight('waves');

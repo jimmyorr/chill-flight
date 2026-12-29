@@ -1530,4 +1530,15 @@ export default {
   '{place} is safe!': '{place} güvende!',
   '{place} fell on wave {n}': '{place} {n}. dalgada düştü',
   'Stop waves': 'Dalgaları durdur',
+  Keepaway: 'Yıldız kapmaca',
+  '{name} started keepaway': '{name} yıldız kapmaca başlattı',
+  "Hold the star to score. You can't shoot while you have it":
+    'Puan için yıldızı elinde tut. Yıldız sendeyken ateş edemezsin',
+  'Hold the star to score': 'Puan için yıldızı elinde tut',
+  Star: 'Yıldız',
+  'Grab the star': 'Yıldızı kap',
+  'You have the star': 'Yıldız sende',
+  '{name} has the star': 'Yıldız şu an {name} adlı oyuncuda',
+  'Keepaway over': 'Yıldız kapmaca bitti',
+  'Stop keepaway': 'Yıldız kapmacayı durdur',
 };

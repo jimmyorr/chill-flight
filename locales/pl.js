@@ -1528,4 +1528,15 @@ export default {
   '{place} is safe!': '{place}: obronione!',
   '{place} fell on wave {n}': '{place}: upadek w fali {n}',
   'Stop waves': 'Zakończ fale',
+  Keepaway: 'Pogoń za gwiazdą',
+  '{name} started keepaway': '{name} rozpoczyna pogoń za gwiazdą',
+  "Hold the star to score. You can't shoot while you have it":
+    'Trzymaj gwiazdę, by zdobywać punkty. Mając ją, nie możesz strzelać',
+  'Hold the star to score': 'Trzymaj gwiazdę, by zdobywać punkty',
+  Star: 'Gwiazda',
+  'Grab the star': 'Złap gwiazdę',
+  'You have the star': 'Masz gwiazdę',
+  '{name} has the star': '{name} ma gwiazdę',
+  'Keepaway over': 'Koniec pogoni za gwiazdą',
+  'Stop keepaway': 'Zakończ pogoń za gwiazdą',
 };

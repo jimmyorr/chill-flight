@@ -1534,4 +1534,15 @@ export default {
   '{place} is safe!': '{place} : hors de danger !',
   '{place} fell on wave {n}': '{place} : tombé à la vague {n}',
   'Stop waves': 'Arrêter les vagues',
+  Keepaway: "Garde l'étoile",
+  '{name} started keepaway': "{name} a lancé Garde l'étoile",
+  "Hold the star to score. You can't shoot while you have it":
+    "Garde l'étoile pour marquer. Tu ne peux pas tirer tant que tu l'as",
+  'Hold the star to score': "Garde l'étoile pour marquer",
+  Star: 'Étoile',
+  'Grab the star': "Attrape l'étoile",
+  'You have the star': "Tu as l'étoile",
+  '{name} has the star': "{name} a l'étoile",
+  'Keepaway over': "Garde l'étoile : terminé",
+  'Stop keepaway': "Arrêter Garde l'étoile",
 };

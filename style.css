@@ -4681,6 +4681,12 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   text-shadow: none;
 }
 
+/* Whoever has the star in keepaway */
+.friend-star {
+  margin-left: 4px;
+  color: #ffc23d;
+}
+
 .friend-paused {
   margin-left: 4px;
   padding: 0 4px;

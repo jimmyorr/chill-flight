@@ -6,6 +6,8 @@
 // swept-segment hit checks. Zero DOM or Three.js dependencies so
 // scripts/test-fight.js can run it directly in Node.
 
+import {readStar} from './keepaway-logic.js';
+
 export const FIGHT = Object.freeze({
   MAX_HP: 100,
   REGEN_DELAY: 6.0, // seconds out of fire before health starts regenerating
@@ -101,6 +103,8 @@ export const NO_FIGHT = Object.freeze({
   site: '',
   side: 0,
   result: null,
+  // Keepaway: the star, for whoever joins partway (keepaway-logic.js)
+  star: null,
 });
 
 // {id: kills} as someone sent them, with anything odd left out
@@ -181,6 +185,7 @@ export function readFight(msg) {
       !active && msg.result && Number.isInteger(msg.result.wave)
         ? {won: msg.result.won === true, wave: msg.result.wave}
         : null,
+    star: active ? readStar(msg.star) : null,
   };
 }
 

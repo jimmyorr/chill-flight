@@ -54,6 +54,7 @@ import {
 import {basaltGate, canyonBridge, seaArch} from '../arches-logic.js';
 import {archGeometry} from '../arches.js';
 import {buildBalloonPreview} from '../balloons.js';
+import {buildStar} from '../keepaway.js';
 import {buildHotAirPreview} from '../hot-air-model.js';
 import {stationGeometry, trainModels} from '../rail-models.js';
 import {carriageRoom} from '../ride-models.js';
@@ -1516,6 +1517,10 @@ function viewModel(type, e, colorSeed = 0) {
           asset.position.x = (i - (ROAD_VEHICLES.length - 1) / 2) * 7;
           previewGroup.add(asset);
         });
+        break;
+      case 'keepaway_star':
+        // The star in keepaway (keepaway.js)
+        previewGroup.add(buildStar(6));
         break;
       case 'balloons': {
         // The balloon pop game's balloons (balloons.js)

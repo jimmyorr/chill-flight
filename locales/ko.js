@@ -1491,4 +1491,15 @@ export default {
   '{place} is safe!': '{place}: 방어 성공!',
   '{place} fell on wave {n}': '{place}: 웨이브 {n}에서 함락',
   'Stop waves': '웨이브 그만하기',
+  Keepaway: '별 지키기',
+  '{name} started keepaway': '{name}님이 별 지키기를 시작했어요',
+  "Hold the star to score. You can't shoot while you have it":
+    '별을 가지고 있으면 점수를 얻어요. 그동안은 쏠 수 없어요',
+  'Hold the star to score': '별을 가지고 있으면 점수를 얻어요',
+  Star: '별',
+  'Grab the star': '별을 잡으세요',
+  'You have the star': '별을 가지고 있어요',
+  '{name} has the star': '{name}님이 별을 가지고 있어요',
+  'Keepaway over': '별 지키기 종료',
+  'Stop keepaway': '별 지키기 그만하기',
 };

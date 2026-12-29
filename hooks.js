@@ -23,6 +23,7 @@ export const hooks = {
   syncGrassPreset: null, // grass.js: disposes tall grass mesh when low preset or VR clears chunks
   onResume: null, // zen.js: called when flight starts or the game unpauses
   onJobProgress: null, // journal-screen.js: called by jobs.js when progress changes
+  onStarTaken: null, // fight.js: (id) mends and shields whoever took the star
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there
   leaveRide: null, // ride.js: off the train, ferry or skis, if you're on one
   rideCamera: null, // ride.js: (delta) => whether you're on a ride

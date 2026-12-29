@@ -333,6 +333,7 @@ export const ChillFlightLogic = {};
   // ?fight=1: auto-enter Fight Flight sandbox mode with bots (multiplayer.js)
   const START_FIGHT = getSwitchParam('fight') === true;
   const START_WAVES = getSwitchParam('waves') === true;
+  const START_KEEPAWAY = getSwitchParam('keepaway') === true;
   // ?balloons=1: start a balloon pop round with bots (multiplayer.js)
   const START_BALLOONS = getSwitchParam('balloons') === true;
   const MUSIC_PARAM = getSwitchParam('music');
@@ -9327,6 +9328,7 @@ export const ChillFlightLogic = {};
   exports.RELAY_PARAM = RELAY_PARAM;
   exports.START_FIGHT = START_FIGHT;
   exports.START_WAVES = START_WAVES;
+  exports.START_KEEPAWAY = START_KEEPAWAY;
   exports.START_BALLOONS = START_BALLOONS;
   exports.GRAPHICS_PRESET = GRAPHICS_PRESET;
   exports.isVRHeadsetUserAgent = isVRHeadsetUserAgent;
