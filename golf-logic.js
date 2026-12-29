@@ -913,9 +913,13 @@ const GROUND = {
 // least this much a second as it rolls, where a putt runs on
 const BITES = 2.6 * M;
 const WIND = 0.24; // How hard it pushes, a second, for each m/s of wind
-const DROPS_AT = 2.3 * M; // A ball rolling faster than this runs over the cup
+const DROPS_AT = 2.9 * M; // A ball rolling faster than this runs over the cup
 const CUP_DROP = GOLF.CUP * 1.2; // Matches drawn dark cup + overhanging lip
-const CUP_PULL = 1.6; // Generous chill "gimme" pull-in radius (~0.4m from cup center)
+// Drawn, the rim's 0.69 out, and the ball's up to 0.4 across the green: one this
+// near looks as if it touched the hole, so it's caught and curls in
+const CUP_CATCH = 1.12;
+const CATCH_TURN = 26; // (how fast it turns to the hole, a second)
+const CUP_PULL = 2.4; // One dying within this (0.6 m) leans in
 const CUP_PULL_EXTRA = 1.15 * M; // Net pull over green drag so dying balls never freeze on the rim
 
 export const newBall = (x, y, z) => ({
@@ -1010,7 +1014,7 @@ function stepOnce(ball, hole, ground, wind) {
     ball.curlX = ball.curlZ = 0;
     // Straight in
     if (
-      Math.hypot(cx, cz) < GOLF.CUP * 1.3 &&
+      Math.hypot(cx, cz) < CUP_CATCH &&
       Math.hypot(ball.vx, ball.vz) < DROPS_AT * 2
     ) {
       drop(ball, hole);
@@ -1058,7 +1062,15 @@ function stepOnce(ball, hole, ground, wind) {
     drop(ball, hole);
     return;
   }
-  if (far0 < CUP_PULL && far0 > 1e-4) {
+  // (the wider it is of the middle, the slower it has to be)
+  const wide = Math.max(0, (far0 - CUP_DROP) / (CUP_CATCH - CUP_DROP));
+  if (wide < 1 && speed < DROPS_AT * (1 - 0.35 * wide)) {
+    const pace = Math.max(speed, 0.8 * M);
+    const turn = Math.min(1, CATCH_TURN * h);
+    ball.vx += ((cx / far0) * pace - ball.vx) * turn;
+    ball.vz += ((cz / far0) * pace - ball.vz) * turn;
+    speed = Math.hypot(ball.vx, ball.vz);
+  } else if (far0 < CUP_PULL) {
     // Dying near the cup, it leans in (faster near the lip, gentle gimme pull out to CUP_PULL)
     const t = Math.max(0, (far0 - CUP_DROP) / (CUP_PULL - CUP_DROP));
     const maxSpeed = (0.9 - 0.45 * t) * M;

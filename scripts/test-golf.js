@@ -472,7 +472,23 @@ for (let day = 0; day < 12; day++) {
   );
   check(putt(3.3) && putt(4.5), 'A good putt drops');
   check(putt(2.7), 'A putt dying inside the chill gimme zone leans in');
-  check(!putt(2.5), 'A short one stops short');
+  check(!putt(2.3), 'A short one stops short');
+  // One that looks as if it touched the hole goes in: past its middle by up to
+  // where the drawn ball meets the drawn rim, at any pace short of a hard one
+  const goesIn = (wide, on) => {
+    const b = newBall(cup.x - 3 * M, 0, cup.z + wide);
+    hit(b, putter, (3 + on) * M, Math.PI / 2);
+    rollOut(b, hole, flat);
+    return b.holed;
+  };
+  const touches = [];
+  for (const wide of [0, 0.3, 0.6, 0.9, 1.05, -0.6, -1.05]) {
+    for (const on of [0.2, 0.7, 1.5, 3]) {
+      if (!goesIn(wide, on)) touches.push(`${wide}/${on}`);
+    }
+  }
+  check(!touches.length, `One that touches the hole drops (not: ${touches})`);
+  check(!goesIn(1.6, 2) && !goesIn(1.05, 7), 'A wide or a hard one rolls past');
   check(!putt(16), 'One hit much too hard runs over the cup');
 
   // A ball barely moving on the lip or resting ~35cm away rolls in (even on a sloped green)
