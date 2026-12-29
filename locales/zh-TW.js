@@ -1430,6 +1430,20 @@ export default {
   'Bites most in the rain': '下雨時最易上鉤',
   'Turns up at any time': '隨時都會出現',
   'Biting now': '正在咬鉤',
+  'Grandfather carp': '鯉魚爺爺',
+  'Older than the pond itself, by the look it gave you':
+    '看牠的眼神，比這池塘還老',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    '聽說釣魚池塘裡住著一條巨大的老鯉魚。只有太陽低垂時牠才現身。',
+  'Ghost bass': '幽靈鱸魚',
+  'Pale as the moon on the water': '蒼白得像水面上的月亮',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    '今天有個又大又白的傢伙在釣魚碼頭附近游動。牠只在夜裡浮上來。',
+  'King tuna': '鮪魚之王',
+  'It let you win, and it wanted you to know': '牠讓你贏了，還想讓你知道',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    '鮪魚之王今天會經過漁船。牠白天覓食，有一個人那麼長。',
+  "Today's legend": '今日傳說',
   'Catch log': '漁獲圖鑑',
   'New species': '新魚種',
   Keep: '收入魚簍',

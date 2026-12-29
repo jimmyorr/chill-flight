@@ -1505,6 +1505,21 @@ export default {
   'Bites most in the rain': 'En çok yağmurda vurur',
   'Turns up at any time': 'Her zaman çıkabilir',
   'Biting now': 'Şimdi vuruyor',
+  'Grandfather carp': 'Dede sazan',
+  'Older than the pond itself, by the look it gave you':
+    'Bakışına bakılırsa göletten bile yaşlı',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'Balık göletinde dev gibi yaşlı bir sazan yaşıyormuş. Yalnızca güneş alçaktayken görünürmüş.',
+  'Ghost bass': 'Hayalet levrek',
+  'Pale as the moon on the water': 'Suyun üstündeki ay kadar solgun',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Bugün balıkçı iskelesinin çevresinde büyük, solgun bir şey yüzüyor. Yalnızca gece yukarı çıkıyor.',
+  'King tuna': 'Orkinos kralı',
+  'It let you win, and it wanted you to know':
+    'Kazanmana izin verdi ve bunu bilmeni istedi',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Orkinosların kralı bugün balıkçı teknesinin yanından geçiyor. Gündüz besleniyor ve bir insan boyunda.',
+  "Today's legend": 'Günün efsanesi',
   'Catch log': 'Av günlüğü',
   'New species': 'Yeni tür',
   Keep: 'Sakla',

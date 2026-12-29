@@ -1516,6 +1516,21 @@ export default {
   'Bites most in the rain': 'Beißt am besten bei Regen',
   'Turns up at any time': 'Taucht jederzeit auf',
   'Biting now': 'Beißt gerade',
+  'Grandfather carp': 'Großvater Karpfen',
+  'Older than the pond itself, by the look it gave you':
+    'Älter als der Teich selbst, so wie er dich ansah',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'Im Angelteich soll ein riesiger alter Karpfen leben. Er zeigt sich nur, wenn die Sonne tief steht.',
+  'Ghost bass': 'Geisterbarsch',
+  'Pale as the moon on the water': 'Bleich wie der Mond auf dem Wasser',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Etwas Großes, Bleiches schwimmt heute um den Angelsteg. Es kommt nur nachts herauf.',
+  'King tuna': 'Thunfischkönig',
+  'It let you win, and it wanted you to know':
+    'Er ließ dich gewinnen, und das solltest du wissen',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Der König der Thunfische zieht heute am Fischerboot vorbei. Er frisst bei Tag und ist so lang wie ein Mensch.',
+  "Today's legend": 'Legende des Tages',
   'Catch log': 'Fangbuch',
   'New species': 'Neue Art',
   Keep: 'Behalten',

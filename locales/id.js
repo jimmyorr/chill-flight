@@ -1516,6 +1516,21 @@ export default {
   'Bites most in the rain': 'Paling sering menggigit saat hujan',
   'Turns up at any time': 'Muncul kapan saja',
   'Biting now': 'Sedang menggigit',
+  'Grandfather carp': 'Kakek ikan mas',
+  'Older than the pond itself, by the look it gave you':
+    'Lebih tua dari kolamnya sendiri, dilihat dari tatapannya',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'Katanya ada ikan mas tua raksasa di kolam pemancingan. Ia hanya muncul saat matahari rendah.',
+  'Ghost bass': 'Kakap hantu',
+  'Pale as the moon on the water': 'Pucat seperti bulan di atas air',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Sesuatu yang besar dan pucat berenang di sekitar dermaga pancing hari ini. Ia hanya naik di malam hari.',
+  'King tuna': 'Raja tuna',
+  'It let you win, and it wanted you to know':
+    'Ia membiarkanmu menang, dan ingin kamu tahu itu',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Raja tuna lewat di dekat perahu pancing hari ini. Ia makan di siang hari, dan panjangnya seukuran orang.',
+  "Today's legend": 'Legenda hari ini',
   'Catch log': 'Catatan tangkapan',
   'New species': 'Spesies baru',
   Keep: 'Simpan',

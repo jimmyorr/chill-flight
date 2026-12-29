@@ -1503,6 +1503,21 @@ export default {
   'Bites most in the rain': 'Najlepiej bierze w deszczu',
   'Turns up at any time': 'Trafia się o każdej porze',
   'Biting now': 'Teraz bierze',
+  'Grandfather carp': 'Karp dziadek',
+  'Older than the pond itself, by the look it gave you':
+    'Starszy niż sam staw, sądząc po spojrzeniu',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'Podobno w stawie wędkarskim żyje ogromny stary karp. Pokazuje się tylko, gdy słońce jest nisko.',
+  'Ghost bass': 'Okoń widmo',
+  'Pale as the moon on the water': 'Blady jak księżyc na wodzie',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Coś dużego i bladego pływa dziś wokół pomostu wędkarskiego. Wypływa tylko nocą.',
+  'King tuna': 'Król tuńczyków',
+  'It let you win, and it wanted you to know':
+    'Dał ci wygrać i chciał, żeby było to jasne',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Król tuńczyków przepływa dziś obok łodzi rybackiej. Żeruje za dnia i jest długi jak człowiek.',
+  "Today's legend": 'Legenda dnia',
   'Catch log': 'Dziennik połowów',
   'New species': 'Nowy gatunek',
   Keep: 'Zachowaj',

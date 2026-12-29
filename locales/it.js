@@ -1506,6 +1506,21 @@ export default {
   'Bites most in the rain': 'Abbocca di più con la pioggia',
   'Turns up at any time': 'Spunta a qualsiasi ora',
   'Biting now': 'Abbocca adesso',
+  'Grandfather carp': 'Carpa nonna',
+  'Older than the pond itself, by the look it gave you':
+    'Più vecchia dello stagno stesso, da come ti ha guardato',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'Si dice che una vecchia carpa gigante viva nello stagno da pesca. Si fa vedere solo quando il sole è basso.',
+  'Ghost bass': 'Branzino fantasma',
+  'Pale as the moon on the water': 'Pallido come la luna sull’acqua',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Qualcosa di grande e pallido nuota oggi attorno al molo da pesca. Sale solo di notte.',
+  'King tuna': 'Re dei tonni',
+  'It let you win, and it wanted you to know':
+    'Ti ha lasciato vincere, e voleva che lo sapessi',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Il re dei tonni passa oggi vicino alla barca da pesca. Mangia di giorno ed è lungo quanto una persona.',
+  "Today's legend": 'Leggenda di oggi',
   'Catch log': 'Diario di pesca',
   'New species': 'Nuova specie',
   Keep: 'Tieni',

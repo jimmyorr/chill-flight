@@ -1503,6 +1503,21 @@ export default {
   'Bites most in the rain': 'Найкраще клює під дощем',
   'Turns up at any time': 'Трапляється будь-коли',
   'Biting now': 'Зараз клює',
+  'Grandfather carp': 'Дідусь короп',
+  'Older than the pond itself, by the look it gave you':
+    'Старший за сам ставок, судячи з погляду',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'Кажуть, у риболовному ставку живе велетенський старий короп. Він показується, лише коли сонце низько.',
+  'Ghost bass': 'Окунь-привид',
+  'Pale as the moon on the water': 'Блідий, як місяць на воді',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Щось велике й бліде плаває сьогодні біля риболовного причалу. Воно підіймається лише вночі.',
+  'King tuna': 'Король тунців',
+  'It let you win, and it wanted you to know':
+    'Він дав тобі виграти й хотів, щоб це було ясно',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Король тунців пропливає сьогодні біля риболовного човна. Він живиться вдень, а завдовжки він як людина.',
+  "Today's legend": 'Легенда дня',
   'Catch log': 'Журнал улову',
   'New species': 'Новий вид',
   Keep: 'Залишити',

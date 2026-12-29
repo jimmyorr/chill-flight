@@ -1467,6 +1467,21 @@ export default {
   'Bites most in the rain': '비 올 때 잘 물어요',
   'Turns up at any time': '언제든지 나타나요',
   'Biting now': '지금 잘 물어요',
+  'Grandfather carp': '할아버지 잉어',
+  'Older than the pond itself, by the look it gave you':
+    '눈빛을 보니 연못보다 나이가 많아 보여요',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    '낚시 연못에 거대한 늙은 잉어가 산대요. 해가 낮게 떴을 때만 모습을 보인대요.',
+  'Ghost bass': '유령 농어',
+  'Pale as the moon on the water': '물 위의 달처럼 창백해요',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    '오늘 낚시 부두 주변에 크고 창백한 무언가가 헤엄치고 있어요. 밤에만 올라온대요.',
+  'King tuna': '참치 왕',
+  'It let you win, and it wanted you to know':
+    '일부러 져 줬다는 걸 알려 주고 싶었나 봐요',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    '오늘 참치의 왕이 낚싯배 곁을 지나가요. 낮에 먹이를 먹고, 길이가 사람만 하대요.',
+  "Today's legend": '오늘의 전설',
   'Catch log': '낚시 도감',
   'New species': '새로운 어종',
   Keep: '보관',

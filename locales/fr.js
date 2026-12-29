@@ -1509,6 +1509,21 @@ export default {
   'Bites most in the rain': 'Mord surtout sous la pluie',
   'Turns up at any time': 'Apparaît à toute heure',
   'Biting now': 'Mord en ce moment',
+  'Grandfather carp': 'Carpe grand-père',
+  'Older than the pond itself, by the look it gave you':
+    'Plus vieille que l’étang, à en croire son regard',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    'On dit qu’une vieille carpe géante vit dans l’étang de pêche. Elle ne se montre que quand le soleil est bas.',
+  'Ghost bass': 'Bar fantôme',
+  'Pale as the moon on the water': 'Pâle comme la lune sur l’eau',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    'Quelque chose de grand et de pâle nage autour du ponton de pêche aujourd’hui. Ça ne remonte que la nuit.',
+  'King tuna': 'Roi des thons',
+  'It let you win, and it wanted you to know':
+    'Il t’a laissé gagner, et il tenait à ce que tu le saches',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    'Le roi des thons passe près du bateau de pêche aujourd’hui. Il mange le jour, et il est aussi long qu’une personne.',
+  "Today's legend": 'Légende du jour',
   'Catch log': 'Carnet de pêche',
   'New species': 'Nouvelle espèce',
   Keep: 'Garder',

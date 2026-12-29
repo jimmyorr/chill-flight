@@ -25,6 +25,7 @@ import {t, NO_SPACES} from './i18n.js';
 import {FIND_KINDS} from './finds.js';
 import {buildFindModel} from './find-models.js';
 import {fill} from './jobs-logic.js';
+import {legendOf} from './fishing-logic.js';
 import {isDialogOpen} from './dialog.js';
 import {
   EXPLORE,
@@ -301,6 +302,18 @@ export function photographed(i, photo) {
 // their lines in the player's language (jobs.js adds them to what they
 // say). Telling a rumour, or hearing about one you found, is saved.
 export function talkAbout(person, field) {
+  const said = talkOfFinds(person, field);
+  if (said.length || !EXPLORE || !person) return said;
+  // Nothing on finds: once a visit someone may know what's biting
+  if (toldOfLegend || params.get('fishing') === '0') return said;
+  if (Math.random() > 0.5) return said;
+  toldOfLegend = true;
+  return [t(legendOf(ChillFlightLogic.WORLD_SEED || 1).rumour)];
+}
+let toldOfLegend = false;
+const params = new URLSearchParams(window.location.search);
+
+function talkOfFinds(person, field) {
   if (!EXPLORE || !person) return [];
   const airport = ChillFlightLogic.AIRPORTS.find((a) => a.name === field);
   if (!airport) return [];

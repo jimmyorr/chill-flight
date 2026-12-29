@@ -258,6 +258,56 @@ export const FISHING_CATCHES = [
   },
 ];
 
+// The big ones people talk about. Each day's world has one of them about, at
+// its own spot, and only while its time lasts (`bites`). `rumour` is what
+// someone at an airport may tell you of it (talkAbout in discoveries.js).
+export const LEGENDS = [
+  {
+    id: 'grandfather-carp',
+    spot: 'pond',
+    name: 'Grandfather carp',
+    note: 'Older than the pond itself, by the look it gave you',
+    rumour:
+      'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.',
+    shape: 'carp',
+    minCm: 92,
+    maxCm: 118,
+    bites: 'low',
+    colors: {body: 0xb9c4c9, belly: 0xf7f1dd, accent: 0xe8842c, fin: 0xd9a441},
+  },
+  {
+    id: 'ghost-bass',
+    spot: 'pier',
+    name: 'Ghost bass',
+    note: 'Pale as the moon on the water',
+    rumour:
+      'Something big and pale swims round the fishing pier today. It only comes up at night.',
+    shape: 'trout',
+    minCm: 98,
+    maxCm: 126,
+    bites: 'night',
+    colors: {body: 0xdfe9f2, belly: 0xffffff, accent: 0x8fb8dd, fin: 0xb4cbe0},
+  },
+  {
+    id: 'king-tuna',
+    spot: 'boat',
+    name: 'King tuna',
+    note: 'It let you win, and it wanted you to know',
+    rumour:
+      'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.',
+    shape: 'sleek',
+    minCm: 150,
+    maxCm: 188,
+    bites: 'day',
+    colors: {body: 0x1d2f5c, belly: 0xf3e2ad, accent: 0xffc93c, fin: 0xf0a92e},
+  },
+];
+// How often it's the one that takes the hook, while it's about
+export const LEGEND_CHANCE = 0.16;
+/** The one that's about in the world of `seed`. */
+export const legendOf = (seed) =>
+  LEGENDS[Math.floor(makeFishingRng((seed | 0) ^ 0x1e6e2d)() * LEGENDS.length)];
+
 // Deterministic PRNG (Mulberry32) so tests and world seeds stay reproducible
 export function makeFishingRng(seed) {
   let a = seed >>> 0 || 1;
@@ -620,12 +670,26 @@ const habitWeight = (item, now) =>
   !item.bites ? 1 : bitesNow(item, now) ? HABIT.MORE : HABIT.LESS;
 
 // --- CATCH PICKER & JOURNAL ---
+// (`now` as from outNow, with the day's `legend` if it's to be about)
 export function pickCatch(
   spotId,
   now = FAIR_DAY,
   rng = Math.random,
   sizeBias = false
 ) {
+  const {legend} = now;
+  if (
+    legend?.spot === spotId &&
+    bitesNow(legend, now) &&
+    rng() < LEGEND_CHANCE
+  ) {
+    const {minCm, maxCm} = legend;
+    return {
+      ...legend,
+      sizeCm: Math.round(minCm + rng() * (maxCm - minCm)),
+      isLegend: true,
+    };
+  }
   const pool = FISHING_CATCHES.filter((c) => c.spot === spotId);
   const list = pool.length ? pool : FISHING_CATCHES;
   let total = 0;
@@ -655,6 +719,7 @@ export function pickCatch(
 
 export function computeFightTier(item) {
   if (!item) return {tier: 1, inanimate: false};
+  if (item.isLegend) return {tier: 2, inanimate: false};
   if (INANIMATE_SHAPES.has(item.shape)) return {tier: 0, inanimate: true};
   if (item.shape === 'turtle' || item.sizeCm < 28) {
     return {tier: 0, inanimate: false};
@@ -689,7 +754,7 @@ export function recordCatch(log, item, kept = false) {
 // The journal as it was saved, leaving out anything that doesn't make sense
 export function readJournal(saved) {
   const journal = {};
-  for (const {id, minCm, maxCm} of FISHING_CATCHES) {
+  for (const {id, minCm, maxCm} of [...FISHING_CATCHES, ...LEGENDS]) {
     const {count, bestCm, keptCount} = saved?.[id] ?? {};
     if (!(count >= 1) || !(bestCm >= minCm && bestCm <= maxCm)) continue;
     journal[id] = {
@@ -700,6 +765,10 @@ export function readJournal(saved) {
   }
   return journal;
 }
+
+/** How many of the ordinary kinds are in it. */
+export const kindsFound = (journal) =>
+  FISHING_CATCHES.filter(({id}) => journal[id]).length;
 
 // --- ANALYTIC WATER RIPPLES ---
 export function createRipples() {

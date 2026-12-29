@@ -1481,6 +1481,21 @@ export default {
   'Bites most in the rain': '雨の日によく釣れる',
   'Turns up at any time': 'いつでも見つかる',
   'Biting now': '今が釣れどき',
+  'Grandfather carp': '長老のコイ',
+  'Older than the pond itself, by the look it gave you':
+    '池よりも年上だと言いたげな目をしていた',
+  'They say a giant old carp lives in the fishing pond. It only shows itself when the sun is low.':
+    '釣り池には巨大な老ゴイが住んでいるそうです。日が低いときにだけ姿を見せます。',
+  'Ghost bass': '幽霊スズキ',
+  'Pale as the moon on the water': '水面の月のように青白い',
+  'Something big and pale swims round the fishing pier today. It only comes up at night.':
+    '今日は釣り桟橋のまわりを、大きくて青白い何かが泳いでいます。夜にだけ上がってきます。',
+  'King tuna': 'マグロの王',
+  'It let you win, and it wanted you to know':
+    '勝たせてくれた、それを伝えたそうだった',
+  'The king of the tuna is passing the fishing boat today. It feeds by day, and it is as long as a person.':
+    '今日はマグロの王が釣り船のそばを通ります。昼にえさを食べ、人の背丈ほどもあります。',
+  "Today's legend": '今日のヌシ',
   'Catch log': '釣果図鑑',
   'New species': '新種',
   Keep: 'キープ',

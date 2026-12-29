@@ -6941,6 +6941,10 @@ body:is(.photo-mode, .riding)
   background: #ffd97d;
   color: #182026;
 }
+.fishing-catch-badges .badge-legend {
+  background: linear-gradient(100deg, #ffb84d, #fff0b8, #ffb84d);
+  color: #3a2508;
+}
 .fishing-catch-badges .badge-best {
   background: #7de8cf;
   color: #142220;
@@ -7191,6 +7195,9 @@ body:is(.photo-mode, .riding)
 }
 .fishing-log-row.caught {
   background: rgba(255, 255, 255, 0.15);
+}
+.fishing-log-row.legend {
+  box-shadow: inset 0 0 0 1px rgba(255, 201, 94, 0.7);
 }
 .fishing-log-picture {
   width: 58px;

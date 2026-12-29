@@ -99,6 +99,9 @@ import {
   stepFishing,
   stepSwirls,
   bitesNow,
+  kindsFound,
+  LEGENDS,
+  legendOf,
   outNow,
   readJournal,
 } from './fishing-logic.js';
@@ -179,8 +182,12 @@ function keepJournal() {
     // (storage unavailable)
   }
 }
-const conditions = () =>
-  outNow(terrainUniforms.uSunDirection.value.y, precipitation.rain);
+// (and the big one that's about today)
+const todaysLegend = () => legendOf(ChillFlightLogic.WORLD_SEED || 1);
+const conditions = () => ({
+  ...outNow(terrainUniforms.uSunDirection.value.y, precipitation.rain),
+  legend: todaysLegend(),
+});
 let sessionCaughtCount = 0;
 
 const inTheWay = (x, z) =>
@@ -1231,7 +1238,7 @@ function catchPicture(item, known) {
 
 function renderCatchLogList(filter = 'all') {
   if (!ui) return;
-  const foundCount = Object.keys(journal).length;
+  const foundCount = kindsFound(journal);
   ui.logCountEl.textContent = t('{found}/{total} found', {
     found: foundCount,
     total: FISHING_CATCHES.length,
@@ -1239,24 +1246,30 @@ function renderCatchLogList(filter = 'all') {
   for (const btn of ui.logFilterBtns) {
     btn.classList.toggle('active', btn.dataset.spot === filter);
   }
-  const items =
-    filter === 'all'
-      ? FISHING_CATCHES
-      : FISHING_CATCHES.filter((c) => c.spot === filter);
+  // The day's legend first, then any others you've had, and the usual kinds
   const now = conditions();
+  const items = [
+    now.legend,
+    ...LEGENDS.filter((l) => l !== now.legend && journal[l.id]),
+    ...FISHING_CATCHES,
+  ].filter((c) => filter === 'all' || c.spot === filter);
   const rows = [];
   for (const item of items) {
     const rec = journal[item.id];
     const row = document.createElement('div');
     row.className = rec ? 'fishing-log-row caught' : 'fishing-log-row';
+    row.classList.toggle('legend', LEGENDS.includes(item));
     const info = document.createElement('div');
     info.className = 'fishing-log-info';
     const title = document.createElement('b');
     title.textContent = rec ? t(item.name) : '???';
     const sub = document.createElement('small');
     sub.textContent = rec ? bestSize(rec.bestCm) : t(SPOT_NAMES[item.spot]);
+    const today = item === now.legend;
+    if (today) sub.textContent = `${t("Today's legend")} · ${sub.textContent}`;
     const habit = document.createElement('small');
-    const biting = bitesNow(item, now);
+    const about = today || !LEGENDS.includes(item);
+    const biting = about && bitesNow(item, now);
     habit.className = biting ? 'biting' : '';
     habit.textContent = biting
       ? `${habitText(item)} · ${t('Biting now')}`
@@ -1692,7 +1705,7 @@ function updateActionUI() {
   ui.chillBtn.classList.toggle('active', fstate.chillMode);
   ui.chillBtn.setAttribute('aria-pressed', fstate.chillMode ? 'true' : 'false');
 
-  const found = Object.keys(journal).length;
+  const found = kindsFound(journal);
   ui.countEl.textContent = `${t('Catch log')} · ${found}/${FISHING_CATCHES.length}`;
 
   if (isCaught) {
@@ -1711,6 +1724,12 @@ function showCatchCard(item, meta = null) {
     return;
   }
   ui.catchBadgesEl.replaceChildren();
+  if (item.isLegend) {
+    const b = document.createElement('em');
+    b.className = 'badge-legend';
+    b.textContent = t("Today's legend");
+    ui.catchBadgesEl.appendChild(b);
+  }
   if (meta?.isNewSpecies) {
     const b = document.createElement('em');
     b.className = 'badge-new';
@@ -2621,7 +2640,10 @@ function stepFishingFrame(delta) {
     const dist = isPortrait ? 7.4 : 5.7;
     const liftY = isPortrait ? 0.62 : 0.42;
     const cmNorm = THREE.MathUtils.clamp((activeCatch.sizeCm - 14) / 72, 0, 1);
-    const sizeScale = (isPortrait ? 0.68 : 0.78) * (0.86 + cmNorm * 0.3);
+    const sizeScale =
+      (isPortrait ? 0.68 : 0.78) *
+      (0.86 + cmNorm * 0.3) *
+      (activeCatch.isLegend ? 1.15 : 1);
 
     camera.getWorldDirection(_camFwd);
     _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);

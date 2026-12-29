@@ -21,6 +21,10 @@ import {
   CATCH_DISPLAY_TIME,
   CHARGE_RISE_TIME,
   FISHING_CATCHES,
+  LEGENDS,
+  computeFightTier,
+  kindsFound,
+  legendOf,
   FISHING_SPOTS,
   MAX_RIPPLES,
   boatBuoyancy,
@@ -421,6 +425,42 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
       `${item.id} bites most at its own time (${often} against ${seldom}), but never only then`
     );
   }
+  // The day's legend: one a day, each in its turn, and only at its own time
+  const days = Array.from({length: 60}, (_, i) => legendOf(20270101 + i));
+  check(
+    LEGENDS.every((l) => days.filter((d) => d === l).length > 8) &&
+      legendOf(42) === legendOf(42),
+    'every day has its legend, and each of them gets its days'
+  );
+  for (const legend of LEGENDS) {
+    const sun = {night: -0.5, low: 0.1, day: 0.8};
+    const tally = (time, spot, about = legend) => {
+      const r = makeFishingRng(5);
+      const now = {...outNow(sun[time]), legend: about};
+      let n = 0;
+      for (let i = 0; i < 400; i++) {
+        const c = pickCatch(spot, now, r);
+        if (c.id !== legend.id) continue;
+        n++;
+        if (c.sizeCm < c.minCm || c.sizeCm > c.maxCm) n = -Infinity;
+        if (computeFightTier(c).tier !== 2) n = -Infinity;
+      }
+      return n;
+    };
+    const own = tally(legend.bites, legend.spot);
+    const other = tally(legend.bites === 'day' ? 'night' : 'day', legend.spot);
+    const away = tally(legend.bites, legend.spot === 'pond' ? 'pier' : 'pond');
+    const none = tally(legend.bites, legend.spot, null);
+    check(
+      own > 30 && own < 100 && !other && !away && !none,
+      `${legend.id} takes the hook ${own} times in 400, at its own spot and time only`
+    );
+  }
+  const big = {'king-tuna': {count: 1, bestCm: 170, keptCount: 0}};
+  check(
+    readJournal(big)['king-tuna'].bestCm === 170 && kindsFound(big) === 0,
+    'a legend is kept in the journal, beside the usual kinds'
+  );
   const journal = {};
   const caught = pickCatch('pond', FAIR_DAY, rDay);
   recordCatch(journal, caught, true);
