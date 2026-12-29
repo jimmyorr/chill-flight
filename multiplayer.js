@@ -454,6 +454,7 @@ let star = null;
 let starPrev = null;
 let starHeld = {};
 let starAwaySince = null;
+let starSteppedAt = 0;
 // Where this player left their car to fly in a fight: {x, y, z, heading}
 let carSpot = null;
 // Everyone's kills this fight, or points in keepaway ({id: n})
@@ -2805,6 +2806,10 @@ function starFromAway(rawNow) {
 // or scoring with it
 function stepKeepaway(delta, rawNow) {
   if (!star || !room) return;
+  // The clock's own time, so slow frames score in full; none for a pause
+  const since = rawNow - starSteppedAt;
+  const dt = since > 0 && since < 1000 ? since / 1000 : 0;
+  starSteppedAt = rawNow;
   if (fightLive()) {
     if (star.by) starFromAway(rawNow);
     const step = (id, at, prev, down) => {
@@ -2812,7 +2817,7 @@ function stepKeepaway(delta, rawNow) {
         if (down) {
           sendStar(dropStar(star, at, fight.arena, starGround));
         } else if (!outOfFight(fight.arena, at.x, at.z)) {
-          starHeld[id] = (starHeld[id] || 0) + Math.min(delta, 0.1);
+          starHeld[id] = (starHeld[id] || 0) + dt;
           if (starHeld[id] >= 1) {
             starHeld[id] -= 1;
             fightKills[id] = (fightKills[id] || 0) + 1;
