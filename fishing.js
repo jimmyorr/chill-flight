@@ -40,7 +40,7 @@ import {
 } from './terrain-geometry.js';
 import {drawnGroundHeight, isGroundDrawn} from './terrain-chunks.js';
 import {hooks} from './hooks.js';
-import {t} from './i18n.js';
+import {IMPERIAL, t} from './i18n.js';
 import {log} from './logger.js';
 import {notificationHaptic, uiImpactHaptic} from './haptics.js';
 import {
@@ -1128,6 +1128,11 @@ function disposeShoreDecor() {
 }
 
 // --- HUD & INPUT ---
+const inches = (cm) => Math.max(1, Math.round(cm / 2.54));
+const sizeText = (cm) => (IMPERIAL ? `${inches(cm)} in` : `${cm} cm`);
+const bestSize = (cm) =>
+  IMPERIAL ? `Best: ${inches(cm)} in` : t('Best: {cm} cm', {cm});
+
 let ui = null;
 const look = lookAbout([-0.68, 0.88]);
 const heldKeys = new Set();
@@ -1164,7 +1169,7 @@ function renderCatchLogList(filter = 'all') {
     title.textContent = rec ? t(item.name) : item.nightBoost ? '??? ☾' : '???';
     const sub = document.createElement('small');
     sub.textContent = rec
-      ? t('Best: {cm} cm', {cm: rec.bestCm})
+      ? bestSize(rec.bestCm)
       : item.spot === 'pond'
         ? t('Pond')
         : item.spot === 'pier'
@@ -1635,8 +1640,8 @@ function showCatchCard(item, meta = null) {
   const rec = sessionLog[item.id];
   const sizeLine =
     rec && rec.count > 1 && !meta?.isNewBest
-      ? `${item.sizeCm} cm · ${t('Best: {cm} cm', {cm: rec.bestCm})}`
-      : `${item.sizeCm} cm`;
+      ? `${sizeText(item.sizeCm)} · ${bestSize(rec.bestCm)}`
+      : sizeText(item.sizeCm);
   ui.catchSizeEl.textContent = sizeLine;
   ui.catchNoteEl.textContent = t(item.note);
   ui.keepBtn.textContent = t('Keep');
