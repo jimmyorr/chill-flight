@@ -5,7 +5,7 @@
 // golf-logic.js makes its holes of this, and getElevation its land.
 // Everything's in meters from its middle, x east and y south, 4 units each.
 
-const M = 4; // Units a meter (as in golf-logic.js)
+export const M = 4; // Units a meter (as in golf-logic.js)
 /** Its middle: X = 12000, Z = 0 (2.4 East, 0.0 North). */
 export const MIDDLE = {x: 12000, z: 0};
 const WATER = 40;
@@ -271,6 +271,7 @@ export const STRIP = {
   from: [188, -62],
   to: [350, 130],
   HALF: 5, // Half its width
+  MOWN: 9, // And half of all that's mown
   HIGH: 8,
 };
 /** The clubhouse by the harbor, and its pier. */

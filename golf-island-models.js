@@ -203,7 +203,7 @@ export function islandWorksModel(pier = true) {
         p[2],
       ]);
     };
-    lane(-9, 9, GRASS[i % 2], 0.5);
+    lane(-STRIP.MOWN, STRIP.MOWN, GRASS[i % 2], 0.5);
     if (i > 1 && i < STEPS - 2) {
       lane(-3.2, 3.2, WEAR[(i * 7) % 3 ? 0 : 1], 0.75);
     }

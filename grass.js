@@ -47,6 +47,7 @@ import {
   forEachTownStreetNear,
   sampleFarmlandCrop,
 } from './terrain-gen.js';
+import {M, STRIP, nearIsland, toWorld} from './golf-island.js';
 import {ART_POST} from './art-style.js';
 import {LANDING_CIRCLE} from './giant-logic.js';
 import {RAIL, railNear} from './rail-logic.js';
@@ -756,6 +757,12 @@ function updateRoads(cx, cz) {
       if (rail.kinds[i] === 'bridge' || rail.kinds[i] === 'tunnel') continue;
       consider(rail.x[i - 1], rail.z[i - 1], rail.x[i], rail.z[i], VERGE);
     }
+  }
+  // The golf island's landing strip, which isn't one of the airports
+  if (nearIsland(cx, cz)) {
+    const from = toWorld(...STRIP.from);
+    const to = toWorld(...STRIP.to);
+    consider(from.x, from.z, to.x, to.z, STRIP.MOWN * M + 2);
   }
   const track = ChillFlightLogic.raceTrackNear(cx, cz);
   if (track) {
