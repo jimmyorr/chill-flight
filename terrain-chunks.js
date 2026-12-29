@@ -5661,6 +5661,14 @@ hooks.warmUps.push(async (at) => {
     added.add(key);
     add(createTreeInstancedMesh(weldModel(geo, mat), mat, 1, useColor));
   }
+  // And the shadows that need a shader of their own (turning windmill blades)
+  for (const type of globalInstancer.types.values()) {
+    if (!type.customDepthMaterial) continue;
+    const mesh = createTreeInstancedMesh(type.geo, type.mat, 1, type.useColor);
+    mesh.customDepthMaterial = type.customDepthMaterial;
+    mesh.castShadow = true;
+    add(mesh);
+  }
   let ribbonGeo = null;
   {
     ribbonGeo = new THREE.BufferGeometry();

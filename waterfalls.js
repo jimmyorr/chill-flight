@@ -6,6 +6,8 @@
 // see-through and don't write depth, so the anime outlines leave them alone.
 import * as THREE from 'three';
 import {WATER_LEVEL, createMaterial} from './constants.js';
+import {hooks} from './hooks.js';
+import {scene} from './scene.js';
 import {waterUniforms} from './terrain-geometry.js';
 
 // Value noise for the streaks and foam
@@ -22,22 +24,26 @@ const NOISE_GLSL = `
   }
 `;
 
-// A see-through water material whose color and opacity come from `pattern`
-// (GLSL that sets float shade and float alpha from vec2 vFallUv and uTime),
-// on top of the game's usual lighting and fog
-// (falling water by default: white, and bright even on the shaded side of a
+// What each see-through water material draws (uFallKind). They share one shader,
+// so the loading screen can prepare it (hooks.warmUps below): five of them,
+// first needed when a waterfall came into view, stopped an iPhone for 1.5
+// seconds in flight
+const FALL = 0;
+const FOAM = 1;
+const STREAM = 2;
+const POND = 3;
+const MIST = 4;
+
+// A see-through water material whose color and opacity come from the pattern
+// for its `kind` (GLSL below that sets float shade and float alpha from vec2
+// vFallUv, vec4 vFallMeta and uTime), on top of the game's usual lighting and
+// fog (falling water by default: white, and bright even on the shaded side of a
 // cliff)
 function fallMaterial(
-  pattern,
+  kind,
   color = 0xe8f6fc,
   emissive = 0x5d7380,
-  {
-    billboard = false,
-    vertexHeader = '',
-    vertexBody = '',
-    fragmentHeader = '',
-    crestColor = null,
-  } = {}
+  crestColor = 0
 ) {
   const mat = createMaterial({
     color,
@@ -49,47 +55,47 @@ function fallMaterial(
     forceSinglePass: true,
   });
   mat.userData.noShadow = true;
-  const uCrestColor = crestColor ? {value: new THREE.Color(crestColor)} : null;
+  const uFallKind = {value: kind};
+  const uCrestColor = {value: new THREE.Color(crestColor)};
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     shader.uniforms.uTime = waterUniforms.uTime;
-    if (uCrestColor) shader.uniforms.uCrestColor = uCrestColor;
-    if (billboard) {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          'void main() {',
-          `varying vec2 vFallUv;\nattribute vec3 aPuffCenter;\nattribute float aPuffScale;\n${vertexHeader}\nvoid main() {`
-        )
-        .replace(
-          '#include <uv_vertex>',
-          `#include <uv_vertex>\nvFallUv = uv;\n${vertexBody}`
-        )
-        .replace(
-          '#include <project_vertex>',
-          `vec3 worldCenter = (modelMatrix * vec4(aPuffCenter, 1.0)).xyz;
-          vWorldPosition = worldCenter;
-          vec4 mvPosition = viewMatrix * vec4(worldCenter, 1.0);
-          mvPosition.xy += position.xy * aPuffScale;
-          gl_Position = projectionMatrix * mvPosition;`
-        );
-    } else {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          'void main() {',
-          `varying vec2 vFallUv;\n${vertexHeader}\nvoid main() {`
-        )
-        .replace(
-          '#include <uv_vertex>',
-          `#include <uv_vertex>\nvFallUv = uv;\n${vertexBody}`
-        );
-    }
+    shader.uniforms.uFallKind = uFallKind;
+    shader.uniforms.uCrestColor = uCrestColor;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        'void main() {',
+        `uniform int uFallKind;
+        attribute vec4 aFallMeta;
+        varying vec2 vFallUv;
+        varying vec3 vFallMeta;
+        void main() {`
+      )
+      .replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+        vFallUv = uv;
+        vFallMeta = aFallMeta.xyz;`
+      )
+      // Mist faces the camera: puffs of size w around the point xyz
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        if (uFallKind == ${MIST}) {
+          mvPosition = viewMatrix * (modelMatrix * vec4(aFallMeta.xyz, 1.0));
+          mvPosition.xy += position.xy * aFallMeta.w;
+          gl_Position = projectionMatrix * mvPosition;
+        }`
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         'void main() {',
         `uniform float uTime;
+        uniform int uFallKind;
+        uniform vec3 uCrestColor;
         varying vec2 vFallUv;
-        ${fragmentHeader}
+        varying vec3 vFallMeta;
         ${NOISE_GLSL}
         void main() {`
       )
@@ -99,16 +105,25 @@ function fallMaterial(
         {
           float shade = 1.0;
           float alpha = 1.0;
-          ${pattern}
+          if (uFallKind == ${FALL}) {
+            ${FALL_PATTERN}
+          } else if (uFallKind == ${FOAM}) {
+            ${FOAM_PATTERN}
+          } else if (uFallKind == ${STREAM}) {
+            ${STREAM_PATTERN}
+          } else if (uFallKind == ${POND}) {
+            ${POND_PATTERN}
+          } else {
+            ${MIST_PATTERN}
+          }
           diffuseColor.rgb *= shade;
           diffuseColor.a *= alpha;
         }`
       );
   };
   // three.js shares one compiled program between materials whose
-  // onBeforeCompile reads the same, as all of these do, so tell them apart
-  mat.customProgramCacheKey = () =>
-    pattern + (billboard ? '_bb' : '') + vertexHeader;
+  // onBeforeCompile reads the same, but createMaterial's others read otherwise
+  mat.customProgramCacheKey = () => 'waterfall';
   return mat;
 }
 
@@ -146,18 +161,10 @@ const FALL_PATTERN = `
   float density = mix(mix(0.76, 1.0, streak), mix(0.90, 1.0, streak), brinkSolid);
   alpha = edge * smoothstep(0.0, 11.0, v + (streak - 0.5) * 4.0) * density;
 `;
-const fallMat = fallMaterial(FALL_PATTERN, 0xe8f6fc, 0x5d7380, {
-  fragmentHeader: 'uniform vec3 uCrestColor;',
-  crestColor: 0x3a9be0,
-});
-const oasisFallMat = fallMaterial(FALL_PATTERN, 0xe8f6fc, 0x5d7380, {
-  fragmentHeader: 'uniform vec3 uCrestColor;',
-  crestColor: 0x1db2c4,
-});
 
 // The foam where it lands: radiating ripples and churning boil spreading outward
 // and thinning gracefully at the edges (uv centered on the landing point)
-const foamMat = fallMaterial(`
+const FOAM_PATTERN = `
   vec2 c = vFallUv - 0.5;
   float r = length(c) * 2.0;
   float a = atan(c.y, c.x);
@@ -177,19 +184,19 @@ const foamMat = fallMaterial(`
 
   shade = mix(0.92, 1.12, churn);
   alpha = edgeFade * (boil * 0.72 + streaks * 0.62) * 0.82;
-`);
+`;
 
 // The stream feeding the fall (and its spring pool head when there is no
 // separate enclosed tarn): u across, v downstream in world units, and
-// aStreamMeta = (toLip, headAlpha, poolMix). Calm ripples in the spring pool
+// aFallMeta = (toLip, headAlpha, poolMix). Calm ripples in the spring pool
 // give way to drifting flecks in the channel, then churn into ragged tongues
 // of white foam and fade out as the fall takes over at the brink.
 const STREAM_PATTERN = `
   float u = vFallUv.x;
   float v = vFallUv.y;
-  float toLip = vStreamMeta.x;
-  float headAlpha = vStreamMeta.y;
-  float poolMix = vStreamMeta.z;
+  float toLip = vFallMeta.x;
+  float headAlpha = vFallMeta.y;
+  float poolMix = vFallMeta.z;
 
   vec2 poolUv = vec2((u - 0.5) * 2.2, v * 0.05);
   float poolRipple = fallNoise(poolUv * 5.5 + vec2(uTime * 0.14, -uTime * 0.10)) * 0.65
@@ -215,54 +222,19 @@ const STREAM_PATTERN = `
   float lipFade = smoothstep(-1.5, 9.0, lipStreak);
   alpha = edge * headAlpha * lipFade * 0.94;
 `;
-const STREAM_SHADER_OPTS = {
-  vertexHeader: 'attribute vec3 aStreamMeta;\nvarying vec3 vStreamMeta;',
-  vertexBody: 'vStreamMeta = aStreamMeta;',
-  fragmentHeader: 'varying vec3 vStreamMeta;',
-};
-const streamMat = fallMaterial(
-  STREAM_PATTERN,
-  0x2b8fdb,
-  0x0a1c2a,
-  STREAM_SHADER_OPTS
-);
-const oasisStreamMat = fallMaterial(
-  STREAM_PATTERN,
-  0x18a3b5,
-  0x082228,
-  STREAM_SHADER_OPTS
-);
 
 // An enclosed tarn at the stream's source: vFallUv is world-scaled around the
-// middle so ripples stay uniform even in an oval hollow, and aPondShore runs
+// middle so ripples stay uniform even in an oval hollow, and aFallMeta.x runs
 // from 0 in the middle to 1 at the shore.
 const POND_PATTERN = `
-  float shore = vPondShore;
+  float shore = vFallMeta.x;
   float ripple = fallNoise(vFallUv * 7.5 + vec2(uTime * 0.14, -uTime * 0.10)) * 0.65
                + fallNoise(vFallUv * 15.0 - vec2(uTime * 0.08, uTime * 0.13)) * 0.35;
   shade = mix(0.92, 1.06, ripple) * mix(1.0, 1.15, smoothstep(0.58, 0.90, shore));
   alpha = (1.0 - smoothstep(0.88, 1.0, shore)) * 0.94;
 `;
-const POND_SHADER_OPTS = {
-  vertexHeader: 'attribute float aPondShore;\nvarying float vPondShore;',
-  vertexBody: 'vPondShore = aPondShore;',
-  fragmentHeader: 'varying float vPondShore;',
-};
-const pondMat = fallMaterial(
-  POND_PATTERN,
-  0x2b8fdb,
-  0x0a1c2a,
-  POND_SHADER_OPTS
-);
-const oasisPondMat = fallMaterial(
-  POND_PATTERN,
-  0x18a3b5,
-  0x082228,
-  POND_SHADER_OPTS
-);
 
-const mistMat = fallMaterial(
-  `
+const MIST_PATTERN = `
   vec2 c = vFallUv - 0.5;
   float r = length(c) * 2.0;
   if (r >= 1.0) discard;
@@ -280,11 +252,28 @@ const mistMat = fallMaterial(
 
   shade = mix(0.94, 1.14, noise);
   alpha = soft * soft * billow * 0.55;
-`,
-  0xf0f8ff,
-  0x22303a,
-  {billboard: true}
-);
+`;
+
+const fallMat = fallMaterial(FALL, undefined, undefined, 0x3a9be0);
+const oasisFallMat = fallMaterial(FALL, undefined, undefined, 0x1db2c4);
+const foamMat = fallMaterial(FOAM);
+const streamMat = fallMaterial(STREAM, 0x2b8fdb, 0x0a1c2a);
+const oasisStreamMat = fallMaterial(STREAM, 0x18a3b5, 0x082228);
+const pondMat = fallMaterial(POND, 0x2b8fdb, 0x0a1c2a);
+const oasisPondMat = fallMaterial(POND, 0x18a3b5, 0x082228);
+const mistMat = fallMaterial(MIST, 0xf0f8ff, 0x22303a);
+
+// For the loading screen's warm-up (hooks.warmUps): their shader, as the first
+// waterfall may come into view long after
+hooks.warmUps.push(async (at) => {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fallMat);
+  mesh.position.copy(at);
+  scene.add(mesh);
+  return () => {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+  };
+});
 
 // Batches all 5 mist puffs of a waterfall into one 10-triangle billboard mesh
 function createMistPlume(bx, bz, mistSize, spread, pointsLen) {
@@ -303,8 +292,7 @@ function createMistPlume(bx, bz, mistSize, spread, pointsLen) {
   const pos = new Float32Array(n * 4 * 3);
   const normals = new Float32Array(n * 4 * 3);
   const uvs = new Float32Array(n * 4 * 2);
-  const centers = new Float32Array(n * 4 * 3);
-  const scales = new Float32Array(n * 4);
+  const puffs = new Float32Array(n * 4 * 4);
   const idx = new Uint16Array(n * 6);
   const corners = [
     [-0.5, 0.5, 0, 1],
@@ -322,10 +310,7 @@ function createMistPlume(bx, bz, mistSize, spread, pointsLen) {
       normals[v * 3 + 2] = 1;
       uvs[v * 2] = corners[k][2];
       uvs[v * 2 + 1] = corners[k][3];
-      centers[v * 3] = cx;
-      centers[v * 3 + 1] = cy;
-      centers[v * 3 + 2] = cz;
-      scales[v] = s;
+      puffs.set([cx, cy, cz, s], v * 4);
     }
     const base = p * 4;
     idx.set([base, base + 2, base + 1, base + 2, base + 3, base + 1], p * 6);
@@ -334,8 +319,7 @@ function createMistPlume(bx, bz, mistSize, spread, pointsLen) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setAttribute('aPuffCenter', new THREE.BufferAttribute(centers, 3));
-  geo.setAttribute('aPuffScale', new THREE.BufferAttribute(scales, 1));
+  geo.setAttribute('aFallMeta', new THREE.BufferAttribute(puffs, 4));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.boundingSphere = new THREE.Sphere(
     new THREE.Vector3(bx, WATER_LEVEL + mistSize * 0.35, bz),
@@ -671,7 +655,7 @@ function createStream(points, ground, pond, leap, material, streamSegments) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('aStreamMeta', new THREE.Float32BufferAttribute(metas, 3));
+  geo.setAttribute('aFallMeta', new THREE.Float32BufferAttribute(metas, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.userData.unique = true;
@@ -804,7 +788,7 @@ function createPond(x0, z0, outX, outZ, ground, material, streamSegments) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('aPondShore', new THREE.Float32BufferAttribute(shores, 1));
+  geo.setAttribute('aFallMeta', new THREE.Float32BufferAttribute(shores, 1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   geo.userData.unique = true;
