@@ -1505,6 +1505,13 @@ export default {
   'Hook!': 'Sambar!',
   'Ease off': 'Kendurkan',
   'Hold to reel': 'Tahan untuk menggulung',
+  'Bites most at sunrise and sunset':
+    'Paling sering menggigit saat matahari terbit dan terbenam',
+  'Bites most at night': 'Paling sering menggigit di malam hari',
+  'Bites most by day': 'Paling sering menggigit di siang hari',
+  'Bites most in the rain': 'Paling sering menggigit saat hujan',
+  'Turns up at any time': 'Muncul kapan saja',
+  'Biting now': 'Sedang menggigit',
   'Catch log': 'Catatan tangkapan',
   'New species': 'Spesies baru',
   Keep: 'Simpan',

@@ -85,6 +85,7 @@ export const FISHING_CATCHES = [
     minCm: 26,
     maxCm: 48,
     weight: 4,
+    bites: 'rain',
     colors: {body: 0x6ea69e, belly: 0xeadfd0, accent: 0xe27c8c, fin: 0x4b7470},
   },
   {
@@ -96,6 +97,7 @@ export const FISHING_CATCHES = [
     minCm: 30,
     maxCm: 58,
     weight: 3,
+    bites: 'low',
     colors: {body: 0xf09b36, belly: 0xffe5a8, accent: 0xd94b2b, fin: 0xf5be58},
   },
   {
@@ -107,6 +109,7 @@ export const FISHING_CATCHES = [
     minCm: 14,
     maxCm: 26,
     weight: 4,
+    bites: 'day',
     colors: {body: 0x4c9e8a, belly: 0xf4c359, accent: 0xe06c3a, fin: 0x3b7a6b},
   },
   {
@@ -118,6 +121,7 @@ export const FISHING_CATCHES = [
     minCm: 16,
     maxCm: 24,
     weight: 1.5,
+    bites: 'day',
     colors: {body: 0x3e6b46, belly: 0xd6b868, accent: 0xd95f36, fin: 0x2d4e34},
   },
   {
@@ -142,6 +146,7 @@ export const FISHING_CATCHES = [
     minCm: 28,
     maxCm: 44,
     weight: 4,
+    bites: 'rain',
     colors: {body: 0x5c89ad, belly: 0xe3edf5, accent: 0x294b6b, fin: 0x466d8c},
   },
   {
@@ -153,6 +158,7 @@ export const FISHING_CATCHES = [
     minCm: 32,
     maxCm: 56,
     weight: 3.5,
+    bites: 'night',
     colors: {body: 0xd9564a, belly: 0xf7cfc4, accent: 0xf29f6d, fin: 0xb33f36},
   },
   {
@@ -164,6 +170,7 @@ export const FISHING_CATCHES = [
     minCm: 36,
     maxCm: 64,
     weight: 3.5,
+    bites: 'low',
     colors: {body: 0x5d7a8a, belly: 0xdce6eb, accent: 0x3c525e, fin: 0x4a6370},
   },
   {
@@ -199,6 +206,7 @@ export const FISHING_CATCHES = [
     minCm: 55,
     maxCm: 98,
     weight: 3.5,
+    bites: 'low',
     colors: {body: 0x2c568a, belly: 0xdce7f2, accent: 0xf2c94c, fin: 0x1d3b63},
   },
   {
@@ -210,6 +218,7 @@ export const FISHING_CATCHES = [
     minCm: 50,
     maxCm: 88,
     weight: 3.2,
+    bites: 'day',
     colors: {body: 0x2cb59b, belly: 0xf5d451, accent: 0x3478d6, fin: 0x1f8a75},
   },
   {
@@ -221,6 +230,7 @@ export const FISHING_CATCHES = [
     minCm: 24,
     maxCm: 38,
     weight: 3.5,
+    bites: 'rain',
     colors: {body: 0x4a7fc4, belly: 0xe8f1fa, accent: 0x7bc8f2, fin: 0x62a4e0},
   },
   {
@@ -232,7 +242,7 @@ export const FISHING_CATCHES = [
     minCm: 28,
     maxCm: 48,
     weight: 1.8,
-    nightBoost: 3.0,
+    bites: 'night',
     colors: {body: 0xb874d9, belly: 0xf5d9ff, accent: 0x6ce8e0, fin: 0x8f52b0},
   },
   {
@@ -586,10 +596,33 @@ export function findFishingSpots(getElevation, blocked, seed, waterLevel = 40) {
   ];
 }
 
-// --- CATCH PICKER & SESSION LOG ---
+// --- HABITS ---
+// Most fish bite best at one time of day, or in the rain (`bites` in the
+// catches above). They still turn up now and then the rest of the time.
+export const HABIT = {
+  MORE: 3,
+  LESS: 0.4,
+  NIGHT: -0.04,
+  LOW_SUN: 0.3,
+  RAIN: 0.2,
+};
+// What it's like out: the time by the sun's height, and whether it rains
+export function outNow(sunY, rain = 0) {
+  return {
+    time: sunY < HABIT.NIGHT ? 'night' : sunY < HABIT.LOW_SUN ? 'low' : 'day',
+    rain: rain > HABIT.RAIN,
+  };
+}
+export const FAIR_DAY = {time: 'day', rain: false};
+export const bitesNow = (item, now) =>
+  item.bites === 'rain' ? now.rain : item.bites === now.time;
+const habitWeight = (item, now) =>
+  !item.bites ? 1 : bitesNow(item, now) ? HABIT.MORE : HABIT.LESS;
+
+// --- CATCH PICKER & JOURNAL ---
 export function pickCatch(
   spotId,
-  isNight = false,
+  now = FAIR_DAY,
   rng = Math.random,
   sizeBias = false
 ) {
@@ -597,7 +630,7 @@ export function pickCatch(
   const list = pool.length ? pool : FISHING_CATCHES;
   let total = 0;
   const weights = list.map((item) => {
-    const w = item.weight * (isNight && item.nightBoost ? item.nightBoost : 1);
+    const w = item.weight * habitWeight(item, now);
     total += w;
     return w;
   });
@@ -651,6 +684,21 @@ export function recordCatch(log, item, kept = false) {
     keptCount: (prev ? prev.keptCount : 0) + (kept ? 1 : 0),
   };
   return {isNewSpecies, isNewBest, prevBestCm, kept};
+}
+
+// The journal as it was saved, leaving out anything that doesn't make sense
+export function readJournal(saved) {
+  const journal = {};
+  for (const {id, minCm, maxCm} of FISHING_CATCHES) {
+    const {count, bestCm, keptCount} = saved?.[id] ?? {};
+    if (!(count >= 1) || !(bestCm >= minCm && bestCm <= maxCm)) continue;
+    journal[id] = {
+      count: Math.floor(count),
+      bestCm,
+      keptCount: keptCount >= 0 ? Math.floor(keptCount) : 0,
+    };
+  }
+  return journal;
 }
 
 // --- ANALYTIC WATER RIPPLES ---
@@ -961,7 +1009,7 @@ export function releaseCast(fs, originX, originZ, yaw, waterY, maxDist = null) {
   return true;
 }
 
-function beginReeling(fs, isNight) {
+function beginReeling(fs, now) {
   const hookDist = Math.hypot(
     fs.bobber.startX - fs.bobber.x,
     fs.bobber.startZ - fs.bobber.z
@@ -969,7 +1017,7 @@ function beginReeling(fs, isNight) {
   fs.hookDist = hookDist;
   const catchItem = pickCatch(
     fs.spotId,
-    isNight,
+    now,
     fs.rng,
     fs.inSwirl || hookDist >= 85
   );
@@ -992,9 +1040,9 @@ function beginReeling(fs, isNight) {
   fs.phaseTime = 0;
 }
 
-export function pullLine(fs, isNight = false) {
+export function pullLine(fs, now = FAIR_DAY) {
   if (fs.phase === 'bite') {
-    beginReeling(fs, isNight);
+    beginReeling(fs, now);
     return 'hooked';
   }
   if (fs.phase === 'waiting') {
@@ -1033,7 +1081,7 @@ export function dismissCatch(fs, action = 'keep', force = false) {
 export function stepFishing(
   fs,
   delta,
-  isNight = false,
+  now = FAIR_DAY,
   castOrigin = null,
   castYaw = 0,
   waterY = 40,
@@ -1159,11 +1207,11 @@ export function stepFishing(
     if (fs.teaseStrikeTimer > 0) {
       fs.teaseStrikeTimer -= delta;
       if (fs.teaseStrikeTimer <= 0) {
-        beginReeling(fs, isNight);
+        beginReeling(fs, now);
         events.push('hooked');
       }
     } else if (fs.chillMode && fs.phaseTime >= 0.85) {
-      beginReeling(fs, isNight);
+      beginReeling(fs, now);
       events.push('hooked');
     } else if (fs.phaseTime >= BITE_WINDOW) {
       // Chill: the fish gently swims off and another comes along soon
@@ -1282,7 +1330,7 @@ export function stepFishing(
   } else if (fs.phase === 'landing') {
     if (fs.phaseTime >= LANDING_LEAP_TIME) {
       const catchItem =
-        fs.hookedCatch || pickCatch(fs.spotId, isNight, fs.rng, fs.inSwirl);
+        fs.hookedCatch || pickCatch(fs.spotId, now, fs.rng, fs.inSwirl);
       fs.lastCatch = catchItem;
       fs.caughtCount++;
       fs.basket.unshift(catchItem);

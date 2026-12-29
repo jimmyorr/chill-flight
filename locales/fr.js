@@ -1498,6 +1498,13 @@ export default {
   'Hook!': 'Ferrer !',
   'Ease off': 'Relâcher',
   'Hold to reel': 'Maintenir pour mouliner',
+  'Bites most at sunrise and sunset':
+    'Mord surtout au lever et au coucher du soleil',
+  'Bites most at night': 'Mord surtout la nuit',
+  'Bites most by day': 'Mord surtout le jour',
+  'Bites most in the rain': 'Mord surtout sous la pluie',
+  'Turns up at any time': 'Apparaît à toute heure',
+  'Biting now': 'Mord en ce moment',
   'Catch log': 'Carnet de pêche',
   'New species': 'Nouvelle espèce',
   Keep: 'Garder',

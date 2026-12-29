@@ -7064,6 +7064,7 @@ body:is(.photo-mode, .riding)
   z-index: 5;
 }
 .fishing-log {
+  box-sizing: border-box;
   width: min(350px, calc(100vw - 28px));
   max-height: min(68vh, 460px);
   display: flex;
@@ -7138,20 +7139,15 @@ body:is(.photo-mode, .riding)
   gap: 10px;
   padding: 8px 10px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  opacity: 0.62;
+  background: rgba(255, 255, 255, 0.08);
 }
 .fishing-log-row.caught {
-  background: rgba(255, 255, 255, 0.09);
-  opacity: 1;
+  background: rgba(255, 255, 255, 0.15);
 }
-.fishing-log-dot {
-  width: 18px;
-  height: 18px;
+.fishing-log-picture {
+  width: 58px;
+  height: 38px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.25);
 }
 .fishing-log-info {
   display: flex;
@@ -7168,6 +7164,9 @@ body:is(.photo-mode, .riding)
   font-size: 11px;
   color: rgba(255, 255, 255, 0.72);
   font-variant-numeric: tabular-nums;
+}
+.fishing-log-info small.biting {
+  color: #7de8cf;
 }
 .fishing-log-qty {
   font-size: 12px;

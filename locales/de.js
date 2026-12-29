@@ -1505,6 +1505,13 @@ export default {
   'Hook!': 'Anbiss!',
   'Ease off': 'Nachlassen',
   'Hold to reel': 'Halten zum Einholen',
+  'Bites most at sunrise and sunset':
+    'Beißt am besten bei Sonnenauf- und -untergang',
+  'Bites most at night': 'Beißt am besten nachts',
+  'Bites most by day': 'Beißt am besten tagsüber',
+  'Bites most in the rain': 'Beißt am besten bei Regen',
+  'Turns up at any time': 'Taucht jederzeit auf',
+  'Biting now': 'Beißt gerade',
   'Catch log': 'Fangbuch',
   'New species': 'Neue Art',
   Keep: 'Behalten',

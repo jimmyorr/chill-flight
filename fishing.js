@@ -39,6 +39,7 @@ import {
   waterUniforms,
 } from './terrain-geometry.js';
 import {drawnGroundHeight, isGroundDrawn} from './terrain-chunks.js';
+import {precipitation} from './weather-manager.js';
 import {hooks} from './hooks.js';
 import {IMPERIAL, t} from './i18n.js';
 import {log} from './logger.js';
@@ -97,6 +98,9 @@ import {
   stepAmbientFish,
   stepFishing,
   stepSwirls,
+  bitesNow,
+  outNow,
+  readJournal,
 } from './fishing-logic.js';
 import {
   FISHING_DOG_SEAT,
@@ -158,7 +162,25 @@ const startSpotId = parseStartSpot(fishingParam);
 // Cached scenic spots for the active world seed & in-session Catch log
 let cachedSeed = null;
 let cachedSpots = [];
-const sessionLog = {};
+const JOURNAL_KEY = 'chill_flight_fishing';
+// Every kind you've caught, on this device: {id: {count, bestCm, keptCount}}
+const journal = savedJournal();
+function savedJournal() {
+  try {
+    return readJournal(JSON.parse(localStorage.getItem(JOURNAL_KEY)));
+  } catch {
+    return {}; // (nothing kept, or storage unavailable)
+  }
+}
+function keepJournal() {
+  try {
+    localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal));
+  } catch {
+    // (storage unavailable)
+  }
+}
+const conditions = () =>
+  outNow(terrainUniforms.uSunDirection.value.y, precipitation.rain);
 let sessionCaughtCount = 0;
 
 const inTheWay = (x, z) =>
@@ -1137,9 +1159,79 @@ let ui = null;
 const look = lookAbout([-0.68, 0.88]);
 const heldKeys = new Set();
 
+const SPOT_NAMES = {pond: 'Pond', pier: 'Pier', boat: 'Fishing boat'};
+function habitText({bites}) {
+  if (bites === 'low') return t('Bites most at sunrise and sunset');
+  if (bites === 'night') return t('Bites most at night');
+  if (bites === 'day') return t('Bites most by day');
+  if (bites === 'rain') return t('Bites most in the rain');
+  return t('Turns up at any time');
+}
+
+// A small picture of a catch for the log, drawn flat from its own model:
+// in its colours once you've caught it, and only its dark shape before that
+const PICTURE = {W: 58, H: 38, TURN: 0.45, TIP: 0.35};
+const pictures = new Map();
+function catchPicture(item, known) {
+  const key = `${item.id}:${known}`;
+  if (pictures.has(key)) return pictures.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.className = 'fishing-log-picture';
+  canvas.width = PICTURE.W * 2;
+  canvas.height = PICTURE.H * 2;
+  pictures.set(key, canvas);
+  const made = catchModel(item.shape, item.colors);
+  const flat = made.index ? made.toNonIndexed() : made;
+  // Seen from its side, a little from the front and from above
+  flat.rotateY(-Math.PI / 2 + PICTURE.TURN).rotateX(PICTURE.TIP);
+  flat.computeBoundingBox();
+  const {min, max} = flat.boundingBox;
+  const scale = Math.min(
+    (canvas.width - 6) / (max.x - min.x),
+    (canvas.height - 6) / (max.y - min.y)
+  );
+  const pos = flat.attributes.position;
+  const col = flat.attributes.color;
+  const px = (i) =>
+    canvas.width / 2 + (pos.getX(i) - (min.x + max.x) / 2) * scale;
+  const py = (i) =>
+    canvas.height / 2 - (pos.getY(i) - (min.y + max.y) / 2) * scale;
+  const faces = [];
+  for (let i = 0; i < pos.count; i += 3) {
+    faces.push({i, z: pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)});
+  }
+  faces.sort((a, b) => a.z - b.z);
+  const ctx = canvas.getContext('2d');
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (const {i} of faces) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1).sub(a);
+    c.fromBufferAttribute(pos, i + 2).sub(a);
+    b.cross(c).normalize();
+    const light = 0.72 + 0.28 * Math.max(b.y * 0.8 + b.z * 0.6, -0.5);
+    const part = (v) => Math.round(Math.min(v * light, 1) * 255);
+    ctx.fillStyle = known
+      ? `rgb(${part(col.getX(i))}, ${part(col.getY(i))}, ${part(col.getZ(i))})`
+      : '#0a1118';
+    ctx.strokeStyle = ctx.fillStyle; // (closes the hairlines between faces)
+    ctx.beginPath();
+    ctx.moveTo(px(i), py(i));
+    ctx.lineTo(px(i + 1), py(i + 1));
+    ctx.lineTo(px(i + 2), py(i + 2));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (flat !== made) flat.dispose();
+  made.dispose();
+  return canvas;
+}
+
 function renderCatchLogList(filter = 'all') {
   if (!ui) return;
-  const foundCount = Object.keys(sessionLog).length;
+  const foundCount = Object.keys(journal).length;
   ui.logCountEl.textContent = t('{found}/{total} found', {
     found: foundCount,
     total: FISHING_CATCHES.length,
@@ -1151,35 +1243,29 @@ function renderCatchLogList(filter = 'all') {
     filter === 'all'
       ? FISHING_CATCHES
       : FISHING_CATCHES.filter((c) => c.spot === filter);
+  const now = conditions();
   const rows = [];
   for (const item of items) {
-    const rec = sessionLog[item.id];
+    const rec = journal[item.id];
     const row = document.createElement('div');
     row.className = rec ? 'fishing-log-row caught' : 'fishing-log-row';
-    const dot = document.createElement('span');
-    dot.className = 'fishing-log-dot';
-    if (rec) {
-      const c1 = `#${item.colors.body.toString(16).padStart(6, '0')}`;
-      const c2 = `#${item.colors.accent.toString(16).padStart(6, '0')}`;
-      dot.style.background = `linear-gradient(135deg, ${c1} 55%, ${c2} 55%)`;
-    }
     const info = document.createElement('div');
     info.className = 'fishing-log-info';
     const title = document.createElement('b');
-    title.textContent = rec ? t(item.name) : item.nightBoost ? '??? ☾' : '???';
+    title.textContent = rec ? t(item.name) : '???';
     const sub = document.createElement('small');
-    sub.textContent = rec
-      ? bestSize(rec.bestCm)
-      : item.spot === 'pond'
-        ? t('Pond')
-        : item.spot === 'pier'
-          ? t('Pier')
-          : t('Fishing boat');
-    info.append(title, sub);
+    sub.textContent = rec ? bestSize(rec.bestCm) : t(SPOT_NAMES[item.spot]);
+    const habit = document.createElement('small');
+    const biting = bitesNow(item, now);
+    habit.className = biting ? 'biting' : '';
+    habit.textContent = biting
+      ? `${habitText(item)} · ${t('Biting now')}`
+      : habitText(item);
+    info.append(title, sub, habit);
     const count = document.createElement('span');
     count.className = 'fishing-log-qty';
     count.textContent = rec ? `×${rec.count}` : '';
-    row.append(dot, info, count);
+    row.append(catchPicture(item, Boolean(rec)), info, count);
     rows.push(row);
   }
   ui.logListEl.replaceChildren(...rows);
@@ -1606,7 +1692,7 @@ function updateActionUI() {
   ui.chillBtn.classList.toggle('active', fstate.chillMode);
   ui.chillBtn.setAttribute('aria-pressed', fstate.chillMode ? 'true' : 'false');
 
-  const found = Object.keys(sessionLog).length;
+  const found = Object.keys(journal).length;
   ui.countEl.textContent = `${t('Catch log')} · ${found}/${FISHING_CATCHES.length}`;
 
   if (isCaught) {
@@ -1637,7 +1723,7 @@ function showCatchCard(item, meta = null) {
     ui.catchBadgesEl.appendChild(b);
   }
   ui.catchNameEl.textContent = t(item.name);
-  const rec = sessionLog[item.id];
+  const rec = journal[item.id];
   const sizeLine =
     rec && rec.count > 1 && !meta?.isNewBest
       ? `${sizeText(item.sizeCm)} · ${bestSize(rec.bestCm)}`
@@ -1698,6 +1784,7 @@ function handleDismissCatch(action = 'keep') {
   if (!fstate || fstate.phase !== 'caught') return;
   const res = dismissCatch(fstate, action, false);
   if (!res) return;
+  keepJournal();
   showCatchCard(null);
   showCatchModel(null);
   if (res === 'released') {
@@ -1726,8 +1813,7 @@ function handleActionPress() {
       updateActionUI();
     }
   } else if (fstate.phase === 'bite') {
-    const isNight = terrainUniforms.uSunDirection.value.y < -0.04;
-    const res = pullLine(fstate, isNight);
+    const res = pullLine(fstate, conditions());
     if (res === 'hooked') {
       // Carry pointer/key hold smoothly into reeling so players need not re-press
       setActionHeld(fstate, true);
@@ -1788,7 +1874,7 @@ function settleSpot(which) {
   fstate = createFishingState(
     spot.id,
     (ChillFlightLogic.WORLD_SEED || 1) + spotIdx * 97 + sessionCaughtCount * 13,
-    sessionLog
+    journal
   );
   fstate.caughtCount = sessionCaughtCount;
   fstate.chillMode = prevChill;
@@ -2019,7 +2105,6 @@ function stepFishingFrame(delta) {
   const dt = Math.min(delta, 0.1);
   const wTime = waterUniforms.uTime.value;
   const sunY = terrainUniforms.uSunDirection.value.y;
-  const isNight = sunY < -0.04;
   const orig = castOriginWorld();
   const maxDistAt = (angle) => waterCapFor(orig, angle);
 
@@ -2044,7 +2129,7 @@ function stepFishingFrame(delta) {
   const events = stepFishing(
     fstate,
     dt,
-    isNight,
+    conditions(),
     orig,
     spot.yaw,
     WATER_LEVEL,
@@ -2114,8 +2199,8 @@ function stepFishingFrame(delta) {
     } else if (ev === 'landing') {
       const special =
         fstate.hookedCatch &&
-        (!sessionLog[fstate.hookedCatch.id] ||
-          fstate.hookedCatch.sizeCm > sessionLog[fstate.hookedCatch.id].bestCm);
+        (!journal[fstate.hookedCatch.id] ||
+          fstate.hookedCatch.sizeCm > journal[fstate.hookedCatch.id].bestCm);
       playFishingCatch(Boolean(special));
       notificationHaptic('SUCCESS');
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.45);
@@ -2130,6 +2215,7 @@ function stepFishingFrame(delta) {
         showCatchModel(fstate.hookedCatch);
       }
     } else if (ev === 'caught') {
+      keepJournal();
       sessionCaughtCount = fstate.caughtCount;
       showCatchCard(fstate.lastCatch, fstate.lastCatchMeta);
       const wantKey = fstate.lastCatch
@@ -2139,6 +2225,7 @@ function stepFishingFrame(delta) {
         showCatchModel(fstate.lastCatch);
       }
     } else if (ev === 'kept') {
+      keepJournal();
       showCatchCard(null);
       showCatchModel(null);
     }
@@ -2732,7 +2819,7 @@ export const isFishing = () => active;
 export const __fishing = {
   spots: () => getSpots(),
   state: () => fstate,
-  log: () => sessionLog,
+  log: () => journal,
   cast: () => {
     handleActionPress();
     handleActionRelease();

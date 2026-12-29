@@ -1492,6 +1492,13 @@ export default {
   'Hook!': 'Zacięcie!',
   'Ease off': 'Poluzuj',
   'Hold to reel': 'Przytrzymaj, by zwijać',
+  'Bites most at sunrise and sunset':
+    'Najlepiej bierze o wschodzie i zachodzie słońca',
+  'Bites most at night': 'Najlepiej bierze nocą',
+  'Bites most by day': 'Najlepiej bierze za dnia',
+  'Bites most in the rain': 'Najlepiej bierze w deszczu',
+  'Turns up at any time': 'Trafia się o każdej porze',
+  'Biting now': 'Teraz bierze',
   'Catch log': 'Dziennik połowów',
   'New species': 'Nowy gatunek',
   Keep: 'Zachowaj',

@@ -1495,6 +1495,13 @@ export default {
   'Hook!': 'Takıldı!',
   'Ease off': 'Gevşet',
   'Hold to reel': 'Sarmak için basılı tut',
+  'Bites most at sunrise and sunset':
+    'En çok gün doğumunda ve gün batımında vurur',
+  'Bites most at night': 'En çok gece vurur',
+  'Bites most by day': 'En çok gündüz vurur',
+  'Bites most in the rain': 'En çok yağmurda vurur',
+  'Turns up at any time': 'Her zaman çıkabilir',
+  'Biting now': 'Şimdi vuruyor',
   'Catch log': 'Av günlüğü',
   'New species': 'Yeni tür',
   Keep: 'Sakla',

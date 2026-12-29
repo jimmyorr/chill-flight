@@ -31,6 +31,11 @@ import {
   findFishingSpots,
   makeFishingRng,
   maxWaterCastDist,
+  FAIR_DAY,
+  bitesNow,
+  outNow,
+  readJournal,
+  recordCatch,
   pickCatch,
   pullLine,
   releaseCast,
@@ -375,7 +380,7 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   let validAll = true;
   for (const spot of ['pond', 'pier', 'boat']) {
     for (let i = 0; i < 40; i++) {
-      const c = pickCatch(spot, false, rng);
+      const c = pickCatch(spot, FAIR_DAY, rng);
       if (c.spot !== spot || c.sizeCm < c.minCm || c.sizeCm > c.maxCm) {
         validAll = false;
       }
@@ -388,12 +393,52 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   const rDay = makeFishingRng(2026);
   const rNight = makeFishingRng(2026);
   for (let i = 0; i < 400; i++) {
-    if (pickCatch('boat', false, rDay).id === 'lantern-squid') daySquid++;
-    if (pickCatch('boat', true, rNight).id === 'lantern-squid') nightSquid++;
+    if (pickCatch('boat', FAIR_DAY, rDay).id === 'lantern-squid') daySquid++;
+    if (pickCatch('boat', outNow(-0.5), rNight).id === 'lantern-squid')
+      nightSquid++;
   }
   check(
     nightSquid > daySquid,
     `lantern squid is more common at night (${nightSquid} vs ${daySquid})`
+  );
+  for (const item of FISHING_CATCHES.filter((c) => c.bites)) {
+    const right =
+      item.bites === 'rain'
+        ? outNow(0.8, 1)
+        : outNow({night: -0.5, low: 0.1, day: 0.8}[item.bites]);
+    const wrong = item.bites === 'day' ? outNow(-0.5) : FAIR_DAY;
+    const tally = (now) => {
+      const r = makeFishingRng(99);
+      let n = 0;
+      for (let i = 0; i < 600; i++) {
+        if (pickCatch(item.spot, now, r).id === item.id) n++;
+      }
+      return n;
+    };
+    const [often, seldom] = [tally(right), tally(wrong)];
+    check(
+      bitesNow(item, right) && often > seldom * 2 && seldom > 10,
+      `${item.id} bites most at its own time (${often} against ${seldom}), but never only then`
+    );
+  }
+  const journal = {};
+  const caught = pickCatch('pond', FAIR_DAY, rDay);
+  recordCatch(journal, caught, true);
+  const back = readJournal(JSON.parse(JSON.stringify(journal)));
+  check(
+    back[caught.id]?.bestCm === caught.sizeCm && back[caught.id].count === 1,
+    'the journal reads back what was saved'
+  );
+  check(
+    [
+      null,
+      'x',
+      [],
+      {sunfish: {count: 'a'}},
+      {sunfish: {count: 1, bestCm: 900}},
+      {shark: {count: 1, bestCm: 9}},
+    ].every((bad) => Object.keys(readJournal(bad)).length === 0),
+    'a damaged journal reads as an empty one'
   );
   check(FISHING_CATCHES.length >= 12, 'catch catalog has rich cozy variety');
 }
