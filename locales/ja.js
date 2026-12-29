@@ -1018,6 +1018,9 @@ export default {
   Ski: 'スキーをする',
   'Drag left and right to steer, push up to go faster':
     '左右にドラッグで曲がり、上に押すと速くなります',
+  'Back to your last stop': '最後に止まった場所へ戻る',
+  'A good place to stop. The new button brings you back here.':
+    'いい場所で止まりました。新しいボタンでここに戻れます。',
   'Ski again': 'もう一度滑る',
   'Hang gliding': 'ハンググライダー',
   'Soar off giant peaks': '巨大な峰から滑空',

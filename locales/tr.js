@@ -1041,6 +1041,9 @@ export default {
   Ski: 'Kayak yap',
   'Drag left and right to steer, push up to go faster':
     'Dönmek için sağa sola sürükle, hızlanmak için yukarı it',
+  'Back to your last stop': 'Son durduğun yere dön',
+  'A good place to stop. The new button brings you back here.':
+    'Durmak için güzel bir yer. Yeni düğme seni buraya geri getirir.',
   'Ski again': 'Tekrar kay',
   'Hang gliding': 'Yelken kanat',
   'Soar off giant peaks': 'Dev zirvelerden süzül',

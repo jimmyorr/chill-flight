@@ -90,31 +90,48 @@ const RUBBER_TINT = new THREE.Color(0.22, 0.22, 0.24);
 // Tracks through snow on the road show the darker asphalt in the ruts
 const ROAD_SNOW_TINT = new THREE.Color(0.55, 0.58, 0.62);
 
-const geometry = new THREE.BufferGeometry();
-const positions = new Float32Array(SEGMENTS * 4 * 3);
-// Birth time, lifetime, strength and side (-1 to 1 across the tyre)
-const infos = new Float32Array(SEGMENTS * 4 * 4);
-const tints = new Float32Array(SEGMENTS * 4 * 3);
-const aPosition = new THREE.BufferAttribute(positions, 3);
-const aInfo = new THREE.BufferAttribute(infos, 4);
-const aTint = new THREE.BufferAttribute(tints, 3);
-const attributes = [aPosition, aInfo, aTint];
-for (const attr of attributes) attr.setUsage(THREE.DynamicDrawUsage);
-geometry.setAttribute('position', aPosition);
-geometry.setAttribute('aInfo', aInfo);
-geometry.setAttribute('aTint', aTint);
-const index = new Uint32Array(SEGMENTS * 6);
-for (let i = 0; i < SEGMENTS; i++) {
-  const v = i * 4;
-  index.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6);
-}
-geometry.setIndex(new THREE.BufferAttribute(index, 1));
-// Nothing laid yet: everything is born dead
-for (let i = 0; i < SEGMENTS * 4; i++) infos[i * 4 + 1] = -1;
-
 const uniforms = {
   uTime: {value: 0},
 };
+
+// A roll of quads, the newest laid over the oldest, fading by `clock`
+function newRoll(segments, clock) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(segments * 4 * 3);
+  // Birth time, lifetime, strength and side (-1 to 1 across the tyre)
+  const infos = new Float32Array(segments * 4 * 4);
+  const tints = new Float32Array(segments * 4 * 3);
+  const aPosition = new THREE.BufferAttribute(positions, 3);
+  const aInfo = new THREE.BufferAttribute(infos, 4);
+  const aTint = new THREE.BufferAttribute(tints, 3);
+  const attributes = [aPosition, aInfo, aTint];
+  for (const attr of attributes) attr.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', aPosition);
+  geometry.setAttribute('aInfo', aInfo);
+  geometry.setAttribute('aTint', aTint);
+  const index = new Uint32Array(segments * 6);
+  for (let i = 0; i < segments; i++) {
+    const v = i * 4;
+    index.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6);
+  }
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  // Nothing laid yet: everything is born dead
+  for (let i = 0; i < segments * 4; i++) infos[i * 4 + 1] = -1;
+  return {
+    segments,
+    clock,
+    geometry,
+    positions,
+    infos,
+    tints,
+    attributes,
+    cursor: 0,
+    from: -1,
+    count: 0,
+  };
+}
+const tires = newRoll(SEGMENTS, uniforms.uTime);
+const {geometry} = tires;
 
 const material = new THREE.ShaderMaterial({
   uniforms,
@@ -272,9 +289,6 @@ export function drawTrample(renderer, x, z, span) {
   renderer.xr.enabled = xr;
 }
 
-let cursor = 0;
-let writtenFrom = -1;
-let writtenCount = 0;
 let allDeadAt = 0;
 
 // Each wheel's ribbon: where it was last laid and its edges there
@@ -292,7 +306,8 @@ function newRibbon() {
 // Rear (or only) left and right, then the buggy's front left and right
 const ribbons = [newRibbon(), newRibbon(), newRibbon(), newRibbon()];
 
-function writeVertex(v, p, side, birth, life, strength, tint) {
+function writeVertex(roll, v, p, side, birth, life, strength, tint) {
+  const {positions, infos, tints} = roll;
   positions[v * 3] = p.x;
   positions[v * 3 + 1] = p.y;
   positions[v * 3 + 2] = p.z;
@@ -307,21 +322,23 @@ function writeVertex(v, p, side, birth, life, strength, tint) {
 
 // One quad from the ribbon's last edge to (left, right), with mark m, which
 // becomes the ribbon's last edge
-function laySegment(r, left, right, m) {
+function laySegment(r, left, right, m, roll = tires) {
   const {strength, tint, life} = m;
-  const i = cursor;
-  cursor = (cursor + 1) % SEGMENTS;
-  if (writtenCount === 0) writtenFrom = i;
-  writtenCount = Math.min(SEGMENTS, writtenCount + 1);
-  const now = uniforms.uTime.value;
+  const i = roll.cursor;
+  roll.cursor = (i + 1) % roll.segments;
+  if (roll.count === 0) roll.from = i;
+  roll.count = Math.min(roll.segments, roll.count + 1);
+  const now = roll.clock.value;
   const v = i * 4;
   // The near end keeps the life it was laid with, so a skid that stops
   // fades along its length rather than all at once
-  writeVertex(v, r.left, -1, now, r.life, r.strength, r.tint);
-  writeVertex(v + 1, r.right, 1, now, r.life, r.strength, r.tint);
-  writeVertex(v + 2, left, -1, now, life, strength, tint);
-  writeVertex(v + 3, right, 1, now, life, strength, tint);
-  allDeadAt = Math.max(allDeadAt, now + Math.max(life, r.life));
+  writeVertex(roll, v, r.left, -1, now, r.life, r.strength, r.tint);
+  writeVertex(roll, v + 1, r.right, 1, now, r.life, r.strength, r.tint);
+  writeVertex(roll, v + 2, left, -1, now, life, strength, tint);
+  writeVertex(roll, v + 3, right, 1, now, life, strength, tint);
+  if (roll === tires) {
+    allDeadAt = Math.max(allDeadAt, now + Math.max(life, r.life));
+  }
   r.left.copy(left);
   r.right.copy(right);
   r.strength = strength;
@@ -352,17 +369,18 @@ function aboveGround(p) {
   p.y = Math.max(p.y, groundAt(p.x, p.z));
 }
 
-function upload() {
-  if (writtenCount === 0) return;
-  const wraps = writtenFrom + writtenCount > SEGMENTS;
-  for (const attr of attributes) {
-    attr.clearUpdateRanges();
+function upload(roll) {
+  const {segments, from, count} = roll;
+  if (count === 0) return;
+  const wraps = from + count > segments;
+  // (added to what's still waiting to be drawn: three.js clears it after)
+  for (const attr of roll.attributes) {
     const per = attr.itemSize * 4;
-    if (wraps) attr.addUpdateRange(0, SEGMENTS * per);
-    else attr.addUpdateRange(writtenFrom * per, writtenCount * per);
+    if (wraps) attr.addUpdateRange(0, segments * per);
+    else attr.addUpdateRange(from * per, count * per);
     attr.needsUpdate = true;
   }
-  writtenCount = 0;
+  roll.count = 0;
 }
 
 // What the ground under (x, z) does to a tyre: its mark's tint and
@@ -441,42 +459,78 @@ let lastPlaneType = null;
 let sinceTouchdown = Infinity;
 let settleTime = 0;
 
+// --- SKI TRACKS ---
+// They stay on the mountain, so you can see the lines you took before. A clock
+// of their own runs from 0 (fresh) to 1 (gone): hardly at all by itself,
+// quicker while it snows, and a step for each new run, so older lines are
+// fainter. Room for about four runs; then the oldest go.
+const SKI = {SEGMENTS: 12288, SPACING: 2.8, RUN: 0.28};
+const SKI_FADE = {CLEAR: 1 / 7200, SNOWING: 1 / 150}; // a second
+let skis = null; // {roll, mesh, laid: how much of it}, made the first time you ski
+let laidAtRun = 0; // where the roll was when this run began
+
 /** A pair of skis' tracks (ski.js), a ribbon each. */
 export const skiRibbons = () => [newRibbon(), newRibbon()];
-const skiMark = {strength: 0, tint: SNOW_TINT, life: TRACK_LIFE};
+const skiMark = {strength: 0, tint: SNOW_TINT, life: 1};
+
+/** Shows the ski tracks, or hides them while you're not on the mountain. */
+export function showSkiTracks(shown) {
+  if (!skis) {
+    if (!shown || !ChillFlightLogic.TIRE_TRACKS) return;
+    // (the same shader, with a clock of its own)
+    const own = material.clone();
+    const roll = newRoll(SKI.SEGMENTS, own.uniforms.uTime);
+    const drawn = new THREE.Mesh(roll.geometry, own);
+    drawn.name = 'ski-tracks';
+    drawn.frustumCulled = false;
+    drawn.renderOrder = 1;
+    drawn.userData.skipWaterReflection = true;
+    scene.add(drawn);
+    skis = {roll, mesh: drawn, laid: 0};
+  }
+  skis.mesh.visible = shown;
+}
+
+/** A new run from the top: the lines from before get fainter. */
+export function newSkiRun() {
+  if (!skis || skis.roll.cursor === laidAtRun) return;
+  laidAtRun = skis.roll.cursor;
+  skis.roll.clock.value += SKI.RUN;
+}
+
+/** Per frame while you ski, `snowing` 0 to 1. */
+export function updateSkiTracks(delta, snowing) {
+  if (!skis) return;
+  skis.roll.clock.value +=
+    delta * (SKI_FADE.CLEAR + SKI_FADE.SNOWING * snowing);
+  const {roll} = skis;
+  skis.laid = Math.min(roll.segments, skis.laid + roll.count);
+  roll.geometry.setDrawRange(0, skis.laid * 6);
+  upload(roll);
+}
 /**
  * Draws a ski's track on to (x, z), `half` units to each side of there along
  * the unit vector (rx, rz) to its right; strength 0 lifts it off the snow.
  */
-export function laySkiTrack(
-  r,
-  x,
-  z,
-  rx,
-  rz,
-  half,
-  strength,
-  life = TRACK_LIFE
-) {
-  if (!ChillFlightLogic.TIRE_TRACKS) return;
+export function laySkiTrack(r, x, z, rx, rz, half, strength) {
+  if (!skis) return;
   _contact.set(x, 0, z);
   const far = r.valid ? Math.hypot(x - r.point.x, z - r.point.z) : Infinity;
-  if (far < SPACING * 1.4) return;
+  if (far < SKI.SPACING) return;
   _left.set(x - rx * half, 0, z - rz * half);
   _right.set(x + rx * half, 0, z + rz * half);
   onGround(_left);
   onGround(_right);
   skiMark.strength = strength;
-  skiMark.life = life;
   if (far > BREAK_DISTANCE || (strength <= 0 && r.strength <= 0)) {
     r.left.copy(_left);
     r.right.copy(_right);
     r.strength = strength;
     r.tint.copy(SNOW_TINT);
-    r.life = life;
+    r.life = 1;
     r.valid = true;
   } else {
-    laySegment(r, _left, _right, skiMark);
+    laySegment(r, _left, _right, skiMark, skis.roll);
   }
   r.point.copy(_contact);
 }
@@ -661,7 +715,7 @@ export function updateTireTracks(delta) {
     });
   }
 
-  upload();
+  upload(tires);
   mesh.visible = uniforms.uTime.value < allDeadAt;
 }
 

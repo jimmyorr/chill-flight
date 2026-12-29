@@ -1035,6 +1035,9 @@ export default {
   Ski: 'Jedź na nartach',
   'Drag left and right to steer, push up to go faster':
     'Przeciągaj w lewo i prawo, aby skręcać, w górę, aby przyspieszyć',
+  'Back to your last stop': 'Wróć do ostatniego postoju',
+  'A good place to stop. The new button brings you back here.':
+    'Dobre miejsce na postój. Nowy przycisk przeniesie cię tu z powrotem.',
   'Ski again': 'Zjedź jeszcze raz',
   'Hang gliding': 'Lotniarstwo',
   'Soar off giant peaks': 'Szybuj z wielkich szczytów',

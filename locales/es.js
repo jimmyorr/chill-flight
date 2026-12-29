@@ -1037,6 +1037,9 @@ export default {
   Ski: 'Esquiar',
   'Drag left and right to steer, push up to go faster':
     'Arrastra a los lados para girar y hacia arriba para ir más rápido',
+  'Back to your last stop': 'Volver a tu última parada',
+  'A good place to stop. The new button brings you back here.':
+    'Buen sitio para parar. El nuevo botón te trae de vuelta aquí.',
   'Ski again': 'Esquiar otra vez',
   'Hang gliding': 'Ala delta',
   'Soar off giant peaks': 'Planea desde cumbres gigantes',

@@ -1038,6 +1038,9 @@ export default {
   Ski: 'Scia',
   'Drag left and right to steer, push up to go faster':
     'Trascina a destra e a sinistra per curvare, in alto per andare più veloce',
+  'Back to your last stop': 'Torna all’ultima sosta',
+  'A good place to stop. The new button brings you back here.':
+    'Un bel posto per fermarsi. Il nuovo pulsante ti riporta qui.',
   'Ski again': 'Scia ancora',
   'Hang gliding': 'Deltaplano',
   'Soar off giant peaks': 'Plana da vette giganti',

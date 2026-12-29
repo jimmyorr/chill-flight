@@ -1046,6 +1046,9 @@ export default {
   Ski: 'Main ski',
   'Drag left and right to steer, push up to go faster':
     'Geser ke kiri dan kanan untuk berbelok, dorong ke atas agar lebih cepat',
+  'Back to your last stop': 'Kembali ke perhentian terakhir',
+  'A good place to stop. The new button brings you back here.':
+    'Tempat yang bagus untuk berhenti. Tombol baru membawamu kembali ke sini.',
   'Ski again': 'Ski lagi',
   'Hang gliding': 'Gantole',
   'Soar off giant peaks': 'Melayang dari puncak raksasa',

@@ -1045,6 +1045,9 @@ export default {
   Ski: 'Skifahren',
   'Drag left and right to steer, push up to go faster':
     'Zieh nach links und rechts zum Lenken, nach oben für mehr Tempo',
+  'Back to your last stop': 'Zurück zum letzten Halt',
+  'A good place to stop. The new button brings you back here.':
+    'Ein guter Platz zum Halten. Der neue Knopf bringt dich hierher zurück.',
   'Ski again': 'Noch einmal',
   'Hang gliding': 'Drachenfliegen',
   'Soar off giant peaks': 'Von riesigen Gipfeln gleiten',

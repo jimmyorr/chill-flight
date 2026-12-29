@@ -1040,6 +1040,9 @@ export default {
   Ski: 'Skier',
   'Drag left and right to steer, push up to go faster':
     'Glisse à gauche ou à droite pour tourner, vers le haut pour accélérer',
+  'Back to your last stop': 'Retour à ton dernier arrêt',
+  'A good place to stop. The new button brings you back here.':
+    'Bel endroit pour s’arrêter. Le nouveau bouton te ramène ici.',
   'Ski again': 'Skier encore',
   'Hang gliding': 'Deltaplane',
   'Soar off giant peaks': 'Planer depuis des sommets géants',

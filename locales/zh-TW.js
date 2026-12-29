@@ -981,6 +981,9 @@ export default {
   Ski: '滑雪',
   'Drag left and right to steer, push up to go faster':
     '左右拖曳轉彎，向上推加速',
+  'Back to your last stop': '回到上次停下的地方',
+  'A good place to stop. The new button brings you back here.':
+    '這裡很適合停一停。新按鈕會帶你回到這裡。',
   'Ski again': '再滑一次',
   'Hang gliding': '滑翔翼',
   'Soar off giant peaks': '從巍峨巨峰滑翔而下',

@@ -1005,6 +1005,9 @@ export default {
   Ski: '스키 타기',
   'Drag left and right to steer, push up to go faster':
     '좌우로 끌어 방향을 바꾸고, 위로 밀면 더 빨라져요',
+  'Back to your last stop': '마지막으로 멈춘 곳으로',
+  'A good place to stop. The new button brings you back here.':
+    '멈추기 좋은 곳이네요. 새 버튼으로 여기로 돌아올 수 있어요.',
   'Ski again': '다시 타기',
   'Hang gliding': '행글라이딩',
   'Soar off giant peaks': '거대한 봉우리에서 활강',

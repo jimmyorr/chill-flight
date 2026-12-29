@@ -17,10 +17,14 @@ import {forEachPropNear} from './breakables.js';
 import {
   laySkiTrack,
   laySoftShadow,
+  newSkiRun,
+  showSkiTracks,
   skiRibbons,
   softShadow,
+  updateSkiTracks,
 } from './tire-tracks.js';
 import {snowPuff} from './particles.js';
+import {precipitation} from './weather-manager.js';
 import {boatMat} from './boat-models.js';
 import {cableCars} from './cable-car.js';
 import {SKI, courseOf, newSkier, stepSkier, tumble} from './ski-logic.js';
@@ -202,6 +206,13 @@ root.innerHTML = `
       <path d="M3 3v5h5" />
     </svg>
   </button>
+  <button type="button" class="ski-restart ski-retry" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  </button>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="ski-thumb" hidden><i></i></div>
   <div class="ski-end" hidden>
@@ -215,6 +226,7 @@ keepTouches(root);
 root.addEventListener('contextmenu', (e) => e.preventDefault());
 const closeBtn = root.querySelector('.photo-close');
 const restartBtn = root.querySelector('.ski-restart');
+const retryBtn = root.querySelector('.ski-retry');
 const hint = root.querySelector('.photo-hint');
 const pause = pauseButton(root);
 const thumb = root.querySelector('.ski-thumb');
@@ -238,6 +250,8 @@ function label() {
   backBtn.textContent = t('Back to flying');
   restartBtn.setAttribute('aria-label', t('Ski again'));
   restartBtn.title = t('Ski again');
+  retryBtn.setAttribute('aria-label', t('Back to your last stop'));
+  retryBtn.title = t('Back to your last stop');
   closeBtn.textContent = '✕';
   closeBtn.setAttribute('aria-label', t('Back to flying'));
   closeBtn.title = t('Back to flying');
@@ -310,6 +324,7 @@ window.addEventListener(
     if (e.repeat) return;
     if (e.key === 'Escape') pauseRide();
     else if (e.code === 'KeyR') restartTop();
+    else if (e.code === 'KeyT') retry();
     else held.add(e.code);
   },
   {capture: true}
@@ -399,8 +414,29 @@ const nearRun = ({line}, x, z) => {
   return Math.abs((z - z0) * dx - (x - x0) * dz);
 };
 
-function toTheTop() {
-  skier = newSkier(course, ground);
+// Where you last came to a stop on the way down, to try the next bit again
+let stop = null; // {x, z}
+let toldOfStop = false;
+const APART = 60; // (from the top, and from one stop to the next)
+function noticeStop() {
+  const {x, z, speed, fallen, air} = skier;
+  if (over || speed > 2 || stillFor < 0.4 || fallen > 0 || air) return;
+  const from = stop ?? course.start();
+  if (Math.hypot(x - from.x, z - from.z) < APART) return;
+  stop = {x, z};
+  retryBtn.hidden = false;
+  if (toldOfStop) return;
+  toldOfStop = true;
+  say(t('A good place to stop. The new button brings you back here.'));
+}
+
+function toTheTop(at) {
+  skier = newSkier(course, ground, at);
+  if (!at) {
+    stop = null;
+    newSkiRun();
+  }
+  retryBtn.hidden = !stop;
   over = false;
   stillFor = steer = tuck = brake = 0;
   finger = null;
@@ -448,6 +484,7 @@ function goSkiing(which = nearest()) {
   behindCurtain(() => {
     if (!canRide(false)) return;
     goTo(which);
+    showSkiTracks(true);
     on = true;
     getOn({kind: 'ski', camera: skiAlong, stepOff}, leftIt);
     toTheTop();
@@ -470,6 +507,17 @@ function restartTop() {
   behindCurtain(() => {
     if (!on) return;
     toTheTop();
+    show(true);
+  }, landReady);
+}
+
+// Back to where you last stopped
+function retry() {
+  if (!on || isOnLift() || !stop) return;
+  uiImpactHaptic('LIGHT');
+  behindCurtain(() => {
+    if (!on || !stop) return;
+    toTheTop(stop);
     show(true);
   }, landReady);
 }
@@ -512,6 +560,7 @@ function show(skiing) {
 
 function leftIt() {
   on = false;
+  showSkiTracks(false);
   car.clearTheWay(null);
   leaveLift();
   show(false);
@@ -540,6 +589,7 @@ function stepOff() {
 
 closeBtn.addEventListener('click', stepOff);
 restartBtn.addEventListener('click', restartTop);
+retryBtn.addEventListener('click', retry);
 backBtn.addEventListener('click', stepOff);
 againBtn.addEventListener('click', restartTop);
 liftBtn.addEventListener('click', goAgain);
@@ -779,7 +829,7 @@ function drawSkier(delta) {
   );
 
   // Twin glacial ski tracks: kept distinct (never merging into a dark slab),
-  // widening cleanly on hard brakes and lasting ~38s up the snow bowl
+  // widening cleanly on hard brakes, and still there on the next run
   const mark =
     s.air || s.fallen > 0 ? 0 : 0.42 + 0.24 * Math.max(s.skid, deep * 0.75);
   const wide =
@@ -797,8 +847,7 @@ function drawSkier(delta) {
       -Math.cos(s.yaw),
       Math.sin(s.yaw),
       wide,
-      mark,
-      38
+      mark
     );
   });
 }
@@ -1013,7 +1062,9 @@ function skiAlong(delta) {
       restartBtn.hidden = true;
     }
   }
+  noticeStop();
   drawSkier(delta);
+  if (!state.isPaused) updateSkiTracks(delta, precipitation.snow);
   lookAfter(delta);
   bringVehicle(skier.x, skier.y, skier.z, skier.way + Math.PI);
 }

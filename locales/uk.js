@@ -1034,6 +1034,9 @@ export default {
   Ski: 'Кататися на лижах',
   'Drag left and right to steer, push up to go faster':
     'Тягни ліворуч і праворуч, щоб повертати, вгору, щоб їхати швидше',
+  'Back to your last stop': 'Назад до останньої зупинки',
+  'A good place to stop. The new button brings you back here.':
+    'Гарне місце для зупинки. Нова кнопка поверне тебе сюди.',
   'Ski again': 'З’їхати ще раз',
   'Hang gliding': 'Дельтапланеризм',
   'Soar off giant peaks': 'Ширяй з гігантських вершин',

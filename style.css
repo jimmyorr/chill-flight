@@ -6415,6 +6415,9 @@ body:is(.photo-mode, .riding)
 .ski-restart {
   margin-top: 54px; /* under pause */
 }
+.ski-retry {
+  margin-top: 108px; /* under that */
+}
 .ride-pause svg,
 .ride-swap svg,
 .ski-restart svg {
