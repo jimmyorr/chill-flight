@@ -110,8 +110,10 @@ export function gliderThermals(giant, ground, waterLevel = 40) {
     [0.42, -640 + (rand() - 0.5) * 140, 260, 1.05], // right amphitheater wall
     [0.5, 620 + (rand() - 0.5) * 140, 260, 1.05], // left amphitheater wall
     [0.66, (rand() < 0.5 ? 1 : -1) * (240 + rand() * 140), 285, 1.15], // hero canyon thermal
-    [0.9, -560 + (rand() - 0.5) * 180, 275, 1.0], // valley flank right
-    [0.98, 560 + (rand() - 0.5) * 180, 275, 1.0], // valley flank left
+    // (well out to the sides of the landing circle at 1, so none of them
+    // lifts you off your way in to land)
+    [0.8, -1130 + (rand() - 0.5) * 180, 275, 1.0], // valley flank right
+    [0.88, 1130 + (rand() - 0.5) * 180, 275, 1.0], // valley flank left
     [1.4, (rand() - 0.5) * 520, 310, 1.1], // outer valley explorer thermal
   ];
 
@@ -151,7 +153,8 @@ export function thermalLiftAt(x, y, z, thermals, out = {}) {
     const core = GLIDE.THERMAL_CORE;
     const radial = 1 - smooth((d / th.radius - core) / (1 - core));
     const topFade = 1 - smooth((y - (th.topY - 220)) / 260);
-    const botFade = smooth((y - (th.baseY - 10)) / 90);
+    // (only a breath of it near the ground, where you'd be coming in to land)
+    const botFade = smooth((y - (th.baseY + 50)) / 200);
     const s = radial * topFade * botFade;
     if (s > best) {
       best = s;

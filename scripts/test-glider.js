@@ -76,6 +76,17 @@ for (const giant of giants) {
       ),
     `${giant.NAME}: 6 deterministic thermal columns generated beneath cloud deck`
   );
+  // (coming in to land shouldn't take you into one)
+  const land = ChillFlightLogic.giantLanding(giant);
+  const gap = Math.min(
+    ...thermals.map(
+      (th) => Math.hypot(th.x - land.x, th.z - land.z) - th.radius
+    )
+  );
+  check(
+    gap > 600,
+    `${giant.NAME}: the air round the landing circle is clear of thermals (${Math.round(gap)} m)`
+  );
 
   const g = newGlider(giant, ground, thermals);
   check(
