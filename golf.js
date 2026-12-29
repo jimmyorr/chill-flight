@@ -651,23 +651,24 @@ function toPar() {
 }
 
 // The island's the same every day, so its bests are kept for good
-const kept = () => (course.island ? '_island' : '');
-const todays = (best) => Boolean(best && (course.island || best.seed === seed));
+const kept = (c = course) => (c.island ? '_island' : '');
+const todays = (best, c = course) =>
+  Boolean(best && (c.island || best.seed === seed));
 // The fewest shots for a round on each of this day's courses, by its look:
 // {seed, shots (the meadow's), desert, snow}
 const BEST_KEY = 'chill_flight_golf';
 const seed = ChillFlightLogic.WORLD_SEED;
-const bestName = () => (course.look === 'meadow' ? 'shots' : course.look);
-function bests() {
+const bestName = (c = course) => (c.look === 'meadow' ? 'shots' : c.look);
+function bests(c = course) {
   try {
-    const best = JSON.parse(localStorage.getItem(BEST_KEY + kept()));
-    if (todays(best)) return best;
+    const best = JSON.parse(localStorage.getItem(BEST_KEY + kept(c)));
+    if (todays(best, c)) return best;
   } catch {
     // (nothing kept, or storage unavailable)
   }
   return {seed};
 }
-const bestRound = () => bests()[bestName()] || null;
+const bestRound = (c = course) => bests(c)[bestName(c)] || null;
 function keepRound(shots) {
   try {
     const best = {...bests(), [bestName()]: shots};
@@ -693,10 +694,8 @@ function pins() {
 const pinName = () =>
   course.island ? `hole${course.holes.indexOf(hole) + 1}` : course.look;
 const bestPin = () => pins()[pinName()];
-const bestIs = (shots) =>
-  course.island
-    ? t('Best: {shots}', {shots})
-    : t('Best today: {shots}', {shots});
+const bestIs = (shots, c = course) =>
+  c.island ? t('Best: {shots}', {shots}) : t('Best today: {shots}', {shots});
 const forPin = () => hole.par === 3 && shots === 1;
 // One that stopped `far` units off: what to say of it, next to the best
 function countPin(far) {
@@ -2013,8 +2012,32 @@ function golfAlong(delta) {
 
 /** Whether there's a course in this world, and where: [{name, go()}]. */
 export const golfOpen = () => Boolean(parts);
+// (for the Activities screen: the islands large, then the day's own)
+const golfPlace = (c) => {
+  const best = bestRound(c);
+  return {
+    name: t(c.name),
+    about: t('{holes} holes · Par {par}', {
+      holes: c.holes.length,
+      par: sum(c.holes.map(({par}) => par)),
+    }),
+    best: best ? bestIs(best, c) : '',
+    picture: c.look === 'meadow' ? 'golf' : `golf-${c.look}`,
+    go: () => goGolfing(c),
+  };
+};
 export const golfPlaces = () =>
-  courses.map((c) => ({name: t(c.name), go: () => goGolfing(c)}));
+  [
+    {
+      title: t('Islands'),
+      large: true,
+      places: courses.filter((c) => c.island).map(golfPlace),
+    },
+    {
+      title: t('New every day'),
+      places: courses.filter((c) => !c.island).map(golfPlace),
+    },
+  ].filter(({places}) => places.length);
 /** Whether you're playing (for tests and scripts). */
 export const isGolfing = () => on;
 export const __golf = () => ({

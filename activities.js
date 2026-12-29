@@ -34,8 +34,13 @@ const openBtn = document.getElementById('activities-btn');
 const closeBtn = document.getElementById('activities-close-btn');
 const grid = document.getElementById('activities-grid');
 const note = document.getElementById('activities-note');
+const backBtn = document.getElementById('activities-back-btn');
+const screen = document.getElementById('activities-screen');
+const heading = document.getElementById('activities-title');
 
-// (`on`: whether it's to be had in this world today)
+// (`on`: whether it's to be had in this world today; `places`: where, on
+// buttons in place of the card; `screen`: the same with pictures on a screen of
+// its own, for one with many, as [{title, large, places}])
 const ACTIVITIES = [
   {
     id: 'ski',
@@ -63,7 +68,7 @@ const ACTIVITIES = [
     about: () => t('A few holes on foot'),
     on: golfOpen,
     flat: true,
-    places: golfPlaces,
+    screen: golfPlaces,
   },
   {
     id: 'fishing',
@@ -186,24 +191,72 @@ function button(className, onTap) {
   return b;
 }
 
-function card({id, name, about, go, places, ready}) {
+function card({id, name, about, go, places, screen, ready}) {
   const b = button('activity', () => {
+    if (screen) {
+      openScreen(name(), screen());
+      return;
+    }
     const list = places?.() ?? [];
     if (list.length > 1) pick(b, list);
     else setOut(go ?? list[0].go, ready);
   });
   b.dataset.activity = id;
+  fill(b, id, name(), about());
+  return b;
+}
+
+// A card's picture, its name and a line or two under it
+function fill(b, id, name, ...lines) {
   const picture = document.createElement('img');
   picture.src = pictureOf(id);
   picture.alt = '';
   picture.width = 400;
   picture.height = 250;
   const title = document.createElement('span');
-  title.textContent = name();
-  const line = document.createElement('small');
-  line.textContent = about();
-  b.append(picture, title, line);
-  return b;
+  title.textContent = name;
+  b.append(picture, title);
+  for (const text of lines) {
+    const line = document.createElement('small');
+    line.textContent = text;
+    b.append(line);
+  }
+}
+
+// An activity's own screen: its places in groups, the first of a large one
+// right across and the rest of it in twos, the others side by side
+let cameFrom = null; // (its card)
+function openScreen(name, groups) {
+  cameFrom = document.activeElement;
+  closePicker();
+  heading.textContent = name;
+  backBtn.hidden = false;
+  grid.hidden = true;
+  screen.hidden = false;
+  screen.replaceChildren(
+    ...groups.flatMap(({title, large, places}) => {
+      const head = document.createElement('h3');
+      head.textContent = title;
+      const row = document.createElement('div');
+      row.className = large ? 'activity-large' : 'activity-strip';
+      for (const {name, about, best, picture, go} of places) {
+        const b = button('activity', () => setOut(go));
+        fill(b, picture, name, about, ...(best ? [best] : []));
+        row.append(b);
+      }
+      return [head, row];
+    })
+  );
+  overlay.scrollTop = 0;
+  backBtn.focus();
+}
+
+function closeScreen() {
+  heading.textContent = t('Activities');
+  backBtn.hidden = true;
+  grid.hidden = false;
+  screen.hidden = true;
+  screen.replaceChildren();
 }
 
 // The card gives way to where it can be done (only one open at a time)
@@ -227,6 +280,7 @@ function pick(b, list) {
 
 function open() {
   openPicker = null;
+  closeScreen();
   const busy = Boolean(hooks.inGameMode?.());
   note.hidden = !busy;
   note.textContent = t('Finish the game first');
@@ -239,6 +293,10 @@ function open() {
 if (overlay && openBtn) {
   openBtn.addEventListener('click', open);
   closeBtn?.addEventListener('click', close);
+  backBtn.addEventListener('click', () => {
+    closeScreen();
+    cameFrom?.focus();
+  });
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) close();
   });

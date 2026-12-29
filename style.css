@@ -5549,6 +5549,62 @@ body.zen-fading
   color: var(--text-secondary);
   font-size: 12px;
 }
+/* An activity's own screen: golf's islands, then the day's courses */
+#activities-back-btn[hidden],
+.activities-grid[hidden],
+.activities-screen[hidden] {
+  display: none;
+}
+#activities-back-btn {
+  margin-right: 10px;
+  font-size: 22px;
+}
+.activities-screen {
+  width: 100%;
+}
+.activities-screen h3 {
+  margin: 18px 0 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.activities-screen h3:first-child {
+  margin-top: 0;
+}
+.activity-large {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.activity-large .activity:first-child {
+  grid-column: 1 / -1;
+}
+.activity-large .activity:first-child > span {
+  font-size: 17px;
+}
+.activity-large .activity:first-child > small {
+  font-size: 13px;
+}
+.activity-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(128px, 1fr);
+  gap: 10px;
+  /* (off the sheet's edge, to show there's more) */
+  margin-right: -20px;
+  padding-right: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.activity-strip::-webkit-scrollbar {
+  display: none;
+}
+.activities-screen .activity > small + small {
+  margin-top: -9px;
+  color: var(--accent-fg);
+  font-weight: 600;
+}
 /* Which mountain, over the picture of skiing */
 .activity-places {
   display: flex;
@@ -5592,6 +5648,9 @@ body.zen-fading
 @media (orientation: landscape) and (max-height: 500px) {
   #activities-overlay .achievements-content {
     max-width: 780px;
+  }
+  .activity-large .activity:first-child img {
+    aspect-ratio: 3.4;
   }
 }
 /* Help's tabs: Basics, then Stunts (the vehicle pick, zones and moves) */
