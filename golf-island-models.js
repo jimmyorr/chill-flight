@@ -102,8 +102,9 @@ export function clubhouseModel() {
   return b.geometry();
 }
 
-/** The pier, the footbridge and the strip, as laid on the island. */
-export function islandWorksModel() {
+/** The footbridge and the strip, as laid on the island, and a small pier on a
+ *  day when the ferry's landing isn't there in its place. */
+export function islandWorksModel(pier = true) {
   const b = new Builder();
   const o = clubhousePlace();
   const place = (x, y, high) => {
@@ -117,10 +118,10 @@ export function islandWorksModel() {
     box(b, px, py, pz, half, 0.6, ((z1 - z0) / 2) * 3.7, WOOD[k % 3]);
   };
   let k = 0;
-  for (let y = PIER.from; y < PIER.to; y += 2) {
+  for (let y = PIER.from; pier && y < PIER.to; y += 2) {
     plank(PIER.x, y, y + 2, y > PIER.to - 12 ? 46 : 9, k++);
   }
-  for (let y = PIER.from + 12; y <= PIER.to; y += 12) {
+  for (let y = PIER.from + 12; pier && y <= PIER.to; y += 12) {
     for (const x of y > PIER.to - 12 ? [-11, -2, 2, 11] : [-2, 2]) {
       const [px, , pz] = place(PIER.x + x, y, deck);
       box(b, px, deck - o.y - 5, pz, 0.9, 10, 0.9, POST);

@@ -3,10 +3,10 @@
  * scripts/test-ferry.js
  *
  * Checks the ferry's course (ferry-logic.js) on many days' worlds: there is
- * one, it's deep enough all the way round, never turns sharply, keeps clear
- * of highways, the railway and airfields, boats and piers keep clear of it,
- * a worker given the course keeps the same one, and the ferry calls at both
- * landings and comes round again.
+ * one, out to the golf island and back, it's deep enough all the way round,
+ * never turns sharply, keeps clear of highways, the railway and airfields,
+ * boats and piers keep clear of it, a worker given the course keeps the same
+ * one, and the ferry calls at every landing and comes round again.
  */
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
@@ -42,6 +42,7 @@ for (let day = 0; day < 17; day++) {
 }
 {
   const none = [];
+  const short = [];
   const shallow = [];
   const crossed = [];
   let turn = Infinity;
@@ -53,6 +54,7 @@ for (let day = 0; day < 17; day++) {
       none.push(seed);
       continue;
     }
+    if (course.calls.join() !== '0,1,2,1') short.push(seed);
     for (let i = 0; i < course.n; i++) {
       const x = course.x[i];
       const z = course.z[i];
@@ -74,6 +76,10 @@ for (let day = 0; day < 17; day++) {
     }
   }
   check(none.length === 0, `${SEEDS.length} worlds have a course ${none}`);
+  check(
+    short.length === 0,
+    `by the lighthouse to the golf island and back ${short}`
+  );
   check(shallow.length === 0, `never aground ${[...new Set(shallow)]}`);
   check(
     crossed.length === 0,
@@ -145,7 +151,9 @@ for (const fps of [60, 20]) {
   let jump = 0;
   let jolt = 0;
   let speed = ferry.speed;
-  const duration = Math.ceil(course.total / FERRY.SPEED + FERRY.STOP * 2 + 120);
+  const duration = Math.ceil(
+    course.total / FERRY.SPEED + FERRY.STOP * course.stops.length + 120
+  );
   for (let t = 0; t < duration; t += 1 / fps) {
     const event = stepFerry(ferry, course, 1 / fps);
     ferryAt(course, ferry.s, now);
@@ -155,17 +163,16 @@ for (const fps of [60, 20]) {
     speed = ferry.speed;
     Object.assign(was, now);
   }
-  const arrived = calls.filter(([what]) => what === 'arrive');
+  const arrived = calls
+    .filter(([what]) => what === 'arrive')
+    .map(([, x, z]) =>
+      course.landings.findIndex(
+        (l) => Math.hypot(l.berth.x - x, l.berth.z - z) < 30
+      )
+    );
   check(
-    arrived.length >= 2 &&
-      arrived.every(([, x, z]) =>
-        course.landings.some(
-          (l) => Math.hypot(l.berth.x - x, l.berth.z - z) < 30
-        )
-      ) &&
-      Math.hypot(arrived[0][1] - arrived[1][1], arrived[0][2] - arrived[1][2]) >
-        1000,
-    `it calls at both landings (${calls.map(([c]) => c).join(', ')})`
+    arrived.slice(0, 4).join() === '1,2,1,0',
+    `it calls at every landing in turn (${arrived.join(', ')})`
   );
   check(
     jump < FERRY.SPEED * 1.2 && jolt < 20,

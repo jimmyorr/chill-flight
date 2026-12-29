@@ -25,6 +25,7 @@ export const hooks = {
   onJobProgress: null, // journal-screen.js: called by jobs.js when progress changes
   onStarTaken: null, // fight.js: (id) mends and shields whoever took the star
   movePlane: null, // minimap.js: (x, y, z, yaw?, speed?) moves the plane there
+  golfIsland: null, // golf.js: from the ferry to the golf island's first tee
   leaveRide: null, // ride.js: off the train, ferry or skis, if you're on one
   rideCamera: null, // ride.js: (delta) => whether you're on a ride
   rideControls: null, // ride.js: ({swap, act, turn}) => void, a headset's buttons aboard

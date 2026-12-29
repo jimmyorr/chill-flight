@@ -1,8 +1,9 @@
 // --- THE FERRY: ITS COURSE ---
 // A paddle steamer goes back and forth over the bay between the shore by
-// Meadow Field and the lighthouse island. Pure functions, so
-// scripts/test-ferry.js can run them in Node: where the two landings go in
-// this world, the way round between them in water deep enough (never through
+// Meadow Field and the lighthouse island, then on over the open sea to the
+// golf island (golf-island.js), and back the same way. Pure functions, so
+// scripts/test-ferry.js can run them in Node: where the landings go in this
+// world, the way round between them in water deep enough (never through
 // land, bridges or the old rock arch), and the ship's timetable. It lies
 // along the head of each landing, coming in one side and leaving the other,
 // so it never has to go astern.
@@ -15,7 +16,7 @@ export const FERRY = {
   BAY: 6800, // Out at sea, where looking for the shore starts
   // The water looked over, and the squares it's looked over in
   X0: 1900,
-  X1: 8100,
+  X1: 13300,
   Z0: 1000,
   Z1: 5200,
   CELL: 86,
@@ -34,9 +35,18 @@ export const FERRY = {
 const {CELL, STEP} = FERRY;
 
 // How a landing at the shore (x, z), running out along (dx, dz), would lie,
-// or null with no room for the ship to come and go
-function landingAt(open, height, water, x, z, dx, dz) {
-  let length = FERRY.LANDING[0];
+// or null with no room for the ship to come and go. `length` is the least it
+// can be.
+function landingAt(
+  open,
+  height,
+  water,
+  x,
+  z,
+  dx,
+  dz,
+  length = FERRY.LANDING[0]
+) {
   while (
     height(x + dx * (length + 5), z + dz * (length + 5)) >
     water - FERRY.DRAFT - 2
@@ -95,7 +105,7 @@ function seaWay(sea, a, b) {
         const v = j + dj;
         if ((!di && !dj) || u < 0 || v < 0 || u >= nx || v >= nz) continue;
         const n = v * nx + u;
-        if (done[n] || (!free[n] && n !== goal)) continue;
+        if (done[n] || (n !== goal && !free(u, v))) continue;
         const c = cost[k] + Math.hypot(di, dj);
         if (c >= cost[n]) continue;
         cost[n] = c;
@@ -143,37 +153,39 @@ function spread(points, step) {
 
 /**
  * This world's ferry course, or null with none: {n, x, z (round, STEP
- * apart), stops [the point at each landing], landings [mainland, island]}.
- * height(x, z) is the land; avoid(x, z) says what else to keep out of.
+ * apart), landings [mainland, lighthouse, and golf island if it goes there],
+ * stops [the point at each call, going round], calls [which landing each
+ * is]}. height(x, z) is the land; avoid(x, z) says what else to keep out of;
+ * harbor {x, head} is where the golf island's landing goes: how far east,
+ * and how far south its end is.
  */
-export function traceFerry(height, avoid, water) {
+export function traceFerry(height, avoid, water, harbor = null) {
   const nx = Math.round((FERRY.X1 - FERRY.X0) / CELL) + 1;
   const nz = Math.round((FERRY.Z1 - FERRY.Z0) / CELL) + 1;
-  const deep = new Uint8Array(nx * nz);
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      const x = FERRY.X0 + i * CELL;
-      const z = FERRY.Z0 + j * CELL;
-      if (height(x, z) < water - FERRY.DRAFT && !avoid(x, z)) {
-        deep[j * nx + i] = 1;
-      }
-    }
-  }
-  const free = new Uint8Array(nx * nz);
-  for (let j = 1; j < nz - 1; j++) {
-    for (let i = 1; i < nx - 1; i++) {
-      let all = 1;
-      for (let v = -1; v <= 1; v++) {
-        for (let u = -1; u <= 1; u++) all &= deep[(j + v) * nx + i + u];
-      }
-      free[j * nx + i] = all;
-    }
-  }
-  const at = (grid, x, z) => {
-    const i = Math.round((x - FERRY.X0) / CELL);
-    const j = Math.round((z - FERRY.Z0) / CELL);
-    return i >= 0 && j >= 0 && i < nx && j < nz && grid[j * nx + i] === 1;
+  // Each square's looked at the first time it's asked about, as most of the
+  // sea never is: whether it's deep, and whether all those round it are too
+  const once = (find) => {
+    const known = new Int8Array(nx * nz).fill(-1);
+    return (i, j) => {
+      if (i < 0 || j < 0 || i >= nx || j >= nz) return false;
+      const k = j * nx + i;
+      if (known[k] < 0) known[k] = find(i, j) ? 1 : 0;
+      return known[k] === 1;
+    };
   };
+  const deep = once((i, j) => {
+    const x = FERRY.X0 + i * CELL;
+    const z = FERRY.Z0 + j * CELL;
+    return height(x, z) < water - FERRY.DRAFT && !avoid(x, z);
+  });
+  const free = once((i, j) => {
+    for (let v = -1; v <= 1; v++) {
+      for (let u = -1; u <= 1; u++) if (!deep(i + u, j + v)) return false;
+    }
+    return true;
+  });
+  const at = (grid, x, z) =>
+    grid(Math.round((x - FERRY.X0) / CELL), Math.round((z - FERRY.Z0) / CELL));
   const open = (x, z) => at(deep, x, z);
   const sea = {
     nx,
@@ -253,36 +265,55 @@ export function traceFerry(height, avoid, water) {
     }
     return out;
   };
+  // (side: which one it leaves a landing by, coming in by the other)
+  const leg = (a, b, sideA, sideB) => {
+    const off = bend(a, sideA);
+    const on = bend(b, -sideB).reverse();
+    const way = seaWay(sea, off[off.length - 1], on[0]);
+    return way && [...off.slice(0, -1), ...way, ...on.slice(1)];
+  };
+  // Out along the calls and back again, calling at each on the way: the other
+  // way past it on the way back, or it would have to turn right round there
+  const round = (calls) => {
+    const all = [...calls, ...calls.slice(1, -1).reverse()];
+    const legs = [];
+    for (let i = 0; i < all.length; i++) {
+      const j = (i + 1) % all.length;
+      const side = (k) => (k < calls.length ? 1 : -1);
+      const way = leg(all[i], all[j], side(i), side(j));
+      if (!way) return null;
+      legs.push(way);
+    }
+    return finish(legs, all, calls);
+  };
+  let golf = null;
+  if (harbor) {
+    const p = shore(harbor.x, harbor.head, 0, -1, 400);
+    golf = p && landingAt(open, height, water, ...p, 0, 1, harbor.head - p[1]);
+  }
   for (const home of homes.slice(0, 8)) {
     for (const isle of isles.slice(0, 4)) {
-      const legs = [];
-      for (const [a, b] of [
-        [home, isle],
-        [isle, home],
-      ]) {
-        const off = bend(a, 1);
-        const on = bend(b, -1).reverse();
-        const way = seaWay(sea, off[off.length - 1], on[0]);
-        if (!way) break;
-        legs.push([...off.slice(0, -1), ...way, ...on.slice(1)]);
-      }
-      if (legs.length < 2) continue;
-      return finish(legs, [home, isle]);
+      const found = (golf && round([home, isle, golf])) || round([home, isle]);
+      if (found) return found;
     }
   }
   return null;
 }
 
-// Rounds the corners off the two legs, and spaces the points evenly
-function finish(legs, landings) {
-  let points = [...spread(legs[0], STEP), ...spread(legs[1], STEP)];
+// Rounds the corners off the legs, and spaces the points evenly. `calls` are
+// the landings they start from, one after another.
+function finish(legs, calls, landings) {
+  const starts = [];
+  let points = [];
+  for (const way of legs) {
+    starts.push(points.length);
+    points = points.concat(spread(way, STEP));
+  }
   const n0 = points.length;
   // (less and less near a landing, where it has to lie alongside)
   const hold = points.map(([x, z]) => {
-    const [a, b] = landings.map((l) =>
-      Math.hypot(x - l.berth.x, z - l.berth.z)
-    );
-    return 0.5 * Math.min(1, Math.min(a, b) / 260);
+    const near = landings.map((l) => Math.hypot(x - l.berth.x, z - l.berth.z));
+    return 0.5 * Math.min(1, Math.min(...near) / 260);
   });
   for (let pass = 0; pass < 60; pass++) {
     const last = points;
@@ -316,26 +347,23 @@ function finish(legs, landings) {
     z[i] = a[1] + (b[1] - a[1]) * t;
   }
   const step = total / n;
-  const nearest = (p) => {
-    let best = 0;
-    let least = Infinity;
-    for (let i = 0; i < n; i++) {
-      const d = Math.hypot(x[i] - p.x, z[i] - p.z);
-      if (d < least) {
-        least = d;
-        best = i;
-      }
-    }
-    return best;
-  };
+  // A box round where it's kept clear of (ferryNear, landings and all)
+  const xs = [...x, ...landings.map((l) => l.x)];
+  const zs = [...z, ...landings.map((l) => l.z)];
   return {
     n,
     x,
     z,
     step,
     total,
+    minX: Math.min(...xs) - 150,
+    maxX: Math.max(...xs) + 150,
+    minZ: Math.min(...zs) - 150,
+    maxZ: Math.max(...zs) + 150,
     landings,
-    stops: landings.map((l) => nearest(l.berth)),
+    // (the berths don't move, so each is as far round as its leg starts)
+    stops: starts.map((i) => Math.round(along[i] / step) % n),
+    calls: calls.map((l) => landings.indexOf(l)),
   };
 }
 

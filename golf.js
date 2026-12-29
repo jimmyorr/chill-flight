@@ -65,6 +65,7 @@ import {
   behindCurtain,
   bringVehicle,
   canRide,
+  changeRide,
   getOff,
   getOn,
   isFading,
@@ -143,6 +144,8 @@ const TURF = new THREE.Color(0x5b8a3a);
 const LEAF = new THREE.Color(0x4b8a3f);
 
 const courses = ChillFlightLogic.golfCourses();
+// Whether the ferry calls at the golf island (its landing's the pier, then)
+const harbored = ChillFlightLogic.ferryCourse()?.landings.length === 3;
 let course = courses[0]; // The one being played, and its hole
 let hole = course?.holes[0];
 
@@ -427,11 +430,13 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
       laid.set(course, (it = {holes: [], woods: [], built: []}));
       if (course.island) {
         const {x, y, z} = clubhousePlace();
-        it.built = [clubhouseModel(), islandWorksModel()].map((geo) => {
-          const mesh = still(geo, 'golf-clubhouse', x, y, z);
-          mesh.castShadow = mesh.receiveShadow = true;
-          return mesh;
-        });
+        it.built = [clubhouseModel(), islandWorksModel(!harbored)].map(
+          (geo) => {
+            const mesh = still(geo, 'golf-clubhouse', x, y, z);
+            mesh.castShadow = mesh.receiveShadow = true;
+            return mesh;
+          }
+        );
       }
     }
     do {
@@ -1264,11 +1269,12 @@ function label() {
 }
 
 /** On to the next tee of a course (one of golfCourses). */
-export function goGolfing(to = courses[0]) {
-  if (!parts || !canRide(false)) return;
+export function goGolfing(to = courses[0], offFerry = false) {
+  if (!parts || !(offFerry || canRide(false))) return;
   offer.show(false);
   uiImpactHaptic('LIGHT');
   behindCurtain(() => {
+    if (offFerry) changeRide();
     if (!canRide(false)) return;
     on = true;
     course = to;
@@ -1284,6 +1290,10 @@ export function goGolfing(to = courses[0]) {
     log.info('[Golf] On the tee');
   }, landReady);
 }
+
+// Off the ferry at the harbor (ferry-ride.js)
+const islandCourse = courses.find((c) => c.island);
+if (islandCourse) hooks.golfIsland = () => goGolfing(islandCourse, true);
 
 function leftIt() {
   on = false;
@@ -1317,8 +1327,7 @@ againBtn.addEventListener('click', () => {
 });
 
 const startAt = Number(ChillFlightLogic.urlParams?.get('golf'));
-const startHere =
-  startAt === 4 ? courses.find((c) => c.island) : courses[startAt - 1];
+const startHere = startAt === 4 ? islandCourse : courses[startAt - 1];
 let asked = false;
 let nearest = courses[0]; // (the course the button's for)
 const _cam = new THREE.Vector3();

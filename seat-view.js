@@ -74,6 +74,7 @@ export function seatView({pitch, leave, swap, skip}) {
   const hint = root.querySelector('.photo-hint');
   const pause = pauseButton(root);
   const skipBtn = document.createElement('button');
+  skipBtn.hidden = true;
   if (skip) {
     skipBtn.type = 'button';
     skipBtn.className = 'ride-skip';
@@ -148,8 +149,7 @@ export function seatView({pitch, leave, swap, skip}) {
     /** Shows it; leaveText says what ✕ does, skipText what skip does. */
     open(leaveText, skipText = '') {
       this.leaveText = leaveText;
-      this.skipText = skipText;
-      skipBtn.textContent = skipText;
+      this.offer(skipText);
       for (const [btn, text] of [
         [closeBtn, leaveText],
         [swapBtn, t('Swap seats')],
@@ -164,6 +164,13 @@ export function seatView({pitch, leave, swap, skip}) {
       hint.classList.add('show');
       clearTimeout(hintTimer);
       hintTimer = setTimeout(() => hint.classList.remove('show'), 4200);
+    },
+    /** Changes what skip does as you go, '' for nothing just now. */
+    offer(skipText) {
+      if (this.skipText === skipText) return;
+      this.skipText = skipText;
+      skipBtn.textContent = skipText;
+      skipBtn.hidden = !skipText;
     },
     close() {
       root.hidden = true;

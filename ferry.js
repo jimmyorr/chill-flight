@@ -1,7 +1,8 @@
 // --- THE FERRY ---
 // A paddle steamer crossing the bay between the shore by Meadow Field and
-// the lighthouse island, on the course ferry-logic.js finds in each world,
-// calling at a wooden landing each side (ferry-models.js has the models).
+// the lighthouse island and on to the golf island, on the course
+// ferry-logic.js finds in each world, calling at a wooden landing at each
+// (ferry-models.js has the models).
 // After dark its windows and strings of bulbs are lit, and shine on the
 // water round it. It's scenery, so each screen has its own ferry. ?ferry=0
 // leaves the ship out, ?ferryAt=0.25 stands it that far round its course (0
@@ -274,6 +275,16 @@ function placeShip() {
   lamp.position.set(0, LAMP.y, LAMP.z).applyMatrix4(ferry.matrix);
   glow.matrix.makeRotationY(ferry.yaw);
   glow.matrix.setPosition(ferry.x, WATER_LEVEL + 0.6, ferry.z);
+}
+
+/** Whether it's lying at the golf island's landing, to get off and play. */
+export function ferryAtGolf() {
+  const golf = landings[2];
+  return Boolean(
+    golf &&
+    ferry?.wait > 0 &&
+    Math.hypot(ferry.x - golf.berth.x, ferry.z - golf.berth.z) < 60
+  );
 }
 
 let turn = 0; // The paddle wheels

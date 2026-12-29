@@ -34,7 +34,13 @@ import {
   traceCourse,
   layIsland,
 } from './golf-logic.js';
-import {ISLAND_BOX, inland, nearIsland, withIsland} from './golf-island.js';
+import {
+  HARBOR,
+  ISLAND_BOX,
+  inland,
+  nearIsland,
+  withIsland,
+} from './golf-island.js';
 export const ChillFlightLogic = {};
 
 (function (exports) {
@@ -4270,7 +4276,8 @@ export const ChillFlightLogic = {};
         isOnAirport(x, z, 60) ||
         railDistance(x, z) < 100 ||
         roadDistance(x, z) < 130,
-      RAIL_CONSTANTS.WATER_LEVEL
+      RAIL_CONSTANTS.WATER_LEVEL,
+      GOLF_ON ? HARBOR : null
     );
     coursesOff--;
     return ferry.course;
@@ -4280,8 +4287,9 @@ export const ChillFlightLogic = {};
   function ferryDistance(x, z) {
     if (x < FERRY.X0 || x > FERRY.X1 || z < FERRY.Z0 || z > FERRY.Z1)
       return 150;
-    const course = ferryCourse();
-    return course ? ferryNear(course, x, z, 150) : 150;
+    const c = ferryCourse();
+    if (!c || x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) return 150;
+    return ferryNear(c, x, z, 150);
   }
   exports.ferryDistance = ferryDistance;
 

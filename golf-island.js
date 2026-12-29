@@ -284,6 +284,8 @@ export const BRIDGE = [
 
 /** World places of the island's. */
 export const toWorld = (x, y) => ({x: MIDDLE.x + x * M, z: MIDDLE.z + y * M});
+/** Where the ferry's landing goes (ferry-logic.js): in place of the pier. */
+export const HARBOR = {x: toWorld(PIER.x, 0).x, head: toWorld(0, PIER.to).z};
 
 /** A curve through points, in `n` steps from each to the next. */
 export function curveThrough(points, n, closed = false) {

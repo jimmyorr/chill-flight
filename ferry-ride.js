@@ -2,7 +2,8 @@
 // Fly near the ferry (ferry.js) and a button offers a seat on its open deck:
 // a bench at the bow, looking ahead over the rail, or one under the striped
 // awning at the stern, watching the wake. As on the train (train-ride.js),
-// drag to look about. ?ride=ferry starts aboard.
+// drag to look about. While it lies at the golf island, a button gets you off
+// there and onto the first tee. ?ride=ferry starts aboard.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {scene} from './scene.js';
@@ -14,7 +15,8 @@ import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
 import {ART_POST} from './art-style.js';
 import {boatMat} from './boat-models.js';
-import {ferry, shadeFerry, updateFerry} from './ferry.js';
+import {ferry, ferryAtGolf, shadeFerry, updateFerry} from './ferry.js';
+import {hooks} from './hooks.js';
 import {FERRY_SEATS, awningLining, ferryDeck} from './ferry-models.js';
 import {seatView, tall} from './seat-view.js';
 import {
@@ -64,6 +66,9 @@ const view = seatView({
   swap() {
     uiImpactHaptic('LIGHT');
     behindCurtain(() => aboard && sit(1 - seat));
+  },
+  skip() {
+    if (aboard && ferryAtGolf()) hooks.golfIsland?.();
   },
 });
 
@@ -150,6 +155,9 @@ export function updateFerryRide() {
 function rideAlong(delta) {
   updateFerry(delta);
   view.update(delta);
+  // (golf isn't for headsets)
+  const golf = ferryAtGolf() && !state.isVRPresenting && hooks.golfIsland;
+  view.offer(golf ? t('Play golf') : '');
   const at = FERRY_SEATS[seat];
   lookFrom(ferry.matrix, at.x, at.y, at.z, view);
   deck.setMatrixAt(0, ferry.matrix);

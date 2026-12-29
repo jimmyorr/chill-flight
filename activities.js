@@ -110,7 +110,7 @@ const ACTIVITIES = [
   {
     id: 'ferry',
     name: () => t('Ferry ride'),
-    about: () => t('To the lighthouse'),
+    about: () => t('Out to the islands'),
     on: ferryRuns,
     go: boardFerry,
   },

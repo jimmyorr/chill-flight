@@ -194,6 +194,13 @@ export function getOff() {
   left();
 }
 
+/** Off one ride to get straight on another (behind the curtain): if this one
+ *  was to take you back to where you were, so will that. */
+export function changeRide() {
+  andBack = Boolean(before?.andBack);
+  getOff();
+}
+
 /** Once off: a buggy goes back where it was left, a plane to {x, y, z, yaw},
  *  flying (or where it was, too, if you came by thereAndBack). */
 export function backToVehicle(air) {
