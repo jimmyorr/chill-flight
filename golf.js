@@ -102,8 +102,8 @@ const TURN = {FREE: 0.0042, FINE: 0.0009};
 const KEYS = {
   TURN: 0.55,
   FINE: 0.12,
-  CHARGE: 0.22,
-  PUTT_CHARGE: 0.14,
+  CHARGE: 0.45, // (full in 2.2 s)
+  PUTT_CHARGE: 0.36, // (2.8 s)
   PAST: 0.25,
 };
 // The swing (seconds): down to the ball, and on through
