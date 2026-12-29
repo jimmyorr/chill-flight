@@ -264,6 +264,7 @@ export const state = {
   moonX: 0,
   moonY: 0,
   moonZ: 0,
+  moonPhase: undefined, // 0 new to 1 full (game-loop.js)
   dayFactor: 0,
   // Near the top of the sky (#176), both 0..1: how thin the air is at the
   // plane, and how thick the cloud base's mist is at the camera
@@ -297,6 +298,7 @@ export const state = {
   isIntroTransitionActive: false,
   // The loading screen's shader warm-up is running (game-ui.js)
   isWarmingUp: false,
+  warmUpMs: null, // how long the loading screen's warm-up took (game-ui.js)
   isLoadingUnseen: false, // the loading screen covers the first load: no frames
   introTransitionStartTime: 0,
   freeCamDeltaX: 0,

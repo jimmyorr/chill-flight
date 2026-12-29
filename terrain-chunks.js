@@ -5240,12 +5240,13 @@ function generateChunk(chunkX, chunkZ, workerData = null) {
 
   if (ChillFlightLogic.TRAFFIC_PARAM !== false) {
     for (const bData of workerData.chunkProps.birds) {
-      group.userData.birds.push(
-        Object.assign({}, bData, {
-          rigIndex: getBirdRigIndex(bData.type, bData.variant),
-          visible: false,
-        })
-      );
+      // (Not Object.assign: with this many properties V8 made its result a
+      // hash table, slower for stepBirdState to read and write every frame)
+      group.userData.birds.push({
+        ...bData,
+        rigIndex: getBirdRigIndex(bData.type, bData.variant),
+        visible: false,
+      });
     }
   }
 
