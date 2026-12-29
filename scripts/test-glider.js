@@ -199,6 +199,20 @@ check(
   'thermal updraft fades cleanly to zero above cloud ceiling'
 );
 
+// Keeping the wing over to one side in a thermal is enough to climb: no
+// pulling back needed
+const gCircle = launchGlider();
+gCircle.x = th.x + 60;
+gCircle.z = th.z;
+gCircle.y = 1000;
+for (let i = 0; i < 60 * 40; i++) {
+  stepGlider(gCircle, 1 / 60, {steer: 1}, crest, ground, crestThermals);
+}
+check(
+  gCircle.y > 1200,
+  `just circling in a thermal climbs (1000 -> ${Math.round(gCircle.y)} m in 40 s)`
+);
+
 // 4. Ridge lift beside steep terrain
 const ridgeWall = (x) => (x > 0 ? x * 0.95 : 100);
 const rl = ridgeLiftAt(100, 195, 0, ridgeWall);

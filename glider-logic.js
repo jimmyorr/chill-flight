@@ -33,7 +33,9 @@ export const GLIDE = {
   PITCH_DIVE: -0.34,
   PITCH_FLARE: 0.22,
   // Updrafts: thermals & cliff ridge lift
-  THERMAL_LIFT: 34, // raw updraft inside core (net climb ~+10 to +20 u/s)
+  THERMAL_LIFT: 46, // raw updraft inside the core: circling climbs ~+14 u/s
+  THERMAL_CORE: 0.45, // share of the radius with full lift, wide enough to circle in
+  THERMAL_TURN: 0.35, // how much tighter the wing turns in full lift, to stay in it
   RIDGE_LIFT: 14, // gentle lift hugging steep cliff faces
   CEILING_MAX: 2910, // stays peacefully beneath the 3,000 m cloud deck
   // Zero-crash cliff cushion & marine water-skim safety
@@ -127,7 +129,8 @@ export function thermalLiftAt(x, y, z, thermals, out = {}) {
     if (y > th.topY + 120 || y < th.baseY - 40) continue;
     const d = Math.hypot(x - th.x, z - th.z);
     if (d >= th.radius) continue;
-    const radial = 1 - smooth((d - th.radius * 0.25) / (th.radius * 0.75));
+    const core = GLIDE.THERMAL_CORE;
+    const radial = 1 - smooth((d / th.radius - core) / (1 - core));
     const topFade = 1 - smooth((y - (th.topY - 220)) / 260);
     const botFade = smooth((y - (th.baseY - 10)) / 90);
     const s = radial * topFade * botFade;
@@ -405,7 +408,8 @@ function stepOnce(
   // Smooth bank-to-turn steering
   const targetBank = g.steer * GLIDE.MAX_BANK;
   g.bank += (targetBank - g.bank) * (1 - Math.exp(-dt * GLIDE.BANK_EASE));
-  g.yaw = turnTo(g.yaw + Math.sin(g.bank) * GLIDE.TURN_RATE * dt);
+  const turnRate = GLIDE.TURN_RATE * (1 + GLIDE.THERMAL_TURN * g.thermal);
+  g.yaw = turnTo(g.yaw + Math.sin(g.bank) * turnRate * dt);
 
   let fx = Math.sin(g.yaw);
   let fz = Math.cos(g.yaw);
