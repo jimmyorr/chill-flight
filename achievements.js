@@ -394,6 +394,12 @@ export const Achievements = (function () {
 
     text.appendChild(label);
     text.appendChild(title);
+    if (detail.rule) {
+      const rule = document.createElement('div');
+      rule.className = 'achievement-toast-rule';
+      rule.textContent = detail.rule;
+      text.appendChild(rule);
+    }
     toast.appendChild(emoji);
     toast.appendChild(text);
     container.appendChild(toast);
@@ -403,14 +409,15 @@ export const Achievements = (function () {
       toast.classList.add('achievement-toast-visible');
     });
 
-    // Remove after display duration
+    // Remove after display duration (longer with a rule to read)
+    const showFor = detail.rule ? 6000 : 3500;
     setTimeout(() => {
       toast.classList.remove('achievement-toast-visible');
       toast.classList.add('achievement-toast-exit');
       toast.addEventListener('animationend', () => {
         toast.remove();
       });
-    }, 3500);
+    }, showFor);
   }
 
   // Listen for unlock events
@@ -494,7 +501,8 @@ export const Achievements = (function () {
 
   // --- PUBLIC API ---
   return {
-    // A toast that isn't an achievement: {emoji, label, title}
+    // A toast that isn't an achievement: {emoji, label, title}, and
+    // `rule` (translated) for a line under the title
     toast: showToast,
     getAll,
     isUnlocked,

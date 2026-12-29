@@ -210,9 +210,7 @@ export default {
   Join: 'Unirse',
   'Fill empty seats with bots': 'Llenar los asientos libres con bots',
   Tag: 'Pilla-pilla',
-  "Stay near whoever's it": 'No te alejes de quien la lleva',
   Race: 'Carrera',
-  'Through the gates, first wins': 'Por las puertas, gana el primero',
   Leave: 'Salir',
   'R E S U M E': 'R E A N U D A R',
   Achievements: 'Logros',
@@ -1345,7 +1343,6 @@ export default {
   '{name} started a fight': '{name} inició un combate',
   'Fight over': 'Fin del combate',
   'Stop fight': 'Detener combate',
-  'Dogfight with guns and missiles': 'Combate aéreo con cañones y misiles',
   MISSILE: 'MISIL',
   HP: 'PV',
   MSL: 'MSL',
@@ -1381,8 +1378,6 @@ export default {
   'Follow the leader': 'Sigue al líder',
   'Take turns leading, fly through their smoke rings':
     'Guiad por turnos, pasa por sus anillos de humo',
-  'Balloon battle! Grab them, and steal from trails':
-    '¡Batalla de globos! Atrápalos y roba de las estelas',
   "Grab balloons · fly through a rival's trail to steal":
     'Atrapa globos · vuela por la estela de un rival para robar',
   'Grab the most, steal from trails':

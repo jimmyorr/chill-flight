@@ -195,9 +195,7 @@ export default {
   Join: '加入',
   'Fill empty seats with bots': '用機器人填滿空位',
   Tag: '鬼抓人',
-  "Stay near whoever's it": '緊跟當鬼的人',
   Race: '競速',
-  'Through the gates, first wins': '穿過一道道門，先到者勝',
   Leave: '離開',
   'R E S U M E': '繼 續',
   Achievements: '成就',
@@ -1280,7 +1278,6 @@ export default {
   '{name} started a fight': '{name} 發起了空戰',
   'Fight over': '空戰結束',
   'Stop fight': '結束空戰',
-  'Dogfight with guns and missiles': '使用機砲與飛彈進行空中格鬥',
   MISSILE: '飛彈來襲',
   HP: '生命',
   MSL: '飛彈',
@@ -1314,8 +1311,6 @@ export default {
   'Stop follow the leader': '停止跟隨領隊',
   'Follow the leader': '跟隨領隊',
   'Take turns leading, fly through their smoke rings': '輪流領飛，穿過煙圈',
-  'Balloon battle! Grab them, and steal from trails':
-    '氣球大戰！收集氣球，還能從尾巴裡搶',
   "Grab balloons · fly through a rival's trail to steal":
     '收集氣球 · 穿過對手的氣球尾巴就能搶',
   'Grab the most, steal from trails': '收集最多，從尾巴裡搶',

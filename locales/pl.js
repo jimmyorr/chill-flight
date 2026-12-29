@@ -205,9 +205,7 @@ export default {
   Join: 'Dołącz',
   'Fill empty seats with bots': 'Zapełnij wolne miejsca botami',
   Tag: 'Berek',
-  "Stay near whoever's it": 'Trzymaj się blisko tego, kto goni',
   Race: 'Wyścig',
-  'Through the gates, first wins': 'Przez bramki, pierwszy wygrywa',
   Leave: 'Opuść',
   'R E S U M E': 'W Z N Ó W',
   Achievements: 'Osiągnięcia',
@@ -1340,7 +1338,6 @@ export default {
   '{name} started a fight': '{name} rozpoczął walkę',
   'Fight over': 'Koniec walki',
   'Stop fight': 'Zakończ walkę',
-  'Dogfight with guns and missiles': 'Walka powietrzna z działkami i rakietami',
   MISSILE: 'RAKIETA',
   HP: 'PŻ',
   MSL: 'RAK',
@@ -1376,8 +1373,6 @@ export default {
   'Follow the leader': 'Za liderem',
   'Take turns leading, fly through their smoke rings':
     'Prowadźcie na zmianę, przelatuj przez pierścienie dymu',
-  'Balloon battle! Grab them, and steal from trails':
-    'Bitwa balonów! Łap je i kradnij z ogonów',
   "Grab balloons · fly through a rival's trail to steal":
     'Łap balony · przeleć przez ogon rywala, by kraść',
   'Grab the most, steal from trails': 'Złap najwięcej, kradnij z ogonów',

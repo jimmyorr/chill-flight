@@ -209,9 +209,7 @@ export default {
   Join: 'Rejoindre',
   'Fill empty seats with bots': 'Remplir les places libres avec des bots',
   Tag: 'Loup',
-  "Stay near whoever's it": 'Reste près du loup',
   Race: 'Course',
-  'Through the gates, first wins': 'À travers les portes, le premier gagne',
   Leave: 'Quitter',
   'R E S U M E': 'R E P R E N D R E',
   Achievements: 'Succès',
@@ -1344,7 +1342,6 @@ export default {
   '{name} started a fight': '{name} a lancé un combat',
   'Fight over': 'Combat terminé',
   'Stop fight': 'Arrêter le combat',
-  'Dogfight with guns and missiles': 'Combat aérien aux canons et missiles',
   MISSILE: 'MISSILE',
   HP: 'PV',
   MSL: 'MSL',
@@ -1380,8 +1377,6 @@ export default {
   'Follow the leader': 'Suivez le chef',
   'Take turns leading, fly through their smoke rings':
     'Menez chacun votre tour, passez dans ses anneaux de fumée',
-  'Balloon battle! Grab them, and steal from trails':
-    'Bataille de ballons ! Attrapez-les et volez dans les traînées',
   "Grab balloons · fly through a rival's trail to steal":
     "Attrapez des ballons · traversez la traînée d'un rival pour voler",
   'Grab the most, steal from trails':

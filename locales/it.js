@@ -209,9 +209,7 @@ export default {
   Join: 'Unisciti',
   'Fill empty seats with bots': 'Riempi i posti liberi con i bot',
   Tag: 'Acchiapparella',
-  "Stay near whoever's it": "Resta vicino a chi ce l'ha",
   Race: 'Gara',
-  'Through the gates, first wins': 'Attraverso le porte, vince il primo',
   Leave: 'Esci',
   'R E S U M E': 'R I P R E N D I',
   Achievements: 'Obiettivi',
@@ -1344,8 +1342,6 @@ export default {
   '{name} started a fight': '{name} ha avviato un duello',
   'Fight over': 'Duello terminato',
   'Stop fight': 'Termina duello',
-  'Dogfight with guns and missiles':
-    'Duello aereo con mitragliatrice e missili',
   MISSILE: 'MISSILE',
   HP: 'PV',
   MSL: 'MSL',
@@ -1381,8 +1377,6 @@ export default {
   'Follow the leader': 'Segui il capo',
   'Take turns leading, fly through their smoke rings':
     'Guidate a turno, passa negli anelli di fumo',
-  'Balloon battle! Grab them, and steal from trails':
-    'Battaglia di palloncini! Prendili e ruba dalle scie',
   "Grab balloons · fly through a rival's trail to steal":
     'Prendi palloncini · attraversa la scia di un rivale per rubare',
   'Grab the most, steal from trails': 'Prendine di più, ruba dalle scie',

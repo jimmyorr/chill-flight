@@ -2760,6 +2760,7 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
   z-index: 10000;
   display: flex;
   flex-direction: column;
@@ -2857,6 +2858,13 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* How to play, under a game's starting toast (multiplayer.js) */
+.achievement-toast-rule {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
 }
 
 /* ============================================================
@@ -3221,11 +3229,10 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
 
 .fly-game {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px;
   border-radius: 10px;
   border: 1px solid var(--border-control);
   background: var(--surface-elevated);
@@ -3269,15 +3276,9 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
 }
 
 .fly-game-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.fly-game-rule {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
 /* Two cohesive cards (start a flight / join with a code) centered cleanly

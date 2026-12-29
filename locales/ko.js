@@ -201,9 +201,7 @@ export default {
   Join: '참가',
   'Fill empty seats with bots': '빈자리를 봇으로 채우기',
   Tag: '술래잡기',
-  "Stay near whoever's it": '술래 가까이 붙어 있기',
   Race: '레이스',
-  'Through the gates, first wins': '게이트를 통과하고, 먼저 도착하면 승리',
   Leave: '나가기',
   'R E S U M E': '계 속',
   Achievements: '업적',
@@ -1308,7 +1306,6 @@ export default {
   '{name} started a fight': '{name}님이 공중전을 시작했습니다',
   'Fight over': '공중전 종료',
   'Stop fight': '공중전 중단',
-  'Dogfight with guns and missiles': '기관포와 미사일로 벌이는 공중전',
   MISSILE: '미사일',
   HP: 'HP',
   MSL: 'MSL',
@@ -1343,8 +1340,6 @@ export default {
   'Follow the leader': '대장 따라가기',
   'Take turns leading, fly through their smoke rings':
     '돌아가며 선두, 연기 고리를 통과하세요',
-  'Balloon battle! Grab them, and steal from trails':
-    '풍선 배틀! 모으고, 꼬리에서 빼앗으세요',
   "Grab balloons · fly through a rival's trail to steal":
     '풍선을 모으세요 · 상대의 꼬리를 통과하면 빼앗아요',
   'Grab the most, steal from trails': '가장 많이 모으기, 꼬리에서 빼앗기',

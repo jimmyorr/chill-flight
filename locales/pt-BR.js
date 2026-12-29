@@ -210,9 +210,7 @@ export default {
   Join: 'Entrar',
   'Fill empty seats with bots': 'Preencher lugares vazios com bots',
   Tag: 'Pega-pega',
-  "Stay near whoever's it": 'Fique perto de quem está pegando',
   Race: 'Corrida',
-  'Through the gates, first wins': 'Pelos portais, quem chegar primeiro vence',
   Leave: 'Sair',
   'R E S U M E': 'C O N T I N U A R',
   Achievements: 'Conquistas',
@@ -1343,7 +1341,6 @@ export default {
   '{name} started a fight': '{name} iniciou um combate',
   'Fight over': 'Fim do combate',
   'Stop fight': 'Parar combate',
-  'Dogfight with guns and missiles': 'Combate aéreo com metralhadora e mísseis',
   MISSILE: 'MÍSSIL',
   HP: 'PV',
   MSL: 'MSL',
@@ -1379,8 +1376,6 @@ export default {
   'Follow the leader': 'Siga o líder',
   'Take turns leading, fly through their smoke rings':
     'Revezem na liderança, passe pelos anéis de fumaça',
-  'Balloon battle! Grab them, and steal from trails':
-    'Batalha de balões! Pegue e roube das trilhas',
   "Grab balloons · fly through a rival's trail to steal":
     'Pegue balões · voe pela trilha de um rival para roubar',
   'Grab the most, steal from trails': 'Pegue mais, roube das trilhas',

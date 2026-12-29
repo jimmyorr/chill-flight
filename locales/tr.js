@@ -208,9 +208,7 @@ export default {
   Join: 'Katıl',
   'Fill empty seats with bots': 'Boş koltukları botlarla doldur',
   Tag: 'Ebelemece',
-  "Stay near whoever's it": 'Ebe olanın yakınında kal',
   Race: 'Yarış',
-  'Through the gates, first wins': 'Kapılardan geç, ilk varan kazanır',
   Leave: 'Ayrıl',
   'R E S U M E': 'D E V A M',
   Achievements: 'Başarımlar',
@@ -1344,7 +1342,6 @@ export default {
   '{name} started a fight': '{name} çatışma başlattı',
   'Fight over': 'Çatışma bitti',
   'Stop fight': 'Çatışmayı bitir',
-  'Dogfight with guns and missiles': 'Makineli ve füzelerle it dalaşı',
   MISSILE: 'FÜZE',
   HP: 'CAN',
   MSL: 'FÜZ',
@@ -1380,8 +1377,6 @@ export default {
   'Follow the leader': 'Lideri takip et',
   'Take turns leading, fly through their smoke rings':
     'Sırayla öne geçin, duman halkalarından geç',
-  'Balloon battle! Grab them, and steal from trails':
-    'Balon savaşı! Topla ve izlerden çal',
   "Grab balloons · fly through a rival's trail to steal":
     'Balon topla · çalmak için rakibin izinden geç',
   'Grab the most, steal from trails': 'En çok topla, izlerden çal',

@@ -205,9 +205,7 @@ export default {
   Join: '参加',
   'Fill empty seats with bots': '空き席をボットで埋める',
   Tag: '鬼ごっこ',
-  "Stay near whoever's it": '鬼のそばにいよう',
   Race: 'レース',
-  'Through the gates, first wins': 'ゲートをくぐって、一番乗りが勝ち',
   Leave: '抜ける',
   'R E S U M E': '再 開',
   Achievements: '実績',
@@ -1323,7 +1321,6 @@ export default {
   '{name} started a fight': '{name} が空中戦を開始しました',
   'Fight over': '空中戦終了',
   'Stop fight': '空中戦を終了',
-  'Dogfight with guns and missiles': '機銃とミサイルでドッグファイト',
   MISSILE: 'ミサイル',
   HP: 'HP',
   MSL: 'MSL',
@@ -1358,8 +1355,6 @@ export default {
   'Follow the leader': 'リーダーについて行こう',
   'Take turns leading, fly through their smoke rings':
     '交代で先導、煙の輪をくぐろう',
-  'Balloon battle! Grab them, and steal from trails':
-    '風船バトル！集めて、相手の列から奪おう',
   "Grab balloons · fly through a rival's trail to steal":
     '風船を集めよう · 相手の列を通り抜けると奪える',
   'Grab the most, steal from trails': 'たくさん集めて、相手の列から奪おう',

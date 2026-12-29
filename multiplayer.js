@@ -442,8 +442,9 @@ function isNativeApp() {
   );
 }
 
-function toast(title) {
-  Achievements.toast({emoji: '👋', label: t('FLY TOGETHER'), title});
+// `rule`: how to play, on the toast that starts a game whose name doesn't say
+function toast(title, rule) {
+  Achievements.toast({emoji: '👋', label: t('FLY TOGETHER'), title, rule});
 }
 
 // What the panel says while the connection is down, getting back in
@@ -1065,7 +1066,8 @@ function setTag(next) {
       toast(
         tag.it === room?.id
           ? t('Your turn to lead')
-          : t('{name} is leading', {name: nameOf(tag.it)})
+          : t('{name} is leading', {name: nameOf(tag.it)}),
+        starting && t('Take turns leading, fly through their smoke rings')
       );
     } else {
       const win = room
@@ -1137,10 +1139,13 @@ function setTag(next) {
         toast(t("Busted {name}! You're on the run", {name: nameOf(was)}));
       } else if (was === room?.id && tag.bustedBy) {
         toast(t('{name} busted you!', {name: nameOf(tag.bustedBy)}));
-      } else if (tag.it === room?.id) {
-        toast(t("You're on the run!"));
       } else {
-        toast(t('{name} is on the run', {name: nameOf(tag.it)}));
+        toast(
+          tag.it === room?.id
+            ? t("You're on the run!")
+            : t('{name} is on the run', {name: nameOf(tag.it)}),
+          starting && t('Cops chase one runner')
+        );
       }
     } else if (tag.it === room?.id) toast(t("You're it"));
     else if (was === room?.id) {
@@ -1737,8 +1742,12 @@ function setRace(next) {
     const racing = race.grid.includes(room.id);
     lineUpPending = racing && race.go > 0;
     if (race.course.dash) {
-      if (race.by === room.id) toast(t('First to the crate goes on the run'));
-      else toast(t('{name} started a pursuit', {name: nameOf(race.by)}));
+      toast(
+        race.by === room.id
+          ? t('First to the crate goes on the run')
+          : t('{name} started a pursuit', {name: nameOf(race.by)}),
+        t('Cops chase one runner')
+      );
     } else if (!racing) toast(t('A race is on · join the next one'));
     else if (race.by === room.id) toast(t('Race! Get ready'));
     else toast(t('{name} started a race', {name: nameOf(race.by)}));
@@ -1920,8 +1929,9 @@ function setBalloons(next) {
     if (!wasOn) {
       toast(
         next.by === room.id
-          ? t('Balloon battle! Grab them, and steal from trails')
-          : t('{name} started balloons', {name: nameOf(next.by)})
+          ? t('Balloons')
+          : t('{name} started balloons', {name: nameOf(next.by)}),
+        t('Grab the most, steal from trails')
       );
     }
   } else {

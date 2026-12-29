@@ -210,9 +210,7 @@ export default {
   Join: 'Gabung',
   'Fill empty seats with bots': 'Isi kursi kosong dengan bot',
   Tag: 'Kejar-kejaran',
-  "Stay near whoever's it": 'Tetap dekat dengan penjaganya',
   Race: 'Balapan',
-  'Through the gates, first wins': 'Lewati gerbang, yang pertama menang',
   Leave: 'Keluar',
   'R E S U M E': 'L A N J U T',
   Achievements: 'Pencapaian',
@@ -1351,8 +1349,6 @@ export default {
   '{name} started a fight': '{name} memulai pertempuran',
   'Fight over': 'Pertempuran selesai',
   'Stop fight': 'Hentikan tempur',
-  'Dogfight with guns and missiles':
-    'Pertempuran udara dengan senjata dan rudal',
   MISSILE: 'RUDAL',
   HP: 'HP',
   MSL: 'RDL',
@@ -1388,8 +1384,6 @@ export default {
   'Follow the leader': 'Ikuti pemimpin',
   'Take turns leading, fly through their smoke rings':
     'Bergiliran memimpin, terbang melewati cincin asapnya',
-  'Balloon battle! Grab them, and steal from trails':
-    'Pertarungan balon! Ambil dan curi dari ekor',
   "Grab balloons · fly through a rival's trail to steal":
     'Ambil balon · terbang menembus ekor lawan untuk mencuri',
   'Grab the most, steal from trails': 'Ambil terbanyak, curi dari ekor',

@@ -210,9 +210,7 @@ export default {
   Join: 'Beitreten',
   'Fill empty seats with bots': 'Freie Plätze mit Bots füllen',
   Tag: 'Fangen',
-  "Stay near whoever's it": 'Bleib nah bei dem, der dran ist',
   Race: 'Rennen',
-  'Through the gates, first wins': 'Durch die Tore, der Erste gewinnt',
   Leave: 'Verlassen',
   'R E S U M E': 'W E I T E R',
   Achievements: 'Erfolge',
@@ -1351,7 +1349,6 @@ export default {
   '{name} started a fight': '{name} hat einen Kampf gestartet',
   'Fight over': 'Kampf vorbei',
   'Stop fight': 'Kampf beenden',
-  'Dogfight with guns and missiles': 'Luftkampf mit Bordkanone und Raketen',
   MISSILE: 'RAKETE',
   HP: 'LP',
   MSL: 'RAK',
@@ -1387,8 +1384,6 @@ export default {
   'Follow the leader': 'Folge dem Anführer',
   'Take turns leading, fly through their smoke rings':
     'Abwechselnd anführen, durch die Rauchringe fliegen',
-  'Balloon battle! Grab them, and steal from trails':
-    'Ballonkampf! Schnapp sie dir und klau aus Schweifen',
   "Grab balloons · fly through a rival's trail to steal":
     'Schnapp dir Ballons · flieg durch fremde Schweife, um zu klauen',
   'Grab the most, steal from trails':

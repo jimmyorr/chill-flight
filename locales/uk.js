@@ -208,9 +208,7 @@ export default {
   Join: 'Увійти',
   'Fill empty seats with bots': 'Заповнити вільні місця ботами',
   Tag: 'Квачик',
-  "Stay near whoever's it": 'Тримайся поруч із тим, хто водить',
   Race: 'Перегони',
-  'Through the gates, first wins': 'Крізь ворота, перший перемагає',
   Leave: 'Вийти',
   'R E S U M E': 'П Р О Д О В Ж И Т И',
   Achievements: 'Досягнення',
@@ -1340,7 +1338,6 @@ export default {
   '{name} started a fight': '{name} почав бій',
   'Fight over': 'Бій завершено',
   'Stop fight': 'Зупинити бій',
-  'Dogfight with guns and missiles': 'Повітряний бій з гарматами та ракетами',
   MISSILE: 'РАКЕТА',
   HP: 'ОЗ',
   MSL: 'РАК',
@@ -1376,8 +1373,6 @@ export default {
   'Follow the leader': 'За лідером',
   'Take turns leading, fly through their smoke rings':
     'Ведіть по черзі, пролітай крізь кільця диму',
-  'Balloon battle! Grab them, and steal from trails':
-    'Битва кульок! Хапай і кради зі шлейфів',
   "Grab balloons · fly through a rival's trail to steal":
     'Хапай кульки · пролітай крізь шлейф суперника, щоб красти',
   'Grab the most, steal from trails': 'Збери найбільше, кради зі шлейфів',
