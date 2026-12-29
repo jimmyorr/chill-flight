@@ -682,6 +682,13 @@ export function launchDeckModel(style = 'crest') {
   return b.geometry();
 }
 
+/** Local positions of the lamps round `landingCircleModel`. */
+export const LANDING_LAMPS = Array.from({length: 8}, (_, i) => {
+  const a = ((i + 0.5) / 8) * Math.PI * 2;
+  const r = LANDING_CIRCLE.OUT + 3;
+  return [Math.cos(a) * r, 9.8, Math.sin(a) * r];
+});
+
 /** Local position of the windsock pivot by `landingCircleModel`. */
 export const LANDING_SOCK = {x: LANDING_CIRCLE.OUT + 14, y: 17, z: 0};
 
@@ -734,10 +741,11 @@ export function landingCircleModel(style = 'crest') {
   ring(OUT - 10, OUT, 48, [pal.sockA, pal.sockB]);
   ring(MIDDLE - 6, MIDDLE, 32, [pal.sockB]);
   ring(0, 7, 16, [pal.sockA]);
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * Math.PI * 2;
-    const [x, , z] = at(OUT + 3, a);
+  LANDING_LAMPS.forEach(([x, , z], i) => {
     tube(b, [x, -2, z], [x, 9, z], 0.2, 5, pal.pole);
+    // (a lamp on top, lit after dark: landing-lights.js)
+    tube(b, [x, 9, z], [x, 10.6, z], 0.6, 6, 0xffe9b8);
+    tube(b, [x, 10.6, z], [x, 11, z], 0.85, 6, pal.beam);
     // (a pennant each side, as a face shows from one side only)
     const p = [x, 8.8, z];
     const q = [x, 6.2, z];
@@ -745,7 +753,7 @@ export function landingCircleModel(style = 'crest') {
     const hex = i % 2 ? pal.sockA : pal.sockB;
     b.tri(p, q, r, hex, [x, 7, z - 9]);
     b.tri(p, q, r, hex, [x, 7, z + 9]);
-  }
+  });
   const {x, y, z} = LANDING_SOCK;
   tube(b, [x, -2, z], [x, y, z], 0.3, 6, pal.pole);
   return b.geometry();

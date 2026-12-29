@@ -219,6 +219,7 @@ import '../fishing-models.js';
 import '../fishing.js';
 import '../glider-logic.js';
 import '../glider-models.js';
+import '../landing-lights.js';
 import '../glider.js';
 import '../activities.js';
 import '../bumps.js';

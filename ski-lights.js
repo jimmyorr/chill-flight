@@ -91,8 +91,36 @@ const glowMat = (far, core) => {
   });
 };
 
+/**
+ * Lays the `n`th of a mesh of one-celled squares round p, facing the camera
+ * (`right` and `up` are its axes): `size` across, never smaller than a spark.
+ */
+export function glowAt(mesh, n, p, size, right, up) {
+  const {position} = mesh.geometry.attributes;
+  const far = Number.isNaN(p.y) ? 0 : camera.position.distanceTo(p);
+  const s = far && size && Math.max(size, far * 0.0045);
+  for (let k = 0; k < 4; k++) {
+    const a = (k % 2 ? 1 : -1) * s;
+    const b = (k > 1 ? 1 : -1) * s;
+    position.setXYZ(
+      n * 4 + k,
+      p.x + right.x * a + up.x * b,
+      (s && p.y) + right.y * a + up.y * b,
+      p.z + right.z * a + up.z * b
+    );
+  }
+}
+
+/** Colours the `n`th square. */
+export function tintSquare({mesh, each}, n, [r, g, b], bright) {
+  const {tint} = mesh.geometry.attributes;
+  for (let k = n * each; k < (n + 1) * each; k++) {
+    tint.setXYZ(k, r * bright, g * bright, b * bright);
+  }
+}
+
 // A mesh of squares of `cells` by `cells`, `count` of them
-function squares(count, cells, far, core) {
+export function squares(count, cells, far, core) {
   const row = cells + 1;
   const each = row * row;
   const g = new THREE.BufferGeometry();
@@ -161,12 +189,6 @@ export function lightsOn(line, ground) {
 
   const m = new THREE.Matrix4();
   const scale = new THREE.Vector3();
-  const paint = ({mesh, each}, n, [r, g, b], bright) => {
-    const {tint} = mesh.geometry.attributes;
-    for (let k = n * each; k < (n + 1) * each; k++) {
-      tint.setXYZ(k, r * bright, g * bright, b * bright);
-    }
-  };
   lamps.forEach((lamp, n) => {
     // The way its arm points, over the run
     lamp.yaw = Math.atan2(-(lamp.tz - lamp.z), lamp.tx - lamp.x);
@@ -178,8 +200,8 @@ export function lightsOn(line, ground) {
     // (the light falls a little further over the run)
     lamp.px = lamp.x + Math.cos(lamp.yaw) * 14;
     lamp.pz = lamp.z - Math.sin(lamp.yaw) * 14;
-    paint(pools, n, AMBER, 0.42);
-    paint(glows, n, AMBER, 0.75);
+    tintSquare(pools, n, AMBER, 0.42);
+    tintSquare(glows, n, AMBER, 0.75);
   });
 
   // How much higher the light has to lie at a corner of its squares, the `i`th
@@ -232,23 +254,6 @@ export function lightsOn(line, ground) {
 
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
-  // A glow round p, facing you, never smaller than a spark
-  function glowAt(n, p, size) {
-    const {position} = glows.mesh.geometry.attributes;
-    const far = Number.isNaN(p.y) ? 0 : camera.position.distanceTo(p);
-    const s = far && size && Math.max(size, far * 0.0045);
-    for (let k = 0; k < 4; k++) {
-      const a = (k % 2 ? 1 : -1) * s;
-      const b = (k > 1 ? 1 : -1) * s;
-      position.setXYZ(
-        n * 4 + k,
-        p.x + right.x * a + up.x * b,
-        (s && p.y) + right.y * a + up.y * b,
-        p.z + right.z * a + up.z * b
-      );
-    }
-  }
-
   let next = 0;
   let close = 0;
   return {
@@ -281,7 +286,9 @@ export function lightsOn(line, ground) {
       glows.mesh.material.uniforms.uBright.value = dark;
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       up.setFromMatrixColumn(camera.matrixWorld, 1);
-      lamps.forEach((lamp, n) => glowAt(n, lamp.bulb, GLOW));
+      lamps.forEach((lamp, n) =>
+        glowAt(glows.mesh, n, lamp.bulb, GLOW, right, up)
+      );
       glows.mesh.geometry.attributes.position.needsUpdate = true;
     },
   };

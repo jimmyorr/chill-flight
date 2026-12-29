@@ -44,6 +44,7 @@ import {
   pauseRide,
   setFov,
 } from './ride.js';
+import {landingLights} from './landing-lights.js';
 import {lookAbout} from './seat-view.js';
 import {limbModel, skierBody, skierHead, skierOutfit} from './ski-models.js';
 import {formatDistance} from './waypoint.js';
@@ -241,6 +242,7 @@ function clearDecks() {
       d.sockMesh.geometry.dispose();
       scene.remove(d.circle);
       d.circle.geometry.dispose();
+      d.lights.dispose();
     }
   }
   deckEntries = [];
@@ -261,6 +263,7 @@ function ensureDeckSlots() {
       sockMesh: null,
       circle: null,
       circleSock: null,
+      lights: null,
     });
   }
 }
@@ -302,6 +305,7 @@ function furnishDeck(entry) {
   scene.add(circle);
 
   entry.circle = circle;
+  entry.lights = landingLights(circle.position, giant.STYLE);
   entry.circleSock = circleSock;
   entry.group = group;
   entry.deckMesh = deckMesh;
@@ -1030,12 +1034,14 @@ function emitParticles(delta) {
 
 function animateDecksAndThermals(delta) {
   const focus = on ? glider : planeGroup.position;
+  const dark = 1 - THREE.MathUtils.smoothstep(state.dayFactor, 0.3, 0.8);
   for (const d of deckEntries) {
     const dist = Math.hypot(focus.x - d.launch.x, focus.z - d.launch.z);
     const vis = dist < DECK_DRAW_DIST;
     if (vis && !d.group) furnishDeck(d);
     if (d.group) {
       d.group.visible = d.circle.visible = vis;
+      d.lights.update(vis ? dark : 0);
       if (vis) {
         const breeze = time * 2.5 + d.launch.x * 0.001;
         d.sockMesh.rotation.y = Math.sin(breeze) * 0.16;
