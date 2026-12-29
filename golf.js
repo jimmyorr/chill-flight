@@ -3,13 +3,14 @@
 // and let go to swing. The further back, the further it goes; dots show where
 // it would land in still air. golf-logic.js lays the holes out and moves the
 // ball, golf-models.js has the models, and ride.js gets you on and off.
-// ?golf=1 starts on the first tee (2 in the desert, 3 in the snow), ?golf=0
+// The golf island (golf-island.js) has nine more, the same every day.
+// ?golf=1 starts on the first tee (2 in the desert, 3 in the snow, 4 on the island), ?golf=0
 // leaves it out.
 import * as THREE from 'three';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
-import {terrainUniforms} from './constants.js';
+import {WATER_LEVEL, terrainUniforms} from './constants.js';
 import {scene} from './scene.js';
 import {camera, getCameraWorldPosition} from './sky.js';
 import {planeGroup} from './airplane.js';
@@ -75,6 +76,12 @@ import {
 } from './ride.js';
 import {tall} from './seat-view.js';
 import {IMPERIAL, t} from './i18n.js';
+import {inland} from './golf-island.js';
+import {
+  clubhouseModel,
+  clubhousePlace,
+  islandWorksModel,
+} from './golf-island-models.js';
 import {log} from './logger.js';
 import {notificationHaptic, uiImpactHaptic} from './haptics.js';
 import {throwUp} from './particles.js';
@@ -143,11 +150,13 @@ let hole = course?.holes[0];
 const _sample = {height: 0, slopeX: 0, slopeZ: 0};
 const _at = {s: 0, c: 0};
 function ground(x, z) {
+  // (the sea round the island stops a ball at its top)
+  if (hole.island && inland(x, z) < 1) return WATER_LEVEL;
   const out = outsideHole(hole, x, z);
   if (out < 22) {
     toHole(hole, x, z, _at);
     const y = holeHeight(hole, _at.s, _at.c);
-    if (out < -12) return y;
+    if (out < -20) return y;
     sampleGround(x, z, _sample);
     return Math.max(y, _sample.height);
   }
@@ -414,7 +423,17 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   };
   lay = (course, all) => {
     let it = laid.get(course);
-    if (!it) laid.set(course, (it = {holes: [], woods: []}));
+    if (!it) {
+      laid.set(course, (it = {holes: [], woods: [], built: []}));
+      if (course.island) {
+        const {x, y, z} = clubhousePlace();
+        it.built = [clubhouseModel(), islandWorksModel()].map((geo) => {
+          const mesh = still(geo, 'golf-clubhouse', x, y, z);
+          mesh.castShadow = mesh.receiveShadow = true;
+          return mesh;
+        });
+      }
+    }
     do {
       if (it.holes.length < course.holes.length) {
         it.holes.push(layHole(course.holes[it.holes.length]));
@@ -631,6 +650,9 @@ function toPar() {
   return over > 0 ? `+${over}` : over ? `−${-over}` : '±0';
 }
 
+// The island's the same every day, so its bests are kept for good
+const kept = () => (course.island ? '_island' : '');
+const todays = (best) => Boolean(best && (course.island || best.seed === seed));
 // The fewest shots for a round on each of this day's courses, by its look:
 // {seed, shots (the meadow's), desert, snow}
 const BEST_KEY = 'chill_flight_golf';
@@ -638,8 +660,8 @@ const seed = ChillFlightLogic.WORLD_SEED;
 const bestName = () => (course.look === 'meadow' ? 'shots' : course.look);
 function bests() {
   try {
-    const best = JSON.parse(localStorage.getItem(BEST_KEY));
-    if (best?.seed === seed) return best;
+    const best = JSON.parse(localStorage.getItem(BEST_KEY + kept()));
+    if (todays(best)) return best;
   } catch {
     // (nothing kept, or storage unavailable)
   }
@@ -649,7 +671,7 @@ const bestRound = () => bests()[bestName()] || null;
 function keepRound(shots) {
   try {
     const best = {...bests(), [bestName()]: shots};
-    localStorage.setItem(BEST_KEY, JSON.stringify(best));
+    localStorage.setItem(BEST_KEY + kept(), JSON.stringify(best));
   } catch {
     // (storage unavailable)
   }
@@ -660,31 +682,39 @@ function keepRound(shots) {
 const PIN_KEY = 'chill_flight_golf_pin';
 function pins() {
   try {
-    const best = JSON.parse(localStorage.getItem(PIN_KEY));
-    if (best?.seed === seed) return best;
+    const best = JSON.parse(localStorage.getItem(PIN_KEY + kept()));
+    if (todays(best)) return best;
   } catch {
     // (nothing kept, or storage unavailable)
   }
   return {seed};
 }
-const bestPin = () => pins()[course.look];
+// (the island has two par 3s, each with its own)
+const pinName = () =>
+  course.island ? `hole${course.holes.indexOf(hole) + 1}` : course.look;
+const bestPin = () => pins()[pinName()];
+const bestIs = (shots) =>
+  course.island
+    ? t('Best: {shots}', {shots})
+    : t('Best today: {shots}', {shots});
 const forPin = () => hole.par === 3 && shots === 1;
 // One that stopped `far` units off: what to say of it, next to the best
 function countPin(far) {
   const best = bestPin();
   if (best !== undefined && far >= best) {
-    return t('Best today: {shots}', {shots: length(best)});
+    return bestIs(length(best));
   }
   try {
     localStorage.setItem(
-      PIN_KEY,
-      JSON.stringify({...pins(), [course.look]: far})
+      PIN_KEY + kept(),
+      JSON.stringify({...pins(), [pinName()]: far})
     );
   } catch {
     // (storage unavailable)
   }
   // (the first has nothing to beat)
-  return best === undefined ? '' : t('Closest today!');
+  if (best === undefined) return '';
+  return course.island ? t('Closest yet!') : t('Closest today!');
 }
 
 // What you've done so far, hole by hole
@@ -803,6 +833,8 @@ function tellCard() {
   // (how far it's gone, while it's on its way)
   cardLine.textContent =
     mode === 'fly' ? length(gone()) : `${lieName(lie)} · ⚑ ${length(toGo)}`;
+  // (the island's holes have names, up while you're flown over them)
+  if (mode === 'show' && hole.name) cardLine.textContent = t(hole.name);
   const c = CLUBS[club];
   clubBtn.textContent = `${clubName(c.id)} · ${length(reachOf(c, lie, toGo))}`;
 }
@@ -833,7 +865,7 @@ function toTee() {
   const pin = hole.par === 3 ? bestPin() : undefined;
   // (who's been here before knows how to swing: here's what to beat)
   if (pin !== undefined) {
-    say(`⚑ ${t('Best today: {shots}', {shots: length(pin)})}`);
+    say(`⚑ ${bestIs(length(pin))}`);
   } else if (toTell) say(toTell, 8000);
   toTell = '';
 }
@@ -868,7 +900,8 @@ function swing() {
 // Off what it lies on or comes down on: sand, snow, or bits of turf
 function throwGround(where, hard, dx, dz) {
   if (where === 'water' || where === 'ice' || hard < 0.12) return;
-  const beyond = where === 'out' && course.look !== 'meadow';
+  const beyond =
+    where === 'out' && (course.look === 'desert' || course.look === 'snow');
   const loose = where === 'sand' || beyond;
   if (where === 'green') hard *= 0.4;
   throwUp(
@@ -927,8 +960,10 @@ function finish() {
     // (the first round of the day has nothing to beat)
     resultLine.textContent =
       best && round < best
-        ? t('Your best round today!')
-        : t('Best today: {shots}', {shots: best ?? round});
+        ? course.island
+          ? t('Your best round yet!')
+          : t('Your best round today!')
+        : bestIs(best ?? round);
   }
   resultLine.hidden = !over;
   fillCard();
@@ -1282,7 +1317,9 @@ againBtn.addEventListener('click', () => {
   }, landReady);
 });
 
-const startHere = courses[ChillFlightLogic.urlParams?.get('golf') - 1];
+const startAt = Number(ChillFlightLogic.urlParams?.get('golf'));
+const startHere =
+  startAt === 4 ? courses.find((c) => c.island) : courses[startAt - 1];
 let asked = false;
 let nearest = courses[0]; // (the course the button's for)
 const _cam = new THREE.Vector3();
@@ -1304,7 +1341,7 @@ export function updateGolf() {
     if (!laid.get(c)?.woods.length && near(1500)) lay(c, false);
     if (!laid.has(c)) continue;
     let any = false;
-    const {holes, woods} = laid.get(c);
+    const {holes, woods, built} = laid.get(c);
     for (const {hole: h, meshes, flag, grid, windYaw} of holes) {
       const far = fromLine(h, eyeAt.x, eyeAt.z);
       const seen = state._enableObjects && far < reach;
@@ -1332,6 +1369,7 @@ export function updateGolf() {
       }
     }
     for (const {mesh} of woods) mesh.visible = any && mesh.count > 0;
+    for (const mesh of built) mesh.visible = any;
   }
   if (on) return;
   const can = canRide(false);

@@ -7,6 +7,17 @@
 // to the right of that line. People and clubs are drawn 4 units a meter, so
 // the ball's world is too.
 
+import {
+  HOLES as ISLAND_HOLES,
+  MIDDLE,
+  clearings,
+  cliffAt,
+  curveThrough,
+  inland,
+  islandHeight,
+  toWorld,
+} from './golf-island.js';
+
 export const M = 4; // Units a meter
 
 export const GOLF = {
@@ -110,8 +121,14 @@ export function fromHole(hole, s, c, out = {}) {
 }
 
 /** Where the middle of the hole is, s along (it bends a little). */
-export const middleAt = ({length, bend, snake}, s) => {
+export const middleAt = ({length, bend, snake, mid}, s) => {
   const t = clamp(s / length, 0, 1);
+  if (mid) {
+    // (drawn by hand: a table of it, on the island)
+    const u = t * (mid.length - 1);
+    const i = Math.min(mid.length - 2, Math.floor(u));
+    return mid[i] + (mid[i + 1] - mid[i]) * (u - i);
+  }
   return (
     (bend + snake * Math.sin(2 * Math.PI * t)) * Math.sin(Math.PI * t) ** 2
   );
@@ -136,8 +153,17 @@ function outside(hole, s, c) {
     const far = Math.hypot(ds, dc) - blobRadius(p, Math.atan2(dc, ds));
     out = Math.min(out, far - GOLF.SHORE);
   }
+  if (hole.island) {
+    // As far as the beach, or over the edge of a cliff and down it
+    const {x, z} = fromHole(hole, s, c, _shore);
+    const d = inland(x, z);
+    const cliff = cliffAt(x, z);
+    out -= 110 * cliff * smooth((170 - d) / 60);
+    out = Math.max(out, 34 - 28 * cliff - d);
+  }
   return out;
 }
+const _shore = {x: 0, z: 0};
 
 const _at = {s: 0, c: 0};
 /** How far (x, z) is from the line between the tee and the green. */
@@ -156,6 +182,7 @@ export function outsideHole(hole, x, z) {
 // Greens, tees and bunkers are blobs: {s, c, a, b (half its size along and
 // across), p, q (its wobbles)}
 export function blobRadius(blob, angle) {
+  if (blob.turn) angle -= blob.turn;
   const e = Math.hypot(Math.cos(angle) / blob.a, Math.sin(angle) / blob.b);
   const wobble =
     blob.w *
@@ -183,7 +210,11 @@ export function fairwayHalf({length, q}, s) {
   return on * GOLF.FAIRWAY * (1 + 0.24 * Math.sin(s / 105 + q));
 }
 
-function bedAt(hole, s) {
+function bedAt(hole, s, c) {
+  if (hole.island) {
+    const {x, z} = fromHole(hole, s, c, _shore);
+    return islandHeight(x, z);
+  }
   const {bed} = hole;
   const u = clamp(s / GOLF.BED_STEP + hole.bedFrom, 0, bed.length - 1.001);
   const i = Math.floor(u);
@@ -208,7 +239,19 @@ export function carveHole(hole, n, x, z) {
   const out = outsideHole(hole, x, z);
   if (out > REACH - WIDE) return n;
   const {s, c} = _at;
-  let bed = bedAt(hole, s);
+  if (hole.island) {
+    // The land's the right shape already: only sunk under what's drawn, and
+    // its cliffs set back behind theirs
+    if (out >= 0) return n;
+    const under = 1 - smooth(out / 55 + 1);
+    let y = islandHeight(x, z, 45 * under) - SINK * under;
+    for (const p of hole.ponds) {
+      const dig = 1 - smooth((outsideBlob(p, s, c) - 12) / 46);
+      if (dig > 0) y += Math.min(0, p.level - 1 - y) * dig;
+    }
+    return Math.min(n, y);
+  }
+  let bed = bedAt(hole, s, c);
   // (dug out under the ponds)
   for (const p of hole.ponds) {
     const dig = 1 - smooth((outsideBlob(p, s, c) - 12) / 46);
@@ -224,17 +267,17 @@ const BANK = 30; // From the water up to the grass round it
 export function holeHeight(hole, s, c) {
   const {green, tee, bunkers, ponds, p, q} = hole;
   let y =
-    bedAt(hole, s) +
+    bedAt(hole, s, c) +
     1.1 * Math.sin(s / 95 + p) * Math.sin(c / 62 + q) +
     0.5 * Math.sin(s / 43 + q) * Math.cos(c / 37 + p);
   const onTee = 1 - smooth(outsideBlob(tee, s, c) / 24);
-  if (onTee > 0) y += (bedAt(hole, tee.s) + 1.6 - y) * onTee;
+  if (onTee > 0) y += (bedAt(hole, tee.s, tee.c) + 1.6 - y) * onTee;
   const onGreen = 1 - smooth(outsideBlob(green, s, c) / 46);
   if (onGreen > 0) {
     const ds = s - green.s;
     const dc = c - green.c;
     const top =
-      bedAt(hole, green.s) +
+      bedAt(hole, green.s, green.c) +
       2 +
       ds * green.tiltS +
       dc * green.tiltC +
@@ -256,7 +299,13 @@ export function holeHeight(hole, s, c) {
 
 /** What (x, z) is: 'tee', 'green', 'sand', 'water', 'ice', 'fairway', 'rough' or 'out'. */
 export function lieAt(hole, x, z) {
-  if (outsideHole(hole, x, z) > GOLF.OUT) return 'out';
+  const out = outsideHole(hole, x, z);
+  if (hole.island) {
+    const d = inland(x, z);
+    if (d < 1) return 'water';
+    if (d < 58 && out > -26 && cliffAt(x, z) < 0.3) return 'sand';
+  }
+  if (out > GOLF.OUT) return 'out';
   const {s, c} = _at;
   if (hole.ponds.some((p) => outsideBlob(p, s, c) < 0))
     return hole.look === 'snow' ? 'ice' : 'water';
@@ -487,7 +536,8 @@ function layHole(random, height, water, hole) {
   const pond = (s, c, a, b) => {
     const p = {s, c, a, b, w: 0.2, ...wobble()};
     // Level, a little under its lowest bank
-    p.level = Math.min(...[-1, 0, 1].map((k) => bedAt(hole, s + k * a))) - 2.2;
+    p.level =
+      Math.min(...[-1, 0, 1].map((k) => bedAt(hole, s + k * a, c))) - 2.2;
     hole.ponds.push(p);
   };
   const bunker = (s, c, a, b) => {
@@ -606,6 +656,171 @@ function layHole(random, height, water, hole) {
     z: Math.cos(breeze),
   };
   return hole;
+}
+
+// --- THE ISLAND'S HOLES (golf-island.js) ---
+const TREES = 780;
+/** The island's nine, the same every day but for the breeze, which `random`
+ *  draws. */
+export function layIsland(random) {
+  const steady = randomFrom(9);
+  const wobble = () => ({
+    p: steady() * Math.PI * 2,
+    q: steady() * Math.PI * 2,
+  });
+  const breeze = random() * Math.PI * 2;
+  const wind = {
+    speed: 1 + 4 * random(),
+    x: Math.sin(breeze),
+    z: Math.cos(breeze),
+  };
+  const holes = ISLAND_HOLES.map(
+    ({name, par, line, green, sand, pond = []}) => {
+      const [from, to] = [line[0], line[line.length - 1]];
+      const tee = toWorld(...from);
+      const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const hole = {
+        name,
+        par,
+        look: 'island',
+        island: true,
+        bad: 0,
+        ...tee,
+        dx: (to[0] - from[0]) / long,
+        dz: (to[1] - from[1]) / long,
+        length: long * M,
+        ...wobble(),
+        ponds: [],
+        wind,
+      };
+      const place = ([x, y]) => {
+        const p = toWorld(x, y);
+        return toHole(hole, p.x, p.z);
+      };
+      // Its middle, every so often along it
+      const way = curveThrough(line, 40).map(place);
+      const steps = Math.round(hole.length / 12);
+      let k = 0;
+      hole.mid = Array.from({length: steps + 1}, (_, i) => {
+        const s = (i / steps) * hole.length;
+        while (k < way.length - 2 && way[k + 1].s < s) k++;
+        const [a, b] = [way[k], way[k + 1]];
+        return a.c + (b.c - a.c) * clamp((s - a.s) / (b.s - a.s), 0, 1);
+      });
+      const heading = Math.atan2(hole.dz, hole.dx);
+      const blob = ({x, y, a, b, turn}, w) => ({
+        ...place([x, y]),
+        a: a * M,
+        b: b * M,
+        turn: (turn * Math.PI) / 180 - heading,
+        w,
+        ...wobble(),
+      });
+      hole.tee = {s: 0, c: 0, a: 24, b: 17, w: 0.03, ...wobble()};
+      hole.green = {
+        ...blob({...green, x: to[0], y: to[1]}, 0.08),
+        tiltS: 0.012 + 0.01 * steady(),
+        tiltC: (0.006 + 0.01 * steady()) * (steady() < 0.5 ? 1 : -1),
+      };
+      hole.bunkers = sand.map((b) => blob(b, 0.2));
+      for (const b of pond) {
+        const p = blob(b, 0.12);
+        p.level = Infinity;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const r = blobRadius(p, a) + 12;
+          const [s, c] = [p.s + Math.cos(a) * r, p.c + Math.sin(a) * r];
+          p.level = Math.min(p.level, bedAt(hole, s, c) - 2.2);
+        }
+        hole.ponds.push(p);
+      }
+      hole.beds = [-1, 1].map((side) => ({
+        s: 0,
+        c: side * 34,
+        a: 13,
+        b: 5,
+        w: 0.2,
+        ...wobble(),
+      }));
+      // The path on the side away from the sea
+      const inlandAt = (c) => {
+        const p = fromHole(
+          hole,
+          hole.length / 2,
+          middleAt(hole, hole.length / 2) + c
+        );
+        return inland(p.x, p.z);
+      };
+      hole.path = inlandAt(100) > inlandAt(-100) ? 1 : -1;
+      const turn = steady() * Math.PI * 2;
+      const off = 10 + 12 * steady();
+      hole.cup = fromHole(
+        hole,
+        hole.length + Math.cos(turn) * off,
+        Math.sin(turn) * off
+      );
+      hole.trees = [];
+      return hole;
+    }
+  );
+
+  // Trees all over it, in woods, each with the hole it's nearest: palms by
+  // the beaches, pines up the hill and by the cliffs, leafy ones elsewhere
+  const taken = new Map();
+  let count = 0;
+  for (let t = 0; t < 12000 && count < TREES; t++) {
+    const x = MIDDLE.x + (steady() - 0.5) * 1240 * M;
+    const z = MIDDLE.z + (steady() - 0.5) * 790 * M;
+    const share = steady();
+    const d = inland(x, z);
+    if (d < 40 || clearings(x, z) < 0) continue;
+    const wave =
+      Math.sin(x / 188 + 1) * Math.cos(z / 156) + 0.5 * Math.sin((x + z) / 92);
+    let nearest = null;
+    let least = Infinity;
+    const busy = holes.some((hole) => {
+      const {s, c} = toHole(hole, x, z);
+      const along = Math.max(0, -s, s - hole.length);
+      const off = Math.hypot(along, c - middleAt(hole, s));
+      if (off < least) {
+        least = off;
+        nearest = hole;
+      }
+      return (
+        (s > -40 && off < 84) ||
+        (s > -30 && s < 330 && Math.abs(c) < 62) ||
+        Math.abs(c - pathAt(hole, s)) < 9 ||
+        (outsideHole(hole, x, z) < 0 && holeHeight(hole, s, c) < 47) ||
+        [hole.green, hole.tee, ...hole.ponds, ...hole.bunkers].some(
+          (p) => outsideBlob(p, s, c) < 18
+        )
+      );
+    });
+    if (busy || (wave < (least < 190 ? 0.1 : -0.35) && share > 0.1)) continue;
+    // (the dunes are nearly bare)
+    if (nearest === holes[6] && least < 260 && share > 0.12) continue;
+    const key = `${Math.floor(x / 27)},${Math.floor(z / 27)}`;
+    if (taken.has(key)) continue;
+    taken.set(key, true);
+    const high = islandHeight(x, z);
+    const kind =
+      d < 150 && high < 75 ? 2 : high > 100 || steady() < 0.12 ? 1 : 0;
+    const {s, c} = toHole(nearest, x, z);
+    const size = 0.8 + 0.45 * steady();
+    const turn = steady() * Math.PI * 2;
+    nearest.trees.push({s, c, x, z, kind, size, turn});
+    count++;
+  }
+  return holes;
+}
+function randomFrom(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 // --- CLUBS ---

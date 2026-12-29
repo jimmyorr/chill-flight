@@ -80,6 +80,7 @@ import {
   poseGolfer,
   teeMarkers,
 } from '../golf-models.js';
+import {clubhouseModel, islandWorksModel} from '../golf-island-models.js';
 import {lookoutModel} from '../lookout-model.js';
 import {
   bobberModel,
@@ -1602,6 +1603,12 @@ function viewModel(type, e, colorSeed = 0) {
         previewGroup.add(circuit);
         break;
       }
+      case 'golf-clubhouse':
+        previewGroup.add(new THREE.Mesh(clubhouseModel(), boatMat));
+        break;
+      case 'golf-island-works':
+        previewGroup.add(new THREE.Mesh(islandWorksModel(), boatMat));
+        break;
       case 'golf':
         previewGroup.add(golfScene());
         break;

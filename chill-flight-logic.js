@@ -32,7 +32,9 @@ import {
   fromHole,
   outsideHole,
   traceCourse,
+  layIsland,
 } from './golf-logic.js';
+import {ISLAND_BOX, inland, nearIsland, withIsland} from './golf-island.js';
 export const ChillFlightLogic = {};
 
 (function (exports) {
@@ -4562,6 +4564,13 @@ export const ChillFlightLogic = {};
         maxZ: Math.max(...zs) + GOLF_EDGE,
       };
     }).filter((course) => course.holes.length);
+    courses.push({
+      name: 'Golf island',
+      look: 'island',
+      island: true,
+      holes: layIsland(mulberry32(exports.WORLD_SEED ^ 0x15a4d)),
+      ...ISLAND_BOX,
+    });
     links.courses = courses;
     links.holes = courses.flatMap((course) => course.holes);
     return courses;
@@ -4582,7 +4591,7 @@ export const ChillFlightLogic = {};
   // The holes, if (x, z) could be on the ground laid for one, else none
   // (found without looking for them where there can't be any)
   function golfNear(x, z) {
-    let could = false;
+    let could = nearIsland(x, z);
     for (const [x0, x1, z0, z1] of GOLF_REGIONS) {
       if (x > x0 && x < x1 && z > z0 && z < z1) could = true;
     }
@@ -4600,6 +4609,9 @@ export const ChillFlightLogic = {};
   // to 150
   function golfDistance(x, z) {
     let far = 150;
+    // (nothing's put on the island but what's its own)
+    if (GOLF_ON && nearIsland(x, z)) far = Math.min(far, -inland(x, z) - 40);
+    if (far <= 0) return 0;
     for (const hole of golfNear(x, z)) {
       const out = outsideHole(hole, x, z);
       far = Math.min(far, out < 0 ? 0 : out + 14);
@@ -6217,6 +6229,10 @@ export const ChillFlightLogic = {};
     if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       const track = raceTrackNear(origX, origZ);
       if (track) n = carveTrack(track, n, origX, origZ);
+    }
+    // The golf island, there whatever the day's sea has in it
+    if (GOLF_ON && nearIsland(origX, origZ)) n = withIsland(n, origX, origZ);
+    if (!options.forRoad && !options.ignoreRoads && !options.ignoreAirports) {
       for (const hole of golfNear(origX, origZ)) {
         n = carveHole(hole, n, origX, origZ);
       }
@@ -8992,6 +9008,15 @@ export const ChillFlightLogic = {};
       ) {
         return true;
       }
+    }
+    if (
+      GOLF_ON &&
+      maxX > ISLAND_BOX.minX &&
+      minX < ISLAND_BOX.maxX &&
+      maxZ > ISLAND_BOX.minZ &&
+      minZ < ISLAND_BOX.maxZ
+    ) {
+      return true;
     }
     for (const hole of golfCourse()) {
       const x1 = hole.x + hole.dx * hole.length;

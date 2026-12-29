@@ -6815,6 +6815,16 @@ body:is(.photo-mode, .riding)
 .golf-result td:last-child {
   font-weight: 800;
 }
+/* (nine holes on a phone) */
+@media (max-width: 480px) {
+  .golf-result table:has(td:nth-child(8)) {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .golf-result table:has(td:nth-child(8)) :is(th, td) {
+    padding: 3px 4.5px;
+  }
+}
 /* Fishing (fishing.js) */
 #fishing::before {
   content: '';

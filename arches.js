@@ -23,6 +23,7 @@ import {simplex} from './noise.js';
 import {stationGeometry, stationPlace, stationPoints} from './rail-models.js';
 import {landingModel} from './ferry-models.js';
 import {stationModel} from './cable-models.js';
+import {clubhouseModel, clubhousePlace} from './golf-island-models.js';
 import {scene} from './scene.js';
 import {state} from './state.js';
 import {terrainMaterial} from './terrain-geometry.js';
@@ -422,6 +423,17 @@ if (ChillFlightLogic.SHOW_OBJECTS !== false) {
       )
     );
   }
+}
+
+// The clubhouse on the golf island (golf-island-models.js)
+if (
+  ChillFlightLogic.SHOW_OBJECTS !== false &&
+  ChillFlightLogic.golfCourses().some((course) => course.island)
+) {
+  const {x, y, z} = clubhousePlace();
+  const {position} = clubhouseModel().attributes;
+  const grid = heightsFromTriangles(position.array, null, ARCH.STEP);
+  arches.push(...solidFromHeights('clubhouse', x, z, 0, y, grid));
 }
 
 // The dragon skeleton (pyramids.js) is too big to knock over too: solid,

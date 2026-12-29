@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
+import {nearIsland} from '../golf-island.js';
 import {simplex} from '../noise.js';
 import {
   CROP_KIND,
@@ -251,10 +252,12 @@ console.log(
 
 // --- 4. INVARIANT TEST: HIGHWAY GEOGRAPHIC BOUNDS ---
 // Highways only exist at X < 0, but for the east coast highway. For X >= 0
-// away from that one, ignoreRoads: true vs false MUST be identical.
+// away from that one, ignoreRoads: true vs false MUST be identical (but on
+// the golf island, which it leaves out as well).
 for (let testX = 0; testX <= 30000; testX += 5000) {
   for (let testZ = -20000; testZ <= 20000; testZ += 5000) {
     if (ChillFlightLogic.eastRoadNear(testX, testZ, 6000)) continue;
+    if (nearIsland(testX, testZ)) continue;
     const elevWithRoads = ChillFlightLogic.getElevation(
       testX,
       testZ,

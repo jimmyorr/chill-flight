@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {Builder} from './rail-models.js';
 import {joint, loft} from './ski-models.js';
+import {cliffAt, inland} from './golf-island.js';
 import {
   GOLF,
   blobRadius,
@@ -38,6 +39,7 @@ const MEADOW = {
 };
 const LOOKS = {
   meadow: MEADOW,
+  island: MEADOW,
   desert: {
     ...MEADOW,
     ROUGH: [0xcc9a54, 0xcf9d57, 0xc99650, 0xd1a05b],
@@ -88,7 +90,10 @@ export function holeModel(hole) {
   // Rough and fairway: rows across, their corners along the fairway's edges.
   // It dips under the greens and so on, which are laid over it
   const DS = 12.5;
-  const edge = GOLF.WIDE + GOLF.WANDER + 58;
+  const {island} = hole;
+  // (on the island as far as its cliffs, and down them)
+  const edge = GOLF.WIDE + GOLF.WANDER + (island ? 135 : 58);
+  const SIDE = island ? 13 : 7;
   const from = -Math.ceil((GOLF.BEHIND + edge) / DS);
   const to = Math.ceil((length + GOLF.PAST + edge) / DS);
   const shares = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
@@ -98,10 +103,14 @@ export function holeModel(hole) {
     const half = fairwayHalf(hole, s);
     const middle = middleAt(hole, s);
     const across = [];
-    for (let k = 0; k <= 7; k++) across.push(-edge + ((edge - half) * k) / 7);
+    for (let k = 0; k <= SIDE; k++) {
+      across.push(-edge + ((edge - half) * k) / SIDE);
+    }
     if (half > 1) for (const f of shares.slice(1, -1)) across.push(half * f);
     else for (let k = 0; k < 7; k++) across.push(0);
-    for (let k = 0; k <= 7; k++) across.push(half + ((edge - half) * k) / 7);
+    for (let k = 0; k <= SIDE; k++) {
+      across.push(half + ((edge - half) * k) / SIDE);
+    }
     rows.push(
       across.map((a) => {
         const c = middle + a;
@@ -129,16 +138,17 @@ export function holeModel(hole) {
     for (let k = 0; k < row.length - 1; k++) {
       const corners = [row[k], row[k + 1], next[k + 1], next[k]];
       if (corners.every((p) => p.out)) continue;
-      const mown = k >= 7 && k < row.length - 8;
+      const mown = k >= SIDE && k < row.length - SIDE - 1;
       const half = fairwayHalf(hole, (from + i) * DS);
-      const semi = half > 1 && (k === 6 || k === row.length - 8);
+      const semi = half > 1 && (k === SIDE - 1 || k === row.length - SIDE - 1);
       quad(
         ...corners,
         mown
-          ? FAIRWAY[((i >> 1) + (k > 10 ? 1 : 0)) % 2]
+          ? FAIRWAY[((i >> 1) + (k > SIDE + 3 ? 1 : 0)) % 2]
           : semi
             ? SEMI[(i >> 1) % 2]
-            : ROUGH[(i * 7 + k * 5 + ((i * k) % 3)) % ROUGH.length]
+            : ((island && shoreColor(hole, corners, i + k)) ??
+              ROUGH[(i * 7 + k * 5 + ((i * k) % 3)) % ROUGH.length])
       );
     }
   });
@@ -294,6 +304,20 @@ export function holeModel(hole) {
   return b.geometry();
 }
 
+// The island's sand and its cliffs, or null where it's grass
+const BEACH = [0xe6d9a8, 0xe0d29e];
+const ROCK = [0x8d7b68, 0x7f6e5d, 0x9a8875, 0x86745f];
+function shoreColor(hole, corners, n) {
+  const x = hole.x + (corners[0][0] + corners[2][0]) / 2;
+  const z = hole.z + (corners[0][2] + corners[2][2]) / 2;
+  const high = corners.map((p) => p[1]);
+  const cliff = cliffAt(x, z);
+  if (cliff > 0.2 && Math.max(...high) - Math.min(...high) > 13) {
+    return ROCK[(n * 5) % ROCK.length];
+  }
+  return cliff < 0.3 && inland(x, z) < 58 ? BEACH[n % 2] : null;
+}
+
 // White lines wandering out across a frozen pond
 function cracks(pond, quad, put) {
   for (let k = 0; k < 5; k++) {
@@ -337,12 +361,17 @@ function tuft(b, at, r, high, color) {
 }
 
 // --- THE TREES ---
-/** The two kinds each look has (`kind` of a hole's trees): how tall they
+/** The kinds each look has (`kind` of a hole's trees): how tall they
  *  are, how wide their crown is, how far up it starts, and their model. */
 export const WOODS = {
   meadow: [
     {HIGH: 40, CROWN: 11, LOW: 14, model: leafyTree},
     {HIGH: 48, CROWN: 11, LOW: 9, model: () => pineTree()},
+  ],
+  island: [
+    {HIGH: 40, CROWN: 11, LOW: 14, model: leafyTree},
+    {HIGH: 48, CROWN: 11, LOW: 9, model: () => pineTree()},
+    {HIGH: 40, CROWN: 12, LOW: 28, model: palmTree},
   ],
   desert: [
     {HIGH: 40, CROWN: 12, LOW: 28, model: palmTree},

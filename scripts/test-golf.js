@@ -7,11 +7,13 @@
  * drawn on it, a worker given it makes the same ground, and a simple player
  * gets round in a sensible number of shots. Then the ball: each club carries
  * as far as it says, a putt rolls as far as it's asked, one that's too fast
- * runs over the cup, and frames of any length give the same shot.
+ * runs over the cup, and frames of any length give the same shot. The golf
+ * island (golf-island.js) is the same every day, and can be played too.
  */
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
+import {inland} from '../golf-island.js';
 import {generateChunkData} from '../terrain-gen.js';
 import {
   CLUBS,
@@ -72,7 +74,7 @@ const height = (x, z) =>
 const world = (seed) => {
   ChillFlightLogic.WORLD_SEED = seed;
   simplex.seed(seed);
-  return ChillFlightLogic.golfCourse();
+  return ChillFlightLogic.golfCourse().filter((hole) => !hole.island);
 };
 const groundOf = (hole) => (x, z) => {
   if (outsideHole(hole, x, z) > 15) return height(x, z);
@@ -90,6 +92,39 @@ function rollOut(ball, hole, ground, wind, frame = 1 / 60) {
     time += frame;
   }
   return time;
+}
+
+// Someone who aims at the flag and hits it as far as it says
+function playHole(hole) {
+  const ground = groundOf(hole);
+  let ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
+  let shots = 0;
+  while (!ball.holed && shots < 12) {
+    const lie = lieAt(hole, ball.x, ball.z);
+    const far = toCup(hole, ball);
+    const mown = lie === 'fairway' && mownToCup(hole, ball);
+    const club = CLUBS[clubFor(lie, far, mown)];
+    const reach = reachOf(club, lie, far);
+    const want = club.putts ? far * 1.05 + 1.5 : far * 0.95;
+    let {x, z} = hole.cup;
+    if (far > reach * 1.15) {
+      const s = toHole(hole, ball.x, ball.z).s + reach;
+      ({x, z} = fromHole(hole, s, middleAt(hole, s)));
+    }
+    const yaw = Math.atan2(x - ball.x, z - ball.z);
+    // (shorter, if that's in the water)
+    let went;
+    for (const share of [1, 0.8, 0.6, 0.45, 0.3]) {
+      went = newBall(ball.x, ball.y, ball.z);
+      hit(went, club, Math.min(reach, want) * share, yaw);
+      rollOut(went, hole, ground);
+      if (!wet(hole, went)) break;
+    }
+    shots++;
+    if (went.moving || wet(hole, went)) break;
+    ball = went;
+  }
+  return {ball, shots};
 }
 
 console.log('Testing golf...');
@@ -110,7 +145,8 @@ for (let day = 0; day < 12; day++) {
     const holes = world(seed);
     const every = COURSES.reduce((sum, {pars}) => sum + pars.length, 0);
     if (holes.length < every) none.push(seed);
-    for (const {look, holes} of ChillFlightLogic.golfCourses()) {
+    for (const {look, holes, island} of ChillFlightLogic.golfCourses()) {
+      if (island) continue;
       for (const {x, z} of holes) {
         const {dust, snow} = ChillFlightLogic.roadWeatherAt(x, z, simplex);
         const right = {meadow: 1 - dust - snow, desert: dust, snow}[look];
@@ -149,35 +185,7 @@ for (let day = 0; day < 12; day++) {
         ChillFlightLogic.thingsToDo(x1, z1, 1700)
       );
       if (quiet < 1000) busy.push(`${seed}: ${Math.round(quiet)}`);
-      // Someone who aims at the flag and hits it as far as it says
-      const ground = groundOf(hole);
-      let ball = newBall(hole.x, ground(hole.x, hole.z), hole.z);
-      let shots = 0;
-      while (!ball.holed && shots < 12) {
-        const lie = lieAt(hole, ball.x, ball.z);
-        const far = toCup(hole, ball);
-        const mown = lie === 'fairway' && mownToCup(hole, ball);
-        const club = CLUBS[clubFor(lie, far, mown)];
-        const reach = reachOf(club, lie, far);
-        const want = club.putts ? far * 1.05 + 1.5 : far * 0.95;
-        let {x, z} = hole.cup;
-        if (far > reach * 1.15) {
-          const s = toHole(hole, ball.x, ball.z).s + reach;
-          ({x, z} = fromHole(hole, s, middleAt(hole, s)));
-        }
-        const yaw = Math.atan2(x - ball.x, z - ball.z);
-        // (shorter, if that's in the water)
-        let went;
-        for (const share of [1, 0.8, 0.6, 0.45, 0.3]) {
-          went = newBall(ball.x, ball.y, ball.z);
-          hit(went, club, Math.min(reach, want) * share, yaw);
-          rollOut(went, hole, ground);
-          if (!wet(hole, went)) break;
-        }
-        shots++;
-        if (went.moving || wet(hole, went)) break;
-        ball = went;
-      }
+      const {ball, shots} = playHole(hole);
       if (ball.holed) rounds.push(shots - hole.par);
       else lost.push(seed);
     }
@@ -237,6 +245,83 @@ for (let day = 0; day < 12; day++) {
     }
   }
   check(!found.size, `Nothing stands on it (${[...found].join(', ')})`);
+}
+{
+  // The golf island: nine holes, the same land whatever the day, nothing of
+  // the land's standing on them, the land under what's drawn and the sea wet
+  const CHUNK = 1500;
+  const lay = [];
+  const wrong = new Set();
+  const rounds = [];
+  for (const seed of SEEDS.slice(0, 3)) {
+    world(seed);
+    const {holes, ...box} = ChillFlightLogic.golfCourses().find(
+      (course) => course.island
+    );
+    const spots = [];
+    for (const hole of holes) {
+      for (let s = -40; s <= hole.length + 60; s += 20) {
+        for (let a = -75; a <= 75; a += 15) {
+          const c = middleAt(hole, s) + a;
+          const {x, z} = fromHole(hole, s, c);
+          spots.push(height(x, z));
+          const drawn = holeHeight(hole, s, c);
+          // (at its very edge it dips under the land)
+          const laid = outsideHole(hole, x, z) < -20;
+          if (laid && drawn > 40 && height(x, z) > drawn + 0.5) {
+            wrong.add(`${seed} land pokes through`);
+          }
+        }
+      }
+      if (lieAt(hole, box.minX, box.minZ) !== 'water') wrong.add('dry sea');
+      for (const {x, z} of [hole, hole.cup]) {
+        if (height(x, z) < 42) wrong.add(`${seed} wet tee or cup`);
+      }
+      if (seed !== SEEDS[0]) continue;
+      const {ball, shots} = playHole(hole);
+      if (ball.holed) rounds.push(shots - hole.par);
+      else wrong.add(`${hole.name} can't be holed out`);
+    }
+    lay.push(spots.map((y) => y.toFixed(3)).join());
+    for (let x = box.minX; x < box.maxX + CHUNK; x += CHUNK) {
+      for (let z = box.minZ; z < box.maxZ + CHUNK; z += CHUNK) {
+        const {result} = generateChunkData({
+          chunkX: Math.round(x / CHUNK),
+          chunkZ: Math.round(z / CHUNK),
+          chunkSize: CHUNK,
+          segments: 30,
+          elevParams,
+          worldSeed: seed,
+          enableObjects: true,
+        });
+        for (const [type, {matrices, count}] of Object.entries(
+          result.instanceData
+        )) {
+          for (let i = 0; i < count; i++) {
+            const at = [matrices[i * 16 + 12], matrices[i * 16 + 14]];
+            // (reeds round its lake are welcome)
+            const reeds = type === 'swampReeds' || type === 'swampCattails';
+            const bad = reeds
+              ? holes.some((hole) => outsideHole(hole, ...at) < 0)
+              : inland(...at) > 0;
+            if (bad) wrong.add(`${seed} ${type} on it`);
+          }
+        }
+      }
+    }
+  }
+  const [hole] = ChillFlightLogic.golfCourses().at(-1).holes;
+  const spot = [hole.x + 300, hole.z + 200];
+  const mine = height(...spot);
+  ChillFlightLogic.giveRailLine(structuredClone(ChillFlightLogic.railToGive()));
+  if (height(...spot) !== mine) wrong.add('worker differs');
+  check(!wrong.size, `The golf island holds up (${[...wrong].join(', ')})`);
+  check(new Set(lay).size === 1, 'The golf island is the same every day');
+  const total = rounds.reduce((a, b) => a + b, 0);
+  check(
+    rounds.length === 9 && Math.abs(total) < 12,
+    `A simple player goes round it in ${total} to par (${rounds})`
+  );
 }
 {
   // The water: level, over the land under it, and a ball in it stops there
