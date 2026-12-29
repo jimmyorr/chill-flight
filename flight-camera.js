@@ -45,7 +45,6 @@ import {
   _lastChunkUpdatePos,
   cameraDolly,
   currentCinematicIndex,
-  inputManager,
   keys,
 } from './game-input-bindings.js';
 import {
@@ -290,13 +289,11 @@ export function updateFlightCamera(delta, nowTime) {
     const moveSpeed = (keys.Shift ? 1000 : 250) * delta;
     const rotateSpeedDrag = 0.005;
 
-    // Rotation from Drag (respecting effective invertYAxis)
+    // Rotation from Drag: the view moves with the finger, so Invert y axis
+    // (for flying) doesn't apply
     if (camera.rotation.order !== 'YXZ') camera.rotation.reorder('YXZ');
     camera.rotation.y += state.freeCamDeltaX * rotateSpeedDrag;
-    camera.rotation.x +=
-      state.freeCamDeltaY *
-      rotateSpeedDrag *
-      (inputManager.shouldInvertYAxis() ? -1 : 1);
+    camera.rotation.x += state.freeCamDeltaY * rotateSpeedDrag;
     camera.rotation.z = 0;
 
     state.freeCamDeltaX = 0;

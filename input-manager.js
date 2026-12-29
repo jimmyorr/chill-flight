@@ -152,7 +152,6 @@ export class InputManager {
     this._activeGestures = {}; // Maps touch.identifier -> action
     this._lastFreeCamTouchX = 0;
     this._lastFreeCamTouchY = 0;
-    this._isTouchFreeCamDrag = false;
     // Touches on the view (not the UI): identifier -> {time, action}, the
     // zone it tapped
     this._viewTouches = {};
@@ -611,7 +610,6 @@ export class InputManager {
     this.state.mouse.x = 0;
     this.state.mouse.y = 0;
     this.state.freeCam.dragging = false;
-    this._isTouchFreeCamDrag = false;
     this.state.gamepad.steeringActive = false;
     this.state.gamepad.x = 0;
     this.state.gamepad.y = 0;
@@ -646,7 +644,6 @@ export class InputManager {
         !e.target.closest('#minimap-container')
       ) {
         this.state.freeCam.dragging = true;
-        this._isTouchFreeCamDrag = false;
       }
     } else if (this.state.isCinematic && !this.isOverUI(e.target)) {
       this.state.cinematicDrag.dragging = true;
@@ -666,7 +663,6 @@ export class InputManager {
 
   handleMouseUp(e) {
     this.state.freeCam.dragging = false;
-    this._isTouchFreeCamDrag = false;
     this.state.cinematicDrag.dragging = false;
     if (!e || e.button === 0) this.state.combat.mgMouse = false;
   }
@@ -789,7 +785,6 @@ export class InputManager {
 
     if (this.state.isFreeCamera) {
       this.state.freeCam.dragging = true;
-      this._isTouchFreeCamDrag = true;
       this._lastFreeCamTouchX = e.changedTouches[0].clientX;
       this._lastFreeCamTouchY = e.changedTouches[0].clientY;
       return;
@@ -1100,7 +1095,6 @@ export class InputManager {
       this.state.mouse.x = 0;
       this.state.mouse.y = 0;
       this.state.freeCam.dragging = false;
-      this._isTouchFreeCamDrag = false;
     }
   }
 
@@ -1623,9 +1617,7 @@ export class InputManager {
       renderer && renderer.xr && renderer.xr.isPresenting
     );
     const isTouchInput =
-      this.state.touch.steeringId !== null ||
-      this.hasActiveTouchGesture() ||
-      this._isTouchFreeCamDrag;
+      this.state.touch.steeringId !== null || this.hasActiveTouchGesture();
     const gamepadActive =
       this.state.gamepad.steeringActive ||
       this._stickFlickActive ||
