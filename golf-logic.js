@@ -630,6 +630,16 @@ export const FROM = {
   out: 0.82,
 };
 
+// Swinging past full: how much farther it goes at the most, and how far it may
+// then drift to either side by the time it lands (a share of its distance)
+export const PAST = {FARTHER: 0.12, DRIFT: 0.11};
+/** A shot swung past full (`past`, 0 to 1): `far` units as a full one goes,
+ *  and `luck` (-1 to 1) for which way it drifts and how much of the most. */
+export function pastFull(far, past, luck = 0) {
+  const on = far * (1 + PAST.FARTHER * past);
+  return {far: on, drift: on * PAST.DRIFT * past * luck};
+}
+
 /** How far a full swing goes (units) with a club at `far` units to go. */
 export function reachOf(club, lie, far) {
   if (club.putts) {
@@ -680,14 +690,18 @@ export const newBall = (x, y, z) => ({
   moving: false,
   holed: false,
   spin: 0,
+  curlX: 0, // How it bends through the air, a second each second
+  curlZ: 0,
   bounced: 0, // How hard it landed in the last step (units a second)
   owed: 0,
 });
 
 /** Hits it: `far` units (carried, or rolled on a level green) towards
- *  `yaw` (sin x, cos z). */
-export function hit(ball, club, far, yaw) {
+ *  `yaw` (sin x, cos z), bending `drift` units to the right (or left, if
+ *  less than 0) by the time it's down. */
+export function hit(ball, club, far, yaw, drift = 0) {
   let along;
+  let curl = 0;
   if (club.putts) {
     along = Math.sqrt(2 * GROUND.green.drag * far);
     ball.vy = 0;
@@ -697,11 +711,14 @@ export function hit(ball, club, far, yaw) {
     const speed = Math.sqrt((far * G) / Math.sin(2 * loft));
     along = speed * Math.cos(loft);
     ball.vy = speed * Math.sin(loft);
+    curl = (drift * G * G) / (2 * ball.vy * ball.vy);
     ball.air = true;
   }
   ball.vx = Math.sin(yaw) * along;
   ball.vz = Math.cos(yaw) * along;
   ball.spin = club.spin ?? 0;
+  ball.curlX = -Math.cos(yaw) * curl;
+  ball.curlZ = Math.sin(yaw) * curl;
   ball.moving = true;
   ball.bounced = 0;
   ball.owed = 0;
@@ -721,6 +738,8 @@ function stepOnce(ball, hole, ground, wind) {
   const cz = hole.cup.z - ball.z;
   if (ball.air) {
     ball.vy -= G * h;
+    ball.vx += ball.curlX * h;
+    ball.vz += ball.curlZ * h;
     if (wind) {
       ball.vx += wind.x * wind.speed * WIND * M * h;
       ball.vz += wind.z * wind.speed * WIND * M * h;
@@ -731,6 +750,7 @@ function stepOnce(ball, hole, ground, wind) {
     const y = ground(ball.x, ball.z);
     if (ball.y > y) return;
     ball.y = y;
+    ball.curlX = ball.curlZ = 0;
     // Straight in
     if (
       Math.hypot(cx, cz) < GOLF.CUP * 1.3 &&
@@ -843,10 +863,20 @@ export function stepBall(ball, hole, ground, delta, wind = hole.wind) {
 
 /** Where a shot would go in still air: calls each(x, y, z, seconds) along
  *  its way till it lands, or for a putt, the first `share` of its roll.
- *  Returns the ball where that leaves it. */
-export function tryShot(ball, hole, ground, club, far, yaw, share, each) {
+ *  Bends `drift` units as in hit(). Returns the ball where that leaves it. */
+export function tryShot(
+  ball,
+  hole,
+  ground,
+  club,
+  far,
+  yaw,
+  share,
+  each,
+  drift = 0
+) {
   const b = newBall(ball.x, ball.y, ball.z);
-  hit(b, club, far, yaw);
+  hit(b, club, far, yaw, drift);
   let gone = 0;
   let time = 0;
   while (b.moving && time < 12) {

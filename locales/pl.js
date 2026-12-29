@@ -1402,6 +1402,8 @@ export default {
   Slopes: 'Nachylenie',
   'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
     'Przeciągnij na boki, aby celować, w górę lub w dół, aby spojrzeć dalej. Stuknij Podgląd, aby wrócić.',
+  'Past full goes farther, but may drift.':
+    'Powyżej pełnej mocy poleci dalej, ale może zboczyć.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Przeciągnij w bok, aby wycelować. Pociągnij w tył i puść, aby uderzyć.',
   Golf: 'Golf',

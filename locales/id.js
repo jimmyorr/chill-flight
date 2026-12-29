@@ -1414,6 +1414,8 @@ export default {
   Slopes: 'Lereng',
   'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
     'Geser ke samping untuk membidik, naik atau turun untuk melihat ke depan. Ketuk Pantau untuk kembali.',
+  'Past full goes farther, but may drift.':
+    'Lewat dari penuh, bola lebih jauh, tapi bisa melenceng.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Geser ke samping untuk membidik. Tarik ke belakang dan lepas untuk memukul.',
   Golf: 'Golf',

@@ -25,7 +25,9 @@ import {
   clubFor,
   fromHole,
   fromLine,
+  PAST,
   hit,
+  pastFull,
   hitTree,
   holeHeight,
   lieAt,
@@ -88,10 +90,20 @@ const FORGET = 950;
 const BIG = 1.35; // as the skiers are drawn
 // Pixels: a dead spot, and a full swing's pull (or this share of the screen)
 const PULL = {DEAD: 14, FULL: 320, SHARE: 0.44};
+// Past a full swing: a bit more where it stays full, so you don't go over
+// without meaning to, then how far on there is to pull
+const BEYOND = {REST: 16, MORE: 56};
 // Radians a pixel, looking round for a line and once you're pulling back
 const TURN = {FREE: 0.0042, FINE: 0.0009};
+// (`PAST`: how much longer the sweep is with Shift held, to go past full)
 // Relaxed, steady keyboard meter: ~4.5s full sweep on shots, ~7s on putts
-const KEYS = {TURN: 0.55, FINE: 0.12, CHARGE: 0.22, PUTT_CHARGE: 0.14};
+const KEYS = {
+  TURN: 0.55,
+  FINE: 0.12,
+  CHARGE: 0.22,
+  PUTT_CHARGE: 0.14,
+  PAST: 0.25,
+};
 // The swing (seconds): down to the ball, and on through
 const DOWN = 0.17;
 const THROUGH = 0.5;
@@ -107,7 +119,7 @@ const VIEW = {
 // far short of the cup it starts and how high, and how high it goes between
 const SHOW = {TIME: 3.6, SHORT: 85, UP: 34, OVER: 62};
 const FOV = {WIDE: 48, TALL: 62};
-const DOTS = 44;
+const DOTS = 72; // (28 for the way it goes, 16 the ring, 28 its drift)
 const RIBBON_MAX = 96;
 // (brighter than white: the picture is toned down after)
 const WHITE = new THREE.Color(1.9, 1.9, 1.9);
@@ -519,7 +531,7 @@ root.innerHTML = `
   <div class="golf-flag"><span></span></div>
   <div class="golf-target"><span></span></div>
   <div class="photo-hint" aria-live="polite"></div>
-  <div class="golf-pull" hidden><i></i><em>⚑</em><b></b></div>
+  <div class="golf-pull" hidden><u></u><i></i><em>⚑</em><b></b></div>
   <div class="golf-bar">
     <button type="button" class="golf-club"></button>
     <button type="button" class="golf-slopes" aria-pressed="false" hidden></button>
@@ -687,6 +699,8 @@ let lie = 'tee';
 let toGo = 0;
 let yaw = 0; // The way you're aiming
 let power = 0;
+let past = 0; // How far past full (0 to 1), once power's 1
+let toldOfPast = false;
 let scout = false; // Safe overhead inspection & aim mode
 let showSlopes = false; // Temporary green contour toggle (off by default)
 let scoutPan = 0; // Forward/back pan offset while scouting (units)
@@ -786,11 +800,25 @@ function toTee() {
   toTell = '';
 }
 
-// As far as this pull would send it
+// As far as this much of a full swing would send it
 const farOf = (p) => reachOf(CLUBS[club], lie, toGo) * p;
+const pastNow = () => (power < 1 || CLUBS[club].putts ? 0 : past);
+
+// How far past full you've pulled (0 to 1)
+function goPast(share) {
+  const was = pastNow();
+  past = THREE.MathUtils.clamp(share, 0, 1);
+  if (was || !pastNow()) return;
+  uiImpactHaptic('LIGHT');
+  if (toldOfPast) return;
+  toldOfPast = true;
+  say(t('Past full goes farther, but may drift.'), 5200);
+}
 
 function swing() {
-  struck = {far: Math.max(2, farOf(power)), yaw, power};
+  const luck = Math.random() * 2 - 1;
+  struck = {...pastFull(farOf(power), pastNow(), luck), yaw, power};
+  struck.far = Math.max(2, struck.far);
   spot = {x: ball.x, y: ball.y, z: ball.z};
   landed = false;
   power = 0;
@@ -821,7 +849,7 @@ function throwGround(where, hard, dx, dz) {
 
 function strike() {
   const c = CLUBS[club];
-  hit(ball, c, struck.far, struck.yaw);
+  hit(ball, c, struck.far, struck.yaw, struck.drift);
   shots++;
   trail.length = 0;
   clearRibbon();
@@ -1024,7 +1052,9 @@ root.addEventListener('pointermove', (e) => {
   const down = e.clientY - finger.y0;
   // (pushing up first only moves the start)
   if (down < 0) finger.y0 = e.clientY;
-  power = THREE.MathUtils.clamp((down - PULL.DEAD) / pullOf(), 0, 1);
+  const pulled = down - PULL.DEAD;
+  power = THREE.MathUtils.clamp(pulled / pullOf(), 0, 1);
+  goPast((pulled - pullOf() - BEYOND.REST) / BEYOND.MORE);
   yaw -=
     (e.clientX - finger.x) *
     THREE.MathUtils.lerp(TURN.FREE, TURN.FINE, Math.min(1, power * 12));
@@ -1122,7 +1152,10 @@ function readKeys(delta) {
   // Steady, unhurried linear sweep up to full and back down (never speeds up mid-bar)
   const rate = CLUBS[club].putts ? KEYS.PUTT_CHARGE : KEYS.CHARGE;
   charge += delta * rate;
-  power = 1 - Math.abs(1 - (charge % 2));
+  const top = 1 + (key('ShiftLeft', 'ShiftRight') ? KEYS.PAST : 0);
+  const swept = top - Math.abs(top - (charge % (2 * top)));
+  power = Math.min(1, swept);
+  goPast((swept - 1) / KEYS.PAST);
 }
 
 // --- ON AND OFF ---
@@ -1411,7 +1444,8 @@ function drawAim() {
   const maxFar = Math.max(1, farOf(1));
   const usePower =
     power > 0.03 ? power : toGo < maxFar ? Math.max(0.35, toGo / maxFar) : 1;
-  const far = farOf(usePower);
+  const over = pastNow();
+  const {far} = pastFull(farOf(usePower), over);
   // (a dot every so often, with some kept for the ring)
   let next = 0;
   const every = c.putts ? Math.max(1.5, far / 40) : Math.max(5, far / 24);
@@ -1424,7 +1458,7 @@ function drawAim() {
     pz = z;
     if (gone < next) return;
     next = gone + every;
-    if (shown < DOTS - 16) putDot(x, y + 0.3, z, 0.09, 0.0024);
+    if (shown < DOTS - 44) putDot(x, y + 0.3, z, 0.09, 0.0024);
   });
   if (showScoutArc) {
     scoutTarget.x = last.x;
@@ -1432,11 +1466,29 @@ function drawAim() {
     scoutTarget.dist = Math.hypot(last.x - ball.x, last.z - ball.z);
   }
   if (c.putts) return;
+  // (past full it's as wide as the ball may drift)
   const r = Math.max(4, far * 0.03);
+  const wide = Math.max(r, far * PAST.DRIFT * over);
   for (let k = 0; k < 16; k++) {
-    const x = last.x + Math.cos((k / 16) * Math.PI * 2) * r;
-    const z = last.z + Math.sin((k / 16) * Math.PI * 2) * r;
-    putDot(x, ground(x, z) + 0.5, z, 0.12, 0.003, GOLD);
+    const on = Math.cos((k / 16) * Math.PI * 2) * r;
+    const side = Math.sin((k / 16) * Math.PI * 2) * wide;
+    const x = last.x + Math.sin(yaw) * on + Math.cos(yaw) * side;
+    const z = last.z + Math.cos(yaw) * on - Math.sin(yaw) * side;
+    putDot(x, ground(x, z) + 0.5, z, 0.12, 0.003, over ? ORANGE : GOLD);
+  }
+  if (!over) return;
+  // How far to either side it may bend
+  for (const luck of [-1, 1]) {
+    const {drift} = pastFull(farOf(usePower), over, luck);
+    let on = 0;
+    let due = 0.25;
+    const dot = (x, y, z) => {
+      on = Math.hypot(x - ball.x, z - ball.z) / far;
+      if (on < due) return;
+      due += 0.06;
+      putDot(x, y + 0.3, z, 0.09, 0.0024, ORANGE);
+    };
+    tryShot(ball, hole, ground, c, far, yaw, 1, dot, drift);
   }
 }
 
@@ -1822,16 +1874,26 @@ function showScreen() {
   }
   pullEl.style.transform = `translate(${x}px, ${y}px)`;
   pullEl.style.setProperty('--full', `${full}px`);
-  pullKnob.style.height = `${power * full}px`;
+  // (past full the bar goes on, after the bit where it stays full)
+  const over = pastNow();
+  const downTo = (p, more) =>
+    p * full + (more > 0 ? BEYOND.REST + BEYOND.MORE * more : 0);
+  pullEl.style.setProperty('--past', `${BEYOND.REST + BEYOND.MORE}px`);
+  pullEl.classList.toggle('putts', Boolean(CLUBS[club].putts));
+  pullEl.classList.toggle('past', over > 0);
+  pullKnob.style.height = `${downTo(power, over)}px`;
   pullEl.classList.toggle('left', x > window.innerWidth * 0.65);
-  pullText.textContent = length(farOf(power));
+  const goes = pastFull(farOf(power), over).far;
+  pullText.textContent = length(goes);
   // (a mark where it's as far as the flag, if this club gets there)
   const needs = toGo / farOf(1);
-  pullFlag.hidden = needs > 1;
-  pullFlag.style.top = `${needs * full}px`;
+  const more = (needs - 1) / PAST.FARTHER;
+  const reaches = needs <= 1 || (more <= 1 && !CLUBS[club].putts);
+  pullFlag.hidden = !reaches;
+  pullFlag.style.top = `${downTo(Math.min(1, needs), more)}px`;
   pullEl.classList.toggle(
     'sweet',
-    needs <= 1 && Math.abs(power - needs) < 0.035
+    reaches && Math.abs(goes / farOf(1) - needs) < 0.035
   );
 }
 
@@ -1880,6 +1942,8 @@ export const __golf = () => ({
   toGo,
   yaw,
   power,
+  past: pastNow(),
+  struck,
   scout,
   scoutPan,
   showSlopes,

@@ -1406,6 +1406,8 @@ export default {
   Slopes: 'Pendenze',
   'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
     'Trascina di lato per mirare, su o giù per guardare avanti. Tocca Esplora per tornare.',
+  'Past full goes farther, but may drift.':
+    'Oltre il massimo va più lontano, ma può deviare.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Trascina di lato per mirare. Tira indietro e rilascia per colpire.',
   Golf: 'Golf',

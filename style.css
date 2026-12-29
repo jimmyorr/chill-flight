@@ -6614,6 +6614,26 @@ body:is(.photo-mode, .riding)
   );
   transition: box-shadow 0.12s ease;
 }
+/* Past a full swing: farther, but it may drift */
+.golf-pull u {
+  position: absolute;
+  top: calc(var(--full) + 4px);
+  width: 14px;
+  height: calc(var(--past) - 4px);
+  margin-left: -7px;
+  border: 1px dashed rgba(255, 190, 150, 0.75);
+  border-radius: 999px;
+  background: rgba(255, 106, 31, 0.24);
+}
+.golf-pull.putts u {
+  display: none;
+}
+.golf-pull.past i {
+  box-shadow: 0 0 12px rgba(255, 106, 31, 0.9);
+}
+.golf-pull.past b {
+  color: #ffc09c;
+}
 .golf-pull.sweet i {
   box-shadow: 0 0 12px rgba(255, 210, 87, 0.95);
 }

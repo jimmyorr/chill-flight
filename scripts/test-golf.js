@@ -22,7 +22,9 @@ import {
   PUTTER,
   clubFor,
   fromHole,
+  PAST,
   hit,
+  pastFull,
   hitTree,
   holeHeight,
   lieAt,
@@ -293,6 +295,30 @@ for (let day = 0; day < 12; day++) {
     if (Math.abs(went - far) > far * 0.02) off.push(club.id);
   });
   check(!off.length, `Each club carries as far as it says (${off})`);
+
+  // Past full: farther, and it lands as far to the side as it drifts
+  const past = [-1, 0, 1].map((luck) => {
+    const {far, drift} = pastFull(100 * M, 1, luck);
+    const b = newBall(start.x, 0, start.z);
+    hit(b, CLUBS[1], far, 0.7, drift);
+    while (!b.bounced) stepBall(b, hole, flat, 1 / 240, null);
+    const [x, z] = [b.x - start.x, b.z - start.z];
+    return {
+      on: (x * Math.sin(0.7) + z * Math.cos(0.7)) / M,
+      right: (z * Math.sin(0.7) - x * Math.cos(0.7)) / M,
+    };
+  });
+  const most = 100 * (1 + PAST.FARTHER);
+  check(
+    past.every(
+      ({on, right}, i) =>
+        Math.abs(on - most) < 2 &&
+        Math.abs(right - (i - 1) * most * PAST.DRIFT) < 1
+    ),
+    'Past full it goes farther, and drifts either way or not at all'
+  );
+  const full = pastFull(100 * M, 0, 1);
+  check(full.far === 100 * M && !full.drift, 'A full swing is as it was');
 
   const putter = CLUBS[PUTTER];
   const beside = fromHole(hole, hole.green.s - 25, hole.green.c);

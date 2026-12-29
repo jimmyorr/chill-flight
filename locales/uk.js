@@ -1402,6 +1402,8 @@ export default {
   Slopes: 'Ухил',
   'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
     'Тягніть убік, щоб прицілитися, вгору або вниз, щоб оглянути далі. Торкніться Огляд, щоб повернутися.',
+  'Past full goes farther, but may drift.':
+    'Понад повну силу м’яч летить далі, але може відхилитися.',
   'Drag sideways to aim. Pull back and let go to swing.':
     'Тягни вбік, щоб прицілитися. Відтягни назад і відпусти, щоб ударити.',
   Golf: 'Гольф',

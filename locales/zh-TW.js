@@ -1340,6 +1340,7 @@ export default {
   Slopes: '坡度',
   'Drag sideways to aim, up or down to look ahead. Tap Scout to return.':
     '左右拖動瞄準，上下拖動查看球道前方。再次點擊俯瞰返回。',
+  'Past full goes farther, but may drift.': '拉過滿格會打得更遠，但可能偏向。',
   'Drag sideways to aim. Pull back and let go to swing.':
     '左右拖曳瞄準，向後拉再放開即可揮桿。',
   Golf: '高爾夫',
