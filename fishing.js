@@ -39,6 +39,7 @@ import {
   waterUniforms,
 } from './terrain-geometry.js';
 import {drawnGroundHeight, isGroundDrawn} from './terrain-chunks.js';
+import {hooks} from './hooks.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
 import {notificationHaptic, uiImpactHaptic} from './haptics.js';
@@ -174,6 +175,10 @@ function getSpots() {
   }
   return cachedSpots;
 }
+
+// Found on the loading screen: the search takes long enough on a phone to
+// stall a frame in flight
+if (running) hooks.warmUps.push(async () => void getSpots());
 
 // --- LOCAL CLOSE-UP FISHING WATER ---
 // Built lazily on first entry (behind the fade curtain) so players who never
