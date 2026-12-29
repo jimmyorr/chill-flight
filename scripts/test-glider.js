@@ -21,7 +21,10 @@ import {simplex} from '../noise.js';
 import {skierOutfit} from '../ski-models.js';
 import {
   GLIDE,
+  HAWKS,
   gliderThermals,
+  hawkHeight,
+  hawkPose,
   landingResult,
   newGlider,
   ridgeLiftAt,
@@ -242,6 +245,33 @@ for (const every of [1, 2, 4]) {
     `diving and pulling back every ${every} s gains no height (${Math.round(steady.y - pumped.y)} m lower than floating)`
   );
 }
+
+// Hawks circle inside the lift, facing the way they fly, and follow you
+let hawksOk = true;
+for (const column of crestThermals) {
+  for (let i = 0; i < HAWKS; i++) {
+    const a = hawkPose(column, i, 1500, 20, {});
+    const b = hawkPose(column, i, 1500, 20.05, {});
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    const ahead =
+      (-Math.sin(a.yaw) * (b.x - a.x) - Math.cos(a.yaw) * (b.z - a.z)) / d;
+    const out = Math.hypot(a.x - column.x, a.z - column.z);
+    // (the wing on the inside of the turn is the low one)
+    const rightX = Math.cos(a.yaw);
+    const rightZ = -Math.sin(a.yaw);
+    const inside = rightX * (column.x - a.x) + rightZ * (column.z - a.z);
+    if (ahead < 0.99 || out > column.radius * 0.65) {
+      hawksOk = false;
+    }
+    if (inside > 0 !== a.bank < 0) hawksOk = false;
+  }
+}
+let hawksAt = hawkHeight(th, null, 1500);
+for (let i = 0; i < 1200; i++) hawksAt = hawkHeight(th, hawksAt, 2000, 1 / 60);
+check(
+  hawksOk && Math.abs(hawksAt - 2022) < 5,
+  'hawks circle inside each thermal, banked into the turn, and keep to your height'
+);
 
 // 4. Ridge lift beside steep terrain
 const ridgeWall = (x) => (x > 0 ? x * 0.95 : 100);

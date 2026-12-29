@@ -165,6 +165,38 @@ export function thermalLiftAt(x, y, z, thermals, out = {}) {
   return out;
 }
 
+// Hawks riding each thermal, as they do in life, round about the circle you fly
+export const HAWKS = 3;
+const HAWK_SPEED = 62; // units/s round the column
+const HAWK_CLIMB = 45; // fastest they follow you up or down (units/s)
+
+/** The height a thermal's hawks make for: about yours, within the column. */
+export function hawkHeight(th, from, y, dt = 0) {
+  const want = clamp(y + 22, Math.min(th.baseY + 180, th.topY), th.topY - 40);
+  if (from === null) return want;
+  return (
+    from + clamp((want - from) * 0.8 * dt, -HAWK_CLIMB * dt, HAWK_CLIMB * dt)
+  );
+}
+
+/** Hawk `i` of thermal `th`, its column's hawks at height `y`, at `time`. */
+export function hawkPose(th, i, y, time, out) {
+  const r = th.radius * (0.42 + 0.09 * i);
+  const a = th.phase + i * 2.3 + (th.spin * time * HAWK_SPEED) / r;
+  out.x = th.x + Math.cos(a) * r;
+  out.y = y + (i - 1) * 17 + Math.sin(time * 0.5 + i * 2) * 5;
+  out.z = th.z + Math.sin(a) * r;
+  // Bird models look along -z, with their right wing toward +x
+  out.yaw = Math.atan2(th.spin * Math.sin(a), -th.spin * Math.cos(a));
+  out.bank = -th.spin * 0.42;
+  // Mostly soaring on still wings, with a few beats now and then
+  const beat = smooth(
+    (Math.sin(time * 0.37 + i * 2.1 + th.phase) - 0.82) / 0.12
+  );
+  out.flap = 0.14 + Math.sin(time * 8.5 + i) * 0.4 * beat;
+  return out;
+}
+
 /**
  * Subtle natural ridge lift when carving close along steep mountain slopes.
  */

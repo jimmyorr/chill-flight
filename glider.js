@@ -13,6 +13,11 @@ import {state} from './state.js';
 import {scene} from './scene.js';
 import {camera} from './sky.js';
 import {planeGroup} from './airplane.js';
+import {
+  birdVertexColorMat,
+  getBirdRig,
+  writeBirdMatrices,
+} from './bird-models.js';
 import {boatMat} from './boat-models.js';
 import {getElevation, waterUniforms} from './terrain-geometry.js';
 import {
@@ -52,8 +57,11 @@ import {
   playThermalLift,
 } from './sfx-events.js';
 import {
+  HAWKS,
   gliderDeckOrigin,
   gliderThermals,
+  hawkHeight,
+  hawkPose,
   landingResult,
   newGlider,
   stepGlider,
@@ -337,10 +345,64 @@ if (enabled) {
   }
 }
 
+// --- HAWKS IN THE THERMALS ---
+// They circle at about your height, so they show where the lift is. Only over
+// ordinary land (Table Mountain): the alien lands have no birds. Their material
+// is birds.js's, compiled on the loading screen.
+const HAWK_SCALE = 2.6;
+const hawks = [];
+const hawkY = [];
+const _hawk = {x: 0, y: 0, z: 0, yaw: 0, bank: 0, flap: 0};
+if (enabled) {
+  const {bodyGeo, wingRGeo, wingLGeo} = getBirdRig('hawk');
+  for (const geo of [bodyGeo, wingRGeo, wingLGeo]) {
+    const m = new THREE.InstancedMesh(geo, birdVertexColorMat, 6 * HAWKS);
+    m.name = 'glider-hawks';
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.matrixAutoUpdate = false;
+    m.frustumCulled = false;
+    m.visible = false;
+    m.userData.skipWaterReflection = true;
+    scene.add(m);
+    hawks.push(m);
+  }
+}
+
+function drawHawks(delta) {
+  const [body, wingR, wingL] = hawks.map((m) => m.instanceMatrix.array);
+  let n = 0;
+  thermals.forEach((th, i) => {
+    hawkY[i] = hawkHeight(th, hawkY[i] ?? null, glider.y, delta);
+    for (let j = 0; j < HAWKS; j++) {
+      const {x, y, z, yaw, bank, flap} = hawkPose(th, j, hawkY[i], time, _hawk);
+      writeBirdMatrices(
+        body,
+        wingR,
+        wingL,
+        n++,
+        x,
+        y,
+        z,
+        0.03,
+        yaw,
+        bank,
+        flap,
+        HAWK_SCALE
+      );
+    }
+  });
+  for (const m of hawks) {
+    m.count = n;
+    m.instanceMatrix.needsUpdate = true;
+  }
+}
+
 function showThermals(visible, style = 'crest') {
   if (visible && !thermalGeos[style]) {
     thermalGeos[style] = thermalRibbonGeometry(style);
   }
+  hawkY.length = 0;
+  for (const m of hawks) m.visible = visible && style === 'crest';
   const geo = thermalGeos[style] || THERMAL_SHELL;
   for (let i = 0; i < thermalMeshes.length; i++) {
     const m = thermalMeshes[i];
@@ -983,6 +1045,7 @@ function animateDecksAndThermals(delta) {
     }
   }
   if (on) {
+    if (hawks[0].visible) drawHawks(delta);
     for (let i = 0; i < thermals.length; i++) {
       const m = thermalMeshes[i];
       const th = thermals[i];
