@@ -67,6 +67,7 @@ import {state} from './state.js';
 import {performanceMonitor} from './game-performance.js';
 import {hooks} from './hooks.js';
 import {setPerfReportUrl} from './perf-hud.js';
+import {trySave} from './storage-polyfill.js';
 
 // Props as the page asked for them (?objects=none turns them off), before
 // any preset hides them
@@ -112,8 +113,8 @@ export function applyGraphicsPreset(preset) {
       break;
   }
 
-  localStorage.setItem('chill_flight_graphics_preset', preset);
-  localStorage.setItem('chill_flight_quality', segments);
+  trySave('chill_flight_graphics_preset', preset);
+  trySave('chill_flight_quality', segments);
 
   // If the current URL specifies preset or graphics param, keep it in sync
   if (typeof window !== 'undefined' && window.location) {
@@ -265,7 +266,7 @@ export function initDebugUI() {
       const btn = e.target.closest?.('[data-preset]');
       if (!btn) return;
       const preset = btn.dataset.preset;
-      localStorage.setItem('chill_flight_graphics_preset_manual', '1');
+      trySave('chill_flight_graphics_preset_manual', '1');
       syncGraphicsPresetUI(preset);
       applyGraphicsPreset(preset);
       updateUrlParams({preset}, ['graphics']);

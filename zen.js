@@ -10,6 +10,7 @@ import {state} from './state.js';
 import {setTrafficEnabled} from './traffic.js';
 import {t} from './i18n.js';
 import {isTouch} from './tap-moves.js';
+import {trySave} from './storage-polyfill.js';
 
 const STORAGE_KEY = 'chill_flight_zen';
 // How long the HUD takes to fade, including its stagger (style.css)
@@ -54,7 +55,7 @@ function setZen(enabled, {instant = false} = {}) {
   // Not during tag or a race (multiplayer.js turns it off when one starts)
   if (enabled && hooks.inGameMode?.()) enabled = false;
   zenEnabled = enabled;
-  localStorage.setItem(STORAGE_KEY, String(enabled));
+  trySave(STORAGE_KEY, String(enabled));
   setTrafficEnabled(!enabled);
   if (checkbox) checkbox.checked = enabled;
   clearTimeout(fadeTimer);

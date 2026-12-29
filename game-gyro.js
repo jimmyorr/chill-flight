@@ -5,6 +5,7 @@ import {inputManager} from './game-input-bindings.js';
 import {state} from './state.js';
 import {t} from './i18n.js';
 import {Achievements} from './achievements.js';
+import {trySave} from './storage-polyfill.js';
 
 function checkGyroSupport() {
   // VR headset 2D browser windows steer with a spatial laser ray ('touch'
@@ -87,7 +88,7 @@ if (controlSchemeToggle) {
       inputManager.state.controlScheme = scheme;
 
       state.gyroEnabled = scheme === 'gyro';
-      localStorage.setItem('chill_flight_control_scheme', scheme);
+      trySave('chill_flight_control_scheme', scheme);
       state.gyroBasePitch = null;
       state.gyroBaseRoll = null;
 

@@ -21,6 +21,7 @@ import {
 import {InputManager} from './input-manager.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
+import {trySave} from './storage-polyfill.js';
 
 if (ChillFlightLogic.START_TOD !== null) {
   state.manualTimeOfDay = ChillFlightLogic.START_TOD;
@@ -215,7 +216,7 @@ if (
   storedControlScheme !== null &&
   !['touch', 'joystick', 'gyro'].includes(storedControlScheme)
 ) {
-  localStorage.setItem('chill_flight_control_scheme', 'joystick');
+  trySave('chill_flight_control_scheme', 'joystick');
 }
 
 state.targetFlightSpeed = state.flightSpeedMultiplier; // Initialize based on current vehicle speed multiplier

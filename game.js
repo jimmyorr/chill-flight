@@ -44,6 +44,7 @@ import {
   FIRST_FLIGHT,
   shouldUseFirstFlightAtmosphere,
 } from './time-of-day-logic.js';
+import {trySave} from './storage-polyfill.js';
 
 typeof state.daySpeedMultiplier !== 'undefined' ? state.daySpeedMultiplier : 1;
 
@@ -300,7 +301,7 @@ if (colorOptionsInit && typeof state.planeColor !== 'undefined') {
     const target = e.target.closest('.color-swatch');
     if (target) {
       state.planeColor = parseInt(target.getAttribute('data-color'));
-      localStorage.setItem('chill_flight_color', state.planeColor.toString());
+      trySave('chill_flight_color', state.planeColor.toString());
       applyPlayerLivery(state.planeColor);
       colorOptionsInit.querySelectorAll('.color-swatch').forEach((sw) => {
         const active =
@@ -325,7 +326,7 @@ if (invertYInput) {
   invertYInput.checked = state.invertYAxis;
   invertYInput.addEventListener('change', (e) => {
     state.invertYAxis = e.target.checked;
-    localStorage.setItem('chill_flight_invert_y', state.invertYAxis);
+    trySave('chill_flight_invert_y', state.invertYAxis);
   });
 }
 
@@ -379,7 +380,7 @@ if (disableMouseRow && disableMouseInput) {
   disableMouseInput.checked = !state.disableMouse;
   disableMouseInput.addEventListener('change', (e) => {
     state.disableMouse = !e.target.checked;
-    localStorage.setItem('chill_flight_disable_mouse', state.disableMouse);
+    trySave('chill_flight_disable_mouse', state.disableMouse);
     if (state.disableMouse) {
       state.mouseX = 0;
       state.mouseY = 0;

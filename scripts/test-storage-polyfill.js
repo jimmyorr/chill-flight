@@ -6,7 +6,11 @@
  * sessionStorage is blocked (e.g. sandboxed or cross-origin iframes).
  */
 
-import {createMemoryStorage, installStorageShim} from '../storage-polyfill.js';
+import {
+  createMemoryStorage,
+  installStorageShim,
+  trySave,
+} from '../storage-polyfill.js';
 
 console.log('Testing storage polyfill...');
 
@@ -129,6 +133,27 @@ assert(
     'installStorageShim recognizes healthy working storage',
     healthyRes.native === true && healthyRes.shimmed === false
   );
+
+  // 5. Full storage: writing throws, but what's saved can still be read
+  const fullStorage = createMemoryStorage();
+  fullStorage.setItem('chill_flight_plane', 'jet');
+  fullStorage.setItem = () => {
+    throw new Error('QuotaExceededError');
+  };
+  mockWindow.localStorage = fullStorage;
+  const fullRes = installStorageShim('localStorage');
+  assert(
+    'installStorageShim keeps full storage, so saved progress is still read',
+    fullRes.shimmed === false && mockWindow.localStorage === fullStorage
+  );
+  global.localStorage = fullStorage;
+  assert('trySave reports full storage', trySave('a', '1') === false);
+  global.localStorage = healthyStorage;
+  assert(
+    'trySave saves',
+    trySave('a', '1') === true && healthyStorage.getItem('a') === '1'
+  );
+  delete global.localStorage;
 
   // Restore global
   global.window = origWindow;

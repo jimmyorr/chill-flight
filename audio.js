@@ -15,6 +15,7 @@ import {
   nextTrackIndex,
   purrpleCatTracks,
 } from './music-logic.js';
+import {trySave} from './storage-polyfill.js';
 
 // Network deadlines: a track download (~3-5 MB) gets 30s overall; native
 // downloads also fail fast if they can't connect or stop receiving data.
@@ -126,7 +127,7 @@ purrpleCatAudio.volume = MUSIC_VOLUME;
 const playedBeforeOnStart =
   localStorage.getItem('chill_flight_played_before') === 'true';
 if (!playedBeforeOnStart) {
-  localStorage.setItem('chill_flight_played_before', 'true');
+  trySave('chill_flight_played_before', 'true');
 }
 
 const ALBUM_PROGRESS_KEY = 'chill_flight_album_progress';
@@ -411,7 +412,7 @@ export async function selectTrack(trackIdx) {
 export function setMusicMode(mode, {save = true} = {}) {
   musicMode = mode === 'vibe' ? 'vibe' : 'album';
   if (save && ChillFlightLogic.MUSIC_MODE_PARAM === null) {
-    localStorage.setItem('chill_flight_music_mode', musicMode);
+    trySave('chill_flight_music_mode', musicMode);
   }
   if (hooks.onTrackChange) {
     hooks.onTrackChange(getCurrentTrackDisplay());
@@ -525,7 +526,7 @@ window.addEventListener('pageshow', () => handleMusicVisibility(false));
 export function setMusicEnabled(enabled, {save = true} = {}) {
   musicEnabled = enabled;
   if (save && ChillFlightLogic.MUSIC_PARAM === null) {
-    localStorage.setItem('chill_flight_music_enabled', enabled);
+    trySave('chill_flight_music_enabled', enabled);
   }
   // Starting with music off never plays (so never fires 'pause'): sync the
   // settings checkbox and pause menu here rather than waiting on the player.

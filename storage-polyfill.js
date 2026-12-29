@@ -9,7 +9,8 @@
  *
  * This polyfill tests storage access on startup; if reading or writing fails,
  * it transparently replaces window.localStorage / window.sessionStorage with
- * an in-memory Storage implementation so game code does not crash.
+ * an in-memory Storage implementation so game code does not crash. Full
+ * storage is kept as it is; save with trySave, as setItem then throws.
  */
 
 export function createMemoryStorage() {
@@ -34,14 +35,17 @@ export function createMemoryStorage() {
 
 export function installStorageShim(storageName = 'localStorage') {
   if (typeof window === 'undefined') return {native: false, shimmed: false};
+  let storage;
   try {
     const testKey = '__storage_test__';
-    const storage = window[storageName];
+    storage = window[storageName];
     if (!storage) throw new Error('Missing storage');
     storage.setItem(testKey, testKey);
     storage.removeItem(testKey);
     return {native: true, shimmed: false};
   } catch {
+    // Full, not blocked: what's saved can still be read, so keep it
+    if (storage?.length > 0) return {native: true, shimmed: false};
     try {
       const shim = createMemoryStorage();
       Object.defineProperty(window, storageName, {
@@ -53,6 +57,16 @@ export function installStorageShim(storageName = 'localStorage') {
     } catch {
       return {native: false, shimmed: false};
     }
+  }
+}
+
+/** Saves a setting or progress, and returns whether it was saved. */
+export function trySave(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false; // storage is full: it lasts this visit
   }
 }
 

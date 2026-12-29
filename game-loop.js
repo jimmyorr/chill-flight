@@ -259,6 +259,7 @@ import {
   sweepTimeOfDay,
   warmHorizonHSL,
 } from './time-of-day-logic.js';
+import {trySave} from './storage-polyfill.js';
 
 // Rounds frame lengths to whole screen refreshes (frame-pacing-logic.js)
 const framePacer = createFramePacer();
@@ -764,7 +765,7 @@ function performFrame(timestamp) {
 
       if (state.distanceSinceLastSave > 1000) {
         state.lifetimeDistanceTravelled += state.distanceSinceLastSave;
-        localStorage.setItem(
+        trySave(
           'chill_flight_lifetime_distance',
           state.lifetimeDistanceTravelled.toString()
         );
