@@ -58,8 +58,10 @@ import {formatDistance, screenPlacement} from './waypoint.js';
 import {
   activePlaneType,
   getMaxFlightSpeedMult,
+  lastFlownPlane,
   planeGroup,
   planeHandling,
+  setActivePlane,
   setLockedPlane,
   setPoliceMode,
 } from './airplane.js';
@@ -452,6 +454,8 @@ let star = null;
 let starPrev = null;
 let starHeld = {};
 let starAwaySince = null;
+// Where this player left their car to fly in a fight: {x, y, z, heading}
+let carSpot = null;
 // Everyone's kills this fight, or points in keepaway ({id: n})
 let fightKills = {};
 
@@ -2248,6 +2252,12 @@ function setFight(next) {
   clearWaves();
   clearStar();
   if (fight.active) {
+    // Out of the car for the fight, and back in it after (backToCar)
+    const driving = activePlaneType === 'buggy';
+    if (driving) {
+      const {x, y, z} = planeGroup.position;
+      carSpot = {x, y, z, heading: planeGroup.rotation.y};
+    }
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
     if (race.n > 0) clearRace();
     if (balloonGame.n > 0) clearBalloons();
@@ -2258,7 +2268,8 @@ function setFight(next) {
       const {x, z} = fight.arena;
       fightCenter = {x, y: skyOver(x, z), z};
       // Lined up only at the start, not joining a fight already going
-      fightLineUpPending = fight.go > 0;
+      // (unless on the road in a car: into the air)
+      fightLineUpPending = fight.go > 0 || driving;
       if (fight.mode === 'waves') {
         wavesBase = {
           x,
@@ -2307,6 +2318,19 @@ function setFight(next) {
   }
   refreshTag();
   hooks.onFightChange?.(fight);
+}
+
+// A driver who flew in a fight, once it's over: in the car again, stopped
+// where they left it
+function backToCar() {
+  if (!carSpot || (room && fight.active) || state.isCrashed) return;
+  const {x, y, z, heading} = carSpot;
+  carSpot = null;
+  // On to another game, in its vehicle
+  if (gamePlane() || state.mpLockedPlane) return;
+  setActivePlane('buggy', true);
+  hooks.movePlane?.(x, y, z, heading, 0);
+  hooks.parkBuggy?.();
 }
 
 // A bot out of any fighting it was doing
@@ -3002,7 +3026,10 @@ function applyFight(next) {
 
 function startFight(mode = 'dogfight') {
   if (!room) return;
-  const plane = fightPlane(activePlaneType);
+  // Cars don't fight: a driver flies the plane they last flew
+  const plane = fightPlane(
+    activePlaneType === 'buggy' ? lastFlownPlane : activePlaneType
+  );
   if (tag.it) sendTag(null);
   if (race.course) endRace();
   if (balloonList) endBalloons();
@@ -5181,6 +5208,7 @@ export function updateMultiplayer(delta) {
     stepPoliceStrobes(state.airplaneModel.policeStrobeMats, strobeSec);
   }
   renderBoard(rawNow);
+  backToCar();
   if (!room) return;
   if (isPursuitMode()) applyBoost();
   const dtMs = delta * 1000;

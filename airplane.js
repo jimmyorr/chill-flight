@@ -892,6 +892,14 @@ export let activePlaneType =
   ) ||
   'biplane';
 
+// The plane last chosen to fly, for games a car can't play (multiplayer.js)
+export let lastFlownPlane =
+  activePlaneType !== 'buggy'
+    ? activePlaneType
+    : ChillFlightLogic.normalizePlaneType(
+        localStorage.getItem('chill_flight_last_plane')
+      );
+
 // Poses the landing gear for how far down it is (state.gearExtension, 0 up to
 // 1 down): the seaplane's pontoons swing down on their hinges and grow, and
 // the twin's and jet's wheels unfold
@@ -953,8 +961,12 @@ export function setActivePlane(
   activePlaneType = planeType;
   state.planeType = planeType;
   if (!skipStorage) {
+    if (planeType !== 'buggy') lastFlownPlane = planeType;
     try {
       localStorage.setItem('chill_flight_plane', planeType);
+      if (planeType !== 'buggy') {
+        localStorage.setItem('chill_flight_last_plane', planeType);
+      }
     } catch {
       /* ignore */
     }
