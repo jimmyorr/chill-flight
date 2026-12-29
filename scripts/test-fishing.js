@@ -52,6 +52,8 @@ import {
   stepFishing,
 } from '../fishing-logic.js';
 import {catchModel, deformCatchGeometry} from '../fishing-models.js';
+import * as THREE from 'three';
+import {DOG_POSES, DOG_REST, createDog, createDogMind} from '../fishing-dog.js';
 
 let failed = false;
 function check(ok, what) {
@@ -538,6 +540,79 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   check(
     Boolean(curious) && dist < 8,
     `curious underwater fish approaches bobber (${dist.toFixed(1)} u)`
+  );
+}
+
+// --- The dog ---
+{
+  const {mesh, apply} = createDog(new THREE.MeshBasicMaterial());
+  const at = mesh.geometry.attributes.position;
+  const corner = new THREE.Vector3();
+  // Its lowest and highest corner as posed, and how far it reaches
+  const extent = () => {
+    mesh.updateMatrixWorld(true);
+    mesh.skeleton.update();
+    const box = new THREE.Box3();
+    for (let i = 0; i < at.count; i++) {
+      mesh.applyBoneTransform(i, corner.fromBufferAttribute(at, i));
+      box.expandByPoint(corner);
+    }
+    return box;
+  };
+  const mind = createDogMind(makeFishingRng(7));
+  const look = {yaw: -1.4, up: 0.5};
+  const now = {
+    float: {yaw: 0.2, up: -0.2},
+    fish: look,
+    you: {yaw: -2.9, up: 0.4},
+  };
+  let sound = true;
+  let worst = 0;
+  const seen = [];
+  const run = (seconds, more) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      mind.step(1 / 30, {...now, phaseTime: t, ...more});
+      if (seen.at(-1) !== mind.stance) seen.push(mind.stance);
+      if (Math.round(t * 30) % 12) continue;
+      apply(mind.pose);
+      const box = extent();
+      worst = Math.min(worst, box.min.y);
+      sound &&=
+        Number.isFinite(box.min.y) &&
+        box.max.y < 2.7 &&
+        box.max.y > 0.6 &&
+        box.max.x - box.min.x < 2.4 &&
+        box.max.z - box.min.z < 3.2;
+    }
+  };
+  run(DOG_REST.DOZE + 8, {phase: 'waiting'});
+  check(
+    seen.join() === 'sit,lie,doze' && mind.pose.blink > 0.95,
+    `The dog lies down and drops off when nothing bites (${seen.join(', ')})`
+  );
+  run(1, {phase: 'waiting', alert: 0.8});
+  check(
+    mind.stance === 'sit' || mind.stance === 'lie',
+    'A nibble wakes the dog'
+  );
+  run(1.5, {phase: 'bite', alert: 2});
+  check(mind.stance === 'stand', 'The dog is on its feet at a bite');
+  run(4, {phase: 'reeling'});
+  run(5, {phase: 'caught'});
+  check(
+    mind.stance === 'sit' && Math.abs(mind.facing + 1.1) < 0.1,
+    `The dog turns round to the fish (${mind.facing.toFixed(2)})`
+  );
+  run(3, {phase: 'idle', petting: 2});
+  run(3, {phase: 'idle'});
+  check(Math.abs(mind.facing) < 0.05, 'and back to the water');
+  check(
+    sound && worst > -0.12,
+    `The dog holds together in every pose (lowest ${worst.toFixed(2)})`
+  );
+  check(
+    at.count / 3 < 2400 && Object.keys(DOG_POSES).length === 4,
+    `The dog is ${at.count / 3} triangles`
   );
 }
 

@@ -91,11 +91,11 @@ import {
   bobberModel,
   catchModel,
   fishingBoatModel,
-  fishingDogModel,
   fishingPierModel,
   fishingPondDeckModel,
   fishingRodModel,
 } from '../fishing-models.js';
+import {DOG_POSES, createDog, newDogPose} from '../fishing-dog.js';
 import {FISHING_CATCHES} from '../fishing-logic.js';
 import {BASKET, basketModel} from '../basket-model.js';
 import {
@@ -1643,15 +1643,19 @@ function viewModel(type, e, colorSeed = 0) {
         rod.position.set(22, 3.2, 2);
         const bobber = new THREE.Mesh(bobberModel(), boatMat);
         bobber.position.set(22, 0.5, 16);
-        const dog = new THREE.Mesh(fishingDogModel(), boatMat);
+        const dog = createDog(boatMat).mesh;
         dog.position.set(-20.6, 0, 8.5);
         previewGroup.add(pond, pier, boat, rod, bobber, dog);
         break;
       }
       case 'fishing_dog': {
-        const dog = new THREE.Mesh(fishingDogModel(), boatMat);
-        dog.scale.setScalar(2.4);
-        previewGroup.add(dog);
+        Object.keys(DOG_POSES).forEach((stance, i) => {
+          const dog = createDog(boatMat);
+          dog.apply(newDogPose(stance));
+          dog.mesh.scale.setScalar(2.4);
+          dog.mesh.position.x = (i - 1.5) * 5;
+          previewGroup.add(dog.mesh);
+        });
         break;
       }
       case 'fishing_catches': {

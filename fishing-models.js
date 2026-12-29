@@ -55,9 +55,9 @@ export const FISHING_EYE = {
 // Companion dog seat positions (deck-local, screen-left opposite the rod,
 // verified clear of creel/tackle box and visible on both 390x844 and 1280x720).
 export const FISHING_DOG_SEAT = {
-  pond: {x: 1.4, y: 0, z: 8.5, yaw: -0.25},
-  pier: {x: 1.5, y: 0, z: 16.3, yaw: -0.22},
-  boat: {x: 0.85, y: 1.08, z: 4.35, yaw: -0.18},
+  pond: {x: 1.7, y: 0, z: 8.6, yaw: -0.25},
+  pier: {x: 1.6, y: 0, z: 16.4, yaw: -0.22},
+  boat: {x: 0.95, y: 1.08, z: 4.45, yaw: -0.18},
 };
 
 // Deck-local lantern bulb centers for dusk/night emissive glow & water reflection.
@@ -1714,120 +1714,6 @@ export function catchModel(
     (shape === 'round' ? FISH_SPECS.sunfish : FISH_SPECS.trout);
   buildSculptedFish(b, spec, colors);
   return attachLiveTailWeights(b.geometry(), 0.05, -2.35, 'z');
-}
-
-const DOG_COAT = 0xd99b52;
-const DOG_CREAM = 0xf4e3c1;
-const DOG_EAR = 0xb5722e;
-const DOG_DARK = 0x241d18;
-const DOG_COLLAR = 0xc4513d;
-
-function addDogBody(b, ox = 0, oy = 0, oz = 0) {
-  // Sculpted seated golden torso (tapered cylinder chest + warm cream ruff)
-  post(b, ox, oz - 0.12, oy + 0.22, oy + 1.12, 0.48, 0.4, DOG_COAT, 8);
-  post(b, ox, oz + 0.16, oy + 0.34, oy + 1.06, 0.36, 0.3, DOG_CREAM, 8);
-  // Seated rounded hind haunches & cozy front paws
-  for (const s of [-1, 1]) {
-    post(b, ox + s * 0.34, oz - 0.36, oy, oy + 0.64, 0.26, 0.22, DOG_COAT, 7);
-    post(
-      b,
-      ox + s * 0.24,
-      oz + 0.28,
-      oy + 0.1,
-      oy + 0.84,
-      0.14,
-      0.12,
-      DOG_COAT,
-      6
-    );
-    post(b, ox + s * 0.24, oz + 0.38, oy, oy + 0.15, 0.16, 0.14, DOG_CREAM, 6);
-  }
-  // Terracotta collar + brass tag
-  post(b, ox, oz + 0.14, oy + 1.04, oy + 1.22, 0.36, 0.34, DOG_COLLAR, 8);
-  post(b, ox, oz + 0.49, oy + 0.9, oy + 1.06, 0.09, 0.07, BRASS, 6);
-}
-
-function addDogHead(b, ox = 0, oy = 0, oz = 0) {
-  // Gently beveled golden cranium (8-sided dome instead of hard cube)
-  post(b, ox, oz + 0.04, oy + 0.02, oy + 0.52, 0.4, 0.42, DOG_COAT, 8);
-  post(b, ox, oz + 0.02, oy + 0.52, oy + 0.72, 0.42, 0.28, DOG_COAT, 8);
-  // Soft tapered cream snout & bridge + dark button nose
-  post(b, ox, oz + 0.44, oy + 0.06, oy + 0.36, 0.24, 0.19, DOG_CREAM, 7);
-  post(b, ox, oz + 0.64, oy + 0.1, oy + 0.34, 0.18, 0.15, DOG_CREAM, 7);
-  post(b, ox, oz + 0.78, oy + 0.22, oy + 0.36, 0.11, 0.09, DOG_DARK, 6);
-  // Friendly dark eyes + angled floppy golden retriever ears
-  for (const s of [-1, 1]) {
-    post(
-      b,
-      ox + s * 0.22,
-      oz + 0.42,
-      oy + 0.36,
-      oy + 0.49,
-      0.068,
-      0.065,
-      DOG_DARK,
-      6
-    );
-    // Softly tapered drooping golden retriever ears hugging the head
-    post(
-      b,
-      ox + s * 0.42,
-      oz + 0.02,
-      oy + 0.12,
-      oy + 0.56,
-      0.13,
-      0.15,
-      DOG_EAR,
-      6
-    );
-    post(
-      b,
-      ox + s * 0.44,
-      oz - 0.04,
-      oy + 0.04,
-      oy + 0.24,
-      0.1,
-      0.13,
-      DOG_EAR,
-      6
-    );
-  }
-}
-
-function addDogTail(b, ox = 0, oy = 0, oz = 0) {
-  // Curved fluffy upturned tail from rump pivot
-  post(b, ox, oz - 0.14, oy, oy + 0.42, 0.12, 0.11, DOG_COAT, 6);
-  post(b, ox, oz - 0.3, oy + 0.34, oy + 0.76, 0.13, 0.12, DOG_COAT, 6);
-  post(b, ox, oz - 0.42, oy + 0.68, oy + 0.96, 0.12, 0.08, DOG_CREAM, 6);
-}
-
-/**
- * Companion dog built as 3 lightweight parts (static seated body + head pivot
- * + tail pivot) so it can track the bobber, perk up on bites, and wag happily.
- */
-export function fishingDogParts() {
-  const body = new Builder();
-  addDogBody(body);
-  const head = new Builder();
-  addDogHead(head);
-  const tail = new Builder();
-  addDogTail(tail);
-  return {
-    body: body.geometry(),
-    head: head.geometry(),
-    tail: tail.geometry(),
-    headPivot: [0, 1.18, 0.24],
-    tailPivot: [0, 0.42, -0.66],
-  };
-}
-
-/** Single merged companion dog geometry for debug/debug-models.html preview. */
-export function fishingDogModel() {
-  const b = new Builder();
-  addDogBody(b, 0, 0, 0);
-  addDogHead(b, 0, 1.18, 0.24);
-  addDogTail(b, 0, 0.42, -0.66);
-  return b.geometry();
 }
 
 /** Tiny self-lit bulb overlay rendered at dusk/night over the spot's lantern. */

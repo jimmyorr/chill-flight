@@ -221,6 +221,7 @@ import '../golfer-models.js';
 import '../golf.js';
 import '../watch.js';
 import '../fishing-models.js';
+import '../fishing-dog.js';
 import '../fishing.js';
 import '../glider-logic.js';
 import '../glider-models.js';

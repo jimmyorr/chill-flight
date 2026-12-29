@@ -72,6 +72,7 @@ import {
   pauseRide,
   setFov,
 } from './ride.js';
+import {createDog, createDogMind} from './fishing-dog.js';
 import {lookAbout, tall} from './seat-view.js';
 import {
   CATCH_DISPLAY_TIME,
@@ -116,7 +117,6 @@ import {
   deformRodGeometry,
   fishShadowModel,
   fishingBoatModel,
-  fishingDogParts,
   fishingPierModel,
   fishingPondDeckModel,
   fishingRodModel,
@@ -958,18 +958,9 @@ function ensureProps() {
     );
   };
 
-  // Companion dog (body + head pivot + tail pivot)
-  const dogParts = fishingDogParts();
-  const dogGroup = new THREE.Group();
-  const dogBody = new THREE.Mesh(dogParts.body, boatMat);
-  const dogHeadPivot = new THREE.Group();
-  dogHeadPivot.position.set(...dogParts.headPivot);
-  dogHeadPivot.add(new THREE.Mesh(dogParts.head, boatMat));
-  const dogTailPivot = new THREE.Group();
-  dogTailPivot.position.set(...dogParts.tailPivot);
-  dogTailPivot.add(new THREE.Mesh(dogParts.tail, boatMat));
-  dogGroup.add(dogBody, dogHeadPivot, dogTailPivot);
-  root.add(dogGroup);
+  // Companion dog
+  const dog = createDog(boatMat);
+  root.add(dog.mesh);
 
   // Hand-held dynamically flexing fishing rod
   const rodPivot = new THREE.Group();
@@ -1108,9 +1099,7 @@ function ensureProps() {
     catchMat,
     catchHalo,
     catchHaloMat,
-    dogGroup,
-    dogHeadPivot,
-    dogTailPivot,
+    dog,
     rodPivot,
     rodGeo,
     rodMesh,
@@ -1607,8 +1596,7 @@ let rodSway = 0;
 let rodStow = 0;
 let dogPetTimer = 0;
 let dogAlertTimer = 0;
-let dogTailEnergy = 0;
-let dogWagPhase = 0;
+let dogMind = createDogMind();
 let reelTickAccum = 0;
 let dragTickAccum = 0;
 let wakeRippleAccum = 0;
@@ -1639,8 +1627,9 @@ const swellHeightAt = (x, z, time) =>
 
 function tryPetDogAt(clientX, clientY) {
   if (!props || !active || !spot || ui?.logOpen) return;
-  _dogWorld.copy(props.dogGroup.position);
-  _dogWorld.y += 1.05;
+  // (between its head and the ground)
+  props.dog.headAt(_dogWorld);
+  _dogWorld.y = (_dogWorld.y + props.dog.mesh.position.y) / 2 + 0.15;
   _dogWorld.project(camera);
   if (_dogWorld.z > 1) return;
   const sx = (_dogWorld.x * 0.5 + 0.5) * window.innerWidth;
@@ -1649,13 +1638,26 @@ function tryPetDogAt(clientX, clientY) {
     dogPetTimer = 2.6;
     playFishingDogHappy();
     uiImpactHaptic('LIGHT');
-    const p = props.dogGroup.position;
-    emitSplash(p.x, p.y + 1.85, p.z, 5, {
+    const p = props.dog.headAt(_dogWorld);
+    emitSplash(p.x, p.y + 0.5, p.z, 5, {
       color: PET_SPARKLE_COLOR,
       speed: 7.5,
       size: 0.4,
     });
   }
+}
+
+// The way from the dog's head (_dogWorld) to `to`, from how it sits
+const _dogFloat = {yaw: 0, up: 0};
+const _dogFish = {yaw: 0, up: 0};
+const _dogYou = {yaw: 0, up: 0};
+function dogLook(out, to, seatYaw) {
+  const dx = to.x - _dogWorld.x;
+  const dz = to.z - _dogWorld.z;
+  const yaw = Math.atan2(dx, dz) - spot.yaw - seatYaw;
+  out.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  out.up = Math.atan2((to.y ?? WATER_LEVEL) - _dogWorld.y, Math.hypot(dx, dz));
+  return out;
 }
 
 function updateActionUI() {
@@ -1907,8 +1909,7 @@ function settleSpot(which) {
   rodStow = 0;
   dogPetTimer = 0;
   dogAlertTimer = 0;
-  dogTailEnergy = 0;
-  dogWagPhase = 0;
+  dogMind = createDogMind();
   reelTickAccum = 0;
   dragTickAccum = 0;
   wakeRippleAccum = 0;
@@ -2402,60 +2403,26 @@ function stepFishingFrame(delta) {
   lookFrom(_deckMatrix, eye.x, eye.y + breath, eye.z, look);
   setFov(tall() ? FOV.TALL : FOV.WIDE);
 
-  // Companion dog animation (seated screen-left, watches bobber, perks up on bites)
+  // The dog, beside you on the left, with a mind of its own (fishing-dog.js)
   dogPetTimer = Math.max(0, dogPetTimer - dt);
   dogAlertTimer = Math.max(0, dogAlertTimer - dt);
   const seat = FISHING_DOG_SEAT[spot.id];
-  _tmpVec.set(seat.x, seat.y, seat.z).applyMatrix4(_deckMatrix);
-  p.dogGroup.position.copy(_tmpVec);
-  p.dogGroup.quaternion.copy(_deckQuat);
-  p.dogGroup.rotateY(seat.yaw);
-  const excited =
-    dogPetTimer > 0 ||
-    dogAlertTimer > 0 ||
-    fstate.phase === 'bite' ||
-    fstate.phase === 'landing' ||
-    (fstate.phase === 'caught' && fstate.phaseTime < 2.8);
-  const tailTarget = excited ? 1 : 0;
-  dogTailEnergy += (tailTarget - dogTailEnergy) * Math.min(1, dt * 4.5);
-  if (dogTailEnergy > 0.01) {
-    dogWagPhase += dt * (9.5 + dogTailEnergy * 3.5);
-  }
-  p.dogTailPivot.rotation.z = Math.sin(dogWagPhase) * 0.44 * dogTailEnergy;
-  let targetHeadYaw = Math.sin(fstate.time * 0.55) * 0.14;
-  let targetHeadPitch = 0.04;
-  let targetHeadRoll = 0;
-  if (dogPetTimer > 0) {
-    targetHeadYaw = -0.35;
-    targetHeadPitch = -0.22 + Math.sin(fstate.time * 12) * 0.12;
-    targetHeadRoll = 0.18;
-  } else if (fstate.phase === 'caught' || fstate.phase === 'landing') {
-    targetHeadYaw = -0.28;
-    targetHeadPitch = -0.34;
-    targetHeadRoll = 0.22;
-  } else if (
-    fstate.phase === 'waiting' ||
-    fstate.phase === 'bite' ||
-    fstate.phase === 'reeling'
-  ) {
-    // Gently turn head toward the floating bobber
-    const bdx = fstate.bobber.x - p.dogGroup.position.x;
-    const bdz = fstate.bobber.z - p.dogGroup.position.z;
-    const worldA = Math.atan2(bdx, bdz);
-    let relA = worldA - (spot.yaw + seat.yaw);
-    while (relA > Math.PI) relA -= Math.PI * 2;
-    while (relA < -Math.PI) relA += Math.PI * 2;
-    targetHeadYaw = THREE.MathUtils.clamp(relA, -0.75, 0.75);
-    targetHeadPitch =
-      fstate.phase === 'bite' || dogAlertTimer > 0 ? -0.18 : 0.12;
-  }
-  const headRate = Math.min(1, dt * 6);
-  p.dogHeadPivot.rotation.y +=
-    (targetHeadYaw - p.dogHeadPivot.rotation.y) * headRate;
-  p.dogHeadPivot.rotation.x +=
-    (targetHeadPitch - p.dogHeadPivot.rotation.x) * headRate;
-  p.dogHeadPivot.rotation.z +=
-    (targetHeadRoll - p.dogHeadPivot.rotation.z) * headRate;
+  const {mesh: dogMesh} = p.dog;
+  dogMesh.position.set(seat.x, seat.y, seat.z).applyMatrix4(_deckMatrix);
+  dogMesh.updateMatrix();
+  p.dog.headAt(_dogWorld);
+  dogMind.step(dt, {
+    phase: fstate.phase,
+    phaseTime: fstate.phaseTime,
+    petting: dogPetTimer,
+    alert: dogAlertTimer,
+    float: dogLook(_dogFloat, fstate.bobber, seat.yaw),
+    fish: dogLook(_dogFish, p.catchPivot.position, seat.yaw),
+    you: dogLook(_dogYou, camera.position, seat.yaw),
+  });
+  dogMesh.quaternion.copy(_deckQuat);
+  dogMesh.rotateY(seat.yaw + dogMind.facing);
+  p.dog.apply(dogMind.pose);
 
   // Pose & dynamically flex the bamboo fishing rod; stow cleanly aside during showcase
   nibbleDip = Math.max(0, nibbleDip - dt * 2.8);
@@ -2848,6 +2815,9 @@ export const __fishing = {
   },
   press: () => handleActionPress(),
   release: () => handleActionRelease(),
+  dog: () => ({...dogMind, dog: props?.dog}),
+  pet: () => (dogPetTimer = 2.6),
+  quiet: (seconds) => (dogMind.quiet = seconds),
   dismiss: (action = 'keep') => handleDismissCatch(action),
   toggleLog: (open) => setCatchLogOpen(open),
   setChillMode: (on) => {
