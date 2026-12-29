@@ -217,6 +217,7 @@ import '../breakables.js';
 import '../lift-ride.js';
 import '../ski.js';
 import '../golf-models.js';
+import '../golfer-models.js';
 import '../golf.js';
 import '../watch.js';
 import '../fishing-models.js';

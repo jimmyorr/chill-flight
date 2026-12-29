@@ -43,23 +43,31 @@ import {
   tryShot,
 } from './golf-logic.js';
 import {
-  GOLFER_LIMBS,
   WOODS,
   ballModel,
   clubHeadModel,
   clubStance,
   cupModel,
   flagModel,
+  greenGridGeometry,
+  holeModel,
+  teeMarkers,
+} from './golf-models.js';
+import {
+  GOLFER_LIMBS,
+  fidget,
   golferBody,
   golferColor,
   golferHead,
   golferOutfit,
-  greenGridGeometry,
-  holeModel,
+  golferParts,
+  newPose,
   poseGolfer,
-  teeMarkers,
-} from './golf-models.js';
-import {limbModel} from './ski-models.js';
+  react,
+  swingBack,
+  swingDown,
+  swingThrough,
+} from './golfer-models.js';
 import {
   backToVehicle,
   behindCurtain,
@@ -116,9 +124,12 @@ const KEYS = {
 };
 // The swing (seconds): down to the ball, and on through
 const DOWN = 0.17;
-const THROUGH = 0.5;
-const BACK = {FULL: 1.95, HINGE: 1.35, PUTT: 0.5};
-const WALK = {FROM: 20, TIME: 1.5};
+const THROUGH = 0.7;
+// Coming over to the hole: how far beside it they stop, how near they needn't
+// move, from how far off at most, and how fast (units a second)
+const COME = {BESIDE: 6.5, STAY: 7, FROM: 30, PACE: 15};
+const FINISH = 0.5; // How long the camera stays to see it before it's off after the ball
+const WALK = {FROM: 12, TIME: 1.5, STRIDE: 5.3}; // (units two steps cover)
 // How far the camera is behind the ball, over it, and how far ahead it looks
 const VIEW = {
   shot: {back: 27, up: 10.5, ahead: 60, rise: 4},
@@ -464,9 +475,12 @@ if (courses.length && ChillFlightLogic.SHOW_OBJECTS !== false) {
   dressedColor = state.planeColor;
   dressedClub = 'long';
   parts = {
-    body: instances(golferBody(outfit), 'golfer', 1),
-    head: instances(golferHead(outfit), 'golfer-head', 1),
-    limbs: instances(limbModel(), 'golfer-limbs', GOLFER_LIMBS),
+    ...Object.fromEntries(
+      Object.entries(golferParts(outfit)).map(([name, [geo, count]]) => [
+        name,
+        instances(geo, `golfer-${name}`, count),
+      ])
+    ),
     clubHead: instances(clubHeadGeos.long, 'golfer-club', 1),
   };
   for (let i = 0; i < GOLFER_LIMBS; i++) {
@@ -945,8 +959,25 @@ function strike() {
   tellCard();
 }
 
+// Over to the hole once it's in, beside the flag where you'll see how they
+// take it: from where they stood, or just out of sight if that's far
+const come = {x: 0, z: 0, time: 0, yaw: 0, far: 0};
+function comeOver() {
+  const {cup} = hole;
+  const x = cup.x + Math.cos(stand.yaw) * COME.BESIDE;
+  const z = cup.z - Math.sin(stand.yaw) * COME.BESIDE;
+  let [dx, dz] = [x - stand.x, z - stand.z];
+  const far = Math.hypot(dx, dz);
+  const from = far < COME.STAY ? 0 : Math.min(far, COME.FROM);
+  [dx, dz] = from ? [dx / far, dz / far] : [0, 0];
+  if (from) Object.assign(stand, {x, z});
+  Object.assign(come, {x: dx, z: dz, far: from, time: from / COME.PACE});
+  come.yaw = Math.atan2(dx, dz) + Math.PI / 2;
+}
+
 function finish() {
   toMode('done');
+  comeOver();
   playBallDrop();
   playChime();
   playApplause(shots <= hole.par ? 1 : 0.6);
@@ -1669,50 +1700,44 @@ function drawBall(delta) {
   updateTracer(delta);
 }
 
-const pose = {
-  swing: 0,
-  hinge: 0,
-  stand: 0,
-  walk: 0,
-  stride: 0,
-  look: 0,
-  club: 'long',
-  ballDy: 0,
-};
-const easeOut = (u) => 1 - (1 - u) ** 3;
+const pose = newPose();
 function drawGolfer(delta) {
   const clubId = CLUBS[club].id;
   dressGolfer(state.planeColor, clubId);
   const putting = Boolean(CLUBS[club].putts);
-  const full = putting ? BACK.PUTT : BACK.FULL;
   // (even a short one goes back a little way)
   const want = mode === 'aim' ? (power > 0 ? 0.14 + 0.86 * power : 0) : 0;
   pose.walk = pose.stride = 0;
   pose.club = clubId;
   const upright = mode === 'walk' || mode === 'done' ? 1 : 0;
+  const head = pose.look;
   if (mode === 'aim' || mode === 'walk' || mode === 'show') {
+    react(pose, 0, 0);
     clubUp += (want - clubUp) * (1 - Math.exp(-delta * 16));
-    pose.swing = clubUp * full;
-    pose.look += (0 - pose.look) * (1 - Math.exp(-delta * 6));
-    // A little waggle while you think
-    if (!power) pose.swing += Math.sin(time * 1.9) * 0.02;
+    swingBack(pose, clubUp, putting);
+    pose.look = 0;
+    if (!power && mode === 'aim') fidget(pose, clock, putting);
+    pose.look = head + (pose.look - head) * (1 - Math.exp(-delta * 9));
   } else if (mode === 'swing') {
-    const u = Math.min(1, clock / DOWN);
-    pose.swing = clubUp * full * (1 - u * u);
+    swingDown(pose, clubUp, Math.min(1, clock / DOWN), putting);
+    pose.look = head * Math.exp(-delta * 20);
   } else if (mode === 'done') {
-    // Relax smoothly out of follow-through into an upright standing pose
-    pose.swing += (0 - pose.swing) * (1 - Math.exp(-delta * 6));
-    pose.look += (0.45 - pose.look) * (1 - Math.exp(-delta * 4));
+    // Out of the follow-through and upright, to take it in
+    const settle = 1 - Math.exp(-delta * 6);
+    for (const joint of ['swing', 'hinge', 'hips', 'chest', 'heel', 'rise']) {
+      pose[joint] -= pose[joint] * settle;
+    }
+    pose.look = 0.45;
+    react(pose, Math.max(0, clock - come.time), shots - hole.par);
+    pose.look = head + (pose.look - head) * (1 - Math.exp(-delta * 7));
     clubUp = 0;
   } else {
-    const u = easeOut(Math.min(1, clock / THROUGH));
-    const on = putting ? 0.45 : 0.6 + 1.5 * (struck?.power ?? 0);
-    pose.swing = -u * on * Math.min(1, 0.25 + (struck?.power ?? 0) * 1.2);
-    pose.look += (1 - pose.look) * (1 - Math.exp(-delta * 3));
+    const u = Math.min(1, clock / THROUGH);
+    swingThrough(pose, struck?.power ?? 0, u, putting);
+    // (the head stays down till it's well away)
+    if (u > 0.2) pose.look += (1 - pose.look) * (1 - Math.exp(-delta * 5));
     clubUp = 0;
   }
-  const back = putting ? 0 : pose.swing / BACK.FULL;
-  pose.hinge = back * BACK.HINGE;
 
   // Where they are: by the ball, or on their way there
   const stance = clubStance(clubId) * BIG;
@@ -1728,10 +1753,26 @@ function drawGolfer(delta) {
     const left = (1 - u) * WALK.FROM;
     x -= Math.sin(yaw) * left;
     z -= Math.cos(yaw) * left;
-    pose.walk = clock * 8.5;
+    pose.walk = (-left / WALK.STRIDE) * Math.PI * 2;
     pose.stride = Math.min(1, (1 - u) * 5);
     // Facing the way they walk, then round to the ball
-    facing += (Math.PI / 2) * THREE.MathUtils.smoothstep(left, 0, 5);
+    facing += (Math.PI / 2) * THREE.MathUtils.smoothstep(left, 0, 4);
+  }
+  if (mode === 'done') {
+    const left = Math.max(0, come.far - clock * COME.PACE);
+    x -= come.x * left;
+    z -= come.z * left;
+    pose.walk = (-left / WALK.STRIDE) * Math.PI * 2;
+    pose.stride = Math.min(1, left / 5);
+    // Then half round to you
+    const here = THREE.MathUtils.smoothstep(clock - come.time, -0.2, 0.4);
+    const turn = Math.atan2(
+      Math.sin(come.yaw - stand.yaw),
+      Math.cos(come.yaw - stand.yaw)
+    );
+    facing += come.far ? turn * (1 - here) : 0;
+    facing -= 0.95 * here;
+    if (come.far) pose.stand = 1;
   }
   pose.stand += (upright - pose.stand) * (1 - Math.exp(-delta * 9));
   if (mode === 'walk' && clock < 0.05) pose.stand = 1;
@@ -1779,7 +1820,7 @@ function backDownTheHole(from, to) {
 
 function lookOn(delta) {
   const putting = Boolean(CLUBS[club].putts);
-  const watching = mode === 'fly' && !putting;
+  const watching = mode === 'fly' && !putting && clock > FINISH;
   const v = putting ? VIEW.putt : VIEW.shot;
   const way = mode === 'fly' || mode === 'swing' ? struck.yaw : yaw;
   const sin = Math.sin(way);
@@ -1788,7 +1829,8 @@ function lookOn(delta) {
     // Slowly round the flag
     const a = yaw + Math.PI + clock * 0.12;
     _v.set(ball.x + Math.sin(a) * 34, ball.y + 13, ball.z + Math.cos(a) * 34);
-    _look.set(ball.x, ball.y + 5, ball.z);
+    // (lower on a phone, clear of the scorecard)
+    _look.set(ball.x, ball.y + (tall() ? 9 : 5), ball.z);
   } else if (mode === 'aim' && scout) {
     if (putting) {
       // Overhead green-reading vantage with optional forward/back pan along the putt
@@ -1864,7 +1906,7 @@ function lookOn(delta) {
       : mode === 'aim' && scout
         ? 5.5
         : watching
-          ? 1.2 + Math.min(4, clock * 2.4)
+          ? 1.4 + Math.min(4, (clock - FINISH) * 3)
           : mode === 'fly'
             ? 4
             : 3.4;

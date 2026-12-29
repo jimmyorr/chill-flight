@@ -41,21 +41,28 @@ import {
   tryShot,
 } from '../golf-logic.js';
 import {
-  GOLFER_LIMBS,
   bareBirch,
   clubHeadModel,
-  golferBody,
-  golferColor,
-  golferHead,
-  golferOutfit,
   greenGridGeometry,
   holeModel,
   leafyTree,
   palmTree,
   pineTree,
-  poseGolfer,
   saguaro,
 } from '../golf-models.js';
+import {
+  GOLFER_LIMBS,
+  golferBody,
+  golferColor,
+  golferHead,
+  golferOutfit,
+  newPose,
+  poseGolfer,
+  react,
+  swingBack,
+  swingDown,
+  swingThrough,
+} from '../golfer-models.js';
 
 let failed = false;
 function check(ok, what) {
@@ -526,7 +533,7 @@ for (let day = 0; day < 12; day++) {
   );
   const golfLiveriesOk = ChillFlightLogic.PLANE_COLORS.every((paint) => {
     const outfit = golferOutfit(paint);
-    if (golferColor(6, outfit) !== outfit.shirt) return false;
+    if (golferColor(4, outfit) !== outfit.shirt) return false;
     return [golferBody(outfit), golferHead(outfit)].every(
       (geo) =>
         geo.attributes.position.count > 0 &&
@@ -617,6 +624,59 @@ for (let day = 0; day < 12; day++) {
     clubsClear && clubWidths.size >= 4,
     'All 5 club heads are distinct and clear the ground at address and finish'
   );
+
+  // Through every move the arms stay on the club, the legs on the hips, and
+  // nothing goes into the ground
+  const awry = new Set();
+  const limbs = [];
+  const shoes = [];
+  const head = new THREE.Vector3();
+  const mover = {
+    body: {setMatrixAt() {}},
+    head: {setMatrixAt() {}},
+    limbs: {setMatrixAt: (i, mat) => (limbs[i] = mat.clone())},
+    shoes: {setMatrixAt: (i, mat) => (shoes[i] = mat.clone())},
+    clubHead: {setMatrixAt: (_, mat) => head.setFromMatrixPosition(mat)},
+  };
+  const moves = {
+    back: (p, u, putts) => swingBack(p, u, putts),
+    down: (p, u, putts) => swingDown(p, 1, u, putts),
+    through: (p, u, putts) => swingThrough(p, 1, u, putts),
+    soft: (p, u, putts) => swingThrough(p, 0.2, u, putts),
+    walk: (p, u) => Object.assign(p, {stand: 1, stride: 1, walk: u * 6.3}),
+    stand: (p, u) => Object.assign(p, {stand: u}),
+    birdie: (p, u) => react(Object.assign(p, {stand: 1}), u * 4, -1),
+    par: (p, u) => react(Object.assign(p, {stand: 1}), u * 4, 0),
+    bogey: (p, u) => react(Object.assign(p, {stand: 1}), u * 4, 1),
+  };
+  const size = new THREE.Vector3();
+  for (const {id, putts} of CLUBS) {
+    for (const [name, move] of Object.entries(moves)) {
+      for (let k = 0; k <= 40; k++) {
+        const pose = {...newPose(), club: id};
+        move(pose, k / 40, putts);
+        poseGolfer(mover, base, pose);
+        const long = limbs.map((mat) => size.setFromMatrixScale(mat).z);
+        const at = `${id} ${name}`;
+        if (![...long, head.y].every(Number.isFinite)) awry.add(`${at}: lost`);
+        if (Math.max(long[0], long[1], long[2], long[3]) > 1.42) {
+          awry.add(`${at}: leg`);
+        }
+        if (Math.max(long[6], long[7], long[8], long[9]) > 1.2) {
+          awry.add(`${at}: arm`);
+        }
+        if (head.y < 0.02) awry.add(`${at}: club in the ground`);
+        for (const mat of shoes) {
+          for (const z of [-0.3, 0.6]) {
+            if (v.set(0, -0.245, z).applyMatrix4(mat).y < -0.12) {
+              awry.add(`${at}: foot in the ground`);
+            }
+          }
+        }
+      }
+    }
+  }
+  check(!awry.size, `The golfer holds together (${[...awry].join(', ')})`);
 
   // Green contour grid geometry validity & upward winding
   const grid = greenGridGeometry(hole);

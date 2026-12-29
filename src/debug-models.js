@@ -69,17 +69,22 @@ import {racingLine} from '../racers-logic.js';
 import {liftRoom} from '../lift-models.js';
 import {lampModel} from '../ski-lights.js';
 import {
-  GOLFER_LIMBS,
   WOODS,
   clubHeadModel,
   cupModel,
   flagModel,
-  golferBody,
-  golferColor,
-  golferHead,
-  poseGolfer,
   teeMarkers,
 } from '../golf-models.js';
+import {
+  GOLFER_LIMBS,
+  golferColor,
+  golferParts,
+  newPose,
+  poseGolfer,
+  react,
+  swingBack,
+  swingThrough,
+} from '../golfer-models.js';
 import {clubhouseModel, islandWorksModel} from '../golf-island-models.js';
 import {lookoutModel} from '../lookout-model.js';
 import {
@@ -447,26 +452,41 @@ function posedSkier(x, y, z) {
 // The golfer (golf.js), showing distinct clubs, swings, and finish stance
 function golfScene() {
   const group = new THREE.Group();
-  const swings = [
-    {x: -16, swing: 0, hinge: 0, look: 0, stand: 1, club: 'long'},
-    {x: -8, swing: 0, hinge: 0, look: 0, stand: 0, club: 'putter'},
-    {x: 0, swing: 1.95, hinge: 1.35, look: 0, stand: 0, club: 'driver'},
-    {x: 9, swing: -2, hinge: -1.3, look: 1, stand: 0, club: 'wedge'},
+  const poses = [
+    [-20, 'wedge', (p) => Object.assign(p, {stand: 1, stride: 1, walk: 1.2})],
+    [-14, 'long', (p) => Object.assign(p, {stand: 1})],
+    [-8, 'putter', () => {}],
+    [-1, 'driver', (p) => swingBack(p, 1)],
+    [
+      6,
+      'short',
+      (p) => {
+        swingThrough(p, 1, 1);
+        p.look = 1;
+      },
+    ],
+    [
+      12,
+      'putter',
+      (p) => {
+        p.stand = 1;
+        react(p, 1.6, -1);
+      },
+    ],
   ];
-  for (const {x, ...pose} of swings) {
+  for (const [x, club, move] of poses) {
     const mesh = (geo, count) => new THREE.InstancedMesh(geo, boatMat, count);
-    const parts = {
-      body: mesh(golferBody(), 1),
-      head: mesh(golferHead(), 1),
-      limbs: mesh(limbModel(), GOLFER_LIMBS),
-      clubHead: mesh(clubHeadModel(pose.club), 1),
-    };
+    const parts = {clubHead: mesh(clubHeadModel(club), 1)};
+    for (const [name, [geo, count]] of Object.entries(golferParts())) {
+      parts[name] = mesh(geo, count);
+    }
     const color = new THREE.Color();
     for (let i = 0; i < GOLFER_LIMBS; i++) {
-      parts.limbs.setColorAt(i, color.set(golferColor(i, null, pose.club)));
+      parts.limbs.setColorAt(i, color.set(golferColor(i, null, club)));
     }
-    const base = new THREE.Matrix4().makeTranslation(x, 0, 0);
-    poseGolfer(parts, base, {walk: 0, stride: 0, ...pose});
+    const pose = {...newPose(), club};
+    move(pose);
+    poseGolfer(parts, new THREE.Matrix4().makeTranslation(x, 0, 0), pose);
     group.add(...Object.values(parts));
   }
   const flag = new THREE.Mesh(flagModel(), boatMat);
