@@ -23,6 +23,10 @@ export const GLIDE = {
   SINK_CRUISE: 24.5,
   SINK_DIVE: 56,
   SINK_FLARE: 13.5,
+  // Speed is stored height: letting it go after a dive swoops the wing back up,
+  // and picking it up costs the same height again, so nothing is gained for free
+  SWOOP: 0.85, // units of height for each unit/s of speed
+  SPEED_BLEED: 1.5, // how quickly extra speed runs off (per second)
   BANK_SINK: 7.5, // gentle extra sink in steep banked turns
   // Steering & roll feel
   MAX_BANK: 0.62, // ~35.5 deg max bank angle
@@ -501,8 +505,13 @@ function stepOnce(
   }
 
   // Integrate velocity & position
-  g.speed += (targetSpeed - g.speed) * (1 - Math.exp(-dt * 2.6));
-  const targetVy = -baseSink + rawLift + cushionLift;
+  const high = smooth((agl - 20) / 60); // no swooping up out of a landing
+  const slowing = targetSpeed < g.speed;
+  const quick = slowing ? 2.6 + (GLIDE.SPEED_BLEED - 2.6) * high : 2.6;
+  const before = g.speed;
+  g.speed += (targetSpeed - g.speed) * (1 - Math.exp(-dt * quick));
+  const swoop = (GLIDE.SWOOP * high * (before - g.speed)) / dt;
+  const targetVy = -baseSink + rawLift + cushionLift + swoop * ceilingFade;
   g.vy += (targetVy - g.vy) * (1 - Math.exp(-dt * 3.8));
   g.vx = fx * g.speed;
   g.vz = fz * g.speed;
@@ -513,7 +522,7 @@ function stepOnce(
   if (g.y > g.maxAlt) g.maxAlt = g.y;
 
   // Visual pitch tilts smoothly with climb/sink and dive/flare
-  const climbPitch = clamp(g.vy * 0.008, -0.14, 0.2);
+  const climbPitch = clamp(g.vy * 0.008, -0.14, 0.3);
   g.pitch += (targetPitch + climbPitch - g.pitch) * (1 - Math.exp(-dt * 4.5));
 
   // Check ground or water clearance after step

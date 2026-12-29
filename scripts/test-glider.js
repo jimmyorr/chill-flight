@@ -213,6 +213,34 @@ check(
   `just circling in a thermal climbs (1000 -> ${Math.round(gCircle.y)} m in 40 s)`
 );
 
+// Speed from a dive swoops the wing back up, but never earns height for free
+const still = () => 0;
+const heightAfter = (seconds, input) => {
+  const g = launchGlider();
+  g.y = 2600;
+  let vy = -Infinity;
+  for (let i = 0; i < seconds * 60; i++) {
+    stepGlider(g, 1 / 60, input(i / 60), crest, still, []);
+    vy = Math.max(vy, g.vy);
+  }
+  return {y: g.y, vy};
+};
+const swooped = heightAfter(5, (s) => (s < 2 ? {dive: 1} : {flare: 1}));
+check(
+  swooped.vy > 20,
+  `pulling back out of a dive swoops up (${swooped.vy.toFixed(0)} u/s)`
+);
+const steady = heightAfter(24, () => ({flare: 1}));
+for (const every of [1, 2, 4]) {
+  const pumped = heightAfter(24, (s) =>
+    s % every < every / 2 ? {dive: 1} : {flare: 1}
+  );
+  check(
+    pumped.y < steady.y,
+    `diving and pulling back every ${every} s gains no height (${Math.round(steady.y - pumped.y)} m lower than floating)`
+  );
+}
+
 // 4. Ridge lift beside steep terrain
 const ridgeWall = (x) => (x > 0 ? x * 0.95 : 100);
 const rl = ridgeLiftAt(100, 195, 0, ridgeWall);
