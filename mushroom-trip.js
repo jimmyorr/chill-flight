@@ -179,8 +179,8 @@ export function updateTrip(delta) {
   if (isTripIdle(trip)) return;
 
   const touchingWater =
-    state.isOnWater ||
-    (!state.isFreeCamera && checkWaterfallContact(planeGroup.position));
+    !state.isFreeCamera &&
+    (state.isOnWater || checkWaterfallContact(planeGroup.position));
   const cloudDrift = stepTripState(trip, delta, touchingWater);
   if (cloudDrift > 0 && typeof state.cloudTime === 'number') {
     state.cloudTime += cloudDrift;

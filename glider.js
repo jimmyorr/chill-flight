@@ -28,6 +28,7 @@ import {
   rampTop,
   sampleRoad,
 } from './terrain-chunks.js';
+import {sweepGlider} from './breakables.js';
 import {precipitation} from './weather-manager.js';
 import {snowPuff, throwUp} from './particles.js';
 import {laySoftShadow, softShadow} from './tire-tracks.js';
@@ -60,6 +61,7 @@ import {
 } from './sfx-events.js';
 import {
   HAWKS,
+  bumpGlider,
   gliderDeckOrigin,
   gliderThermals,
   hawkHeight,
@@ -1143,6 +1145,37 @@ function lookAfter(delta) {
   );
 }
 
+// --- FLYING INTO THINGS ---
+// The wing's nose, along to its tips, and the pilot
+const BODY = [
+  [0, 6.6, 5.3],
+  [5, 6.3, 1],
+  [-5, 6.3, 1],
+  [10.2, WING_TIP_Y, -3.3],
+  [-10.2, WING_TIP_Y, -3.3],
+  [0, 2, 0],
+].map((p) => new THREE.Vector3(...p));
+const _body = BODY.map(() => new THREE.Vector3());
+const _mid = new THREE.Vector3();
+const _wasMid = new THREE.Vector3();
+const _wing = {right: new THREE.Vector3(), halfSpan: 10.2 * BIG, drop: 0};
+let wasGlider = null;
+
+function hitThings() {
+  const g = glider;
+  _mid.set(g.x, g.y + 5 * BIG, g.z);
+  if (wasGlider === g && g.phase !== 'landed') {
+    BODY.forEach((p, i) => _body[i].copy(p).applyMatrix4(_base));
+    _wing.right.setFromMatrixColumn(_base, 0).normalize();
+    _wing.drop = _wing.halfSpan * Math.abs(_wing.right.y);
+    for (const hit of sweepGlider(_wasMid, _mid, _body, _wing, g.speed)) {
+      bumpGlider(g, hit);
+    }
+  }
+  _wasMid.copy(_mid);
+  wasGlider = g;
+}
+
 // --- PER-FRAME FLIGHT LOOP ---
 const input = {steer: 0, dive: 0, flare: 0};
 
@@ -1212,6 +1245,7 @@ function glideAlong(delta) {
 
   animateDecksAndThermals(dt);
   drawGlider();
+  hitThings();
   lookAfter(dt);
   bringVehicle(glider.x, glider.y, glider.z, glider.yaw + Math.PI);
 }

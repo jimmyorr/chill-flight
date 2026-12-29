@@ -29,6 +29,8 @@ import {
   stepTopple,
   sweptFerrisHit,
   sweptHit,
+  toppleAhead,
+  touchesMushroom,
   sweptWallHit,
   toppleSpin,
   wingSweptHit,
@@ -849,6 +851,26 @@ check(
   check(
     'stepScatter produces lively waddle roll and steep belly-flop dive',
     bellyPeng.done && maxWaddle > 0.3 && maxDivePitch > 1.55
+  );
+}
+
+// A hang glider and a mushroom 100 tall with a cap 40 wide each way
+{
+  const at = (x, y, z = 0) => [{x, y, z}];
+  const hit = (points, move = {x: 0, y: 0, z: 1.6}) =>
+    touchesMushroom(points, move, 0, 0, 40, 0, 100);
+  check('A wingtip touches the edge of a cap', hit(at(40, 67)));
+  check('Its dome narrows toward the crown', !hit(at(38, 95)));
+  check('There is room to fly under a cap', !hit(at(25, 40)));
+  check('Its stalk is solid', hit(at(8, 40)));
+  check('Over the top is clear', !hit(at(0, 104)));
+  check(
+    'A slow frame does not jump through a stalk',
+    hit(at(0, 40, 60), {x: 0, y: 0, z: 120})
+  );
+  check(
+    'A small one falls away faster than a giant, up to a limit',
+    toppleAhead(94, 30) > toppleAhead(94, 200) && toppleAhead(94, 5) === 5
   );
 }
 

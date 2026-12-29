@@ -4,6 +4,10 @@
 // (scripts/test-breakables.js). Units are world units (1 = 0.51 m) and
 // seconds.
 
+// A mushroom's shape (terrain-geometry.js): how far up the cap's rim is, how
+// wide the stalk is beside the cap, and how near counts as touching (units)
+const MUSHROOM = {RIM: 0.66, STALK: 0.25, NEAR: 1.5};
+
 export const BREAK = {
   // How far around its centre the plane and buggy reach
   PLANE_RADIUS: 6,
@@ -155,6 +159,35 @@ export function segmentDistSq(p0, p1, q0, q1) {
   const y = ry + d1y * s - d2y * t;
   const z = rz + d1z * s - d2z * t;
   return x * x + y * y + z * z;
+}
+
+/** How fast something `height` tall has to topple (rad/s) for its top to keep
+ * ahead of what hit it at kts. */
+export function toppleAhead(kts, height) {
+  return Math.min(5, (1.1 * kts) / Math.max(1, height * 0.75));
+}
+
+// Whether any of a hang glider's points (its wing and pilot), having moved by
+// `move`, touched a mushroom: its thin stalk, or its domed cap, `radius` wide.
+// There's room to fly under a giant's cap.
+export function touchesMushroom(points, move, x, z, radius, base, top) {
+  const {RIM, STALK, NEAR} = MUSHROOM;
+  const rim = base + (top - base) * RIM;
+  const n = Math.max(1, Math.ceil(Math.hypot(move.x, move.y, move.z) / 2));
+  for (const p of points) {
+    for (let k = 0; k < n; k++) {
+      const back = k / n;
+      const y = p.y - move.y * back;
+      if (y < base || y > top + NEAR) continue;
+      const up = Math.min(1, Math.max(0, (y - rim) / (top - rim)));
+      const wide =
+        y < rim - NEAR ? radius * STALK : radius * Math.sqrt(1 - up * up);
+      const dx = p.x - move.x * back - x;
+      const dz = p.z - move.z * back - z;
+      if (dx * dx + dz * dz < (wide + NEAR) ** 2) return true;
+    }
+  }
+  return false;
 }
 
 const _wl = {x: 0, y: 0, z: 0};

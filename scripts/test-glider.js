@@ -22,6 +22,7 @@ import {skierOutfit} from '../ski-models.js';
 import {
   GLIDE,
   HAWKS,
+  bumpGlider,
   gliderThermals,
   hawkHeight,
   hawkPose,
@@ -597,6 +598,41 @@ check(
     Math.hypot(floatCrownPos.x, floatCrownPos.z) > 4.5,
   `water-rest pose floats delta sail on waves (sail y=${floatSailPos.y.toFixed(2)}) with pilot chest-up beside it (crown y=${floatCrownPos.y.toFixed(2)})`
 );
+
+// Flying into things slows it a little and never stops it
+{
+  const g = {phase: 'glide', speed: GLIDE.SPEED_CRUISE, vy: -9};
+  bumpGlider(g, 'mushroom');
+  check(
+    g.speed < GLIDE.SPEED_CRUISE && g.speed > 70 && g.vy === GLIDE.SPRING,
+    'A mushroom slows the glider a little and springs it up'
+  );
+  for (let i = 0; i < 40; i++) bumpGlider(g, 'house');
+  check(
+    g.speed > 40 && g.vy <= GLIDE.SPRING && g.phase === 'glide',
+    'A whole village in the way never stops it in the air'
+  );
+  const fly = (hit) => {
+    const giant = ChillFlightLogic.worldGiants()[0];
+    const f = newGlider(giant, ground, []);
+    f.phase = 'glide';
+    f.speed = GLIDE.SPEED_CRUISE;
+    f.y = 1500;
+    const flat = () => 100;
+    if (hit) bumpGlider(f, hit);
+    for (let i = 0; i < 180; i++) stepGlider(f, 1 / 60, {}, giant, flat, []);
+    return f.y;
+  };
+  const sunk = fly(null) - fly('mushroom');
+  check(
+    sunk < 0 && sunk > -8,
+    'Hitting a mushroom costs no height, and gains next to none',
+    `${-sunk}`
+  );
+  const parked = {phase: 'landed', speed: 0, vy: 0};
+  bumpGlider(parked, 'mushroom');
+  check(parked.vy === 0, 'Nothing nudges it once it has landed');
+}
 
 if (failed) {
   console.error('\nSome hang gliding tests failed.');

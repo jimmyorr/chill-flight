@@ -6,6 +6,9 @@
 import {LANDING_CIRCLE, giantLanding, giantLaunch} from './giant-logic.js';
 
 export const GLIDE = {
+  // Speed kept after flying into something, and a mushroom's push up (u/s)
+  KEEP: {mushroom: 0.88, tree: 0.92, house: 0.8, snowman: 0.98, light: 0.98},
+  SPRING: 12,
   STEP: 1 / 90, // max integration step (seconds)
   // Launch deck sits right at the dramatic cliff lip ahead of giantLaunch()
   DECK_FORWARD: 104,
@@ -299,6 +302,18 @@ export function newGlider(giant, ground, thermals = null) {
 
 const _th = {strength: 0, lift: 0, index: -1};
 
+/** What flying into something does (hit, from sweepGlider in breakables.js):
+ * it slows you a little, and a mushroom's cap is springy. Never a crash. */
+export function bumpGlider(g, hit) {
+  if (g.phase !== 'glide' && g.phase !== 'flare') return;
+  const before = g.speed;
+  g.speed *= GLIDE.KEEP[hit] ?? GLIDE.KEEP.tree;
+  if (g.phase !== 'glide') return;
+  g.speed = Math.max(g.speed, Math.min(before, GLIDE.SPEED_FLARE * 0.8));
+  g.bumped = (g.bumped || 0) + before - g.speed;
+  if (hit === 'mushroom') g.vy = Math.max(g.vy, GLIDE.SPRING);
+}
+
 /**
  * Advances hang glider `g` by `dt` seconds with `input = {steer, dive, flare}`
  * where `steer` is -1 (right) to +1 (left), `dive` is 0..1, and `flare` is 0..1.
@@ -560,7 +575,10 @@ function stepOnce(
   const quick = slowing ? 2.6 + (GLIDE.SPEED_BLEED - 2.6) * high : 2.6;
   const before = g.speed;
   g.speed += (targetSpeed - g.speed) * (1 - Math.exp(-dt * quick));
-  const swoop = (GLIDE.SWOOP * high * (before - g.speed)) / dt;
+  // (speed knocked off you comes back by itself, not by sinking for it)
+  const back = clamp(g.speed - before, 0, g.bumped || 0);
+  g.bumped = (g.bumped || 0) - back;
+  const swoop = (GLIDE.SWOOP * high * (before + back - g.speed)) / dt;
   const targetVy = -baseSink + rawLift + cushionLift + swoop * ceilingFade;
   g.vy += (targetVy - g.vy) * (1 - Math.exp(-dt * 3.8));
   g.vx = fx * g.speed;

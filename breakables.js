@@ -122,6 +122,8 @@ import {
   stepTopple,
   sweptHit,
   sweptWallHit,
+  toppleAhead,
+  touchesMushroom,
   wingSweptHit,
 } from './breakables-logic.js';
 
@@ -207,6 +209,11 @@ const SAIL_SPIN = 1.5;
 // still heard (units)
 const SHAKE = {tree: 1.2, house: 3, snowman: 0.6, light: 0.45};
 const HEAR_RANGE = 900;
+// How far round its middle a hang glider reaches (units), besides its wing
+const GLIDER_RADIUS = 8;
+// The hang glider being swept (sweepGlider), or null
+let glide = null;
+const _move = new THREE.Vector3();
 // How far past its chunk's edge a prop may stand (units)
 const CHUNK_SPILL = 150;
 // Higher than this above the ground (units), no prop reaches
@@ -776,6 +783,8 @@ function topple(
     pieces: [],
   };
   anim.spin = Math.min(anim.spin, BREAK.TOPPLE_SPIN_MAX * (snowman ? 2 : 1));
+  // (seen from right behind a hang glider, it has to get out of the way)
+  if (glide) anim.spin = Math.max(anim.spin, toppleAhead(kts, height));
   parts.forEach((part, k) => {
     if (GOES_OUT.test(part.type)) return;
     const m0 = copyMatrix(part);
@@ -4208,7 +4217,7 @@ const REACTIONS = [
             -12,
             2.2
           );
-          if (mine && !state.isOnWater) {
+          if (glide || (mine && !state.isOnWater)) {
             startTrip((height - 10) / 180, LEAF_PUFF);
           }
         } else if (PETAL_TREES.test(canopyType)) {
@@ -4394,7 +4403,12 @@ function breakProp(group, index, i, dx, dz, kts, mine, buggy) {
     else state.flightSpeedMultiplier *= keep;
     recordPropCrashStrain(weight === 'light' ? 'snowman' : weight, kts, buggy);
   }
-  const loud = hearLoud(x, base, z, mine);
+  const loud = hearLoud(x, base, z, mine || glide);
+  if (glide) {
+    const what = canopyOf(parts) === 'mushroomCap' ? 'mushroom' : weight;
+    glide.hits.push(what);
+    smashHaptic(Boolean(reaction.heavyHaptic));
+  }
   if (mine) {
     state.impactShake = Math.max(
       state.impactShake || 0,
@@ -5053,6 +5067,7 @@ function sinkBoat(group, index, dx, dz, mine, buggy) {
       -26
     );
   });
+  glide?.hits.push('house');
   if (mine) {
     const keep = speedKept('house', buggy);
     if (buggy) slowBuggy(keep);
@@ -5096,7 +5111,7 @@ function sweepBoats(a, b, r, ux, uz, mine, buggy) {
 
 // Checks the props a vehicle (radius r) touched moving from a to b
 function sweep(a, b, r, mine, buggy) {
-  const wing = mine && !buggy ? planeWing() : null;
+  const wing = glide ? glide.wing : mine && !buggy ? planeWing() : null;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const step = Math.hypot(dx, dz);
@@ -5104,7 +5119,7 @@ function sweep(a, b, r, mine, buggy) {
   const dt = Math.max(1e-3, state.smoothedDelta || 1 / 60);
   const kts = mine
     ? BASE_FLIGHT_SPEED * Math.abs(state.flightSpeedMultiplier) * 60
-    : step / dt; // 1 unit/s is about 1 knot
+    : (glide?.speed ?? step / dt); // 1 unit/s is about 1 knot
   const minY = Math.min(a.y, b.y) - Math.max(r, wing ? wing.drop : 0);
   // Well above the ground, nothing to hit (and no chunk to index)
   if (minY - getElevation(b.x, b.z) > HIGH_ABOVE_GROUND) return;
@@ -5197,18 +5212,29 @@ function sweep(a, b, r, mine, buggy) {
             }
             continue;
           }
+          const cap = glide && canopyOf(propParts(group, i)) === 'mushroomCap';
           if (
-            sweptHit(
-              a,
-              b,
-              r,
-              index.cx[i],
-              index.cz[i],
-              index.radius[i],
-              index.base[i],
-              index.top[i]
-            ) ||
-            (wing && wingHitsProp(group, index, i, a, b, wing))
+            cap
+              ? touchesMushroom(
+                  glide.points,
+                  _move,
+                  index.cx[i],
+                  index.cz[i],
+                  index.radius[i] / BREAK.TREE_REACH,
+                  index.base[i],
+                  index.top[i]
+                )
+              : sweptHit(
+                  a,
+                  b,
+                  r,
+                  index.cx[i],
+                  index.cz[i],
+                  index.radius[i],
+                  index.base[i],
+                  index.top[i]
+                ) ||
+                (wing && wingHitsProp(group, index, i, a, b, wing))
           ) {
             if (critter) {
               scatter(group, index, i, b.x, b.z, ux, uz);
@@ -5761,6 +5787,21 @@ hooks.onChunkDispose = (group) => {
     }
   }
 };
+
+/** Knocks over what a hang glider flew into since the last frame, as the plane
+ * does (the plane itself is parked and out of sight while gliding). at and
+ * from: where its middle is and was; points: its wing and pilot; wing:
+ * {right, halfSpan, drop}. Returns what it hit: 'mushroom', 'tree', 'house',
+ * 'snowman' or 'light'. */
+export function sweepGlider(from, at, points, wing, speed) {
+  if (!state._enableObjects) return [];
+  const hits = [];
+  _move.copy(at).sub(from);
+  glide = {points, wing, speed, hits};
+  sweep(from, at, GLIDER_RADIUS, false, false);
+  glide = null;
+  return hits;
+}
 
 /** Per frame: knocks over what the player and friends ran into, and moves
  * what's falling. */
