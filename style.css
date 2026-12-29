@@ -6469,19 +6469,11 @@ body:is(.photo-mode, .riding)
   border-radius: 16px;
   background: rgba(20, 26, 34, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #fff;
-  font-size: 13px;
-  line-height: 1.25;
-  text-align: center;
   pointer-events: none;
 }
 .ski-map svg {
   display: block;
   width: 100%;
-}
-.ski-map span {
-  display: block;
-  padding: 0 10px 10px;
 }
 .ski-map polyline {
   fill: none;
@@ -6494,10 +6486,9 @@ body:is(.photo-mode, .riding)
   stroke-dasharray: 0.1 5;
   opacity: 0.75;
 }
-.ski-map .done {
-  stroke-width: 4.5;
-  stroke-dasharray: none;
-  opacity: 0.45;
+.ski-map .before {
+  stroke-width: 2;
+  opacity: 0.5;
 }
 .ski-map .mine {
   stroke: #ffd257;

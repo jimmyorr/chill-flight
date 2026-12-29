@@ -27,10 +27,19 @@ import {
   wayRoundAt,
   whichRun,
 } from '../round-logic.js';
-import {countWay, drawWays, newOuting, skied, waysDown} from '../ski-map.js';
+import {drawWays, keepLine, waysDown} from '../ski-map.js';
 import {moveSkier, newcomer} from '../ski-crowd.js';
 import {JUMP, backcountryLandmarks, jumpsAt, jumpsOn} from '../ski-jumps.js';
-import {SKI, courseOf, newSkier, stepSkier, tumble} from '../ski-logic.js';
+import {
+  SKI,
+  courseOf,
+  glance,
+  newSkier,
+  newSnag,
+  stepSkier,
+  stepSnag,
+  tumble,
+} from '../ski-logic.js';
 import {
   LIMB_COUNT,
   limbColor,
@@ -144,6 +153,7 @@ console.log('Testing skiing...');
 const SEEDS = [20261225, 42, 7, 20270115, 20270301];
 const branches = [];
 const maps = [];
+const traps = {helped: [], alone: []}; // (seconds to get out)
 const all = [];
 const crowd = {under: 0, over: 0, turn: 0, tip: 0, side: 0, near: Infinity};
 const rounds = []; // (the run round each mountain)
@@ -271,37 +281,28 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
       ),
     });
   }
-  // What the trail map says you've skied, going straight down and round
+  // The trail map, with your line round the mountain on it
   if (line.round) {
     const ways = waysDown(line);
-    const go = (how) => {
-      const outing = newOuting();
-      ski(courseOf(line), (t, s) => {
-        countWay(outing, line, s.x, s.z);
-        return how(t);
-      });
-      return outing;
-    };
-    const down = go(() => ({}));
-    const around = go((t) => ({steer: t > 1.5 && t < 4.5 ? 0.55 : 0}));
+    const mine = [];
+    ski(courseOf(line), (t, s) => {
+      keepLine(mine, s.x, s.z);
+      return {steer: t > 1.5 && t < 4.5 ? 0.55 : 0};
+    });
     maps.push({
-      ways: ways.length === 2 + line.branches.length,
-      straight: skied(down, ways).join(),
-      round: skied(around, ways).join(),
-      svg: drawWays(line, ways, ['round'], around.points, 132, 176),
+      ways: ways.length === 2 + line.branches.length && mine.length > 100,
+      svg: drawWays(line, ways, [mine], mine, 132, 176),
     });
   }
   // Down each branch: held to its run up to the parting, then turned off it
   for (const branch of line.branches) {
     const course = courseOf(line);
-    const outing = newOuting();
     let on = 0;
     let slowest = Infinity;
     const at = {};
     const run = ski(
       course,
       (t, s) => {
-        countWay(outing, line, s.x, s.z);
         if (whichBranch(line, s.x, s.z, Math.abs(s.off) + 7, at) === branch) {
           on = Math.max(on, at.down);
           if (at.down > 100 && at.down < branch.length - 100) {
@@ -323,10 +324,33 @@ for (const [seed, which] of SEEDS.flatMap((s) =>
     );
     branches.push({
       ...{name: line.name, kind: branch.kind, run, slowest},
-      skied: skied(outing, waysDown(line)),
       share: on / branch.length,
       cut: branch.cost,
     });
+  }
+  // Shut in by trees all round: held there, but for the way out through them
+  for (const helped of [false, true]) {
+    const s = newSkier(course, ground);
+    for (let i = 0; i < 300; i++) stepSkier(s, 1 / 60, {}, course, ground);
+    const {x, z} = s;
+    const ring = Array.from({length: 8}, (_, i) => {
+      const a = (i / 8) * Math.PI * 2;
+      return {x: x + Math.sin(a) * 13, z: z + Math.cos(a) * 13};
+    });
+    const snag = newSnag();
+    let out = Infinity;
+    for (let t = 0; t < 8 && out > 8; t += 1 / 60) {
+      stepSkier(s, 1 / 60, {}, course, ground);
+      let touching = false;
+      for (const at of ring) {
+        if (Math.hypot(s.x - at.x, s.z - at.z) > 6) continue;
+        touching = true;
+        if (!snag.loose) glance(s, at.x, at.z, 6);
+      }
+      if (helped) stepSnag(snag, s, touching, 1 / 60);
+      if (Math.hypot(s.x - x, s.z - z) > 24) out = t;
+    }
+    traps[helped ? 'helped' : 'alone'].push(out);
   }
   // Another skier, going over a jump, with you coming up behind and past
   for (const round of line.round ? [false, true] : [false]) {
@@ -391,20 +415,19 @@ check(
   `and it never leaves you standing: ${branches.map((b) => b.slowest | 0)}`
 );
 check(
-  branches.every((b) => b.skied.includes(b.kind)) &&
-    maps.every((m) => m.ways && m.straight === 'straight' && m.round) &&
-    // (with hands off a bend may carry you on to a branch)
-    maps.filter((m) => m.round !== 'round').length < 2,
-  `the trail map knows which way you came (${maps.map((m) => `${m.straight} ${m.round}`).join(', ')}; ${branches.map((b) => `${b.kind}: ${b.skied.join('+')}`).join(', ')})`
+  traps.helped.every((t) => t < 4) && traps.alone.some((t) => t > 8),
+  `trees never hold you for long (${Math.max(...traps.helped).toFixed(1)} s at most, and ${traps.alone.filter((t) => t > 8).length} of ${traps.alone.length} times for good without help)`
 );
 check(
-  maps.every((m) =>
-    m.svg
-      .match(/-?[\d.]+,-?[\d.]+/g)
-      .map((p) => p.split(',').map(Number))
-      .every(([x, y]) => x > -40 && x < 172 && y > -20 && y < 196)
+  maps.every(
+    (m) =>
+      m.ways &&
+      m.svg
+        .match(/-?[\d.]+,-?[\d.]+/g)
+        .map((p) => p.split(',').map(Number))
+        .every(([x, y]) => x > -40 && x < 172 && y > -20 && y < 196)
   ),
-  'and draws it all on its paper'
+  'the trail map has every way down and your line, all on its paper'
 );
 check(
   branches.every((b) => b.run.near > 3),

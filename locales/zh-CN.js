@@ -993,8 +993,6 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     '拖动转向，向上俯冲加速，向下缓降滑翔',
   'Ride the cable car': '乘坐缆车',
-  'Ways down skied today: {n} of {all}': '今天滑过的路线：{n}/{all}',
-  'Every way down skied today!': '今天所有路线都滑过了！',
   'Watch the fireworks': '观赏烟花',
   'Watch the lanterns': '观赏天灯',
   'Skip to the top': '直接到山顶',

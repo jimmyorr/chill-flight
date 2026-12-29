@@ -1052,9 +1052,6 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     'Glissez pour diriger, poussez vers le haut pour piquer, tirez vers le bas pour planer',
   'Ride the cable car': 'Prendre le téléphérique',
-  'Ways down skied today: {n} of {all}':
-    'Descentes skiées aujourd’hui : {n} sur {all}',
-  'Every way down skied today!': 'Toutes les descentes skiées aujourd’hui !',
   'Watch the fireworks': 'Regarder le feu d’artifice',
   'Watch the lanterns': 'Regarder les lanternes',
   'Skip to the top': 'Aller direct en haut',

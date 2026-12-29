@@ -23,8 +23,15 @@ import {
 import {snowPuff} from './particles.js';
 import {boatMat} from './boat-models.js';
 import {cableCars} from './cable-car.js';
-import {ChillFlightLogic} from './chill-flight-logic.js';
-import {SKI, courseOf, newSkier, stepSkier, tumble} from './ski-logic.js';
+import {
+  SKI,
+  courseOf,
+  glance,
+  newSkier,
+  newSnag,
+  stepSkier,
+  stepSnag,
+} from './ski-logic.js';
 import {
   LIMB_COUNT,
   limbColor,
@@ -60,14 +67,7 @@ import {
 import {lookAbout} from './seat-view.js';
 import {t} from './i18n.js';
 import {roundCoords} from './round-logic.js';
-import {
-  countWay,
-  drawWays,
-  keepWays,
-  newOuting,
-  skied,
-  waysDown,
-} from './ski-map.js';
+import {drawWays, keepLine, waysDown} from './ski-map.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
 import {playSkiPop, playSnowBrush, playSnowThump} from './sfx-events.js';
@@ -121,7 +121,7 @@ const eye = {
   ready: false,
 };
 const round = lookAbout(ROUND.PITCH); // (from behind them)
-const reveal = {active: false, dir: 1, pull: 0}; // uphill track reveal on finish
+const reveal = {active: false, yaw: 0, pull: 0}; // uphill track reveal on finish
 const noise = {edge: 0, wind: 0, deep: 0, air: 0};
 let deep = 0; // 0 on the run, 1 in the powder
 
@@ -213,7 +213,7 @@ root.innerHTML = `
   </button>
   <div class="photo-hint" aria-live="polite"></div>
   <div class="ski-thumb" hidden><i></i></div>
-  <div class="ski-map" hidden><svg aria-hidden="true"></svg><span></span></div>
+  <div class="ski-map" hidden><svg aria-hidden="true"></svg></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
     <button type="button" class="ski-lift"></button>
@@ -362,7 +362,7 @@ function readThumb(delta) {
       reveal.active = false;
     }
     if (reveal.active) {
-      const targetYaw = reveal.dir * 2.72;
+      const targetYaw = reveal.yaw;
       const targetPitch = 0.05;
       const ease = 1 - Math.exp(-delta * 1.55);
       round.yaw += (targetYaw - round.yaw) * ease;
@@ -413,38 +413,24 @@ const nearRun = ({line}, x, z) => {
   return Math.abs((z - z0) * dx - (x - x0) * dz);
 };
 
-// The ways down this mountain once it's over, and the one you took
-let outing = newOuting();
-const MAP = {WIDE: 132, TALL: 176};
+// The ways down this mountain once it's over, the line you took, and the last
+// few before it
+let myLine = [];
+const MAP = {WIDE: 132, TALL: 176, BEFORE: 8};
 function showMap() {
   const ways = (car.ways ??= waysDown(car.line));
-  const done = keepWays(
-    ChillFlightLogic.WORLD_SEED,
-    cableCars.indexOf(car),
-    skied(outing, ways)
-  );
+  const before = (car.skied ??= []);
   const svg = mapEl.firstElementChild;
   svg.setAttribute('viewBox', `0 0 ${MAP.WIDE} ${MAP.TALL}`);
-  svg.innerHTML = drawWays(
-    car.line,
-    ways,
-    done,
-    outing.points,
-    MAP.WIDE,
-    MAP.TALL
-  );
-  mapEl.lastElementChild.textContent =
-    done.length < ways.length
-      ? t('Ways down skied today: {n} of {all}', {
-          n: done.length,
-          all: ways.length,
-        })
-      : t('Every way down skied today!');
+  svg.innerHTML = drawWays(car.line, ways, before, myLine, MAP.WIDE, MAP.TALL);
   mapEl.hidden = ways.length < 2;
+  before.push(myLine);
+  if (before.length > MAP.BEFORE) before.shift();
 }
 
 function toTheTop() {
-  outing = newOuting();
+  myLine = [];
+  snag = newSnag();
   mapEl.hidden = true;
   skier = newSkier(course, ground);
   over = false;
@@ -625,55 +611,37 @@ function puff(x, y, z, vx, vy, vz, size, life) {
 // around them with a snow burst, only tumbling on hard dead-on impacts
 function bumpInto(x, z, r, top = Infinity) {
   const s = skier;
-  const dx = s.x - x;
-  const dz = s.z - z;
-  const far = Math.hypot(dx, dz);
-  const reach = r + 1.2;
-  if (far > reach || s.y > top) return;
-  const ux = far > 0.01 ? dx / far : Math.cos(s.yaw);
-  const uz = far > 0.01 ? dz / far : -Math.sin(s.yaw);
-  s.x = x + ux * reach;
-  s.z = z + uz * reach;
-  const into = -(s.vx * ux + s.vz * uz);
-  const tx = -uz;
-  const tz = ux;
-  const tang = s.vx * tx + s.vz * tz;
-  const downSign = Math.sin(s.way) * tx + Math.cos(s.way) * tz >= 0 ? 1 : -1;
-  const slideDir = Math.abs(tang) > 3 ? Math.sign(tang) : downSign;
-  if (into > 28 && into / Math.max(1, s.speed) > 0.65) {
-    s.vx += ux * into * 1.25 + tx * slideDir * 6;
-    s.vz += uz * into * 1.25 + tz * slideDir * 6;
-    tumble(s);
-    return;
-  }
-  // Deflect around the obstacle along the downhill tangent so you never wedge
-  const keepSpeed = Math.max(12, s.speed * 0.75);
-  const outPush = Math.max(4, into * 0.45);
-  s.vx = ux * outPush + tx * slideDir * keepSpeed;
-  s.vz = uz * outPush + tz * slideDir * keepSpeed;
-  if (into > 6) {
-    playSnowBrush(Math.min(1, into / 22));
-    uiImpactHaptic('LIGHT');
-    for (let k = 0; k < 7; k++) {
-      puff(
-        s.x + spread(2.5),
-        s.y + 1.5 + Math.random() * 2,
-        s.z + spread(2.5),
-        s.vx * 0.4 + spread(14),
-        4 + Math.random() * 9,
-        s.vz * 0.4 + spread(14),
-        1.8 + Math.random() * 2.2,
-        0.5 + Math.random() * 0.5
-      );
-    }
+  if (s.y > top) return;
+  const into = glance(s, x, z, r + 1.2);
+  if (into <= 6 || s.fell) return;
+  playSnowBrush(Math.min(1, into / 22));
+  uiImpactHaptic('LIGHT');
+  for (let k = 0; k < 7; k++) {
+    puff(
+      s.x + spread(2.5),
+      s.y + 1.5 + Math.random() * 2,
+      s.z + spread(2.5),
+      s.vx * 0.4 + spread(14),
+      4 + Math.random() * 9,
+      s.vz * 0.4 + spread(14),
+      1.8 + Math.random() * 2.2,
+      0.5 + Math.random() * 0.5
+    );
   }
 }
-function hitThings() {
+let snag = newSnag();
+function hitThings(delta) {
   const {x, z} = skier;
-  forEachPropNear(x, z, 12, (px, pz, r, base, top) =>
+  let touching = false;
+  forEachPropNear(x, z, 12, (px, pz, r, base, top) => {
     // (the trunk and the boughs by it, not the tips)
-    bumpInto(px, pz, Math.min(r * 0.55, 14), top)
-  );
+    const reach = Math.min(r * 0.55, 14);
+    if (skier.y > top) return;
+    if (Math.hypot(skier.x - px, skier.z - pz) > reach + 1.2) return;
+    touching = true;
+    if (!snag.loose) bumpInto(px, pz, reach, top);
+  });
+  stepSnag(snag, skier, touching, delta);
   const {line} = car;
   const s = (x - line.x0) * line.dx + (z - line.z0) * line.dz;
   for (const at of line.rope) {
@@ -864,7 +832,11 @@ function clearTo(x, y, z) {
     const aside = Math.abs((px - s.x) * uz - (pz - s.z) * ux);
     if (along < 0 || aside >= r) return;
     const half = Math.sqrt(r * r - aside * aside);
-    if (clear > along - half && clear < along + half) clear = along - half;
+    // (what's wholly in between passes by while you ski, but not once you
+    // stand there with it in the way)
+    if (clear > along - half && (over || clear < along + half)) {
+      clear = along - half;
+    }
   };
   const {line} = car;
   stopAt(line.x0, line.z0, 26 + ROUND.CLEAR);
@@ -1013,8 +985,8 @@ function skiAlong(delta) {
     input.tuck = tuck;
     input.brake = brake;
     stepSkier(skier, Math.min(delta, 0.1), input, course, ground);
-    countWay(outing, car.line, skier.x, skier.z);
-    hitThings();
+    if (!over) keepLine(myLine, skier.x, skier.z);
+    hitThings(delta);
     car.clearTheWay(skier);
     const off = Math.abs(skier.off);
     const {smoothstep} = THREE.MathUtils;
@@ -1046,15 +1018,22 @@ function skiAlong(delta) {
     if (!over && ((skier.done && skier.speed < 6) || stillFor > 5)) {
       over = true;
       reveal.active = true;
-      const scoreDir = (dir) => {
-        const a = eye.yaw + dir * 2.72;
+      // Back up the hill, from whichever side has a clear view
+      const score = (turn) => {
+        const a = eye.yaw + turn;
         const cx = skier.x - Math.sin(a) * 34;
         const cz = skier.z - Math.cos(a) * 34;
+        const open = clearTo(cx, skier.y + VIEW.UP + 4, cz);
         return (
-          Math.hypot(cx - car.line.x0, cz - car.line.z0) - ground(cx, cz) * 1.4
+          Math.hypot(cx - car.line.x0, cz - car.line.z0) -
+          ground(cx, cz) * 1.4 -
+          (1 - open) * 400 -
+          Math.max(0, 2.72 - Math.abs(turn)) * 30
         );
       };
-      reveal.dir = scoreDir(1) >= scoreDir(-1) ? 1 : -1;
+      reveal.yaw = [2.72, -2.72, 2.2, -2.2, 1.7, -1.7].reduce((a, b) =>
+        score(b) > score(a) ? b : a
+      );
       finger = null; // (a new touch looks about, not the one that steered)
       showThumb();
       end.hidden = false;

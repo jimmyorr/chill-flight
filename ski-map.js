@@ -1,21 +1,18 @@
 // --- THE TRAIL MAP ---
 // Every way down the mountain you're on, small and seen from above, with the
-// one you just took drawn over it: shown once a run is over (ski.js). The ways
-// you've skied that day are solid, the others wait as dots, so there's a
-// reason to turn off somewhere else next time.
-// The counting needs no page (npm run test:ski).
-import {RUN, runAt, runCoords, runLength} from './cable-logic.js';
-import {wayRoundAt, wayRoundLength, whichRun} from './round-logic.js';
-import {whichBranch} from './branch-logic.js';
+// line you just took drawn over it: shown once a run is over (ski.js). Your
+// earlier lines there stay on it, fainter, so there's a reason to turn off
+// somewhere else next time.
+// The measuring needs no page (npm run test:ski).
+import {runAt, runLength} from './cable-logic.js';
+import {wayRoundAt, wayRoundLength} from './round-logic.js';
 
 const WAYS = {
   STEP: 60, // between the points each is drawn through (units)
-  NEAR: 26, // still on one, this far past its edge
-  SHARE: 0.75, // of its length, to have skied it
   EVERY: 9, // between the points kept of your own line
 };
 
-/** All the ways down a cable car's line: [{kind, length, points ([x, z])}],
+/** All the ways down a cable car's line: [{kind, points ([x, z])}],
  *  the straight run first, then the one round the mountain and its branches. */
 export function waysDown(line) {
   const along = (kind, length, at) => {
@@ -25,61 +22,29 @@ export function waysDown(line) {
       const {x, z} = at((i / n) * length);
       points.push([x, z]);
     }
-    return {kind, length, points};
+    return {kind, points};
   };
   const ways = [along('straight', runLength(line), (d) => runAt(line, d, 0))];
   if (!line.round) return ways;
   ways.push(
     along('round', wayRoundLength(line), (d) => wayRoundAt(line, d, 0))
   );
-  for (const {kind, length, x, z} of line.branches ?? []) {
-    ways.push({kind, length, points: x.map((at, i) => [at, z[i]])});
+  for (const {kind, x, z} of line.branches ?? []) {
+    ways.push({kind, points: x.map((at, i) => [at, z[i]])});
   }
   return ways;
 }
 
-/** One go down the mountain: your line so far, and how much of each way. */
-export const newOuting = () => ({points: [], gone: {}, kind: '', down: 0});
-
-const _run = {};
-const _branch = {};
-/** Counts the way from where you last were to (x, z). */
-export function countWay(outing, line, x, z) {
-  const last = outing.points.at(-1);
+/** Adds (x, z) to `points`, your line so far, once you've gone a little. */
+export function keepLine(points, x, z) {
+  const last = points.at(-1);
   if (last && Math.hypot(x - last[0], z - last[1]) < WAYS.EVERY) return;
-  outing.points.push([x, z]);
-  let kind = 'straight';
-  let at = _run;
-  let wide = RUN.WIDTH;
-  if (line.round) {
-    if (whichRun(line, x, z, _run).round) kind = 'round';
-    const branch = whichBranch(line, x, z, Math.abs(_run.off), _branch);
-    if (branch) {
-      ({kind, width: wide} = branch);
-      at = _branch;
-    }
-  } else {
-    runCoords(line, x, z, _run);
-  }
-  if (Math.abs(at.off) > wide + WAYS.NEAR) kind = '';
-  // (how far down it that brought you, whichever way round you turned)
-  const more = at.down - outing.down;
-  if (kind && kind === outing.kind && more > 0) {
-    outing.gone[kind] = (outing.gone[kind] ?? 0) + more;
-  }
-  outing.kind = kind;
-  outing.down = at.down;
+  points.push([x, z]);
 }
 
-/** The kinds of way you've skied enough of to say so. */
-export const skied = (outing, ways) =>
-  ways
-    .filter(({kind, length}) => outing.gone[kind] > length * WAYS.SHARE)
-    .map(({kind}) => kind);
-
 /** The map as an SVG's insides, `wide` by `tall`: the way down is down the
- *  page. `done` has the kinds you've skied, `mine` your own line. */
-export function drawWays(line, ways, done, mine, wide, tall) {
+ *  page. `mine` is your own line, and `before` the ones you took earlier. */
+export function drawWays(line, ways, before, mine, wide, tall) {
   // (turned, not mirrored, so a turn to the right is one on the map)
   const turn = ([x, z]) => [
     x * -line.dz + z * line.dx,
@@ -108,33 +73,9 @@ export function drawWays(line, ways, done, mine, wide, tall) {
       .join(' ');
   const draw = (points, name) =>
     `<polyline class="${name}" points="${path(points)}"/>`;
-  const has = (way) => done.includes(way.kind);
   return [
-    ...ways.filter((w) => !has(w)).map((w) => draw(w.points, 'way')),
-    ...ways.filter(has).map((w) => draw(w.points, 'way done')),
-    mine.length > 1 ? draw(mine, 'mine') : '',
+    ...ways.map(({points}) => draw(points, 'way')),
+    ...before.map((points) => draw(points, 'before')),
+    draw(mine, 'mine'),
   ].join('');
-}
-
-// The ways skied on each of this day's mountains: {seed, 0: [kinds], 1: ...}
-const KEY = 'chill_flight_ski_ways';
-function kept(seed) {
-  try {
-    const ways = JSON.parse(localStorage.getItem(KEY));
-    if (ways?.seed === seed) return ways;
-  } catch {
-    // (nothing kept, or storage unavailable)
-  }
-  return {seed};
-}
-/** The kinds skied today on mountain `which`, with those of `now` added. */
-export function keepWays(seed, which, now) {
-  const all = kept(seed);
-  const done = [...new Set([...(all[which] ?? []), ...now])];
-  try {
-    localStorage.setItem(KEY, JSON.stringify({...all, [which]: done}));
-  } catch {
-    // (storage unavailable)
-  }
-  return done;
 }

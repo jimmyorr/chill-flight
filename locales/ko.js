@@ -1017,8 +1017,6 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     '드래그로 조종하고, 위로 밀어 가속, 아래로 당겨 활공하세요',
   'Ride the cable car': '케이블카 타기',
-  'Ways down skied today: {n} of {all}': '오늘 내려온 길: {all}개 중 {n}개',
-  'Every way down skied today!': '오늘 모든 길을 내려왔어요!',
   'Watch the fireworks': '불꽃놀이 보기',
   'Watch the lanterns': '풍등 보기',
   'Skip to the top': '바로 정상으로',

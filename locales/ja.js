@@ -1030,8 +1030,6 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     'ドラッグで旋回、上で加速、下でふわりと滑空',
   'Ride the cable car': 'ロープウェイに乗る',
-  'Ways down skied today: {n} of {all}': '今日滑ったコース: {all}本中{n}本',
-  'Every way down skied today!': '今日は全コースを滑りました！',
   'Watch the fireworks': '花火を眺める',
   'Watch the lanterns': 'ランタンを眺める',
   'Skip to the top': 'すぐに頂上へ',

@@ -1058,9 +1058,6 @@ export default {
   'Drag to steer, push up to dive, pull down to soar':
     'Geser untuk berbelok, dorong ke atas untuk menukik, tarik ke bawah untuk melayang',
   'Ride the cable car': 'Naik kereta gantung',
-  'Ways down skied today: {n} of {all}':
-    'Jalur turun yang dilalui hari ini: {n} dari {all}',
-  'Every way down skied today!': 'Semua jalur turun sudah dilalui hari ini!',
   'Watch the fireworks': 'Tonton kembang api',
   'Watch the lanterns': 'Tonton lentera',
   'Skip to the top': 'Langsung ke puncak',

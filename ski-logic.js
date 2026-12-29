@@ -220,6 +220,61 @@ export function newSkier(course, ground, at = course.start()) {
   };
 }
 
+/** Off something round standing at (x, z), `reach` from its middle to yours:
+ *  glancing along it, downhill, or tumbling if you hit it square on and fast.
+ *  Returns how hard you went into it, or -1 if you're clear of it. */
+export function glance(s, x, z, reach) {
+  const dx = s.x - x;
+  const dz = s.z - z;
+  const far = Math.hypot(dx, dz);
+  if (far > reach) return -1;
+  const ux = far > 0.01 ? dx / far : Math.cos(s.yaw);
+  const uz = far > 0.01 ? dz / far : -Math.sin(s.yaw);
+  s.x = x + ux * reach;
+  s.z = z + uz * reach;
+  const into = -(s.vx * ux + s.vz * uz);
+  const tx = -uz;
+  const tz = ux;
+  const tang = s.vx * tx + s.vz * tz;
+  const downSign = Math.sin(s.way) * tx + Math.cos(s.way) * tz >= 0 ? 1 : -1;
+  const slideDir = Math.abs(tang) > 3 ? Math.sign(tang) : downSign;
+  if (into > 28 && into / Math.max(1, s.speed) > 0.65) {
+    s.vx += ux * into * 1.25 + tx * slideDir * 6;
+    s.vz += uz * into * 1.25 + tz * slideDir * 6;
+    tumble(s);
+    return into;
+  }
+  // Deflect around the obstacle along the downhill tangent so you never wedge
+  const keepSpeed = Math.max(12, s.speed * 0.75);
+  const outPush = Math.max(4, into * 0.45);
+  s.vx = ux * outPush + tx * slideDir * keepSpeed;
+  s.vz = uz * outPush + tz * slideDir * keepSpeed;
+  return into;
+}
+
+// Held up among trees that send you back and forth between them: after HELD
+// seconds without getting further than AWAY (units) you slip out between
+// them, at least this fast, until you're clear
+const SNAG = {HELD: 0.9, AWAY: 14, SINCE: 0.5, SPEED: 16};
+export const newSnag = () => ({x: 0, z: 0, held: 0, since: 9, loose: false});
+/** Each frame, `touching` whether you're up against a tree. Returns whether
+ *  the trees should let you by. */
+export function stepSnag(snag, s, touching, dt) {
+  snag.since = touching ? 0 : snag.since + dt;
+  if (Math.hypot(s.x - snag.x, s.z - snag.z) > SNAG.AWAY) {
+    Object.assign(snag, {x: s.x, z: s.z, held: 0});
+    if (!touching) snag.loose = false;
+  } else if (snag.since < SNAG.SINCE) {
+    snag.held += dt;
+    if (snag.held > SNAG.HELD) snag.loose = true;
+  }
+  if (snag.loose && !(s.fallen > 0) && Math.hypot(s.vx, s.vz) < SNAG.SPEED) {
+    s.vx = Math.sin(s.way) * SNAG.SPEED;
+    s.vz = Math.cos(s.way) * SNAG.SPEED;
+  }
+  return snag.loose;
+}
+
 /** Starts a tumble, losing most of the speed. */
 export function tumble(s) {
   if (s.fallen > 0) return;
