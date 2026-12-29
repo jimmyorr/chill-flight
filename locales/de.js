@@ -1052,6 +1052,8 @@ export default {
   'In the landing circle!': 'Im Landekreis!',
   '{distance} from the landing circle': '{distance} vom Landekreis entfernt',
   'Glide again': 'Noch einmal gleiten',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Ziehen zum Lenken, nach oben zum Gleiten, nach unten zum Sinken',
   'Drag to steer, push up to dive, pull down to soar':
     'Ziehen zum Lenken, nach oben zum Sinken, nach unten zum Gleiten',
   'Ride the cable car': 'Mit der Seilbahn fahren',

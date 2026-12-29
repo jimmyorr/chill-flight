@@ -988,6 +988,8 @@ export default {
   'In the landing circle!': '落在着陆圈里！',
   '{distance} from the landing circle': '距着陆圈 {distance}',
   'Glide again': '再滑翔一次',
+  'Drag to steer, push up to soar, pull down to dive':
+    '拖动转向，向上缓降滑翔，向下俯冲加速',
   'Drag to steer, push up to dive, pull down to soar':
     '拖动转向，向上俯冲加速，向下缓降滑翔',
   'Ride the cable car': '乘坐缆车',

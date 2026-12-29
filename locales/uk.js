@@ -1041,6 +1041,8 @@ export default {
   'In the landing circle!': 'У колі для посадки!',
   '{distance} from the landing circle': '{distance} від кола для посадки',
   'Glide again': 'Ширяти знову',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Тягни для повороту, вгору для плавного ширяння, вниз для пікірування',
   'Drag to steer, push up to dive, pull down to soar':
     'Тягни для повороту, вгору для пікірування, вниз для плавного ширяння',
   'Ride the cable car': 'Сісти на канатну дорогу',

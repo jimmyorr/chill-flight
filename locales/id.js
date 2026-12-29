@@ -1053,6 +1053,8 @@ export default {
   'In the landing circle!': 'Di dalam lingkaran pendaratan!',
   '{distance} from the landing circle': '{distance} dari lingkaran pendaratan',
   'Glide again': 'Melayang lagi',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Geser untuk berbelok, dorong ke atas untuk melayang, tarik ke bawah untuk menukik',
   'Drag to steer, push up to dive, pull down to soar':
     'Geser untuk berbelok, dorong ke atas untuk menukik, tarik ke bawah untuk melayang',
   'Ride the cable car': 'Naik kereta gantung',

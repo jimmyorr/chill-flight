@@ -1025,6 +1025,8 @@ export default {
   'In the landing circle!': '着陸サークルに着地！',
   '{distance} from the landing circle': '着陸サークルまで {distance}',
   'Glide again': 'もう一度滑空',
+  'Drag to steer, push up to soar, pull down to dive':
+    'ドラッグで旋回、上でふわりと滑空、下で加速',
   'Drag to steer, push up to dive, pull down to soar':
     'ドラッグで旋回、上で加速、下でふわりと滑空',
   'Ride the cable car': 'ロープウェイに乗る',

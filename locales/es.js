@@ -1045,6 +1045,8 @@ export default {
   '{distance} from the landing circle':
     'A {distance} del círculo de aterrizaje',
   'Glide again': 'Planear de nuevo',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Arrastra para girar, empuja arriba para planear, tira abajo para acelerar',
   'Drag to steer, push up to dive, pull down to soar':
     'Arrastra para girar, empuja arriba para acelerar, tira abajo para planear',
   'Ride the cable car': 'Subir al teleférico',

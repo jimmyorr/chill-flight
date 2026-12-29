@@ -1044,6 +1044,8 @@ export default {
   'In the landing circle!': 'Dentro do círculo de pouso!',
   '{distance} from the landing circle': 'A {distance} do círculo de pouso',
   'Glide again': 'Planar de novo',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Arraste para virar, empurre para cima para planar, puxe para baixo para mergulhar',
   'Drag to steer, push up to dive, pull down to soar':
     'Arraste para virar, empurre para cima para mergulhar, puxe para baixo para planar',
   'Ride the cable car': 'Pegar o teleférico',

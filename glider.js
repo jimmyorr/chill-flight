@@ -3,8 +3,9 @@
 // Glass Peak, Stepped Rock) via the Activities picker, an in-flight proximity
 // offer near a launch terrace, or ?glide=1/2/3 (or ?glide=table-mountain etc.).
 // One thumb (or arrow/WASD keys) steers with gentle bank-to-turn weight shift,
-// pushes up to dive faster, and pulls down to flare/soar slowly in rising
-// thermals and cliff ridge lift: zero failure states, soft valley touchdown.
+// pushes up to flare/soar slowly in rising thermals and cliff ridge lift, and
+// pulls down to dive faster, as in the planes (swapped by Invert y axis): zero
+// failure states, soft valley touchdown.
 import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {LANDING_CIRCLE, giantLanding, giantLaunch} from './giant-logic.js';
@@ -88,7 +89,7 @@ const OFFER = 1500;
 const FORGET = 1900;
 const DECK_DRAW_DIST = 6500;
 const BIG = 1.35; // heroic pilot & wing scale matching skiing
-const THUMB = {REACH: 80, DEAD: 5, DIVE: 78, FLARE: 78};
+const THUMB = {REACH: 80, DEAD: 5, PITCH: 78};
 const FOV = {WIDE: 60, TALL: 74, FAST: 8, THERMAL: 3};
 const ROUND = {PITCH: [-0.85, 0.78]};
 
@@ -529,7 +530,7 @@ root.addEventListener('pointermove', (e) => {
   f.x = e.clientX;
   f.y = e.clientY;
   f.x0 = THREE.MathUtils.clamp(f.x0, f.x - THUMB.REACH, f.x + THUMB.REACH);
-  f.y0 = THREE.MathUtils.clamp(f.y0, f.y - THUMB.FLARE, f.y + THUMB.DIVE);
+  f.y0 = THREE.MathUtils.clamp(f.y0, f.y - THUMB.PITCH, f.y + THUMB.PITCH);
   showThumb();
 });
 const letGo = (e) => {
@@ -607,20 +608,23 @@ function readInput(delta) {
     const x = finger.x0 - finger.x;
     side = Math.sign(x) * Math.max(0, Math.abs(x) - THUMB.DEAD);
     side /= THUMB.REACH - THUMB.DEAD;
-    up = Math.max(0, finger.y0 - finger.y - 16) / (THUMB.DIVE - 16);
-    down = Math.max(0, finger.y - finger.y0 - 16) / (THUMB.FLARE - 16);
+    up = Math.max(0, finger.y0 - finger.y - 16) / (THUMB.PITCH - 16);
+    down = Math.max(0, finger.y - finger.y0 - 16) / (THUMB.PITCH - 16);
   }
   if (key('ArrowLeft', 'KeyA')) side += 1;
   if (key('ArrowRight', 'KeyD')) side -= 1;
   if (key('ArrowUp', 'KeyW')) up = 1;
   if (key('ArrowDown', 'KeyS')) down = 1;
 
+  // Up floats and down dives, like the planes, or the other way round
+  if (state.invertYAxis) [up, down] = [down, up];
+
   const quick = finger ? 18 : 6.8;
   steer +=
     (THREE.MathUtils.clamp(side, -1, 1) - steer) *
     (1 - Math.exp(-delta * quick));
-  dive += (Math.min(1, up) - dive) * (1 - Math.exp(-delta * 7));
-  flare += (Math.min(1, down) - flare) * (1 - Math.exp(-delta * 7));
+  dive += (Math.min(1, down) - dive) * (1 - Math.exp(-delta * 7));
+  flare += (Math.min(1, up) - flare) * (1 - Math.exp(-delta * 7));
 }
 
 // --- ENTER / RESTART / EXIT ---
@@ -694,7 +698,11 @@ export function goGliding(which = nearestGiant()?.giant) {
     showGlider(true);
     state.gliderNoise = noise;
     label();
-    say(t('Drag to steer, push up to dive, pull down to soar'));
+    say(
+      state.invertYAxis
+        ? t('Drag to steer, push up to dive, pull down to soar')
+        : t('Drag to steer, push up to soar, pull down to dive')
+    );
     log.info(`[Glider] Launching from ${which.NAME}`);
   }, landReady);
 }

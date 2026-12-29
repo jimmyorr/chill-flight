@@ -1048,6 +1048,8 @@ export default {
   'In the landing circle!': 'İniş çemberinin içinde!',
   '{distance} from the landing circle': 'İniş çemberine {distance}',
   'Glide again': 'Tekrar süzül',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Yönlendirmek için sürükle, süzülmek için yukarı it, dalmak için aşağı çek',
   'Drag to steer, push up to dive, pull down to soar':
     'Yönlendirmek için sürükle, dalmak için yukarı it, süzülmek için aşağı çek',
   'Ride the cable car': 'Teleferiğe bin',

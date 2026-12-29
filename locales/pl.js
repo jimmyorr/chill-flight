@@ -1042,6 +1042,8 @@ export default {
   'In the landing circle!': 'W kręgu lądowania!',
   '{distance} from the landing circle': '{distance} od kręgu lądowania',
   'Glide again': 'Szybuj jeszcze raz',
+  'Drag to steer, push up to soar, pull down to dive':
+    'Przeciągnij, by skręcać, w górę, by szybować, w dół, by przyspieszyć',
   'Drag to steer, push up to dive, pull down to soar':
     'Przeciągnij, by skręcać, w górę, by przyspieszyć, w dół, by szybować',
   'Ride the cable car': 'Wsiądź do kolejki',
