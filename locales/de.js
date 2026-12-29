@@ -1352,8 +1352,6 @@ export default {
   Airports: 'Flugplätze',
   Towns: 'Städte',
   Sights: 'Wahrzeichen',
-  'Gold balloon': 'Goldballon',
-  Balloon: 'Ballon',
   '{name} started balloons': '{name} hat Ballons gestartet',
   'Balloons over · {who} won with {points}':
     'Ballons vorbei · {who} gewinnt mit {points}',

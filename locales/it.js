@@ -1345,8 +1345,6 @@ export default {
   Airports: 'Aeroporti',
   Towns: 'Paesi',
   Sights: 'Luoghi',
-  'Gold balloon': "Palloncino d'oro",
-  Balloon: 'Palloncino',
   '{name} started balloons': '{name} ha avviato i palloncini',
   'Balloons over · {who} won with {points}':
     'Palloncini finiti · vince {who} con {points}',

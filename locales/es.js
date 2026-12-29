@@ -1346,8 +1346,6 @@ export default {
   Airports: 'Aeropuertos',
   Towns: 'Pueblos',
   Sights: 'Lugares',
-  'Gold balloon': 'Globo dorado',
-  Balloon: 'Globo',
   '{name} started balloons': '{name} empezó globos',
   'Balloons over · {who} won with {points}':
     'Fin de globos · ganó {who} con {points}',

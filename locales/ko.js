@@ -1309,8 +1309,6 @@ export default {
   Airports: '공항',
   Towns: '마을',
   Sights: '명소',
-  'Gold balloon': '황금 풍선',
-  Balloon: '풍선',
   '{name} started balloons': '{name} 님이 풍선 터뜨리기를 시작했어요',
   'Balloons over · {who} won with {points}':
     '풍선 끝 · {who} 님이 {points}로 우승',

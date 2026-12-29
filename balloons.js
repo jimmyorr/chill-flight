@@ -3,17 +3,16 @@
 // multiplayer.js runs the game): bright low poly balloons on short strings,
 // bobbing in place, gold ones a little bigger with a warm glow. Taken ones
 // go with a burst of confetti in their colour and a chime, and trail
-// behind whoever holds them, smaller. A marker at the screen's edge points
-// to the nearest free one (or a rival's trail once none are left), with
-// how far it is.
+// behind whoever holds them, smaller. With none in view, a small
+// arrow at the screen's edge points to the nearest free one (or a rival's
+// trail once none are left).
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {getCameraWorldPosition} from './sky.js';
 import {sparkBurst} from './particles.js';
 import {playBalloonLost, playBalloonPop} from './sfx-events.js';
-import {formatDistance, screenPlacement} from './waypoint.js';
+import {screenPlacement} from './waypoint.js';
 import {BALLOON, balloonAt, ownBalloonShown} from './balloon-logic.js';
-import {t} from './i18n.js';
 
 const COLORS = [0xff4d5e, 0x3fa9ff, 0xffd23f, 0x7bd66b, 0xff8fd0, 0xa07bff];
 const GOLD = 0xffc23d;
@@ -61,6 +60,8 @@ const STRING_LENGTH = 1.6;
 const KNOT = 1.2;
 // How far a towed balloon leans back (0: upright, 1: 45 degrees)
 const LEAN = 0.55;
+// A balloon nearer than this on screen is easy to see: no arrow needed
+const IN_SIGHT = 1500;
 // How thick a towed string is, and how much it ripples (a dangling one's
 // go with its balloon's size)
 const TOW_WIDTH = 5;
@@ -89,8 +90,7 @@ let stringMesh = null;
 let shown = null;
 const slotOf = new Map();
 let marker = null;
-let markerText = null;
-let markerKey = '';
+let markerColor = '';
 // The last pop here, for a quick run of them to climb in pitch
 let lastPopAt = -Infinity;
 let chain = 0;
@@ -147,13 +147,11 @@ function ensureMarker() {
   const parent = document.getElementById('friend-markers');
   if (!parent) return;
   marker = document.createElement('div');
-  marker.className = 'friend-marker race-marker balloon-marker';
+  marker.className = 'friend-marker race-marker balloon-marker offscreen';
   marker.hidden = true;
   const mark = document.createElement('div');
   mark.className = 'friend-mark';
-  markerText = document.createElement('div');
-  markerText.className = 'friend-text';
-  marker.append(mark, markerText);
+  marker.append(mark);
   marker.style.setProperty('--friend-color', '#ff4d5e');
   parent.append(marker);
 }
@@ -185,7 +183,7 @@ export function hideBalloons() {
   shown = null;
   for (const m of [plainMesh, goldMesh, stringMesh]) if (m) m.count = 0;
   if (marker) marker.hidden = true;
-  markerKey = '';
+  markerColor = '';
 }
 
 /**
@@ -240,6 +238,8 @@ export function updateBalloons(from, sinceGo, trailed = new Map(), me = '') {
   let nearestD = Infinity;
   const s = Math.max(0, sinceGo) / 1000;
   let nearestFree = null;
+  let seen = false;
+  let seenFree = false;
   const eye = getCameraWorldPosition();
   const view = eye.distanceTo(from);
   for (const b of balloons) {
@@ -308,6 +308,14 @@ export function updateBalloons(from, sinceGo, trailed = new Map(), me = '') {
     if (taken?.by === me) continue;
     _p.set(_at.x, _at.y, _at.z);
     const d = from.distanceToSquared(_p);
+    if (
+      !(free ? seenFree : seen) &&
+      d < IN_SIGHT ** 2 &&
+      screenPlacement(_at.x, _at.y, _at.z).onScreen
+    ) {
+      if (free) seenFree = true;
+      else seen = true;
+    }
     if (free && d < (nearestFree?.d ?? Infinity)) {
       nearestFree = {b, x: _at.x, y: _at.y, z: _at.z, d};
     }
@@ -332,45 +340,28 @@ export function updateBalloons(from, sinceGo, trailed = new Map(), me = '') {
   }
   // Free balloons first; once they're all taken, the nearest rival's
   if (nearestFree) nearest = nearestFree;
+  if (nearestFree ? seenFree : seen) nearest = null;
   plainMesh.count = nPlain;
   goldMesh.count = nGold;
   stringMesh.count = nString;
   for (const m of [plainMesh, goldMesh, stringMesh]) {
     m.instanceMatrix.needsUpdate = true;
   }
-  placeMarker(from, nearest);
+  placeMarker(nearest);
 }
 
-function placeMarker(from, nearest) {
+// The arrow to a balloon off screen (null, or one on screen: none)
+function placeMarker(nearest) {
   if (!marker) return;
-  if (!nearest) {
-    marker.hidden = true;
-    return;
-  }
-  const place = screenPlacement(nearest.x, nearest.y, nearest.z);
-  // On screen and close: the balloon speaks for itself
-  const dist = Math.sqrt(
-    from.distanceToSquared(_p.set(nearest.x, nearest.y, nearest.z))
-  );
-  if (place.onScreen && dist < 250) {
-    marker.hidden = true;
-    return;
-  }
-  marker.hidden = false;
-  marker.classList.toggle('offscreen', !place.onScreen);
+  const place = nearest && screenPlacement(nearest.x, nearest.y, nearest.z);
+  marker.hidden = !place || place.onScreen;
+  if (marker.hidden) return;
   marker.style.transform = `translate(${place.sx.toFixed(1)}px, ${place.sy.toFixed(1)}px)`;
-  if (!place.onScreen) {
-    marker.style.setProperty('--friend-angle', `${place.angle.toFixed(3)}rad`);
-  }
-  const w = window.innerWidth;
-  const along = THREE.MathUtils.clamp((place.sx - 80) / (w - 160), 0, 1);
-  marker.style.setProperty('--friend-shift', `${(-100 * along).toFixed(0)}%`);
+  marker.style.setProperty('--friend-angle', `${place.angle.toFixed(3)}rad`);
   const color = nearest.b.gold ? '#ffc23d' : '#ff4d5e';
-  const key = `${nearest.b.gold}|${formatDistance(dist)}`;
-  if (key === markerKey) return;
-  markerKey = key;
+  if (color === markerColor) return;
+  markerColor = color;
   marker.style.setProperty('--friend-color', color);
-  markerText.textContent = `${nearest.b.gold ? t('Gold balloon') : t('Balloon')} · ${formatDistance(dist)}`;
 }
 
 /**

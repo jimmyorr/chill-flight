@@ -1341,8 +1341,6 @@ export default {
   Airports: 'Аеропорти',
   Towns: 'Містечка',
   Sights: 'Пам’ятки',
-  'Gold balloon': 'Золота кулька',
-  Balloon: 'Кулька',
   '{name} started balloons': '{name} почав кульки',
   'Balloons over · {who} won with {points}':
     'Кульки завершено · {who} перемагає з {points}',

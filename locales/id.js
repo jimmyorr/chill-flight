@@ -1352,8 +1352,6 @@ export default {
   Airports: 'Bandara',
   Towns: 'Kota',
   Sights: 'Wisata',
-  'Gold balloon': 'Balon emas',
-  Balloon: 'Balon',
   '{name} started balloons': '{name} memulai balon',
   'Balloons over · {who} won with {points}':
     'Balon selesai · {who} menang dengan {points}',

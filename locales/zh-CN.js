@@ -1282,8 +1282,6 @@ export default {
   Airports: '机场',
   Towns: '城镇',
   Sights: '景点',
-  'Gold balloon': '金气球',
-  Balloon: '气球',
   '{name} started balloons': '{name} 开始了气球游戏',
   'Balloons over · {who} won with {points}':
     '气球结束 · {who} 以 {points} 获胜',

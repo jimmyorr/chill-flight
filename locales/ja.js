@@ -1324,8 +1324,6 @@ export default {
   Airports: '空港',
   Towns: '町',
   Sights: '名所',
-  'Gold balloon': '金の風船',
-  Balloon: '風船',
   '{name} started balloons': '{name}が風船割りを始めました',
   'Balloons over · {who} won with {points}':
     '風船割り終了 · {who}が{points}で優勝',

@@ -1345,8 +1345,6 @@ export default {
   Airports: 'Havaalanları',
   Towns: 'Kasabalar',
   Sights: 'Yerler',
-  'Gold balloon': 'Altın balon',
-  Balloon: 'Balon',
   '{name} started balloons': '{name} balonları başlattı',
   'Balloons over · {who} won with {points}':
     'Balonlar bitti · {who} {points} ile kazandı',
