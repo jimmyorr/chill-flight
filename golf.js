@@ -125,9 +125,21 @@ const KEYS = {
 // The swing (seconds): down to the ball, and on through
 const DOWN = 0.17;
 const THROUGH = 0.7;
-// Coming over to the hole: how far beside it they stop, how near they needn't
-// move, from how far off at most, and how fast (units a second)
-const COME = {BESIDE: 6.5, STAY: 7, FROM: 30, PACE: 15};
+// Once it's in: a beat to watch it drop, then the golfer sets off for the hole.
+// How far beside it they stop, how near they needn't move, how fast they go
+// (units a second) and for how long at most, and from how far off if they're
+// out of sight
+const COME = {
+  BEAT: 0.9,
+  BESIDE: 6.5,
+  STAY: 7,
+  PACE: 12,
+  LONGEST: 2.4,
+  FROM: 24,
+};
+const SEEN = 50; // They're in view as it drops if they're this near
+// Seconds from when they're there: the name of the score, then the scorecard
+const TELL = {NAME: 0.7, CARD: 2.4};
 const FINISH = 0.5; // How long the camera stays to see it before it's off after the ball
 const WALK = {FROM: 12, TIME: 1.5, STRIDE: 5.3}; // (units two steps cover)
 // How far the camera is behind the ball, over it, and how far ahead it looks
@@ -960,7 +972,7 @@ function strike() {
 }
 
 // Over to the hole once it's in, beside the flag where you'll see how they
-// take it: from where they stood, or just out of sight if that's far
+// take it: from where they stood, or from nearer if that's out of sight
 const come = {x: 0, z: 0, time: 0, yaw: 0, far: 0};
 function comeOver() {
   const {cup} = hole;
@@ -968,19 +980,19 @@ function comeOver() {
   const z = cup.z - Math.sin(stand.yaw) * COME.BESIDE;
   let [dx, dz] = [x - stand.x, z - stand.z];
   const far = Math.hypot(dx, dz);
-  const from = far < COME.STAY ? 0 : Math.min(far, COME.FROM);
+  const from = far < COME.STAY ? 0 : far < SEEN ? far : COME.FROM;
   [dx, dz] = from ? [dx / far, dz / far] : [0, 0];
   if (from) Object.assign(stand, {x, z});
-  Object.assign(come, {x: dx, z: dz, far: from, time: from / COME.PACE});
+  const time = COME.BEAT + Math.min(COME.LONGEST, from / COME.PACE);
+  Object.assign(come, {x: dx, z: dz, far: from, time});
   come.yaw = Math.atan2(dx, dz) + Math.PI / 2;
 }
 
 function finish() {
   toMode('done');
   comeOver();
+  told = 0;
   playBallDrop();
-  playChime();
-  playApplause(shots <= hole.par ? 1 : 0.6);
   notificationHaptic('SUCCESS');
   toGo = 0;
   if (forPin()) countPin(0);
@@ -1003,9 +1015,29 @@ function finish() {
   resultLine.hidden = !over;
   fillCard();
   againBtn.textContent = over ? t('Play again') : t('Next hole');
-  resultEl.hidden = false;
-  end.hidden = false;
 }
+
+// The good news a piece at a time: applause, the name of the score, and the
+// scorecard with what's next. A tap brings it all up
+let told = 0;
+function tellResult(all = false) {
+  if (told < 1 && (all || clock > COME.BEAT * 0.6)) {
+    told = 1;
+    playApplause(shots <= hole.par ? 1 : 0.6);
+  }
+  if (told < 2 && (all || clock > come.time + TELL.NAME)) {
+    told = 2;
+    playChime();
+    resultEl.classList.remove('card');
+    resultEl.hidden = false;
+  }
+  if (told < 3 && (all || clock > come.time + TELL.CARD)) {
+    told = 3;
+    resultEl.classList.add('card');
+    end.hidden = false;
+  }
+}
+const canTell = () => mode === 'done' && told < 3 && clock > 0.4;
 
 // How far that one went, and what it's come to rest on, or on the green how
 // far from the flag
@@ -1143,6 +1175,7 @@ root.addEventListener('pointerdown', (e) => {
   // (no need to wait for them to walk up)
   if (mode === 'walk') toMode('aim');
   if (mode === 'show') toTee();
+  if (canTell()) tellResult(true);
   if (canHurry()) {
     hurryOn();
     return;
@@ -1220,6 +1253,7 @@ window.addEventListener(
         hurryOn();
         return;
       }
+      if (canTell()) tellResult(true);
       if (mode === 'walk') toMode('aim');
       charge = 0;
     }
@@ -1675,12 +1709,12 @@ function updateTracer(delta) {
 }
 
 function drawBall(delta) {
-  const sink = mode === 'done' ? -Math.min(1.2, clock * clock * 30) : GOLF.BALL;
+  const sink = mode === 'done' ? -Math.min(1.2, clock * clock * 9) : GOLF.BALL;
   const flying = mode === 'fly' && !CLUBS[club].putts;
   const share = flying ? 0.0082 : 0.0052;
   const size = bigEnough(ball.x, ball.y, ball.z, 0.2, share);
   const y = ball.y + (mode === 'done' ? sink : size);
-  const drawn = mode === 'done' && clock > 0.25 ? 0 : size;
+  const drawn = mode === 'done' && clock > 0.45 ? 0 : size;
   place(ballMesh, 0, ball.x, y, ball.z, drawn * 1.35);
   place(ballMesh, 1, ball.x, y, ball.z, drawn);
   // (seen through leaves and over a rise while you follow it)
@@ -1759,20 +1793,25 @@ function drawGolfer(delta) {
     facing += (Math.PI / 2) * THREE.MathUtils.smoothstep(left, 0, 4);
   }
   if (mode === 'done') {
-    const left = Math.max(0, come.far - clock * COME.PACE);
+    const u = THREE.MathUtils.clamp(
+      (clock - COME.BEAT) / (come.time - COME.BEAT || 1),
+      0,
+      1
+    );
+    const left = come.far * (1 - THREE.MathUtils.smoothstep(u, 0, 1));
     x -= come.x * left;
     z -= come.z * left;
     pose.walk = (-left / WALK.STRIDE) * Math.PI * 2;
-    pose.stride = Math.min(1, left / 5);
+    pose.stride = come.far ? Math.min(1, u * 5, (1 - u) * 5) : 0;
     // Then half round to you
     const here = THREE.MathUtils.smoothstep(clock - come.time, -0.2, 0.4);
     const turn = Math.atan2(
       Math.sin(come.yaw - stand.yaw),
       Math.cos(come.yaw - stand.yaw)
     );
-    facing += come.far ? turn * (1 - here) : 0;
+    const off = THREE.MathUtils.smoothstep(clock - COME.BEAT, -0.3, 0.15);
+    facing += come.far ? turn * off * (1 - here) : 0;
     facing -= 0.95 * here;
-    if (come.far) pose.stand = 1;
   }
   pose.stand += (upright - pose.stand) * (1 - Math.exp(-delta * 9));
   if (mode === 'walk' && clock < 0.05) pose.stand = 1;
@@ -1825,7 +1864,11 @@ function lookOn(delta) {
   const way = mode === 'fly' || mode === 'swing' ? struck.yaw : yaw;
   const sin = Math.sin(way);
   const cos = Math.cos(way);
-  if (mode === 'done') {
+  if (mode === 'done' && clock < COME.BEAT && eye.ready) {
+    // Still, while it drops
+    _v.copy(eye.at);
+    _look.set(ball.x, ball.y + 1, ball.z);
+  } else if (mode === 'done') {
     // Slowly round the flag
     const a = yaw + Math.PI + clock * 0.12;
     _v.set(ball.x + Math.sin(a) * 34, ball.y + 13, ball.z + Math.cos(a) * 34);
@@ -1909,7 +1952,9 @@ function lookOn(delta) {
           ? 1.4 + Math.min(4, (clock - FINISH) * 3)
           : mode === 'fly'
             ? 4
-            : 3.4;
+            : mode === 'done'
+              ? 0.4 + THREE.MathUtils.clamp(clock - COME.BEAT, 0, 2)
+              : 3.4;
   const ease = 1 - Math.exp(-delta * quick);
   eye.at.lerp(_v, ease);
   // (up over the trees sooner than it follows)
@@ -2053,6 +2098,7 @@ function golfAlong(delta) {
       }
       if (mode !== 'fly') restedAt = 0;
     } else if (mode === 'walk' && clock > WALK.TIME) toMode('aim');
+    else if (mode === 'done') tellResult();
   }
   drawGolfer(Math.min(delta, 0.1));
   lookOn(Math.min(delta, 0.1));

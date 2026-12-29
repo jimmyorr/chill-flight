@@ -6858,6 +6858,25 @@ body:is(.photo-mode, .riding)
   font-size: 15px;
   text-shadow: none;
 }
+.golf-result:not([hidden]) b,
+#golf .ski-end:not([hidden]) {
+  animation: golf-tell 0.6s ease-out;
+}
+/* (the scorecard keeps its place, and comes up after the name) */
+.golf-result span,
+.golf-result table {
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+.golf-result.card span,
+.golf-result.card table {
+  opacity: 1;
+}
+@keyframes golf-tell {
+  from {
+    opacity: 0;
+  }
+}
 .golf-result th,
 .golf-result td {
   padding: 3px 9px;
