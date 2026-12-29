@@ -21,6 +21,7 @@ import {
   canDamage,
   computeAimDirection,
   computeLeadPoint,
+  fightSpeed,
   newHealthState,
   newLockState,
   newWeaponState,
@@ -74,7 +75,9 @@ function unitForwardOf(heading, pitch = 0) {
  */
 function simulateMatch({plane, mode, seed}) {
   const rng = makeRng(seed);
-  const topSpeed = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const topSpeed =
+    (PLANE_HANDLING[plane]?.topKts ?? 280) *
+    fightSpeed(PLANE_HANDLING[plane]?.topKts);
   const accel = PLANE_HANDLING[plane]?.accelKts ?? 45;
   const botConeCos = Math.cos((FIGHT.BOT_MG_CONE_DEG * Math.PI) / 180);
   const botMissileConeCos = Math.cos(

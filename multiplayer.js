@@ -189,10 +189,15 @@ import {
 } from './follow-leader-logic.js';
 import {drawRings, hideRings} from './follow-leader.js';
 import {
+  DOGFIGHT,
   FIGHT,
   NO_FIGHT,
   fightPlane,
+  fightSpeed,
+  fightSpot,
+  fightStandings,
   isNewerFight,
+  outOfFight,
   readFight,
 } from './fight-logic.js';
 import {
@@ -404,9 +409,15 @@ let followCombo = 0;
 let followComboAt = -Infinity;
 let followGlowRate = 0;
 let followGlowUntil = 0;
-// Fight Flight combat session ({active, mode, plane, n, by}, fight-logic.js)
+// The dogfight ({active, mode, plane, n, by, arena, go, kills},
+// fight-logic.js), when it starts (performance.now()), and its middle
 let fight = NO_FIGHT;
+let fightGoAt = 0;
 let fightCenter = null;
+let fightOverSince = null;
+let fightSteppedAt = 0;
+// The fight has just started: everyone to their places
+let fightLineUpPending = false;
 // The balloon pop game ({n, by, plane, seed, x, z, r, go, popped, results},
 // balloon-logic.js) and, while a round is on, its balloons
 let balloonGame = NO_BALLOONS;
@@ -419,9 +430,8 @@ let balloonPrevSet = false;
 let balloonWaves = 1;
 // The round has just started: anyone far off to the arena's edge
 let balloonLineUpPending = false;
-let myFightKills = 0;
-// Everyone's kills this fight, as this client saw them (for the board)
-const fightKills = new Map();
+// Everyone's kills this fight ({id: kills})
+let fightKills = {};
 
 function myName() {
   try {
@@ -483,7 +493,7 @@ function sendHello() {
       : tag;
   }
   if (race.n > 0) hello.race = raceMessage();
-  if (fight.n > 0) hello.fight = fight;
+  if (fight.n > 0) hello.fight = fightMessage();
   if (balloonGame.n > 0) hello.balloons = balloonMessage();
   sentProfile = `${hello.name}|${hello.plane}|${hello.livery}`;
   send(hello);
@@ -713,7 +723,12 @@ function onMessage(event) {
     applyBalloons(readBalloons({...msg, by: msg.f}));
   } else if (msg.t === 'pop') {
     readPop(msg);
-  } else if (msg.t === 'hit' || msg.t === 'msl' || msg.t === 'flr') {
+  } else if (
+    msg.t === 'hit' ||
+    msg.t === 'down' ||
+    msg.t === 'msl' ||
+    msg.t === 'flr'
+  ) {
     hooks.onCombatMessage?.(msg);
   }
 }
@@ -800,6 +815,11 @@ function speedBoost() {
     if (tag.mode === 'follow') return tag.it === room.id ? 1 : FOLLOW.SPEED;
     return tag.it === room.id ? TAG_SPEED_BOOST : 1;
   }
+  if (fight.active) {
+    const top = PLANE_HANDLING[fight.plane]?.topKts ?? 280;
+    if (performance.now() < fightGoAt) return holdKts(fight.plane) / top;
+    return fightSpeed(top);
+  }
   if (!race.course || !race.grid.includes(room.id)) return 1;
   if (myRace.finish !== null) return 1;
   const now = performance.now();
@@ -884,12 +904,7 @@ function renderTagChip() {
     return;
   }
   if (room && fight.active) {
-    tagChip.hidden = false;
-    tagChip.classList.remove('mine');
-    const text = `${t('Fight')} · ${killsText(myFightKills)}`;
-    if (text === chipText) return;
-    chipText = text;
-    tagChip.textContent = text;
+    renderFightChip();
     return;
   }
   const inTag = !!room && !!tag.it;
@@ -2342,109 +2357,294 @@ function botBalloon(bot, peer, rawNow) {
 function clearFight() {
   fight = {...NO_FIGHT, n: fight.n};
   fightCenter = null;
-  myFightKills = 0;
-  fightKills.clear();
+  fightLineUpPending = false;
+  fightOverSince = null;
+  fightKills = {};
+  if (state.fightActive) showCount('');
+  hideFightCard();
   state.fightActive = false;
   state.fightFiring = false;
-  for (const {bot} of myBots.values()) {
-    bot.crashedUntil = 0;
-    bot.firing = false;
-    bot.fightEvade = false;
-  }
+  for (const {bot} of myBots.values()) calmBot(bot);
   hooks.onFightChange?.(fight);
 }
 
 function setFight(next) {
   const wasActive = fight.active;
   fight = next;
+  fightKills = {...next.kills};
+  fightOverSince = null;
+  fightLineUpPending = false;
   state.fightActive = Boolean(room && fight.active);
   state.fightFiring = false;
+  for (const {bot} of myBots.values()) calmBot(bot);
   if (fight.active) {
     if (tag.it || tag.n) tag = {...NO_TAG, n: tag.n};
     if (race.n > 0) clearRace();
     if (balloonGame.n > 0) clearBalloons();
-    if (!wasActive) {
-      myFightKills = 0;
-      fightKills.clear();
+    hideFightCard();
+    fightGoAt = performance.now() + (fight.arena ? fight.go : 0);
+    fightSteppedAt = performance.now();
+    if (fight.arena) {
+      const {x, z} = fight.arena;
+      fightCenter = {x, y: skyOver(x, z), z};
+      // Lined up only at the start, not joining a fight already going
+      fightLineUpPending = fight.go > 0;
+    } else {
       const lead = leaderNow();
       fightCenter = {x: lead.x, y: Math.max(lead.y, 180), z: lead.z};
-      // Fan owned bots out ahead and around so the dogfight opens cleanly
-      const f = forwardOf(lead.heading);
-      const rx = -f.z;
-      const rz = f.x;
-      let idx = 0;
-      for (const {bot} of myBots.values()) {
-        const side = [-260, 260, 0][idx % 3];
-        const ahead = idx % 3 === 2 ? 620 : 480;
-        const bx = lead.x + f.x * ahead + rx * side;
-        const bz = lead.z + f.z * ahead + rz * side;
-        const by = Math.max(
-          lead.y + 40 + (idx % 2) * 35,
-          getElevation(bx, bz) + 120
-        );
-        Object.assign(bot, {
-          x: bx,
-          y: by,
-          z: bz,
-          heading: lead.heading,
-          pitch: 0,
-          bank: 0,
-          vs: 0,
-          crashedUntil: 0,
-          firing: false,
-          fightEvade: false,
-          evadeFor: 0,
-          chaseId: null,
-          chaseFor: 0,
-        });
-        idx++;
-      }
-      if (fight.by === room?.id) toast(t('Fight flight · weapons hot'));
-      else toast(t('{name} started a fight', {name: nameOf(fight.by)}));
+    }
+    if (!wasActive) {
+      toast(
+        fight.by === room?.id
+          ? t('Dogfight')
+          : t('{name} started a dogfight', {name: nameOf(fight.by)}),
+        t('3 minutes, most kills wins')
+      );
     }
   } else {
     fightCenter = null;
-    for (const {bot} of myBots.values()) {
-      bot.crashedUntil = 0;
-      bot.firing = false;
-      bot.fightEvade = false;
-    }
-    if (wasActive) toast(t('Fight over'));
+    showCount('');
+    if (wasActive) showFightCard();
   }
   refreshTag();
   hooks.onFightChange?.(fight);
 }
+
+// A bot out of any fighting it was doing
+function calmBot(bot) {
+  bot.crashedUntil = 0;
+  bot.firing = false;
+  bot.fightEvade = false;
+  bot.evadeFor = 0;
+  bot.chaseId = null;
+  bot.chaseFor = 0;
+}
+
+// A height with room to fight in over (x, z)
+function skyOver(x, z) {
+  return Math.max(getElevation(x, z), WATER_LEVEL) + DOGFIGHT.HEIGHT;
+}
+
+// Between Go and time up (an old game's endless fight is always on)
+function fightLive() {
+  if (!fight.active) return false;
+  if (!fight.arena) return true;
+  const sinceGo = performance.now() - fightGoAt;
+  return sinceGo >= 0 && sinceGo < DOGFIGHT.ROUND_MS;
+}
+
+// Everyone's places before Go: this player and their bots evenly round a
+// ring, facing in
+function fightLineUp() {
+  fightLineUpPending = false;
+  if (!room || !fight.active || !fight.arena) return;
+  const ids = fighterIds();
+  const kts = holdKts(fight.plane);
+  const place = (id) => {
+    const spot = fightSpot(fight.arena, ids.indexOf(id), ids.length);
+    // Clear of the ground on the way in too
+    let y = 0;
+    for (let k = 0; k <= 4; k++) {
+      const s = 1 - (k / 4) * 0.7;
+      const x = fight.arena.x + (spot.x - fight.arena.x) * s;
+      const z = fight.arena.z + (spot.z - fight.arena.z) * s;
+      y = Math.max(y, skyOver(x, z));
+    }
+    return {...spot, y};
+  };
+  const me = place(room.id);
+  hooks.movePlane?.(
+    me.x,
+    me.y,
+    me.z,
+    me.heading,
+    kts / (BASE_FLIGHT_SPEED * 60)
+  );
+  for (const {bot, peer} of myBots.values()) {
+    calmBot(bot);
+    Object.assign(bot, place(peer.id), {
+      plane: fight.plane,
+      speed: kts,
+      vs: 0,
+      aim: null,
+      pitch: 0,
+      bank: 0,
+      needsRescue: false,
+    });
+  }
+}
+
+// Everyone in the fight, in an order every device agrees on
+function fighterIds() {
+  const ids = [room.id];
+  for (const peer of peers.values()) if (peer.name) ids.push(peer.id);
+  return ids.sort();
+}
+
+// A frame of the fight: the countdown, and once time's up, ending it
+function stepFight(rawNow) {
+  if (!room || !fight.active || !fight.arena) return;
+  // On this device alone, the clock stops while paused
+  if (room.local && rawNow - fightSteppedAt > 400) {
+    fightGoAt += rawNow - fightSteppedAt;
+  }
+  fightSteppedAt = rawNow;
+  applyBoost();
+  const sinceGo = rawNow - fightGoAt;
+  if (sinceGo < -DOGFIGHT.COUNT_MS) showCount(t('Get ready'));
+  else if (sinceGo < 0) showCount(String(Math.ceil(-sinceGo / 1000)));
+  else if (sinceGo < 900) showCount(GO);
+  else showCount('');
+  if (sinceGo >= DOGFIGHT.ROUND_MS) {
+    fightOverSince ??= rawNow;
+    const delay =
+      fight.by === room.id || !peers.has(fight.by)
+        ? TAG_END_MS
+        : TAG_END_LATE_MS;
+    if (rawNow - fightOverSince > delay) {
+      stopFight();
+      return;
+    }
+  }
+  renderTagChip();
+}
+
+// The chip in a fight: your place, your kills and the time to go
+function renderFightChip() {
+  const mine = fightStandings(fightKills, fighterIds()).find(
+    (r) => r.id === room.id
+  );
+  const sinceGo = performance.now() - fightGoAt;
+  const left = DOGFIGHT.ROUND_MS - sinceGo;
+  // No places until someone's scored
+  const score = Object.keys(fightKills).length
+    ? `${placeText(mine.place)} · ${killsText(mine.kills)}`
+    : killsText(0);
+  const {x, z} = planeGroup.position;
+  const text = !fight.arena
+    ? `${t('Dogfight')} · ${killsText(mine.kills)}`
+    : sinceGo < 0
+      ? t('3 minutes, most kills wins')
+      : left <= 0
+        ? t("Time's up · {points}", {points: killsText(mine.kills)})
+        : outOfFight(fight.arena, x, z)
+          ? t('Head back to the fight')
+          : `${score} · ${formatBalloonTime(left)}`;
+  tagChip.hidden = false;
+  tagChip.classList.remove('mine');
+  if (text === chipText) return;
+  chipText = text;
+  tagChip.textContent = text;
+}
+
+// --- HOW A FIGHT ENDED ---
+// A card over the view with everyone's kills and a rematch, gone after a
+// while or once flying on
+
+const FIGHT_CARD_MS = 20000;
+const fightCard = document.getElementById('fight-card');
+const fightCardTitle = document.getElementById('fight-card-title');
+const fightCardRows = document.getElementById('fight-card-rows');
+let fightCardTimer = 0;
+
+function hideFightCard() {
+  clearTimeout(fightCardTimer);
+  if (fightCard) fightCard.hidden = true;
+}
+
+function showFightCard() {
+  if (!fightCard || !room) return;
+  const rows = fightStandings(fightKills, fighterIds());
+  const top = rows.filter((r) => r.place === 1 && r.kills > 0);
+  const who = (id) => (id === room.id ? t('You') : nameOf(id));
+  fightCardTitle.textContent = !top.length
+    ? t('Dogfight over')
+    : top.length > 1
+      ? t('{who} share the win', {who: joinList(top.map((r) => who(r.id)))})
+      : top[0].id === room.id
+        ? t('You won!')
+        : t('{name} won', {name: nameOf(top[0].id)});
+  fightCardRows.replaceChildren(
+    ...rows.map((r) => {
+      const el = document.createElement('div');
+      el.className = 'fight-card-row';
+      el.classList.toggle('mine', r.id === room.id);
+      const cell = (text, name) => {
+        const span = document.createElement('span');
+        span.className = name;
+        span.textContent = text;
+        el.append(span);
+        return span;
+      };
+      cell(String(r.place), 'fight-card-place');
+      cell('', 'fight-card-dot').style.background = hexColor(
+        r.id === room.id ? myLivery() : peers.get(r.id).livery
+      );
+      cell(r.id === room.id ? myName() : nameOf(r.id), 'fight-card-name');
+      cell(killsText(r.kills), 'fight-card-kills');
+      return el;
+    })
+  );
+  fightCard.hidden = false;
+  clearTimeout(fightCardTimer);
+  fightCardTimer = setTimeout(hideFightCard, FIGHT_CARD_MS);
+}
+
+document.getElementById('fight-card-again')?.addEventListener('click', () => {
+  hideFightCard();
+  if (room && !inGameMode()) startFight();
+});
+document
+  .getElementById('fight-card-close')
+  ?.addEventListener('click', hideFightCard);
 
 function applyFight(next) {
   if (!next || !room || !isNewerFight(next, fight)) return;
   setFight(next);
 }
 
-function startFight(mode = 'sandbox') {
+function startFight(mode = 'dogfight') {
   if (!room) return;
   const plane = fightPlane(activePlaneType);
   if (tag.it) sendTag(null);
   if (race.course) endRace();
   if (balloonList) endBalloons();
+  const lead = leaderNow();
+  const top = PLANE_HANDLING[plane]?.topKts ?? 280;
+  const r = arenaRadius(top * fightSpeed(top));
   const next = {
     active: true,
     mode,
     plane,
     n: fight.n + 1,
     by: room.id,
+    arena: {...arenaCentre(lead, r), r},
+    go: DOGFIGHT.SETTLE_MS + DOGFIGHT.COUNT_MS,
+    kills: {},
   };
   setFight(next);
-  send({t: 'fight', ...next});
+  send({t: 'fight', ...fightMessage()});
 }
 
+// The fight as a message (for a hello, or starting it)
+function fightMessage() {
+  if (!fight.active) return fight;
+  return {
+    ...fight,
+    go: Math.round(fightGoAt - performance.now()),
+    kills: fightKills,
+  };
+}
+
+// Over: everyone's kills as this player has them
 function stopFight() {
   if (!room || !fight.active) return;
   const next = {
-    active: false,
+    ...NO_FIGHT,
     mode: fight.mode,
-    plane: null,
     n: fight.n + 1,
     by: room.id,
+    kills: fightKills,
   };
   setFight(next);
   send({t: 'fight', ...next});
@@ -2732,11 +2932,11 @@ function boardStandings() {
     for (const id of ids) {
       const w = who(id);
       if (!w) continue;
-      const kills = id === room.id ? myFightKills : fightKills.get(id) || 0;
+      const kills = fightKills[id] || 0;
       rows.push({id, ...w, value: String(kills), note: '', n: kills});
     }
     rows.sort((a, b) => b.n - a.n);
-    return {title: t('Fight'), rows};
+    return {title: t('Dogfight'), rows};
   }
   if (tag.it) {
     const pursuit = tag.mode === 'pursuit';
@@ -3118,7 +3318,7 @@ function stepMyBots(delta, rawNow) {
   if (!room || !myBots.size) return;
   trackLeaderTurn(delta);
   const leader = leaderNow();
-  if (fight.active && fightCenter && !state.isCrashed) {
+  if (fight.active && !fight.arena && fightCenter && !state.isCrashed) {
     // Gently pull the sandbox skirmish center toward the player so the fight
     // follows you if you cruise to another valley
     const pull = Math.min(1, delta * 0.15);
@@ -3177,7 +3377,7 @@ function stepMyBots(delta, rawNow) {
         heading: Math.atan2(-(anchor.x - rx), -(anchor.z - rz)),
         pitch: 0,
         bank: 0,
-        speed: baseTop * 0.78,
+        speed: baseTop * fightSpeed(baseTop) * 0.78,
         vs: 0,
         aim: null,
         evadeFor: 0,
@@ -3229,7 +3429,18 @@ function stepMyBots(delta, rawNow) {
         topSpeed = baseTop * TAG_SPEED_BOOST;
       }
     }
+    if (fight.active) topSpeed = baseTop * fightSpeed(baseTop);
     let raceCtx = null;
+    // Forming up before Go
+    if (fight.active && rawNow < fightGoAt) {
+      raceCtx = {
+        hold: true,
+        holdSpeed: holdKts(plane),
+        gate: null,
+        road: null,
+        speed: 1,
+      };
+    }
     if (tag.it && tag.mode === 'follow') {
       raceCtx = followCtx(bot, peer, isIt, itSpot, plane, baseTop, rawNow);
     }
@@ -4432,6 +4643,8 @@ export function getFightSession() {
     roomId: room.id,
     local: Boolean(room.local),
     mode: fight.mode,
+    // Weapons only between Go and time up
+    live: fightLive(),
     plane: fight.plane,
     name: myName(),
   };
@@ -4452,11 +4665,8 @@ export function getPeerName(id) {
 /** Increments local kill counter shown in the top chip when this player scores a kill. */
 export function recordFightKill(killerId) {
   if (!room || !fight.active || !killerId) return;
-  fightKills.set(killerId, (fightKills.get(killerId) || 0) + 1);
-  if (killerId === room.id) {
-    myFightKills++;
-    renderTagChip();
-  }
+  fightKills[killerId] = (fightKills[killerId] || 0) + 1;
+  renderTagChip();
 }
 
 /** Wrecks an owned bot for `durationMs` (triggers wreck pieces + overhead respawn). */
@@ -4727,6 +4937,8 @@ export function updateMultiplayer(delta) {
   stepRace(rawNow);
   if (balloonLineUpPending && !state.isIntroTransitionActive) balloonLineUp();
   stepBalloons(rawNow);
+  if (fightLineUpPending && !state.isIntroTransitionActive) fightLineUp();
+  stepFight(rawNow);
   if (gatherBotsPending && !state.isIntroTransitionActive) {
     gatherBotsPending = !gatherBots();
   }
@@ -4846,7 +5058,7 @@ function renderPanel() {
           : tag.it
             ? t('Stop tag')
             : fight.active
-              ? t('Stop fight')
+              ? t('Stop dogfight')
               : balloonList
                 ? t('Stop balloons')
                 : t('Stop race');

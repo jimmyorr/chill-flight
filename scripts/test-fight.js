@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  DOGFIGHT,
   FIGHT,
   NO_FIGHT,
   applyDamage,
@@ -14,10 +15,14 @@ import {
   computeAimDirection,
   computeLeadPoint,
   fightPlane,
+  fightSpeed,
+  fightSpot,
+  fightStandings,
   isNewerFight,
   newHealthState,
   newLockState,
   newWeaponState,
+  outOfFight,
   readFight,
   resetHealth,
   segmentPointDistSq,
@@ -61,11 +66,64 @@ test('readFight validates session messages and tie-breaks newer states', () => {
     plane: 'jet',
     n: 1,
     by: 'bbb',
+    arena: null,
+    go: 0,
+    kills: {},
   });
   assert.equal(isNewerFight(a, NO_FIGHT), true);
   const b = readFight({n: 1, active: true, plane: 'twin', by: 'aaa'});
   assert.equal(isNewerFight(b, a), true);
   assert.equal(isNewerFight(a, b), false);
+});
+
+test('a dogfight carries its arena, clock and kills', () => {
+  const f = readFight({
+    n: 3,
+    active: true,
+    mode: 'dogfight',
+    plane: 'jet',
+    by: 'a',
+    arena: {x: 10, z: -20, r: 1500},
+    go: -4000,
+    kills: {a: 2, b: 0, c: -1, d: 'x', 'a~1': 3},
+  });
+  assert.deepEqual(f.arena, {x: 10, z: -20, r: 1500});
+  assert.equal(f.go, -4000);
+  assert.deepEqual(f.kills, {a: 2, 'a~1': 3});
+  // No proper arena: an old game's endless fight
+  assert.equal(readFight({n: 1, active: true, arena: {x: 1}}).arena, null);
+  // Over: the kills stay, for the results
+  const over = readFight({n: 4, active: false, kills: {a: 2}});
+  assert.deepEqual([over.active, over.kills], [false, {a: 2}]);
+});
+
+test('jets are held back in a fight, slower planes are not', () => {
+  assert.equal(fightSpeed(280), 1);
+  assert.equal(fightSpeed(1100) * 1100, DOGFIGHT.TOP_KTS);
+});
+
+test('everyone starts evenly round the arena, facing its middle', () => {
+  const arena = {x: 500, z: -300, r: 1500};
+  for (let k = 0; k < 4; k++) {
+    const s = fightSpot(arena, k, 4);
+    const d = Math.hypot(s.x - arena.x, s.z - arena.z);
+    assert.ok(Math.abs(d - arena.r * DOGFIGHT.RING) < 1e-6);
+    // Forward is (-sin, -cos)
+    assert.ok(Math.abs(s.x - Math.sin(s.heading) * d - arena.x) < 1e-6);
+    assert.ok(Math.abs(s.z - Math.cos(s.heading) * d - arena.z) < 1e-6);
+    assert.equal(outOfFight(arena, s.x, s.z), false);
+  }
+  assert.equal(outOfFight(arena, 500 + 1500 * 1.6, -300), true);
+  assert.equal(outOfFight(null, 1e6, 0), false);
+});
+
+test('standings put the most kills first, with ties sharing a place', () => {
+  assert.deepEqual(fightStandings({b: 3, c: 3, a: 1}, ['a', 'b', 'c', 'd']), [
+    {id: 'b', kills: 3, place: 1},
+    {id: 'c', kills: 3, place: 1},
+    {id: 'a', kills: 1, place: 3},
+    {id: 'd', kills: 0, place: 4},
+  ]);
 });
 
 test('canDamage supports FFA and blocks friendly fire on matching teams', () => {

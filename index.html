@@ -890,7 +890,7 @@
                     <span class="fly-game-name">Race</span>
                   </button>
                   <button id="fly-game-fight" class="fly-game">
-                    <span class="fly-game-name">Fight</span>
+                    <span class="fly-game-name">Dogfight</span>
                   </button>
                   <button id="fly-game-balloons" class="fly-game">
                     <span class="fly-game-name">Balloons</span>
@@ -2001,6 +2001,18 @@
       >
         GUN
       </button>
+    </div>
+
+    <!-- How a dogfight ended, with a rematch (multiplayer.js) -->
+    <div id="fight-card" class="fight-card" role="status" hidden>
+      <div id="fight-card-title" class="fight-card-title"></div>
+      <div id="fight-card-rows"></div>
+      <div class="fight-card-buttons">
+        <button id="fight-card-again" type="button" class="primary">
+          Rematch
+        </button>
+        <button id="fight-card-close" type="button">Keep flying</button>
+      </div>
     </div>
 
     <!-- Points the way to the map's waypoint (waypoint.js) -->

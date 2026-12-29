@@ -53,11 +53,36 @@ export const FIGHT = Object.freeze({
   BOT_FLARE_CHANCE: 0.35,
 });
 
+// Dogfight: a timed deathmatch in an arena
+export const DOGFIGHT = Object.freeze({
+  // A moment to get there, then 3, 2, 1
+  SETTLE_MS: 1000,
+  COUNT_MS: 3000,
+  ROUND_MS: 180 * 1000,
+  // Everyone starts on a ring this share of the arena's radius out, facing in
+  RING: 0.6,
+  // This much of the radius out counts as having left the fight
+  LEFT: 1.5,
+  // How high over the ground everyone starts, and the least the arena's
+  // middle is above it
+  HEIGHT: 200,
+  // The fastest anyone flies in a fight (units/s)
+  TOP_KTS: 440,
+});
+
 const DEG2RAD = Math.PI / 180;
 export const MG_ASSIST_COS = Math.cos(FIGHT.MG_ASSIST_ANGLE_DEG * DEG2RAD);
 export const MISSILE_LOCK_COS = Math.cos(
   FIGHT.MISSILE_LOCK_ANGLE_DEG * DEG2RAD
 );
+
+/**
+ * The share of its top speed a plane has in a fight: jets are held to
+ * DOGFIGHT.TOP_KTS, or their turns are so wide that nobody meets anybody.
+ */
+export function fightSpeed(topKts = 280) {
+  return Math.min(1, DOGFIGHT.TOP_KTS / topKts);
+}
 
 export const NO_FIGHT = Object.freeze({
   active: false,
@@ -65,7 +90,61 @@ export const NO_FIGHT = Object.freeze({
   plane: null,
   n: 0,
   by: '',
+  // The arena: its middle and radius (null: none, an old game's endless fight)
+  arena: null,
+  // ms from when the message was read to Go
+  go: 0,
+  // Kills so far, or how it ended: {id: kills}
+  kills: Object.freeze({}),
 });
+
+// {id: kills} as someone sent them, with anything odd left out
+function readKills(kills) {
+  const out = {};
+  if (!kills || typeof kills !== 'object') return out;
+  for (const [id, n] of Object.entries(kills)) {
+    if (Number.isInteger(n) && n > 0) out[id] = n;
+  }
+  return out;
+}
+
+function readArena(a) {
+  if (!a || ![a.x, a.z, a.r].every(Number.isFinite) || a.r <= 0) return null;
+  return {x: a.x, z: a.z, r: a.r};
+}
+
+/**
+ * Where player `k` of `count` starts a dogfight: evenly round a ring, facing
+ * the middle. {x, z, heading} (heading as the game has it: forward is
+ * (-sin, -cos)).
+ */
+export function fightSpot(arena, k, count) {
+  const a = (k / Math.max(1, count)) * Math.PI * 2;
+  const d = arena.r * DOGFIGHT.RING;
+  return {
+    x: arena.x + Math.sin(a) * d,
+    z: arena.z + Math.cos(a) * d,
+    heading: a,
+  };
+}
+
+/** Whether (x, z) is far enough out to have left the fight. */
+export function outOfFight(arena, x, z) {
+  return (
+    !!arena && Math.hypot(x - arena.x, z - arena.z) > arena.r * DOGFIGHT.LEFT
+  );
+}
+
+/** Standings from kills: [{id, kills, place}], most first; ties share a place. */
+export function fightStandings(kills, ids) {
+  const rows = ids
+    .map((id) => ({id, kills: kills[id] || 0}))
+    .sort((a, b) => b.kills - a.kills || (a.id < b.id ? -1 : 1));
+  for (const r of rows) {
+    r.place = 1 + rows.filter((o) => o.kills > r.kills).length;
+  }
+  return rows;
+}
 
 /**
  * Aircraft everyone uses in Fight Flight, locked to the starter's plane
@@ -88,6 +167,9 @@ export function readFight(msg) {
     plane,
     n: msg.n,
     by: typeof msg.by === 'string' ? msg.by : '',
+    arena: active ? readArena(msg.arena) : null,
+    go: active && Number.isFinite(msg.go) ? msg.go : 0,
+    kills: readKills(msg.kills),
   };
 }
 

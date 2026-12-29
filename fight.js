@@ -478,6 +478,7 @@ function spawnHitEffects(x, y, z, big) {
 
 function applyLocalDamage(amount, attackerId, weapon, nowSec) {
   if (state.isCrashed || state.isFreeCamera) return;
+  if (!getFightSession()?.live) return;
   const res = applyDamage(myHealth, amount, nowSec);
   if (!res.damaged) return;
   damageFlash = Math.min(1, damageFlash + (weapon === 'msl' ? 0.95 : 0.42));
@@ -492,9 +493,34 @@ function applyLocalDamage(amount, attackerId, weapon, nowSec) {
     const pos = planeGroup.position;
     spawnHitEffects(pos.x, pos.y, pos.z, true);
     triggerCombatCrash();
-    recordFightKill(attackerId);
-    pushKillFeed(getPeerName(attackerId), t('You'), false);
+    const id = getFightSession().roomId;
+    countDown(id, attackerId);
+    sendCombatMessage({t: 'down', id, by: attackerId});
   }
+}
+
+// Someone's down: the kill counts, on every device, when the one flying them
+// says so, so everyone has the same score
+function countDown(victimId, killerId) {
+  const me = getFightSession()?.roomId;
+  const mine = killerId === me;
+  const name = (id) => (id === me ? t('You') : getPeerName(id));
+  recordFightKill(killerId);
+  pushKillFeed(name(killerId), name(victimId), mine);
+  if (mine) {
+    hitMarkerTimer = 0.34;
+    hitMarkerKill = true;
+    playHitMarker(true);
+    uiImpactHaptic('HEAVY');
+  }
+}
+
+// One of this player's bots is down
+function downBot(bot, hs, killerId, nowSec) {
+  setBotCrashed(bot.id);
+  resetHealth(hs, nowSec + FIGHT.BOT_RESPAWN_TIME, true);
+  countDown(bot.id, killerId);
+  sendCombatMessage({t: 'down', id: bot.id, by: killerId});
 }
 
 function registerHitOnTarget(
@@ -505,30 +531,24 @@ function registerHitOnTarget(
   session,
   nowSec
 ) {
+  if (!session.live) return;
   const isMyShot = attackerId === session.roomId;
   const hs = getOrCreateHealth(target.id, nowSec);
-  const res = applyDamage(hs, amount, nowSec);
+  const res = target.isOwnedBot
+    ? applyDamage(hs, amount, nowSec)
+    : guessDamage(hs, amount, nowSec);
   if (!res.damaged) return;
 
   spawnHitEffects(target.x, target.y, target.z, weapon === 'msl' || res.killed);
-  if (isMyShot) {
-    hitMarkerTimer = res.killed ? 0.34 : 0.16;
-    hitMarkerKill = res.killed;
-    playHitMarker(res.killed);
-    uiImpactHaptic(res.killed ? 'HEAVY' : 'LIGHT');
+  if (isMyShot && !res.killed) {
+    hitMarkerTimer = 0.16;
+    hitMarkerKill = false;
+    playHitMarker(false);
+    uiImpactHaptic('LIGHT');
   }
 
   if (target.isOwnedBot) {
-    if (res.killed) {
-      setBotCrashed(target.id);
-      resetHealth(hs, nowSec + FIGHT.BOT_RESPAWN_TIME, true);
-      recordFightKill(attackerId);
-      pushKillFeed(
-        attackerId === session.roomId ? t('You') : getPeerName(attackerId),
-        target.name,
-        isMyShot
-      );
-    }
+    if (res.killed) downBot(target, hs, attackerId, nowSec);
   } else {
     // Remote player or remote bot: notify over relay (shooter-authoritative)
     sendCombatMessage({
@@ -537,18 +557,21 @@ function registerHitOnTarget(
       from: attackerId,
       dmg: Math.round(amount),
       w: weapon,
-      k: res.killed ? 1 : 0,
     });
-    if (res.killed) {
-      recordFightKill(attackerId);
-      pushKillFeed(
-        attackerId === session.roomId ? t('You') : getPeerName(attackerId),
-        target.name,
-        isMyShot
-      );
-    }
   }
 }
+
+// Damage to someone flown on another device: a guess, for their health bar.
+// It never takes the last of it, since only they can say they're down
+function guessDamage(hs, amount, nowSec) {
+  if (hs.hp <= 0 || nowSec < hs.invulnUntil) return NO_DAMAGE;
+  hs.hp = Math.max(1, hs.hp - amount);
+  hs.lastHitAt = nowSec;
+  hs.regenerating = false;
+  return SOME_DAMAGE;
+}
+const NO_DAMAGE = Object.freeze({damaged: false, killed: false});
+const SOME_DAMAGE = Object.freeze({damaged: true, killed: false});
 
 // --- NETWORK MESSAGE HANDLER ---
 
@@ -579,25 +602,22 @@ function handleCombatMessage(msg) {
           weapon === 'msl' || res.killed
         );
       }
-      if (res.killed || msg.k) {
-        setBotCrashed(owned.id);
-        resetHealth(hs, nowSec + FIGHT.BOT_RESPAWN_TIME, true);
-        recordFightKill(attackerId);
-        pushKillFeed(getPeerName(attackerId), owned.name, false);
-      }
+      if (res.killed) downBot(owned, hs, attackerId, nowSec);
       return;
     }
-    // Remote-on-remote hit: update local HP bar estimate & kill feed
+    // Remote-on-remote hit: update local HP bar estimate
     const remote = targets.find((tg) => tg.id === msg.to);
     if (remote) {
       const hs = getOrCreateHealth(remote.id, nowSec);
-      applyDamage(hs, dmg, nowSec);
-      if (msg.k) {
-        spawnHitEffects(remote.x, remote.y, remote.z, true);
-        recordFightKill(attackerId);
-        pushKillFeed(getPeerName(attackerId), remote.name, false);
-      }
+      guessDamage(hs, dmg, nowSec);
     }
+  } else if (msg.t === 'down') {
+    // Only whoever flies them can say so
+    if (typeof msg.id !== 'string' || typeof msg.by !== 'string') return;
+    if (msg.id !== msg.f && !msg.id.startsWith(`${msg.f}~`)) return;
+    const victim = targets.find((tg) => tg.id === msg.id);
+    if (victim) spawnHitEffects(victim.x, victim.y, victim.z, true);
+    countDown(msg.id, msg.by);
   } else if (msg.t === 'msl') {
     if (
       !Array.isArray(msg.p) ||
@@ -769,7 +789,8 @@ export function updateFight(delta) {
 
   // --- LOCAL WEAPONS & LOCK-ON ---
 
-  const canAct = !state.isPaused && !state.isCrashed && !state.isFreeCamera;
+  const canAct =
+    session.live && !state.isPaused && !state.isCrashed && !state.isFreeCamera;
   const combatIn = inputManager.state.combat;
   const wantMg =
     canAct &&
@@ -937,7 +958,7 @@ export function updateFight(delta) {
   );
 
   for (const tg of targets) {
-    if (tg.crashed || tg.away) {
+    if (tg.crashed || tg.away || !session.live) {
       if (tg.isOwnedBot) {
         setBotFightControl(tg.id, {firing: false, evade: false});
       }

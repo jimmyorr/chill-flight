@@ -168,7 +168,8 @@
 #cockpit-ui,
 #mobile-controls,
 #fight-hud,
-#game-board {
+#game-board,
+.fight-card {
   --surface-floating: rgba(14, 18, 28, 0.86);
   --surface-floating-hover: rgba(24, 30, 44, 0.92);
   --text-primary: #f8fafc;
@@ -7784,6 +7785,90 @@ button.ride-offer.on {
 }
 
 /* --- FIGHT FLIGHT COMBAT HUD (fight.js) --- */
+/* How a dogfight ended (multiplayer.js) */
+.fight-card {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 152;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px 18px 16px;
+  border: 1px solid var(--border-control);
+  border-radius: 18px;
+  background: var(--surface-floating);
+  box-shadow: var(--floating-shadow);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.fight-card-title {
+  margin-bottom: 10px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+.fight-card-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.fight-card-row.mine {
+  background: var(--accent-soft-bg);
+}
+.fight-card-place {
+  width: 12px;
+  color: var(--text-muted);
+  text-align: right;
+}
+.fight-card-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.fight-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fight-card-kills {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.fight-card-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.fight-card-buttons button {
+  flex: 1;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fight-card-buttons .primary {
+  border-color: var(--accent-solid-bg);
+  background: var(--accent-solid-bg);
+  color: var(--accent-solid-fg);
+}
+
 #fight-hud {
   position: fixed;
   inset: 0;
@@ -7798,6 +7883,9 @@ button.ride-offer.on {
 
 #fight-hud[hidden],
 #fight-touch-controls[hidden],
+body.zen .fight-card,
+body.ui-hidden .fight-card,
+.fight-card[hidden],
 body.zen #fight-hud,
 body.zen #fight-touch-controls,
 body.ui-hidden #fight-hud,
