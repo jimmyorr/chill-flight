@@ -32,6 +32,11 @@ function placeObject(object, force) {
           object.matrix
         );
     }
+    // (what three.js's own walk does for these: without it a skinned mesh is
+    // drawn as far off again as it is from the world's origin)
+    if (object.isSkinnedMesh && object.bindMode === THREE.AttachedBindMode) {
+      object.bindMatrixInverse.copy(object.matrixWorld).invert();
+    }
     object.matrixWorldNeedsUpdate = false;
     force = true;
   }
