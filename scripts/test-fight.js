@@ -69,6 +69,9 @@ test('readFight validates session messages and tie-breaks newer states', () => {
     arena: null,
     go: 0,
     kills: {},
+    site: '',
+    side: 0,
+    result: null,
   });
   assert.equal(isNewerFight(a, NO_FIGHT), true);
   const b = readFight({n: 1, active: true, plane: 'twin', by: 'aaa'});

@@ -72,11 +72,43 @@ function materialsFor(livery) {
   return liveryMats.get(livery);
 }
 
+// The raiders in Waves: near-black planes, their trim lit up so they can
+// still be seen at night, white, or red for an ace
+const raiderMats = new Map();
+export function raiderMaterials(kind) {
+  if (!raiderMats.has(kind)) {
+    const paint = (color, more) =>
+      createMaterial({color, flatShading: true, roughness: 0.6, ...more});
+    const trim =
+      kind === 'ace'
+        ? paint(0xe0271c, {emissive: 0xd01a10, emissiveIntensity: 0.6})
+        : paint(0xf4f6f8, {emissive: 0xdfe8f2, emissiveIntensity: 0.6});
+    const body = paint(0x2f333b);
+    raiderMats.set(kind, {
+      planeMat: trim,
+      planeWhiteMat: body,
+      planePinstripeMat: trim,
+      jetUpperMat: body,
+      jetLowerMat: paint(0x23262d),
+      jetAccentMat: trim,
+    });
+  }
+  return raiderMats.get(kind);
+}
+
 // A plane of the given type (a PLANE_BUILDERS key) in livery number `livery`
 // (ChillFlightLogic.PLANE_LIVERIES), or its police pursuit variant when `police`
-// is true, casting shadows
-export function buildPlaneModel(type, livery, {police = false} = {}) {
-  const mats = police ? null : materialsFor(livery);
+// is true, or a raider's when `raider` is 'raider' or 'ace', casting shadows
+export function buildPlaneModel(
+  type,
+  livery,
+  {police = false, raider = null} = {}
+) {
+  const mats = police
+    ? null
+    : raider
+      ? raiderMaterials(raider)
+      : materialsFor(livery);
   const model = PLANE_BUILDERS[type]({
     planeColor: ChillFlightLogic.PLANE_COLORS[livery],
     ...(mats || {}),

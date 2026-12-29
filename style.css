@@ -4667,6 +4667,11 @@ body:has(#pause-overlay[style*='flex']) #achievement-toast-container {
   transform: translate(var(--friend-shift, -50%), -100%);
 }
 
+/* A raider in Waves: just which way, until it's in view */
+.friend-marker.raider.offscreen .friend-text {
+  display: none;
+}
+
 .friend-it {
   margin-left: 4px;
   padding: 0 4px;
@@ -8062,6 +8067,13 @@ body.ui-hidden #fight-touch-controls {
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
+}
+
+/* On a phone, under the chip rather than beside it */
+@media (max-width: 600px) {
+  #fight-kill-feed {
+    top: calc(108px + env(safe-area-inset-top, 0px));
+  }
 }
 
 .fight-feed-item {

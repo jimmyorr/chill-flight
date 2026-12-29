@@ -96,6 +96,11 @@ export const NO_FIGHT = Object.freeze({
   go: 0,
   // Kills so far, or how it ended: {id: kills}
   kills: Object.freeze({}),
+  // Waves: the place defended, which way from it the defenders line up
+  // (rad), and how it ended ({won, wave})
+  site: '',
+  side: 0,
+  result: null,
 });
 
 // {id: kills} as someone sent them, with anything odd left out
@@ -170,6 +175,12 @@ export function readFight(msg) {
     arena: active ? readArena(msg.arena) : null,
     go: active && Number.isFinite(msg.go) ? msg.go : 0,
     kills: readKills(msg.kills),
+    site: typeof msg.site === 'string' ? msg.site.slice(0, 40) : '',
+    side: Number.isFinite(msg.side) ? msg.side : 0,
+    result:
+      !active && msg.result && Number.isInteger(msg.result.wave)
+        ? {won: msg.result.won === true, wave: msg.result.wave}
+        : null,
   };
 }
 

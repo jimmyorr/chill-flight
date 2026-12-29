@@ -43,6 +43,7 @@ import {
   stepMissileLock,
 } from './fight-logic.js';
 import {
+  damageLandmark,
   getCombatTargets,
   getFightSession,
   getPeerName,
@@ -240,6 +241,7 @@ let damageFlash = 0;
 let lockToneTimer = 0;
 let warnBeepTimer = 0;
 let mySmokeTimer = 0;
+let landmarkSmokeTimer = 0;
 
 // Reusable scratch vectors (zero per-frame heap churn)
 const _quat = new THREE.Quaternion();
@@ -535,8 +537,8 @@ function registerHitOnTarget(
   const isMyShot = attackerId === session.roomId;
   const hs = getOrCreateHealth(target.id, nowSec);
   const res = target.isOwnedBot
-    ? applyDamage(hs, amount, nowSec)
-    : guessDamage(hs, amount, nowSec);
+    ? applyDamage(hs, amount * target.frail, nowSec)
+    : guessDamage(hs, amount * target.frail, nowSec);
   if (!res.damaged) return;
 
   spawnHitEffects(target.x, target.y, target.z, weapon === 'msl' || res.killed);
@@ -593,7 +595,7 @@ function handleCombatMessage(msg) {
     const owned = targets.find((tg) => tg.id === msg.to && tg.isOwnedBot);
     if (owned) {
       const hs = getOrCreateHealth(owned.id, nowSec);
-      const res = applyDamage(hs, dmg, nowSec);
+      const res = applyDamage(hs, dmg * owned.frail, nowSec);
       if (res.damaged) {
         spawnHitEffects(
           owned.x,
@@ -609,7 +611,7 @@ function handleCombatMessage(msg) {
     const remote = targets.find((tg) => tg.id === msg.to);
     if (remote) {
       const hs = getOrCreateHealth(remote.id, nowSec);
-      guessDamage(hs, dmg, nowSec);
+      guessDamage(hs, dmg * remote.frail, nowSec);
     }
   } else if (msg.t === 'down') {
     // Only whoever flies them can say so
@@ -741,6 +743,8 @@ export function updateFight(delta) {
 
   const dt = Math.min(delta, 0.1);
   const nowSec = nowSeconds();
+  myTeam = session.team;
+  const {landmark} = session;
   const hideHud = state.isVRPresenting || state.photoMode || state.isFreeCamera;
   if (hudRoot) hudRoot.hidden = hideHud;
   if (touchControlsEl) {
@@ -952,6 +956,11 @@ export function updateFight(delta) {
         },
       ];
 
+  // A raider's guns are for the landmark too
+  const withLandmark = landmark
+    ? [...allTargetsWithMe, landmark]
+    : allTargetsWithMe;
+
   const botConeCos = Math.cos((FIGHT.BOT_MG_CONE_DEG * Math.PI) / 180);
   const botMissileConeCos = Math.cos(
     (FIGHT.BOT_MISSILE_CONE_DEG * Math.PI) / 180
@@ -986,6 +995,7 @@ export function updateFight(delta) {
         incomingMissile &&
         incomingDist < 540 &&
         ai.weapons.flareCooldown <= 0 &&
+        !tg.raider &&
         !ai.flareChecked.has(incomingMissile)
       ) {
         ai.flareChecked.add(incomingMissile);
@@ -1021,7 +1031,7 @@ export function updateFight(delta) {
       let aimDot = botConeCos;
       let missileTarget = null;
       let missileDot = botMissileConeCos;
-      for (const other of allTargetsWithMe) {
+      for (const other of withLandmark) {
         if (
           other.id === tg.id ||
           other.crashed ||
@@ -1040,7 +1050,7 @@ export function updateFight(delta) {
           aimDot = dot;
           aimTarget = other;
         }
-        if (d >= 300 && dot > missileDot) {
+        if (d >= 300 && dot > missileDot && !tg.raider && !other.isLandmark) {
           missileDot = dot;
           missileTarget = other;
         }
@@ -1090,7 +1100,7 @@ export function updateFight(delta) {
           dy: dy / nLen,
           dz: dz / nLen,
           speed: bSpd,
-          friendlyVisual: false,
+          friendlyVisual: !!myTeam && tg.team === myTeam,
         });
         const camD = getCameraWorldPosition().distanceTo(
           _tmp.set(tg.x, tg.y, tg.z)
@@ -1171,7 +1181,7 @@ export function updateFight(delta) {
           dy: tg.fy,
           dz: tg.fz,
           speed: Math.max(FIGHT.MG_SPEED, tg.speed + 900),
-          friendlyVisual: false,
+          friendlyVisual: !!myTeam && tg.team === myTeam,
         });
         const camD = getCameraWorldPosition().distanceTo(
           _tmp.set(tg.x, tg.y, tg.z)
@@ -1200,6 +1210,30 @@ export function updateFight(delta) {
     b.y += b.vy * dt;
     b.z += b.vz * dt;
     b.mesh.position.set(b.x, b.y, b.z);
+
+    // Into the landmark: whoever runs the game says what it cost
+    if (
+      landmark &&
+      canDamage(b.ownerTeam, landmark.team) &&
+      segmentPointDistSq(
+        prevX,
+        prevY,
+        prevZ,
+        b.x,
+        b.y,
+        b.z,
+        landmark.x,
+        landmark.y,
+        landmark.z
+      ) <=
+        landmark.r * landmark.r
+    ) {
+      if (landmark.mine && b.isLocalAuth) damageLandmark(b.damage);
+      spawnHitEffects(b.x, b.y, b.z, false);
+      b.active = false;
+      b.mesh.visible = false;
+      continue;
+    }
 
     if (!b.isLocalAuth) continue;
 
@@ -1371,6 +1405,19 @@ export function updateFight(delta) {
       }
     }
     damageSmokeTimers.set(tg.id, timer);
+  }
+
+  // The landmark smokes once it's hurt, and burns when it's nearly gone
+  if (landmark && landmark.share < 0.6) {
+    landmarkSmokeTimer -= dt;
+    if (landmarkSmokeTimer <= 0) {
+      const {x, y, z, share} = landmark;
+      landmarkSmokeTimer = share < 0.3 ? 0.12 : 0.25;
+      propPuffs(x, y, z, 1, 10, COLOR_SMOKE_DARK, 14, 14, 9);
+      if (share < 0.3) {
+        propPuffs(x, y - 8, z, 1, 10, COLOR_FIRE_ORANGE, 12, 9, 5);
+      }
+    }
   }
 
   // --- INCOMING MISSILE WARNING BEEP ---

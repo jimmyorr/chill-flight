@@ -203,6 +203,7 @@ import '../tap-help.js';
 import '../prop-spin-logic.js';
 import '../multiplayer-logic.js';
 import '../fight-logic.js';
+import '../waves-logic.js';
 import '../race-gates.js';
 import '../balloon-logic.js';
 import '../balloons.js';

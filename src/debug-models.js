@@ -37,6 +37,7 @@ import {
   stepPoliceStrobes,
 } from '../biplane.js';
 import {createJetModel} from '../jet.js';
+import {buildPlaneModel} from '../plane-models.js';
 import {buildFindModel} from '../find-models.js';
 import {
   createAirportSign,
@@ -601,6 +602,7 @@ function viewModel(type, e, colorSeed = 0) {
     'crystal',
     'road_vehicles',
     'police_vehicles',
+    'raiders',
     'dragon_skeleton',
     'portal',
     'ferris_wheel',
@@ -910,6 +912,14 @@ function viewModel(type, e, colorSeed = 0) {
         }
         pv.visible = true;
         previewGroup.add(pv);
+        break;
+      }
+
+      case 'raiders': {
+        // Each plane as a raider, then as an ace
+        const planes = ['biplane', 'seaplane', 'twin', 'jet'];
+        const raider = Math.floor(colorSeed / 4) % 2 ? 'ace' : 'raider';
+        previewGroup.add(buildPlaneModel(planes[colorSeed % 4], 0, {raider}));
         break;
       }
 
@@ -2240,6 +2250,7 @@ function viewModel(type, e, colorSeed = 0) {
     'twin_engine',
     'buggy',
     'police_vehicles',
+    'raiders',
     'sailboat',
     'pirateship',
     'hawk',

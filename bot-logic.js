@@ -1106,6 +1106,45 @@ function stepFighter(bot, dt, ctx) {
   move(bot, dt, ctx, targetY, ctx.topSpeed * speedShare, CHASE_CLEARANCE);
 }
 
+// In Waves: a raider's passes at the landmark. Down at it nose first, on
+// over the top, out the other side and round again.
+const STRIKE = Object.freeze({
+  // This close (units) the pass is over, and this far out it turns back in,
+  // both for a plane at 280
+  OVER: 330,
+  OUT: 1250,
+  // How far above the landmark it comes in from, per unit still to go, and
+  // at most
+  SLOPE: 0.14,
+  HIGH: 190,
+  // How far off straight ahead it leaves, so passes come from new sides
+  SWING: 0.5,
+});
+
+function stepStriker(bot, dt, ctx) {
+  const {strike} = ctx.fight;
+  const scale = clamp(ctx.topSpeed / 280, 0.8, 1.8);
+  const d = distance2d(bot, strike);
+  const toward = headingToward(bot.x, bot.z, strike.x, strike.z);
+  if (bot.leaving === undefined && d < STRIKE.OVER * scale) {
+    bot.leaving = wrapAngle(
+      bot.heading + (bot.slot % 2 === 0 ? 1 : -1) * STRIKE.SWING
+    );
+  } else if (d > STRIKE.OUT * scale) {
+    bot.leaving = undefined;
+  }
+  const out = bot.leaving !== undefined;
+  steer(bot, ctx, dt, out ? bot.leaving : toward, FIGHT_TURN);
+  move(
+    bot,
+    dt,
+    ctx,
+    strike.y + (out ? STRIKE.HIGH : Math.min(STRIKE.HIGH, d * STRIKE.SLOPE)),
+    ctx.topSpeed * 0.95,
+    CHASE_CLEARANCE
+  );
+}
+
 /**
  * Advances a bot by dt seconds, in place. ctx:
  * - elevationAt(x, z), waterLevel: the ground and the sea
@@ -1121,7 +1160,8 @@ function stepFighter(bot, dt, ctx) {
  *   next gate (null once finished), road: a road course's road or null,
  *   speed: share of top speed (botRaceSpeed)}
  * - fight: null out of Fight Flight; else {targets: [{id, x, y, z, vx?,
- *   vy?, vz?, bot?}], evade?: boolean, center?: {x, y, z}}
+ *   vy?, vz?, bot?}], evade?: boolean, center?: {x, y, z}, strike?: {x, y,
+ *   z} the landmark to shoot up, for a raider in Waves}
  * - others: optional [{x, y, z, vx?, vz?}], everyone else close by, to
  *   keep clear of (bumps-logic.js avoidStep)
  */
@@ -1135,7 +1175,8 @@ export function stepBot(bot, dt, ctx) {
     stepRacer(bot, dt, ctx);
   } else if (ctx.fight) {
     bot.aim = null;
-    stepFighter(bot, dt, ctx);
+    if (ctx.fight.strike) stepStriker(bot, dt, ctx);
+    else stepFighter(bot, dt, ctx);
   } else if (!ctx.tag) {
     bot.chaseId = null;
     bot.aim = null;
