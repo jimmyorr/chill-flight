@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {state} from './state.js';
 import {scene} from './scene.js';
-import {camera} from './sky.js';
+import {camera, renderer} from './sky.js';
 import {
   CLOUD_GLSL,
   CLOUD_SHADOW_GLSL,
@@ -1100,7 +1100,23 @@ function ensureProps() {
     ffMat,
     fireflySeeds,
   };
+  compileProps();
   return props;
+}
+
+// What only shows later (the cast's ring, a catch) gets its shaders now,
+// behind the curtain, not at the first cast and the first catch
+function compileProps() {
+  const {catchPivot, catchMat, overlayRoot} = props;
+  const [sample] = FISHING_CATCHES;
+  const mesh = new THREE.Mesh(
+    catchModel(sample.shape, sample.colors),
+    catchMat
+  );
+  catchPivot.add(mesh);
+  renderer.compile(overlayRoot, camera, scene);
+  catchPivot.remove(mesh);
+  mesh.geometry.dispose();
 }
 
 function disposeShoreDecor() {
