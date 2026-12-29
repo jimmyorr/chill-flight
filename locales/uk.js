@@ -1352,22 +1352,6 @@ export default {
   'More balloons!': 'Ще кульки!',
   'Stop balloons': 'Зупинити кульки',
   Balloons: 'Кульки',
-  'Get ready to lead': 'Готуйся вести',
-  "You're leading": 'Ти ведеш',
-  'Form up behind {name}': 'Шикуйся за {name}',
-  'Follow {name}': 'Лети за {name}',
-  'Your turn to lead': 'Твоя черга вести',
-  '{name} is leading': '{name} веде',
-  'Follow the leader is over · {who} share the win':
-    'Гру «За лідером» завершено · {who} ділять перемогу',
-  'Follow the leader is over · {who} won with {points}':
-    'Гру «За лідером» завершено · перемога: {who} ({points})',
-  'Follow the leader is over': 'Гру «За лідером» завершено',
-  leading: 'веде',
-  'Stop follow the leader': 'Зупинити «За лідером»',
-  'Follow the leader': 'За лідером',
-  'Take turns leading, fly through their smoke rings':
-    'Ведіть по черзі, пролітай крізь кільця диму',
   "Grab balloons · fly through a rival's trail to steal":
     'Хапай кульки · пролітай крізь шлейф суперника, щоб красти',
   'Grab the most, steal from trails': 'Збери найбільше, кради зі шлейфів',

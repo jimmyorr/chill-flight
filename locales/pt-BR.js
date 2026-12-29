@@ -1355,22 +1355,6 @@ export default {
   'More balloons!': 'Mais balões!',
   'Stop balloons': 'Parar balões',
   Balloons: 'Balões',
-  'Get ready to lead': 'Prepare-se para liderar',
-  "You're leading": 'Você está liderando',
-  'Form up behind {name}': 'Entre em formação atrás de {name}',
-  'Follow {name}': 'Siga {name}',
-  'Your turn to lead': 'Sua vez de liderar',
-  '{name} is leading': '{name} está liderando',
-  'Follow the leader is over · {who} share the win':
-    'Fim do siga o líder · {who} dividem a vitória',
-  'Follow the leader is over · {who} won with {points}':
-    'Fim do siga o líder · {who} venceu com {points}',
-  'Follow the leader is over': 'Fim do siga o líder',
-  leading: 'liderando',
-  'Stop follow the leader': 'Parar siga o líder',
-  'Follow the leader': 'Siga o líder',
-  'Take turns leading, fly through their smoke rings':
-    'Revezem na liderança, passe pelos anéis de fumaça',
   "Grab balloons · fly through a rival's trail to steal":
     'Pegue balões · voe pela trilha de um rival para roubar',
   'Grab the most, steal from trails': 'Pegue mais, roube das trilhas',

@@ -1363,22 +1363,6 @@ export default {
   'More balloons!': 'Balon lagi!',
   'Stop balloons': 'Hentikan balon',
   Balloons: 'Balon',
-  'Get ready to lead': 'Bersiap memimpin',
-  "You're leading": 'Kamu memimpin',
-  'Form up behind {name}': 'Berbaris di belakang {name}',
-  'Follow {name}': 'Ikuti {name}',
-  'Your turn to lead': 'Giliranmu memimpin',
-  '{name} is leading': '{name} memimpin',
-  'Follow the leader is over · {who} share the win':
-    'Ikuti pemimpin selesai · {who} berbagi kemenangan',
-  'Follow the leader is over · {who} won with {points}':
-    'Ikuti pemimpin selesai · {who} menang dengan {points}',
-  'Follow the leader is over': 'Ikuti pemimpin selesai',
-  leading: 'memimpin',
-  'Stop follow the leader': 'Hentikan ikuti pemimpin',
-  'Follow the leader': 'Ikuti pemimpin',
-  'Take turns leading, fly through their smoke rings':
-    'Bergiliran memimpin, terbang melewati cincin asapnya',
   "Grab balloons · fly through a rival's trail to steal":
     'Ambil balon · terbang menembus ekor lawan untuk mencuri',
   'Grab the most, steal from trails': 'Ambil terbanyak, curi dari ekor',

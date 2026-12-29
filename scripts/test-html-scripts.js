@@ -404,7 +404,7 @@ for (const htmlFile of htmlFiles) {
   );
 
   // Regression guard (Issue 7): SFX_EVENTS = SFX_LOOP_KEYS U SFX_EVENT_PLAYERS (disjoint),
-  // all isSfxEventEnabled keys valid, balloon calls playBalloonPop, race calls playRaceBeep & playFollowChime
+  // all isSfxEventEnabled keys valid, balloon calls playBalloonPop, race calls playRaceBeep
   const sfxSrc = fs.readFileSync(path.join(rootDir, 'sfx-events.js'), 'utf8');
   const sfxAst = espree.parse(sfxSrc, {
     ecmaVersion: 'latest',
@@ -508,10 +508,9 @@ for (const htmlFile of htmlFiles) {
     callsIn(sfxPlayerNodes.get('balloon')).has('playBalloonPop'),
     'SFX_EVENT_PLAYERS.balloon must call playBalloonPop'
   );
-  const raceCalls = callsIn(sfxPlayerNodes.get('race'));
   assert(
-    raceCalls.has('playRaceBeep') && raceCalls.has('playFollowChime'),
-    'SFX_EVENT_PLAYERS.race must call both playRaceBeep and playFollowChime'
+    callsIn(sfxPlayerNodes.get('race')).has('playRaceBeep'),
+    'SFX_EVENT_PLAYERS.race must call playRaceBeep'
   );
 }
 

@@ -607,6 +607,14 @@ function fly(path, {seconds = 10, skew = 0, delay = () => 60} = {}) {
   );
 
   check(
+    'An older app starting follow the leader is played as tag',
+    (() => {
+      const old = readTag({mode: 'follow', it: 'a', n: 2, led: ['a'], left: 9});
+      return old.mode === 'tag' && old.it === 'a' && old.left === 9;
+    })() && readTag({mode: 'pursuit', it: 'a', n: 2}).mode === 'pursuit'
+  );
+
+  check(
     "A round is 2 minutes, and a message says how long it's got to go",
     TAG_ROUND_MS === 120000 &&
       readTag({it: 'a', n: 1, left: 60000.4})?.left === 60000 &&

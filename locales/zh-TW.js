@@ -1291,21 +1291,6 @@ export default {
   'More balloons!': '更多氣球！',
   'Stop balloons': '結束氣球',
   Balloons: '氣球',
-  'Get ready to lead': '準備領飛',
-  "You're leading": '你在領飛',
-  'Form up behind {name}': '在 {name} 身後列隊',
-  'Follow {name}': '跟著 {name}',
-  'Your turn to lead': '輪到你領飛',
-  '{name} is leading': '{name} 在領飛',
-  'Follow the leader is over · {who} share the win':
-    '跟隨領隊結束 · {who}並列獲勝',
-  'Follow the leader is over · {who} won with {points}':
-    '跟隨領隊結束 · {who}以 {points}獲勝',
-  'Follow the leader is over': '跟隨領隊結束',
-  leading: '領飛',
-  'Stop follow the leader': '停止跟隨領隊',
-  'Follow the leader': '跟隨領隊',
-  'Take turns leading, fly through their smoke rings': '輪流領飛，穿過煙圈',
   "Grab balloons · fly through a rival's trail to steal":
     '收集氣球 · 穿過對手的氣球尾巴就能搶',
   'Grab the most, steal from trails': '收集最多，從尾巴裡搶',
