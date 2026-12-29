@@ -610,12 +610,12 @@ function layHole(random, height, water, hole) {
 
 // --- CLUBS ---
 // How far a full swing carries (meters), how high it goes up (degrees), and
-// how much spin takes off its first bounce. The putter's reaches are rolls.
+// how much spin takes off its bounces along the ground. The putter's reaches are rolls.
 export const CLUBS = [
-  {id: 'driver', reach: 190, loft: 19, spin: 0.3},
-  {id: 'long', reach: 150, loft: 28, spin: 0.25},
-  {id: 'short', reach: 115, loft: 38, spin: 0.5},
-  {id: 'wedge', reach: 75, loft: 50, spin: 0.75},
+  {id: 'driver', reach: 190, loft: 19, spin: 0.62},
+  {id: 'long', reach: 150, loft: 28, spin: 0.76},
+  {id: 'short', reach: 115, loft: 38, spin: 0.82},
+  {id: 'wedge', reach: 75, loft: 50, spin: 0.88},
   {id: 'putter', reach: 25, putts: [5, 12, 25]},
 ];
 export const PUTTER = CLUBS.length - 1;
@@ -678,6 +678,9 @@ const GROUND = {
   ice: {drag: 0.5 * M, up: 0.4, along: 0.8},
   out: {drag: 4.6 * M, up: 0.24, along: 0.52},
 };
+// A ball that came down out of the air is spinning back: on grass it loses at
+// least this much a second as it rolls, where a putt runs on
+const BITES = 2.6 * M;
 const WIND = 0.24; // How hard it pushes, a second, for each m/s of wind
 const DROPS_AT = 2.3 * M; // A ball rolling faster than this runs over the cup
 const CUP_DROP = GOLF.CUP * 1.2; // Matches drawn dark cup + overhanging lip
@@ -692,6 +695,7 @@ export const newBall = (x, y, z) => ({
   vy: 0,
   vz: 0,
   air: false,
+  flew: false, // Hit through the air, not along the ground
   moving: false,
   holed: false,
   spin: 0,
@@ -727,14 +731,14 @@ export function hit(ball, club, far, yaw, drift = 0, hole = null) {
       2 * (hole ? dragOver(hole, ball, far, yaw) : GROUND.green.drag * far)
     );
     ball.vy = 0;
-    ball.air = false;
+    ball.air = ball.flew = false;
   } else {
     const loft = (club.loft * Math.PI) / 180;
     const speed = Math.sqrt((far * G) / Math.sin(2 * loft));
     along = speed * Math.cos(loft);
     ball.vy = speed * Math.sin(loft);
     curl = (drift * G * G) / (2 * ball.vy * ball.vy);
-    ball.air = true;
+    ball.air = ball.flew = true;
   }
   ball.vx = Math.sin(yaw) * along;
   ball.vz = Math.cos(yaw) * along;
@@ -793,8 +797,10 @@ function stepOnce(ball, hole, ground, wind) {
     const into = (ball.vy - ball.vx * gx - ball.vz * gz) / l;
     if (into >= 0) return;
     ball.bounced = Math.max(ball.bounced, -into);
-    const keep = like.along * (1 - ball.spin * 0.6);
-    ball.spin *= 0.4;
+    // (ice gives the spin little to bite on)
+    const bite = lie === 'ice' ? ball.spin / 2 : ball.spin;
+    const keep = like.along * (1 - bite);
+    ball.spin *= 0.5;
     // (along the ground, slowed; off it, a bit comes back)
     const back = -into * like.up;
     ball.vx = (ball.vx + (into * gx) / l) * keep - (back * gx) / l;
@@ -814,6 +820,8 @@ function stepOnce(ball, hole, ground, wind) {
   let pullX = (-gx * G * 5) / 7;
   let pullZ = (-gz * G * 5) / 7;
   let speed = Math.hypot(ball.vx, ball.vz);
+  const drag =
+    ball.flew && lie !== 'ice' ? Math.max(like.drag, BITES) : like.drag;
   const far0 = Math.hypot(cx, cz);
   if (far0 < CUP_DROP && speed < DROPS_AT) {
     drop(ball, hole);
@@ -824,17 +832,17 @@ function stepOnce(ball, hole, ground, wind) {
     const t = Math.max(0, (far0 - CUP_DROP) / (CUP_PULL - CUP_DROP));
     const maxSpeed = (0.9 - 0.45 * t) * M;
     if (speed < maxSpeed) {
-      const pull = like.drag + CUP_PULL_EXTRA;
+      const pull = drag + CUP_PULL_EXTRA;
       pullX += (cx / far0) * pull;
       pullZ += (cz / far0) * pull;
     }
   }
-  if (speed < 0.25 && Math.hypot(pullX, pullZ) < like.drag) {
+  if (speed < 0.25 && Math.hypot(pullX, pullZ) < drag) {
     ball.vx = ball.vy = ball.vz = 0;
     ball.moving = false;
     return;
   }
-  const slow = speed > 0 ? Math.max(0, 1 - (like.drag * h) / speed) : 0;
+  const slow = speed > 0 ? Math.max(0, 1 - (drag * h) / speed) : 0;
   ball.vx = ball.vx * slow + pullX * h;
   ball.vz = ball.vz * slow + pullZ * h;
   ball.x += ball.vx * h;

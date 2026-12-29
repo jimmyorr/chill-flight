@@ -297,6 +297,28 @@ for (let day = 0; day < 12; day++) {
   });
   check(!off.length, `Each club carries as far as it says (${off})`);
 
+  // Down on a level fairway it runs on a little: a drive the most, and the
+  // more loft the less
+  const middle = fromHole(hole, 640, middleAt(hole, 640));
+  const runs = CLUBS.slice(0, PUTTER).map((club) => {
+    const far = club.reach * M;
+    const yaw = Math.atan2(hole.dx, hole.dz);
+    const x = middle.x - Math.sin(yaw) * far;
+    const z = middle.z - Math.cos(yaw) * far;
+    const ball = newBall(x, 0, z);
+    hit(ball, club, far, yaw);
+    rollOut(ball, hole, flat, null);
+    return (Math.hypot(ball.x - x, ball.z - z) - far) / M;
+  });
+  check(
+    runs[0] > 15 &&
+      runs[0] < 32 &&
+      runs[1] < 14 &&
+      runs[3] < 4 &&
+      runs.every((far, i) => far > 0 && (!i || far < runs[i - 1])),
+    `Shots run on ${runs.map((far) => far.toFixed(0)).join(', ')} m`
+  );
+
   // Past full: farther, and it lands as far to the side as it drifts
   const past = [-1, 0, 1].map((luck) => {
     const {far, drift} = pastFull(100 * M, 1, luck);
