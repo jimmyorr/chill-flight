@@ -20,12 +20,25 @@ const SHINE = 0x8fd0dc;
 const PACK = 0x33507a;
 const SKI_TOP = 0x2aa7a0;
 
+// Mustard, or teal over a jacket too like it: either shows up on snow
+const _hue = {h: 0, s: 0, l: 0};
+function scarfColor(jacket) {
+  const {h, s} = new THREE.Color(jacket).getHSL(_hue);
+  return s > 0.3 && h > 0.055 && h < 0.2 ? 0x1f8a86 : 0xf0ae2e;
+}
+
 /** Skier outfit colors matching a plane livery (or default coral/teal if
  *  omitted). White-bodied liveries put the accent on the jacket and skis so
  *  the skier always pops cleanly against bright snow. */
 export function skierOutfit(planeColor) {
   if (planeColor == null) {
-    return {jacket: JACKET, trim: TRIM, pack: PACK, skis: SKI_TOP};
+    return {
+      jacket: JACKET,
+      trim: TRIM,
+      pack: PACK,
+      skis: SKI_TOP,
+      scarf: scarfColor(JACKET),
+    };
   }
   const body = ChillFlightLogic.getPlaneBodyColor(planeColor, 0xffffff);
   const accent = ChillFlightLogic.getPlaneAccentColor(planeColor, JACKET);
@@ -33,7 +46,8 @@ export function skierOutfit(planeColor) {
   const lightBody = body === 0xffffff;
   const jacket = lightBody ? accent : body;
   const trim = lightBody ? TRIM : accent;
-  return {jacket, trim, pack: pinstripe, skis: jacket};
+  const scarf = scarfColor(jacket);
+  return {jacket, trim, pack: pinstripe, skis: jacket, scarf};
 }
 
 // Rings of corners round the z or y axis, joined into a body: each is
@@ -96,7 +110,7 @@ export function skierHips() {
 /** The jacket, its origin at the hips though it starts at the waist, with a
  *  hood and a small pack. */
 export function skierBody(outfit = skierOutfit()) {
-  const {jacket, trim, pack} = outfit;
+  const {jacket, trim, pack, scarf} = outfit;
   const b = new Builder();
   loft(
     b,
@@ -116,17 +130,22 @@ export function skierBody(outfit = skierOutfit()) {
     (i) => (i === 2 || i === 6 ? trim : jacket),
     'y'
   );
-  // The collar, zipped up, and the hood down behind it
+  // The scarf wound round the collar and knotted behind (its ends: scarf.js),
+  // and the hood down under it
   loft(
     b,
     [
-      [1.9, 0.43, 0.41],
-      [2.26, 0.37, 0.37, 0.02],
-      [2.3, 0.31, 0.31, 0.02],
+      [1.84, 0.46, 0.44, 0.01],
+      [1.93, 0.56, 0.54, 0.01],
+      [2.05, 0.55, 0.53, 0.02],
+      [2.08, 0.5, 0.48, 0.02],
+      [2.13, 0.52, 0.5, 0.03],
+      [2.26, 0.47, 0.45, 0.03],
+      [2.3, 0.32, 0.32, 0.02],
       [2.31, 0.02, 0.02, 0.02],
     ],
     10,
-    (i) => (i === 1 ? jacket : DARK),
+    scarf,
     'y'
   );
   loft(
@@ -142,7 +161,8 @@ export function skierBody(outfit = skierOutfit()) {
     (i) => (i === 3 ? trim : jacket),
     'y'
   );
-  block(b, -0.03, 0.03, 0.12, 2.05, 0.38, 0.635, DARK);
+  block(b, -0.2, 0.14, 1.94, 2.22, -0.68, -0.46, scarf);
+  block(b, -0.03, 0.03, 0.12, 1.9, 0.38, 0.635, DARK);
   for (const s of [-1, 1]) {
     block(b, s * 0.38 - 0.13, s * 0.38 + 0.13, 0.42, 0.47, 0.3, 0.56, DARK);
     // The pack's straps
@@ -349,8 +369,7 @@ export function limbModel() {
   return b.geometry();
 }
 
-// Each limb: its thickness and color. Left (+x) then right. (The scarf's two
-// halves follow one another.)
+// Each limb: its thickness and color. Left (+x) then right.
 const LIMBS = [
   ['shin', 0.62, PANTS],
   ['thigh', 0.82, PANTS],
@@ -360,16 +379,15 @@ const LIMBS = [
   ['glove', 0.42, DARK],
   ['pole', 0.1, 0x9aa4ae],
   ['basket', 0.4, DARK],
-  ['scarf', 0.2, TRIM],
 ];
-const [SHIN, THIGH, ARM, FOREARM, CUFF, GLOVE, STICK, BASKET, SCARF] =
-  LIMBS.map((_, i) => i * 2);
+const [SHIN, THIGH, ARM, FOREARM, CUFF, GLOVE, STICK, BASKET] = LIMBS.map(
+  (_, i) => i * 2
+);
 export const LIMB_COUNT = LIMBS.length * 2;
 export const limbColor = (i, outfit = null) => {
   const [name, , base] = LIMBS[i >> 1];
   if (!outfit) return base;
-  if (name === 'arm' || name === 'forearm') return outfit.jacket;
-  return name === 'scarf' ? outfit.trim : base;
+  return name === 'arm' || name === 'forearm' ? outfit.jacket : base;
 };
 
 /** The meshes that make a skier: name -> [geometry, how many]. */
@@ -452,8 +470,8 @@ export const skierPose = () => ({
   rest: 0, // Stood still, 0 to 1
   cheer: 0, // Arms up at the bottom, 0 to 1
   flail: 0, // Head over heels, 0 to 1
-  time: 0, // Seconds, for what flaps and waves
-  wind: 0, // 0 to 1, how fast the air's going by
+  time: 0, // Seconds, for what waves
+  chest: new THREE.Matrix4(), // (set for you: where the jacket is, for scarf.js)
 });
 
 /**
@@ -463,7 +481,7 @@ export const skierPose = () => ({
 export function poseSkier(parts, base, pose) {
   const {lean, crouch, tuck, spread, steer, sway} = pose;
   const {air = 0, brake = 0, plant = 0, grab = 0, rest = 0} = pose;
-  const {cheer = 0, flail = 0, time = 0, wind = 0} = pose;
+  const {cheer = 0, flail = 0, time = 0, chest = null} = pose;
   const tilt = Math.abs(lean);
   // The hips swing in over the inside ski while the chest stays upright, and
   // faces down the hill as the skis come round under it
@@ -493,6 +511,7 @@ export function poseSkier(parts, base, pose) {
     -lean * 0.2 + sway * 0.04 * (1 - rest) - plant * 0.07 - grab * 0.2
   );
   parts.body.setMatrixAt(0, _m.multiplyMatrices(base, _body));
+  chest?.copy(_m);
   // The head looks where they're going, and about once they've stopped
   _a.set(0, 2.2, 0.03).applyMatrix4(_body);
   const about = rest * Math.sin(time * 0.55) * 0.45 * (1 - cheer);
@@ -627,19 +646,5 @@ export function poseSkier(parts, base, pose) {
     _a.copy(tip).lerp(hand, 0.06);
     _b.copy(tip).lerp(hand, 0.09);
     limb(BASKET + k, _a, _b);
-  }
-
-  // The scarf's two ends, one after the other, out on the wind
-  _a.set(-0.24, 2.12, -0.4).applyMatrix4(_body);
-  for (let k = 0; k < 2; k++) {
-    const flap = Math.sin(time * (7 + wind * 7) - k * 1.5);
-    _d.set(
-      -0.25 - lean * 0.3 + flap * (0.12 + wind * 0.2),
-      -1 + wind * (1.05 + flap * 0.18) + air * 0.3,
-      -0.35 - wind
-    ).normalize();
-    _b.copy(_a).addScaledVector(_d, 0.72);
-    limb(SCARF + k, _a, _b);
-    _a.copy(_b);
   }
 }

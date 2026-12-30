@@ -40,6 +40,7 @@ import {
   skierPose,
   skierOutfit,
 } from './ski-models.js';
+import {drawScarf, dyeScarf, newScarf, scarfMesh, stepScarf} from './scarf.js';
 import {
   backToVehicle,
   behindCurtain,
@@ -127,6 +128,8 @@ let deep = 0; // 0 on the run, 1 in the powder
 let parts = null;
 let shadow = null;
 let ribbons = null;
+let scarfCloth = null;
+const scarf = newScarf();
 const _m = new THREE.Matrix4();
 const _base = new THREE.Matrix4();
 const _spin = new THREE.Matrix4();
@@ -162,6 +165,7 @@ function dressSkier(livery) {
   if (!parts || dressedColor === livery) return;
   dressedColor = livery;
   const outfit = skierOutfit(livery);
+  dyeScarf(scarfCloth, outfit.scarf);
   for (const [key, [geometry]] of Object.entries(skierParts(outfit))) {
     parts[key].geometry.dispose();
     parts[key].geometry = geometry;
@@ -187,8 +191,13 @@ if (cableCars.length) {
   }
   shadow = softShadow();
   ribbons = skiRibbons();
+  scarfCloth = scarfMesh(boatMat, outfit.scarf);
+  scarfCloth.visible = false;
+  scarfCloth.userData.rail = true;
+  scarfCloth.userData.skipWaterReflection = true;
+  scene.add(scarfCloth);
 }
-const meshes = parts ? [...Object.values(parts), shadow] : [];
+const meshes = parts ? [...Object.values(parts), scarfCloth, shadow] : [];
 
 // --- THE BUTTONS ---
 const offer = offerButton('ski', () => goSkiing());
@@ -443,6 +452,7 @@ function toTheTop() {
   deep = 0;
   noise.edge = noise.wind = noise.deep = noise.air = 0;
   for (const r of ribbons) r.valid = false;
+  scarf.ready = false;
 }
 
 // The curtain waits for the land up there, close up
@@ -721,7 +731,7 @@ let falling = 0; // Seconds until they're down again from a jump, about
 function moveSkier(s, delta) {
   const ease = (from, to, rate) =>
     from + (to - from) * Math.min(1, delta * rate);
-  const {clamp, smoothstep} = THREE.MathUtils;
+  const {clamp} = THREE.MathUtils;
   const up = s.air || s.fallen > 0;
   // As they come out of one turn and into the next, the pole on the new inside
   const way = Math.abs(steer) > 0.2 ? Math.sign(steer) : 0;
@@ -748,7 +758,6 @@ function moveSkier(s, delta) {
   const cheers = s.speed < 22 && cheered > 0.2 && cheered < 4.5 && !up;
   pose.cheer = ease(pose.cheer, cheers ? 1 : 0, 6);
   pose.flail = ease(pose.flail, s.fallen > SKI.TUMBLE * 0.35 ? 1 : 0, 9);
-  pose.wind = smoothstep(s.speed, 8, 90);
   pose.time = time;
   return clamp(s.air * 3.5, 0, 1);
 }
@@ -798,6 +807,15 @@ function drawSkier(delta) {
   pose.sway = Math.sin(time * 2.1);
   pose.brake = s.brake;
   poseSkier(parts, _base, pose);
+  // (the snow as a slope: near enough for a scarf, and nothing to work out)
+  const snow = (x, z) => s.y + s.gx * (x - s.x) + s.gz * (z - s.z);
+  stepScarf(
+    scarf,
+    state.isPaused || hold ? 0 : delta,
+    pose.chest,
+    s.air ? null : snow
+  );
+  drawScarf(scarfCloth, scarf, pose.chest);
   for (const mesh of Object.values(parts)) {
     mesh.instanceMatrix.needsUpdate = true;
   }

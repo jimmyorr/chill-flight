@@ -106,7 +106,15 @@ import {
   skierModel,
   stationModel,
 } from '../cable-models.js';
-import {LIMB_COUNT, limbColor, poseSkier, skierParts} from '../ski-models.js';
+import {
+  LIMB_COUNT,
+  limbColor,
+  poseSkier,
+  skierOutfit,
+  skierParts,
+  skierPose,
+} from '../ski-models.js';
+import {drawScarf, newScarf, scarfMesh, stepScarf} from '../scarf.js';
 import {
   WINDSOCK_LOCAL,
   buildGliderPreview,
@@ -432,10 +440,18 @@ function posedSkier(x, y, z) {
   for (let i = 0; i < LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, color.set(limbColor(i)));
   }
-  const pose = {lean: 0.4, crouch: 0.3, tuck: 0, spread: 0, steer: 0.5};
-  poseSkier(parts, new THREE.Matrix4(), {...pose, sway: 0});
+  const pose = {...skierPose(), lean: 0.4, crouch: 0.3, steer: 0.5};
+  const base = new THREE.Matrix4();
+  const scarf = newScarf();
+  const cloth = scarfMesh(boatMat, skierOutfit().scarf);
+  // (a second along at speed, for the scarf, ending where they stand)
+  for (let i = -60; i <= 0; i++) {
+    poseSkier(parts, base.makeTranslation(0, 0, i * 0.7), pose);
+    stepScarf(scarf, 1 / 60, pose.chest);
+  }
+  drawScarf(cloth, scarf, pose.chest);
   const group = new THREE.Group();
-  group.add(...Object.values(parts));
+  group.add(...Object.values(parts), cloth);
   group.position.set(x, y, z);
   return group;
 }

@@ -191,6 +191,7 @@ import '../seat-view.js';
 import '../viewpoint-logic.js';
 import '../lookout-model.js';
 import '../ski-models.js';
+import '../scarf.js';
 import '../ride-models.js';
 import '../train-ride.js';
 import '../ferry-ride.js';

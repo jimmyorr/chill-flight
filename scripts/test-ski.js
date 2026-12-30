@@ -47,6 +47,7 @@ import {
   skierPose,
   skierOutfit,
 } from '../ski-models.js';
+import {newScarf, stepScarf} from '../scarf.js';
 
 let failed = false;
 function check(ok, what) {
@@ -708,6 +709,39 @@ check(
     0
   );
   check(triangles < 4000, `and is ${triangles} triangles`);
+  // The scarf: out behind at speed, hanging once stopped, never stretched, and
+  // the same at 30 and 120 fps
+  const trail = (fps) => {
+    const scarf = newScarf();
+    const chest = new THREE.Matrix4();
+    const [seen, now] = [[], scarf.ends[0].now];
+    let z = 0;
+    let longest = 0;
+    for (let i = 0; i < fps * 8; i++) {
+      z += (i < fps * 4 ? Math.min(60, (60 * i) / fps) : 0) / fps;
+      stepScarf(scarf, 1 / fps, chest.makeTranslation(9000, 500, z));
+      for (let k = 1; k < now.length; k++) {
+        longest = Math.max(longest, now[k].distanceTo(now[k - 1]));
+      }
+      if (i + 1 === fps * 4 || i + 1 === fps * 8) {
+        const [a, b] = [now[0], now.at(-1)];
+        seen.push([a.z - b.z, a.y - b.y]);
+      }
+    }
+    return {seen, longest};
+  };
+  const [slow, quick] = [trail(30), trail(120)];
+  const [[back, drop], [near, hang]] = slow.seen;
+  check(
+    back > 2.2 && drop < 1.6 && near < 1.6 && hang > 2.2,
+    `the scarf streams behind (${back.toFixed(1)}), then hangs (${hang.toFixed(1)})`
+  );
+  check(
+    Math.max(slow.longest, quick.longest) < 0.36 * 1.15 &&
+      Math.abs(quick.seen[0][0] - back) < 0.4 &&
+      Math.abs(quick.seen[1][1] - hang) < 0.4,
+    `and holds together at any frame rate (${slow.longest.toFixed(2)} a link)`
+  );
   const hutGeo = backcountryHutModel();
   const cairnGeo = backcountryCairnModel();
   const landmarkOk = [hutGeo, cairnGeo].every(
