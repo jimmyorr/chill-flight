@@ -770,6 +770,25 @@ for (let day = 0; day < 12; day++) {
   };
   const seen = [2, 12].map((upp) => redOver(mid.x, mid.z, upp));
   const beside = redOver(mid.x + 120, mid.z, 2);
+  // So are the greens, the brightest green there is, and the sand by them
+  const over = (x, z) =>
+    renderMapRows({
+      ...{x0: x - 1, z0: z - 1, upp: 2, simplex},
+      ...{width: 1, rowStart: 0, rowEnd: 1},
+    });
+  const holes = ChillFlightLogic.golfCourses().flatMap((c) => c.holes);
+  check(
+    holes.length > 9 &&
+      holes.every((hole) => {
+        const green = fromHole(hole, hole.green.s, hole.green.c);
+        const [bunker] = hole.bunkers;
+        const sand = fromHole(hole, bunker.s, bunker.c);
+        const [r, g, b] = over(green.x, green.z);
+        const [, , pale] = over(sand.x, sand.z);
+        return g > 220 && g - r > 30 && g - b > 90 && pale > 175;
+      }),
+    `Every hole's green and sand are on the map (${holes.length} holes)`
+  );
   check(
     seen.every((d) => d > 25) && beside < 20,
     `The runway is on the map (${seen.join(', ')} redder, ${beside} beside it)`

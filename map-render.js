@@ -4,6 +4,14 @@
 // (map-worker.js, or the main thread if workers can't run) and the map
 // export page (debug/debug-export-map.html) draw with it.
 import {STRIP, toWorld} from './golf-island.js';
+import {
+  fairwayHalf,
+  middleAt,
+  outsideBlob,
+  outsideHole,
+  toHole,
+} from './golf-logic.js';
+import {cliffAt, inland} from './golf-island.js';
 import {railXAt} from './rail-logic.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex as defaultSimplex} from './noise.js';
@@ -102,6 +110,7 @@ export function renderMapRows({
   }
   if (mode !== 'gray' && !ChillFlightLogic.customMap) {
     drawRoads(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd);
+    drawHoles(pixels, x0, z0, upp, width, rowStart, rowEnd);
     drawStrip(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd);
   }
   return pixels;
@@ -336,6 +345,85 @@ function drawRoads(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd) {
       }
       paintSpan(pixels, row, width, x0, upp, road.minX, road.maxX, accessAlpha);
     });
+  }
+}
+
+// --- THE GOLF HOLES ---
+// Every course's fairways, greens, tees, sand and ponds, as they're mown and
+// dug (lieAt in golf-logic.js), with soft edges a pixel wide
+const HOLE_COLORS = {
+  fairway: [142, 194, 98],
+  green: [190, 232, 128],
+  tee: [168, 212, 116],
+  sand: [246, 230, 184],
+  water: [52, 104, 160],
+  ice: [214, 232, 242],
+};
+const _spot = {s: 0, c: 0};
+
+function drawHoles(pixels, x0, z0, upp, width, rowStart, rowEnd) {
+  const [z1, z2] = [z0 + rowStart * upp, z0 + rowEnd * upp];
+  const x1 = x0 + width * upp;
+  for (const course of ChillFlightLogic.golfCourses()) {
+    if (course.maxX < x0 || course.minX > x1) continue;
+    if (course.maxZ < z1 || course.minZ > z2) continue;
+    for (const hole of course.holes) {
+      drawHole(pixels, hole, x0, z0, upp, width, rowStart, rowEnd);
+    }
+  }
+}
+
+function drawHole(pixels, hole, x0, z0, upp, width, rowStart, rowEnd) {
+  // The box round it: its line, and how far it strays from that
+  const REACH = 260;
+  const EDGE = 24; // (past the hole's, bunkers and all: golf-models.js)
+  const bend = hole.mid ?? [middleAt(hole, hole.length / 2), 0];
+  const wide = REACH + Math.max(...bend.map(Math.abs));
+  const endX = hole.x + hole.dx * hole.length;
+  const endZ = hole.z + hole.dz * hole.length;
+  const col = (x) => Math.floor((x - x0) / upp);
+  const row = (z) => Math.floor((z - z0) / upp);
+  const c0 = Math.max(0, col(Math.min(hole.x, endX) - wide));
+  const c1 = Math.min(width - 1, col(Math.max(hole.x, endX) + wide));
+  const r0 = Math.max(rowStart, row(Math.min(hole.z, endZ) - wide));
+  const r1 = Math.min(rowEnd - 1, row(Math.max(hole.z, endZ) + wide));
+  for (let r = r0; r <= r1; r++) {
+    const z = z0 + (r + 0.5) * upp;
+    for (let c = c0; c <= c1; c++) {
+      const x = x0 + (c + 0.5) * upp;
+      const past = outsideHole(hole, x, z);
+      if (past > EDGE) continue;
+      // (the sea and the beach by it stay as they are: lieAt)
+      if (hole.island) {
+        const d = inland(x, z);
+        if (d < 1 || (d < 58 && past > -26 && cliffAt(x, z) < 0.3)) continue;
+      }
+      const {s, c: across} = toHole(hole, x, z, _spot);
+      const out = ((r - rowStart) * width + c) * 4;
+      // (how much of the pixel is inside an edge `d` away, less than 0 in it)
+      const paint = (d, [red, green, blue], alpha = 1) => {
+        const a = alpha * Math.max(0, Math.min(1, 0.5 - d / upp));
+        if (!a) return;
+        pixels[out] += (red - pixels[out]) * a;
+        pixels[out + 1] += (green - pixels[out + 1]) * a;
+        pixels[out + 2] += (blue - pixels[out + 2]) * a;
+      };
+      const blob = (b) => outsideBlob(b, s, across);
+      const half = fairwayHalf(hole, s);
+      const green = blob(hole.green);
+      if (half > 0) {
+        const off = Math.abs(across - middleAt(hole, s)) - half;
+        paint(off, HOLE_COLORS.fairway, 0.85);
+      }
+      // (with the apron, mown round the green)
+      paint(green - 14, HOLE_COLORS.fairway, 0.85);
+      paint(green, HOLE_COLORS.green);
+      paint(blob(hole.tee), HOLE_COLORS.tee);
+      for (const b of hole.bunkers) paint(blob(b), HOLE_COLORS.sand);
+      for (const p of hole.ponds) {
+        paint(blob(p), HOLE_COLORS[hole.look === 'snow' ? 'ice' : 'water']);
+      }
+    }
   }
 }
 
