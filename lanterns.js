@@ -13,13 +13,17 @@ import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {scene} from './scene.js';
 import {WATER_LEVEL} from './constants.js';
-import {getCameraWorldPosition} from './sky.js';
+import {camera, getCameraWorldPosition, skyUniforms} from './sky.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
-import {getElevation} from './terrain-geometry.js';
+import {animationUniforms, getElevation} from './terrain-geometry.js';
 import {planeGroup} from './airplane.js';
 import {precipitation} from './weather-manager.js';
 import {nightClockState, resolveFireworksMode} from './fireworks-logic.js';
-import {getFireworkVenues, tonightFireworkVenues} from './fireworks.js';
+import {
+  fireworksUp,
+  getFireworkVenues,
+  tonightFireworkVenues,
+} from './fireworks.js';
 import {
   LANTERNS,
   lanternAt,
@@ -42,25 +46,35 @@ const windLength = Math.hypot(WIND_DIR_X, WIND_DIR_Z) || 1;
 const windX = WIND_DIR_X / windLength;
 const windZ = WIND_DIR_Z / windLength;
 
-// A paper lantern about its middle, painted as it glows: palest at the mouth,
-// by the flame, and deep orange at the crown
+// Curated warm paper-lantern silk palettes: honey gold, deep amber, warm
+// saffron, soft peach blossom, and persimmon red-gold
+const SILK_PALETTES = [
+  {body: [1.0, 0.98, 0.9], glow: [1.0, 0.62, 0.22]},
+  {body: [1.0, 0.9, 0.76], glow: [1.0, 0.5, 0.16]},
+  {body: [1.0, 0.95, 0.74], glow: [1.0, 0.58, 0.18]},
+  {body: [1.0, 0.84, 0.78], glow: [1.0, 0.44, 0.22]},
+  {body: [1.0, 0.78, 0.66], glow: [1.0, 0.38, 0.15]},
+];
+
+// A paper lantern about its middle, painted as it glows: incandescent at the
+// candle mouth, warm honey along the belly, and deep amber-orange at the crown
 function lanternGeometry() {
   const SIDES = 8;
   const RINGS = [
     // [radius, height, color]
-    [2.0, -3.8, 0xffe9a8],
-    [2.6, -1.4, 0xffc862],
-    [2.95, 1.6, 0xff9a3a],
-    [2.4, 3.7, 0xee6d24],
-    [0, 4.6, 0xd4551c],
+    [1.95, -3.8, 0xfff3c4],
+    [2.65, -1.5, 0xffd272],
+    [3.0, 1.5, 0xff9f3e],
+    [2.45, 3.7, 0xeb6c22],
+    [0, 4.65, 0xcc4b16],
   ].map(([r, y, hex]) => [r, y, new THREE.Color(hex)]);
   const position = [];
   const colors = [];
   const corner = ([r, y, color], k) => {
     const a = (k / SIDES) * Math.PI * 2;
     position.push(Math.cos(a) * r, y, Math.sin(a) * r);
-    // (a little darker at every other side's fold)
-    const fold = k % 2 ? 0.9 : 1;
+    // Subtle paper-rib crease at every other side's fold
+    const fold = k % 2 ? 0.88 : 1;
     colors.push(color.r * fold, color.g * fold, color.b * fold);
   };
   for (let i = 0; i < RINGS.length - 1; i++) {
@@ -75,8 +89,8 @@ function lanternGeometry() {
       corner(hi, k + 1);
     }
   }
-  // The mouth, seen from below
-  const flame = [0, -3.2, new THREE.Color(0xfffbe6)];
+  // Glowing mouth and candle flame seen from below
+  const flame = [0, -3.0, new THREE.Color(0xfffef2)];
   for (let k = 0; k < SIDES; k++) {
     corner(RINGS[0], k + 1);
     corner(RINGS[0], k);
@@ -88,44 +102,69 @@ function lanternGeometry() {
   return geo;
 }
 
-// The glow in the air round each, never smaller than a spark however far
-const GLOW = 11; // units from its middle
+// The living candle aura round each lantern, never smaller than a spark however
+// far, with organic flame flicker and clean planar water reflection support
+const GLOW = 13.5; // units from its middle
 function glowMaterial() {
   return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: animationUniforms.uTime,
+      uReflBoost: {value: 1.0},
+    },
     transparent: true,
     depthWrite: false,
     forceSinglePass: true,
-    // (added on, leaving the art style's alpha as it is)
+    // Added on cleanly: alpha untouched in main pass (preserving anime's
+    // water/leaf masks), toggled to additive in planar water reflections
     blending: THREE.CustomBlending,
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor,
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
     vertexShader: /* glsl */ `
+      attribute vec4 aGlow;
+      uniform float uTime;
+      uniform float uReflBoost;
       varying vec2 vAt;
+      varying vec3 vColor;
       varying float vBright;
       void main() {
         vAt = position.xy;
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float size = length(instanceMatrix[0].xyz) * ${GLOW.toFixed(1)};
-        float seen = max(size, -mv.z * 0.0055);
-        vBright = (0.34 + 0.6 * (1.0 - size / seen))
-          * (1.0 - smoothstep(6500.0, 9000.0, -mv.z));
+        float seen = max(size, -mv.z * 0.0058);
+        float ph = aGlow.w;
+        float flicker = 0.86
+          + 0.10 * sin(uTime * 5.2 + ph)
+          + 0.06 * sin(uTime * 11.7 + ph * 2.3);
+        vColor = aGlow.rgb;
+        vBright = (0.30 + 0.56 * (1.0 - size / seen))
+          * (1.0 - smoothstep(6500.0, 9000.0, -mv.z))
+          * flicker * uReflBoost;
         mv.xy += position.xy * seen;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;
+      varying vec3 vColor;
       varying float vBright;
       void main() {
-        float d = max(0.0, 1.0 - dot(vAt, vAt));
-        gl_FragColor = vec4(vec3(1.0, 0.5, 0.17) * d * d * d * vBright, 1.0);
+        float r2 = dot(vAt, vAt);
+        if (r2 >= 1.0) discard;
+        float aura = pow(1.0 - r2, 2.35);
+        float core = exp(-r2 * 7.8) * 0.48;
+        float shape = aura + core;
+        vec3 col = mix(vColor, vec3(1.0, 0.92, 0.68), clamp(core * 1.1, 0.0, 0.65));
+        float a = shape * vBright;
+        gl_FragColor = vec4(col * a, clamp(a * 0.82, 0.0, 1.0));
       }`,
   });
 }
 
 let mesh = null;
 let glow = null;
+let glowAttr = null;
+const _tintColor = new THREE.Color();
 if (enabled) {
   const add = (geo, mat) => {
     const m = new THREE.InstancedMesh(geo, mat, LANTERNS.COUNT);
@@ -139,19 +178,74 @@ if (enabled) {
   };
   mesh = add(
     lanternGeometry(),
-    new THREE.MeshBasicMaterial({vertexColors: true})
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      // Opaque RGB (One/Zero) while writing zero alpha in the main pass so
+      // anime outlines don't ink distant glowing lanterns into dark speckles;
+      // planar water reflections restore alpha = 1 in onBeforeRender below.
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.ZeroFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.ZeroFactor,
+    })
   );
   mesh.name = 'lanterns';
-  glow = add(new THREE.PlaneGeometry(2, 2), glowMaterial());
+  mesh.onBeforeRender = (r, _s, renderCam) => {
+    const isWaterRefl =
+      r.getRenderTarget() !== null &&
+      renderCam !== camera &&
+      !r.xr.isPresenting;
+    mesh.material.blendSrcAlpha = isWaterRefl
+      ? THREE.OneFactor
+      : THREE.ZeroFactor;
+  };
+  // Seed instanceColor upfront so boot warm-up compiles USE_INSTANCING_COLOR
+  mesh.setColorAt(0, _tintColor.setRGB(1, 1, 1));
+  mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+
+  const glowGeo = new THREE.PlaneGeometry(2, 2);
+  const glowArr = new Float32Array(LANTERNS.COUNT * 4);
+  for (let i = 0; i < LANTERNS.COUNT; i++) {
+    glowArr[i * 4] = 1.0;
+    glowArr[i * 4 + 1] = 0.54;
+    glowArr[i * 4 + 2] = 0.18;
+    glowArr[i * 4 + 3] = i * 1.7;
+  }
+  glowAttr = new THREE.InstancedBufferAttribute(glowArr, 4);
+  glowAttr.setUsage(THREE.DynamicDrawUsage);
+  glowGeo.setAttribute('aGlow', glowAttr);
+
+  glow = add(glowGeo, glowMaterial());
   glow.instanceMatrix = mesh.instanceMatrix;
   glow.boundingSphere = mesh.boundingSphere;
   glow.renderOrder = 4;
+  glow.onBeforeRender = (r, _s, renderCam) => {
+    const isWaterRefl =
+      r.getRenderTarget() !== null &&
+      renderCam !== camera &&
+      !r.xr.isPresenting;
+    glow.material.blendSrcAlpha = isWaterRefl
+      ? THREE.OneFactor
+      : THREE.ZeroFactor;
+    glow.material.uniforms.uReflBoost.value = isWaterRefl ? 1.85 : 1.0;
+  };
 }
 
 const ground = (x, z) => Math.max(WATER_LEVEL, getElevation(x, z));
 
 let night = null; // {key, venue, lanterns}
 let frozenAge = 0;
+let ownedSkyGlow = false;
+
+function clearSkyGlow() {
+  if (!ownedSkyGlow) return;
+  ownedSkyGlow = false;
+  if (!fireworksUp()) {
+    skyUniforms.uFireworkPos.value.w = 0;
+  }
+}
+
 function tonight() {
   const seed = ChillFlightLogic.WORLD_SEED | 0;
   const {nightIndex, secFromMidnight} = nightClockState(
@@ -205,25 +299,40 @@ export function updateLanterns(delta) {
   up = false;
   mesh.visible = glow.visible = false;
   const {venue} = tonight();
-  if (!venue) return;
+  if (!venue) {
+    clearSkyGlow();
+    return;
+  }
   let {age} = night;
   if (
     !state.show &&
     (state.manualTimeOfDay !== undefined || state.daySpeedMultiplier === 0)
   ) {
     // (with the time stopped in the evening, they keep rising)
-    if (state.sunY > 0.05) return;
+    if (state.sunY > 0.05) {
+      clearSkyGlow();
+      return;
+    }
     frozenAge = (frozenAge + delta) % (LANTERNS.END - LANTERNS.START);
     age = frozenAge;
   }
-  if (age < 0 || age > LANTERNS.END - LANTERNS.START) return;
+  if (age < 0 || age > LANTERNS.END - LANTERNS.START) {
+    clearSkyGlow();
+    return;
+  }
   const eye = getCameraWorldPosition();
   const far = Math.hypot(venue.x - eye.x, venue.z - eye.z);
   up = precipitation.rain <= 0.16 || Boolean(night.lanterns);
-  if (far > FAR) return;
+  if (far > FAR) {
+    clearSkyGlow();
+    return;
+  }
   if (!night.lanterns) {
     // Not in the rain. (Once they're up, they stay up)
-    if (precipitation.rain > 0.16) return;
+    if (precipitation.rain > 0.16) {
+      clearSkyGlow();
+      return;
+    }
     night.lanterns = planLanterns(
       venue,
       ChillFlightLogic.WORLD_SEED | 0,
@@ -237,8 +346,13 @@ export function updateLanterns(delta) {
   _was.copy(plane);
   const washing = !state.isFreeCamera && _move.length() < 60;
   _box.makeEmpty();
+  const glowArr = glowAttr.array;
+  let sumX = 0;
+  let sumY = 0;
+  let sumZ = 0;
   let n = 0;
-  for (const l of night.lanterns) {
+  for (let idx = 0; idx < night.lanterns.length; idx++) {
+    const l = night.lanterns[idx];
     lanternAt(l, age, windX, windZ, _at);
     if (_at.size === 0) continue;
     _p.set(_at.x, _at.y, _at.z);
@@ -262,18 +376,62 @@ export function updateLanterns(delta) {
     const lean = l.push
       ? _s.copy(l.push.v).clampLength(0, 14)
       : _s.set(0, 0, 0);
-    _q.setFromEuler(_e.set(lean.z * 0.04, _at.turn, -lean.x * 0.04, 'XYZ'));
+    // Gentle pendulum sway coupled to the breeze drift
+    const t = age - l.at;
+    const swayAmt =
+      Math.cos(t * 0.23 + l.phase) * Math.min(1, t / 9) * (l.sway * 0.012);
+    const swayX = -windZ * swayAmt;
+    const swayZ = windX * swayAmt;
+    _q.setFromEuler(
+      _e.set(lean.z * 0.04 + swayZ, _at.turn, -lean.x * 0.04 - swayX, 'XYZ')
+    );
     const size = _at.size * Math.max(1, _p.distanceTo(eye) / SPARKS);
     mesh.setMatrixAt(n, _m.compose(_p, _q, _s.setScalar(size)));
+
+    // Deterministic warm silk palette & candle flicker phase per lantern
+    const pal = SILK_PALETTES[idx % SILK_PALETTES.length];
+    mesh.setColorAt(
+      n,
+      _tintColor.setRGB(pal.body[0], pal.body[1], pal.body[2])
+    );
+    const g4 = n * 4;
+    glowArr[g4] = pal.glow[0];
+    glowArr[g4 + 1] = pal.glow[1];
+    glowArr[g4 + 2] = pal.glow[2];
+    glowArr[g4 + 3] = l.phase * 3.7 + idx * 0.618;
+
+    sumX += _p.x;
+    sumY += _p.y;
+    sumZ += _p.z;
     _box.expandByPoint(_p);
     n++;
   }
-  if (n === 0) return;
+  if (n === 0) {
+    clearSkyGlow();
+    return;
+  }
   mesh.count = glow.count = n;
   mesh.visible = glow.visible = true;
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
+  glowAttr.needsUpdate = true;
   _box.getBoundingSphere(mesh.boundingSphere);
   mesh.boundingSphere.radius += 30;
   mesh.userData.skipWaterReflection = far > MIRROR_NEAR;
   glow.userData.skipWaterReflection = far > MIRROR_NEAR;
+
+  // Reuse the night sky & harbor-water glow uniforms when fireworks aren't up
+  // so the rising swarm casts a warm amber aura onto clouds and bay water
+  if (!fireworksUp()) {
+    const inv = 1 / n;
+    const cx = sumX * inv;
+    const cy = sumY * inv;
+    const cz = sumZ * inv;
+    const glowStrength = Math.min(1, n / 110) * Math.exp(-far * 0.00018) * 0.44;
+    skyUniforms.uFireworkPos.value.set(cx, cy, cz, glowStrength);
+    skyUniforms.uFireworkColor.value.setRGB(1.0, 0.56, 0.2);
+    ownedSkyGlow = true;
+  } else {
+    ownedSkyGlow = false;
+  }
 }
