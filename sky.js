@@ -822,6 +822,9 @@ skyGroup.add(starsMesh);
 const METEOR_SEGS = 12;
 const METEOR_RADIUS = 15000;
 const METEOR_HEAD_Y = (METEOR_SEGS - 1) / METEOR_SEGS;
+// The ribbon's half-width, and how far it goes ahead of the head, in the
+// meteor's half-widths
+const METEOR_REACH = 2.4;
 const shootingStarGeo = new THREE.PlaneGeometry(1, 1, 1, METEOR_SEGS);
 const meteorUniforms = {
   uStart: {value: new THREE.Vector3(0, 1, 0)},
@@ -850,105 +853,85 @@ const shootingStarMat = new THREE.ShaderMaterial({
     uniform vec3 uTangent;
     uniform vec4 uParams;
     uniform vec4 uLife;
-    varying vec2 vUv;
-    varying float vTailFrac;
+    // Where a point is from the head, across and ahead, in half-widths
+    varying vec2 vAt;
+    varying float vTail; // 1 at the head, 0 at the tail's end
     varying float vArcPos;
 
     const float HEAD_Y = ${METEOR_HEAD_Y.toFixed(6)};
     const float RADIUS = ${METEOR_RADIUS.toFixed(1)};
+    const float REACH = ${METEOR_REACH.toFixed(2)};
 
     void main() {
       float arcLen = uParams.x;
       float headF = uParams.y;
-      float trailF = uParams.z;
-      float baseHalfW = uParams.w;
+      float halfW = uParams.w;
 
-      // Top row extends slightly ahead of the head core; rows below HEAD_Y
-      // trace backward along the exact great-circle arc on the sky dome
-      float tailFrac = uv.y < HEAD_Y ? (1.0 - uv.y / HEAD_Y) : 0.0;
-      float f = max(0.0, headF - tailFrac * trailF);
+      // The top row is just ahead of the head; rows below HEAD_Y trace back
+      // along the exact great-circle arc on the sky dome
+      float back = max(0.0, 1.0 - uv.y / HEAD_Y);
+      float f = max(0.0, headF - back * uParams.z);
+      // (while it's young the wake fades out where the path began)
+      vTail = min(1.0 - back, f / max(headF, 0.001));
       float a = arcLen * f;
-      float ca = cos(a);
-      float sa = sin(a);
-      vec3 dir = normalize(uStart * ca + uTangent * sa);
-      vec3 tanDir = normalize(-uStart * sa + uTangent * ca);
-      vec3 p = dir * RADIUS;
+      vec3 dir = uStart * cos(a) + uTangent * sin(a);
+      vec3 tanDir = uTangent * cos(a) - uStart * sin(a);
 
-      vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      vec3 mvTan = mat3(modelViewMatrix) * tanDir;
-      float tLen = length(mvTan.xy);
-      vec2 dir2D = tLen > 0.001 ? mvTan.xy / tLen : vec2(1.0, 0.0);
-      vec2 perp2D = vec2(dir2D.y, -dir2D.x);
+      vec4 mv = modelViewMatrix * vec4(dir * RADIUS, 1.0);
+      vec2 along = mat3(modelViewMatrix)[0].xy * tanDir.x
+        + mat3(modelViewMatrix)[1].xy * tanDir.y
+        + mat3(modelViewMatrix)[2].xy * tanDir.z;
+      float len = length(along);
+      along = len > 0.001 ? along / len : vec2(1.0, 0.0);
 
-      // Taper smoothly from a blazing star-head corona to a needle-fine wake
-      float isHead = smoothstep(HEAD_Y - 0.18, HEAD_Y, uv.y);
-      float taper = mix(0.16, 0.82, clamp(uv.y / HEAD_Y, 0.0, 1.0));
-      float halfW = baseHalfW * mix(taper, 2.35, isHead);
-      float fwdCap = uv.y > HEAD_Y + 0.01 ? baseHalfW * 2.35 : 0.0;
-
-      mv.xy += perp2D * (position.x * halfW * 2.0) + dir2D * fwdCap;
+      float ahead = uv.y > HEAD_Y + 0.01 ? REACH : 0.0;
+      vAt = vec2(position.x * 2.0 * REACH, ahead - (headF - f) * arcLen * RADIUS * len / halfW);
+      mv.xy += (vec2(along.y, -along.x) * vAt.x + along * ahead) * halfW;
       gl_Position = projectionMatrix * mv;
-
-      vUv = uv;
-      vTailFrac = tailFrac;
       vArcPos = f * 120.0;
     }
   `,
   fragmentShader: /* glsl */ `
     uniform vec4 uLife;
-    varying vec2 vUv;
-    varying float vTailFrac;
+    varying vec2 vAt;
+    varying float vTail;
     varying float vArcPos;
 
-    const float HEAD_Y = ${METEOR_HEAD_Y.toFixed(6)};
-    const float HEAD_SPAN = 1.0 - HEAD_Y;
+    const float REACH = ${METEOR_REACH.toFixed(2)};
 
     void main() {
       float bright = uLife.x;
-      if (bright <= 0.002) discard;
       float fireball = uLife.y;
-      float x = (vUv.x - 0.5) * 2.0;
-      if (abs(x) >= 1.0) discard;
 
-      // Blazing star head + crisp 4-point diffraction glint on rare fireballs;
-      // radial window reaches 0.0 before every quad edge so no box clip ever shows
-      vec2 hc = vec2(x, (vUv.y - HEAD_Y) / HEAD_SPAN);
-      float hr2 = dot(hc, hc);
-      float headWin = 1.0 - smoothstep(0.38, 0.98, sqrt(hr2));
-      float headCore = exp(-hr2 * 16.0);
-      float headHalo = exp(-hr2 * 3.2) * 0.72;
-      float spikeX = exp(-abs(hc.y) * 14.0) * exp(-abs(hc.x) * 2.8);
-      float spikeY = exp(-abs(hc.x) * 14.0) * exp(-abs(hc.y) * 2.8);
-      float glint = fireball * (spikeX + spikeY) * 0.95;
-      float headShape = (max(headCore, headHalo) + glint) * headWin;
+      // A round head, by true distance, with a faint 4-point glint on
+      // fireballs; it has faded out by the ribbon's edge
+      vec2 at = abs(vAt);
+      float r2 = dot(vAt, vAt);
+      float headWin = 1.0 - smoothstep(0.5 * REACH, REACH, sqrt(r2));
+      float core = exp(-r2 * 3.4);
+      float halo = exp(-r2 * 0.9) * 0.3;
+      float glint = fireball * 0.4
+        * (exp(-at.x * 7.0 - at.y * 1.3) + exp(-at.y * 7.0 - at.x * 1.3));
+      float head = (core + halo + glint) * headWin;
 
-      // Smooth tapered plasma ribbon along the great-circle wake
-      float ty = clamp(vUv.y / HEAD_Y, 0.0, 1.0);
-      float tailMask = smoothstep(0.0, 0.14, ty)
-        * pow(ty, 1.12)
-        * (1.0 - smoothstep(HEAD_Y, 1.0, vUv.y));
-      float xWin = 1.0 - x * x;
-      float filament = (exp(-x * x * 16.0) * 1.0 + exp(-x * x * 3.2) * 0.36) * xWin;
-      float tailShape = filament * tailMask;
+      // The wake: narrower and fainter away from the head, but never so
+      // narrow that it breaks up into dots
+      float w = mix(0.42 - 0.2 * fireball, 0.72, vTail * vTail);
+      float tail = exp(-vAt.x * vAt.x / (w * w)) * vTail * sqrt(vTail)
+        * smoothstep(0.0, 0.2, vTail) * step(vAt.y, 0.0) * 0.8;
+      // Fireballs' wakes sparkle a little, in place in the sky
+      float cell = floor(vArcPos * 2.2);
+      float h = fract(sin(cell * 127.1 + uLife.w * 311.7) * 43758.5453);
+      tail *= 1.0 + fireball * 0.3 * smoothstep(0.55, 0.95, h) * sin(uLife.z * 28.0 + h * 6.28);
 
-      // Subtle space-pinned ablation sparkles trailing behind bright fireballs
-      if (fireball > 0.5) {
-        float cell = floor(vArcPos * 2.2);
-        float h = fract(sin(cell * 127.1 + uLife.w * 311.7) * 43758.5453);
-        float ember = smoothstep(0.55, 0.95, h) * (0.6 + 0.4 * sin(uLife.z * 28.0 + h * 6.28));
-        tailShape *= 0.84 + 0.82 * ember;
-      }
-
-      float shape = max(headShape, tailShape);
-      float a = shape * bright;
+      float a = max(head, tail) * bright;
       if (a < 0.003) discard;
 
-      // Realistic meteor ionization palette: incandescent white-blue head ->
-      // faint emerald-cyan oxygen/magnesium flash -> warm golden-amber wake
-      vec3 ionCol = mix(vec3(0.76, 0.9, 1.0), vec3(0.42, 0.98, 0.88), uLife.w);
-      vec3 warmCol = vec3(1.0, 0.66, 0.3);
-      vec3 wakeCol = mix(warmCol, ionCol, smoothstep(0.24, 0.88, ty));
-      vec3 col = mix(wakeCol, vec3(1.0, 0.99, 0.96), clamp(headCore * 0.92 + glint * 0.65, 0.0, 0.96));
+      // White-blue (or a faint emerald-cyan flash) near the head, cooling to
+      // a warm gold wake
+      vec3 ion = mix(vec3(0.76, 0.9, 1.0), vec3(0.42, 0.98, 0.88), uLife.w);
+      vec3 col = mix(vec3(1.0, 0.66, 0.3), ion, smoothstep(0.24, 0.88, vTail));
+      col = mix(col, vec3(1.0, 0.99, 0.96), min(core + glint, 0.96));
       gl_FragColor = vec4(col * a, 0.0);
     }
   `,
