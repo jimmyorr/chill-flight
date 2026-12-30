@@ -6984,9 +6984,11 @@ body:is(.photo-mode, .riding)
     background 0.18s ease,
     border-color 0.18s ease;
 }
-.fishing-card:hover {
-  background: rgba(20, 26, 34, 0.64);
-  border-color: rgba(255, 255, 255, 0.4);
+@media (hover: hover) and (pointer: fine) {
+  .fishing-card:hover {
+    background: rgba(20, 26, 34, 0.64);
+    border-color: rgba(255, 255, 255, 0.4);
+  }
 }
 .fishing-card:active {
   transform: translateX(-50%) scale(0.97);
@@ -7736,8 +7738,10 @@ button.ride-offer.on {
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.photo-viewer-close:hover {
-  background: rgba(255, 255, 255, 0.22);
+@media (hover: hover) and (pointer: fine) {
+  .photo-viewer-close:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
 }
 .photo-viewer-close svg,
 .photo-viewer-bar svg {
@@ -7826,8 +7830,10 @@ button.ride-offer.on {
     opacity 0.15s ease,
     box-shadow 0.15s ease;
 }
-.photo-viewer-style:hover {
-  opacity: 0.96;
+@media (hover: hover) and (pointer: fine) {
+  .photo-viewer-style:hover {
+    opacity: 0.96;
+  }
 }
 .photo-viewer-style[aria-pressed='true'] {
   opacity: 1;
@@ -7885,8 +7891,10 @@ button.ride-offer.on {
     background 0.15s ease,
     border-color 0.15s ease;
 }
-.photo-viewer-bar button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.22);
+@media (hover: hover) and (pointer: fine) {
+  .photo-viewer-bar button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+  }
 }
 .photo-viewer-bar button:disabled {
   opacity: 0.5;
@@ -7896,12 +7904,16 @@ button.ride-offer.on {
   background: rgba(255, 255, 255, 0.24);
   border-color: rgba(255, 255, 255, 0.48);
 }
-.photo-viewer-bar .photo-viewer-share:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.34);
+@media (hover: hover) and (pointer: fine) {
+  .photo-viewer-bar .photo-viewer-share:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.34);
+  }
 }
-.photo-viewer-bar .photo-viewer-delete:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.3);
-  border-color: rgba(248, 113, 113, 0.6);
+@media (hover: hover) and (pointer: fine) {
+  .photo-viewer-bar .photo-viewer-delete:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.3);
+    border-color: rgba(248, 113, 113, 0.6);
+  }
 }
 /* Previous / next kept in place, just unseen, at the ends so buttons don't shift */
 .photo-viewer-step[hidden] {
