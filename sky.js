@@ -816,68 +816,156 @@ skyGroup.add(starsMesh);
 // Shooting stars (after the Nightscape demo, github.com/WeebLabs/Nightscape):
 // both ends of the path are picked on screen so the whole streak is seen,
 // clear of the moon and above the horizon. Speed and length vary (0.3-2 s),
-// and about one in twelve is a brighter, longer fireball. A hot blue-white
-// head draws a warmer trail that fades behind it. updateShootingStar() runs
-// it from game-loop.js.
-const METEOR_POINTS = 12;
+// and about one in twelve is a brighter, longer fireball with a faint 4-point
+// star glint and emerald-cyan ionization flare. Rendered as ONE tapered GPU
+// ribbon mesh (24 triangles, 0 draw calls when idle, zero per-vertex CPU loop).
+const METEOR_SEGS = 12;
 const METEOR_RADIUS = 15000;
-const meteorPos = new Float32Array(METEOR_POINTS * 3);
-const meteorColors = new Float32Array(METEOR_POINTS * 3);
-const shootingStarGeo = new THREE.BufferGeometry();
-shootingStarGeo.setAttribute(
-  'position',
-  new THREE.BufferAttribute(meteorPos, 3)
-);
-shootingStarGeo.setAttribute(
-  'color',
-  new THREE.BufferAttribute(meteorColors, 3)
-);
-const shootingStarMat = new THREE.LineBasicMaterial({
-  vertexColors: true,
+const METEOR_HEAD_Y = (METEOR_SEGS - 1) / METEOR_SEGS;
+const shootingStarGeo = new THREE.PlaneGeometry(1, 1, 1, METEOR_SEGS);
+const meteorUniforms = {
+  uStart: {value: new THREE.Vector3(0, 1, 0)},
+  uTangent: {value: new THREE.Vector3(1, 0, 0)},
+  // x: total arc radians, y: head fraction (0..1), z: trail fraction, w: world half-width
+  uParams: {value: new THREE.Vector4(0.2, 0.5, 0.25, 42)},
+  // x: brightness, y: fireball (0 or 1), z: elapsed time, w: cyan-vs-gold ionization tint
+  uLife: {value: new THREE.Vector4(0, 0, 0, 0)},
+};
+const shootingStarMat = new THREE.ShaderMaterial({
+  uniforms: meteorUniforms,
   transparent: true,
-  blending: THREE.AdditiveBlending,
-  fog: false,
   depthWrite: false,
+  depthTest: true,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+  // Pure additive RGB; leave destination alpha untouched for anime sky/outline safety
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+  fog: false,
+  vertexShader: /* glsl */ `
+    uniform vec3 uStart;
+    uniform vec3 uTangent;
+    uniform vec4 uParams;
+    uniform vec4 uLife;
+    varying vec2 vUv;
+    varying float vTailFrac;
+    varying float vArcPos;
+
+    const float HEAD_Y = ${METEOR_HEAD_Y.toFixed(6)};
+    const float RADIUS = ${METEOR_RADIUS.toFixed(1)};
+
+    void main() {
+      float arcLen = uParams.x;
+      float headF = uParams.y;
+      float trailF = uParams.z;
+      float baseHalfW = uParams.w;
+
+      // Top row extends slightly ahead of the head core; rows below HEAD_Y
+      // trace backward along the exact great-circle arc on the sky dome
+      float tailFrac = uv.y < HEAD_Y ? (1.0 - uv.y / HEAD_Y) : 0.0;
+      float f = max(0.0, headF - tailFrac * trailF);
+      float a = arcLen * f;
+      float ca = cos(a);
+      float sa = sin(a);
+      vec3 dir = normalize(uStart * ca + uTangent * sa);
+      vec3 tanDir = normalize(-uStart * sa + uTangent * ca);
+      vec3 p = dir * RADIUS;
+
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vec3 mvTan = mat3(modelViewMatrix) * tanDir;
+      float tLen = length(mvTan.xy);
+      vec2 dir2D = tLen > 0.001 ? mvTan.xy / tLen : vec2(1.0, 0.0);
+      vec2 perp2D = vec2(dir2D.y, -dir2D.x);
+
+      // Taper smoothly from a blazing star-head corona to a needle-fine wake
+      float isHead = smoothstep(HEAD_Y - 0.18, HEAD_Y, uv.y);
+      float taper = mix(0.16, 0.82, clamp(uv.y / HEAD_Y, 0.0, 1.0));
+      float halfW = baseHalfW * mix(taper, 1.95, isHead);
+      float fwdCap = uv.y > HEAD_Y + 0.01 ? baseHalfW * 2.2 : 0.0;
+
+      mv.xy += perp2D * (position.x * halfW * 2.0) + dir2D * fwdCap;
+      gl_Position = projectionMatrix * mv;
+
+      vUv = uv;
+      vTailFrac = tailFrac;
+      vArcPos = f * 120.0;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform vec4 uLife;
+    varying vec2 vUv;
+    varying float vTailFrac;
+    varying float vArcPos;
+
+    const float HEAD_Y = ${METEOR_HEAD_Y.toFixed(6)};
+
+    void main() {
+      float bright = uLife.x;
+      if (bright <= 0.002) discard;
+      float fireball = uLife.y;
+      float x = (vUv.x - 0.5) * 2.0;
+      if (abs(x) >= 1.0) discard;
+
+      // Blazing star head + crisp 4-point diffraction glint on rare fireballs
+      vec2 hc = vec2(x * 1.15, (vUv.y - HEAD_Y) * 9.5);
+      float hr2 = dot(hc, hc);
+      float headCore = exp(-hr2 * 4.8);
+      float headHalo = exp(-hr2 * 0.9) * 0.72;
+      float spikeX = exp(-abs(hc.y) * 10.5) * exp(-abs(hc.x) * 1.85);
+      float spikeY = exp(-abs(hc.x) * 10.5) * exp(-abs(hc.y) * 1.85);
+      float glint = fireball * (spikeX + spikeY) * 0.82;
+      float headShape = max(headCore, headHalo) + glint;
+
+      // Smooth tapered plasma ribbon along the great-circle wake
+      float ty = clamp(vUv.y / HEAD_Y, 0.0, 1.0);
+      float tailMask = smoothstep(0.0, 0.14, ty)
+        * pow(ty, 1.12)
+        * (1.0 - smoothstep(HEAD_Y, 1.0, vUv.y));
+      float filament = exp(-x * x * 13.5) * 1.0 + exp(-x * x * 2.3) * 0.36;
+      float tailShape = filament * tailMask;
+
+      // Subtle space-pinned ablation sparkles trailing behind bright fireballs
+      if (fireball > 0.5) {
+        float cell = floor(vArcPos * 2.2);
+        float h = fract(sin(cell * 127.1 + uLife.w * 311.7) * 43758.5453);
+        float ember = smoothstep(0.55, 0.95, h) * (0.6 + 0.4 * sin(uLife.z * 28.0 + h * 6.28));
+        tailShape *= 0.84 + 0.82 * ember;
+      }
+
+      float shape = max(headShape, tailShape);
+      float a = shape * bright;
+      if (a < 0.003) discard;
+
+      // Realistic meteor ionization palette: incandescent white-blue head ->
+      // faint emerald-cyan oxygen/magnesium flash -> warm golden-amber wake
+      vec3 ionCol = mix(vec3(0.76, 0.9, 1.0), vec3(0.42, 0.98, 0.88), uLife.w);
+      vec3 warmCol = vec3(1.0, 0.66, 0.3);
+      vec3 wakeCol = mix(warmCol, ionCol, smoothstep(0.24, 0.88, ty));
+      vec3 col = mix(wakeCol, vec3(1.0, 0.99, 0.96), clamp(headCore * 0.92 + glint * 0.65, 0.0, 0.96));
+      gl_FragColor = vec4(col * a, 0.0);
+    }
+  `,
 });
-const shootingStarMesh = new THREE.Line(shootingStarGeo, shootingStarMat);
+const shootingStarMesh = new THREE.Mesh(shootingStarGeo, shootingStarMat);
 shootingStarMesh.name = 'shootingStar';
 shootingStarMesh.visible = false;
-shootingStarMesh.frustumCulled = false; // Vertices move every frame
+shootingStarMesh.frustumCulled = false;
+shootingStarMesh.renderOrder = 3;
 skyGroup.add(shootingStarMesh);
-// The glowing head
-const meteorHeadGeo = new THREE.BufferGeometry();
-meteorHeadGeo.setAttribute(
-  'position',
-  new THREE.BufferAttribute(new Float32Array(3), 3)
-);
-const meteorHeadMat = new THREE.ShaderMaterial({
-  uniforms: {uColor: {value: new THREE.Color()}, uSize: {value: 4}},
-  vertexShader: `
-    uniform float uSize;
-    void main() {
-      gl_PointSize = uSize;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 uColor;
-    void main() {
-      float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
-      if (d > 1.0) discard;
-      gl_FragColor = vec4(uColor * pow(1.0 - d, 2.0), 1.0);
-    }
-  `,
-  transparent: true,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  fog: false,
-});
-const meteorHead = new THREE.Points(meteorHeadGeo, meteorHeadMat);
-meteorHead.visible = false;
-meteorHead.frustumCulled = false;
-skyGroup.add(meteorHead);
 
-const meteor = {on: false, t: 0, dur: 1, L: 0.2, trail: 0.25, bright: 1};
+const meteor = {
+  on: false,
+  t: 0,
+  dur: 1,
+  L: 0.2,
+  trail: 0.25,
+  bright: 1,
+  fireball: false,
+  tint: 0,
+};
 const _metA = new THREE.Vector3();
 const _metT = new THREE.Vector3();
 const _metP = new THREE.Vector3();
@@ -885,15 +973,14 @@ const _metE = new THREE.Vector3();
 const _metU = new THREE.Vector3();
 const _metNdc = new THREE.Vector3();
 const _metCam = new THREE.Vector3();
-const _metHot = new THREE.Color(0.82, 0.9, 1.0);
-const _metWarm = new THREE.Color(1.0, 0.72, 0.42);
-const _metC = new THREE.Color();
+
+const _metFwd = new THREE.Vector3();
 
 function onScreen(dir) {
-  _metNdc.copy(dir).add(_metCam).project(camera);
-  return (
-    _metNdc.z < 1 && Math.abs(_metNdc.x) < 0.92 && Math.abs(_metNdc.y) < 0.92
-  );
+  camera.getWorldDirection(_metFwd);
+  if (dir.dot(_metFwd) <= 0.1) return false;
+  _metNdc.copy(dir).multiplyScalar(METEOR_RADIUS).add(_metCam).project(camera);
+  return Math.abs(_metNdc.x) < 0.92 && Math.abs(_metNdc.y) < 0.92;
 }
 
 // The point on the path at fraction f (0 start, 1 end), as a unit vector
@@ -920,7 +1007,7 @@ function launchMeteor(moonDir, fireball) {
       .copy(_metE)
       .multiplyScalar(Math.cos(th))
       .addScaledVector(_metU, Math.sin(th));
-    meteor.L = (fireball ? 0.25 : 0.12) + Math.random() * 0.25;
+    meteor.L = (fireball ? 0.3 : 0.16) + Math.random() * 0.26;
     meteorAt(1, _metP);
     if (
       _metP.y > 0.04 &&
@@ -928,12 +1015,23 @@ function launchMeteor(moonDir, fireball) {
       onScreen(_metP)
     ) {
       meteor.dur = meteor.L * (2.5 + Math.random() * 3) * (fireball ? 1.5 : 1);
-      meteor.trail = fireball ? 0.35 : 0.2 + Math.random() * 0.1;
-      meteor.bright = fireball ? 1.6 : 0.55 + Math.random() * 0.45;
-      meteorHeadMat.uniforms.uSize.value =
-        (fireball ? 9 : 3 + Math.random() * 2) * renderer.getPixelRatio();
+      meteor.trail = fireball ? 0.52 : 0.3 + Math.random() * 0.14;
+      meteor.bright = fireball ? 1.85 : 0.9 + Math.random() * 0.55;
+      meteor.fireball = fireball;
+      // Rare fireballs often flash faint emerald-cyan from ionized magnesium/oxygen
+      meteor.tint = fireball
+        ? 0.45 + Math.random() * 0.55
+        : Math.random() * 0.35;
       meteor.t = 0;
       meteor.on = true;
+      meteorUniforms.uStart.value.copy(_metA);
+      meteorUniforms.uTangent.value.copy(_metT);
+      meteorUniforms.uParams.value.set(
+        meteor.L,
+        0,
+        meteor.trail,
+        fireball ? 92 : 48 + Math.random() * 18
+      );
       return true;
     }
   }
@@ -954,33 +1052,20 @@ export function updateShootingStar(delta, moonDir, sky, force = false) {
   const p = meteor.t / meteor.dur;
   if (p >= 1) {
     meteor.on = false;
-    shootingStarMesh.visible = meteorHead.visible = false;
+    shootingStarMesh.visible = false;
     return false;
   }
   // Flares up quickly, burns out toward the end
   const life =
     Math.min(1, p / 0.08) * (1 - Math.pow(p, 3)) * meteor.bright * sky;
-  for (let i = 0; i < METEOR_POINTS; i++) {
-    const k = i / (METEOR_POINTS - 1); // 0 head .. 1 tail end
-    const f = Math.max(0, p - k * meteor.trail);
-    meteorAt(f, _metP).multiplyScalar(METEOR_RADIUS);
-    meteorPos[i * 3] = _metP.x;
-    meteorPos[i * 3 + 1] = _metP.y;
-    meteorPos[i * 3 + 2] = _metP.z;
-    _metC
-      .copy(_metHot)
-      .lerp(_metWarm, Math.min(1, k * 2))
-      .multiplyScalar(life * Math.pow(1 - k, 1.6));
-    meteorColors[i * 3] = _metC.r;
-    meteorColors[i * 3 + 1] = _metC.g;
-    meteorColors[i * 3 + 2] = _metC.b;
-  }
-  meteorHeadGeo.attributes.position.array.set(meteorPos.subarray(0, 3));
-  meteorHeadGeo.attributes.position.needsUpdate = true;
-  meteorHeadMat.uniforms.uColor.value.copy(_metHot).multiplyScalar(life);
-  shootingStarGeo.attributes.position.needsUpdate = true;
-  shootingStarGeo.attributes.color.needsUpdate = true;
-  shootingStarMesh.visible = meteorHead.visible = true;
+  meteorUniforms.uParams.value.y = p;
+  meteorUniforms.uLife.value.set(
+    life,
+    meteor.fireball ? 1 : 0,
+    meteor.t,
+    meteor.tint
+  );
+  shootingStarMesh.visible = life > 0.004;
   return true;
 }
 
@@ -993,13 +1078,18 @@ export const rainbowUniforms = {
   uTripTime: {value: 0.0},
 };
 
-const rainbowGeo = new THREE.RingGeometry(11000, 13000, 128, 1, 0, Math.PI * 2);
+const rainbowGeo = new THREE.RingGeometry(9000, 15200, 128, 1, 0, Math.PI * 2);
 const rainbowMat = new THREE.ShaderMaterial({
   vertexShader: rainbowVertShader,
   fragmentShader: rainbowFragShader,
   uniforms: rainbowUniforms,
   transparent: true,
-  blending: THREE.NormalBlending,
+  // Standard alpha RGB blend while leaving destination alpha untouched for anime
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
   depthWrite: false,
   depthTest: true,
   fog: false,
@@ -1012,6 +1102,22 @@ rainbowMesh.name = 'rainbow';
 rainbowMesh.visible = false;
 rainbowMesh.frustumCulled = false;
 skyGroup.add(rainbowMesh);
+
+// Warm up shooting star and rainbow shaders during boot so neither hitches
+// when first appearing in flight on phones
+hooks.warmUps.push(async () => {
+  const starVis = shootingStarMesh.visible;
+  const bowVis = rainbowMesh.visible;
+  const bowAlpha = rainbowUniforms.uAlpha.value;
+  shootingStarMesh.visible = true;
+  rainbowMesh.visible = true;
+  if (!bowVis) rainbowUniforms.uAlpha.value = 0;
+  return () => {
+    shootingStarMesh.visible = starVis;
+    rainbowMesh.visible = bowVis;
+    rainbowUniforms.uAlpha.value = bowAlpha;
+  };
+});
 
 // Daytime sky color: the palette's, overridable via URL param.
 _daySky.setHex(
