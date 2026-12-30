@@ -67,7 +67,7 @@ export function turned(b, x, z, y0, r0, y1, r1, hex) {
 
 // An upholstered pad: a face from corner o along u and v, puffed out by n with
 // its edges rounded off
-function pad(b, o, u, v, n, hex, edge = 0.14) {
+export function pad(b, o, u, v, n, hex, edge = 0.14) {
   const lens = [u, v].map((d) => Math.hypot(...d));
   const at = (s, t, h) => o.map((p, i) => p + u[i] * s + v[i] * t + n[i] * h);
   const [ds, dt] = lens.map((l) => edge / l);
@@ -87,7 +87,7 @@ function pad(b, o, u, v, n, hex, edge = 0.14) {
 }
 
 // Something round between two points, r0 through at p and r1 at q
-function limb(b, p, q, r0, r1, hex) {
+export function limb(b, p, q, r0, r1, hex, round = true) {
   const d = q.map((v, i) => v - p[i]);
   const l = Math.hypot(...d);
   const flat = Math.hypot(d[0], d[2]) || 1;
@@ -99,21 +99,28 @@ function limb(b, p, q, r0, r1, hex) {
     (d[2] * u[0] - d[0] * u[2]) / l,
     (d[0] * u[1] - d[1] * u[0]) / l,
   ];
-  const at = (o, r, k) => {
-    const a = (k / 7) * Math.PI * 2;
-    return o.map((v, i) => v + (u[i] * Math.cos(a) + w[i] * Math.sin(a)) * r);
+  // (both ends rounded off, or just open)
+  const ends = [
+    [0, r0],
+    [l, r1],
+  ];
+  if (round) {
+    ends.unshift([-0.4 * r0, r0 * 0.45]);
+    ends.push([l + 0.4 * r1, r1 * 0.45]);
+  }
+  const at = ([far, r], k) => {
+    const a = (k / 6) * Math.PI * 2;
+    return p.map(
+      (v, i) =>
+        v + (d[i] / l) * far + (u[i] * Math.cos(a) + w[i] * Math.sin(a)) * r
+    );
   };
   const mid = p.map((v, i) => (v + q[i]) / 2);
-  for (let k = 0; k < 7; k++) {
-    b.quad(
-      at(p, r0, k),
-      at(p, r0, k + 1),
-      at(q, r1, k + 1),
-      at(q, r1, k),
-      hex,
-      mid
-    );
-    b.quad(at(q, r1, k), at(q, r1, k + 1), q, q, hex, mid);
+  for (let e = 1; e < ends.length; e++) {
+    const [f, g] = [ends[e - 1], ends[e]];
+    for (let k = 0; k < 6; k++) {
+      b.quad(at(f, k), at(f, k + 1), at(g, k + 1), at(g, k), hex, mid);
+    }
   }
 }
 
@@ -127,6 +134,13 @@ const TRAVELLERS = {
     legs: 0x5b4a5e,
     hat: 0xe3c98f,
   },
+  captain: {
+    coat: 0x2c3c5c,
+    hair: 0xcfc8bd,
+    skin: 0xe8b990,
+    legs: 0x2a2f3a,
+  },
+  gaze: {coat: 0xd9a03f, hair: 0x7a4a2c, skin: 0xf0c49c, legs: 0x4a5a6b},
   doze: {
     coat: 0x6f7f55,
     hair: 0x5c4231,
@@ -136,11 +150,13 @@ const TRAVELLERS = {
   },
 };
 
-// One of them on a seat, its cushion's top at y, facing `way` along the train
-function traveller(room, x, y, z, way, doing) {
+// One of them on a seat (or the captain on their feet), its cushion's top at y, facing `way` along the train
+export function traveller(room, x, y, z, [dx, dz], doing, turn = 0) {
   const {coat, hair, skin, legs, hat} = TRAVELLERS[doing];
   const b = new Builder();
   const doze = doing === 'doze';
+  const stands = doing === 'captain';
+  const rests = doze || doing === 'gaze';
   loft(
     b,
     [
@@ -158,11 +174,18 @@ function traveller(room, x, y, z, way, doing) {
     'y'
   );
   for (const s of [-1, 1]) {
-    const knee = [s * 0.42, 0.12, 1.75];
+    const knee = stands ? [s * 0.36, -1.35, 0.12] : [s * 0.42, 0.12, 1.75];
+    const ankle = stands ? [s * 0.4, -2.6, 0] : [s * 0.42, -1.95, 1.85];
     limb(b, [s * 0.34, 0.1, 0.1], knee, 0.4, 0.31, legs);
-    limb(b, knee, [s * 0.42, -1.95, 1.85], 0.3, 0.2, legs);
-    box(b, s * 0.42 - 0.2, s * 0.42 + 0.2, -2.2, -1.9, 1.65, 2.35, TIMBER_DARK);
-    const hand = doze ? [s * 0.16, 0.5, 0.8] : [s * 0.62, 1.05, 1.25];
+    limb(b, knee, ankle, 0.3, 0.2, legs);
+    const [heel, sole] = stands ? [-0.25, -2.85] : [1.65, -2.2];
+    const [f0, f1] = [s * 0.42 - 0.2, s * 0.42 + 0.2];
+    box(b, f0, f1, sole, sole + 0.3, heel, heel + 0.7, TIMBER_DARK);
+    const hand = rests
+      ? [s * 0.16, 0.5, 0.8]
+      : stands
+        ? [s * 1.2, 1.15, 1.15]
+        : [s * 0.62, 1.05, 1.25];
     const elbow = [s * 0.98, 0.6, 0.35];
     limb(b, [s * 0.74, 1.52, 0], elbow, 0.26, 0.21, coat);
     limb(b, elbow, hand, 0.21, 0.16, coat);
@@ -233,16 +256,37 @@ function traveller(room, x, y, z, way, doing) {
       'y'
     );
   }
+  if (stands) {
+    // The captain's cap, with its peak
+    loft(
+      b,
+      [
+        [0.62, 0.52, 0.54],
+        [0.8, 0.52, 0.54],
+        [0.98, 0.72, 0.72, -0.03],
+        [1.1, 0.6, 0.6, -0.05],
+        [1.12, 0.02, 0.02, -0.05],
+      ],
+      12,
+      (i) => (i === 1 ? coat : CLOTH),
+      'y'
+    );
+    pad(b, [-0.4, 0.66, 0.42], [0.8, 0, 0], [0, -0.1, 0.42], [0, 0.05, 0], INK);
+    box(b, -0.09, 0.09, 0.66, 0.82, 0.5, 0.58, BRASS);
+  }
   const nod = doze ? 0.55 : doing === 'book' ? 0.34 : 0.1;
   const [sin, cos] = [Math.sin(nod), Math.cos(nod)];
+  const [sinT, cosT] = [Math.sin(turn), Math.cos(turn)];
   for (const list of [b.pos, b.nrm]) {
     for (let i = from; i < list.length; i += 3) {
       const [h, d] = [list[i + 1], list[i + 2]];
+      const [a, out] = [list[i], h * sin + d * cos];
+      list[i] = a * cosT + out * sinT;
       list[i + 1] = h * cos - d * sin + (list === b.pos ? 2.05 : 0);
-      list[i + 2] = h * sin + d * cos + (list === b.pos ? 0.05 : 0);
+      list[i + 2] = out * cosT - a * sinT + (list === b.pos ? 0.05 : 0);
     }
   }
-  if (!doze) {
+  if (doing === 'paper' || doing === 'book') {
     // Two pages open: the paper held up, the book on its way down
     const [wide, low, high, back] =
       doing === 'paper' ? [0.95, 0.75, 2.2, 1.6] : [0.42, 0.95, 1.45, 1.55];
@@ -284,8 +328,10 @@ function traveller(room, x, y, z, way, doing) {
     }
   }
   for (let i = 0; i < b.pos.length; i += 3) {
-    room.pos.push(x + b.pos[i] * way, y + b.pos[i + 1], z + b.pos[i + 2] * way);
-    room.nrm.push(b.nrm[i] * way, b.nrm[i + 1], b.nrm[i + 2] * way);
+    const [px, py, pz] = b.pos.slice(i, i + 3);
+    const [nx, ny, nz] = b.nrm.slice(i, i + 3);
+    room.pos.push(x + px * dz + pz * dx, y + py, z - px * dx + pz * dz);
+    room.nrm.push(nx * dz + nz * dx, ny, nz * dz - nx * dx);
     room.col.push(b.col[i], b.col[i + 1], b.col[i + 2]);
   }
 }
@@ -327,8 +373,7 @@ const BAGS = {
 };
 
 // What else is on a table, a little different on each
-function laid(b, s, z, top, n) {
-  const x = s * 2.75;
+export function laid(b, s, z, top, n, x = s * 2.75) {
   if (n % 2) {
     // A slice of cake on a plate
     turned(b, x, z - 0.55, top, 0.2, top + 0.04, 0.34, CREAM);
@@ -390,7 +435,7 @@ function laid(b, s, z, top, n) {
     );
   }
   // Two flowers in a bud vase by the window
-  const [vx, vz] = [s * 3.7, z + 0.62];
+  const [vx, vz] = [x + s * 0.95, z + 0.62];
   turned(b, vx, vz, top, 0.1, top + 0.26, 0.05, CREAM);
   for (const [dx, dz, high, hue] of [
     [0.07, 0.04, 0.55, CURTAIN],
@@ -683,10 +728,10 @@ export function carriageRoom() {
   }
   // A few others aboard, none where you or the one across from you would be
   const y = FLOOR + 2.3;
-  traveller(b, -2.8, y, BAY - 0.85, -1, 'paper');
-  traveller(b, 2.7, y, 2 * BAY - 0.85, -1, 'doze');
-  traveller(b, 2.8, y, 0.85 - BAY, 1, 'book');
-  traveller(b, -2.7, y, 0.85 - 2 * BAY, 1, 'doze');
+  traveller(b, -2.8, y, BAY - 0.85, [0, -1], 'paper');
+  traveller(b, 2.7, y, 2 * BAY - 0.85, [0, -1], 'doze');
+  traveller(b, 2.8, y, 0.85 - BAY, [0, 1], 'book');
+  traveller(b, -2.7, y, 0.85 - 2 * BAY, [0, 1], 'doze');
   // The ends, with a door in each
   for (const s of [-1, 1]) {
     const wall = (x0, x1, y0, y1, t, hex) =>

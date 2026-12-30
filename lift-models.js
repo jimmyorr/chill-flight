@@ -6,6 +6,8 @@
 import {Builder} from './rail-models.js';
 import {box} from './ferry-models.js';
 import {CABIN, beam} from './cable-models.js';
+import {limb, pad, turned} from './ride-models.js';
+import {skierHead} from './ski-models.js';
 
 const RED = 0xb8432f;
 const CREAM = 0xf3e6c8;
@@ -17,6 +19,8 @@ const BRASS = 0xd8ab55;
 const CUSHION = 0x3f7762;
 const SKI = 0x27b3b8;
 const GLOW = 0xfff0c4;
+const DARK = 0x2c3547;
+const STEEL = 0x9aa4ae;
 
 const {W, L, TOP, FLOOR: DROP} = CABIN;
 /** Heights inside, down from the rope: the floor, the windows' bottom and
@@ -116,25 +120,173 @@ export function liftRoom() {
       const [z0, z1] = span(0.8 + i * 0.72, 1.44 + i * 0.72);
       box(b, -2.7, 2.7, Y0 + 1.95, Y0 + 2.15, z0, z1, TIMBER_LIGHT);
     }
-    const [c0, c1] = span(0.95, 2.8);
     for (const x of [-1.32, 1.32]) {
-      box(b, x - 1.2, x + 1.2, Y0 + 2.15, Y0 + 2.42, c0, c1, CUSHION);
+      pad(
+        b,
+        [x - 1.24, Y0 + 2.15, z(0.95)],
+        [2.48, 0, 0],
+        [0, 0, z(2.85) - z(0.95)],
+        [0, 0.34, 0],
+        CUSHION,
+        0.24
+      );
+      // (and one to lean back on)
+      pad(
+        b,
+        [x - 1.24, Y0 + 2.6, z(0.62)],
+        [2.48, 0, 0],
+        [0, 1.55, z(0.5) - z(0.62)],
+        [0, 0, z(0.95) - z(0.62)],
+        CUSHION,
+        0.24
+      );
     }
     for (const x of [-2.3, 2.3]) {
       const [z0, z1] = span(1, 2.7);
       box(b, x - 0.13, x + 0.13, Y0, Y0 + 1.95, z0, z1, TIMBER_DARK);
     }
   }
-  // Your skis and poles, leaning by the door
-  for (const [x, hex, thick] of [
-    [0, SKI, 0.34],
-    [0.5, SKI, 0.34],
-    [1.0, 0x2c3547, 0.12],
-    [1.25, 0x2c3547, 0.12],
+  // Your skis and poles in a rack by the door
+  const [foot, up] = [W - 1.35, W - 0.8];
+  for (const z of [-0.65, -0.15]) {
+    const high = HEAD - 0.7;
+    beam(b, [foot, Y0, z], [up, high, z], 0.34, SKI);
+    // (their tips curl over)
+    beam(b, [up, high, z], [up - 0.2, high + 0.5, z], 0.3, SKI);
+    box(
+      b,
+      foot - 0.02,
+      foot + 0.42,
+      Y0 + 2,
+      Y0 + 2.9,
+      z - 0.15,
+      z + 0.15,
+      DARK
+    );
+  }
+  for (const z of [0.45, 0.85]) {
+    const high = HEAD - 2.6;
+    const lean = ((high - Y0) / (HEAD - 0.7 - Y0)) * (up - foot);
+    limb(b, [foot, Y0, z], [foot + lean, high, z], 0.05, 0.06, STEEL);
+    limb(
+      b,
+      [foot + lean, high, z],
+      [foot + lean + 0.06, high + 0.55, z],
+      0.11,
+      0.1,
+      DARK
+    );
+    turned(b, foot + 0.05, z, Y0 + 0.42, 0.24, Y0 + 0.48, 0.2, DARK);
+  }
+  beam(
+    b,
+    [W - 1.02, SILL - 0.35, -1.1],
+    [W - 1.02, SILL - 0.35, 1.3],
+    0.14,
+    BRASS
+  );
+  // Your helmet and a flask on the other end of each bench
+  const seat = Y0 + 2.49;
+  for (const s of [-1, 1]) {
+    const from = b.pos.length;
+    const {position, normal, color} = skierHead().attributes;
+    for (let i = 0; i < position.count; i++) {
+      // (its neck and face left out: only what's above the ears)
+      const t = i - (i % 3);
+      const low = Math.min(...[0, 1, 2].map((k) => position.getY(t + k)));
+      const front = Math.max(...[0, 1, 2].map((k) => position.getZ(t + k)));
+      const shut = low < 0.3 || (front > 0.62 && low < 0.36);
+      const k = shut ? 0 : 0.95;
+      b.pos.push(
+        1.9 + position.getX(i) * k,
+        seat + (position.getY(i) - 0.3) * k,
+        s * (L - 1.9) - s * position.getZ(i) * k
+      );
+      b.nrm.push(normal.getX(i), normal.getY(i), -s * normal.getZ(i));
+      b.col.push(color.getX(i), color.getY(i), color.getZ(i));
+    }
+    // (turned to face in, so its corners go the other way round)
+    if (s > 0) {
+      for (const list of [b.pos, b.nrm, b.col]) {
+        for (let i = from; i < list.length; i += 9) {
+          for (let k = 0; k < 3; k++) {
+            [list[i + 3 + k], list[i + 6 + k]] = [
+              list[i + 6 + k],
+              list[i + 3 + k],
+            ];
+          }
+        }
+      }
+    }
+    const z = s * (L - 1.5);
+    turned(b, 0.98, z, seat, 0.19, seat + 0.8, 0.19, RED);
+    turned(b, 0.98, z, seat + 0.8, 0.15, seat + 1.05, 0.13, STEEL);
+  }
+  // A map of the mountain, up on the boards across from the skis
+  const wall = (y, d) => -(W - 0.45 + 0.3 * ((y - Y0) / (SILL - Y0))) + d;
+  const on = (u, v, d) => [wall(Y0 + 1.7 + v, d), Y0 + 1.7 + v, 1.4 - u];
+  const patch = (corners, d, hex) => {
+    const [p, q, r, t] = corners.map(([u, v]) => on(u, v, d));
+    b.quad(p, q, r, t ?? r, hex, [-40, Y0 + 2, 0]);
+  };
+  const sheet = (u0, u1, v0, v1) => [
+    [u0, v0],
+    [u1, v0],
+    [u1, v1],
+    [u0, v1],
+  ];
+  patch(sheet(0, 2.8, 0, 2.1), 0.06, TIMBER_DARK);
+  patch(sheet(0.1, 2.7, 0.1, 2), 0.08, 0xa9cfe0);
+  patch(
+    [
+      [0.1, 0.1],
+      [2.7, 0.1],
+      [1.7, 1.2],
+      [0.6, 0.9],
+    ],
+    0.1,
+    0x7f9fb8
+  );
+  patch(
+    [
+      [0.4, 0.1],
+      [2.5, 0.1],
+      [1.45, 1.85],
+    ],
+    0.12,
+    CREAM
+  );
+  for (const [hex, line] of [
+    [
+      0x3f8f55,
+      [
+        [1.4, 1.65],
+        [1.75, 1.25],
+        [1.4, 0.9],
+        [1.95, 0.5],
+        [1.7, 0.18],
+      ],
+    ],
+    [
+      0x2f6fb0,
+      [
+        [1.4, 1.65],
+        [1.2, 1.1],
+        [1.3, 0.7],
+        [1.0, 0.18],
+      ],
+    ],
+    [
+      RED,
+      [
+        [1.48, 1.7],
+        [2.2, 0.18],
+      ],
+    ],
   ]) {
-    const z = -0.65 + x;
-    const top = thick > 0.2 ? HEAD - 0.6 : HEAD - 2.4;
-    beam(b, [W - 1.3, Y0, z], [W - 0.75, top, z], thick, hex);
+    for (let i = 1; i < line.length; i++) {
+      beam(b, on(...line[i - 1], 0.14), on(...line[i], 0.14), 0.05, hex);
+    }
   }
   // A brass rail along the side windows to hold on to
   for (const s of [-1, 1]) {

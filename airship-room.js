@@ -7,7 +7,8 @@
 import {Builder} from './rail-models.js';
 import {box} from './ferry-models.js';
 import {beam} from './cable-models.js';
-import {turned} from './ride-models.js';
+import {laid, limb, pad, traveller, turned} from './ride-models.js';
+import {loft} from './ski-models.js';
 
 const WOOD = 0x96603c;
 const WOOD_DARK = 0x6b4029;
@@ -23,6 +24,7 @@ const CUSHION = 0xe9d9b4;
 const CLOTH = 0xf6efe0;
 const LEAF = [0x4d8a4e, 0x3f7743, 0x5f9b57];
 const GLOW = 0xfff0c4;
+const TEA = 0x9a5a2c;
 const SILVER = 0xe8dcc2; // (the hull)
 
 /** The two rooms: half their widths, where along the ship they are, floors,
@@ -170,10 +172,7 @@ export function gondolaRoom() {
   box(b, -1.7, 1.7, LOUNGE.FLOOR, -35.4, back, back + 0.3, WOOD_DARK);
   box(b, -1.4, 1.4, LOUNGE.FLOOR + 0.2, -35.7, back, back + 0.4, WOOD);
   turned(b, 1, back + 0.5, -39.8, 0.14, -39.5, 0.14, BRASS);
-  box(b, 3, 7, -39.6, -36.2, back, back + 0.2, BRASS);
-  box(b, 3.2, 6.8, -39.4, -36.4, back, back + 0.24, 0x7fb0c4);
-  box(b, 3.8, 5.9, -39, -37.2, back, back + 0.28, 0x9dbb74);
-  box(b, 4.6, 6.4, -38.2, -36.7, back, back + 0.32, 0xd9c58c);
+  chart(b, 3, -39.6, back);
 
   // The front of the bridge: glass from the console up, three panes wide
   const {W, Z1, SILL, TOP, FLOOR} = BRIDGE;
@@ -208,6 +207,44 @@ export function gondolaRoom() {
     beam(b, [x, -40.3, Z1 - 1.5], [x, -39.1, Z1 - 1.5 + lean], 0.12, BRASS);
     turned(b, x, Z1 - 1.5 + lean, -39.2, 0.2, -38.85, 0.2, RED);
   }
+  // The engines' telegraph, on a post to the right
+  const [tx, tz] = [-4.4, 57.6];
+  turned(b, tx, tz, FLOOR, 0.5, FLOOR + 0.2, 0.3, WOOD_DARK);
+  turned(b, tx, tz, FLOOR + 0.2, 0.17, FLOOR + 2.7, 0.13, BRASS);
+  const dial = (r, d, hex) => {
+    const [y, n] = [FLOOR + 3.1, 16];
+    const at = (i, back) => {
+      const a = (i / n) * Math.PI * 2;
+      return [tx + Math.sin(a) * r, y + Math.cos(a) * r, tz + back];
+    };
+    for (let i = 0; i < n; i++) {
+      b.quad(at(i, -d), at(i + 1, -d), [tx, y, tz - d], [tx, y, tz - d], hex, [
+        tx,
+        y,
+        tz,
+      ]);
+      b.quad(at(i, d), at(i + 1, d), at(i + 1, -d), at(i, -d), hex, [
+        tx,
+        y,
+        tz,
+      ]);
+      b.quad(at(i, d), at(i + 1, d), [tx, y, tz + d], [tx, y, tz + d], hex, [
+        tx,
+        y,
+        tz,
+      ]);
+    }
+  };
+  dial(0.62, 0.2, BRASS);
+  dial(0.5, 0.22, CLOTH);
+  dial(0.12, 0.27, BRASS);
+  beam(
+    b,
+    [tx, FLOOR + 3.1, tz - 0.26],
+    [tx + 0.34, FLOOR + 3.42, tz - 0.26],
+    0.09,
+    RED
+  );
   // The wheel, on its stand, a little to the left
   const [wx, wy, wz] = [2.5, -39.2, 57.2];
   turned(b, wx, wz + 0.5, FLOOR, 0.75, FLOOR + 0.3, 0.45, WOOD_DARK);
@@ -244,11 +281,24 @@ export function gondolaRoom() {
       }
       turned(b, x - s * 0.4, z + 0.5, top, 0.2, top + 0.05, 0.32, CREAM);
       turned(b, x - s * 0.4, z + 0.5, top + 0.05, 0.12, top + 0.3, 0.18, PANEL);
-      for (const e of [-1, 1]) chair(b, s * 5.7, z + e * 3.6, -e, y);
+      turned(b, x - s * 0.4, z + 0.5, top + 0.3, 0.14, top + 0.305, 0.14, TEA);
+      laid(b, s, z - 0.1, top, z < 20 ? 1 : s > 0 ? 2 : 3, x - s * 0.4);
+      for (const e of [-1, 1]) {
+        chair(b, s * 5.7, z + e * 3.6, -e, y, e > 0 ? RED : PANEL);
+      }
     }
     fern(b, s * 7, 7.6, LOUNGE.FLOOR);
-    fern(b, s * 6.9, 46, LOUNGE.FLOOR);
+    settee(b, s, 41.6, LOUNGE.FLOOR);
   }
+  bookcase(b, 4.76, 7.9, LOUNGE.FLOOR, 47.7);
+  fern(b, -6.6, 46.6, LOUNGE.FLOOR);
+  // Others aboard, none across the table from you, and the captain
+  const sat = LOUNGE.FLOOR + 2.15;
+  traveller(b, 5.7, sat, 12.7, [0, 1], 'paper');
+  traveller(b, -5.7, sat, 12.7, [0, 1], 'book');
+  traveller(b, -5.7, sat, 19.3, [0, -1], 'gaze', 0.95);
+  traveller(b, 7.1, LOUNGE.FLOOR + 2.1, 42.9, [-1, 0], 'doze');
+  traveller(b, wx, FLOOR + 2.85, wz - 1.35, [0, 1], 'captain', -0.12);
   light(b);
 
   // Lamps along the ceiling (they keep their color)
@@ -265,36 +315,206 @@ export function gondolaRoom() {
   return b.geometry(false);
 }
 
-// A round-backed wicker chair at (x, z), facing `way` along the ship
-function chair(b, x, z, way, y) {
-  const deep = (d0, d1) => [z + way * d0, z + way * d1].sort((p, q) => p - q);
-  const part = (x0, x1, y0, y1, d0, d1, hex) => {
-    const [z0, z1] = deep(d0, d1);
-    box(b, x + x0, x + x1, y + y0, y + y1, z0, z1, hex);
+// A round woven armchair at (x, z), facing `way` along the ship
+function chair(b, x, z, way, y, hue = CUSHION) {
+  const [cols, rows, far] = [12, 4, 1.95];
+  // (its back and arms: a, round from behind; up, from the seat to the rim)
+  const at = (a, up, out = 0) => {
+    const c = Math.max(0, Math.cos(a));
+    const high = 2.85 + 1.55 * c * c * (3 - 2 * c);
+    const wide = 1.42 + 0.2 * up + out;
+    const [px, pz] = [Math.sin(a) * wide, Math.cos(a) * wide * 0.92];
+    return [x + px, y + 1.1 + (high - 1.1) * up, z - way * (pz - 0.1)];
   };
-  part(-1.45, 1.45, 0.25, 1.5, -1.2, 1.3, WICKER_DARK);
-  part(-1.2, 1.2, 1.5, 1.95, -1, 1.3, CUSHION);
-  // Its back in slats round a curve, and arms
-  const slats = 9;
-  for (let i = 0; i < slats; i++) {
-    const at = (k) => {
-      const a = ((k / slats) * 1.24 - 0.62) * Math.PI;
-      return [x + Math.sin(a) * 1.55, z - way * (Math.cos(a) * 1.35 - 0.1)];
-    };
-    const [p, q] = [at(i + 0.04), at(i + 0.96)];
-    const high = 3.3 + 1.1 * Math.cos(((i + 0.5) / slats - 0.5) * 2.4);
-    for (const toward of [false, true]) {
+  const angle = (k) => (k / cols - 0.5) * 2 * far;
+  for (let k = 0; k < cols; k++) {
+    const [a0, a1] = [angle(k), angle(k + 1)];
+    for (let r = 0; r < rows; r++) {
+      const [u0, u1] = [r / rows, (r + 1) / rows];
+      const hex = (k + r) % 2 ? WICKER : WICKER_DARK;
+      const middle = [x, y + 2, z];
+      b.quad(at(a0, u0), at(a1, u0), at(a1, u1), at(a0, u1), hex, middle, true);
       b.quad(
-        [p[0], y + 1.2, p[1]],
-        [q[0], y + 1.2, q[1]],
-        [q[0], y + high, q[1]],
-        [p[0], y + high, p[1]],
-        i % 2 ? WICKER : WICKER_DARK,
-        [x, y + 2, z],
-        toward
+        at(a0, u0, 0.12),
+        at(a1, u0, 0.12),
+        at(a1, u1, 0.12),
+        at(a0, u1, 0.12),
+        hex,
+        middle
       );
     }
-    beam(b, [p[0], y + high, p[1]], [q[0], y + high, q[1]], 0.16, WICKER);
+    limb(b, at(a0, 1, 0.06), at(a1, 1, 0.06), 0.14, 0.14, WICKER, false);
+  }
+  // (the arms' ends)
+  for (const k of [0, cols]) {
+    limb(
+      b,
+      at(angle(k), 0, 0.06),
+      at(angle(k), 1.02, 0.06),
+      0.15,
+      0.15,
+      WICKER
+    );
+  }
+  loft(
+    b,
+    [
+      [y + 0.1, 0.02, 0.02],
+      [y + 0.1, 1.3, 1.2],
+      [y + 1.2, 1.5, 1.4],
+      [y + 1.62, 1.44, 1.34],
+      [y + 1.63, 0.02, 0.02],
+    ].map(([h, w, d]) => [h, w, d, z, x]),
+    14,
+    (i, k) => (i === 3 ? WICKER : k % 2 ? WICKER : WICKER_DARK),
+    'y'
+  );
+  // A cushion to sit on, and one for your back
+  pad(
+    b,
+    [x - 1.12, y + 1.62, z - way * 0.95],
+    [2.24, 0, 0],
+    [0, 0, way * 2.15],
+    [0, 0.42, 0],
+    CUSHION,
+    0.22
+  );
+  pad(
+    b,
+    [x - 0.82, y + 2.1, z - way * 1.0],
+    [1.64, 0, 0],
+    [0, 1.5, way * -0.12],
+    [0, 0.05, way * 0.34],
+    hue,
+    0.3
+  );
+}
+
+// A settee under the windows, facing across the lounge
+function settee(b, s, z, y) {
+  const [x, half] = [s * 7.9, 2.9];
+  const part = (d0, d1, y0, y1, z0, z1, hex) => {
+    const [x0, x1] = [x - s * d0, x - s * d1].sort((p, q) => p - q);
+    box(b, x0, x1, y + y0, y + y1, z0, z1, hex);
+  };
+  part(0, 2.3, 0.3, 1.5, z - half, z + half, WICKER_DARK);
+  part(0, 0.3, 1.5, 2.75, z - half, z + half, WICKER_DARK);
+  for (const e of [-1, 1]) {
+    const [z0, z1] = [z + e * (half - 0.1), z + e * (half + 0.3)];
+    part(0, 2.35, 0.2, 2.75, Math.min(z0, z1), Math.max(z0, z1), WICKER);
+    pad(
+      b,
+      [x - s * 0.3, y + 1.5, z + e * 0.03],
+      [s * -2, 0, 0],
+      [0, 0, e * 2.75],
+      [0, 0.45, 0],
+      CUSHION,
+      0.2
+    );
+    pad(
+      b,
+      [x - s * 0.3, y + 1.95, z + e * (half - 1.5)],
+      [0, 0.95, 0],
+      [0, 0, e * 1.3],
+      [s * -0.32, 0, 0],
+      e > 0 ? RED : PANEL,
+      0.24
+    );
+  }
+}
+
+// Shelves of books against the wall at z, facing back down the lounge
+function bookcase(b, x0, x1, y, z) {
+  const COVERS = [0x8c3f34, 0x3b6a70, 0xc49a4e, 0x55673f, 0x5b4668, 0xd9c9a6];
+  box(b, x0 + 0.05, x1 - 0.05, y, y + 6.4, z - 0.12, z, WOOD_DARK);
+  for (const x of [x0, x1 - 0.16]) {
+    box(b, x, x + 0.16, y, y + 6.6, z - 1, z - 0.02, WOOD);
+  }
+  for (let k = 0; k < 5; k++) {
+    const shelf = y + 0.4 + k * 1.5;
+    box(b, x0 + 0.1, x1 - 0.1, shelf - 0.14, shelf, z - 0.97, z - 0.03, WOOD);
+    if (k === 4) continue;
+    let x = x0 + 0.22;
+    for (let n = 0; x < x1 - 0.5; n++) {
+      const seed = (n * 7 + k * 5) % 11;
+      const wide = 0.13 + (seed % 4) * 0.035;
+      // (a gap now and then, or a globe)
+      if (seed !== 3) {
+        const high = 0.82 + (seed % 5) * 0.09;
+        const front = z - 0.8 - (seed % 3) * 0.05;
+        box(
+          b,
+          x,
+          x + wide,
+          shelf,
+          shelf + high,
+          front,
+          z - 0.2,
+          COVERS[(n + k * 2) % 6]
+        );
+        const [p, q] = [x + 0.01, x + wide - 0.01];
+        const [low, top] = [shelf + high * 0.7, shelf + high * 0.78];
+        const at = front - 0.015;
+        b.quad([p, low, at], [q, low, at], [q, top, at], [p, top, at], CLOTH, [
+          x,
+          low,
+          z,
+        ]);
+      }
+      x += wide + 0.02;
+    }
+  }
+}
+
+// The tour's chart on the back wall, its corner at (x, y) on the plane z
+function chart(b, x, y, z) {
+  const on = (u, v, d) => [x + u, y + v, z + d];
+  const flat = (u0, u1, v0, v1, d, hex) =>
+    b.quad(
+      on(u0, v0, d),
+      on(u1, v0, d),
+      on(u1, v1, d),
+      on(u0, v1, d),
+      hex,
+      on(2, 1.7, -5)
+    );
+  box(b, x, x + 4, y, y + 3.4, z, z + 0.18, BRASS);
+  flat(0.15, 3.85, 0.15, 3.25, 0.2, 0x8fbcc9);
+  for (let k = 1; k < 5; k++)
+    flat(k * 0.77, k * 0.77 + 0.02, 0.15, 3.25, 0.21, 0xb9d6da);
+  for (let k = 1; k < 4; k++)
+    flat(0.15, 3.85, k * 0.82, k * 0.82 + 0.02, 0.21, 0xb9d6da);
+  for (const [u, v, r, hex, d] of [
+    [1.9, 1.75, 1.02, 0xe8dcae, 0.22],
+    [1.9, 1.75, 0.92, 0x9dbb74, 0.23],
+    [2.25, 2.1, 0.36, 0xb99a6d, 0.24],
+    [2.3, 2.15, 0.17, CLOTH, 0.25],
+    [3.4, 0.75, 0.24, 0x9dbb74, 0.23],
+    [0.5, 2.7, 0.17, 0x9dbb74, 0.23],
+  ]) {
+    const n = 14;
+    const coast = (i) => {
+      const a = (i / n) * Math.PI * 2;
+      const wob =
+        r * (1 + 0.16 * Math.sin(a * 3 + u) + 0.1 * Math.sin(a * 5 + v));
+      return on(u + Math.cos(a) * wob, v + Math.sin(a) * wob, d);
+    };
+    for (let i = 0; i < n; i++) {
+      b.quad(
+        coast(i),
+        coast(i + 1),
+        on(u, v, d),
+        on(u, v, d),
+        hex,
+        on(u, v, -5)
+      );
+    }
+  }
+  // The way round, in red dashes
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    const [u, v] = [1.95 + Math.cos(a) * 1.35, 1.72 + Math.sin(a) * 1.2];
+    flat(u - 0.05, u + 0.05, v - 0.03, v + 0.03, 0.26, RED);
   }
 }
 
