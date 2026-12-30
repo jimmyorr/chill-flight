@@ -19,7 +19,7 @@ jobs:
       - name: Add a field that takes the keyboard after 9 s
         run: |
           perl -0pi -e 's#</body>#<script>setTimeout(()=>{const i=document.createElement("input");i.style.cssText="position:fixed;top:120px;left:20px;z-index:999999;font-size:20px;background:white;color:black";document.body.append(i);i.focus()},9000)</script></body>#' index.html
-          sed -i '' -E 's#<script type="module"[^>]*></script>##' index.html; ! grep -n 'type="module"' index.html
+          perl -0pi -e 's#<script type="module".*?</script>##gs' index.html
       - run: npx vite build && npx cap sync ios
       - name: Build
         run: |
