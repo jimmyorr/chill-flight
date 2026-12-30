@@ -28,6 +28,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class BridgeViewController: CAPBridgeViewController, WKScriptMessageHandler {
     private var launchCover: UIView?
 
+    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        return GameWebView(frame: frame, configuration: configuration)
+    }
+
     override func capacitorDidLoad() {
         guard let webView = webView,
               let cover = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()?.view
@@ -57,5 +61,12 @@ class BridgeViewController: CAPBridgeViewController, WKScriptMessageHandler {
         }, completion: { _ in
             cover.removeFromSuperview()
         })
+    }
+}
+
+/// Drops the bar of arrows and "Done" that web forms get above the keyboard
+class GameWebView: WKWebView {
+    override var inputAccessoryView: UIView? {
+        return nil
     }
 }
