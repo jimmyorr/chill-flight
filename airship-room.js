@@ -7,7 +7,7 @@
 import {Builder} from './rail-models.js';
 import {box} from './ferry-models.js';
 import {beam} from './cable-models.js';
-import {laid, limb, pad, traveller, turned} from './ride-models.js';
+import {laid, limb, pad, turned} from './ride-models.js';
 import {loft} from './ski-models.js';
 
 const WOOD = 0x96603c;
@@ -292,13 +292,6 @@ export function gondolaRoom() {
   }
   bookcase(b, 4.76, 7.9, LOUNGE.FLOOR, 47.7);
   fern(b, -6.6, 46.6, LOUNGE.FLOOR);
-  // Others aboard, none across the table from you, and the captain
-  const sat = LOUNGE.FLOOR + 2.15;
-  traveller(b, 5.7, sat, 12.7, [0, 1], 'paper');
-  traveller(b, -5.7, sat, 12.7, [0, 1], 'book');
-  traveller(b, -5.7, sat, 19.3, [0, -1], 'gaze', 0.95);
-  traveller(b, 7.1, LOUNGE.FLOOR + 2.1, 42.9, [-1, 0], 'doze');
-  traveller(b, wx, FLOOR + 2.85, wz - 1.35, [0, 1], 'captain', -0.12);
   light(b);
 
   // Lamps along the ceiling (they keep their color)

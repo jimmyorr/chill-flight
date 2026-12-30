@@ -109,7 +109,7 @@ GONDOLA_SEATS.forEach(({x, y, z}, k) => {
   );
 });
 const triangles = gondolaRoom().attributes.position.count / 3;
-check(triangles < 15000, `the room is light to draw (${triangles} triangles)`);
+check(triangles < 12000, `the room is light to draw (${triangles} triangles)`);
 
 if (failed) process.exit(1);
 console.log('All airship checks passed.');
