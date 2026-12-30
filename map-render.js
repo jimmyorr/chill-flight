@@ -3,6 +3,7 @@
 // hillshade from map-palette.js. The in-game map's tile workers
 // (map-worker.js, or the main thread if workers can't run) and the map
 // export page (debug/debug-export-map.html) draw with it.
+import {STRIP, toWorld} from './golf-island.js';
 import {railXAt} from './rail-logic.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
 import {simplex as defaultSimplex} from './noise.js';
@@ -101,6 +102,7 @@ export function renderMapRows({
   }
   if (mode !== 'gray' && !ChillFlightLogic.customMap) {
     drawRoads(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd);
+    drawStrip(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd);
   }
   return pixels;
 }
@@ -334,5 +336,49 @@ function drawRoads(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd) {
       }
       paintSpan(pixels, row, width, x0, upp, road.minX, road.maxX, accessAlpha);
     });
+  }
+}
+
+// --- THE GOLF ISLAND'S RUNWAY ---
+// The dirt strip you land on, on its mown grass: a slanting bar from end to
+// end (golf-island.js), as wide as it lies there
+const DIRT_COLOR = [146, 108, 72];
+const MOWN_COLOR = [203, 211, 158];
+const SLICES = 4; // of a pixel's height, for smooth edges
+
+function drawStrip(pixels, simplex, x0, z0, upp, width, rowStart, rowEnd) {
+  const from = toWorld(...STRIP.from);
+  const to = toWorld(...STRIP.to);
+  const long = Math.hypot(to.x - from.x, to.z - from.z);
+  const ux = (to.x - from.x) / long;
+  const uz = (to.z - from.z) / long;
+  const minHalf = upp * 0.75;
+  const [z1, z2] = [z0 + rowStart * upp, z0 + rowEnd * upp];
+  if (from.x - 60 > x0 + width * upp || to.x + 60 < x0) return;
+  if (from.z - 60 > z2 || to.z + 60 < z1) return;
+  // (it's open sea there with golf turned off)
+  const [mx, mz] = [(from.x + to.x) / 2, (from.z + to.z) / 2];
+  const high = ChillFlightLogic.getElevation(mx, mz, simplex, CONSTANTS);
+  if (high < CONSTANTS.WATER_LEVEL) return;
+  for (const [half, over, color, alpha] of [
+    [36, 14, MOWN_COLOR, 0.65],
+    [16, 0, DIRT_COLOR, 0.95],
+  ]) {
+    const wide = Math.max(half, minHalf);
+    // (blended in slices, which come to `alpha` together)
+    const part = 1 - (1 - alpha) ** (1 / SLICES);
+    for (let r = 0; r < rowEnd - rowStart; r++) {
+      for (let i = 0; i < SLICES; i++) {
+        const z = z0 + (rowStart + r + (i + 0.5) / SLICES) * upp - from.z;
+        // Where this slice is between its sides, and between its ends
+        const sides = [(z * ux - wide) / uz, (z * ux + wide) / uz];
+        const ends = [(-over - z * uz) / ux, (long + over - z * uz) / ux];
+        const left = Math.max(sides[0], ends[0]);
+        const right = Math.min(sides[1], ends[1]);
+        if (left >= right) continue;
+        const [a, b] = [from.x + left, from.x + right];
+        paintSpan(pixels, r, width, x0, upp, a, b, part, color);
+      }
+    }
   }
 }

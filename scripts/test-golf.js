@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
-import {inland} from '../golf-island.js';
+import {STRIP, inland, toWorld} from '../golf-island.js';
+import {renderMapRows} from '../map-render.js';
 import {generateChunkData} from '../terrain-gen.js';
 import {
   CLUBS,
@@ -751,6 +752,27 @@ for (let day = 0; day < 12; day++) {
           `${name}:${(geo.index ? geo.index.count : geo.attributes.position.count) / 3}`
       )
       .join(', ')})`
+  );
+}
+
+// The island's dirt runway is on the map, in close and from far out
+{
+  const mid = toWorld(
+    (STRIP.from[0] + STRIP.to[0]) / 2,
+    (STRIP.from[1] + STRIP.to[1]) / 2
+  );
+  const redOver = (x, z, upp) => {
+    const [r, g] = renderMapRows({
+      ...{x0: x - upp / 2, z0: z - upp / 2, upp, simplex},
+      ...{width: 1, rowStart: 0, rowEnd: 1},
+    });
+    return r - g;
+  };
+  const seen = [2, 12].map((upp) => redOver(mid.x, mid.z, upp));
+  const beside = redOver(mid.x + 120, mid.z, 2);
+  check(
+    seen.every((d) => d > 25) && beside < 20,
+    `The runway is on the map (${seen.join(', ')} redder, ${beside} beside it)`
   );
 }
 
