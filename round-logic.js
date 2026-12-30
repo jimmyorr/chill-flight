@@ -547,7 +547,9 @@ const WOOD = {...PINES, FROM: 300, IN: 36, MORE: 0.3};
 const planted = new WeakMap();
 /** Those trees: [{x, z, size, roll (0 to 1)}], more of them lower down. */
 export const roundTrees = (line) =>
-  plantAlong(line, line.round, line.wild ? WOOD : PINES);
+  line.round // (some worlds have no way round one of their mountains)
+    ? plantAlong(line, line.round, line.wild ? WOOD : PINES)
+    : [];
 /** Trees along `round` (or a branch), in clumps, clear of every other run. */
 export function plantAlong(line, round, {FROM, TO, APART, IN, OUT, MORE}) {
   let trees = planted.get(round);

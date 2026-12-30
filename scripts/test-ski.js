@@ -783,5 +783,20 @@ check(
   );
 }
 
+// A world where one of the mountains has no way round it (the game wouldn't
+// start there)
+{
+  ChillFlightLogic.WORLD_SEED = 20270108;
+  simplex.seed(20270108);
+  const height = (x, z) =>
+    ChillFlightLogic.getElevation(x, z, simplex, CONSTANTS);
+  const lines = ChillFlightLogic.cableLines();
+  check(
+    lines.some((line) => !line.round) &&
+      lines.every((line) => jumpsOn(line, 20270108, height).length > 0),
+    'a mountain with no way round it still has its jumps'
+  );
+}
+
 if (failed) process.exit(1);
 console.log('All skiing checks passed.');
