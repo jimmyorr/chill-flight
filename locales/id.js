@@ -1371,6 +1371,12 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'Masuk!',
+  'Hit the pin!': 'Kena tiang bendera!',
+  'In off the pin!': 'Masuk lewat tiang bendera!',
+  'In from the sand!': 'Masuk dari pasir!',
+  'Chip-in: {far}!': 'Chip langsung masuk: {far}!',
+  'Holed out: {far}!': 'Masuk dari {far}!',
+  'Long putt: {far}!': 'Putt panjang: {far}!',
   'Hole {hole} · Par {par} · Shot {shot}':
     'Lubang {hole} · Par {par} · Pukulan {shot}',
   'Out of bounds. Have another go from the same place.':

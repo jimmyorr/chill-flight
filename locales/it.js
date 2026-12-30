@@ -1364,6 +1364,12 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'In buca!',
+  'Hit the pin!': 'Asta colpita!',
+  'In off the pin!': 'Dentro dopo aver colpito l’asta!',
+  'In from the sand!': 'In buca dalla sabbia!',
+  'Chip-in: {far}!': 'Chip in buca: {far}!',
+  'Holed out: {far}!': 'In buca da {far}!',
+  'Long putt: {far}!': 'Putt lungo: {far}!',
   'Hole {hole} · Par {par} · Shot {shot}':
     'Buca {hole} · Par {par} · Colpo {shot}',
   'Out of bounds. Have another go from the same place.':

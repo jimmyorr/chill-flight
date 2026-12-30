@@ -546,6 +546,37 @@ for (let day = 0; day < 12; day++) {
     `All ${ChillFlightLogic.PLANE_COLORS.length} plane liveries map cleanly to golfer outfits`
   );
 
+  // The pin's solid for a ball through the air, and out for a putt
+  const atPin = (vx, y, wide = 0, flew = true) => {
+    const b = {...newBall(cup.x - 6, y, cup.z + wide), vx};
+    Object.assign(b, {air: y > 0, flew, moving: true});
+    let rang = 0;
+    for (let i = 0; i < 1200 && b.moving; i++) {
+      stepBall(b, hole, flat, 1 / 60, null);
+      rang = Math.max(rang, b.rang);
+    }
+    return {b, rang, off: Math.hypot(b.x - cup.x, b.z - cup.z) / M};
+  };
+  const square = atPin(60, 6);
+  const side = atPin(60, 6, 0.45);
+  const softly = atPin(24, 0.5);
+  check(
+    square.rang > 50 &&
+      square.off < 3 &&
+      square.b.x < cup.x + 1 &&
+      side.rang > 0 &&
+      Math.abs(side.b.z - cup.z) > 0.5 &&
+      softly.rang > 0 &&
+      softly.b.holed,
+    `A ball that hits the pin drops near it (${square.off.toFixed(1)} m), glances off or falls in`
+  );
+  check(
+    !atPin(60, 30).rang &&
+      !atPin(60, 6, 0.8).rang &&
+      !atPin(30, 0, 0, false).rang,
+    'One over it or past it goes by, and it is out for a putt'
+  );
+
   // Tree trunk bounce vs. leafy canopy pass-through slowdown
   const trunkBall = {...newBall(-1.2, 6, 0), vx: 60, vy: 0, vz: 0, air: true};
   const trunkHit = hitTree(trunkBall, 0, 0, 0, 14, 40, 2.0, 11, 1 / 60);

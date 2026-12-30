@@ -98,6 +98,7 @@ import {
   playApplause,
   playBallDrop,
   playBallLand,
+  playPinHit,
   playChime,
   playGolfHit,
   playSplash,
@@ -589,7 +590,7 @@ root.innerHTML = `
     <button type="button" class="golf-slopes" aria-pressed="false" hidden></button>
     <button type="button" class="golf-scout" aria-pressed="false"></button>
   </div>
-  <div class="golf-result" hidden><b></b><span></span><table></table></div>
+  <div class="golf-result" hidden><b></b><em></em><span></span><table></table></div>
   <div class="ski-end" hidden>
     <button type="button" class="ski-again"></button>
     <button type="button" class="ski-back"></button>
@@ -617,6 +618,7 @@ const slopesBtn = find('.golf-slopes');
 const scoutBtn = find('.golf-scout');
 const resultEl = find('.golf-result');
 const resultTop = find('.golf-result b');
+const resultHow = find('.golf-result em');
 const resultLine = find('.golf-result span');
 const resultTable = find('.golf-result table');
 const end = find('.ski-end');
@@ -668,6 +670,22 @@ function resultName(strokes, par) {
   if (over === 0) return t('Par!');
   if (over === 1) return t('Bogey');
   return t('In the hole!');
+}
+
+// What was special about how it went in, whatever the score, if anything was
+const LONG_PUTT = 8 * M;
+const struckFrom = {far: 0, lie: '', rang: false};
+function howItWentIn() {
+  const {far, rang} = struckFrom;
+  if (rang) return t('In off the pin!');
+  if (CLUBS[club].putts) {
+    return far < LONG_PUTT ? '' : t('Long putt: {far}!', {far: length(far)});
+  }
+  if (shots === 1) return ''; // (that's a hole in one)
+  if (struckFrom.lie === 'sand') return t('In from the sand!');
+  return far < 40 * M
+    ? t('Chip-in: {far}!', {far: length(far)})
+    : t('Holed out: {far}!', {far: length(far)});
 }
 
 // --- THE ROUND ---
@@ -950,6 +968,11 @@ function throwGround(where, hard, dx, dz) {
 
 function strike() {
   const c = CLUBS[club];
+  Object.assign(struckFrom, {
+    far: Math.hypot(hole.cup.x - ball.x, hole.cup.z - ball.z),
+    lie,
+    rang: false,
+  });
   hit(ball, c, struck.far, struck.yaw, struck.drift, hole);
   shots++;
   trail.length = 0;
@@ -999,6 +1022,9 @@ function finish() {
   scores.push(shots);
   const over = scores.length >= course.holes.length;
   resultTop.textContent = resultName(shots, hole.par);
+  const how = howItWentIn();
+  resultHow.textContent = how;
+  resultHow.hidden = !how;
   resultLine.textContent = '';
   if (over) {
     const round = sum(scores);
@@ -1023,7 +1049,7 @@ let told = 0;
 function tellResult(all = false) {
   if (told < 1 && (all || clock > COME.BEAT * 0.6)) {
     told = 1;
-    playApplause(shots <= hole.par ? 1 : 0.6);
+    playApplause(shots <= hole.par || !resultHow.hidden ? 1 : 0.6);
   }
   if (told < 2 && (all || clock > come.time + TELL.NAME)) {
     told = 2;
@@ -1430,6 +1456,11 @@ export function updateGolf() {
           windYaw +
           Math.sin(time * (3.2 + spd * 0.55)) *
             (0.045 + Math.min(0.16, spd * 0.018));
+        // (and shakes when the ball's hit the pole)
+        const since = time - shaken.at;
+        const shake = since < 2.5 ? shaken.hard * Math.exp(-since * 2.4) : 0;
+        flag.rotation.x = shake * Math.sin(since * 25);
+        flag.rotation.z = shake * Math.sin(since * 21 + 1);
         flag.updateMatrix();
       }
       if (grid) {
@@ -1516,9 +1547,21 @@ function hitThings(delta) {
   }
 }
 
+const shaken = {at: -9, hard: 0}; // The flag, when the ball last hit it
+function hitFlag() {
+  const hard = Math.min(1, ball.rang / 90);
+  struckFrom.rang = true;
+  Object.assign(shaken, {at: time, hard: 0.03 + 0.06 * hard});
+  if (quiet) return;
+  playPinHit(0.4 + 0.6 * hard);
+  uiImpactHaptic('MEDIUM');
+  if (!ball.holed) say(t('Hit the pin!'), 2200);
+}
+
 function moveBall(delta) {
   // Beyond the hole, the land isn't level with what's under it
   stepBall(ball, hole, ground, delta);
+  if (ball.rang) hitFlag();
   hitThings(delta);
   if (ball.bounced > 2 && !quiet) {
     const how = lieAt(hole, ball.x, ball.z);
@@ -1762,7 +1805,9 @@ function drawGolfer(delta) {
       pose[joint] -= pose[joint] * settle;
     }
     pose.look = 0.45;
-    react(pose, Math.max(0, clock - come.time), shots - hole.par);
+    // (arms up for a good one, whatever the score)
+    const over = resultHow.hidden ? shots - hole.par : -1;
+    react(pose, Math.max(0, clock - come.time), over);
     pose.look = head + (pose.look - head) * (1 - Math.exp(-delta * 7));
     clubUp = 0;
   } else {

@@ -882,6 +882,34 @@ export function playBallLand(lie, loud = 1, force = false) {
   });
 }
 
+/** Off the flagstick: a clank that rings on a little. */
+export function playPinHit(loud = 1, force = false) {
+  if (!golfReady(force)) return;
+  const s = THREE.MathUtils.clamp(loud, 0, 1);
+  const now = ctx.currentTime;
+  for (const [freq, gain, decay] of [
+    [1180, 0.16, 0.34],
+    [2790, 0.09, 0.22],
+    [4630, 0.05, 0.12],
+  ]) {
+    tone(now, {
+      type: 'triangle',
+      freq,
+      freqEnd: freq * 0.985,
+      gain: gain * s,
+      attack: 0.001,
+      decay,
+    });
+  }
+  noiseBurst(now, {
+    type: 'highpass',
+    freq: 3000,
+    gain: 0.12 * s,
+    attack: 0.001,
+    decay: 0.02,
+  });
+}
+
 /** Into the cup: a hollow rattle. */
 export function playBallDrop(force = false) {
   if (!golfReady(force)) return;

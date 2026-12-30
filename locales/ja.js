@@ -1343,6 +1343,12 @@ export default {
   'Par!': 'パー！',
   Bogey: 'ボギー',
   'In the hole!': 'カップイン！',
+  'Hit the pin!': 'ピンに当たった！',
+  'In off the pin!': 'ピンに当たってカップイン！',
+  'In from the sand!': 'バンカーから直接イン！',
+  'Chip-in: {far}!': 'チップイン：{far}！',
+  'Holed out: {far}!': '{far}から直接イン！',
+  'Long putt: {far}!': 'ロングパット：{far}！',
   'Hole {hole} · Par {par} · Shot {shot}':
     'ホール{hole} · パー{par} · {shot}打目',
   'Out of bounds. Have another go from the same place.':

@@ -1328,6 +1328,12 @@ export default {
   'Par!': '파!',
   Bogey: '보기',
   'In the hole!': '홀에 들어갔어요!',
+  'Hit the pin!': '깃대를 맞혔어요!',
+  'In off the pin!': '깃대 맞고 들어갔어요!',
+  'In from the sand!': '모래에서 바로 넣었어요!',
+  'Chip-in: {far}!': '칩인: {far}!',
+  'Holed out: {far}!': '{far}에서 바로 넣었어요!',
+  'Long putt: {far}!': '긴 퍼트: {far}!',
   'Hole {hole} · Par {par} · Shot {shot}':
     '{hole}번 홀 · 파 {par} · {shot}번째 샷',
   'Out of bounds. Have another go from the same place.':

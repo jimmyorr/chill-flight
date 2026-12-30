@@ -921,6 +921,10 @@ const CUP_CATCH = 1.12;
 const CATCH_TURN = 26; // (how fast it turns to the hole, a second)
 const CUP_PULL = 2.4; // One dying within this (0.6 m) leans in
 const CUP_PULL_EXTRA = 1.15 * M; // Net pull over green drag so dying balls never freeze on the rim
+// The pin: the pole's thin, but the ball's drawn big, so it's hit when it looks
+// it. It takes most of the ball's pace, square on nearly all of it, and the
+// harder it's hit the more comes back
+const PIN = {R: 0.6, HIGH: 15, SOFT: 0.05, HARD: 0.2, FAST: 28 * M, PAST: 0.55};
 
 export const newBall = (x, y, z) => ({
   x,
@@ -936,6 +940,7 @@ export const newBall = (x, y, z) => ({
   spin: 0,
   curlX: 0, // How it bends through the air, a second each second
   curlZ: 0,
+  rang: 0, // How hard it hit the pin in the last steps (units a second)
   bounced: 0, // How hard it landed in the last step (units a second)
   owed: 0,
 });
@@ -993,8 +998,28 @@ function slopeAt(ground, x, z) {
   return _slope;
 }
 
-function stepOnce(ball, hole, ground, wind) {
+// Into the pin and off it: dropping beside it, or in, or off to one side
+function hitPin(ball, {cup}, ground) {
+  const dx = ball.x - cup.x;
+  const dz = ball.z - cup.z;
+  const gap = Math.hypot(dx, dz);
+  if (gap >= PIN.R || ball.y > ground(cup.x, cup.z) + PIN.HIGH) return;
+  const speed = Math.hypot(ball.vx, ball.vz);
+  const [ux, uz] = gap > 0.01 ? [dx / gap, dz / gap] : [0, 0];
+  const into = -(ball.vx * ux + ball.vz * uz);
+  if (into <= 0 || speed < DROPS_AT / 2) return;
+  const back = into * (PIN.SOFT + PIN.HARD * Math.min(1, into / PIN.FAST));
+  ball.vx = (ball.vx + into * ux) * PIN.PAST + back * ux;
+  ball.vz = (ball.vz + into * uz) * PIN.PAST + back * uz;
+  ball.vy *= 0.5;
+  ball.curlX = ball.curlZ = 0;
+  ball.rang = Math.max(ball.rang, into);
+}
+
+function stepOnce(ball, hole, ground, wind, pin = true) {
   const h = STEP;
+  // (it's out for a putt)
+  if (pin && ball.flew) hitPin(ball, hole, ground);
   const cx = hole.cup.x - ball.x;
   const cz = hole.cup.z - ball.z;
   if (ball.air) {
@@ -1126,7 +1151,7 @@ function drop(ball, hole) {
 /** Brings the ball on by `delta` seconds, in steps that are always the same
  *  size. `ground(x, z)` is the height of what it's on. */
 export function stepBall(ball, hole, ground, delta, wind = hole.wind) {
-  ball.bounced = 0;
+  ball.bounced = ball.rang = 0;
   ball.owed += delta;
   while (ball.owed >= STEP && ball.moving) {
     ball.owed -= STEP;
@@ -1154,7 +1179,8 @@ export function tryShot(
   let time = 0;
   while (b.moving && time < 12) {
     const {x, z} = b;
-    for (let k = 0; k < 4 && b.moving; k++) stepOnce(b, hole, ground, null);
+    for (let k = 0; k < 4 && b.moving; k++)
+      stepOnce(b, hole, ground, null, false);
     time += STEP * 4;
     if (!club.putts && b.bounced) break;
     gone += Math.hypot(b.x - x, b.z - z);

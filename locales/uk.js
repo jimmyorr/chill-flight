@@ -1360,6 +1360,12 @@ export default {
   'Par!': 'Пар!',
   Bogey: 'Богі',
   'In the hole!': 'У лунці!',
+  'Hit the pin!': 'Влучання у флагшток!',
+  'In off the pin!': 'У лунку від флагштока!',
+  'In from the sand!': 'У лунку з піску!',
+  'Chip-in: {far}!': 'Чип у лунку: {far}!',
+  'Holed out: {far}!': 'У лунку з {far}!',
+  'Long putt: {far}!': 'Довгий пат: {far}!',
   'Hole {hole} · Par {par} · Shot {shot}':
     'Лунка {hole} · Пар {par} · Удар {shot}',
   'Out of bounds. Have another go from the same place.':

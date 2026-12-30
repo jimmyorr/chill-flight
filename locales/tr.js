@@ -1364,6 +1364,12 @@ export default {
   'Par!': 'Par!',
   Bogey: 'Bogey',
   'In the hole!': 'Delikte!',
+  'Hit the pin!': 'Bayrak direğine çarptı!',
+  'In off the pin!': 'Direkten deliğe!',
+  'In from the sand!': 'Kumdan deliğe!',
+  'Chip-in: {far}!': 'Chip ile deliğe: {far}!',
+  'Holed out: {far}!': '{far} mesafeden deliğe!',
+  'Long putt: {far}!': 'Uzun putt: {far}!',
   'Hole {hole} · Par {par} · Shot {shot}':
     'Delik {hole} · Par {par} · Vuruş {shot}',
   'Out of bounds. Have another go from the same place.':

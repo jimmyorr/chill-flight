@@ -1302,6 +1302,12 @@ export default {
   'Par!': '标准杆！',
   Bogey: '柏忌',
   'In the hole!': '进洞了！',
+  'Hit the pin!': '打中旗杆！',
+  'In off the pin!': '碰旗杆进洞！',
+  'In from the sand!': '沙坑直接进洞！',
+  'Chip-in: {far}!': '切杆进洞：{far}！',
+  'Holed out: {far}!': '{far}外直接进洞！',
+  'Long putt: {far}!': '长推进洞：{far}！',
   'Hole {hole} · Par {par} · Shot {shot}':
     '第 {hole} 洞 · 标准杆 {par} · 第 {shot} 杆',
   'Out of bounds. Have another go from the same place.':

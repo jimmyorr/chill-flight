@@ -6846,6 +6846,12 @@ body:is(.photo-mode, .riding)
 .golf-result b {
   font-size: 40px;
 }
+.golf-result em {
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 700;
+  color: #ffd60a;
+}
 .golf-result span {
   font-size: 16px;
 }
@@ -6859,6 +6865,7 @@ body:is(.photo-mode, .riding)
   text-shadow: none;
 }
 .golf-result:not([hidden]) b,
+.golf-result:not([hidden]) em,
 #golf .ski-end:not([hidden]) {
   animation: golf-tell 0.6s ease-out;
 }
