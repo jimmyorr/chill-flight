@@ -4,16 +4,21 @@
   varying vec3 vLocalPosition;
   varying vec3 vSkyDir;
 
+  // (pow() of a negative number is undefined: black or NaN on some phones)
+  float bump(float x) {
+    return exp(-x * x);
+  }
+
   // Smooth atmospheric spectral dispersion (u = 0 violet .. u = 1 red),
   // avoiding the harsh neon cyan/magenta stripes of raw HSV ramps.
   vec3 spectralColor(float u) {
-    float wV = exp(-pow((u - 0.07) / 0.13, 2.0));
-    float wB = exp(-pow((u - 0.24) / 0.14, 2.0));
-    float wC = exp(-pow((u - 0.41) / 0.13, 2.0));
-    float wG = exp(-pow((u - 0.56) / 0.14, 2.0));
-    float wY = exp(-pow((u - 0.72) / 0.13, 2.0));
-    float wO = exp(-pow((u - 0.85) / 0.12, 2.0));
-    float wR = exp(-pow((u - 0.96) / 0.13, 2.0));
+    float wV = bump((u - 0.07) / 0.13);
+    float wB = bump((u - 0.24) / 0.14);
+    float wC = bump((u - 0.41) / 0.13);
+    float wG = bump((u - 0.56) / 0.14);
+    float wY = bump((u - 0.72) / 0.13);
+    float wO = bump((u - 0.85) / 0.12);
+    float wR = bump((u - 0.96) / 0.13);
     vec3 sum = wV * vec3(0.48, 0.30, 0.96)
              + wB * vec3(0.24, 0.58, 1.00)
              + wC * vec3(0.22, 0.86, 0.76)
