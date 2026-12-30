@@ -26,6 +26,7 @@ import {
   planFireworkShow,
   resolveFireworksMode,
   scheduledVenuesForNight,
+  showDetail,
   solveLaunchVelocity,
 } from '../fireworks-logic.js';
 
@@ -261,6 +262,58 @@ function check(name, cond, detail = '') {
         site.z
       )
   );
+}
+
+// 7. A holiday's eight shows fit in the pool (fireworks.js) from beside any of
+//    them, so no star is overwritten while it's still in the sky
+{
+  const POOL = {low: [5120, 0.72], mid: [6144, 0.9], high: [6144, 1]};
+  const venues = buildFireworkVenues(20261231, {fallsLipZ: -4500});
+  const shows = scheduledVenuesForNight(
+    venues,
+    20261231,
+    99,
+    FIREWORK_MODES.HOLIDAY
+  ).map(({venue, timeOffset}) =>
+    planFireworkShow(venue, FIREWORK_MODES.HOLIDAY, 20261231, 99, timeOffset)
+  );
+  for (const [preset, [pool, share]] of Object.entries(POOL)) {
+    let most = 0;
+    let biggest = 0;
+    for (const {x, z} of venues) {
+      const spawned = [];
+      for (const {site, shells} of shows) {
+        const density = share * showDetail(Math.hypot(site.x - x, site.z - z));
+        shells.forEach((shell, i) => {
+          for (const [emitAll, at] of [
+            [emitLaunchSparks, shell.launchAt],
+            [emitBurstSparks, shell.burstAt],
+          ]) {
+            const ends = [];
+            emitAll(
+              shell,
+              at,
+              mulberry32(i),
+              (...args) => ends.push(args[7] + args[8]),
+              density
+            );
+            biggest = Math.max(biggest, ends.length);
+            spawned.push({at, ends});
+          }
+        });
+      }
+      spawned.sort((a, b) => a.at - b.at);
+      let live = [];
+      for (const {at, ends} of spawned) {
+        live = live.filter((end) => end > at).concat(ends);
+        most = Math.max(most, live.length);
+      }
+    }
+    check(
+      `Holiday stars fit the ${preset} pool (${most} of ${pool}, at most ${biggest} a shell)`,
+      most < pool * 0.85 && biggest <= 300
+    );
+  }
 }
 
 if (failed) {

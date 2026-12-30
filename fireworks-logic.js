@@ -573,11 +573,18 @@ function fibSphereDir(i, count, phase, rng, jitter, out) {
   out.z = Math.sin(theta) * r;
 }
 
+// How many of a shell's stars to draw, `dist` units away: all of them up to
+// 2200. A holiday's eight shows share one pool, and far off a burst is small.
+export function showDetail(dist) {
+  const t = clamp((dist - 2200) / 2300, 0, 1);
+  return 1 - 0.86 * t;
+}
+
 const _dir = {x: 0, y: 1, z: 0};
 
 // Emits rising comet core (curved brocade tail), brief launch pad muzzle flash,
 // and pre-scheduled golden ember trail sparks along the climb trajectory.
-export function emitLaunchSparks(shell, launchTime, rng, emit) {
+export function emitLaunchSparks(shell, launchTime, rng, emit, density = 1) {
   const dur = shell.flightDur;
 
   // Brief warm mortar muzzle flash right at the launch pad
@@ -627,7 +634,7 @@ export function emitLaunchSparks(shell, launchTime, rng, emit) {
   );
 
   // Lively golden sparks shedding off the ascending comet
-  const steps = 16;
+  const steps = Math.round(16 * density);
   for (let i = 1; i <= steps; i++) {
     const tk = (i / (steps + 1)) * dur;
     const c = (1 - Math.exp(-COMET_DRAG * tk)) / COMET_DRAG;
@@ -703,7 +710,7 @@ function emitBurstAtmosphere(bx, by, bz, sc, burstTime, pal, rng, emit) {
     r1,
     g1,
     b1,
-    -0.46,
+    -0.3,
     r2,
     g2,
     b2,
@@ -729,7 +736,7 @@ function emitBurstAtmosphere(bx, by, bz, sc, burstTime, pal, rng, emit) {
       r1 * 0.8 + 0.2,
       g1 * 0.8 + 0.2,
       b1 * 0.8 + 0.2,
-      -0.24,
+      -0.15,
       r2 * 0.65 + 0.25,
       g2 * 0.65 + 0.25,
       b2 * 0.65 + 0.25,
@@ -749,7 +756,7 @@ export function emitBurstSparks(shell, burstTime, rng, emit, density = 1) {
   const [r1, g1, b1] = pal.primary;
   const [r2, g2, b2] = pal.secondary;
   const [rt, gt, bt] = pal.tip || pal.secondary;
-  const scaleCount = (n) => Math.max(12, Math.round(n * density));
+  const scaleCount = (n) => Math.max(8, Math.round(n * density));
   const phase = rng() * TAU;
 
   emitBurstAtmosphere(bx, by, bz, sc, burstTime, pal, rng, emit);
@@ -780,9 +787,9 @@ export function emitBurstSparks(shell, burstTime, rng, emit, density = 1) {
         useSec ? 1.0 : wr1,
         useSec ? 0.94 : wg1,
         useSec ? 0.68 : wb1,
-        1.05,
+        1.7,
         1.0,
-        0.58,
+        0.5,
         0.16,
         SPARK_EFFECT.BROCADE
       );
@@ -838,9 +845,9 @@ export function emitBurstSparks(shell, burstTime, rng, emit, density = 1) {
         1.0,
         0.84,
         0.34,
-        0.94,
+        1.35,
         1.0,
-        0.54,
+        0.5,
         0.14,
         SPARK_EFFECT.BROCADE
       );
@@ -1093,37 +1100,40 @@ export function emitBurstSparks(shell, burstTime, rng, emit, density = 1) {
   // 5. GOLDEN PALM + DRAGON-EGG CRACKLE CLOUD: thick arching golden fronds
   //    followed by a dense shimmering crackle-strobe canopy
   if (shell.type === 'crackle') {
-    const fronds = Math.max(8, Math.round(11 * density));
-    const perFrond = 10;
+    const fronds = Math.max(8, Math.round(15 * density));
+    const perFrond = Math.max(2, Math.round(6 * density));
     for (let f = 0; f < fronds; f++) {
-      const a = (f / fronds) * TAU + (rng() - 0.5) * 0.28;
-      const elev = 0.22 + rng() * 0.62;
-      const horiz = Math.sqrt(Math.max(0.05, 1 - elev * elev));
+      // All round, more of them up than down, and each a tight sheaf of
+      // comets with long tails that arch over together
+      const a = f * GOLDEN_ANGLE + phase + (rng() - 0.5) * 0.3;
+      const elev = 0.92 - ((f + 0.5) / fronds) * 1.35;
+      const horiz = Math.sqrt(1 - elev * elev);
       const dx = Math.cos(a) * horiz;
       const dy = elev;
       const dz = Math.sin(a) * horiz;
+      const reach = 172 + rng() * 26;
       for (let k = 0; k < perFrond; k++) {
         const u = (k + 1) / perFrond;
-        const spd = (62 + u * 124) * sc;
+        const spd = reach * (0.76 + 0.24 * u) * sc;
         emit(
           bx,
           by,
           bz,
-          dx * spd + (rng() - 0.5) * 8,
-          dy * spd + (rng() - 0.5) * 8 + 16 * sc,
-          dz * spd + (rng() - 0.5) * 8,
-          0.64,
+          dx * spd + (rng() - 0.5) * 9,
+          dy * spd + (rng() - 0.5) * 9 + 20 * sc,
+          dz * spd + (rng() - 0.5) * 9,
+          0.7,
           burstTime,
-          2.85 + u * 0.85,
-          28.0,
-          (4.8 + u * 2.4) * sc,
+          2.9 + u * 0.9,
+          34.0,
+          (5.0 + u * 2.4) * sc,
           1.0,
-          0.88,
-          0.48,
-          0.76,
+          0.82,
+          0.4,
+          1.25,
           1.0,
-          0.56,
-          0.2,
+          0.5,
+          0.16,
           SPARK_EFFECT.BROCADE
         );
       }
@@ -1222,7 +1232,7 @@ export function emitBurstSparks(shell, burstTime, rng, emit, density = 1) {
   const outerCount = scaleCount(isChrys ? 178 : 158);
   const drag = isChrys ? 0.74 : 0.88;
   const lifeBase = isChrys ? 3.45 : 2.9;
-  const trailDur = isChrys ? 0.74 : 0.44;
+  const trailDur = isChrys ? 1.05 : 0.3;
   const fx = isChrys ? SPARK_EFFECT.BROCADE : SPARK_EFFECT.CLEAN;
 
   for (let i = 0; i < outerCount; i++) {
@@ -1270,7 +1280,7 @@ export function emitBurstSparks(shell, burstTime, rng, emit, density = 1) {
       r2,
       g2,
       b2,
-      isChrys ? 0.44 : 0.3,
+      isChrys ? 0.5 : 0.22,
       r1,
       g1,
       b1,
