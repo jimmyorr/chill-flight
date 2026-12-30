@@ -281,8 +281,13 @@ check('snow gets heavier farther north', deep > edge * 1.3);
 
 // Lightning (lightning-logic.js): strokes, not a random strobe
 {
-  const {lightningTimeline, lightningBrightness, buildLightningBolt} =
-    await import('../lightning-logic.js');
+  const {
+    BOLT,
+    boltRange,
+    lightningTimeline,
+    lightningBrightness,
+    buildLightningBolt,
+  } = await import('../lightning-logic.js');
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   let ok = true;
@@ -327,12 +332,12 @@ check('snow gets heavier farther north', deep > edge * 1.3);
   const boltA = buildLightningBolt(makeRnd(42), {
     topY: 1350,
     botY: 40,
-    maxSegs: 96,
+    maxSegs: 192,
   });
   const boltB = buildLightningBolt(makeRnd(42), {
     topY: 1350,
     botY: 40,
-    maxSegs: 96,
+    maxSegs: 192,
   });
   const trunk = boltA.filter((s) => s.fork === 0);
   const forks = boltA.filter((s) => s.fork > 0);
@@ -351,16 +356,30 @@ check('snow gets heavier farther north', deep > edge * 1.3);
   check(
     'lightning bolt is deterministic and capped to maxSegs',
     boltA.length === boltB.length &&
-      boltA.length <= 96 &&
+      boltA.length <= 192 &&
       boltA[0].x1 === boltB[0].x1
   );
   check(
     'lightning bolt connects cloud top to ground with forked branches',
     finite &&
-      trunk.length === 32 &&
+      trunk.length === 64 &&
       trunk[0].y0 === 1350 &&
       trunk[trunk.length - 1].y1 === 40 &&
       forks.length >= 12
+  );
+  // Each segment starts where the last ended, or on a channel it forks from
+  const ends = new Set(trunk.map((s) => `${s.x1},${s.y1}`));
+  let joined = true;
+  for (const s of forks) {
+    if (!ends.has(`${s.x0},${s.y0}`)) joined = false;
+    ends.add(`${s.x1},${s.y1}`);
+  }
+  check('every fork grows out of the bolt', joined);
+  check(
+    'bolts are far across the land, and a close one is very rare',
+    boltRange(0, false) >= 3000 &&
+      boltRange(1, true) < 2000 &&
+      BOLT.CLOSE_ONE_IN >= 30
   );
   const capped = buildLightningBolt(makeRnd(99), {maxSegs: 24});
   check('lightning bolt honors a lower segment cap', capped.length <= 24);

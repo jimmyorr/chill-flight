@@ -68,131 +68,117 @@ export function lightningBrightness(timeline, age, dt = 0) {
   return v;
 }
 
-// Builds a jagged 3D cloud-to-ground forked lightning channel in local bolt
-// coordinates (X across view, Y downward from topY to botY, Z depth).
-// Returns capped segment list: [{x0, y0, z0, x1, y1, z1, width, fork, prog0, prog1}].
-export function buildLightningBolt(
-  rnd,
-  {topY = 1200, botY = 0, jitter = 210, maxSegs = 96} = {}
-) {
-  const spanY = Math.max(200, topY - botY);
-  const scale = spanY / 1200;
-  const effJitter = jitter * scale;
-  const segments = [];
+// How far off a ground strike's bolt is drawn, in units. Nearly all are well
+// off across the land, so a bolt close by stays a rare sight: one ground
+// strike in CLOSE_ONE_IN, which is minutes of downpour apart, and most of
+// those are behind the player.
+export const BOLT = {
+  CLOSE_ONE_IN: 40,
+  CLOSE: [1300, 1900],
+  FAR: [3200, 5600],
+};
 
-  // 1. Primary cloud-to-ground trunk via 5-level midpoint displacement (32 segs)
-  const mainPts = [
-    {x: (rnd() - 0.5) * effJitter * 0.45, y: topY, z: 0},
-    {x: (rnd() - 0.5) * effJitter * 0.95, y: botY, z: (rnd() - 0.5) * 90},
-  ];
-  let pts = mainPts;
-  let disp = effJitter;
-  for (let level = 0; level < 5; level++) {
+export function boltRange(distance, close) {
+  const [lo, hi] = close ? BOLT.CLOSE : BOLT.FAR;
+  return lo + (hi - lo) * distance;
+}
+
+// A crooked line from a to b: each half bends off by a share of its own
+// length, so it's as jagged close up as from afar
+function crooked(rnd, a, b, levels, bend) {
+  let pts = [a, b];
+  for (let level = 0; level < levels; level++) {
     const next = [pts[0]];
     for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      next.push({
-        x: (a.x + b.x) * 0.5 + (rnd() - 0.5) * disp,
-        y: (a.y + b.y) * 0.5 + (rnd() - 0.5) * disp * 0.14,
-        z: (a.z + b.z) * 0.5 + (rnd() - 0.5) * disp * 0.35,
-      });
-      next.push(b);
+      const p = pts[i];
+      const q = pts[i + 1];
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const off = (rnd() - 0.5) * 2 * bend;
+      // (uneven steps: long runs between tight kinks)
+      const t = 0.35 + rnd() * 0.3;
+      next.push(
+        {
+          x: p.x + dx * t - dy * off,
+          y: p.y + dy * t + dx * off,
+          z: p.z + (q.z - p.z) * t + (rnd() - 0.5) * bend * Math.abs(dy),
+        },
+        q
+      );
     }
     pts = next;
-    disp *= 0.57;
   }
+  return pts;
+}
 
-  const trunkCount = pts.length - 1;
-  for (let i = 0; i < trunkCount && segments.length < maxSegs; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    segments.push({
-      x0: a.x,
-      y0: a.y,
-      z0: a.z,
-      x1: b.x,
-      y1: b.y,
-      z1: b.z,
-      width: 1.0 - (i / trunkCount) * 0.18,
-      fork: 0,
-      prog0: i / trunkCount,
-      prog1: (i + 1) / trunkCount,
-    });
-  }
-
-  // 2. 4-6 jagged, crooked aborted-leader secondary forks + delicate twigs
-  const forkCount = 4 + Math.floor(rnd() * 3);
-  const minStopY = botY + spanY * 0.16;
-  for (let f = 0; f < forkCount && segments.length < maxSegs - 4; f++) {
-    const nodeIdx = 3 + Math.floor(rnd() * (trunkCount - 11));
-    const root = pts[nodeIdx];
-    const rootProg = nodeIdx / trunkCount;
-    const baseSign = f % 2 === 0 ? 1 : -1;
-    const steps = 4 + Math.floor(rnd() * 4);
-    const stepLen = spanY * (0.04 + rnd() * 0.024);
-    let cx = root.x;
-    let cy = root.y;
-    let cz = root.z;
-    let dirX = baseSign * (0.45 + rnd() * 0.65);
-    let dirZ = (rnd() - 0.5) * 0.45;
-    for (let s = 0; s < steps && segments.length < maxSegs; s++) {
-      const u = s / steps;
-      // Sharp crooked kinks along each branch, gradually curving more downward
-      dirX = dirX * 0.72 + (rnd() - 0.5) * 1.05 + baseSign * 0.12 * (1 - u);
-      const nx = cx + dirX * stepLen;
-      const ny = cy - stepLen * (0.72 + rnd() * 0.45);
-      const nz = cz + dirZ * stepLen + (rnd() - 0.5) * effJitter * 0.12;
-      const p0 = Math.min(1, rootProg + (s / trunkCount) * 1.3);
-      const p1 = Math.min(1, rootProg + ((s + 1) / trunkCount) * 1.3);
+// Builds a forked cloud-to-ground lightning channel in local bolt coordinates
+// (X across the view, Y up from botY to topY, Z depth): a trunk, forks that
+// split off downward and give out in the air, and twigs off those. Returns
+// at most maxSegs of {x0, y0, z0, x1, y1, z1, width, fork, prog0, prog1}.
+export function buildLightningBolt(
+  rnd,
+  {topY = 1200, botY = 0, maxSegs = 192} = {}
+) {
+  const span = Math.max(200, topY - botY);
+  const segments = [];
+  const add = (pts, fork, w0, w1, prog0, prog1) => {
+    const n = pts.length - 1;
+    for (let i = 0; i < n && segments.length < maxSegs; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
       segments.push({
-        x0: cx,
-        y0: cy,
-        z0: cz,
-        x1: nx,
-        y1: ny,
-        z1: nz,
-        width: 0.58 * (1 - u * 0.68),
-        fork: 1,
-        prog0: p0,
-        prog1: p1,
+        x0: a.x,
+        y0: a.y,
+        z0: a.z,
+        x1: b.x,
+        y1: b.y,
+        z1: b.z,
+        width: w0 + (w1 - w0) * (i / n),
+        fork,
+        prog0: prog0 + (prog1 - prog0) * (i / n),
+        prog1: prog0 + (prog1 - prog0) * ((i + 1) / n),
       });
+    }
+  };
 
-      // Delicate tertiary twig splitting off an early fork elbow
-      if (s === 1 && rnd() < 0.72 && segments.length < maxSegs - 3) {
-        let tx = nx;
-        let ty = ny;
-        let tz = nz;
-        let tDirX = -Math.sign(dirX || baseSign) * (0.45 + rnd() * 0.55);
-        for (let k = 0; k < 3 && segments.length < maxSegs; k++) {
-          tDirX = tDirX * 0.75 + (rnd() - 0.5) * 0.9;
-          const tnx = tx + tDirX * stepLen * 0.75;
-          const tny = ty - stepLen * (0.52 + rnd() * 0.35);
-          const tnz = tz + (rnd() - 0.5) * effJitter * 0.08;
-          segments.push({
-            x0: tx,
-            y0: ty,
-            z0: tz,
-            x1: tnx,
-            y1: tny,
-            z1: tnz,
-            width: 0.32 * (1 - (k / 3) * 0.64),
-            fork: 2,
-            prog0: p1,
-            prog1: Math.min(1, p1 + 0.05),
-          });
-          tx = tnx;
-          ty = tny;
-          tz = tnz;
-        }
-      }
+  const trunk = crooked(
+    rnd,
+    {x: (rnd() - 0.5) * span * 0.35, y: topY, z: 0},
+    {x: (rnd() - 0.5) * span * 0.15, y: botY, z: 0},
+    6,
+    0.17
+  );
+  add(trunk, 0, 1, 0.85, 0, 1);
 
-      cx = nx;
-      cy = ny;
-      cz = nz;
-      if (ny <= minStopY) break;
+  const progAt = (y) => Math.min(1, Math.max(0, (topY - y) / span));
+  // A side channel from p, leaning `lean` (sideways per unit down)
+  const branch = (p, lean, length, levels, fork, w0) => {
+    const down = length / Math.hypot(1, lean);
+    const end = {
+      x: p.x + lean * down,
+      y: Math.max(botY + span * 0.08, p.y - down),
+      z: p.z + (rnd() - 0.5) * length * 0.3,
+    };
+    if (p.y - end.y < span * 0.02) return null;
+    const pts = crooked(rnd, p, end, levels, 0.17);
+    add(pts, fork, w0, w0 * 0.35, progAt(p.y), progAt(end.y));
+    return pts;
+  };
+  const forks = 4 + Math.floor(rnd() * 4);
+  let side = rnd() < 0.5 ? -1 : 1;
+  for (let f = 0; f < forks; f++) {
+    const at = 6 + Math.floor(rnd() * 42);
+    const lean = side * (0.35 + rnd() * 0.75);
+    if (rnd() < 0.7) side = -side;
+    const length = span * (0.1 + rnd() * rnd() * 0.38);
+    const pts = branch(trunk[at], lean, length, 4, 1, 0.6);
+    if (!pts) continue;
+    const twigs = Math.floor(rnd() * 3);
+    for (let t = 0; t < twigs; t++) {
+      const from = pts[3 + Math.floor(rnd() * 9)];
+      const twigLean = lean + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.5);
+      branch(from, twigLean, length * (0.2 + rnd() * 0.25), 2, 2, 0.35);
     }
   }
-
   return segments;
 }

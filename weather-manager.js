@@ -13,6 +13,8 @@ import {getElevation} from './terrain-geometry.js';
 import {playThunder} from './sfx-events.js';
 import {thunderHaptic} from './haptics.js';
 import {
+  BOLT,
+  boltRange,
   buildLightningBolt,
   lightningBrightness,
   lightningTimeline,
@@ -60,7 +62,7 @@ export var manualCloudSpeed =
 export var showCloudsEnabled = ChillFlightLogic.SHOW_CLOUDS;
 // Pooled single-draw-call forked 3D lightning bolt (0 draw calls when idle,
 // 1 tiny instanced draw call during ground strikes; reflects cleanly on water)
-const MAX_BOLT_SEGS = 96;
+const MAX_BOLT_SEGS = 192;
 const _boltQuad = new THREE.PlaneGeometry(1, 1);
 const _boltGeo = new THREE.InstancedBufferGeometry();
 _boltGeo.index = _boltQuad.index;
@@ -94,7 +96,11 @@ const _boltMat = new THREE.ShaderMaterial({
   depthTest: true,
   side: THREE.DoubleSide,
   forceSinglePass: true,
+  // The brightest wins where segments meet, so the joints don't add up to
+  // a string of beads
   blending: THREE.CustomBlending,
+  blendEquation: THREE.MaxEquation,
+  blendEquationAlpha: THREE.AddEquation,
   blendSrc: THREE.OneFactor,
   blendDst: THREE.OneFactor,
   blendSrcAlpha: THREE.ZeroFactor,
@@ -105,71 +111,61 @@ const _boltMat = new THREE.ShaderMaterial({
     attribute vec3 aSegB;
     attribute vec4 aMeta;
     uniform float uReflBoost;
-    varying vec2 vUv;
-    varying float vFork;
+    varying vec2 vAt; // across, and along from A, in glow radii
+    varying float vLen;
+    varying float vPower;
     varying float vProg;
     varying float vDistFade;
 
     void main() {
       vec4 mvA = viewMatrix * vec4(aSegA, 1.0);
       vec4 mvB = viewMatrix * vec4(aSegB, 1.0);
-      if (mvA.z > -1.0 && mvB.z > -1.0) {
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        vDistFade = 0.0;
-        return;
-      }
-      float t = uv.y;
-      vec4 mv = mix(mvA, mvB, t);
-      float dist = max(-mv.z, 1.0);
-      vec2 seg2D = mvB.xy - mvA.xy;
-      float segLen = length(seg2D);
-      vec2 dir2D = segLen > 0.001 ? seg2D / segLen : vec2(0.0, -1.0);
-      vec2 perp2D = vec2(dir2D.y, -dir2D.x);
+      float dist = max(-0.5 * (mvA.z + mvB.z), 1.0);
+      vec2 seg = mvB.xy - mvA.xy;
+      float len = length(seg);
+      vec2 dir = len > 0.001 ? seg / len : vec2(0.0, -1.0);
 
-      // Keep trunk electric-sharp inside a lush storm-air ionization corona
-      float baseW = max(34.0, dist * 0.036) * aMeta.x;
-      float pad = baseW * 0.32;
-      mv.xy += perp2D * (position.x * baseW) + dir2D * ((t - 0.5) * 2.0 * pad);
+      // A thin channel (a pixel or two far off) in a soft glow. The finest
+      // twigs get fainter rather than thinner, or they'd break into dots.
+      float radius = max(26.0, dist * 0.014) * max(aMeta.x, 0.8);
+      float along = uv.y * (len + 2.0 * radius) - radius;
+      vec4 mv = mix(mvA, mvB, clamp(along / max(len, 0.001), 0.0, 1.0));
+      mv.xy = mvA.xy + dir * along + vec2(dir.y, -dir.x) * position.x * 2.0 * radius;
       gl_Position = projectionMatrix * mv;
+      // (behind the camera: off the screen)
+      if (mvA.z > -1.0 || mvB.z > -1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 
-      vUv = uv;
-      vFork = aMeta.y;
-      vProg = mix(aMeta.z, aMeta.w, t);
+      vAt = vec2(position.x * 2.0, along / radius);
+      vLen = len / radius;
+      vPower = min(1.0, aMeta.x * 1.2);
+      vProg = mix(aMeta.z, aMeta.w, uv.y);
       vDistFade = (1.0 - smoothstep(4500.0, 7200.0, dist)) * uReflBoost;
     }
   `,
   fragmentShader: /* glsl */ `
     uniform float uIntensity;
     uniform float uReveal;
-    varying vec2 vUv;
-    varying float vFork;
+    varying vec2 vAt;
+    varying float vLen;
+    varying float vPower;
     varying float vProg;
     varying float vDistFade;
 
     void main() {
-      if (uIntensity <= 0.003 || vDistFade <= 0.001) discard;
-      float reveal = smoothstep(uReveal + 0.06, uReveal - 0.04, vProg);
-      if (reveal <= 0.002) discard;
-
-      float x = (vUv.x - 0.5) * 2.0;
-      float r2 = x * x;
+      // Distance to the segment itself, so its ends are round and the next
+      // one carries straight on
+      float past = max(max(-vAt.y, vAt.y - vLen), 0.0);
+      float r2 = vAt.x * vAt.x + past * past;
       if (r2 >= 1.0) discard;
-      float endCap = smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.95, vUv.y);
-      float core = exp(-r2 * 44.0);
-      float sheath = exp(-r2 * 8.5) * 0.85;
-      float halo = exp(-r2 * 1.65) * 0.72 * (1.0 - r2);
-      // Secondary and tertiary forks dim gracefully compared to the main return stroke
-      float forkAtten = vFork < 0.5 ? 1.0 : (vFork < 1.5 ? 0.68 : 0.40);
-      float cloudFade = smoothstep(0.0, 0.07, vProg);
-      float branchPower = forkAtten * pow(clamp(uIntensity, 0.0, 1.45), 1.0 + vFork * 0.35);
-      float a = (core * 1.65 + sheath + halo) * endCap * reveal * cloudFade * branchPower * vDistFade;
-      if (a < 0.003) discard;
-
-      vec3 outerCol = vec3(0.46, 0.58, 1.0);
-      vec3 midCol = vec3(0.76, 0.88, 1.0);
-      vec3 col = mix(outerCol, midCol, clamp(sheath * 1.25, 0.0, 1.0));
-      col = mix(col, vec3(1.0, 0.99, 1.0), clamp(core * 1.2, 0.0, 1.0));
-      gl_FragColor = vec4(col * a, clamp(a * 0.88, 0.0, 1.0));
+      float core = exp(-r2 * 110.0);
+      float glow = exp(-r2 * 9.0) * 0.34 * (1.0 - r2);
+      float shown = 1.0 - smoothstep(uReveal - 0.04, uReveal + 0.06, vProg);
+      // It comes out of the cloud, with no sharp top end
+      shown *= smoothstep(0.0, 0.3, vProg);
+      float power = min(uIntensity, 1.45) * vPower;
+      float a = shown * power * vDistFade;
+      vec3 col = vec3(0.92, 0.95, 1.0) * core * 1.5 + vec3(0.5, 0.6, 1.0) * glow;
+      gl_FragColor = vec4(col * a, min((core + glow) * a, 1.0));
     }
   `,
 });
@@ -190,9 +186,9 @@ scene.add(_boltMesh);
 
 const _boltCamPos = new THREE.Vector3();
 
-function spawnBoltGeometry(distance, angle) {
+function spawnBoltGeometry(distance, angle, close) {
   const camPos = getCameraWorldPosition(_boltCamPos);
-  const horizDist = 950 + distance * 2200;
+  const horizDist = boltRange(distance, close);
   const dirX = Math.cos(angle);
   const dirZ = Math.sin(angle);
   const rightX = -dirZ;
@@ -211,7 +207,6 @@ function spawnBoltGeometry(distance, angle) {
   const segs = buildLightningBolt(Math.random, {
     topY,
     botY,
-    jitter: 175 + distance * 90,
     maxSegs: MAX_BOLT_SEGS,
   });
   const arrA = _boltA.array;
@@ -240,10 +235,12 @@ function spawnBoltGeometry(distance, angle) {
 }
 
 // Start a lightning flash: distance 0..1 (overhead to far off), angle its
-// compass direction in radians. Also handy from the console for testing.
+// compass direction in radians; close draws a ground strike's bolt nearby,
+// which is rare. Also handy from the console for testing.
 export function flashLightning(
   distance = Math.random(),
-  angle = Math.random() * Math.PI * 2
+  angle = Math.random() * Math.PI * 2,
+  close = Math.random() < 1 / BOLT.CLOSE_ONE_IN
 ) {
   if (!lightningLight) return;
   // Near strikes light the sky from high up, far ones from low down
@@ -256,11 +253,12 @@ export function flashLightning(
     age: 0,
     peak: (1.5 + Math.random()) * (1 - distance * 0.5),
     sky: 1 - distance * 0.5,
-    hasBolt: Boolean(timeline.ground),
+    // (Low has no bolts: their shader isn't warmed up there)
+    hasBolt: timeline.ground && state.SEGMENTS > 20,
     leaderDur: timeline.strokes[0]?.t || 0.1,
   };
   if (_flash.hasBolt) {
-    spawnBoltGeometry(distance, angle);
+    spawnBoltGeometry(distance, angle, close);
   } else {
     _boltMesh.visible = false;
   }
