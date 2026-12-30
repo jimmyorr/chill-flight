@@ -119,7 +119,7 @@ export default {
   'WebGL 2 not supported': '不支持 WebGL 2',
   'Chill Flight requires WebGL 2, which is unavailable or disabled in your browser. Please try enabling hardware acceleration or updating your browser.':
     'Chill Flight 需要 WebGL 2，但你的浏览器不支持或已将其停用。请尝试开启硬件加速或更新浏览器。',
-  Reload: '重新加载',
+  'Try again': '重试',
   'Enter VR': '进入 VR',
   'Exit VR': '退出 VR',
   PAUSED: '已暂停',
