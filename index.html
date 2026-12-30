@@ -1760,6 +1760,17 @@
           </div>
         </div>
         <script>
+          // iOS app: this screen is drawn, so the launch screen can fade out
+          // (SceneDelegate.swift)
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              globalThis.webkit?.messageHandlers?.launchScreen?.postMessage(
+                'drawn'
+              )
+            )
+          );
+        </script>
+        <script>
           // Loading watchdog:
           // - If a game script fails to download over a spotty connection,
           //   immediately offer a plain reload instead of waiting 40s.

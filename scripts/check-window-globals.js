@@ -32,6 +32,7 @@ const ALLOWED = new Set([
   '__IS_DEV__',
   '__TAURI__', // desktop (Tauri) runtime
   'Capacitor', // native (Capacitor) runtime
+  'webkit', // messages to the iOS app's own code (SceneDelegate.swift)
   'DEBUG', // set by hand in devtools to enable log.info
   'orientation', // legacy iOS screen orientation API (not in `globals`)
 ]);
