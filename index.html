@@ -1711,7 +1711,7 @@
                 Retry on low graphics
               </button>
               <button id="splash-stuck-reload" class="btn" type="button" hidden>
-                Reload
+                Try again
               </button>
             </div>
           </div>
@@ -1759,6 +1759,17 @@
             </div>
           </div>
         </div>
+        <script>
+          // iOS app: this screen is drawn, so the launch screen can fade out
+          // (SceneDelegate.swift)
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              globalThis.webkit?.messageHandlers?.launchScreen?.postMessage(
+                'drawn'
+              )
+            )
+          );
+        </script>
         <script>
           // Loading watchdog:
           // - If a game script fails to download over a spotty connection,

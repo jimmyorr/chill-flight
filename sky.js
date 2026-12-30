@@ -381,7 +381,7 @@ function showWebGLErrorNotice() {
   const reloadBtn = document.createElement('button');
   reloadBtn.className = 'btn';
   reloadBtn.style.cssText = 'font-size: 12px; padding: 8px 18px;';
-  reloadBtn.textContent = t('Reload');
+  reloadBtn.textContent = t('Try again');
   reloadBtn.onclick = () => window.location.reload();
 
   errorEl.appendChild(titleEl);
