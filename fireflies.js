@@ -55,6 +55,7 @@ const VERTEX = `
   uniform float uRadius;
   uniform float uScale;
   varying float vGlow;
+  varying float vHue;
 
   void main() {
     float r = aSpot.w;
@@ -69,12 +70,17 @@ const VERTEX = `
          + cos(t * (0.47 + 0.2 * r2) + r * 7.0) * 1.5;
     p.y += 2.5 + 5.0 * r3 + sin(t * (0.35 + 0.2 * r) + r * 17.0) * 1.2;
 
-    // A blink every few seconds: a quick rise, a slower fade, then dark
+    // Organic blink every few seconds: crisp rise, warm decay, plus an
+    // occasional delicate double-pulse courtship flash on some fireflies
     float period = 3.0 + 3.8 * r2;
     float ph = fract(t / period + r * 7.31);
-    float flash = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.1, 0.42, ph));
-    // A few of them glow faintly between blinks
-    flash = max(flash, 0.12 * step(0.8, r3));
+    float flash = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.11, 0.44, ph));
+    float doublePulse = step(0.6, r3)
+      * smoothstep(0.22, 0.27, ph)
+      * (1.0 - smoothstep(0.30, 0.54, ph)) * 0.72;
+    flash = max(flash, doublePulse);
+    // A few of them glow softly between blinks
+    flash = max(flash, 0.15 * step(0.76, r3));
 
     // Fade in after being placed, out toward the field's edge, and only
     // as many as the hour and weather call for
@@ -82,26 +88,30 @@ const VERTEX = `
     float edge = 1.0 - smoothstep(uRadius * 0.7, uRadius, length(aSpot.xz - uCenter.xz));
     float shown = step(r, uAmount);
     vGlow = flash * born * edge * shown;
+    vHue = r3;
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    // Close to a metre of halo across, never under a few pixels
-    gl_PointSize = vGlow > 0.003 ? max(2.5, 1.8 * uScale / -mv.z) : 0.0;
+    // Soft bioluminescent halo, never under a few pixels or bloated up close
+    gl_PointSize = vGlow > 0.003 ? clamp(2.45 * uScale / -mv.z, 3.0, 34.0) : 0.0;
   }
 `;
 
 const FRAGMENT = `
   varying float vGlow;
+  varying float vHue;
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float d2 = dot(c, c) * 4.0;
-    float core = exp(-d2 * 18.0);
-    float halo = exp(-d2 * 3.5) * 0.45;
+    if (d2 >= 1.0) discard;
+    float core = exp(-d2 * 20.0);
+    float halo = exp(-d2 * 3.1) * 0.56 * (1.0 - d2);
     float a = (core + halo) * vGlow;
     if (a < 0.004) discard;
-    // Warm yellow-green, whiter at the centre
-    vec3 col = mix(vec3(0.62, 0.95, 0.22), vec3(1.0, 1.0, 0.75), core);
-    gl_FragColor = vec4(col * a, 1.0);
+    // Subtle bioluminescent shift from meadow chartreuse to warm honey-amber
+    vec3 tint = mix(vec3(0.62, 0.98, 0.24), vec3(1.0, 0.82, 0.24), smoothstep(0.3, 0.88, vHue));
+    vec3 col = mix(tint, vec3(1.0, 1.0, 0.82), clamp(core * 0.92, 0.0, 0.92));
+    gl_FragColor = vec4(col * a, 0.0);
   }
 `;
 
@@ -202,7 +212,12 @@ function build(preset) {
     fragmentShader: FRAGMENT,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    // Pure additive RGB; leave destination alpha untouched for anime uninked water/grass
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
     fog: false,
   });
   points = new THREE.Points(geometry, material);
