@@ -209,6 +209,8 @@ function check(name, cond, detail = '') {
   const rng = mulberry32(77);
   let totalSparks = 0;
   let allFinite = true;
+  let crossetteDelayed = 0;
+  let lowDensitySparks = 0;
   for (const type of SHELL_TYPES) {
     const sampleShell = {...showA.shells[0], type};
     emitLaunchSparks(sampleShell, 10, rng, (...args) => {
@@ -218,11 +220,27 @@ function check(name, cond, detail = '') {
     emitBurstSparks(sampleShell, 11.4, rng, (...args) => {
       totalSparks++;
       if (!args.every(Number.isFinite)) allFinite = false;
+      if (type === 'crossette' && args[7] > 11.4 + 0.3) crossetteDelayed++;
     });
+    emitBurstSparks(
+      sampleShell,
+      11.4,
+      rng,
+      (...args) => {
+        lowDensitySparks++;
+        if (!args.every(Number.isFinite)) allFinite = false;
+      },
+      0.72
+    );
   }
   check(
-    `All ${SHELL_TYPES.length} shell archetypes emit finite launch & burst sparks (${totalSparks} sparks)`,
-    allFinite && totalSparks > 650
+    `All ${SHELL_TYPES.length} shell archetypes emit finite launch & burst sparks (${totalSparks} sparks, ${crossetteDelayed} crossette splits, ${lowDensitySparks} on low preset)`,
+    allFinite &&
+      SHELL_TYPES.length === 8 &&
+      totalSparks > 1200 &&
+      crossetteDelayed >= 40 &&
+      lowDensitySparks > 700 &&
+      lowDensitySparks < totalSparks
   );
 
   check(

@@ -9,7 +9,8 @@
 // - On New Year's Eve, New Year's Day, and July 4th (or with `?fireworks=1`),
 //   every venue in the roster celebrates simultaneously.
 // - Rendered in a single additive `InstancedBufferGeometry` draw call (`0` draw
-//   calls when idle, zero per-frame CPU updates per star).
+//   calls when idle, zero per-frame CPU updates per star) using curved GPU
+//   ballistic ribbons, space-pinned brocade embers, and volumetric burst halos.
 import * as THREE from 'three';
 import {log} from './logger.js';
 import {ChillFlightLogic} from './chill-flight-logic.js';
@@ -45,16 +46,19 @@ import {
   precipitation,
 } from './weather-manager.js';
 
-const POOL_SIZE = 4096;
+const PRESET = ChillFlightLogic.GRAPHICS_PRESET || 'mid';
+const POOL_SIZE = PRESET === 'low' ? 4096 : 6144;
+const SPARK_DENSITY = PRESET === 'low' ? 0.72 : PRESET === 'mid' ? 0.9 : 1.0;
+const RIBBON_SEGS = PRESET === 'low' ? 4 : 6;
 const MAX_RENDER_DIST = 17500;
 const MAX_RENDER_DIST_SQ = MAX_RENDER_DIST * MAX_RENDER_DIST;
 const MAX_AUDIO_DIST = 5500;
 
 const geometry = new THREE.InstancedBufferGeometry();
-const quad = new THREE.PlaneGeometry(1, 1);
-geometry.index = quad.index;
-geometry.setAttribute('position', quad.attributes.position);
-geometry.setAttribute('uv', quad.attributes.uv);
+const strip = new THREE.PlaneGeometry(1, 1, 1, RIBBON_SEGS);
+geometry.index = strip.index;
+geometry.setAttribute('position', strip.attributes.position);
+geometry.setAttribute('uv', strip.attributes.uv);
 geometry.instanceCount = POOL_SIZE;
 
 function makePoolAttr(name, itemSize) {
@@ -70,8 +74,9 @@ function makePoolAttr(name, itemSize) {
 const aStart = makePoolAttr('aStart', 3); // world x, y, z
 const aVel = makePoolAttr('aVel', 4); // vx, vy, vz, drag
 const aTiming = makePoolAttr('aTiming', 4); // birthTime, lifetime, gravity, size
-const aStyle = makePoolAttr('aStyle', 4); // r, g, b, signed streak (<0 = crackle strobe)
-const attributes = [aStart, aVel, aTiming, aStyle];
+const aColor1 = makePoolAttr('aColor1', 4); // r1, g1, b1, trailDur (<0 = soft halo opacity)
+const aColor2 = makePoolAttr('aColor2', 4); // r2, g2, b2, effect (0=clean, 1=brocade, 2=strobe, 3=halo)
+const attributes = [aStart, aVel, aTiming, aColor1, aColor2];
 
 for (let i = 0; i < POOL_SIZE; i++) {
   aTiming.array[i * 4 + 1] = -1;
@@ -80,7 +85,10 @@ for (let i = 0; i < POOL_SIZE; i++) {
 const uniforms = {
   uTime: {value: 0},
   uWindStrength: windUniforms.uWindStrength,
+  uReflBoost: {value: 1.0},
 };
+
+const HEAD_Y = (RIBBON_SEGS - 1) / RIBBON_SEGS;
 
 const material = new THREE.ShaderMaterial({
   uniforms,
@@ -89,19 +97,47 @@ const material = new THREE.ShaderMaterial({
   depthTest: true,
   side: THREE.DoubleSide,
   forceSinglePass: true,
-  blending: THREE.AdditiveBlending,
+  // Pure additive RGB; alpha stays untouched in main pass (preserving anime's
+  // water/leaf alpha masks) and switches to additive in planar water reflections.
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
   fog: false,
   vertexShader: /* glsl */ `
     attribute vec3 aStart;
     attribute vec4 aVel;
     attribute vec4 aTiming;
-    attribute vec4 aStyle;
+    attribute vec4 aColor1;
+    attribute vec4 aColor2;
     uniform float uTime;
     uniform float uWindStrength;
+    uniform float uReflBoost;
     varying vec2 vUv;
-    varying vec3 vColor;
+    varying vec3 vColor1;
+    varying vec3 vColor2;
     varying float vAlpha;
+    varying float vEffect;
+    varying float vSampleTime;
+    varying float vSeed;
     varying float vTwinkle;
+
+    const float HEAD_Y = ${HEAD_Y.toFixed(6)};
+
+    vec3 evalPos(vec3 startP, vec3 vel, float drag, float grav, vec3 wind, float ts) {
+      float expD = exp(-drag * ts);
+      float carried = (1.0 - expD) / drag;
+      vec3 p = startP + vel * carried;
+      p.y -= 0.5 * grav * ts * ts;
+      p += wind * (ts - carried) * 0.42;
+      return p;
+    }
+
+    vec3 evalVel(vec3 vel, float drag, float grav, vec3 wind, float ts) {
+      float expD = exp(-drag * ts);
+      return vel * expD + vec3(0.0, -grav * ts, 0.0) + wind * (1.0 - expD) * 0.42;
+    }
 
     void main() {
       float t = uTime - aTiming.x;
@@ -114,15 +150,53 @@ const material = new THREE.ShaderMaterial({
       }
 
       float drag = max(aVel.w, 0.08);
-      float expD = exp(-drag * t);
-      float carried = (1.0 - expD) / drag;
-      vec3 p = aStart + aVel.xyz * carried;
-      p.y -= 0.5 * aTiming.z * t * t;
+      float grav = aTiming.z;
+      vec3 wind = ${WIND_DIR_GLSL} * (6.0 * uWindStrength);
+      float effect = aColor2.w;
+      float seed = fract(sin(dot(aStart + aVel.xyz * 0.13, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      vSeed = seed;
+      vEffect = effect;
+      vUv = uv;
 
-      // Gentle downwind drift as stars slow down in the night breeze
-      vec3 wind = ${WIND_DIR_GLSL} * (5.5 * uWindStrength);
-      p += wind * (t - carried) * 0.38;
+      // Volumetric burst flash or illuminated drifting smoke bloom
+      if (effect > 2.5) {
+        vec3 p = evalPos(aStart, aVel.xyz, drag, grav, wind, t);
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        if (mv.z > -1.0) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          vAlpha = 0.0;
+          return;
+        }
+        float dist = -mv.z;
+        float distFade = 1.0 - smoothstep(13000.0, 17500.0, dist);
+        float softMode = aColor1.w;
+        float grow = softMode < -0.001
+          ? mix(0.45, 1.38, smoothstep(0.0, 0.72, age))
+          : mix(0.42, 1.28, smoothstep(0.0, 0.55, age));
+        float sz = aTiming.w * grow;
+        mv.xy += vec2(position.x, uv.y - 0.5) * sz;
+        gl_Position = projectionMatrix * mv;
 
+        float env = softMode < -0.001
+          ? smoothstep(0.0, 0.12, age) * pow(1.0 - age, 1.45) * (-softMode)
+          : pow(1.0 - age, 2.3) * 0.95;
+        vColor1 = mix(aColor1.rgb, aColor2.rgb, smoothstep(0.08, 0.72, age));
+        vColor2 = aColor2.rgb;
+        vAlpha = env * distFade;
+        vSampleTime = t;
+        vTwinkle = softMode < -0.001 ? 0.0 : 1.0;
+        return;
+      }
+
+      // Curved ballistic ribbon star: top vertex extends ahead of head,
+      // HEAD_Y sits at the incandescent star core, and vertices below HEAD_Y
+      // trace backward along the exact drag + gravity + wind trajectory.
+      float trailDur = max(aColor1.w, 0.0);
+      float effTrail = min(t, trailDur) * (1.0 - age * 0.28);
+      float tailFrac = uv.y < HEAD_Y ? (1.0 - uv.y / HEAD_Y) : 0.0;
+      float ts = max(0.0, t - tailFrac * effTrail);
+
+      vec3 p = evalPos(aStart, aVel.xyz, drag, grav, wind, ts);
       vec4 mv = viewMatrix * vec4(p, 1.0);
       if (mv.z > -0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -130,66 +204,136 @@ const material = new THREE.ShaderMaterial({
         return;
       }
 
-      vec3 v = aVel.xyz * expD + vec3(0.0, -aTiming.z * t, 0.0);
+      vec3 v = evalVel(aVel.xyz, drag, grav, wind, ts);
       vec3 mvVel = mat3(viewMatrix) * v;
       float spd2D = length(mvVel.xy);
-      vec2 dir2D = spd2D > 0.02 ? mvVel.xy / spd2D : vec2(0.0, 1.0);
+      vec2 dir2D = spd2D > 0.05 ? mvVel.xy / spd2D : vec2(0.0, 1.0);
       vec2 perp2D = vec2(dir2D.y, -dir2D.x);
 
-      // Sub-pixel floor keeps horizon bursts visible ~8 km away without bloating
+      // Distance-adaptive width floor keeps ribbons needle-fine up close and
+      // crisp ~8 km away without bloating or clipping to flat white
       float dist = -mv.z;
-      float size = max(aTiming.w * 1.65, min(dist * 0.0044, 25.0));
-      float streak = abs(aStyle.w);
-      float tailLen = streak < 0.5
-        ? size
-        : size + min(spd2D * 0.12 * streak, size * 9.5) * (1.0 - age * 0.42);
+      float minWidth = min(dist * 0.0056, 28.0);
+      float baseSize = max(aTiming.w * 1.42, minWidth);
+      float isHead = smoothstep(HEAD_Y - 0.14, HEAD_Y, uv.y);
+      float taper = mix(0.22, 0.56, clamp(uv.y / HEAD_Y, 0.0, 1.0));
+      float width = baseSize * mix(taper, 1.2, isHead);
 
-      float w = position.y + 0.5;
-      float along = mix(-(tailLen - size * 0.5), size * 0.5, w);
-      mv.xy += perp2D * (position.x * size) + dir2D * along;
+      // Forward cap at top vertex so the round star core is never clipped, plus
+      // a short round fallback when flying straight toward/away from the camera
+      float fwdCap = uv.y > HEAD_Y + 0.01 ? baseSize * 0.6 : 0.0;
+      float headOnFallback = (1.0 - smoothstep(10.0, 48.0, spd2D))
+        * baseSize * 0.54 * tailFrac;
+      mv.xy += perp2D * (position.x * width) + dir2D * (fwdCap - headOnFallback);
       gl_Position = projectionMatrix * mv;
 
-      vUv = uv;
-      vColor = aStyle.rgb;
+      // Smooth lifetime color shift (primary -> secondary/tip) + tail cooling
+      float shift = smoothstep(0.38, 0.86, age);
+      vColor1 = mix(aColor1.rgb, aColor2.rgb, shift);
+      vColor2 = aColor2.rgb;
+      vSampleTime = aTiming.x + ts;
 
-      // Bright break flash, sustained glow, and long-range night-horizon reach
-      float pop = 1.35 + 1.45 * exp(-age * 12.0);
-      float fade = pow(1.0 - age, 1.25);
+      // Realistic pyrotechnic burn: crisp break pop, steady vivid burn through
+      // full canopy bloom, then graceful ember dissolve
+      float pop = 1.12 + 0.92 * exp(-age * 11.0);
+      float sustain = mix(1.0, 0.7, age) * smoothstep(1.0, 0.68, age);
+      float brocadeFade = pow(1.0 - age, 0.72);
+      float fade = (effect > 0.5 && effect < 1.5) ? brocadeFade : sustain;
       float distFade = (1.0 - smoothstep(13000.0, 17500.0, dist))
-        * mix(1.0, 0.58, smoothstep(2500.0, 11000.0, dist));
-      vAlpha = pop * fade * distFade;
+        * mix(1.0, 0.65, smoothstep(2500.0, 11000.0, dist));
+      vAlpha = pop * fade * distFade * uReflBoost;
 
-      // Late-life sparkle/crackle strobe on willow and crackle shells
-      float phase = fract(sin(dot(aStart, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 6.2832;
-      vTwinkle = aStyle.w < 0.0 && age > 0.34
-        ? 0.45 + 0.75 * smoothstep(0.15, 0.85, 0.5 + 0.5 * sin(t * 38.0 + phase))
-        : 1.0;
+      // Diamond-glitter strobe pulse for strobe & crackle stars
+      if (effect > 1.5) {
+        float freq = 26.0 + seed * 18.0;
+        float wave = 0.5 + 0.5 * sin(t * freq + seed * 6.2832);
+        float strobe = mix(0.18, 1.62, smoothstep(0.42, 0.88, wave));
+        vTwinkle = mix(1.0, strobe, smoothstep(0.2, 0.4, age));
+      } else {
+        vTwinkle = 1.0;
+      }
     }
   `,
   fragmentShader: /* glsl */ `
+    uniform float uTime;
     varying vec2 vUv;
-    varying vec3 vColor;
+    varying vec3 vColor1;
+    varying vec3 vColor2;
     varying float vAlpha;
+    varying float vEffect;
+    varying float vSampleTime;
+    varying float vSeed;
     varying float vTwinkle;
+
+    const float HEAD_Y = ${HEAD_Y.toFixed(6)};
 
     void main() {
       if (vAlpha <= 0.002) discard;
-      float x = (vUv.x - 0.5) * 2.0;
-      float edgeMask = max(0.0, 1.0 - x * x)
-        * smoothstep(0.0, 0.14, vUv.y)
-        * (1.0 - smoothstep(0.86, 1.0, vUv.y));
-      if (edgeMask <= 0.001) discard;
 
-      vec2 hc = vec2(x, (vUv.y - 0.78) * 3.0);
-      float headCore = exp(-dot(hc, hc) * 3.8);
-      float ribbon = exp(-x * x * 4.8) * pow(vUv.y, 1.15);
-      float shape = max(headCore, ribbon * 0.82) * edgeMask;
-      float a = shape * vAlpha * vTwinkle;
+      // Volumetric burst flash or soft illuminated smoke cloud
+      if (vEffect > 2.5) {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r2 = dot(p, p);
+        if (r2 >= 1.0) discard;
+        float radial = pow(1.0 - r2, 1.9);
+        float wisp = vTwinkle < 0.5
+          ? (0.78 + 0.22 * sin(p.x * 3.8 + vSeed * 6.28) * cos(p.y * 3.8 - vSeed * 9.4))
+          : (0.7 + 0.72 * exp(-r2 * 4.8));
+        float a = radial * wisp * vAlpha;
+        if (a < 0.002) discard;
+        vec3 col = mix(vColor1, vec3(1.0, 0.97, 0.9), vTwinkle * exp(-r2 * 4.0) * 0.65);
+        gl_FragColor = vec4(col * a, clamp(a * 0.5, 0.0, 1.0));
+        return;
+      }
+
+      float x = (vUv.x - 0.5) * 2.0;
+      if (abs(x) >= 1.0) discard;
+
+      // Pinpoint incandescent star core + pure saturated jewel corona
+      vec2 hc = vec2(x * 1.15, (vUv.y - HEAD_Y) * 6.0);
+      float hr2 = dot(hc, hc);
+      float hotCore = exp(-hr2 * 5.2);
+      float jewelHalo = exp(-hr2 * 1.35) * 0.68;
+      float headShape = max(hotCore, jewelHalo) * vTwinkle;
+
+      // Needle-fine curved tail filament with optional space-pinned brocade embers
+      float ty = clamp(vUv.y / HEAD_Y, 0.0, 1.0);
+      float tailMask = smoothstep(0.0, 0.14, ty)
+        * pow(ty, 1.05)
+        * (1.0 - smoothstep(HEAD_Y, 1.0, vUv.y));
+      float filament = exp(-x * x * 5.8) * 0.72 + exp(-x * x * 1.8) * 0.18;
+      float tailShape = filament * tailMask;
+
+      float glitterBoost = 0.0;
+      if (vEffect > 0.5 && vEffect < 1.5) {
+        // Quantize emission timestamp so shed embers stay pinned in world space
+        float bucket = floor(vSampleTime * 34.0 + vSeed * 19.0);
+        float h1 = fract(sin(bucket * 127.1 + vSeed * 311.7) * 43758.5453);
+        float h2 = fract(sin(bucket * 269.5 + vSeed * 183.3) * 43758.5453);
+        float bead = smoothstep(0.24, 0.84, h1);
+        float spark = 0.54 + 0.46 * sin(uTime * (20.0 + h2 * 18.0) + h1 * 6.2832);
+        tailShape *= 0.68 + 0.96 * bead * spark;
+        glitterBoost = bead * spark * tailMask * exp(-x * x * 7.2) * 0.52;
+      } else if (vEffect > 1.5) {
+        tailShape *= 0.48 + 0.48 * vTwinkle;
+      }
+
+      float shape = max(headShape, tailShape * 0.86);
+      float a = shape * vAlpha;
       if (a < 0.003) discard;
 
-      // Incandescent white-gold star core surrounded by rich shell pigment
-      vec3 col = mix(vColor, vec3(1.0, 0.97, 0.88), headCore * 0.7);
-      gl_FragColor = vec4(col * a, 1.0);
+      // Preserve vivid jewel pigment in corona while heating only the tiny core
+      // to incandescent pearl-gold; cool the trailing wake toward vColor2
+      vec3 tailCol = mix(vColor2, vColor1, pow(ty, 0.62));
+      float headWeight = clamp(headShape / max(shape, 0.001), 0.0, 1.0);
+      vec3 baseCol = mix(tailCol, vColor1, headWeight);
+      float strobeWhite = vEffect > 1.5 ? clamp((vTwinkle - 1.0) * 0.65, 0.0, 0.42) : 0.0;
+      vec3 col = mix(
+        baseCol,
+        vec3(1.0, 0.98, 0.92),
+        clamp(hotCore * 0.62 + glitterBoost + strobeWhite * jewelHalo, 0.0, 0.88)
+      );
+      gl_FragColor = vec4(col * a, clamp(a * 0.85, 0.0, 1.0));
     }
   `,
 });
@@ -200,12 +344,22 @@ mesh.frustumCulled = false;
 mesh.raycast = () => {};
 mesh.renderOrder = 4;
 mesh.visible = false;
-scene.add(mesh);
-
 let cursor = 0;
-let spawnedFrom = 0;
-let spawnedCount = 0;
+let dirtyFrom = 0;
+let dirtyCount = 0;
 let allDeadAt = 0;
+
+// Switch alpha blending cleanly between main pass (preserve anime alpha mask)
+// and planar water reflection pass (write premultiplied spark alpha onto sky).
+// Also mark pending GPU attribute uploads as consumed once WebGL draws.
+mesh.onBeforeRender = (r, _s, renderCam) => {
+  const isWaterRefl =
+    r.getRenderTarget() !== null && renderCam !== camera && !r.xr.isPresenting;
+  material.blendSrcAlpha = isWaterRefl ? THREE.OneFactor : THREE.ZeroFactor;
+  uniforms.uReflBoost.value = isWaterRefl ? 1.45 : 1.0;
+  dirtyCount = 0;
+};
+scene.add(mesh);
 
 function writeSpark(
   x,
@@ -219,15 +373,19 @@ function writeSpark(
   life,
   gravity,
   size,
-  r,
-  g,
-  b,
-  style
+  r1,
+  g1,
+  b1,
+  trailDur,
+  r2 = r1,
+  g2 = g1,
+  b2 = b1,
+  effect = 0
 ) {
   const i = cursor;
   cursor = (cursor + 1) % POOL_SIZE;
-  if (spawnedCount === 0) spawnedFrom = i;
-  spawnedCount = Math.min(POOL_SIZE, spawnedCount + 1);
+  if (dirtyCount === 0) dirtyFrom = i;
+  dirtyCount = Math.min(POOL_SIZE, dirtyCount + 1);
 
   const s = aStart.array;
   const i3 = i * 3;
@@ -248,18 +406,24 @@ function writeSpark(
   tm[i4 + 2] = gravity;
   tm[i4 + 3] = size;
 
-  const st = aStyle.array;
-  st[i4] = r;
-  st[i4 + 1] = g;
-  st[i4 + 2] = b;
-  st[i4 + 3] = style;
+  const c1 = aColor1.array;
+  c1[i4] = r1;
+  c1[i4 + 1] = g1;
+  c1[i4 + 2] = b1;
+  c1[i4 + 3] = trailDur;
+
+  const c2 = aColor2.array;
+  c2[i4] = r2;
+  c2[i4 + 1] = g2;
+  c2[i4 + 2] = b2;
+  c2[i4 + 3] = effect;
 
   allDeadAt = Math.max(allDeadAt, birth + life);
 }
 
 function uploadSpawned() {
-  if (spawnedCount === 0) return;
-  const wraps = spawnedFrom + spawnedCount > POOL_SIZE;
+  if (dirtyCount === 0) return;
+  const wraps = dirtyFrom + dirtyCount > POOL_SIZE;
   for (let k = 0; k < attributes.length; k++) {
     const attr = attributes[k];
     attr.clearUpdateRanges();
@@ -267,13 +431,12 @@ function uploadSpawned() {
       attr.addUpdateRange(0, POOL_SIZE * attr.itemSize);
     } else {
       attr.addUpdateRange(
-        spawnedFrom * attr.itemSize,
-        spawnedCount * attr.itemSize
+        dirtyFrom * attr.itemSize,
+        dirtyCount * attr.itemSize
       );
     }
     attr.needsUpdate = true;
   }
-  spawnedCount = 0;
 }
 
 const _elevParams = {WATER_LEVEL, MOUNTAIN_LEVEL};
@@ -312,6 +475,7 @@ let loggedNightKey = '';
 let glowLevel = 0;
 const glowPos = new THREE.Vector3();
 const glowColor = new THREE.Color(1, 0.8, 0.4);
+const _burstColor = new THREE.Color();
 let ownedLightLastFrame = false;
 
 const _camPos = new THREE.Vector3();
@@ -493,13 +657,13 @@ function stepSingleShow(show, age, seed) {
   const shells = show.shells;
 
   // Mid-show arrival / warp catch-up: mark old shells done without audio spam,
-  // and back-date any stars from the last 4.5 s that are still hanging in the sky!
+  // and back-date any stars from the last 5.5 s that are still hanging in the sky!
   if (!show.caughtUp) {
     show.caughtUp = true;
     if (age > 1.8) {
       for (let i = 0; i < shells.length; i++) {
         const sh = shells[i];
-        if (sh.burstAt < age - 4.5) {
+        if (sh.burstAt < age - 5.5) {
           sh.launched = true;
           sh.burst = true;
         } else if (sh.burstAt <= age) {
@@ -512,7 +676,8 @@ function stepSingleShow(show, age, seed) {
             sh,
             simTime - (age - sh.burstAt),
             shellRng,
-            writeSpark
+            writeSpark,
+            SPARK_DENSITY
           );
         } else if (sh.launchAt <= age) {
           sh.launched = true;
@@ -551,7 +716,7 @@ function stepSingleShow(show, age, seed) {
       const burstRng = mulberry32(
         mixHash(seed, show.nightIndex || 0, (site.idHash || 1) + i * 31)
       );
-      emitBurstSparks(sh, simTime, burstRng, writeSpark);
+      emitBurstSparks(sh, simTime, burstRng, writeSpark, SPARK_DENSITY);
 
       _toBurst.set(
         sh.burstX - _camPos.x,
@@ -562,14 +727,25 @@ function stepSingleShow(show, age, seed) {
 
       // Update sky, harbor-water reflection, and ground glow if closer/brighter
       const curGlowDist = _camPos.distanceTo(glowPos);
-      if (glowLevel < 0.08 || dist <= curGlowDist + 800) {
+      if (glowLevel < 0.12 || dist <= curGlowDist + 950) {
         const [r, g, b] = sh.palette.primary;
-        glowPos.set(sh.burstX, sh.burstY, sh.burstZ);
-        glowColor.setRGB(r, g, b);
-        glowLevel = Math.min(1.0, glowLevel * 0.45 + 0.68 * (sh.scale || 1));
+        _burstColor.setRGB(r, g, b);
+        if (glowLevel < 0.12) {
+          glowPos.set(sh.burstX, sh.burstY, sh.burstZ);
+          glowColor.copy(_burstColor);
+        } else {
+          glowPos.lerp(_toBurst.set(sh.burstX, sh.burstY, sh.burstZ), 0.65);
+          glowColor.lerp(_burstColor, 0.7);
+        }
+        glowLevel = Math.min(1.0, glowLevel * 0.48 + 0.76 * (sh.scale || 1));
       }
 
       if (dist < MAX_AUDIO_DIST) {
+        _toBurst.set(
+          sh.burstX - _camPos.x,
+          sh.burstY - _camPos.y,
+          sh.burstZ - _camPos.z
+        );
         const pan =
           dist > 1 ? _camRight.dot(_toBurst.multiplyScalar(1 / dist)) : 0;
         playFireworkBurst(dist / MAX_AUDIO_DIST, sh.crackle, false, pan);
@@ -662,17 +838,17 @@ export function updateFireworks(delta) {
   uploadSpawned();
 
   // Update transient colored sky, water, and village/pier illumination
-  if (glowLevel > 0.003) {
-    glowLevel *= Math.exp(-3.2 * delta);
+  if (glowLevel > 0.004) {
+    glowLevel *= Math.exp(-0.95 * delta);
     const camDist = _camPos.distanceTo(glowPos);
-    const skyAtten = Math.exp(-camDist * 0.00014);
-    const nearAtten = Math.exp(-camDist * 0.00045);
+    const skyAtten = Math.exp(-camDist * 0.0001);
+    const nearAtten = Math.exp(-camDist * 0.00035);
 
     skyUniforms.uFireworkPos.value.set(
       glowPos.x,
       glowPos.y,
       glowPos.z,
-      glowLevel * skyAtten * 0.85
+      glowLevel * skyAtten * 1.08
     );
     skyUniforms.uFireworkColor.value.copy(glowColor);
 
@@ -681,8 +857,8 @@ export function updateFireworks(delta) {
       _toBurst.y = Math.max(120, Math.abs(_toBurst.y));
       _toBurst.normalize();
       lightningLight.position.copy(_toBurst);
-      lightningLight.color.copy(glowColor).lerp(_white, 0.28);
-      lightningLight.intensity = glowLevel * nearAtten * 0.36;
+      lightningLight.color.copy(glowColor).lerp(_white, 0.22);
+      lightningLight.intensity = glowLevel * nearAtten * 0.54;
       ownedLightLastFrame = true;
     }
   } else if (glowLevel > 0) {
