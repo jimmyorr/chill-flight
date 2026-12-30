@@ -51,7 +51,7 @@ const FORGET = 3000;
 const FOV = {WIDE: 62, TALL: 76};
 // How far up over the place you look at first (units): the fireworks burst
 // higher than the lanterns start
-const OVER = {fireworks: 165, lanterns: 85};
+const OVER = {fireworks: 300, lanterns: 85};
 // Chosen from the Activities screen, a show begins here (seconds from
 // midnight): as the first shell goes up, and with some lanterns up already
 const BEGIN = {fireworks: SHOW_START_SEC - 2, lanterns: LANTERNS.START + 30};
