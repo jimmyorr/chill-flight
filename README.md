@@ -2,21 +2,22 @@
 
 Daily counts from `scripts/perf-track.js` on main, preset mid, 844x390, seed pinned. Counts, not frame rates: the runner has no GPU.
 
-## Latest: 2026-12-29, a3b2700 Keepaway: score by the clock, however slow the frames
+## Latest: 2026-12-30, a68759b Draw lightning bolts thin, crooked and far off, close ones very rarely
 
 | View | calls | tris | shadowCalls | shadowTris | reflCalls | reflTris | instances | lateCompiles | programs | heapMB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| land | 334 | 684,549 (+0.6%) | 90 | 223,872 | 91 | 170,537 | 35,758 (+0.6%) | 0 | 109 (-3.5%) | 60 (+0.7%) |
-| forest | 400 | 731,009 (-6.3%) | 57 | 160,704 | 107 | 157,779 (-0.0%) | 38,984 | 0 | 108 (-0.9%) | 58.7 (+0.9%) |
-| swamp | 345 | 766,980 (-4.9%) | 40 | 89,202 | 94 | 134,724 | 42,018 | 0 | 107 (-0.9%) | 67.7 (+0.9%) |
-| sunset | 265 | 317,319 | 128 | 152,980 | 147 | 131,265 | 9,280 | 0 | 107 (+3.9%) | 65.2 (+0.8%) |
+| land | 334 | 684,549 | 90 | 223,872 | 91 | 170,537 | 35,756 (-0.0%) | 0 | 109 | 60.9 (+1.5%) |
+| forest | 400 | 731,009 | 57 | 160,704 | 107 | 157,779 | 38,984 | 0 | 108 | 59.4 (+1.2%) |
+| swamp | 346 (+0.3%) | 767,748 (+0.1%) | 40 | 89,202 | 94 | 134,682 (-0.0%) | 42,018 | 0 | 107 | 68 (+0.4%) |
+| sunset | 265 | 317,277 (-0.0%) | 128 | 152,980 | 147 | 131,223 (-0.0%) | 9,280 | 0 | 107 | 65.9 (+1.1%) |
 
-Shapes sent to the graphics chip in the first 25 frames after takeoff: 25 (was 26)
+Shapes sent to the graphics chip in the first 25 frames after takeoff: 26 (was 25)
 
 ## History (main pass triangles / draw calls / heap MB per view)
 
 | Date | Commit | land | forest | swamp | sunset |
 |---|---|---|---|---|---|
+| 2026-12-30 | a68759b | 684,549 / 334 / 60.9 | 731,009 / 400 / 59.4 | 767,748 / 346 / 68 | 317,277 / 265 / 65.9 |
 | 2026-12-29 | a3b2700 | 684,549 / 334 / 60 | 731,009 / 400 / 58.7 | 766,980 / 345 / 67.7 | 317,319 / 265 / 65.2 |
 | 2026-12-28 | 6bbb0c4 | 680,795 / 334 / 59.6 | 779,884 / 400 / 58.2 | 806,433 / 345 / 67.1 | 317,319 / 265 / 64.7 |
 | 2026-12-27 | d3a3fcc | 648,919 / 337 / 58.8 | 757,138 / 410 / 57.4 | 765,945 / 350 / 66.2 | 317,319 / 265 / 63.7 |
