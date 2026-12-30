@@ -160,8 +160,9 @@ const _boltMat = new THREE.ShaderMaterial({
       float halo = exp(-r2 * 1.65) * 0.72 * (1.0 - r2);
       // Secondary and tertiary forks dim gracefully compared to the main return stroke
       float forkAtten = vFork < 0.5 ? 1.0 : (vFork < 1.5 ? 0.68 : 0.40);
+      float cloudFade = smoothstep(0.0, 0.07, vProg);
       float branchPower = forkAtten * pow(clamp(uIntensity, 0.0, 1.45), 1.0 + vFork * 0.35);
-      float a = (core * 1.65 + sheath + halo) * endCap * reveal * branchPower * vDistFade;
+      float a = (core * 1.65 + sheath + halo) * endCap * reveal * cloudFade * branchPower * vDistFade;
       if (a < 0.003) discard;
 
       vec3 outerCol = vec3(0.46, 0.58, 1.0);
@@ -201,7 +202,10 @@ function spawnBoltGeometry(distance, angle) {
   const groundY = Math.max(WATER_LEVEL, getElevation(bx, bz));
   const cloudY =
     typeof manualCloudHeight === 'number' ? manualCloudHeight : 3000.0;
-  const topY = Math.min(cloudY + 120, Math.max(groundY + 750, camPos.y + 1250));
+  const topY = Math.min(
+    cloudY + 120,
+    Math.max(groundY + 1150, camPos.y + 1850)
+  );
   const botY = groundY - 35;
 
   const segs = buildLightningBolt(Math.random, {

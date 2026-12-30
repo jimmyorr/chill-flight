@@ -883,8 +883,8 @@ const shootingStarMat = new THREE.ShaderMaterial({
       // Taper smoothly from a blazing star-head corona to a needle-fine wake
       float isHead = smoothstep(HEAD_Y - 0.18, HEAD_Y, uv.y);
       float taper = mix(0.16, 0.82, clamp(uv.y / HEAD_Y, 0.0, 1.0));
-      float halfW = baseHalfW * mix(taper, 1.95, isHead);
-      float fwdCap = uv.y > HEAD_Y + 0.01 ? baseHalfW * 2.2 : 0.0;
+      float halfW = baseHalfW * mix(taper, 2.35, isHead);
+      float fwdCap = uv.y > HEAD_Y + 0.01 ? baseHalfW * 2.35 : 0.0;
 
       mv.xy += perp2D * (position.x * halfW * 2.0) + dir2D * fwdCap;
       gl_Position = projectionMatrix * mv;
@@ -901,6 +901,7 @@ const shootingStarMat = new THREE.ShaderMaterial({
     varying float vArcPos;
 
     const float HEAD_Y = ${METEOR_HEAD_Y.toFixed(6)};
+    const float HEAD_SPAN = 1.0 - HEAD_Y;
 
     void main() {
       float bright = uLife.x;
@@ -909,22 +910,25 @@ const shootingStarMat = new THREE.ShaderMaterial({
       float x = (vUv.x - 0.5) * 2.0;
       if (abs(x) >= 1.0) discard;
 
-      // Blazing star head + crisp 4-point diffraction glint on rare fireballs
-      vec2 hc = vec2(x * 1.15, (vUv.y - HEAD_Y) * 9.5);
+      // Blazing star head + crisp 4-point diffraction glint on rare fireballs;
+      // radial window reaches 0.0 before every quad edge so no box clip ever shows
+      vec2 hc = vec2(x, (vUv.y - HEAD_Y) / HEAD_SPAN);
       float hr2 = dot(hc, hc);
-      float headCore = exp(-hr2 * 4.8);
-      float headHalo = exp(-hr2 * 0.9) * 0.72;
-      float spikeX = exp(-abs(hc.y) * 10.5) * exp(-abs(hc.x) * 1.85);
-      float spikeY = exp(-abs(hc.x) * 10.5) * exp(-abs(hc.y) * 1.85);
-      float glint = fireball * (spikeX + spikeY) * 0.82;
-      float headShape = max(headCore, headHalo) + glint;
+      float headWin = 1.0 - smoothstep(0.38, 0.98, sqrt(hr2));
+      float headCore = exp(-hr2 * 16.0);
+      float headHalo = exp(-hr2 * 3.2) * 0.72;
+      float spikeX = exp(-abs(hc.y) * 14.0) * exp(-abs(hc.x) * 2.8);
+      float spikeY = exp(-abs(hc.x) * 14.0) * exp(-abs(hc.y) * 2.8);
+      float glint = fireball * (spikeX + spikeY) * 0.95;
+      float headShape = (max(headCore, headHalo) + glint) * headWin;
 
       // Smooth tapered plasma ribbon along the great-circle wake
       float ty = clamp(vUv.y / HEAD_Y, 0.0, 1.0);
       float tailMask = smoothstep(0.0, 0.14, ty)
         * pow(ty, 1.12)
         * (1.0 - smoothstep(HEAD_Y, 1.0, vUv.y));
-      float filament = exp(-x * x * 13.5) * 1.0 + exp(-x * x * 2.3) * 0.36;
+      float xWin = 1.0 - x * x;
+      float filament = (exp(-x * x * 16.0) * 1.0 + exp(-x * x * 3.2) * 0.36) * xWin;
       float tailShape = filament * tailMask;
 
       // Subtle space-pinned ablation sparkles trailing behind bright fireballs
