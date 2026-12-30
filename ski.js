@@ -35,11 +35,9 @@ import {
 import {
   LIMB_COUNT,
   limbColor,
-  limbModel,
   poseSkier,
-  skiModel,
-  skierBody,
-  skierHead,
+  skierParts,
+  skierPose,
   skierOutfit,
 } from './ski-models.js';
 import {
@@ -164,14 +162,9 @@ function dressSkier(livery) {
   if (!parts || dressedColor === livery) return;
   dressedColor = livery;
   const outfit = skierOutfit(livery);
-  const next = {
-    body: skierBody(outfit),
-    head: skierHead(outfit),
-    skis: skiModel(outfit),
-  };
-  for (const key of ['body', 'head', 'skis']) {
+  for (const [key, [geometry]] of Object.entries(skierParts(outfit))) {
     parts[key].geometry.dispose();
-    parts[key].geometry = next[key];
+    parts[key].geometry = geometry;
   }
   for (let i = 0; i < LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, _outfitColor.set(limbColor(i, outfit)));
@@ -182,12 +175,12 @@ function dressSkier(livery) {
 if (cableCars.length) {
   dressedColor = state.planeColor;
   const outfit = skierOutfit(dressedColor);
-  parts = {
-    body: instances(skierBody(outfit), boatMat, 1),
-    head: instances(skierHead(outfit), boatMat, 1),
-    skis: instances(skiModel(outfit), boatMat, 2),
-    limbs: instances(limbModel(), boatMat, LIMB_COUNT),
-  };
+  parts = Object.fromEntries(
+    Object.entries(skierParts(outfit)).map(([key, [geometry, count]]) => [
+      key,
+      instances(geometry, boatMat, count),
+    ])
+  );
   parts.body.name = 'you-skiing';
   for (let i = 0; i < LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, _outfitColor.set(limbColor(i, outfit)));
@@ -717,17 +710,48 @@ function throwSnow(delta) {
   }
 }
 
-const pose = {
-  lean: 0,
-  crouch: 0,
-  tuck: 0,
-  spread: 0,
-  steer: 0,
-  sway: 0,
-  air: 0,
-  brake: 0,
-};
+const pose = skierPose();
 let arms = 0;
+// The pole going in for a turn: which side, and seconds since it started
+const PLANT = 0.5;
+const planting = {side: 0, at: PLANT};
+let turned = 0; // The way they last turned
+let cheered = 0; // Seconds since the finish
+let falling = 0; // Seconds until they're down again from a jump, about
+function moveSkier(s, delta) {
+  const ease = (from, to, rate) =>
+    from + (to - from) * Math.min(1, delta * rate);
+  const {clamp, smoothstep} = THREE.MathUtils;
+  const up = s.air || s.fallen > 0;
+  // As they come out of one turn and into the next, the pole on the new inside
+  const way = Math.abs(steer) > 0.2 ? Math.sign(steer) : 0;
+  if (way && way !== turned) {
+    if (!up && s.speed > 14 && s.tuck < 0.4 && s.brake < 0.3) {
+      planting.side = way;
+      planting.at = 0;
+    }
+    turned = way;
+  }
+  planting.at = up ? PLANT : Math.min(PLANT, planting.at + delta);
+  pose.plant = planting.side * Math.sin((Math.PI * planting.at) / PLANT);
+  // Up long enough, a hand goes down to the ski, and lets go in time to land
+  if (s.air) {
+    const high = Math.max(0, s.y - ground(s.x, s.z));
+    falling = s.vy < 0 ? high / -s.vy : 9;
+  }
+  const holds = s.air > 0.55 && falling > 0.45 && !(s.fallen > 0);
+  pose.grab = ease(pose.grab, holds ? 1 : 0, holds ? 5 : 9);
+  const stood = !up && s.speed < 5 && s.brake < 0.3 && time > 2;
+  pose.rest = ease(pose.rest, stood ? 1 : 0, 4);
+  // At the bottom, both arms up for a while
+  cheered = s.done ? cheered + delta : 0;
+  const cheers = s.speed < 22 && cheered > 0.2 && cheered < 4.5 && !up;
+  pose.cheer = ease(pose.cheer, cheers ? 1 : 0, 6);
+  pose.flail = ease(pose.flail, s.fallen > SKI.TUMBLE * 0.35 ? 1 : 0, 9);
+  pose.wind = smoothstep(s.speed, 8, 90);
+  pose.time = time;
+  return clamp(s.air * 3.5, 0, 1);
+}
 function drawSkier(delta) {
   dressSkier(state.planeColor);
   const s = skier;
@@ -753,10 +777,12 @@ function drawSkier(delta) {
   }
   const loose = s.air > 0.12 || s.fallen > 0 ? 1 : 0;
   arms += (loose - arms) * Math.min(1, delta * 7);
-  const airPose = THREE.MathUtils.clamp(s.air * 3.5, 0, 1);
+  const airPose = moveSkier(s, delta);
   pose.lean = s.lean;
+  // (easing in and out of the air, not snapping down as they land)
+  pose.air += (airPose - pose.air) * Math.min(1, delta * 16);
   pose.crouch = THREE.MathUtils.clamp(
-    0.22 +
+    0.22 * (1 - pose.rest) +
       s.tuck * 0.5 +
       s.bend * 0.7 +
       s.brake * 0.28 +
@@ -770,7 +796,6 @@ function drawSkier(delta) {
   pose.spread = arms;
   pose.steer = steer;
   pose.sway = Math.sin(time * 2.1);
-  pose.air = airPose;
   pose.brake = s.brake;
   poseSkier(parts, _base, pose);
   for (const mesh of Object.values(parts)) {

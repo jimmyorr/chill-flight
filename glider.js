@@ -48,7 +48,7 @@ import {
 } from './ride.js';
 import {landingLights} from './landing-lights.js';
 import {lookAbout} from './seat-view.js';
-import {limbModel, skierBody, skierHead, skierOutfit} from './ski-models.js';
+import {skierOutfit} from './ski-models.js';
 import {formatDistance} from './waypoint.js';
 import {t} from './i18n.js';
 import {log} from './logger.js';
@@ -78,7 +78,7 @@ import {
   WINDSOCK_LOCAL,
   chooseRestSpot,
   gliderLimbColor,
-  gliderWingModel,
+  gliderParts,
   landingCircleModel,
   launchDeckModel,
   poseGliderPilot,
@@ -199,14 +199,9 @@ function dressGlider(livery) {
   if (!parts || dressedColor === livery) return;
   dressedColor = livery;
   const outfit = skierOutfit(livery);
-  const next = {
-    wing: gliderWingModel(outfit),
-    body: skierBody(outfit),
-    head: skierHead(outfit),
-  };
-  for (const key of ['wing', 'body', 'head']) {
+  for (const [key, [geometry]] of Object.entries(gliderParts(outfit))) {
     parts[key].geometry.dispose();
-    parts[key].geometry = next[key];
+    parts[key].geometry = geometry;
   }
   for (let i = 0; i < GLIDER_LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, _outfitColor.set(gliderLimbColor(i, outfit)));
@@ -217,12 +212,12 @@ function dressGlider(livery) {
 if (enabled) {
   dressedColor = state.planeColor;
   const outfit = skierOutfit(dressedColor);
-  parts = {
-    wing: instances(gliderWingModel(outfit), boatMat, 1),
-    body: instances(skierBody(outfit), boatMat, 1),
-    head: instances(skierHead(outfit), boatMat, 1),
-    limbs: instances(limbModel(), boatMat, GLIDER_LIMB_COUNT),
-  };
+  parts = Object.fromEntries(
+    Object.entries(gliderParts(outfit)).map(([key, [geometry, count]]) => [
+      key,
+      instances(geometry, boatMat, count),
+    ])
+  );
   parts.wing.name = 'you-hang-gliding';
   for (let i = 0; i < GLIDER_LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, _outfitColor.set(gliderLimbColor(i, outfit)));

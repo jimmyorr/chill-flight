@@ -36,6 +36,7 @@ import {
   WING_KEEL_UNDER_Y,
   buildGliderPreview,
   chooseRestSpot,
+  gliderParts,
   gliderWingModel,
   landingCircleModel,
   launchDeckModel,
@@ -467,7 +468,8 @@ for (const liv of liveries) {
   geo.dispose();
 }
 const preview = buildGliderPreview(mat, 'red');
-if (preview.children.length !== 4) modelsValid = false;
+if (preview.children.length !== Object.keys(gliderParts()).length)
+  modelsValid = false;
 for (const style of ['crest', 'prism', 'basalt']) {
   for (const geo of [
     launchDeckModel(style),
@@ -493,6 +495,8 @@ const poseParts = {
   wing: new THREE.InstancedMesh(dummyGeo, mat, 1),
   body: new THREE.InstancedMesh(dummyGeo, mat, 1),
   head: new THREE.InstancedMesh(dummyGeo, mat, 1),
+  hips: new THREE.InstancedMesh(dummyGeo, mat, 1),
+  boots: new THREE.InstancedMesh(dummyGeo, mat, 2),
   limbs: new THREE.InstancedMesh(dummyGeo, mat, 12),
 };
 const idMat = new THREE.Matrix4();
@@ -546,14 +550,14 @@ poseGliderPilot(poseParts, idMat, {
 });
 const wingMat = new THREE.Matrix4();
 const bodyMat = new THREE.Matrix4();
-const shinMat = new THREE.Matrix4();
+const bootMat = new THREE.Matrix4();
 poseParts.wing.getMatrixAt(0, wingMat);
 poseParts.body.getMatrixAt(0, bodyMat);
-poseParts.limbs.getMatrixAt(0, shinMat);
+poseParts.boots.getMatrixAt(0, bootMat);
 const baseBarPos = new THREE.Vector3(0, 2.55, 1.55).applyMatrix4(wingMat);
 const rearTipPos = new THREE.Vector3(9.45, 5.9, -3.58).applyMatrix4(wingMat);
 const hipPos = new THREE.Vector3().setFromMatrixPosition(bodyMat);
-const bootPos = new THREE.Vector3().setFromMatrixPosition(shinMat);
+const bootPos = new THREE.Vector3(0, 0.33, 0).applyMatrix4(bootMat); // (its sole)
 check(
   baseBarPos.y >= 0 &&
     baseBarPos.y <= 0.35 &&

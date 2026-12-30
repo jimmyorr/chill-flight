@@ -41,13 +41,10 @@ import {
   tumble,
 } from '../ski-logic.js';
 import {
-  LIMB_COUNT,
   limbColor,
-  limbModel,
   poseSkier,
-  skiModel,
-  skierBody,
-  skierHead,
+  skierParts,
+  skierPose,
   skierOutfit,
 } from '../ski-models.js';
 
@@ -650,12 +647,9 @@ check(
 {
   const mesh = (geo, n) =>
     new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), n);
-  const parts = {
-    body: mesh(skierBody(), 1),
-    head: mesh(skierHead(), 1),
-    skis: mesh(skiModel(), 2),
-    limbs: mesh(limbModel(), LIMB_COUNT),
-  };
+  const parts = Object.fromEntries(
+    Object.entries(skierParts()).map(([k, [geo, n]]) => [k, mesh(geo, n)])
+  );
   let ok = true;
   let tall = 0;
   const m = new THREE.Matrix4();
@@ -687,12 +681,33 @@ check(
       }
     }
   }
+  // And in the moves: a pole going in, a grab, a rest, a cheer and a tumble
+  for (const move of ['plant', 'grab', 'rest', 'cheer', 'flail', 'wind']) {
+    for (const by of [0.4, 1]) {
+      const pose = {...skierPose(), lean: 0.3, time: 2.3, [move]: by};
+      poseSkier(parts, new THREE.Matrix4(), pose);
+      for (const part of Object.values(parts)) {
+        ok &&= part.instanceMatrix.array.every(Number.isFinite);
+      }
+    }
+  }
   check(ok && tall < 6, 'the skier holds together in every pose');
+  // Leaning into a turn, the chest stays more upright than the hips, and
+  // faces out of it
+  poseSkier(parts, new THREE.Matrix4(), {...skierPose(), lean: 0.7, steer: 1});
+  const [up, out] = ['body', 'hips'].map((key) => {
+    parts[key].getMatrixAt(0, m);
+    return [m.elements[4], m.elements[8]];
+  });
+  check(
+    up[0] < out[0] - 0.2 && up[1] < out[1] - 0.1,
+    'the chest stays upright and faces down the hill as the hips lean in'
+  );
   const triangles = Object.values(parts).reduce(
     (n, p) => n + (p.geometry.attributes.position.count / 3) * p.count,
     0
   );
-  check(triangles < 2500, `and is ${triangles} triangles`);
+  check(triangles < 4000, `and is ${triangles} triangles`);
   const hutGeo = backcountryHutModel();
   const cairnGeo = backcountryCairnModel();
   const landmarkOk = [hutGeo, cairnGeo].every(
@@ -720,10 +735,10 @@ check(
   const skiLiveriesOk = ChillFlightLogic.PLANE_COLORS.every((paint) => {
     const outfit = skierOutfit(paint);
     if (outfit.jacket === 0xffffff || outfit.skis === 0xffffff) return false;
-    const arm = limbColor(6, outfit);
+    const arm = limbColor(4, outfit);
     if (arm !== outfit.jacket) return false;
-    return [skierBody(outfit), skierHead(outfit), skiModel(outfit)].every(
-      (geo) =>
+    return Object.values(skierParts(outfit)).every(
+      ([geo]) =>
         geo.attributes.position.count > 0 &&
         geo.attributes.color.array.every(Number.isFinite)
     );

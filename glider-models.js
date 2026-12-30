@@ -6,16 +6,18 @@ import * as THREE from 'three';
 import {LANDING_CIRCLE} from './giant-logic.js';
 import {Builder} from './rail-models.js';
 import {
+  hipsUnder,
   joint,
   limbModel,
   loft,
   skierBody,
+  skierBoot,
   skierHead,
+  skierHips,
   skierOutfit,
 } from './ski-models.js';
 
 const PANTS = 0x2c3547;
-const BOOT = 0xf0f2f4;
 const DARK = 0x20252d;
 const ALU = 0xd4dbe2;
 const CARBON = 0x2a313a;
@@ -30,6 +32,12 @@ const _z = new THREE.Vector3(0, 0, 1);
 const _up = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4();
 const _body = new THREE.Matrix4();
+const _hips = new THREE.Matrix4();
+// (a boot's sole is this far under the ankle)
+const _boot = new THREE.Matrix4().makeTranslation(0, -0.45, -0.05);
+const _x = new THREE.Vector3();
+const _toe = new THREE.Vector3();
+const _up2 = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _s = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);
@@ -251,12 +259,21 @@ export function gliderWingModel(outfit = skierOutfit()) {
 const GLIDER_LIMBS = [
   ['shin', 0.56, PANTS],
   ['thigh', 0.74, PANTS],
-  ['boot', 0.64, BOOT],
+  ['cuff', 0.48, DARK],
   ['arm', 0.5, 0xe0452e],
   ['forearm', 0.44, 0xe0452e],
   ['glove', 0.44, DARK],
 ];
 export const GLIDER_LIMB_COUNT = GLIDER_LIMBS.length * 2;
+/** The meshes that make the wing and its pilot: name -> [geometry, count]. */
+export const gliderParts = (outfit = skierOutfit()) => ({
+  wing: [gliderWingModel(outfit), 1],
+  body: [skierBody(outfit), 1],
+  hips: [skierHips(), 1],
+  head: [skierHead(outfit), 1],
+  boots: [skierBoot(outfit), 2],
+  limbs: [limbModel(), GLIDER_LIMB_COUNT],
+});
 export const gliderLimbColor = (i, outfit = null) => {
   const [name, , base] = GLIDER_LIMBS[i >> 1];
   if (outfit && (name === 'arm' || name === 'forearm')) return outfit.jacket;
@@ -269,7 +286,6 @@ const knee = new THREE.Vector3();
 const shoulder = new THREE.Vector3();
 const hand = new THREE.Vector3();
 const elbow = new THREE.Vector3();
-const tip = new THREE.Vector3();
 const kneeDir = new THREE.Vector3();
 const outward = new THREE.Vector3();
 
@@ -435,6 +451,14 @@ export function poseGliderPilot(parts, base, pose) {
     _one
   );
   parts.body.setMatrixAt(0, _m.multiplyMatrices(_pilotMat, _body));
+  // The hips, hanging a little back from the chest and swinging after it
+  hipsUnder(
+    _body,
+    -0.16 * (1 - standTall) - 0.06 * airBlend + dive * 0.08 * airBlend,
+    -steer * 0.22 * airBlend + Math.sin(stride) * strideAmt * 0.3,
+    _hips
+  );
+  parts.hips.setMatrixAt(0, _m.multiplyMatrices(_pilotMat, _hips));
 
   // Head sits at neck top of torso: gazes ahead under wing in flight, and holds
   // a relaxed gaze toward the vista / camera once rested on land or water
@@ -496,17 +520,29 @@ export function poseGliderPilot(parts, base, pose) {
 
     _a.copy(foot);
     _a.y += 0.22 * (1 - airBlend);
-    _b.set(side * 0.34, -0.05, 0).applyMatrix4(_body);
+    _b.set(side * 0.34, -0.08, 0).applyMatrix4(_hips);
     kneeDir.set(
       side * 0.06,
       -0.18 * airBlend + 0.12 * (1 - airBlend),
       1 - 1.15 * airBlend
     );
     joint(_a, _b, 1.56, kneeDir, knee);
-    limb(k, _a, knee);
-    limb(2 + k, knee, _b);
-    tip.copy(_a).lerp(knee, 0.38);
-    limb(4 + k, _a, tip);
+    limb(2 + k, _b, knee);
+    // The boot: flat on the ground, or the toes hanging as they fly
+    const hang = Math.max(airBlend, onWater ? standTall * 0.8 : 0);
+    _up2
+      .subVectors(knee, _a)
+      .normalize()
+      .lerp(_up, 1 - hang)
+      .normalize();
+    _toe.set(side * 0.12, -hang, 1 - hang * 0.8 + runLift * -0.2);
+    _x.crossVectors(_up2, _toe).normalize();
+    _toe.crossVectors(_x, _up2);
+    _m.makeBasis(_x, _up2, _toe);
+    _m.setPosition(_a.x, _a.y, _a.z);
+    _m.multiply(_boot).premultiply(_pilotMat);
+    parts.boots.setMatrixAt(k, _m);
+    limb(k, knee, _a.addScaledVector(_up2, 0.4));
 
     // Arms:
     //  - launch/flare: gripping the aluminum downtubes at (±1.48, 3.65, 1.41)
@@ -547,6 +583,8 @@ export function poseGliderPilot(parts, base, pose) {
     joint(shoulder, hand, 1.05, outward, elbow);
     limb(6 + k, shoulder, elbow);
     limb(8 + k, elbow, hand);
+    _b.subVectors(elbow, hand).setLength(0.16).add(hand);
+    limb(4 + k, _b, hand);
     _b.subVectors(hand, elbow).normalize().multiplyScalar(0.32).add(hand);
     limb(10 + k, hand, _b);
   }
@@ -822,12 +860,10 @@ export function buildGliderPreview(mat, planeColor = null) {
     group.add(m);
     return m;
   };
-  const parts = {
-    wing: make(gliderWingModel(outfit), 1),
-    body: make(skierBody(outfit), 1),
-    head: make(skierHead(outfit), 1),
-    limbs: make(limbModel(), GLIDER_LIMB_COUNT),
-  };
+  const parts = {};
+  for (const [key, [geo, count]] of Object.entries(gliderParts(outfit))) {
+    parts[key] = make(geo, count);
+  }
   const c = new THREE.Color();
   for (let i = 0; i < GLIDER_LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, c.set(gliderLimbColor(i, outfit)));

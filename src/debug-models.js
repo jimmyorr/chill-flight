@@ -106,15 +106,7 @@ import {
   skierModel,
   stationModel,
 } from '../cable-models.js';
-import {
-  LIMB_COUNT,
-  limbColor,
-  limbModel,
-  poseSkier,
-  skiModel,
-  skierBody,
-  skierHead,
-} from '../ski-models.js';
+import {LIMB_COUNT, limbColor, poseSkier, skierParts} from '../ski-models.js';
 import {
   WINDSOCK_LOCAL,
   buildGliderPreview,
@@ -430,13 +422,12 @@ function lodModesFor(type) {
 window.currentLod = 'near';
 // You on skis (ski.js), mid turn
 function posedSkier(x, y, z) {
-  const mesh = (geo, count) => new THREE.InstancedMesh(geo, boatMat, count);
-  const parts = {
-    body: mesh(skierBody(), 1),
-    head: mesh(skierHead(), 1),
-    skis: mesh(skiModel(), 2),
-    limbs: mesh(limbModel(), LIMB_COUNT),
-  };
+  const parts = Object.fromEntries(
+    Object.entries(skierParts()).map(([key, [geo, count]]) => [
+      key,
+      new THREE.InstancedMesh(geo, boatMat, count),
+    ])
+  );
   const color = new THREE.Color();
   for (let i = 0; i < LIMB_COUNT; i++) {
     parts.limbs.setColorAt(i, color.set(limbColor(i)));
