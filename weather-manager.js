@@ -4,14 +4,19 @@ import {scene} from './scene.js';
 import {log} from './logger.js';
 import {planeGroup} from './airplane.js';
 import {simplex} from './noise.js';
-import {roadSnowUniforms, updateUrlParams} from './constants.js';
+import {WATER_LEVEL, roadSnowUniforms, updateUrlParams} from './constants.js';
 import {camera, getCameraWorldPosition, skyUniforms} from './sky.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
+import {getElevation} from './terrain-geometry.js';
 import {playThunder} from './sfx-events.js';
 import {thunderHaptic} from './haptics.js';
-import {lightningBrightness, lightningTimeline} from './lightning-logic.js';
+import {
+  buildLightningBolt,
+  lightningBrightness,
+  lightningTimeline,
+} from './lightning-logic.js';
 import {firstFlightWeatherWeight} from './time-of-day-logic.js';
 
 export let lightningLight;
@@ -53,6 +58,183 @@ export var manualCloudSpeed =
     ? ChillFlightLogic.START_CLOUD_SPEED
     : 1.0;
 export var showCloudsEnabled = ChillFlightLogic.SHOW_CLOUDS;
+// Pooled single-draw-call forked 3D lightning bolt (0 draw calls when idle,
+// 1 tiny instanced draw call during ground strikes; reflects cleanly on water)
+const MAX_BOLT_SEGS = 96;
+const _boltQuad = new THREE.PlaneGeometry(1, 1);
+const _boltGeo = new THREE.InstancedBufferGeometry();
+_boltGeo.index = _boltQuad.index;
+_boltGeo.setAttribute('position', _boltQuad.attributes.position);
+_boltGeo.setAttribute('uv', _boltQuad.attributes.uv);
+_boltGeo.instanceCount = 0;
+
+function makeBoltAttr(name, itemSize) {
+  const attr = new THREE.InstancedBufferAttribute(
+    new Float32Array(MAX_BOLT_SEGS * itemSize),
+    itemSize
+  );
+  attr.setUsage(THREE.DynamicDrawUsage);
+  _boltGeo.setAttribute(name, attr);
+  return attr;
+}
+const _boltA = makeBoltAttr('aSegA', 3);
+const _boltB = makeBoltAttr('aSegB', 3);
+const _boltMeta = makeBoltAttr('aMeta', 4); // width, forkOrder, prog0, prog1
+
+const _boltUniforms = {
+  uIntensity: {value: 0},
+  uReveal: {value: 1},
+  uReflBoost: {value: 1},
+};
+
+const _boltMat = new THREE.ShaderMaterial({
+  uniforms: _boltUniforms,
+  transparent: true,
+  depthWrite: false,
+  depthTest: true,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+  fog: false,
+  vertexShader: /* glsl */ `
+    attribute vec3 aSegA;
+    attribute vec3 aSegB;
+    attribute vec4 aMeta;
+    uniform float uReflBoost;
+    varying vec2 vUv;
+    varying float vFork;
+    varying float vProg;
+    varying float vDistFade;
+
+    void main() {
+      vec4 mvA = viewMatrix * vec4(aSegA, 1.0);
+      vec4 mvB = viewMatrix * vec4(aSegB, 1.0);
+      if (mvA.z > -1.0 && mvB.z > -1.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        vDistFade = 0.0;
+        return;
+      }
+      float t = uv.y;
+      vec4 mv = mix(mvA, mvB, t);
+      float dist = max(-mv.z, 1.0);
+      vec2 seg2D = mvB.xy - mvA.xy;
+      float segLen = length(seg2D);
+      vec2 dir2D = segLen > 0.001 ? seg2D / segLen : vec2(0.0, -1.0);
+      vec2 perp2D = vec2(dir2D.y, -dir2D.x);
+
+      // Keep trunk electric-sharp inside a lush storm-air ionization corona
+      float baseW = max(34.0, dist * 0.036) * aMeta.x;
+      float pad = baseW * 0.32;
+      mv.xy += perp2D * (position.x * baseW) + dir2D * ((t - 0.5) * 2.0 * pad);
+      gl_Position = projectionMatrix * mv;
+
+      vUv = uv;
+      vFork = aMeta.y;
+      vProg = mix(aMeta.z, aMeta.w, t);
+      vDistFade = (1.0 - smoothstep(4500.0, 7200.0, dist)) * uReflBoost;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uIntensity;
+    uniform float uReveal;
+    varying vec2 vUv;
+    varying float vFork;
+    varying float vProg;
+    varying float vDistFade;
+
+    void main() {
+      if (uIntensity <= 0.003 || vDistFade <= 0.001) discard;
+      float reveal = smoothstep(uReveal + 0.06, uReveal - 0.04, vProg);
+      if (reveal <= 0.002) discard;
+
+      float x = (vUv.x - 0.5) * 2.0;
+      float r2 = x * x;
+      if (r2 >= 1.0) discard;
+      float endCap = smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.95, vUv.y);
+      float core = exp(-r2 * 44.0);
+      float sheath = exp(-r2 * 8.5) * 0.85;
+      float halo = exp(-r2 * 1.65) * 0.72 * (1.0 - r2);
+      // Secondary and tertiary forks dim gracefully compared to the main return stroke
+      float forkAtten = vFork < 0.5 ? 1.0 : (vFork < 1.5 ? 0.68 : 0.40);
+      float branchPower = forkAtten * pow(clamp(uIntensity, 0.0, 1.45), 1.0 + vFork * 0.35);
+      float a = (core * 1.65 + sheath + halo) * endCap * reveal * branchPower * vDistFade;
+      if (a < 0.003) discard;
+
+      vec3 outerCol = vec3(0.46, 0.58, 1.0);
+      vec3 midCol = vec3(0.76, 0.88, 1.0);
+      vec3 col = mix(outerCol, midCol, clamp(sheath * 1.25, 0.0, 1.0));
+      col = mix(col, vec3(1.0, 0.99, 1.0), clamp(core * 1.2, 0.0, 1.0));
+      gl_FragColor = vec4(col * a, clamp(a * 0.88, 0.0, 1.0));
+    }
+  `,
+});
+
+const _boltMesh = new THREE.Mesh(_boltGeo, _boltMat);
+_boltMesh.name = 'lightningBolt';
+_boltMesh.frustumCulled = false;
+_boltMesh.raycast = () => {};
+_boltMesh.renderOrder = 5;
+_boltMesh.visible = false;
+_boltMesh.onBeforeRender = (r, _s, renderCam) => {
+  const isWaterRefl =
+    r.getRenderTarget() !== null && renderCam !== camera && !r.xr.isPresenting;
+  _boltMat.blendSrcAlpha = isWaterRefl ? THREE.OneFactor : THREE.ZeroFactor;
+  _boltUniforms.uReflBoost.value = isWaterRefl ? 1.55 : 1.0;
+};
+scene.add(_boltMesh);
+
+const _boltCamPos = new THREE.Vector3();
+
+function spawnBoltGeometry(distance, angle) {
+  const camPos = getCameraWorldPosition(_boltCamPos);
+  const horizDist = 950 + distance * 2200;
+  const dirX = Math.cos(angle);
+  const dirZ = Math.sin(angle);
+  const rightX = -dirZ;
+  const rightZ = dirX;
+  const bx = camPos.x + dirX * horizDist;
+  const bz = camPos.z + dirZ * horizDist;
+  const groundY = Math.max(WATER_LEVEL, getElevation(bx, bz));
+  const cloudY =
+    typeof manualCloudHeight === 'number' ? manualCloudHeight : 3000.0;
+  const topY = Math.min(cloudY + 120, Math.max(groundY + 750, camPos.y + 1250));
+  const botY = groundY - 35;
+
+  const segs = buildLightningBolt(Math.random, {
+    topY,
+    botY,
+    jitter: 175 + distance * 90,
+    maxSegs: MAX_BOLT_SEGS,
+  });
+  const arrA = _boltA.array;
+  const arrB = _boltB.array;
+  const arrM = _boltMeta.array;
+  const count = Math.min(segs.length, MAX_BOLT_SEGS);
+  for (let i = 0; i < count; i++) {
+    const s = segs[i];
+    const i3 = i * 3;
+    arrA[i3] = bx + rightX * s.x0 + dirX * s.z0;
+    arrA[i3 + 1] = s.y0;
+    arrA[i3 + 2] = bz + rightZ * s.x0 + dirZ * s.z0;
+    arrB[i3] = bx + rightX * s.x1 + dirX * s.z1;
+    arrB[i3 + 1] = s.y1;
+    arrB[i3 + 2] = bz + rightZ * s.x1 + dirZ * s.z1;
+    const i4 = i * 4;
+    arrM[i4] = s.width;
+    arrM[i4 + 1] = s.fork;
+    arrM[i4 + 2] = s.prog0;
+    arrM[i4 + 3] = s.prog1;
+  }
+  _boltGeo.instanceCount = count;
+  _boltA.needsUpdate = true;
+  _boltB.needsUpdate = true;
+  _boltMeta.needsUpdate = true;
+}
+
 // Start a lightning flash: distance 0..1 (overhead to far off), angle its
 // compass direction in radians. Also handy from the console for testing.
 export function flashLightning(
@@ -64,12 +246,20 @@ export function flashLightning(
   _flashDir
     .set(Math.cos(angle), 0.9 - distance * 0.7, Math.sin(angle))
     .normalize();
+  const timeline = lightningTimeline(Math.random, !!_reduceMotion?.matches);
   _flash = {
-    timeline: lightningTimeline(Math.random, !!_reduceMotion?.matches),
+    timeline,
     age: 0,
     peak: (1.5 + Math.random()) * (1 - distance * 0.5),
     sky: 1 - distance * 0.5,
+    hasBolt: Boolean(timeline.ground),
+    leaderDur: timeline.strokes[0]?.t || 0.1,
   };
+  if (_flash.hasBolt) {
+    spawnBoltGeometry(distance, angle);
+  } else {
+    _boltMesh.visible = false;
+  }
   lightningLight.position.copy(_flashDir);
   lightningLight.color.setHSL(0.6, 0.2, 0.8 + Math.random() * 0.2); // Cool white/blue
   skyUniforms.uFlash.value.set(_flashDir.x, _flashDir.y, _flashDir.z, 0);
@@ -685,6 +875,7 @@ export function updateWeather(delta) {
   if (state.SEGMENTS <= 20) {
     snowParticles.visible = false;
     rainParticles.visible = false;
+    _boltMesh.visible = false;
     snowParticles.material.opacity = 0;
     rainParticles.material.opacity = 0;
     precipitation.rain = 0;
@@ -750,17 +941,33 @@ export function updateWeather(delta) {
   }
 
   // Lightning: each flash plays a timeline of strokes (lightning-logic.js),
-  // the same at any frame rate. It lights the land from the strike's
-  // direction and the sky around it (uFlash in sky.frag.glsl).
+  // the same at any frame rate. Ground strikes also draw a jagged forked 3D
+  // bolt descending from the storm cloud deck to the sea/terrain below.
   if (_flash) {
     _flash.age += delta;
     const b = lightningBrightness(_flash.timeline, _flash.age, delta);
     lightningLight.intensity = b * _flash.peak;
     skyUniforms.uFlash.value.w = Math.min(b, 1.2) * _flash.sky;
+    if (_flash.hasBolt) {
+      const leaderFrac = Math.min(
+        1,
+        _flash.age / Math.max(_flash.leaderDur, 0.04)
+      );
+      // Subtle stepped leader zips down before exploding on return strokes
+      const boltGlow =
+        b > 0.01 ? b * 1.15 : leaderFrac < 1 ? 0.22 * leaderFrac : 0;
+      _boltUniforms.uReveal.value = b > 0.01 ? 1.0 : leaderFrac;
+      _boltUniforms.uIntensity.value = boltGlow;
+      _boltMesh.visible = boltGlow > 0.015;
+    } else {
+      _boltMesh.visible = false;
+    }
     if (_flash.age >= _flash.timeline.dur) {
       _flash = null;
       lightningLight.intensity = 0;
       skyUniforms.uFlash.value.w = 0;
+      _boltUniforms.uIntensity.value = 0;
+      _boltMesh.visible = false;
     }
   } else if (_rainLevel > 0.2 && Math.random() < _rainLevel * 0.15 * delta) {
     // A new strike during heavy rain (about one every 13 s in a downpour,
@@ -867,16 +1074,22 @@ hooks.warmUps.push(async () => {
   if (!snowParticles || !rainParticles || state.SEGMENTS <= 20) return null;
   const snowWasVisible = snowParticles.visible;
   const rainWasVisible = rainParticles.visible;
+  const boltWasVisible = _boltMesh.visible;
+  const boltWasCount = _boltGeo.instanceCount;
   const snowOpacity = snowParticles.material.uniforms.uOpacity.value;
   const rainOpacity = rainParticles.material.uniforms.uOpacity.value;
   if (!snowWasVisible) snowParticles.material.uniforms.uOpacity.value = 0;
   if (!rainWasVisible) rainParticles.material.uniforms.uOpacity.value = 0;
   snowParticles.visible = true;
   rainParticles.visible = true;
+  _boltGeo.instanceCount = Math.max(1, boltWasCount);
+  _boltMesh.visible = true;
   return () => {
     snowParticles.material.uniforms.uOpacity.value = snowOpacity;
     rainParticles.material.uniforms.uOpacity.value = rainOpacity;
     snowParticles.visible = snowWasVisible;
     rainParticles.visible = rainWasVisible;
+    _boltGeo.instanceCount = boltWasCount;
+    _boltMesh.visible = boltWasVisible;
   };
 });

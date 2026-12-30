@@ -281,16 +281,20 @@ check('snow gets heavier farther north', deep > edge * 1.3);
 
 // Lightning (lightning-logic.js): strokes, not a random strobe
 {
-  const {lightningTimeline, lightningBrightness} =
+  const {lightningTimeline, lightningBrightness, buildLightningBolt} =
     await import('../lightning-logic.js');
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   let ok = true;
   let missed = 0;
+  let groundCount = 0;
+  let cloudCount = 0;
   for (let i = 0; i < 200; i++) {
     const tl = lightningTimeline(rnd);
     if (tl.strokes.length < 1 || tl.strokes.length > 6) ok = false;
     if (lightningBrightness(tl, tl.dur) > 0.05) ok = false;
+    if (tl.ground) groundCount++;
+    else cloudCount++;
     // At 10 fps every stroke still shows at full strength in some frame
     for (const st of tl.strokes) {
       const frame = Math.ceil(st.t / 0.1) * 0.1;
@@ -299,17 +303,67 @@ check('snow gets heavier farther north', deep > edge * 1.3);
   }
   check('lightning flashes are 1-6 strokes that fade out', ok);
   check('no stroke is skipped at a low frame rate', missed === 0, missed);
+  check(
+    'storm flashes include both cloud-to-ground strikes and in-cloud pulses',
+    groundCount > 60 && cloudCount > 50,
+    `(ground ${groundCount}, cloud ${cloudCount})`
+  );
   let farOk = true;
   for (let i = 0; i < 100; i++) {
     const tl = lightningTimeline(rnd, false, true);
-    if (tl.strokes.some((st) => st.peak > 0.7 || st.cc)) farOk = false;
+    if (tl.ground || tl.strokes.some((st) => st.peak > 0.7 || st.cc))
+      farOk = false;
   }
   check('a far storm only flashes softly inside its cloud', farOk);
   const soft = lightningTimeline(rnd, true);
   check(
     'reduced motion gives one soft pulse',
-    soft.strokes.length === 1 && soft.strokes[0].peak <= 0.5
+    !soft.ground && soft.strokes.length === 1 && soft.strokes[0].peak <= 0.5
   );
+
+  // Forked 3D bolt geometry (buildLightningBolt): deterministic, bounded, spans topY..botY
+  const makeRnd = (s) => () =>
+    ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const boltA = buildLightningBolt(makeRnd(42), {
+    topY: 1350,
+    botY: 40,
+    maxSegs: 96,
+  });
+  const boltB = buildLightningBolt(makeRnd(42), {
+    topY: 1350,
+    botY: 40,
+    maxSegs: 96,
+  });
+  const trunk = boltA.filter((s) => s.fork === 0);
+  const forks = boltA.filter((s) => s.fork > 0);
+  const finite = boltA.every(
+    (s) =>
+      Number.isFinite(s.x0) &&
+      Number.isFinite(s.y0) &&
+      Number.isFinite(s.z0) &&
+      Number.isFinite(s.x1) &&
+      Number.isFinite(s.y1) &&
+      Number.isFinite(s.z1) &&
+      s.width > 0 &&
+      s.prog0 >= 0 &&
+      s.prog1 <= 1
+  );
+  check(
+    'lightning bolt is deterministic and capped to maxSegs',
+    boltA.length === boltB.length &&
+      boltA.length <= 96 &&
+      boltA[0].x1 === boltB[0].x1
+  );
+  check(
+    'lightning bolt connects cloud top to ground with forked branches',
+    finite &&
+      trunk.length === 32 &&
+      trunk[0].y0 === 1350 &&
+      trunk[trunk.length - 1].y1 === 40 &&
+      forks.length >= 12
+  );
+  const capped = buildLightningBolt(makeRnd(99), {maxSegs: 24});
+  check('lightning bolt honors a lower segment cap', capped.length <= 24);
 }
 
 process.exit(failed ? 1 : 0);
