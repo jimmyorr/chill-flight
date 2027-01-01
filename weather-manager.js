@@ -5,7 +5,13 @@ import {log} from './logger.js';
 import {planeGroup} from './airplane.js';
 import {simplex} from './noise.js';
 import {WATER_LEVEL, roadSnowUniforms, updateUrlParams} from './constants.js';
-import {camera, getCameraWorldPosition, skyUniforms} from './sky.js';
+import {
+  camera,
+  dirLight,
+  hemiLight,
+  getCameraWorldPosition,
+  skyUniforms,
+} from './sky.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {WIND_DIR_X, WIND_DIR_Z} from './terrain-gen.js';
@@ -397,6 +403,10 @@ const weatherUniforms = {
   // Drawing-buffer pixels per CSS pixel
   pxScale: {value: 1},
   light: {value: 1},
+  sunDir: skyUniforms.sunDirection,
+  sunColor: {value: new THREE.Color(1, 0.96, 0.88)},
+  skyColor: {value: new THREE.Color(0.65, 0.78, 0.95)},
+  sunDirect: {value: 0.8},
 };
 const _lastCamPos = new THREE.Vector3();
 let _haveLastCamPos = false;
@@ -414,6 +424,11 @@ const WEATHER_VERTEX = /* glsl */ `
   uniform float uRange;
   uniform vec2 uResolution;
   uniform float uPxScale;
+  uniform float uLight;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunColor;
+  uniform vec3 uSkyColor;
+  uniform float uSunDirect;
   // Seconds of motion a streak shows
   uniform float uExposure;
   // World width, and the narrowest and widest it's drawn, in CSS pixels
@@ -430,8 +445,10 @@ const WEATHER_VERTEX = /* glsl */ `
   varying float vLen;
   varying float vR;
   varying float vAlpha;
+  varying vec3 vLightTint;
   void main() {
     float seed = aVel.w;
+    bool snowFx = uSway > 0.0;
     vec3 p = aPos + aVel.xyz * uTime;
     vec3 swayVel = vec3(0.0);
     if (uSway > 0.0) {
@@ -445,9 +462,24 @@ const WEATHER_VERTEX = /* glsl */ `
         -uSway * sin(b) * (0.7 + seed * 0.6)
       );
     }
-    vec3 halfBox = vec3(uRange * 0.5);
-    vec3 rel = mod(p - uCamPos + halfBox, uRange) - halfBox;
+
+    // Nested depth boxes (adapted from wobble-fx snow/flakes.mjs): ~24% of
+    // snow flakes wrap in a tighter foreground box for stronger parallax up
+    // close (skiing, slow passes) without adding any extra instances.
+    float boxSpan = snowFx && seed > 0.76 ? 135.0 : uRange;
+    vec3 halfBox = vec3(boxSpan * 0.5);
+    vec3 rel = mod(p - uCamPos + halfBox, boxSpan) - halfBox;
     vec3 world = uCamPos + rel;
+    if (snowFx) {
+      // Coherent wind eddy swirl so neighboring flakes drift together
+      vec3 swirl = vec3(
+        sin(world.z * 0.031 + uTime * 0.72 + world.y * 0.018),
+        0.45 * sin(world.x * 0.027 + uTime * 0.58 + 1.9),
+        cos(world.x * 0.031 + uTime * 0.66 + 3.7)
+      );
+      world += swirl * 2.4;
+      rel = world - uCamPos;
+    }
     vec3 seen = aVel.xyz + swayVel - uCamVel;
 
     vec4 head = projectionMatrix * viewMatrix * vec4(world, 1.0);
@@ -455,6 +487,7 @@ const WEATHER_VERTEX = /* glsl */ `
     if (head.w < 0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vAlpha = 0.0;
+      vLightTint = vec3(uLight);
       return;
     }
     if (tail.w < 0.5) tail = head;
@@ -472,8 +505,9 @@ const WEATHER_VERTEX = /* glsl */ `
     vec2 n = len > 0.001 ? d / len : vec2(0.0, 1.0);
     vec2 side = vec2(-n.y, n.x);
 
-    // Width on screen, flakes a little varied in size
-    float size = uWidth * (0.6 + 0.8 * fract(seed * 7.13));
+    // Width on screen, flakes a little varied in size (near-box flakes slightly finer)
+    float sizeRand = fract(seed * 7.13);
+    float size = uWidth * (snowFx && seed > 0.76 ? (0.45 + 0.55 * sizeRand * sizeRand) : (0.6 + 0.8 * sizeRand));
     float px = size * projectionMatrix[1][1] * halfRes.y / head.w;
     float minPx = max(uMinPx * uPxScale, 1.0);
     float w = clamp(px, minPx, uMaxPx * uPxScale);
@@ -488,22 +522,47 @@ const WEATHER_VERTEX = /* glsl */ `
     vLen = len;
     vR = r;
     float dist = length(rel);
-    vAlpha = min(1.0, px / minPx) *
+    float alpha = min(1.0, px / minPx) *
       smoothstep(uNear.x, uNear.y, head.w) *
-      (1.0 - smoothstep(0.38 * uRange, 0.5 * uRange, dist));
+      (1.0 - smoothstep(0.38 * boxSpan, 0.5 * boxSpan, dist));
+
+    if (snowFx) {
+      // Exposure-conserving smear dimming only for genuinely long speed streaks
+      float spread = 1.0 / (1.0 + 0.18 * max(0.0, len / max(w, 1.0) - 1.5));
+      // Tumbling flat flake: gentle alpha flutter plus occasional sunlit glint
+      float turned = abs(sin(uTime * (1.7 + 3.4 * seed) + seed * 37.0));
+      float flash = pow(turned, 24.0) * step(0.66, fract(seed * 13.7)) * 1.25 * uSunDirect;
+      alpha *= spread * (0.76 + 0.32 * turned);
+
+      // Henyey-Greenstein forward scattering (wobble-fx airborne.mjs): warm
+      // golden backlight toward a low sun, crisp sky-lit white away from it.
+      vec3 ray = rel / max(dist, 0.001);
+      float toward = dot(ray, uSunDir);
+      float g = 0.68;
+      float denom = max(0.08, 1.0 + g * g - 2.0 * g * toward);
+      float phase = min(1.45, (1.0 - g * g) / (denom * sqrt(denom)) * 0.16 + 0.22);
+      float lowSun = smoothstep(-0.04, 0.35, uSunDir.y) * (1.0 - smoothstep(0.28, 0.65, uSunDir.y));
+      vec3 backTint = mix(vec3(0.95, 0.97, 1.04), vec3(1.16, 0.93, 0.68), lowSun * smoothstep(0.25, 0.92, toward));
+      vec3 direct = uSunColor * backTint * phase * uSunDirect;
+      vec3 ambient = mix(vec3(uLight), uSkyColor * (0.90 + 0.28 * uLight), 0.38);
+      vLightTint = (ambient * 0.88 + direct * 0.66) * (0.95 + flash);
+    } else {
+      vLightTint = vec3(uLight);
+    }
+    vAlpha = alpha;
   }
 `;
 
 const WEATHER_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
-  uniform float uLight;
   // 0: a soft dot (snow); 1: brighter toward the falling end (rain)
   uniform float uHeadBias;
   varying vec2 vLocal;
   varying float vLen;
   varying float vR;
   varying float vAlpha;
+  varying vec3 vLightTint;
   void main() {
     float beyond = max(0.0, max(-vLocal.y, vLocal.y - vLen));
     float d = length(vec2(beyond, vLocal.x)) / max(vR, 0.001);
@@ -511,7 +570,7 @@ const WEATHER_FRAGMENT = /* glsl */ `
     float soft = 1.0 - d * d;
     float t = clamp(vLocal.y / max(vLen, 0.001), 0.0, 1.0);
     float body = mix(1.0, 0.25 + 0.75 * t, uHeadBias);
-    gl_FragColor = vec4(uColor * uLight, uOpacity * vAlpha * soft * body);
+    gl_FragColor = vec4(uColor * vLightTint, uOpacity * vAlpha * soft * body);
   }
 `;
 
@@ -548,6 +607,10 @@ function buildPrecipitation(count, makeVelocity, look) {
     uResolution: weatherUniforms.resolution,
     uPxScale: weatherUniforms.pxScale,
     uLight: weatherUniforms.light,
+    uSunDir: weatherUniforms.sunDir,
+    uSunColor: weatherUniforms.sunColor,
+    uSkyColor: weatherUniforms.skyColor,
+    uSunDirect: weatherUniforms.sunDirect,
     uOpacity: {value: 0},
     uColor: {value: new THREE.Color(look.color)},
     uExposure: {value: look.exposure},
@@ -1055,8 +1118,17 @@ export function updateWeather(delta) {
   _lastCamPos.copy(camPos);
   _haveLastCamPos = true;
   // Dimmer at night, but still catching what light there is
-  weatherUniforms.light.value =
-    0.6 + 0.4 * THREE.MathUtils.clamp(state.dayFactor, 0, 1);
+  const dayFac = THREE.MathUtils.clamp(state.dayFactor, 0, 1);
+  weatherUniforms.light.value = 0.6 + 0.4 * dayFac;
+  weatherUniforms.sunColor.value.copy(dirLight.color);
+  weatherUniforms.skyColor.value
+    .copy(hemiLight.color)
+    .multiplyScalar(0.35 + 0.65 * dayFac);
+  const clearSky =
+    1 - THREE.MathUtils.smoothstep(skyUniforms.uCloudDensity.value, 0.4, 0.92);
+  weatherUniforms.sunDirect.value =
+    THREE.MathUtils.smoothstep(state.sunY, -0.02, 0.14) *
+    (0.3 + 0.7 * clearSky);
 
   if (snowParticles.visible) {
     // Snow speed varies subtly: base speed is 0.8x, speeding up to 1.0x in heavy snow

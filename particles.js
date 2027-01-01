@@ -9,6 +9,8 @@
 // puff of tire smoke or dust when the wheels touch down.
 import * as THREE from 'three';
 import {scene} from './scene.js';
+import {skyUniforms} from './sky-uniforms.js';
+import {dirLight} from './sky.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {
@@ -83,6 +85,9 @@ const uniforms = {
   uWaterTime: waterUniforms.uTime,
   // How hard the wind blows (stronger when overcast), shared with the trees
   uWindStrength: windUniforms.uWindStrength,
+  uSunDir: skyUniforms.sunDirection,
+  uSunColor: {value: new THREE.Color(1, 0.96, 0.88)},
+  uSunDirect: {value: 0.8},
 };
 // The wind's speed (units/s) at strength 1: puffs drift downwind at it
 const WIND_SPEED = 9;
@@ -103,10 +108,14 @@ const material = new THREE.ShaderMaterial({
     uniform float uDrag;
     uniform float uWaterTime;
     uniform float uWindStrength;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uSunDirect;
     varying vec2 vUv;
     varying vec4 vColor;
     varying float vGlow;
     varying float vWet;
+    varying vec3 vPhaseTint;
     // 0 a soft puff, 1 a leaf, 2 a petal, 3 a pine needle (crisp, lit)
     varying float vShape;
     // A leaf's back shows as it tumbles over (0 front, 1 back)
@@ -121,6 +130,7 @@ const material = new THREE.ShaderMaterial({
         vColor = vec4(0.0);
         vGlow = 0.0;
         vWet = 0.0;
+        vPhaseTint = vec3(1.0);
         vShape = 0.0;
         vBack = 0.0;
         return;
@@ -178,9 +188,22 @@ const material = new THREE.ShaderMaterial({
       vUv = uv;
       // Negative alpha: glows, unaffected by the light
       vGlow = aColor.a < 0.0 ? 1.0 : 0.0;
-      // Alpha over 1 (2 added): water spray, lit like the water
+      // Alpha over 1 (2 added): water/snow spray, lit like the water + forward scatter
       vWet = aColor.a > 1.5 ? 1.0 : 0.0;
       float alpha = abs(aColor.a) - 2.0 * vWet;
+      // Per-vertex backlit Henyey-Greenstein phase on snow/water spray
+      vPhaseTint = vec3(1.0);
+      if (vWet > 0.5 && aLife.z >= 0.0) {
+        vec3 ray = normalize(p - cameraPosition);
+        float toward = dot(ray, uSunDir);
+        float g = 0.64;
+        float denom = max(0.1, 1.0 + g * g - 2.0 * g * toward);
+        float hg = min(1.35, (1.0 - g * g) / (denom * sqrt(denom)) * 0.14 + 0.22);
+        float lowSun = smoothstep(-0.04, 0.35, uSunDir.y) * (1.0 - smoothstep(0.28, 0.68, uSunDir.y));
+        vec3 warmGold = mix(vec3(0.95, 0.97, 1.04), vec3(1.16, 0.95, 0.72), lowSun * smoothstep(0.1, 0.88, toward));
+        vec3 coolShade = vec3(0.84, 0.91, 1.06);
+        vPhaseTint = mix(coolShade, uSunColor * warmGold * (0.9 + 0.55 * hg), uSunDirect * smoothstep(-0.35, 0.75, toward));
+      }
       // Leaves stay solid until they're nearly down, then fade
       float fade = leaf ? 1.0 - smoothstep(0.75, 1.0, age) : pow(1.0 - age, 1.5);
       vColor = vec4(
@@ -196,6 +219,7 @@ const material = new THREE.ShaderMaterial({
     varying vec4 vColor;
     varying float vGlow;
     varying float vWet;
+    varying vec3 vPhaseTint;
     varying float vShape;
     varying float vBack;
     void main() {
@@ -218,7 +242,7 @@ const material = new THREE.ShaderMaterial({
       float d = length(vUv - 0.5) * 2.0;
       float soft = 1.0 - d * d;
       if (soft <= 0.0) discard;
-      vec3 light = mix(mix(uLight, uWaterLight, vWet), vec3(1.0), vGlow);
+      vec3 light = mix(mix(uLight, uWaterLight * vPhaseTint, vWet), vec3(1.0), vGlow);
       gl_FragColor = vec4(vColor.rgb * light, vColor.a * soft * soft);
     }
   `,
@@ -1333,6 +1357,20 @@ export function snowPuff(x, y, z, v, size, life) {
   );
 }
 
+// Crisp, fast-arcing snow grains/clumps paired with soft ski powder puffs
+export function snowFleck(x, y, z, v, size, life) {
+  spawnWet(
+    _p.set(x, y, z),
+    v,
+    -38,
+    life,
+    size,
+    size * 0.65,
+    SNOW,
+    rand(0.82, 0.98)
+  );
+}
+
 // What a golf ball or a club throws up (golf.js): `count` bits of `color`,
 // `size` units across, up at `speed` units/s and along (dx, dz), falling
 // back. Loose stuff (sand, snow) spreads out as it goes; turf doesn't.
@@ -1753,11 +1791,16 @@ export function updateParticles(delta) {
   const now = uniforms.uTime.value;
 
   // Darker at night, like the chimney smoke
-  const light = 0.3 + 0.7 * THREE.MathUtils.clamp(state.dayFactor, 0, 1);
+  const dayFac = THREE.MathUtils.clamp(state.dayFactor, 0, 1);
+  const light = 0.3 + 0.7 * dayFac;
   uniforms.uLight.value.setRGB(light, light, light * 1.04);
-  uniforms.uWaterLight.value
-    .copy(WATER_NIGHT_LIGHT)
-    .lerp(WHITE, THREE.MathUtils.clamp(state.dayFactor, 0, 1));
+  uniforms.uWaterLight.value.copy(WATER_NIGHT_LIGHT).lerp(WHITE, dayFac);
+  uniforms.uSunColor.value.copy(dirLight.color);
+  const clearSky =
+    1 - THREE.MathUtils.smoothstep(skyUniforms.uCloudDensity.value, 0.45, 0.92);
+  uniforms.uSunDirect.value =
+    THREE.MathUtils.smoothstep(state.sunY, 0.0, 0.16) *
+    (0.25 + 0.75 * clearSky);
 
   // Vertical speed (units/s, positive falling), smoothed
   const y = planeGroup.position.y;

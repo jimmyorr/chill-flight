@@ -20,7 +20,7 @@ import {
   skiRibbons,
   softShadow,
 } from './tire-tracks.js';
-import {snowPuff} from './particles.js';
+import {snowFleck, snowPuff} from './particles.js';
 import {boatMat} from './boat-models.js';
 import {cableCars} from './cable-car.js';
 import {
@@ -717,6 +717,22 @@ function throwSnow(delta) {
       1.0 + edge * Math.random() * 2.0 + deep * Math.random() * 1.0,
       0.35 + Math.random() * (0.45 + deep * 0.35)
     );
+    // Crisp high-arcing snow grains/clumps paired with the hanging powder dust
+    // (inspired by wobble-fx powder/grains.mjs, reusing the same particle pool)
+    if (edge > 0.22 && Math.random() < 0.75) {
+      const fFast = fast * (1.15 + Math.random() * 0.6);
+      _v.x = s.vx * 0.38 + cos * out * fFast + spread(3);
+      _v.y = 5.5 + Math.random() * 11.5 * edge + deep * Math.random() * 4.5;
+      _v.z = s.vz * 0.38 - sin * out * fFast + spread(3);
+      snowFleck(
+        s.x - sin * back + cos * side,
+        s.y + 0.35,
+        s.z - cos * back - sin * side,
+        _v,
+        0.34 + Math.random() * 0.46,
+        0.28 + Math.random() * 0.38
+      );
+    }
   }
 }
 
