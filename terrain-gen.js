@@ -1931,6 +1931,43 @@ export function carveGrassRoadSegment(
   return true;
 }
 
+// Clears the same mask wherever outside(x, z), how far a place is outside some
+// shape, is below `edge`, easing back to full over 8 units. The shape's asked
+// for at every fourth cell and blended between, as it can be slow to work out.
+// Returns whether it cleared any.
+const SHAPE_CELLS = 4;
+export function carveGrassShape(data, size, ox, oz, span, outside, edge) {
+  const n = Math.ceil(size / SHAPE_CELLS) + 1;
+  const step = (span / size) * SHAPE_CELLS;
+  const far = new Float32Array(n * n);
+  let least = Infinity;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const d = Math.min(60, outside(ox + i * step, oz + j * step) - edge);
+      far[j * n + i] = d;
+      least = Math.min(least, d);
+    }
+  }
+  if (least >= 8) return false;
+  for (let j = 0; j < size; j++) {
+    const v = (j + 0.5) / SHAPE_CELLS;
+    const j0 = Math.floor(v);
+    for (let i = 0; i < size; i++) {
+      const u = (i + 0.5) / SHAPE_CELLS;
+      const i0 = Math.floor(u);
+      const k = j0 * n + i0;
+      const top = far[k] + (far[k + 1] - far[k]) * (u - i0);
+      const low = far[k + n] + (far[k + n + 1] - far[k + n]) * (u - i0);
+      const t = Math.max(0, (top + (low - top) * (v - j0)) / 8);
+      if (t >= 1) continue;
+      const keep = (t * t * (3 - 2 * t) * 255) | 0;
+      const at = j * size + i;
+      if (keep < data[at]) data[at] = keep;
+    }
+  }
+  return true;
+}
+
 // Whether (x, z) is on a town's street, plus margin
 export function isOnTownStreet(x, z, margin, elevParams) {
   const reach = TOWN_STREET_HALF_WIDTH + margin;

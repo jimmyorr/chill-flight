@@ -44,10 +44,12 @@ import {simplex} from './noise.js';
 import {
   CROP_KIND,
   carveGrassRoadSegment,
+  carveGrassShape,
   forEachTownStreetNear,
   sampleFarmlandCrop,
 } from './terrain-gen.js';
 import {M, STRIP, nearIsland, toWorld} from './golf-island.js';
+import {outsideHole} from './golf-logic.js';
 import {ART_POST} from './art-style.js';
 import {LANDING_CIRCLE} from './giant-logic.js';
 import {RAIL, railNear} from './rail-logic.js';
@@ -73,6 +75,9 @@ const GRID = 12;
 const ROAD_MASK_SIZE = 128;
 const ROAD_MASK_MARGIN = 24;
 const ROAD_MASK_STEP_UPDATE = 12;
+// Grass starts this far outside a golf hole's ground (units): a little inside
+// its edge, where what's drawn there goes down into the land
+const GOLF_EDGE = -12;
 const MAX_PUSH = 10;
 // The camera's height above the ground where the grass fades out
 const FADE_LOW = 70;
@@ -769,6 +774,34 @@ function updateRoads(cx, cz) {
     const from = toWorld(...STRIP.from);
     const to = toWorld(...STRIP.to);
     consider(from.x, from.z, to.x, to.z, STRIP.MOWN * M + 2);
+  }
+  // Golf holes: the land's sunk under the mown ground drawn there, and the
+  // crops' tips came up through it
+  for (const hole of ChillFlightLogic.golfNear(cx, cz)) {
+    const mid = hole.length / 2;
+    const off = Math.hypot(
+      hole.x + hole.dx * mid - cx,
+      hole.z + hole.dz * mid - cz
+    );
+    if (off > mid + 320 + reach) continue;
+    if (!cleared) {
+      roadMaskData.fill(255);
+      cleared = true;
+    }
+    const outside = (x, z) => outsideHole(hole, x, z);
+    if (
+      carveGrassShape(
+        roadMaskData,
+        ROAD_MASK_SIZE,
+        ox,
+        oz,
+        span,
+        outside,
+        GOLF_EDGE
+      )
+    ) {
+      carvedAny = true;
+    }
   }
   const track = ChillFlightLogic.raceTrackNear(cx, cz);
   if (track) {

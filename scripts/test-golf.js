@@ -15,7 +15,7 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {STRIP, inland, toWorld} from '../golf-island.js';
 import {renderMapRows} from '../map-render.js';
-import {generateChunkData} from '../terrain-gen.js';
+import {carveGrassShape, generateChunkData} from '../terrain-gen.js';
 import {
   CLUBS,
   COURSES,
@@ -823,6 +823,47 @@ for (let day = 0; day < 12; day++) {
   check(
     seen.every((d) => d > 25) && beside < 20,
     `The runway is on the map (${seen.join(', ')} redder, ${beside} beside it)`
+  );
+}
+
+// Tall grass and crops keep off the ground laid for a hole (they grow on the
+// land sunk under it, and their tips came through), and grow beside it
+{
+  const N = 128;
+  const span = 218; // (as grass.js has it at mid)
+  const mask = new Uint8Array(N * N);
+  let on = 0;
+  let beside = 0;
+  let wrong = 0;
+  for (const {holes} of ChillFlightLogic.golfCourses()) {
+    for (const hole of holes) {
+      const outside = (x, z) => outsideHole(hole, x, z);
+      for (let s = 0; s <= hole.length; s += 150) {
+        const mid = fromHole(hole, s, middleAt(hole, s) + 110);
+        const ox = mid.x - span / 2;
+        const oz = mid.z - span / 2;
+        mask.fill(255);
+        carveGrassShape(mask, N, ox, oz, span, outside, -12);
+        for (let j = 0; j < N; j += 5) {
+          for (let i = 0; i < N; i += 5) {
+            const x = ox + ((i + 0.5) * span) / N;
+            const z = oz + ((j + 0.5) * span) / N;
+            const out = outside(x, z);
+            if (out < -15) {
+              on++;
+              if (mask[j * N + i] > 0) wrong++;
+            } else if (out > 0) {
+              beside++;
+              if (mask[j * N + i] < 255) wrong++;
+            }
+          }
+        }
+      }
+    }
+  }
+  check(
+    on > 1000 && beside > 1000 && wrong === 0,
+    `Tall grass and crops keep off the holes (${on} places on them, ${beside} beside them, ${wrong} wrong)`
   );
 }
 
