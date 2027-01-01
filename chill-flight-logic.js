@@ -9423,6 +9423,14 @@ export const ChillFlightLogic = {};
   }
   exports.mistForDay = mistForDay;
 
+  // Whether the ice ring round the sun (sky.js) can show on a given in-game
+  // day: about one in four, so it stays a treat. Fixed by the world seed and
+  // the day, like the mist.
+  function haloForDay(worldSeed, day) {
+    return mulberry32((worldSeed * 7411 + day * 68917 + 1523) | 0)() < 0.25;
+  }
+  exports.haloForDay = haloForDay;
+
   // Where valley mist makes sense, 0 to 1: the green lowlands, lakes,
   // forests and swamp. None in the desert (too dry) or the alien lands,
   // half in the snow country.

@@ -308,6 +308,7 @@ let _mistBiome = 1;
 let _mistAlien = 0;
 let _mistBiomeTimer = 0;
 let _mistDay = null;
+let _haloDay = -1; // 1 on a day with an ice ring round the sun (-1 not known yet)
 let _mistDayAmount = 1;
 let benchmarkComplete;
 let benchmarkStartTime;
@@ -2760,17 +2761,31 @@ function updateEnvironmentLighting(delta, now) {
 
   // --- 22-DEGREE ICE HALO & SUNDOGS (COLD/SNOWY SKIES) ---
   // Active in the snowy north (1.5°N / Z = -7500 to 2.5°N / Z = -12500),
-  // on ski peaks, or during light sunlit snow; 0 ms everywhere else.
+  // on ski peaks, or during light sunlit snow, on about one day in four and
+  // with the sun low (gone by about 45 degrees up); 0 ms everywhere else.
   if (iceHaloMesh) {
+    // (eased, as the day can change with the sun up while its time is held)
+    const haloToday = ChillFlightLogic.haloForDay(
+      ChillFlightLogic.WORLD_SEED,
+      Math.floor(state.worldClockNow / DAY_CYCLE_MS)
+    )
+      ? 1
+      : 0;
+    _haloDay =
+      _haloDay < 0 || state.snapEnvironment
+        ? haloToday
+        : THREE.MathUtils.lerp(_haloDay, haloToday, 1 - Math.exp(-delta / 4));
     const coldAir = Math.max(
       auroraLatFactor,
       isSkiing() ? 1 : 0,
       Math.min(1, precipitation.snow * 0.85)
     );
-    const sunUp = THREE.MathUtils.smoothstep(state.sunY, 0.01, 0.09);
+    const sunUp =
+      THREE.MathUtils.smoothstep(state.sunY, 0.01, 0.09) *
+      (1 - THREE.MathUtils.smoothstep(state.sunY, 0.4, 0.7));
     const haloClear = 1 - THREE.MathUtils.smoothstep(overcast, 0.35, 0.78);
     const haloAlpha =
-      state.SEGMENTS > 20 ? coldAir * sunUp * haloClear * 0.92 : 0;
+      state.SEGMENTS > 20 ? _haloDay * coldAir * sunUp * haloClear * 0.92 : 0;
     iceHaloMesh.visible = haloAlpha > 0.002;
     if (iceHaloMesh.visible) {
       const sunDir = _rainbowSunDir

@@ -215,5 +215,19 @@ check(
   );
 }
 
+// The ice ring round the sun: about one day in four, whatever the seed
+for (const seed of [SEED, 20260928]) {
+  const first = 5_000_000; // (about today's, counted from 1970)
+  let count = 0;
+  for (let i = 0; i < 2000; i++) {
+    if (ChillFlightLogic.haloForDay(seed, first + i)) count++;
+  }
+  check(
+    `an ice ring on about one day in four (seed ${seed})`,
+    count > 440 && count < 560,
+    `${count} of 2000`
+  );
+}
+
 if (failed) process.exit(1);
 console.log('All cloud mood tests passed.');
