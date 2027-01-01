@@ -40,6 +40,7 @@ import {camera, getCameraWorldPosition} from './sky.js';
 import {planeGroup} from './airplane.js';
 import {WIND_DIR_GLSL, getElevation, windUniforms} from './terrain-geometry.js';
 import {playFireworkBurst, playFireworkLaunch} from './sfx-events.js';
+import {fireworkHaptic} from './haptics.js';
 import {Achievements} from './achievements.js';
 import {
   isLightningFlashing,
@@ -54,6 +55,7 @@ const RIBBON_SEGS = PRESET === 'low' ? 4 : 5;
 const MAX_RENDER_DIST = 17500;
 const MAX_RENDER_DIST_SQ = MAX_RENDER_DIST * MAX_RENDER_DIST;
 const MAX_AUDIO_DIST = 5500;
+const MAX_THUMP_DIST = 1750;
 
 // Each star is a ribbon along the way it came, and a round glow at its head
 // (z = 1), so the glow keeps its shape however the ribbon bends or stretches
@@ -90,7 +92,7 @@ const aStart = makePoolAttr('aStart', 3); // world x, y, z
 const aVel = makePoolAttr('aVel', 4); // vx, vy, vz, drag
 const aTiming = makePoolAttr('aTiming', 4); // birthTime, lifetime, gravity, size
 const aColor1 = makePoolAttr('aColor1', 4); // r1, g1, b1, trailDur (<0 = soft halo opacity)
-const aColor2 = makePoolAttr('aColor2', 4); // r2, g2, b2, effect (0=clean, 1=brocade, 2=strobe, 3=halo)
+const aColor2 = makePoolAttr('aColor2', 4); // r2, g2, b2, effect (0=clean, 1=brocade, 2=strobe, 3=halo, 4=ghost+phase, 5=fish, 6=comet+angle)
 const attributes = [aStart, aVel, aTiming, aColor1, aColor2];
 
 for (let i = 0; i < POOL_SIZE; i++) {
@@ -165,15 +167,23 @@ const material = new THREE.ShaderMaterial({
       float grav = aTiming.z;
       vec3 wind = ${WIND_DIR_GLSL} * (6.0 * uWindStrength);
       float effect = aColor2.w;
+      bool isHalo = effect > 2.5 && effect < 3.5;
+      bool isGhost = effect > 3.5 && effect < 4.98;
+      bool isFish = effect > 4.98 && effect < 5.5;
+      bool isComet = effect > 5.5;
+      bool isStrobe = effect > 1.5 && effect < 2.5;
+      bool isGold = (effect > 0.5 && effect < 1.5) || isComet;
       float seed = fract(sin(dot(aStart + aVel.xyz * 0.13, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
       vSeed = seed;
-      vEffect = effect;
+      // Map all new motion/wave modes onto the existing 4 fragment paths
+      // (zero extra fragment shader branches or instructions)
+      vEffect = isHalo ? 3.0 : isGold ? 1.0 : isStrobe ? 2.0 : 0.0;
       vAt = position;
       bool head = position.z > 0.5;
       vHot = 0.0;
 
       // Volumetric burst flash or illuminated drifting smoke bloom
-      if (effect > 2.5) {
+      if (isHalo) {
         if (!head) {
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           vAlpha = 0.0;
@@ -213,6 +223,47 @@ const material = new THREE.ShaderMaterial({
       float ts = t - back * min(t, trailDur) * (1.0 - age * 0.2);
 
       vec3 p = evalPos(aStart, aVel.xyz, drag, grav, wind, ts);
+      vec3 velNow = evalVel(aVel.xyz, drag, grav, wind, ts);
+
+      if (isComet) {
+        // Subtle organic lateral climb arc that vanishes at pad (u=0) and break (u=1)
+        float cAng = (fract(effect) / 0.94) * 6.2831853;
+        float cAmp = clamp(length(aVel.xyz) * 0.042, 6.0, 18.0);
+        float cu = clamp(ts / max(life, 0.001), 0.0, 1.0);
+        vec3 cDir = vec3(cos(cAng), 0.0, sin(cAng));
+        p += cDir * (sin(3.14159265 * cu) * cAmp);
+        velNow += cDir * (cos(3.14159265 * cu) * 3.14159265 * cAmp / max(life, 0.001));
+      } else if (isFish) {
+        // Flying-fish / tourbillon swarm sinuous 3D swimming trajectory
+        vec3 vDir = normalize(aVel.xyz + vec3(0.0, 0.001, 0.0));
+        vec3 upRef = abs(vDir.y) < 0.85 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 side1 = normalize(cross(vDir, upRef));
+        vec3 side2 = cross(vDir, side1);
+        float fFreq = 9.5 + seed * 5.5;
+        float fPh = seed * 6.2831853;
+        float fEnv = smoothstep(0.08, 0.42, ts) * exp(-ts * 0.28) * 15.0;
+        float fS1 = sin(ts * fFreq + fPh);
+        float fC1 = cos(ts * fFreq + fPh);
+        float fC2 = cos(ts * fFreq * 1.37 + fPh * 1.7);
+        float fS2 = sin(ts * fFreq * 1.37 + fPh * 1.7);
+        p += (side1 * fS1 + side2 * fC2) * fEnv;
+        velNow += (side1 * fC1 * fFreq - side2 * fS2 * (fFreq * 1.37)) * fEnv;
+      } else {
+        // Coherent 1-octave wind-curl eddies on long-lived hanging curtains
+        // (willows & brocades drift organically while crisp rings/peonies stay round)
+        float curlMask = smoothstep(0.55, 2.2, ts) * smoothstep(2.6, 3.8, life);
+        if (curlMask > 0.001) {
+          float wt = aTiming.x + ts;
+          vec3 q = p * 0.011 + vec3(wt * 0.24, -wt * 0.14, wt * 0.19);
+          vec3 eddy = vec3(
+            sin(q.y + q.z * 0.7) + 0.5 * cos(q.z * 1.4 - q.x * 0.5),
+            0.35 * sin(q.x * 0.9 - q.z * 0.8),
+            cos(q.x + q.y * 0.7) - 0.5 * sin(q.y * 1.3 + q.z * 0.5)
+          );
+          p += eddy * (curlMask * (12.0 + 9.0 * uWindStrength));
+        }
+      }
+
       vec4 mv = viewMatrix * vec4(p, 1.0);
       if (mv.z > -0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -225,8 +276,7 @@ const material = new THREE.ShaderMaterial({
       if (head) {
         mv.xy += position.xy * max(aTiming.w * 0.78, min(dist * 0.0046, 34.0));
       } else {
-        vec3 mvVel =
-          mat3(viewMatrix) * evalVel(aVel.xyz, drag, grav, wind, ts);
+        vec3 mvVel = mat3(viewMatrix) * velNow;
         float spd2D = length(mvVel.xy);
         vec2 dir2D = spd2D > 0.05 ? mvVel.xy / spd2D : vec2(0.0, 1.0);
         float halfWidth = max(aTiming.w * 0.3, min(dist * 0.0019, 14.0));
@@ -234,11 +284,34 @@ const material = new THREE.ShaderMaterial({
       }
       gl_Position = projectionMatrix * mv;
 
-      // Smooth lifetime color shift (primary -> secondary/tip) + tail cooling
-      float shift = smoothstep(0.38, 0.86, age);
-      vColor1 = mix(aColor1.rgb, aColor2.rgb, shift);
-      vColor2 = aColor2.rgb;
+      // Smooth lifetime color shift and ghost color-wave sweep
       vSampleTime = aTiming.x + ts;
+      float ghostEnv = 1.0;
+      if (isGhost) {
+        float waveU = clamp(fract(effect) / 0.94, 0.0, 1.0);
+        float waveFront = (age - 0.22) / 0.54;
+        float wd = waveFront - waveU;
+        float darkDip = 1.0 - 0.96 * exp(-wd * wd * 52.0);
+        float reIgnite = 1.0 + 0.42 * exp(-(wd - 0.19) * (wd - 0.19) * 32.0);
+        vColor1 = mix(aColor1.rgb, aColor2.rgb, smoothstep(-0.04, 0.06, wd));
+        vColor2 = vColor1 * 0.72;
+        ghostEnv = darkDip * reIgnite;
+        vTwinkle = 1.0;
+      } else {
+        float shift = smoothstep(0.38, 0.86, age);
+        vColor1 = mix(aColor1.rgb, aColor2.rgb, shift);
+        vColor2 = aColor2.rgb;
+        if (isStrobe) {
+          float freq = 26.0 + seed * 18.0;
+          float wave = 0.5 + 0.5 * sin(t * freq + seed * 6.2832);
+          float strobe = mix(0.18, 1.62, smoothstep(0.42, 0.88, wave));
+          vTwinkle = mix(1.0, strobe, smoothstep(0.2, 0.4, age));
+        } else if (isFish) {
+          vTwinkle = 0.82 + 0.32 * sin(t * 24.0 + seed * 31.0);
+        } else {
+          vTwinkle = 1.0;
+        }
+      }
 
       // Realistic pyrotechnic burn: crisp break pop, steady vivid burn through
       // full canopy bloom, then graceful ember dissolve
@@ -247,20 +320,10 @@ const material = new THREE.ShaderMaterial({
       vHot = exp(-age * 4.5);
       float sustain = mix(1.0, 0.7, age) * smoothstep(1.0, 0.68, age);
       float brocadeFade = pow(1.0 - age, 0.72);
-      float fade = (effect > 0.5 && effect < 1.5) ? brocadeFade : sustain;
+      float fade = isGold ? brocadeFade : sustain;
       float distFade = (1.0 - smoothstep(13000.0, 17500.0, dist))
         * mix(1.0, 0.5, smoothstep(1500.0, 8000.0, dist));
-      vAlpha = pop * fade * distFade * uReflBoost;
-
-      // Diamond-glitter strobe pulse for strobe & crackle stars
-      if (effect > 1.5) {
-        float freq = 26.0 + seed * 18.0;
-        float wave = 0.5 + 0.5 * sin(t * freq + seed * 6.2832);
-        float strobe = mix(0.18, 1.62, smoothstep(0.42, 0.88, wave));
-        vTwinkle = mix(1.0, strobe, smoothstep(0.2, 0.4, age));
-      } else {
-        vTwinkle = 1.0;
-      }
+      vAlpha = pop * fade * distFade * ghostEnv * uReflBoost;
     }
   `,
   fragmentShader: /* glsl */ `
@@ -652,6 +715,70 @@ function clearGlow() {
   ownedLightLastFrame = false;
 }
 
+// Habituated close-range acoustic pressure thump (delayed by speed of sound
+// to match playFireworkBurst; read by watch.js on the fireworks bench)
+const THUMP_MAX = 8;
+const thumpQueue = Array.from({length: THUMP_MAX}, () => ({
+  at: -1,
+  power: 0,
+  pan: 0,
+}));
+let thumpWrite = 0;
+let thumpLoad = 0;
+let thumpVal = 0;
+let thumpRoll = 0;
+const _thumpOut = {strength: 0, roll: 0, load: 0};
+
+function queueBurstThump(dist, scale, type, pan) {
+  if (dist >= MAX_THUMP_DIST) return;
+  const near = 1 - dist / MAX_THUMP_DIST;
+  const weight = type === 'willow' || type === 'brocade' ? 1.15 : 0.9;
+  const power = near * near * (scale || 1) * weight;
+  if (power < 0.04) return;
+  const delay = 0.04 + (dist / MAX_AUDIO_DIST) * 2.4;
+  const slot = thumpQueue[thumpWrite];
+  slot.at = simTime + delay;
+  slot.power = power;
+  slot.pan = pan;
+  thumpWrite = (thumpWrite + 1) % THUMP_MAX;
+}
+
+function stepThump(delta) {
+  thumpLoad *= Math.exp(-delta / 1.85);
+  thumpVal *= Math.exp(-delta * 11.0);
+  thumpRoll *= Math.exp(-delta * 9.5);
+  for (let i = 0; i < THUMP_MAX; i++) {
+    const slot = thumpQueue[i];
+    if (slot.at >= 0 && simTime >= slot.at) {
+      const atten = slot.power / (1 + 2.4 * thumpLoad);
+      thumpLoad = Math.min(8, thumpLoad + slot.power * 1.15);
+      thumpVal = Math.min(1.0, thumpVal + atten * 0.85);
+      thumpRoll = THREE.MathUtils.clamp(
+        thumpRoll + slot.pan * atten * 0.0028,
+        -0.005,
+        0.005
+      );
+      fireworkHaptic(atten);
+      slot.at = -1;
+    }
+  }
+}
+
+function clearThump() {
+  thumpLoad = 0;
+  thumpVal = 0;
+  thumpRoll = 0;
+  for (let i = 0; i < THUMP_MAX; i++) thumpQueue[i].at = -1;
+}
+
+/** Returns current habituated acoustic thump state for watch.js bench feel. */
+export function getFireworkThump() {
+  _thumpOut.strength = thumpVal;
+  _thumpOut.roll = thumpRoll;
+  _thumpOut.load = thumpLoad;
+  return _thumpOut;
+}
+
 function stepSingleShow(show, age, seed) {
   const site = show.site;
   const dxCam = site.x - _camPos.x;
@@ -717,17 +844,22 @@ function stepSingleShow(show, age, seed) {
     const sh = shells[i];
     if (!sh.launched && age >= sh.launchAt) {
       sh.launched = true;
-      const launchRng = mulberry32(
-        mixHash(seed, show.nightIndex || 0, (site.idHash || 1) + i * 31 + 7)
-      );
-      makeRoom();
-      emitLaunchSparks(sh, simTime, launchRng, writeSpark, density);
-      _toBurst.set(sh.padX - _camPos.x, 0, sh.padZ - _camPos.z);
-      const dist = _toBurst.length();
-      if (dist < MAX_AUDIO_DIST) {
-        const pan =
-          dist > 1 ? _camRight.dot(_toBurst.multiplyScalar(1 / dist)) : 0;
-        playFireworkLaunch(dist / MAX_AUDIO_DIST, false, pan);
+      if (!sh.groundOnly) {
+        const launchRng = mulberry32(
+          mixHash(seed, show.nightIndex || 0, (site.idHash || 1) + i * 31 + 7)
+        );
+        makeRoom();
+        emitLaunchSparks(sh, simTime, launchRng, writeSpark, density);
+        _toBurst.set(sh.padX - _camPos.x, 0, sh.padZ - _camPos.z);
+        const dist = _toBurst.length();
+        if (dist < MAX_AUDIO_DIST) {
+          const pan =
+            dist > 1 ? _camRight.dot(_toBurst.multiplyScalar(1 / dist)) : 0;
+          playFireworkLaunch(dist / MAX_AUDIO_DIST, false, pan, {
+            whistle: sh.whistle,
+            scale: sh.scale,
+          });
+        }
       }
     }
     if (!sh.burst && age >= sh.burstAt) {
@@ -757,7 +889,11 @@ function stepSingleShow(show, age, seed) {
           glowPos.lerp(_toBurst.set(sh.burstX, sh.burstY, sh.burstZ), 0.65);
           glowColor.lerp(_burstColor, 0.7);
         }
-        glowLevel = Math.min(1.0, glowLevel * 0.48 + 0.76 * (sh.scale || 1));
+        const glowBoost = sh.groundOnly ? 0.34 : 0.76;
+        glowLevel = Math.min(
+          1.0,
+          glowLevel * 0.48 + glowBoost * (sh.scale || 1)
+        );
       }
 
       if (dist < MAX_AUDIO_DIST) {
@@ -768,7 +904,15 @@ function stepSingleShow(show, age, seed) {
         );
         const pan =
           dist > 1 ? _camRight.dot(_toBurst.multiplyScalar(1 / dist)) : 0;
-        playFireworkBurst(dist / MAX_AUDIO_DIST, sh.crackle, false, pan);
+        playFireworkBurst(dist / MAX_AUDIO_DIST, sh.crackle, false, pan, {
+          type: sh.type,
+          scale: sh.scale,
+          audioStyle: sh.audioStyle,
+          splitDelay: sh.splitDelay,
+        });
+        if (!sh.groundOnly) {
+          queueBurstThump(dist, sh.scale, sh.type, pan);
+        }
       }
     }
   }
@@ -794,6 +938,7 @@ export function updateFireworks(delta) {
     if (mesh.visible || glowLevel > 0) {
       mesh.visible = false;
       clearGlow();
+      clearThump();
     }
     return;
   }
@@ -803,6 +948,7 @@ export function updateFireworks(delta) {
   up = false;
   simTime += delta;
   uniforms.uTime.value = simTime;
+  stepThump(delta);
 
   const allowed = canRunFireworks({
     mode: manualShow ? FIREWORK_MODES.FORCED : mode,

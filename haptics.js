@@ -202,6 +202,17 @@ export function thunderHaptic(distance = 0.5) {
   }
 }
 
+// Habituated pressure thump when a nearby aerial firework shell breaks
+// (timed to sound arrival by fireworks.js, throttled so finales stay gentle)
+let lastFireworkTap = -Infinity;
+export function fireworkHaptic(strength = 0.5) {
+  if (!enabled || !plugin() || strength < 0.18) return;
+  const now = performance.now();
+  if (now - lastFireworkTap < 190) return;
+  lastFireworkTap = now;
+  pulse(strength >= 0.52 ? 'MEDIUM' : 'LIGHT');
+}
+
 // Knocking a tree (light) or a house (heavy) over, no more than a few a
 // second so plowing through a forest doesn't buzz nonstop
 let lastSmash = -Infinity;

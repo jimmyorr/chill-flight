@@ -15,8 +15,10 @@ import {
   DAY_CYCLE_MS,
   FIREWORK_MODES,
   SHELL_TYPES,
+  SPARK_EFFECT,
   buildFireworkVenues,
   canRunFireworks,
+  cometCurveAmp,
   emitBurstSparks,
   emitLaunchSparks,
   isFireworksHoliday,
@@ -26,6 +28,7 @@ import {
   planFireworkShow,
   resolveFireworksMode,
   scheduledVenuesForNight,
+  shellAudioStyle,
   showDetail,
   solveLaunchVelocity,
 } from '../fireworks-logic.js';
@@ -208,20 +211,37 @@ function check(name, cond, detail = '') {
   );
 
   const rng = mulberry32(77);
+  const sampleAerial = showA.shells.find((s) => !s.groundOnly);
   let totalSparks = 0;
   let allFinite = true;
   let crossetteDelayed = 0;
+  let clusterDelayed = 0;
+  let ghostStars = 0;
+  let fishStars = 0;
+  let curvedComets = 0;
   let lowDensitySparks = 0;
   for (const type of SHELL_TYPES) {
-    const sampleShell = {...showA.shells[0], type};
+    const sampleShell = {...sampleAerial, type};
     emitLaunchSparks(sampleShell, 10, rng, (...args) => {
       totalSparks++;
       if (!args.every(Number.isFinite)) allFinite = false;
+      if (args[18] >= SPARK_EFFECT.COMET && args[18] < SPARK_EFFECT.COMET + 1) {
+        curvedComets++;
+      }
     });
     emitBurstSparks(sampleShell, 11.4, rng, (...args) => {
       totalSparks++;
       if (!args.every(Number.isFinite)) allFinite = false;
       if (type === 'crossette' && args[7] > 11.4 + 0.3) crossetteDelayed++;
+      if (type === 'cluster' && args[7] > 11.4 + 0.3) clusterDelayed++;
+      if (
+        type === 'ghost' &&
+        args[18] >= SPARK_EFFECT.GHOST &&
+        args[18] < SPARK_EFFECT.GHOST + 1
+      ) {
+        ghostStars++;
+      }
+      if (type === 'fish' && args[18] === SPARK_EFFECT.FISH) fishStars++;
     });
     emitBurstSparks(
       sampleShell,
@@ -234,14 +254,33 @@ function check(name, cond, detail = '') {
       0.72
     );
   }
+  const padShells = showA.shells.filter((s) => s.groundOnly);
+  let padSparks = 0;
+  for (const ps of padShells) {
+    emitBurstSparks(ps, 12, rng, (...args) => {
+      padSparks++;
+      if (!args.every(Number.isFinite)) allFinite = false;
+    });
+  }
   check(
-    `All ${SHELL_TYPES.length} shell archetypes emit finite launch & burst sparks (${totalSparks} sparks, ${crossetteDelayed} crossette splits, ${lowDensitySparks} on low preset)`,
+    `All ${SHELL_TYPES.length} shell archetypes & ${padShells.length} waterfront accents emit finite sparks (${totalSparks} aerial, ${padSparks} pad, ${clusterDelayed} cluster petals, ${ghostStars} ghost, ${fishStars} fish, ${curvedComets} curved comets)`,
     allFinite &&
-      SHELL_TYPES.length === 8 &&
-      totalSparks > 1200 &&
+      SHELL_TYPES.length === 11 &&
+      totalSparks > 1800 &&
       crossetteDelayed >= 40 &&
-      lowDensitySparks > 700 &&
-      lowDensitySparks < totalSparks
+      clusterDelayed >= 120 &&
+      ghostStars >= 120 &&
+      fishStars >= 70 &&
+      curvedComets === 11 &&
+      padShells.length >= 4 &&
+      padSparks >= 120 &&
+      lowDensitySparks > 1000 &&
+      lowDensitySparks < totalSparks &&
+      cometCurveAmp(0, 320, 0) > 4 &&
+      shellAudioStyle('willow') === 'sizzle' &&
+      shellAudioStyle('cluster') === 'splits' &&
+      shellAudioStyle('fish') === 'swarm' &&
+      shellAudioStyle('mine') === 'pad'
   );
 
   check(
