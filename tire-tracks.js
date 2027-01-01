@@ -11,6 +11,7 @@
 // colour of their own.
 import * as THREE from 'three';
 import {scene} from './scene.js';
+import {skyUniforms} from './sky-uniforms.js';
 import {state} from './state.js';
 import {hooks} from './hooks.js';
 import {renderer} from './sky.js';
@@ -95,14 +96,19 @@ const positions = new Float32Array(SEGMENTS * 4 * 3);
 // Birth time, lifetime, strength and side (-1 to 1 across the tyre)
 const infos = new Float32Array(SEGMENTS * 4 * 4);
 const tints = new Float32Array(SEGMENTS * 4 * 3);
+// Unit cross-track direction in XZ (from left edge to right edge) for sun-walled
+// snow trench shading without any heightmap render targets
+const crosses = new Float32Array(SEGMENTS * 4 * 2);
 const aPosition = new THREE.BufferAttribute(positions, 3);
 const aInfo = new THREE.BufferAttribute(infos, 4);
 const aTint = new THREE.BufferAttribute(tints, 3);
-const attributes = [aPosition, aInfo, aTint];
+const aCross = new THREE.BufferAttribute(crosses, 2);
+const attributes = [aPosition, aInfo, aTint, aCross];
 for (const attr of attributes) attr.setUsage(THREE.DynamicDrawUsage);
 geometry.setAttribute('position', aPosition);
 geometry.setAttribute('aInfo', aInfo);
 geometry.setAttribute('aTint', aTint);
+geometry.setAttribute('aCross', aCross);
 const index = new Uint32Array(SEGMENTS * 6);
 for (let i = 0; i < SEGMENTS; i++) {
   const v = i * 4;
@@ -114,6 +120,7 @@ for (let i = 0; i < SEGMENTS * 4; i++) infos[i * 4 + 1] = -1;
 
 const uniforms = {
   uTime: {value: 0},
+  uSunDir: skyUniforms.sunDirection,
 };
 
 const material = new THREE.ShaderMaterial({
@@ -133,15 +140,23 @@ const material = new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `
     attribute vec4 aInfo;
     attribute vec3 aTint;
+    attribute vec2 aCross;
     uniform float uTime;
+    uniform vec3 uSunDir;
     varying vec3 vTint;
     varying float vSide;
     varying float vStrength;
+    varying float vSunSide;
+    varying float vIsSnow;
+    varying vec2 vWorldXZ;
     void main() {
       float age = (uTime - aInfo.x) / aInfo.y;
       if (aInfo.y <= 0.0 || age > 1.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vStrength = 0.0;
+        vSunSide = 0.0;
+        vIsSnow = 0.0;
+        vWorldXZ = vec2(0.0);
         return;
       }
       float dist = distance(position, cameraPosition);
@@ -151,6 +166,14 @@ const material = new THREE.ShaderMaterial({
         (1.0 - smoothstep(${FADE_NEAR.toFixed(1)}, ${FADE_FAR.toFixed(1)}, dist));
       vSide = aInfo.w;
       vTint = aTint;
+      vWorldXZ = position.xz;
+      // Snow tracks carry cool blue-dominant tint (b > r); soft shadows pass
+      // aCross=(0,0) so they keep their smooth symmetric falloff
+      float hasCross = step(0.1, dot(aCross, aCross));
+      vIsSnow = hasCross * smoothstep(0.05, 0.11, aTint.b - aTint.r);
+      vec2 sunXZ = normalize(uSunDir.xz + vec2(1e-4, 0.0));
+      float sunUp = smoothstep(0.02, 0.30, uSunDir.y);
+      vSunSide = clamp(dot(aCross, sunXZ), -1.0, 1.0) * sunUp;
       gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
     }
   `,
@@ -158,12 +181,39 @@ const material = new THREE.ShaderMaterial({
     varying vec3 vTint;
     varying float vSide;
     varying float vStrength;
+    varying float vSunSide;
+    varying float vIsSnow;
+    varying vec2 vWorldXZ;
     void main() {
       // Soft at the tyre's edges
       float edge = 1.0 - smoothstep(0.55, 1.0, abs(vSide));
       float a = vStrength * edge;
+      vec3 tint = vTint;
+      if (vIsSnow > 0.5) {
+        // Sculpted snow trench (wobble-fx tracks.mjs look in 1 multiplicative pass):
+        // slight granular edge breakup, darker glacial-blue wall on the sun-opposite
+        // side of the rut, softer floor, and lightly grazed opposite wall.
+        float crumble = 0.075 * sin(vWorldXZ.x * 1.9 + vWorldXZ.y * 1.4)
+                      + 0.045 * sin(vWorldXZ.x * 4.3 - vWorldXZ.y * 3.7);
+        float s = clamp(vSide + crumble * abs(vSide), -1.0, 1.0);
+        float ab = abs(s);
+        float softOuter = 1.0 - smoothstep(0.72, 1.0, ab);
+        // Side facing away from sun (s * vSunSide > 0 is toward sun, < 0 is shadow wall)
+        float shadowWall = smoothstep(0.18, 0.68, -s * sign(vSunSide + 1e-4))
+                         * (1.0 - smoothstep(0.76, 1.0, ab)) * abs(vSunSide);
+        float sunlitWall = smoothstep(0.20, 0.72, s * sign(vSunSide + 1e-4))
+                         * abs(vSunSide);
+        // Outer raised berm lip casts a faint secondary shadow outside the sunlit edge
+        float outerLip = smoothstep(0.68, 0.86, ab) * (1.0 - smoothstep(0.86, 1.0, ab)) * 0.28;
+        float floorProfile = (0.76 + 0.24 * (1.0 - ab * ab)) * softOuter;
+        float profile = clamp(floorProfile * (1.0 - 0.52 * sunlitWall) + 0.72 * shadowWall + outerLip, 0.0, 1.35);
+        a = clamp(vStrength * profile, 0.0, 1.0);
+        // Deeper glacial blue in the shadow wall, softer blue-white on the trough floor
+        vec3 deepBlue = vec3(0.46, 0.60, 0.86);
+        tint = mix(vTint * vec3(0.95, 0.98, 1.04), deepBlue, clamp(shadowWall * 0.85, 0.0, 0.85));
+      }
       if (a <= 0.003) discard;
-      gl_FragColor = vec4(mix(vec3(1.0), vTint, a), 1.0);
+      gl_FragColor = vec4(mix(vec3(1.0), tint, a), 1.0);
     }
   `,
 });
@@ -292,7 +342,7 @@ function newRibbon() {
 // Rear (or only) left and right, then the buggy's front left and right
 const ribbons = [newRibbon(), newRibbon(), newRibbon(), newRibbon()];
 
-function writeVertex(v, p, side, birth, life, strength, tint) {
+function writeVertex(v, p, side, birth, life, strength, tint, cx, cz) {
   positions[v * 3] = p.x;
   positions[v * 3 + 1] = p.y;
   positions[v * 3 + 2] = p.z;
@@ -303,6 +353,8 @@ function writeVertex(v, p, side, birth, life, strength, tint) {
   tints[v * 3] = tint.r;
   tints[v * 3 + 1] = tint.g;
   tints[v * 3 + 2] = tint.b;
+  crosses[v * 2] = cx;
+  crosses[v * 2 + 1] = cz;
 }
 
 // One quad from the ribbon's last edge to (left, right), with mark m, which
@@ -315,12 +367,22 @@ function laySegment(r, left, right, m) {
   writtenCount = Math.min(SEGMENTS, writtenCount + 1);
   const now = uniforms.uTime.value;
   const v = i * 4;
+  const rdx = r.right.x - r.left.x;
+  const rdz = r.right.z - r.left.z;
+  const rLen = Math.hypot(rdx, rdz) || 1;
+  const rcx = rdx / rLen;
+  const rcz = rdz / rLen;
+  const ndx = right.x - left.x;
+  const ndz = right.z - left.z;
+  const nLen = Math.hypot(ndx, ndz) || 1;
+  const ncx = ndx / nLen;
+  const ncz = ndz / nLen;
   // The near end keeps the life it was laid with, so a skid that stops
   // fades along its length rather than all at once
-  writeVertex(v, r.left, -1, now, r.life, r.strength, r.tint);
-  writeVertex(v + 1, r.right, 1, now, r.life, r.strength, r.tint);
-  writeVertex(v + 2, left, -1, now, life, strength, tint);
-  writeVertex(v + 3, right, 1, now, life, strength, tint);
+  writeVertex(v, r.left, -1, now, r.life, r.strength, r.tint, rcx, rcz);
+  writeVertex(v + 1, r.right, 1, now, r.life, r.strength, r.tint, rcx, rcz);
+  writeVertex(v + 2, left, -1, now, life, strength, tint, ncx, ncz);
+  writeVertex(v + 3, right, 1, now, life, strength, tint, ncx, ncz);
   allDeadAt = Math.max(allDeadAt, now + Math.max(life, r.life));
   r.left.copy(left);
   r.right.copy(right);
@@ -336,11 +398,15 @@ const heaped = [];
 export function onTopOfSnow(fn) {
   heaped.push(fn);
 }
-const groundAt = (x, z) => {
-  sampleGround(x, z, _groundAt);
-  let y = _groundAt.height + LIFT;
+/** Total extra snow height heaped on the land at (x, z) (e.g. ski jumps). */
+export function extraSnowHeight(x, z) {
+  let y = 0;
   for (const more of heaped) y += more(x, z);
   return y;
+}
+const groundAt = (x, z) => {
+  sampleGround(x, z, _groundAt);
+  return _groundAt.height + LIFT + extraSnowHeight(x, z);
 };
 // Sets p just over the ground as drawn
 function onGround(p) {
@@ -500,6 +566,7 @@ export function softShadow() {
   const shades = attribute(3);
   for (let i = 0; i < count; i++) SHADE.toArray(shades.array, i * 3);
   g.setAttribute('aTint', shades);
+  g.setAttribute('aCross', attribute(2));
   const at = (ring, k) => 1 + ring * DISC.SIDES + (k % DISC.SIDES);
   const faces = [];
   for (let k = 0; k < DISC.SIDES; k++) {
