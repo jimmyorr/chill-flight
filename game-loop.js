@@ -184,6 +184,7 @@ import {updateHotAirBalloons} from './hot-air-balloons.js';
 import {updateTrain} from './train.js';
 import {updateTrainRide} from './train-ride.js';
 import {isSkiing, updateSkiing} from './ski.js';
+import {updateSnowSurface} from './snow-surface.js';
 import {updateGolf} from './golf.js';
 import {updateTrackVisit} from './track-visit.js';
 import {updateFerry} from './ferry.js';
@@ -868,6 +869,7 @@ function performFrame(timestamp) {
   updateGrass(delta);
   updateTreeWash(delta);
   updateFireflies();
+  updateSnowSurface();
   updateFireworks(delta);
   updateLanterns(delta);
   updateWatch(delta);
