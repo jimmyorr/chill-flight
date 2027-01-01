@@ -527,7 +527,9 @@ function updateGroundGrid(cx, cz) {
         ready = false;
       }
       const k = (j * GRID + i) * 4;
-      groundData[k] = getElevation(x, z) + extraSnowHeight(x, z);
+      // The land alone: a jump is far smaller than a grid step, so its height
+      // at one corner would lift the glints off the snow all round it
+      groundData[k] = getElevation(x, z);
       if (sampleGroundColor(x, z, _color)) {
         groundData[k + 1] = _color.r;
         groundData[k + 2] = _color.g;
