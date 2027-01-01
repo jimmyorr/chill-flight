@@ -424,6 +424,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
     attribute float morphY;
     varying float vDistanceXZ;
     varying vec3 vWorldPosition;
+    varying float vSnowFwd;
   ` +
     TRIP_GROUND_VERTEX_GLSL +
     `
@@ -459,6 +460,13 @@ terrainMaterial.onBeforeCompile = (shader) => {
      vec4 customWorldPosition = modelMatrix * vec4( transformed, 1.0 );
      vDistanceXZ = length(customWorldPosition.xz - uCameraPosXZ);
      vWorldPosition = customWorldPosition.xyz;
+     {
+       vec3 viewToSurf = normalize(vWorldPosition - cameraPosition);
+       float toward = max(0.0, dot(viewToSurf, uSunDirection));
+       float lowSun = smoothstep(-0.02, 0.22, uSunDirection.y) * (1.0 - smoothstep(0.32, 0.68, uSunDirection.y));
+       float t2 = toward * toward;
+       vSnowFwd = t2 * t2 * lowSun * (1.0 - smoothstep(1400.0, 4200.0, vDistanceXZ));
+     }
      float tripLift = tripGroundLiftAt(vWorldPosition.xz, vDistanceXZ);
      if (tripLift != 0.0) {
        gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, tripLift, 0.0, 0.0));
@@ -492,6 +500,7 @@ terrainMaterial.onBeforeCompile = (shader) => {
     uniform float uRenderRadius;
     uniform float uNearEdgeFade;
     varying float vDistanceXZ;
+    varying float vSnowFwd;
     uniform vec3 uSunDirection;
     uniform vec3 uTopColor;
     uniform vec3 uBottomColor;
@@ -540,14 +549,19 @@ terrainMaterial.onBeforeCompile = (shader) => {
   );
 
   // Shade under trees and round buildings: they shut out the sky's light more
-  // than the sun's, which casts its own shadows
+  // than the sun's, which casts its own shadows. On snow, multi-bounce light
+  // loses red first (wobble-fx snow/ground.mjs) so tree hollows stay glacial
+  // blue rather than flat grey.
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <aomap_fragment>',
     `#include <aomap_fragment>
      if (uGroundShade > 0.0 && vDistanceXZ < 2200.0) {
        float shade = texture2D(uGroundShadeMap, (vWorldPosition.xz + ${(CHUNK_SIZE / 2).toFixed(1)}) / ${(CHUNK_SIZE * GROUND_SHADE_SPAN).toFixed(1)}).r
                    * uGroundShade * (1.0 - smoothstep(1400.0, 2200.0, vDistanceXZ));
-       reflectedLight.indirectDiffuse *= 1.0 - 0.6 * shade;
+       float open = 1.0 - 0.6 * shade;
+       vec3 snowOpen = vec3(open) / (1.0 - vec3(0.45, 0.68, 0.90) * (1.0 - open));
+       float snowAo = smoothstep(0.55, 0.82, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+       reflectedLight.indirectDiffuse *= mix(vec3(open), snowOpen, snowAo);
        reflectedLight.directDiffuse *= 1.0 - 0.35 * shade;
      }`
   );
@@ -821,19 +835,21 @@ terrainMaterial.onBeforeCompile = (shader) => {
 
       #ifndef ANIME_TERRAIN
       // Wind-sculpted snow sastrugi & frost grain across alpine snowfields and
-      // the frozen north: breaks up flat white sheets with crisp drift texture
+      // the frozen north: windward ramps lean downwind (adapted from wobble-fx
+      // drifts.mjs) with steeper cool-shaded leeward ridges at 0 extra taps.
       float snowFade = snowW * (1.0 - smoothstep(1100.0, 3200.0, vDistanceXZ)) * smoothstep(0.42, 0.78, upY);
       if (snowFade > 0.005) {
         float driftAA = 1.0 - smoothstep(4.5, 16.0, foot);
         float fineSnowAA = 1.0 - smoothstep(1.2, 4.2, foot);
         vec2 swd = normalize(vec2(0.89, 0.45));
         vec2 swp = vec2(-swd.y, swd.x);
-        float sWarp = (terrainFbm2(wp * 0.0038 + vec2(4.2, 8.6)) - 0.5) * 58.0;
-        float sastrugi = (terrainFbm2(vec2(dot(wp, swd) * 0.0055, (dot(wp, swp) + sWarp) * 0.022)) - 0.5) * driftAA;
+        float sWarpRaw = terrainFbm2(wp * 0.0038 + vec2(4.2, 8.6)) - 0.5;
+        float sastrugi = (terrainFbm2(vec2(dot(wp, swd) * 0.0055 - sWarpRaw * 0.55, (dot(wp, swp) + sWarpRaw * 58.0) * 0.022)) - 0.5) * driftAA;
+        float shaped = sastrugi + sastrugi * abs(sastrugi) * 1.15 - 0.04 * driftAA;
         float frost = (terrainNoise(wp * 0.16 + 21.3) - 0.5) * fineSnowAA;
-        vec3 snowTint = mix(vec3(0.88, 0.94, 1.07), vec3(1.04, 1.03, 0.99), smoothstep(-0.28, 0.28, sastrugi));
-        c = mix(c, c * snowTint, snowFade * 0.85);
-        c *= 1.0 + (sastrugi * 0.095 + frost * 0.05) * snowFade;
+        vec3 snowTint = mix(vec3(0.84, 0.92, 1.11), vec3(1.07, 1.04, 0.95), smoothstep(-0.28, 0.28, shaped));
+        c = mix(c, c * snowTint, snowFade * 0.95);
+        c *= 1.0 + (shaped * 0.14 + frost * 0.05) * snowFade;
       }
       #endif
     }
@@ -964,8 +980,11 @@ terrainMaterial.onBeforeCompile = (shader) => {
           float snowSun = smoothstep(-0.10, 0.65, dot(faceN, uSunDirection));
           vec3 coolSnowBounce = mix(vec3(0.84, 0.94, 1.18), vec3(0.80, 0.95, 1.22), dayFac);
           float snowRelief = 0.88 + 0.26 * smoothstep(0.25, 0.95, faceN.y);
-          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.05, 1.02, 0.94), white * snowSun * dayFac * 0.65);
+          // Forward-scattering sheen on snow viewed toward a low sun (direction evaluated per vertex)
+          float fwd = vSnowFwd * (0.35 + 0.65 * snowSun);
+          reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.05, 1.02, 0.94) + vec3(0.42, 0.34, 0.18) * fwd, white * snowSun * dayFac * 0.65);
           reflectedLight.indirectDiffuse *= mix(vec3(1.0), coolSnowBounce * snowRelief, white * 0.80);
+          reflectedLight.indirectDiffuse += albedo * vec3(0.14, 0.12, 0.07) * fwd * white * dayFac;
         }
         // Wet-rock & shoreline-to-cliff base contact AO so steep headlands
         // sit solidly anchored in coves and valleys (zero effect on flat beaches).
