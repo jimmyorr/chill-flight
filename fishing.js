@@ -135,7 +135,9 @@ const MAX_PILINGS = 6;
 const AMBIENT_FISH_COUNT = 6;
 const FIREFLY_COUNT = 14;
 const SPRAY_COLOR = new THREE.Color(0xeef7fc);
-const PET_SPARKLE_COLOR = new THREE.Color(0xffd97d);
+const HEART_COLOR = 0xff6f86;
+// Hearts over a petted dog: three a pet, with room for a second pet
+const HEARTS = {POOL: 6, EACH: 3, APART: 0.28, LIFE: 1.7, RISE: 1.5};
 const LINE_CALM_COLOR = new THREE.Color(0xeef5fa);
 const LINE_TENSE_COLOR = new THREE.Color(0xffd97d);
 const RING_CREAM_COLOR = new THREE.Color(0xfff4d4);
@@ -879,6 +881,17 @@ function emitSplash(
   throwUp(x, y, z, color, count, size, speed, 0, 0, true);
 }
 
+/** A flat heart about one unit across, facing +z. */
+function heartGeometry() {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.5);
+  s.bezierCurveTo(-0.2, -0.28, -0.52, -0.08, -0.52, 0.2);
+  s.bezierCurveTo(-0.52, 0.52, -0.12, 0.56, 0, 0.26);
+  s.bezierCurveTo(0.12, 0.56, 0.52, 0.52, 0.52, 0.2);
+  s.bezierCurveTo(0.52, -0.08, 0.2, -0.28, 0, -0.5);
+  return new THREE.ShapeGeometry(s, 8);
+}
+
 // --- SCENE PROPS (LAZILY BUILT ON FIRST FISHING SESSION) ---
 let props = null;
 const LINE_SEGS = 12;
@@ -1032,6 +1045,30 @@ function ensureProps() {
   catchHalo.renderOrder = 0;
   overlayRoot.add(catchHalo);
 
+  // Little hearts that float up when you pet the dog
+  const heartGeo = heartGeometry();
+  const hearts = [];
+  for (let i = 0; i < HEARTS.POOL; i++) {
+    const mesh = new THREE.Mesh(
+      heartGeo,
+      preservePostAlpha(
+        new THREE.MeshBasicMaterial({
+          color: HEART_COLOR,
+          transparent: true,
+          side: THREE.DoubleSide,
+          forceSinglePass: true,
+          depthWrite: false,
+          fog: false,
+        }),
+        false
+      )
+    );
+    mesh.visible = false;
+    mesh.renderOrder = 3;
+    overlayRoot.add(mesh);
+    hearts.push({mesh, age: Infinity, side: 0, from: new THREE.Vector3()});
+  }
+
   // Ambient underwater fish silhouettes swimming below the water surface
   const shadowGeo = fishShadowModel();
   const shadowMat = preservePostAlpha(
@@ -1096,6 +1133,7 @@ function ensureProps() {
     lanternBulbMat,
     lanternHalo,
     lanternHaloMat,
+    hearts,
     catchMat,
     catchHalo,
     catchHaloMat,
@@ -1635,15 +1673,45 @@ function tryPetDogAt(clientX, clientY) {
   const sx = (_dogWorld.x * 0.5 + 0.5) * window.innerWidth;
   const sy = (-_dogWorld.y * 0.5 + 0.5) * window.innerHeight;
   if (Math.hypot(clientX - sx, clientY - sy) <= 62) {
-    dogPetTimer = 2.6;
-    playFishingDogHappy();
-    uiImpactHaptic('LIGHT');
-    const p = props.dog.headAt(_dogWorld);
-    emitSplash(p.x, p.y + 0.5, p.z, 5, {
-      color: PET_SPARKLE_COLOR,
-      speed: 7.5,
-      size: 0.4,
-    });
+    petDog();
+  }
+}
+
+function petDog() {
+  dogPetTimer = 2.6;
+  playFishingDogHappy();
+  uiImpactHaptic('LIGHT');
+  // Hearts still in the air are left to finish, however fast you tap
+  let n = 0;
+  for (const h of props.hearts) {
+    if (n === HEARTS.EACH) break;
+    if (h.age < HEARTS.LIFE) continue;
+    h.age = -n * HEARTS.APART;
+    h.side = [-0.4, 0.45, 0.05][n++];
+    props.dog.headAt(h.from);
+  }
+}
+
+function stepHearts(dt) {
+  for (const h of props.hearts) {
+    const {mesh} = h;
+    h.age += dt;
+    const u = h.age / HEARTS.LIFE;
+    mesh.visible = u > 0 && u < 1;
+    if (!mesh.visible) continue;
+    // (it may still be getting up from a nap)
+    h.from.y = Math.max(h.from.y, _dogWorld.y);
+    // Across the screen, so they spread out whichever way you look
+    const sway = h.side + Math.sin(h.age * 3.2 + h.side * 5) * 0.08;
+    mesh.quaternion.copy(camera.quaternion);
+    mesh.position
+      .set(sway, 0, 0)
+      .applyQuaternion(camera.quaternion)
+      .add(h.from);
+    mesh.position.y += 0.75 + HEARTS.RISE * u * (1.5 - 0.5 * u);
+    const pop = THREE.MathUtils.smoothstep(h.age, 0, 0.22);
+    mesh.scale.setScalar(0.34 * pop);
+    mesh.material.opacity = 1 - THREE.MathUtils.smoothstep(u, 0.55, 1);
   }
 }
 
@@ -1909,6 +1977,7 @@ function settleSpot(which) {
   rodStow = 0;
   dogPetTimer = 0;
   dogAlertTimer = 0;
+  for (const h of ensureProps().hearts) h.age = Infinity;
   dogMind = createDogMind();
   reelTickAccum = 0;
   dragTickAccum = 0;
@@ -2423,6 +2492,7 @@ function stepFishingFrame(delta) {
   dogMesh.quaternion.copy(_deckQuat);
   dogMesh.rotateY(seat.yaw + dogMind.facing);
   p.dog.apply(dogMind.pose);
+  stepHearts(dt);
 
   // Pose & dynamically flex the bamboo fishing rod; stow cleanly aside during showcase
   nibbleDip = Math.max(0, nibbleDip - dt * 2.8);
@@ -2816,7 +2886,7 @@ export const __fishing = {
   press: () => handleActionPress(),
   release: () => handleActionRelease(),
   dog: () => ({...dogMind, dog: props?.dog}),
-  pet: () => (dogPetTimer = 2.6),
+  pet: () => petDog(),
   quiet: (seconds) => (dogMind.quiet = seconds),
   dismiss: (action = 'keep') => handleDismissCatch(action),
   toggleLog: (open) => setCatchLogOpen(open),
