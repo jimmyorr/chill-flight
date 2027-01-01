@@ -443,7 +443,7 @@ function posedSkier(x, y, z) {
   const pose = {...skierPose(), lean: 0.4, crouch: 0.3, steer: 0.5};
   const base = new THREE.Matrix4();
   const scarf = newScarf();
-  const cloth = scarfMesh(boatMat, skierOutfit().scarf);
+  const cloth = scarfMesh(boatMat, skierOutfit());
   // (a second along at speed, for the scarf, ending where they stand)
   for (let i = -60; i <= 0; i++) {
     poseSkier(parts, base.makeTranslation(0, 0, i * 0.7), pose);

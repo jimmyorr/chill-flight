@@ -165,7 +165,7 @@ function dressSkier(livery) {
   if (!parts || dressedColor === livery) return;
   dressedColor = livery;
   const outfit = skierOutfit(livery);
-  dyeScarf(scarfCloth, outfit.scarf);
+  dyeScarf(scarfCloth, outfit);
   for (const [key, [geometry]] of Object.entries(skierParts(outfit))) {
     parts[key].geometry.dispose();
     parts[key].geometry = geometry;
@@ -191,7 +191,7 @@ if (cableCars.length) {
   }
   shadow = softShadow();
   ribbons = skiRibbons();
-  scarfCloth = scarfMesh(boatMat, outfit.scarf);
+  scarfCloth = scarfMesh(boatMat, outfit);
   scarfCloth.visible = false;
   scarfCloth.userData.rail = true;
   scarfCloth.userData.skipWaterReflection = true;

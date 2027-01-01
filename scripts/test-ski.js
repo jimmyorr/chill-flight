@@ -742,6 +742,44 @@ check(
       Math.abs(quick.seen[1][1] - hang) < 0.4,
     `and holds together at any frame rate (${slow.longest.toFixed(2)} a link)`
   );
+  // Carving at speed and then stopped, its two ends stay side by side, and
+  // both stay out of the pack
+  {
+    const scarf = newScarf();
+    const chest = new THREE.Matrix4();
+    const local = new THREE.Vector3();
+    let [x, z, near, inside] = [0, 0, Infinity, 0];
+    for (let i = 0; i < 60 * 12; i++) {
+      const t = i / 60;
+      const yaw = Math.sin(t * 1.3) * 0.5;
+      const speed = t < 8 ? Math.min(45, t * 25) : Math.max(0, 205 - t * 20);
+      x += (Math.sin(yaw) * speed) / 60;
+      z += (Math.cos(yaw) * speed) / 60;
+      chest.makeRotationY(yaw).setPosition(x, 500 - z * 0.4, z);
+      stepScarf(scarf, 1 / 60, chest);
+      const back = chest.clone().invert();
+      const [a, b] = scarf.ends.map(({now}) => now);
+      for (let k = 1; k < b.length; k++)
+        near = Math.min(near, a[k].distanceTo(b[k]));
+      for (const p of [...a, ...b]) {
+        local.copy(p).applyMatrix4(back);
+        const {x: lx, y, z: lz} = local;
+        if (
+          Math.abs(lx) < 0.5 &&
+          y > 0.4 &&
+          y < 1.7 &&
+          lz > -1.1 &&
+          lz < -0.45
+        ) {
+          inside++;
+        }
+      }
+    }
+    check(
+      near > 0.3 && !inside,
+      `its ends keep apart (${near.toFixed(2)}) and out of the pack`
+    );
+  }
   const hutGeo = backcountryHutModel();
   const cairnGeo = backcountryCairnModel();
   const landmarkOk = [hutGeo, cairnGeo].every(
@@ -769,6 +807,14 @@ check(
   const skiLiveriesOk = ChillFlightLogic.PLANE_COLORS.every((paint) => {
     const outfit = skierOutfit(paint);
     if (outfit.jacket === 0xffffff || outfit.skis === 0xffffff) return false;
+    // (the scarf shows up on the jacket, the pack and the snow)
+    const scarf = new THREE.Color(outfit.scarf);
+    for (const hex of [outfit.jacket, outfit.pack, 0xffffff]) {
+      const c = new THREE.Color(hex);
+      if (Math.hypot(c.r - scarf.r, c.g - scarf.g, c.b - scarf.b) < 0.2) {
+        return false;
+      }
+    }
     const arm = limbColor(4, outfit);
     if (arm !== outfit.jacket) return false;
     return Object.values(skierParts(outfit)).every(

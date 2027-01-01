@@ -20,12 +20,18 @@ const SHINE = 0x8fd0dc;
 const PACK = 0x33507a;
 const SKI_TOP = 0x2aa7a0;
 
-// Mustard, or teal over a jacket too like it: either shows up on snow
-const _hue = {h: 0, s: 0, l: 0};
-function scarfColor(jacket) {
-  const {h, s} = new THREE.Color(jacket).getHSL(_hue);
-  return s > 0.3 && h > 0.055 && h < 0.2 ? 0x1f8a86 : 0xf0ae2e;
-}
+// A scarf for each plane color, [cloth, stripe], picked to stand out from the
+// jacket, the pack it lies on and the snow
+const SCARVES = {
+  coral: [0x1f8288, 0xfff3dc],
+  teal: [0xe8636b, 0xfff3dc],
+  spruce: [0xf0ae2e, 0xfff3dc],
+  cobalt: [0xd63a2f, 0xfff3dc],
+  coastal: [0xe2652c, 0x223a58],
+  sand: [0xc22f45, 0xfff3dc],
+  burgundy: [0x5fb0cc, 0xfff3dc],
+  ochre: [0x6b4596, 0xfff3dc],
+};
 
 /** Skier outfit colors matching a plane livery (or default coral/teal if
  *  omitted). White-bodied liveries put the accent on the jacket and skis so
@@ -37,7 +43,8 @@ export function skierOutfit(planeColor) {
       trim: TRIM,
       pack: PACK,
       skis: SKI_TOP,
-      scarf: scarfColor(JACKET),
+      scarf: SCARVES.coral[0],
+      scarfStripe: SCARVES.coral[1],
     };
   }
   const body = ChillFlightLogic.getPlaneBodyColor(planeColor, 0xffffff);
@@ -46,8 +53,9 @@ export function skierOutfit(planeColor) {
   const lightBody = body === 0xffffff;
   const jacket = lightBody ? accent : body;
   const trim = lightBody ? TRIM : accent;
-  const scarf = scarfColor(jacket);
-  return {jacket, trim, pack: pinstripe, skis: jacket, scarf};
+  const livery = ChillFlightLogic.getLiveryByColor(planeColor)?.name;
+  const [scarf, scarfStripe] = SCARVES[livery] ?? SCARVES.coral;
+  return {jacket, trim, pack: pinstripe, skis: jacket, scarf, scarfStripe};
 }
 
 // Rings of corners round the z or y axis, joined into a body: each is

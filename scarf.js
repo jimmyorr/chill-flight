@@ -16,22 +16,24 @@ const SCARF = {
   CALM: 5, // How soon it stops swinging on the neck, stood still
   STILL: 0.16, // and how much sooner for each unit/s: the air steadies it
   BREEZE: 5, // What stirs it when nothing else does (units/s)
-  STRIPE: 0xfff3dc,
 };
 // The two ends: where they come out at the neck (as skierBody is measured),
 // how many links, how long each and half how wide
 const ENDS = [
-  {from: [-0.2, 2.1, -0.56], links: 9, long: 0.36, wide: 0.19, phase: 0},
-  {from: [0.12, 2.06, -0.58], links: 6, long: 0.35, wide: 0.17, phase: 2.1},
+  {from: [-0.22, 2.1, -0.56], links: 9, long: 0.36, wide: 0.19, phase: 0},
+  {from: [0.18, 2.06, -0.58], links: 6, long: 0.35, wide: 0.17, phase: 2.1},
 ];
-// What it lies over rather than going through: the head, the shoulders, the
-// pack and the hips, as balls
+const APART = ENDS[0].wide + ENDS[1].wide + 0.05; // Side by side, not through
+// What it lies over rather than going through: the head, the shoulders and the
+// hips, as balls
 const BODY = [
   [0, 2.8, 0, 0.72],
   [0, 1.6, 0, 0.82],
-  [0, 1.05, -0.62, 0.78],
   [0, 0.1, 0, 0.8],
 ].map(([x, y, z, r]) => ({at: new THREE.Vector3(x, y, z), r}));
+// and the pack, as a box with room round it for the cloth's width and ripples:
+// half as wide, its top and its back
+const PACK = {wide: 0.72, low: 0.3, top: 1.9, back: -1.3};
 
 /** The scarf's points, with nowhere to be yet (stepScarf puts them). */
 export const newScarf = () => ({
@@ -49,7 +51,31 @@ const _held = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _unchest = new THREE.Matrix4();
 const _balls = BODY.map(() => new THREE.Vector3());
+
+// Moves p out of the pack, over its top or off its back, whichever's nearer
+function clearPack(p, chest) {
+  _d.copy(p).applyMatrix4(_unchest);
+  if (Math.abs(_d.x) > PACK.wide || _d.y < PACK.low || _d.z > -0.3) return;
+  const [up, out] = [PACK.top - _d.y, _d.z - PACK.back];
+  if (up <= 0 || out <= 0) return;
+  if (up < out) _d.y = PACK.top;
+  else _d.z = PACK.back;
+  p.copy(_d.applyMatrix4(chest));
+}
+
+// Moves p, on the second end, to the side of q, as far down the first
+function clearOther(p, q, before, size) {
+  _d.subVectors(p, before).normalize();
+  _v.copy(_side).addScaledVector(_d, -_side.dot(_d)).normalize();
+  _d.subVectors(p, q);
+  const aside = _d.dot(_v);
+  // (less so once one's well above the other)
+  const over = Math.sqrt(Math.max(0, _d.lengthSq() - aside * aside));
+  const gap = APART * size - over * 0.5;
+  if (aside < gap) p.addScaledVector(_v, gap - aside);
+}
 
 /**
  * Moves it on by `delta` seconds. chest is skierBody's matrix in the world and
@@ -58,15 +84,19 @@ const _balls = BODY.map(() => new THREE.Vector3());
 export function stepScarf(scarf, delta, chest, floor = null) {
   const size = chest.getMaxScaleOnAxis();
   _side.setFromMatrixColumn(chest, 0).normalize();
+  _unchest.copy(chest).invert();
   BODY.forEach(({at}, k) => _balls[k].copy(at).applyMatrix4(chest));
   if (!scarf.ready) {
-    // Hanging straight down behind them
+    // Out over the pack and hanging down behind it
     scarf.ends.forEach((end, e) => {
       const {from, long} = ENDS[e];
       end.held.set(...from).applyMatrix4(chest);
-      _d.set(0, -0.9, -0.45).transformDirection(chest);
       end.now.forEach((p, i) => {
-        p.copy(end.held).addScaledVector(_d, i * long * size);
+        if (i) {
+          _d.set(0, i < 4 ? -0.2 : -1, i < 4 ? -1 : 0);
+          _d.transformDirection(chest);
+          p.copy(end.now[i - 1]).addScaledVector(_d, long * size);
+        } else p.copy(end.held);
         end.was[i].copy(p);
       });
     });
@@ -122,6 +152,8 @@ export function stepScarf(scarf, delta, chest, floor = null) {
             const r = BODY[k].r * size;
             if (far < r && far > 1e-4) p.addScaledVector(_d, r / far - 1);
           }
+          clearPack(p, chest);
+          if (e) clearOther(p, scarf.ends[0].now[i], now[i - 1], size);
           if (floor) p.y = Math.max(p.y, floor(p.x, p.z) + 0.08);
           // Not folded back on itself, and no longer than it is
           if (i > 1) {
@@ -150,7 +182,7 @@ const FRINGE = 3;
 const triangles = ENDS.reduce((n, {links}) => n + (links * 2 + FRINGE) * 2, 0);
 
 /** Its cloth: a mesh of `material`, drawn from its points by drawScarf. */
-export function scarfMesh(material, hex) {
+export function scarfMesh(material, outfit) {
   const g = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color']) {
     const a = new THREE.BufferAttribute(new Float32Array(triangles * 9), 3);
@@ -161,22 +193,21 @@ export function scarfMesh(material, hex) {
   const mesh = new THREE.Mesh(g, material);
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = false;
-  dyeScarf(mesh, hex);
+  dyeScarf(mesh, outfit);
   return mesh;
 }
 
-/** Dyes it, with stripes near its ends. */
-export function dyeScarf(mesh, hex) {
+/** Dyes it to go with an outfit (skierOutfit), with a stripe near each end. */
+export function dyeScarf(mesh, {scarf, scarfStripe}) {
   const {array} = mesh.geometry.attributes.color;
-  const plain = new THREE.Color(hex);
-  const stripe = new THREE.Color(SCARF.STRIPE);
+  const plain = new THREE.Color(scarf);
+  const stripe = new THREE.Color(scarfStripe);
   let o = 0;
   for (const {links} of ENDS) {
     const faces = links * 2 + FRINGE;
     for (let f = 0; f < faces * 2; f++) {
       const i = (f % faces) >> 1;
-      const at = f % faces < links * 2 ? links - i : 0;
-      const c = at === 2 || at === 4 || at === 0 ? stripe : plain;
+      const c = f % faces < links * 2 && links - i === 2 ? stripe : plain;
       for (let k = 0; k < 3; k++, o += 3) c.toArray(array, o);
     }
   }
