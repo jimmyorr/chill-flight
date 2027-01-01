@@ -22,6 +22,8 @@ import moonVertShader from './src/shaders/moon.vert.glsl?raw';
 import moonFragShader from './src/shaders/moon.frag.glsl?raw';
 import rainbowVertShader from './src/shaders/rainbow.vert.glsl?raw';
 import rainbowFragShader from './src/shaders/rainbow.frag.glsl?raw';
+import iceHaloVertShader from './src/shaders/ice-halo.vert.glsl?raw';
+import iceHaloFragShader from './src/shaders/ice-halo.frag.glsl?raw';
 import moonMapUrl from './assets/moon-lroc-512.jpg';
 import {state} from './state.js';
 import {skyNoiseTexture, skyUniforms} from './sky-uniforms.js';
@@ -1090,19 +1092,62 @@ rainbowMesh.visible = false;
 rainbowMesh.frustumCulled = false;
 skyGroup.add(rainbowMesh);
 
-// Warm up shooting star and rainbow shaders during boot so neither hitches
-// when first appearing in flight on phones
+// 22-degree ice halo, sundogs, and low-sun pillar for cold/snowy skies
+// (adapted from dxu/wobble-fx/snow world/sky.mjs; zero cost outside snow)
+export const iceHaloUniforms = {
+  uSunDir: skyUniforms.sunDirection,
+  uSunColor: {value: new THREE.Color(1, 0.96, 0.88)},
+  uAlpha: {value: 0.0},
+  uNight: {value: 0.0},
+};
+
+const iceHaloGeo = new THREE.PlaneGeometry(15600, 15600);
+const iceHaloMat = new THREE.ShaderMaterial({
+  vertexShader: iceHaloVertShader,
+  fragmentShader: iceHaloFragShader,
+  uniforms: iceHaloUniforms,
+  transparent: true,
+  // Pure additive RGB while leaving destination alpha untouched for anime
+  blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+  depthWrite: false,
+  depthTest: true,
+  fog: false,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+});
+
+export const iceHaloMesh = new THREE.Mesh(iceHaloGeo, iceHaloMat);
+iceHaloMesh.name = 'iceHalo';
+iceHaloMesh.visible = false;
+iceHaloMesh.frustumCulled = false;
+iceHaloMesh.renderOrder = 1;
+skyGroup.add(iceHaloMesh);
+
+// Warm up shooting star, rainbow and (on mid+ presets) ice halo shaders during
+// boot so none hitch when first appearing in flight on phones
 hooks.warmUps.push(async () => {
   const starVis = shootingStarMesh.visible;
   const bowVis = rainbowMesh.visible;
   const bowAlpha = rainbowUniforms.uAlpha.value;
+  const haloVis = iceHaloMesh.visible;
+  const haloAlpha = iceHaloUniforms.uAlpha.value;
+  const warmHalo = state.SEGMENTS > 20;
   shootingStarMesh.visible = true;
   rainbowMesh.visible = true;
+  if (warmHalo) iceHaloMesh.visible = true;
   if (!bowVis) rainbowUniforms.uAlpha.value = 0;
+  if (warmHalo && !haloVis) iceHaloUniforms.uAlpha.value = 0;
   return () => {
     shootingStarMesh.visible = starVis;
     rainbowMesh.visible = bowVis;
     rainbowUniforms.uAlpha.value = bowAlpha;
+    iceHaloMesh.visible = haloVis;
+    iceHaloUniforms.uAlpha.value = haloAlpha;
   };
 });
 

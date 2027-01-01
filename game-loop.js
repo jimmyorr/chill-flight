@@ -37,6 +37,8 @@ import {
   SHADOW_SUN_DISTANCE,
   dirLight,
   hemiLight,
+  iceHaloMesh,
+  iceHaloUniforms,
   moonLight,
   moonMesh,
   moonUniforms,
@@ -181,7 +183,7 @@ import {updateDolphins} from './dolphins.js';
 import {updateHotAirBalloons} from './hot-air-balloons.js';
 import {updateTrain} from './train.js';
 import {updateTrainRide} from './train-ride.js';
-import {updateSkiing} from './ski.js';
+import {isSkiing, updateSkiing} from './ski.js';
 import {updateGolf} from './golf.js';
 import {updateTrackVisit} from './track-visit.js';
 import {updateFerry} from './ferry.js';
@@ -2752,6 +2754,32 @@ function updateEnvironmentLighting(delta, now) {
           targetAuroraIntensity,
           1 - Math.pow(1 - 0.002, delta * 60)
         );
+  }
+
+  // --- 22-DEGREE ICE HALO & SUNDOGS (COLD/SNOWY SKIES) ---
+  // Active in the snowy north (1.5°N / Z = -7500 to 2.5°N / Z = -12500),
+  // on ski peaks, or during light sunlit snow; 0 ms everywhere else.
+  if (iceHaloMesh) {
+    const coldAir = Math.max(
+      auroraLatFactor,
+      isSkiing() ? 1 : 0,
+      Math.min(1, precipitation.snow * 0.85)
+    );
+    const sunUp = THREE.MathUtils.smoothstep(state.sunY, 0.01, 0.09);
+    const haloClear = 1 - THREE.MathUtils.smoothstep(overcast, 0.35, 0.78);
+    const haloAlpha =
+      state.SEGMENTS > 20 ? coldAir * sunUp * haloClear * 0.92 : 0;
+    iceHaloMesh.visible = haloAlpha > 0.002;
+    if (iceHaloMesh.visible) {
+      const sunDir = _rainbowSunDir
+        .set(state.sunX, state.sunY, state.sunZ)
+        .normalize();
+      iceHaloMesh.position.copy(sunDir).multiplyScalar(10000);
+      iceHaloMesh.lookAt(getCameraWorldPosition());
+      iceHaloUniforms.uAlpha.value = haloAlpha;
+      iceHaloUniforms.uSunColor.value.copy(dirLight.color);
+      iceHaloUniforms.uNight.value = 0;
+    }
   }
 
   // Fade moon opacity: fully visible at night, subtle silhouette during day
