@@ -783,7 +783,12 @@ export function gatesModel(line, ground) {
   const b = new Builder();
   const at = {};
   const n = Math.floor((runLength(line) - RUN.GATE0 - 60) / RUN.GATES);
+  // (where each is, and which corners are its own, to bend it: ski-wreck.js)
+  const gates = [];
   for (let k = 0; k <= n; k++) {
+    const from = b.corners;
+    const feet = [];
+    let foot = 0;
     const hex = k % 2 ? 0x2b62b8 : 0xd2372c;
     const swing = (k % 2 ? 1 : -1) * RUN.SWING;
     for (const out of [1.35, 2.1]) {
@@ -793,6 +798,8 @@ export function gatesModel(line, ground) {
       const x = at.x - line.x0;
       const z = at.z - line.z0;
       box(b, x - 0.22, x + 0.22, y - 6, y + 6.4, z - 0.22, z + 0.22, hex);
+      feet.push({x: at.x, z: at.z});
+      foot += y / 2;
       if (out > 2) continue;
       // The panel, across the run
       const w = (swing > 0 ? 1 : -1) * RUN.SWING * 0.75;
@@ -812,8 +819,13 @@ export function gatesModel(line, ground) {
         );
       }
     }
+    if (feet.length === 2) {
+      gates.push({from, count: b.corners - from, feet, y: foot + line.y0});
+    }
   }
-  return b.geometry();
+  const geo = b.geometry();
+  geo.userData.gates = gates;
+  return geo;
 }
 
 /** The sign where a run round the mountain leaves the one straight down: a
@@ -821,98 +833,192 @@ export function gatesModel(line, ground) {
  *  longer easy run to the left, blue square for the steeper run to the right),
  *  facing +z, its foot at 0; of plain wood if `wild`. */
 export function forkSignModel(wild) {
+  const b = signPost();
+  for (const way of [-1, 1]) signBoard(b, way, wild);
+  return b.geometry();
+}
+
+const SIGN_WOOD = 0x6b4630;
+function signPost() {
   const b = new Builder();
-  const WOOD = 0x6b4630;
-  const GREEN = 0x248f45;
-  const BLUE = 0x2462be;
+  box(b, -0.42, 0.42, -5, 13.0, -0.42, 0.42, SIGN_WOOD);
+  box(b, -0.62, 0.62, 13.0, 13.45, -0.62, 0.62, 0xf4f7ff);
+  return b;
+}
+
+// Which way (-1 left easy round run, +1 right steeper run): height, length,
+// trail color, and whether the symbol is a circle (vs square)
+const SIGN_BOARDS = {
+  [-1]: {y: 10.9, long: 7.6, paint: 0x248f45, circle: true},
+  1: {y: 7.2, long: 6.8, paint: 0x2462be, circle: false},
+};
+function signBoard(b, way, wild) {
   const FACE = 0xf5f7fa;
   const INK = 0x222933;
-  box(b, -0.42, 0.42, -5, 13.0, -0.42, 0.42, WOOD);
-  box(b, -0.62, 0.62, 13.0, 13.45, -0.62, 0.62, 0xf4f7ff);
-  // Each: which way (-1 left easy round run, +1 right steeper run), height,
-  // length, trail color, and whether the symbol is a circle (vs square)
-  for (const [way, y, long, paint, circle] of [
-    [-1, 10.9, 7.6, GREEN, true],
-    [1, 7.2, 6.8, BLUE, false],
-  ]) {
-    const hex = wild ? 0x8a6242 : paint;
-    const HALF = 1.5;
-    const [from, to, tip] = [-way * 2.2, way * long, way * (long + 1.8)];
-    const [x0, x1] = [Math.min(from, to), Math.max(from, to)];
-    box(b, x0, x1, y - HALF, y + HALF, 0.42, 0.8, hex);
-    // Pointed tip and snow cap along the top
-    for (const z of [0.42, 0.8]) {
-      b.quad(
-        [to, y - HALF, z],
-        [tip, y, z],
-        [tip, y, z],
-        [to, y + HALF, z],
-        hex,
-        [to, y, 0.61]
-      );
-    }
-    box(b, x0, x1, y + HALF, y + HALF + 0.32, 0.36, 0.86, 0xf4f7ff);
-    // Inset white face on resort signs so the green circle / blue square read
-    // cleanly at speed while the colored border and tip still pop on snow
-    const front = (p, q, r, s, col) => b.quad(p, q, r, s, col, [to, y, -5]);
-    if (!wild) {
-      const pad = 0.26;
-      const fx0 = x0 + (way < 0 ? 0.1 : pad);
-      const fx1 = x1 - (way > 0 ? 0.1 : pad);
+  const {y, long, paint, circle} = SIGN_BOARDS[way];
+  const hex = wild ? 0x8a6242 : paint;
+  const HALF = 1.5;
+  const [from, to, tip] = [-way * 2.2, way * long, way * (long + 1.8)];
+  const [x0, x1] = [Math.min(from, to), Math.max(from, to)];
+  box(b, x0, x1, y - HALF, y + HALF, 0.42, 0.8, hex);
+  // Pointed tip and snow cap along the top
+  for (const z of [0.42, 0.8]) {
+    b.quad(
+      [to, y - HALF, z],
+      [tip, y, z],
+      [tip, y, z],
+      [to, y + HALF, z],
+      hex,
+      [to, y, 0.61]
+    );
+  }
+  box(b, x0, x1, y + HALF, y + HALF + 0.32, 0.36, 0.86, 0xf4f7ff);
+  // Inset white face on resort signs so the green circle / blue square read
+  // cleanly at speed while the colored border and tip still pop on snow
+  const front = (p, q, r, s, col) => b.quad(p, q, r, s, col, [to, y, -5]);
+  if (!wild) {
+    const pad = 0.26;
+    const fx0 = x0 + (way < 0 ? 0.1 : pad);
+    const fx1 = x1 - (way > 0 ? 0.1 : pad);
+    front(
+      [fx0, y - HALF + pad, 0.85],
+      [fx1, y - HALF + pad, 0.85],
+      [fx1, y + HALF - pad, 0.85],
+      [fx0, y + HALF - pad, 0.85],
+      FACE
+    );
+  }
+  const zMark = wild ? 0.86 : 0.91;
+  // Trail difficulty badge near the post end: green circle or blue square
+  const sx = -way * 0.45;
+  if (circle) {
+    const r = 0.96;
+    const sides = 16;
+    for (let k = 0; k < sides; k++) {
+      const a0 = (k / sides) * Math.PI * 2;
+      const a1 = ((k + 1) / sides) * Math.PI * 2;
       front(
-        [fx0, y - HALF + pad, 0.85],
-        [fx1, y - HALF + pad, 0.85],
-        [fx1, y + HALF - pad, 0.85],
-        [fx0, y + HALF - pad, 0.85],
-        FACE
-      );
-    }
-    const zMark = wild ? 0.86 : 0.91;
-    // Trail difficulty badge near the post end: green circle or blue square
-    const sx = -way * 0.45;
-    if (circle) {
-      const r = 0.96;
-      const sides = 16;
-      for (let k = 0; k < sides; k++) {
-        const a0 = (k / sides) * Math.PI * 2;
-        const a1 = ((k + 1) / sides) * Math.PI * 2;
-        front(
-          [sx, y, zMark],
-          [sx + Math.cos(a0) * r, y + Math.sin(a0) * r, zMark],
-          [sx + Math.cos(a1) * r, y + Math.sin(a1) * r, zMark],
-          [sx, y, zMark],
-          paint
-        );
-      }
-    } else {
-      const r = 0.86;
-      front(
-        [sx - r, y - r, zMark],
-        [sx + r, y - r, zMark],
-        [sx + r, y + r, zMark],
-        [sx - r, y + r, zMark],
+        [sx, y, zMark],
+        [sx + Math.cos(a0) * r, y + Math.sin(a0) * r, zMark],
+        [sx + Math.cos(a1) * r, y + Math.sin(a1) * r, zMark],
+        [sx, y, zMark],
         paint
       );
     }
-    // Direction arrow pointing toward the tip
-    const arrowCol = wild ? 0x4a2f1f : INK;
-    const [a, c] = [way * 1.45, way * (long - 0.55)];
+  } else {
+    const r = 0.86;
     front(
-      [a, y - 0.24, zMark],
-      [c, y - 0.24, zMark],
-      [c, y + 0.24, zMark],
-      [a, y + 0.24, zMark],
-      arrowCol
-    );
-    front(
-      [c, y - 0.85, zMark],
-      [c + way * 1.4, y, zMark],
-      [c + way * 1.4, y, zMark],
-      [c, y + 0.85, zMark],
-      arrowCol
+      [sx - r, y - r, zMark],
+      [sx + r, y - r, zMark],
+      [sx + r, y + r, zMark],
+      [sx - r, y + r, zMark],
+      paint
     );
   }
-  return b.geometry();
+  // Direction arrow pointing toward the tip
+  const arrowCol = wild ? 0x4a2f1f : INK;
+  const [a, c] = [way * 1.45, way * (long - 0.55)];
+  front(
+    [a, y - 0.24, zMark],
+    [c, y - 0.24, zMark],
+    [c, y + 0.24, zMark],
+    [a, y + 0.24, zMark],
+    arrowCol
+  );
+  front(
+    [c, y - 0.85, zMark],
+    [c + way * 1.4, y, zMark],
+    [c + way * 1.4, y, zMark],
+    [c, y + 0.85, zMark],
+    arrowCol
+  );
+  return b;
+}
+
+// What of a model lies on one side of the plane through `p` square to `n`
+// (the side n points to)
+function cutAway(b, p, n) {
+  const out = new Builder();
+  const side = (q) =>
+    (q[0] - p[0]) * n[0] + (q[1] - p[1]) * n[1] + (q[2] - p[2]) * n[2];
+  for (let i = 0; i < b.corners; i += 3) {
+    const face = [0, 3, 6].map((k) => b.pos.slice(i * 3 + k, i * 3 + k + 3));
+    const kept = [];
+    face.forEach((q, k) => {
+      const r = face[(k + 1) % 3];
+      const d = side(q);
+      const e = side(r);
+      if (d >= 0) kept.push(q);
+      if (d >= 0 !== e >= 0) {
+        kept.push(q.map((v, m) => v + ((r[m] - v) * d) / (d - e)));
+      }
+    });
+    for (let k = 1; k + 1 < kept.length; k++) {
+      for (const q of [kept[0], kept[k], kept[k + 1]]) {
+        out.pos.push(...q);
+        out.col.push(...b.col.slice(i * 3, i * 3 + 3));
+        out.nrm.push(...b.nrm.slice(i * 3, i * 3 + 3));
+      }
+    }
+  }
+  return out;
+}
+
+const SPLINTER = 0xc9975f; // (fresh wood, where it broke)
+/** That sign in pieces, for when a skier goes through it (ski-wreck.js):
+ *  [{geo (about its own middle), at: [x, y, z] (where that is on the sign),
+ *  flat (which of its axes lies square to the snow: 'z' a board, 'y' none, a
+ *  post), half (its thickness there)}], the stump, which stays, first. */
+export function forkSignPieces(wild) {
+  const pieces = [];
+  const add = (b, flat, half) => {
+    const geo = b.geometry();
+    geo.computeBoundingBox();
+    const c = geo.boundingBox.getCenter(new THREE.Vector3());
+    geo.translate(-c.x, -c.y, -c.z);
+    geo.computeBoundingSphere();
+    pieces.push({geo, at: [c.x, c.y, c.z], flat, half});
+  };
+  // The post, snapped aslant low down and again between the boards
+  const up = (y, tilt, b, sign) => {
+    const out = cutAway(b, [0, y, 0], [-tilt * sign, sign, 0]);
+    const e = 0.42;
+    const h = e * tilt;
+    out.quad(
+      [-e, y - h, -e],
+      [e, y + h, -e],
+      [e, y + h, e],
+      [-e, y - h, e],
+      SPLINTER,
+      [0, y + sign, 0]
+    );
+    return out;
+  };
+  const post = signPost();
+  add(up(2.4, 1.3, post, -1), 'stump', 0);
+  add(up(9, -1.2, up(2.4, 1.3, post, 1), -1), 'y', 0.42);
+  add(up(9, -1.2, post, 1), 'y', 0.42);
+  // Each board, split across the grain
+  for (const way of [-1, 1]) {
+    const {y, long} = SIGN_BOARDS[way];
+    const x = way * long * 0.42;
+    const tilt = 0.55 * way;
+    const board = signBoard(new Builder(), way, wild);
+    for (const sign of [-1, 1]) {
+      const b = cutAway(board, [x, y, 0], [sign, tilt * sign, 0]);
+      const h = 1.5 * tilt;
+      b.quad(
+        [x + h, y - 1.5, 0.42],
+        [x + h, y - 1.5, 0.8],
+        [x - h, y + 1.5, 0.8],
+        [x - h, y + 1.5, 0.42],
+        SPLINTER,
+        [x + sign, y, 0.6]
+      );
+      add(b, 'z', 0.25);
+    }
+  }
+  return pieces;
 }
 
 /** A small weathered timber alpine shelter / warming hut for backcountry bowls,

@@ -5822,7 +5822,7 @@ export function updateBreakables(delta) {
 }
 
 const _seenProps = new Set();
-/** Calls fn(x, z, radius, base, top) once for each prop standing within
+/** Calls fn(x, z, radius, base, top, tree) once for each prop standing within
  *  `reach` of (x, z), for skiing into (ski.js) or a clear view (watch.js). */
 export function forEachPropNear(x, z, reach, fn) {
   const cell = (v) => Math.floor(v / CELL);
@@ -5843,13 +5843,15 @@ export function forEachPropNear(x, z, reach, fn) {
             const dz = index.cz[i] - z;
             const near = reach + index.radius[i];
             if (dx * dx + dz * dz > near * near) continue;
-            if (propKind(group.userData, i) === BREAKABLE.CRITTER) continue;
+            const kind = propKind(group.userData, i);
+            if (kind === BREAKABLE.CRITTER) continue;
             fn(
               index.cx[i],
               index.cz[i],
               index.radius[i],
               index.base[i],
-              index.top[i]
+              index.top[i],
+              kind === BREAKABLE.TREE
             );
           }
         }

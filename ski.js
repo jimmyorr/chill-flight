@@ -67,6 +67,8 @@ import {lookAbout} from './seat-view.js';
 import {t} from './i18n.js';
 import {nearWays} from './round-logic.js';
 import {drawWays, keepLine, waysDown} from './ski-map.js';
+import {catchPassing} from './ski-wreck-logic.js';
+import {mendAll, smashThrough, stepWreck} from './ski-wreck.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
 import {playSkiPop, playSnowBrush, playSnowThump} from './sfx-events.js';
@@ -421,6 +423,7 @@ function toTheTop() {
   snag = newSnag();
   mapEl.hidden = true;
   skier = newSkier(course, ground);
+  mendAll(car);
   over = false;
   stillFor = steer = tuck = brake = 0;
   finger = null;
@@ -534,6 +537,7 @@ function show(skiing) {
 function leftIt() {
   on = false;
   car.clearTheWay(null);
+  mendAll(car);
   leaveLift();
   show(false);
   state.skiNoise = null;
@@ -598,11 +602,17 @@ function puff(x, y, z, vx, vy, vz, size, life) {
 
 // Into trees, the lift's towers and what else stands about: glance smoothly
 // around them with a snow burst, only tumbling on hard dead-on impacts
+const was = {x: 0, z: 0}; // Where you were a frame ago
 function bumpInto(x, z, r, top = Infinity) {
   const s = skier;
   if (s.y > top) return;
+  catchPassing(s, was, x, z, r + 1.2);
   const into = glance(s, x, z, r + 1.2);
   if (into <= 6 || s.fell) return;
+  burstOfSnow(into);
+}
+function burstOfSnow(into) {
+  const s = skier;
   playSnowBrush(Math.min(1, into / 22));
   uiImpactHaptic('LIGHT');
   for (let k = 0; k < 7; k++) {
@@ -622,9 +632,9 @@ let snag = newSnag();
 function hitThings(delta) {
   const {x, z} = skier;
   let touching = false;
-  forEachPropNear(x, z, 12, (px, pz, r, base, top) => {
-    // (the trunk and the boughs by it, not the tips)
-    const reach = Math.min(r * 0.55, 14);
+  forEachPropNear(x, z, 12, (px, pz, r, base, top, tree) => {
+    // (of a tree the trunk and the boughs by it, not the tips)
+    const reach = tree ? Math.min(r * 0.55, 14) : Math.min(r, 30);
     if (skier.y > top) return;
     if (Math.hypot(skier.x - px, skier.z - pz) > reach + 1.2) return;
     touching = true;
@@ -641,12 +651,12 @@ function hitThings(delta) {
   for (const lamp of car.lights.lamps) bumpInto(lamp.x, lamp.z, 0.6);
   bumpInto(line.x0, line.z0, 26);
   bumpInto(line.x1, line.z1, 34);
-  if (car.signAt) bumpInto(car.signAt.x, car.signAt.z, 1);
-  for (const {x, z} of car.branchesAt) bumpInto(x, z, 1);
   if (car.landmarks) {
     for (const h of car.landmarks.huts) bumpInto(h.x, h.z, 10.5);
     for (const c of car.landmarks.cairns) bumpInto(c.x, c.z, 2.2);
   }
+  const shoved = smashThrough(car, skier, was);
+  if (shoved > 0) burstOfSnow(Math.max(7, shoved));
 }
 
 let owed = 0;
@@ -1029,6 +1039,8 @@ function skiAlong(delta) {
     input.steer = steer;
     input.tuck = tuck;
     input.brake = brake;
+    was.x = skier.x;
+    was.z = skier.z;
     stepSkier(skier, Math.min(delta, 0.1), input, course, ground);
     if (!over) keepLine(myLine, skier.x, skier.z);
     hitThings(delta);
@@ -1042,6 +1054,7 @@ function skiAlong(delta) {
     deep += (wantDeep - deep) * Math.min(1, delta * 5);
     noise.deep = deep;
     throwSnow(delta);
+    stepWreck(delta);
     if (skier.fell) {
       playSnowThump(1);
       uiImpactHaptic('MEDIUM');

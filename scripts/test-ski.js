@@ -16,6 +16,8 @@ import {simplex} from '../noise.js';
 import {
   backcountryCairnModel,
   backcountryHutModel,
+  forkSignModel,
+  forkSignPieces,
   skierModel,
 } from '../cable-models.js';
 import {GLADE, gladeTrees, runAt} from '../cable-logic.js';
@@ -49,6 +51,16 @@ import {
   skierOutfit,
 } from '../ski-models.js';
 import {newScarf, stepScarf} from '../scarf.js';
+import {
+  WRECK,
+  bendPole,
+  catchPassing,
+  hitsSign,
+  newBendy,
+  shove,
+  stepBendy,
+  stepPiece,
+} from '../ski-wreck-logic.js';
 
 let failed = false;
 function check(ok, what) {
@@ -828,6 +840,99 @@ check(
     skiLiveriesOk,
     `all ${ChillFlightLogic.PLANE_COLORS.length} plane liveries map cleanly to snow-contrasting skier outfits`
   );
+}
+
+// Running into things (ski-wreck-logic.js)
+{
+  const sign = {x: 100, z: 200, yaw: 0.7};
+  // Across the sign's face, `side` units to +x of its post, at 90 units/s and
+  // as few as 10 frames a second
+  const through = (side, more = {}) => {
+    const fx = -Math.sin(sign.yaw);
+    const fz = -Math.cos(sign.yaw);
+    const x = sign.x + Math.cos(sign.yaw) * side;
+    const z = sign.z - Math.sin(sign.yaw) * side;
+    const from = {x: x - fx * 4, z: z - fz * 4};
+    const s = {x: x + fx * 5, y: 50, z: z + fz * 5, ...more};
+    return hitsSign(s, from, sign, 50);
+  };
+  check(
+    through(0) === 'post' &&
+      through(1.2) === 'post' &&
+      through(6) === 'board' &&
+      through(6, {tuck: 1}) === null &&
+      through(-6) === null &&
+      through(-6, {y: 55}) === 'board' &&
+      through(13) === null &&
+      through(0, {y: 64}) === null,
+    'a sign is hit at its post and its boards, and not ducked under or jumped'
+  );
+  const passed = {x: 5, z: 0.3};
+  const beside = {x: 5, z: 6};
+  const leaving = {x: 8, z: 0};
+  check(
+    catchPassing(passed, {x: -5, z: 0.3}, 0, 0, 1.8) &&
+      Math.abs(passed.x) < 0.01 &&
+      !catchPassing(beside, {x: -5, z: 6}, 0, 0, 1.8) &&
+      !catchPassing(leaving, {x: 1.8, z: 0}, 0, 0, 1.8),
+    'nobody slips past a thin post between two frames'
+  );
+  const slope = (x, z) => 300 - z * 0.5 + Math.sin(x / 9);
+  let least = Infinity;
+  let last = 0;
+  for (let k = 0; k < 40; k++) {
+    const p = {x: k, y: slope(k, 0) + 8, z: 0, vx: k - 20, vy: 15, vz: 60};
+    Object.assign(p, {spin: 5, still: false});
+    let t = 0;
+    for (; t < 20 && !p.still; t += 1 / 60) {
+      stepPiece(p, 1 / 60, slope, 0.3);
+      least = Math.min(least, p.y - slope(p.x, p.z));
+    }
+    last = Math.max(last, t);
+  }
+  check(
+    least > 0.29 && last < 8,
+    `a broken sign's pieces come to rest on the snow (within ${last.toFixed(1)} s)`
+  );
+  const gate = newBendy({x: 0, z: 0}, {x: 10, z: 0}, 0, 6.4);
+  const s = {x: 5, y: 0, z: 2, vx: 20, vz: 60};
+  const hit = bendPole(gate, s, {x: 5, z: -2});
+  let most = 0;
+  let t = 0;
+  while (stepBendy(gate, 1 / 60) && t < 10) {
+    most = Math.max(most, gate.angle);
+    t += 1 / 60;
+  }
+  check(
+    hit && gate.uz > 0.99 && most > 0.6 && most <= WRECK.OVER && t < 5,
+    `a gate bends ${most.toFixed(1)} the way you go and is upright in ${t.toFixed(1)} s`
+  );
+  const you = {x: 1, y: 0, z: -2, vx: 0, vz: 70, yaw: 0};
+  const them = {x: 0, y: 0, z: 0, yaw: 0, speed: 25, sideways: 0};
+  const hard = shove(you, them);
+  check(
+    hard > 20 &&
+      Math.hypot(you.x, you.z) > WRECK.ROOM - 0.01 &&
+      you.vx > 10 &&
+      them.sideways < 0,
+    'you and another skier go off to either side of each other'
+  );
+  for (const wild of [false, true]) {
+    const pieces = forkSignPieces(wild);
+    const whole = new THREE.Box3();
+    for (const {geo, at} of pieces) {
+      geo.computeBoundingBox();
+      whole.union(geo.boundingBox.clone().translate(new THREE.Vector3(...at)));
+    }
+    const model = forkSignModel(wild);
+    model.computeBoundingBox();
+    check(
+      pieces.length === 7 &&
+        whole.min.distanceTo(model.boundingBox.min) < 0.01 &&
+        whole.max.distanceTo(model.boundingBox.max) < 0.01,
+      `the ${wild ? 'wooden' : 'painted'} sign's pieces make up the sign`
+    );
+  }
 }
 
 // A world where one of the mountains has no way round it (the game wouldn't

@@ -103,6 +103,7 @@ import {
   backcountryHutModel,
   cabinModel,
   forkSignModel,
+  forkSignPieces,
   skierModel,
   stationModel,
 } from '../cable-models.js';
@@ -1743,6 +1744,12 @@ function viewModel(type, e, colorSeed = 0) {
         const body = new THREE.Mesh(skierModel(), boatMat);
         body.position.set(14, 0, 4);
         previewGroup.add(new THREE.Mesh(forkSignModel(), boatMat), body);
+        // and in the pieces a skier leaves of it, a little apart
+        for (const {geo, at} of forkSignPieces()) {
+          const piece = new THREE.Mesh(geo, boatMat);
+          piece.position.set(at[0] * 1.5 - 26, at[1] * 1.3, at[2]);
+          previewGroup.add(piece);
+        }
         break;
       }
       case 'ski-backcountry': {

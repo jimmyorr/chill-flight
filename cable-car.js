@@ -24,6 +24,7 @@ import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
 import {CABLE, RUN, cabinAt, runLength} from './cable-logic.js';
 import {moveSkier, newcomer} from './ski-crowd.js';
+import {newBendy} from './ski-wreck-logic.js';
 import {branchSigns} from './branch-logic.js';
 import {forkSign, wayRoundLength} from './round-logic.js';
 import {
@@ -105,6 +106,7 @@ function cableCar(line) {
   let middle;
   let roam = line.length / 2; // how far from there anyone skis
   let gates;
+  const bendy = []; // the gates, which give (ski-wreck.js)
   let sign;
   let signAt; // {x, z, yaw}, where two runs part
   let signs; // where the branches leave them
@@ -167,6 +169,15 @@ function cableCar(line) {
     if (racers) {
       gates = instances(gatesModel(line, getElevation), boatMat, 1);
       gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
+      const {position} = gates.geometry.attributes;
+      const upright = position.array.slice();
+      for (const {from, count, feet, y} of gates.geometry.userData.gates) {
+        bendy.push(
+          Object.assign(newBendy(...feet, y, 6.4), {
+            bend: (gate) => bendGate(gate, position, upright, from, count),
+          })
+        );
+      }
     }
     if (line.round) {
       sign = instances(forkSignModel(line.wild), boatMat, 1);
@@ -264,6 +275,25 @@ function cableCar(line) {
     for (const mesh of [cabins, panes, shadows]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
+  }
+
+  // A gate's corners, turned about its feet as far as it's bent
+  function bendGate(gate, position, upright, from, count) {
+    const {a, ux, uz, y, angle} = gate;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle) - 1;
+    for (let i = from * 3; i < (from + count) * 3; i += 3) {
+      const up = upright[i + 1] + line.y0 - y;
+      const along =
+        (upright[i] + line.x0 - a.x) * ux +
+        (upright[i + 2] + line.z0 - a.z) * uz;
+      const push = along * cos + up * sin;
+      position.array[i] = upright[i] + ux * push;
+      position.array[i + 1] = upright[i + 1] + up * cos - along * sin;
+      position.array[i + 2] = upright[i + 2] + uz * push;
+    }
+    position.addUpdateRange(from * 3, count * 3);
+    position.needsUpdate = true;
   }
 
   function forEachPart(x, z, fn) {
@@ -397,6 +427,7 @@ function cableCar(line) {
     if (y === signY) return;
     signY = y;
     _m.makeRotationY(signAt.yaw).setPosition(signAt.x, y, signAt.z);
+    if (signAt.broken) _m.makeScale(0, 0, 0);
     sign.setMatrixAt(0, _m);
     sign.instanceMatrix.needsUpdate = true;
   }
@@ -407,10 +438,20 @@ function cableCar(line) {
     const sum = heights.reduce((a, b) => a + b, 0);
     if (sum === signsSum) return;
     signsSum = sum;
-    branchesAt.forEach(({x, z, yaw}, i) => {
-      signs.setMatrixAt(i, _m.makeRotationY(yaw).setPosition(x, heights[i], z));
+    branchesAt.forEach(({x, z, yaw, broken}, i) => {
+      _m.makeRotationY(yaw).setPosition(x, heights[i], z);
+      if (broken) _m.makeScale(0, 0, 0);
+      signs.setMatrixAt(i, _m);
     });
     signs.instanceMatrix.needsUpdate = true;
+  }
+
+  // Takes a sign down, for its pieces to fly (ski-wreck.js), or puts it back
+  function breakSign(at, broken) {
+    at.broken = broken;
+    signY = signsSum = NaN;
+    if (at === signAt) standSign();
+    else standBranchSigns();
   }
 
   let landmarkSum = NaN;
@@ -507,7 +548,7 @@ function cableCar(line) {
   };
   return {
     ...{line, snow, lights, signAt, branchesAt, landmarks, update, forEachPart},
-    ...{clearTheWay, boardCabin, moveCabin},
+    ...{clearTheWay, boardCabin, moveCabin, breakSign, bendy, people},
   };
 }
 
