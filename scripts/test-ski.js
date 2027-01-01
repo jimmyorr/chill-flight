@@ -21,6 +21,7 @@ import {
 import {GLADE, gladeTrees, runAt} from '../cable-logic.js';
 import {branchTrees, whichBranch} from '../branch-logic.js';
 import {
+  nearWays,
   onRound,
   roundTrees,
   runLamps,
@@ -841,6 +842,32 @@ check(
     lines.some((line) => !line.round) &&
       lines.every((line) => jumpsOn(line, 20270108, height).length > 0),
     'a mountain with no way round it still has its jumps'
+  );
+}
+
+// The Ski button shows near any way down, on every side of the mountain, not
+// only by the cable car (nearRun in ski.js)
+{
+  let worst = 0;
+  for (const line of ChillFlightLogic.cableLines()) {
+    for (const way of [line.round, ...(line.branches ?? [])]) {
+      if (!way) continue;
+      for (let k = 0; k < way.x.length; k += 5) {
+        for (let turn = 0; turn < 8; turn++) {
+          const a = (turn * Math.PI) / 4;
+          const far = nearWays(
+            line,
+            way.x[k] + Math.cos(a) * 900,
+            way.z[k] + Math.sin(a) * 900
+          );
+          worst = Math.max(worst, far);
+        }
+      }
+    }
+  }
+  check(
+    worst > 0 && worst < 950,
+    `900 units from any way down counts as near it (${worst.toFixed(0)})`
   );
 }
 

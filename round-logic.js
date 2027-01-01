@@ -443,6 +443,25 @@ export function roundCoords(round, x, z, out = {}) {
   return out;
 }
 
+// (every few points is plenty for that)
+const SKIP = 4;
+/** How far (x, z) is from the nearest way down the mountain, or the cable
+ *  car, however far off (roundCoords only looks close by). */
+export function nearWays(line, x, z) {
+  const {x0, z0, dx, dz, length} = line;
+  const s = clamp((x - x0) * dx + (z - z0) * dz, 0, length);
+  let least = (x - x0 - dx * s) ** 2 + (z - z0 - dz * s) ** 2;
+  const look = (way) => {
+    for (let k = 0; k < way.x.length; k += SKIP) {
+      const d = (x - way.x[k]) ** 2 + (z - way.z[k]) ** 2;
+      if (d < least) least = d;
+    }
+  };
+  if (line.round) look(line.round);
+  line.branches?.forEach(look);
+  return Math.sqrt(least);
+}
+
 /** The whole way down by it, from the top to the valley station: how long,
  *  and where a skier is `down` units along (as runAt has it). */
 export const wayRoundLength = ({round}) => round.length + ROUND.TAIL;

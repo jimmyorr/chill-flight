@@ -65,7 +65,7 @@ import {
 } from './lift-ride.js';
 import {lookAbout} from './seat-view.js';
 import {t} from './i18n.js';
-import {roundCoords} from './round-logic.js';
+import {nearWays} from './round-logic.js';
 import {drawWays, keepLine, waysDown} from './ski-map.js';
 import {log} from './logger.js';
 import {uiImpactHaptic} from './haptics.js';
@@ -399,21 +399,7 @@ function readThumb(delta) {
 }
 
 // --- ON AND OFF ---
-const _near = {};
-const nearRun = ({line}, x, z) => {
-  const {x0, z0, x1, z1, dx, dz, length, round} = line;
-  if (round) {
-    let off = Math.abs(roundCoords(round, x, z, _near).off);
-    for (const branch of line.branches) {
-      off = Math.min(off, Math.abs(roundCoords(branch, x, z, _near).off));
-    }
-    if (off < Infinity) return off;
-  }
-  const s = (x - x0) * dx + (z - z0) * dz;
-  if (s < 0) return Math.hypot(x - x0, z - z0);
-  if (s > length) return Math.hypot(x - x1, z - z1);
-  return Math.abs((z - z0) * dx - (x - x0) * dz);
-};
+const nearRun = ({line}, x, z) => nearWays(line, x, z);
 
 // The ways down this mountain once it's over, the line you took, and the last
 // few before it

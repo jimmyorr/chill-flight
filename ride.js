@@ -444,7 +444,7 @@ hooks.isRideFading = () => busy;
 
 // What's near enough to get on (or play, or watch) now. They share one place on
 // the screen, so only the nearest is on show: settleOffers picks it. It comes up
-// quietly at the edge with its name, folds down to its icon, then goes by itself
+// quietly at the edge with its name, then folds down to a faint icon that stays while you're near
 const offers = [];
 let offered = null;
 /** What there is to get on just here, for a headset: {text, board} or null. */
@@ -454,12 +454,11 @@ hooks.boardOffer = () => rideOffer()?.board();
 // doesn't change back and forth under your thumb
 const NEARER = 0.75;
 // How long it shows its name (longer the first time you ever meet its kind),
-// then its icon alone, in seconds
+// before it's the icon alone, in seconds
 const NAMED = 3;
 const FIRST_NAMED = 7;
-const FOLDED = 5;
-// Once it has gone, or been cut short, you have to be away from it this long
-// before it comes up afresh (s), so circling near its edge doesn't nag
+// You have to be away from it this long before it says its name afresh (s), so
+// circling near its edge doesn't nag
 const AWAY = 30;
 
 // The kinds you've been offered before, kept on the device
@@ -537,20 +536,15 @@ function present(offer) {
   offer.button.classList.add('on');
 }
 
-// It has had its time (in a headset, where it's a sign beside you, it stays)
-const isSpent = (offer) =>
-  !state.isVRPresenting && offer.shown >= offer.named + FOLDED;
-
 /** Shows the nearest offer; once per frame, after they've all been asked. */
 export function settleOffers(delta) {
   for (const offer of offers) {
     if (offer.near) offer.away = 0;
     else if ((offer.away += delta) > AWAY) offer.shown = 0;
   }
-  if (offered && isSpent(offered)) present(null);
   let best = offered;
   for (const offer of offers) {
-    if (!offer.near || offer === offered || isSpent(offer)) continue;
+    if (!offer.near || offer === offered) continue;
     const limit = best === offered && best ? best.far * NEARER : best?.far;
     if (!best || offer.far < limit) best = offer;
   }
@@ -565,7 +559,7 @@ export function settleOffers(delta) {
     best.drawn = best.kind;
     icon.innerHTML = offerIcon(best.kind);
   }
-  // (it waits while you point at it)
+  // (its name waits while you point at it)
   if (!button.matches(':hover, :focus-visible')) best.shown += delta;
   button.classList.toggle('folded', best.shown >= best.named);
   if (best.shown >= best.named) meet(best.kind);
