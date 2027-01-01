@@ -9745,8 +9745,22 @@ export const ChillFlightLogic = {};
     return {cloud, rain, snow, cloudNoise, stormNoise, lat, zone, skeleton};
   }
 
+  // How hard the wind blows loose snow about, 0 to 1, `seconds` into the
+  // flight: in gusts of a few seconds, oftener and harder the windier it is
+  // (`wind` runs 0.7 on a fair day to 1.6 under full overcast) or the more it
+  // snows, and nothing at all on a calm day.
+  function snowGust(seconds, wind, snow = 0) {
+    const windy = smoothRamp(Math.max(wind, 0.95 + snow * 1.5), 0.95, 1.6);
+    if (windy <= 0) return 0;
+    const swell =
+      0.6 * Math.sin(seconds * 0.27) + 0.4 * Math.sin(seconds * 0.65 + 1.3);
+    const lull = 0.5 - 0.5 * windy;
+    return smoothRamp(swell, lull, lull + 0.45) * (0.5 + 0.5 * windy);
+  }
+
   exports.WEATHER = WEATHER;
   exports.weatherAt = weatherAt;
+  exports.snowGust = snowGust;
   exports.skeletonSnowAt = skeletonSnowAt;
   exports.ROAD_SNOW = ROAD_SNOW;
   exports.settleRoadSnow = settleRoadSnow;

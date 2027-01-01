@@ -5,9 +5,10 @@
 //   call on a 2-ring world-snapped lattice. ~97% of vertices reject before
 //   rasterization; only crystal faces aligned with the sun+view half-vector
 //   flash as tiny glints.
-// - Low spindrift ribbons: a small instanced batch of 3D wind-aligned
-//   translucent snow wisps skimming over snowy slopes and crests with forward
-//   scattering.
+// - Low spindrift: an instanced batch of thin, faint, wind-aligned snow wisps
+//   hugging the snow, mostly along crests. They come in gusts while the
+//   weather is windy or it snows, and never on a calm day
+//   (ChillFlightLogic.snowGust), so the skis' own spray stands out.
 //
 // Both share a 12x12 terrain vertex grid (same pattern as grass.js) and are
 // created and warmed lazily on the first skiing frame behind ski.js's black
@@ -65,7 +66,6 @@ const sharedUniforms = {
   uPxScale: {value: 1},
   uSparkleFade: {value: 0},
   uSpindriftFade: {value: 0},
-  uWindSpeed: {value: 1},
 };
 
 const GROUND_SAMPLE_GLSL = /* glsl */ `
@@ -257,15 +257,14 @@ const SPARKLE_FRAGMENT = /* glsl */ `
   }
 `;
 
-// --- CANDIDATE 5: LOW SPINDRIFT WIND RIBBONS ---
-const SPINDRIFT_COUNT = {low: 0, mid: 96, high: 128, ultra: 160};
+// --- LOW SPINDRIFT WISPS ---
+const SPINDRIFT_COUNT = {low: 0, mid: 200, high: 260, ultra: 320};
 const SPINDRIFT_SPAN = 148;
 
 const SPINDRIFT_VERTEX = /* glsl */ `
   attribute vec4 aSeed; // homeX, homeZ, luck, phase
   uniform float uTime;
   uniform float uSpindriftFade;
-  uniform float uWindSpeed;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform vec3 uSkyColor;
@@ -297,13 +296,13 @@ const SPINDRIFT_VERTEX = /* glsl */ `
     if (uSpindriftFade <= 0.002) return;
 
     float luck = aSeed.z;
-    float pace = (14.0 + 9.0 * luck) * uWindSpeed;
+    float pace = 16.0 + 10.0 * luck;
     float gone = uTime * pace;
     vec2 middle = cameraPosition.xz + uCamAhead * 42.0;
     vec2 corner = middle - 0.5 * ${SPINDRIFT_SPAN.toFixed(1)};
     vec2 p = corner + mod(aSeed.xy * ${SPINDRIFT_SPAN.toFixed(1)} + WIND * gone - corner, ${SPINDRIFT_SPAN.toFixed(1)});
 
-    float lane = windLane(p, uTime * 16.0 * uWindSpeed);
+    float lane = windLane(p, uTime * 18.0);
     if (lane < 0.08) return;
 
     float h0;
@@ -316,15 +315,29 @@ const SPINDRIFT_VERTEX = /* glsl */ `
     float snow1;
     bool hasNext = sampleSnowGround(p + WIND * 8.0, h1, n1, snow1);
     float slopeY = hasNext ? (h1 - h0) / 8.0 : 0.0;
+    // Snow lifts off the crests: ground that stands above the land up and
+    // down the wind from it. Elsewhere only a trace of it blows by
+    float h2;
+    vec3 n2;
+    float snow2;
+    float h3;
+    vec3 n3;
+    float snow3;
+    float crest = 0.0;
+    if (sampleSnowGround(p + WIND * 24.0, h2, n2, snow2)
+        && sampleSnowGround(p - WIND * 24.0, h3, n3, snow3)) {
+      crest = smoothstep(0.3, 3.0, h0 - 0.5 * (h2 + h3));
+    }
+
     // Let wisps skim horizontally over ridges without turning vertical on cliffs
     vec3 wind3 = normalize(vec3(WIND.x, clamp(slopeY, -0.22, 0.24), WIND.y));
 
-    float len = (16.0 + 18.0 * luck);
-    float tall = (1.1 + 1.45 * fract(luck * 7.13)) * (0.82 + 0.32 * uWindSpeed);
-    vec3 basePos = vec3(p.x, h0 + tall * 0.45 + 0.35, p.y);
+    float len = 9.0 + 13.0 * luck;
+    float tall = 0.35 + 0.4 * fract(luck * 7.13);
+    vec3 basePos = vec3(p.x, h0 + tall * 0.5 + 0.1, p.y);
     vec3 toCam = cameraPosition - basePos;
     float far = length(toCam);
-    if (far < 5.0) return;
+    if (far < 18.0) return;
     vec3 viewDir = toCam / far;
 
     // Build ribbon in 3D world space: length follows wind3, width stays low
@@ -346,7 +359,8 @@ const SPINDRIFT_VERTEX = /* glsl */ `
 
     vec2 edge = abs(p - middle) / (0.5 * ${SPINDRIFT_SPAN.toFixed(1)});
     float boxFade = smoothstep(1.0, 0.62, max(edge.x, edge.y));
-    float nearFade = smoothstep(5.0, 15.0, far);
+    // None close by, where a wisp grows into a long scratch over the slope
+    float nearFade = smoothstep(18.0, 48.0, far);
     // Fade ribbons viewed strictly edge-on so they stay soft wisps
     float sideView = smoothstep(0.14, 0.48, crossLen);
 
@@ -362,7 +376,7 @@ const SPINDRIFT_VERTEX = /* glsl */ `
 
     vAt = local;
     vPhase = aSeed.w * 40.0 + uTime * 0.9;
-    vFade = 0.42 * lane * snow0 * boxFade * nearFade * sideView * uSpindriftFade;
+    vFade = 0.36 * lane * (0.3 + 0.7 * crest) * snow0 * boxFade * nearFade * sideView * uSpindriftFade;
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -379,7 +393,7 @@ const SPINDRIFT_FRAGMENT = /* glsl */ `
     float body = ends * ends * vert;
     if (body <= 0.002) discard;
     float wisp = 0.60 + 0.40 * sin(vAt.x * 4.5 + vPhase) * cos(vAt.y * 2.2 - vPhase * 0.5);
-    float a = clamp(body * wisp * vFade, 0.0, 0.38);
+    float a = clamp(body * wisp * vFade, 0.0, 0.3);
     if (a <= 0.003) discard;
     gl_FragColor = vec4(vLit, a);
   }
@@ -612,17 +626,14 @@ export function updateSnowSurface() {
   }
 
   if (spindriftMesh) {
-    // Active gently on breezy alpine ski runs and stronger in snowstorms/wind
-    const windStr = windUniforms.uWindStrength.value || 1;
-    const stormBoost = Math.min(1, precipitation.snow * 1.15);
-    const windAmt = Math.min(
-      1,
-      Math.max(0.62 * THREE.MathUtils.clamp(windStr, 0.6, 1.4), stormBoost)
+    const gust = ChillFlightLogic.snowGust(
+      animationUniforms.uTime.value,
+      windUniforms.uWindStrength.value,
+      precipitation.snow
     );
     const dayLit = 0.28 + 0.72 * THREE.MathUtils.clamp(state.dayFactor, 0, 1);
-    const fade = snowPresent ? altFade * windAmt * dayLit : 0;
+    const fade = snowPresent ? altFade * gust * dayLit : 0;
     sharedUniforms.uSpindriftFade.value = fade;
-    sharedUniforms.uWindSpeed.value = 0.7 + 0.55 * windAmt;
     spindriftMesh.visible = warming || fade > 0.01;
   }
 }

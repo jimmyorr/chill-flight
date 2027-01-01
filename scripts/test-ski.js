@@ -976,5 +976,29 @@ check(
   );
 }
 
+// Blown snow: none on a calm day, gusts with lulls between them as it gets
+// windy or snows, and more of them in a storm
+{
+  const share = (wind, snow) => {
+    let blowing = 0;
+    for (let s = 0; s < 1200; s++) {
+      if (ChillFlightLogic.snowGust(s, wind, snow) > 0.01) blowing++;
+    }
+    return blowing / 1200;
+  };
+  const windy = share(1.3, 0);
+  const snowing = share(0.7, 0.25);
+  const storm = share(1.6, 0.45);
+  check(
+    share(0.7, 0) === 0 &&
+      share(0.9, 0) === 0 &&
+      windy > 0.1 &&
+      snowing > 0.1 &&
+      storm > windy &&
+      storm < 0.7,
+    `snow blows about in gusts, never on a calm day (windy ${Math.round(windy * 100)}% of the time, light snow ${Math.round(snowing * 100)}%, storm ${Math.round(storm * 100)}%)`
+  );
+}
+
 if (failed) process.exit(1);
 console.log('All skiing checks passed.');
