@@ -2221,45 +2221,71 @@ export function playPortalWarp(force = false) {
 const FIREWORK_LEVEL = 0.48;
 
 // Soft mortar launch thump and ascending whistle when near the launch pad.
-export function playFireworkLaunch(distance = 0.25, force = false, pan = 0) {
+export function playFireworkLaunch(
+  distance = 0.25,
+  force = false,
+  pan = 0,
+  opts = null
+) {
   if ((!force && !isSfxEventEnabled('fireworks')) || !ready(force)) return;
   const d = THREE.MathUtils.clamp(distance, 0, 1);
-  if (!force && d > 0.45) return;
+  if (!force && d > 0.48) return;
   let out = bus;
   if (pan && ctx.createStereoPanner) {
     out = ctx.createStereoPanner();
     out.pan.value = THREE.MathUtils.clamp(pan, -1, 1) * 0.7;
     out.connect(bus);
   }
-  const loud = (1 - d / 0.5) * FIREWORK_LEVEL;
+  const loud = Math.max(0.002, (1 - d / 0.52) * FIREWORK_LEVEL);
   const t = ctx.currentTime + (force ? 0.01 : d * 0.6);
+  const pitch = 0.92 + Math.random() * 0.16;
+  const air = 1 / Math.sqrt(1 + d * 10);
+
   tone(t, {
-    freq: 120,
-    freqEnd: 54,
-    gain: 0.35 * loud,
+    freq: 120 * pitch,
+    freqEnd: 52 * pitch,
+    gain: Math.max(0.001, 0.34 * loud),
     attack: 0.005,
     decay: 0.14,
     out,
   });
   noiseBurst(t + 0.02, {
     type: 'bandpass',
-    freq: 780,
-    freqEnd: 2200,
-    q: 2.6,
-    gain: 0.24 * loud,
-    attack: 0.08,
-    decay: 0.62,
+    freq: Math.max(220, 780 * air * pitch),
+    freqEnd: Math.max(420, 2200 * air),
+    q: 2.4,
+    gain: Math.max(0.001, 0.22 * loud),
+    attack: 0.07,
+    decay: 0.58,
     out,
   });
+
+  // Gentle rising whistle on tourbillon / diamond-strobe climbs when nearby
+  if (opts?.whistle && d < 0.36) {
+    const wGain = Math.max(0.001, 0.052 * (1 - d / 0.36) * FIREWORK_LEVEL);
+    tone(t + 0.05, {
+      type: 'sine',
+      freq: 760 * pitch,
+      freqEnd: 1580 * pitch,
+      gain: wGain,
+      attack: 0.12,
+      decay: 0.66,
+      lowpass: 2000 * air,
+      out,
+    });
+  }
 }
 
-// Aerial firework burst with speed-of-sound arrival delay, warm distant rolloff,
-// and optional fizzy sky-crackle pops (`crackle = true`).
+// Aerial firework burst (or waterfront pad accent) with speed-of-sound arrival
+// delay, charge-scaled sub boom, physical air-absorption rolloff, harbor/valley
+// bounce, and effect-matched post-burst sound texture (sizzle, crackle, splits,
+// swarm, twinkle, or clean silence).
 export function playFireworkBurst(
   distance = 0.4,
   crackle = false,
   force = false,
-  pan = 0
+  pan = 0,
+  opts = null
 ) {
   if ((!force && !isSfxEventEnabled('fireworks')) || !ready(force)) return;
   const d = THREE.MathUtils.clamp(distance, 0, 1);
@@ -2272,66 +2298,197 @@ export function playFireworkBurst(
   }
   // Speed-of-sound delay (~2.4 s across ~1.8 km, near-instant up close)
   const t = ctx.currentTime + (force ? 0.02 : 0.04 + d * 2.4);
-  const loud = (1 - d * 0.72) * FIREWORK_LEVEL;
-  const dull = 1 - d * 0.45;
+  const scale = THREE.MathUtils.clamp(opts?.scale ?? 1.0, 0.75, 1.55);
+  const style = opts?.audioStyle || (crackle ? 'crackle' : 'clean');
+  const type = opts?.type || '';
+  const air = 1 / Math.sqrt(1 + d * 18);
+  const loud = Math.max(0.002, (1 - d * 0.72) * FIREWORK_LEVEL);
+  const jit = 0.93 + Math.random() * 0.14;
 
-  // Deep chesty mortar boom + gentle valley echo swell
+  // Low-altitude waterfront pad accents (fountains / mines / angled fans):
+  // crisp mortar thwump + rising sparkle hiss, no high-altitude thunder boom
+  if (style === 'pad') {
+    if (!force && d > 0.52) return;
+    const padLoud = Math.max(0.002, (1 - d / 0.55) * FIREWORK_LEVEL);
+    tone(t, {
+      freq: 136 * jit,
+      freqEnd: 48 * jit,
+      gain: Math.max(0.001, 0.46 * padLoud),
+      attack: 0.004,
+      decay: 0.18,
+      out,
+    });
+    noiseBurst(t + 0.01, {
+      type: 'bandpass',
+      freq: Math.max(400, 1450 * air),
+      freqEnd: Math.max(600, 3200 * air),
+      q: 1.4,
+      gain: Math.max(0.001, 0.28 * padLoud),
+      attack: 0.05,
+      decay: 0.62,
+      out,
+    });
+    return;
+  }
+
+  const isHeavy = type === 'willow' || type === 'brocade' || scale >= 1.28;
+  const power = 0.8 + (scale - 0.75) * 0.48;
+  const subFreq = ((isHeavy ? 80 : 96) / Math.sqrt(scale)) * jit;
+  const subEnd = Math.max(24, (isHeavy ? 27 : 35) * jit);
+
+  // Charge-scaled chesty mortar break + air-absorbed body
   tone(t, {
-    freq: 92,
-    freqEnd: 34,
-    gain: 0.85 * loud,
+    freq: subFreq,
+    freqEnd: subEnd,
+    gain: Math.max(0.001, (isHeavy ? 0.94 : 0.78) * loud * power),
     attack: 0.005,
-    decay: 0.42,
+    decay: isHeavy ? 0.52 : 0.38,
     out,
   });
   noiseBurst(t, {
     type: 'lowpass',
-    freq: 380 * dull,
-    freqEnd: 85,
+    freq: Math.max(95, (isHeavy ? 380 : 480) * air),
+    freqEnd: 74,
     q: 0.8,
-    gain: 0.82 * loud,
+    gain: Math.max(0.001, 0.8 * loud * power),
     attack: 0.008,
-    decay: 0.62,
-    out,
-  });
-  noiseBurst(t + 0.16, {
-    type: 'lowpass',
-    freq: 230 * dull,
-    freqEnd: 68,
-    q: 0.7,
-    gain: 0.36 * loud,
-    attack: 0.08,
-    decay: 0.95,
+    decay: isHeavy ? 0.76 : 0.54,
     out,
   });
 
-  // Crisp shell snap when reasonably close
-  if (d < 0.68) {
-    noiseBurst(t, {
-      type: 'bandpass',
-      freq: 1550,
-      freqEnd: 480,
+  // Rolling valley / bay echo swell
+  noiseBurst(t + 0.15, {
+    type: 'lowpass',
+    freq: Math.max(85, 250 * air),
+    freqEnd: 62,
+    q: 0.7,
+    gain: Math.max(0.001, (isHeavy ? 0.42 : 0.3) * loud * power),
+    attack: 0.08,
+    decay: isHeavy ? 1.18 : 0.84,
+    out,
+  });
+
+  // Subtle delayed water/ground acoustic bounce when close-to-mid range
+  if (d < 0.65) {
+    const bounceGain = Math.max(
+      0.001,
+      0.22 * (1 - d / 0.65) * FIREWORK_LEVEL * power
+    );
+    noiseBurst(t + 0.24 + d * 0.32, {
+      type: 'lowpass',
+      freq: Math.max(80, 210 * air),
+      freqEnd: 58,
       q: 0.65,
-      gain: 0.55 * (1 - d / 0.68) * FIREWORK_LEVEL,
-      attack: 0.003,
-      decay: 0.22,
+      gain: bounceGain,
+      attack: 0.07,
+      decay: 0.72,
       out,
     });
   }
 
-  // Delayed fizzy gold/silver crackle pops after willow, crackle & finale shells
-  if (crackle && d < 0.84) {
-    const crackleGain = 0.26 * (1 - d / 0.84) * FIREWORK_LEVEL;
-    for (let i = 0; i < 7; i++) {
-      const ct = t + 0.28 + i * 0.11 + Math.random() * 0.08;
+  // Crisp shell break crack when reasonably close
+  if (d < 0.68) {
+    const snapAmt = isHeavy ? 0.44 : 0.62;
+    noiseBurst(t, {
+      type: 'bandpass',
+      freq: Math.max(420, 1750 * air * jit),
+      freqEnd: Math.max(180, 480 * air),
+      q: 0.65,
+      gain: Math.max(0.001, snapAmt * (1 - d / 0.68) * FIREWORK_LEVEL),
+      attack: 0.003,
+      decay: isHeavy ? 0.18 : 0.22,
+      out,
+    });
+  }
+
+  // Effect-matched post-burst sound texture
+  if (d >= 0.84) return;
+  const fxFade = (1 - d / 0.84) * FIREWORK_LEVEL;
+
+  if (style === 'crackle') {
+    // Dense dragon-egg crackle cloud timed to delayed crackle sparks
+    const crackleGain = Math.max(0.001, 0.27 * fxFade);
+    for (let i = 0; i < 8; i++) {
+      const ct = t + 0.32 + i * 0.105 + Math.random() * 0.08;
       noiseBurst(ct, {
         type: 'bandpass',
-        freq: 2600 + Math.random() * 1700,
-        freqEnd: 1800,
+        freq: Math.max(900, (2700 + Math.random() * 1800) * air),
+        freqEnd: Math.max(600, 1700 * air),
         q: 2.2,
-        gain: crackleGain * (0.65 + Math.random() * 0.5),
+        gain: Math.max(0.001, crackleGain * (0.65 + Math.random() * 0.5)),
         attack: 0.002,
-        decay: 0.042,
+        decay: 0.04,
+        out,
+      });
+    }
+  } else if (style === 'sizzle') {
+    // Warm cascading golden ember rain sizzle for willows & brocade crowns
+    noiseBurst(t + 0.22, {
+      type: 'bandpass',
+      freq: Math.max(900, 3400 * air),
+      freqEnd: Math.max(650, 1850 * air),
+      q: 1.1,
+      gain: Math.max(0.001, 0.14 * fxFade),
+      attack: 0.22,
+      decay: 1.25,
+      out,
+    });
+    for (let i = 0; i < 3; i++) {
+      noiseBurst(t + 0.45 + i * 0.28 + Math.random() * 0.14, {
+        type: 'bandpass',
+        freq: Math.max(1000, (3100 + Math.random() * 1200) * air),
+        freqEnd: Math.max(700, 2000 * air),
+        q: 2.4,
+        gain: Math.max(0.001, 0.1 * fxFade),
+        attack: 0.003,
+        decay: 0.036,
+        out,
+      });
+    }
+  } else if (style === 'twinkle') {
+    // Sparse high crystalline ticks matching diamond strobe glints
+    for (let i = 0; i < 5; i++) {
+      const ct = t + 0.48 + i * 0.2 + Math.random() * 0.12;
+      noiseBurst(ct, {
+        type: 'bandpass',
+        freq: Math.max(1200, (4100 + Math.random() * 1700) * air),
+        freqEnd: Math.max(900, 2900 * air),
+        q: 3.4,
+        gain: Math.max(0.001, 0.14 * fxFade * (0.7 + Math.random() * 0.4)),
+        attack: 0.0015,
+        decay: 0.024,
+        out,
+      });
+    }
+  } else if (style === 'splits') {
+    // Synchronized secondary mini-break volley right at crossette / cluster bloom
+    const splitBase = t + (opts?.splitDelay ?? 0.58);
+    const pops = type === 'cluster' ? 6 : 4;
+    for (let i = 0; i < pops; i++) {
+      const ct = splitBase + i * 0.042 + Math.random() * 0.045;
+      noiseBurst(ct, {
+        type: 'bandpass',
+        freq: Math.max(520, (1450 + Math.random() * 650) * air),
+        freqEnd: Math.max(220, 480 * air),
+        q: 1.1,
+        gain: Math.max(0.001, 0.24 * fxFade * (0.72 + Math.random() * 0.4)),
+        attack: 0.002,
+        decay: 0.095,
+        out,
+      });
+    }
+  } else if (style === 'swarm') {
+    // Rapid darting fizzy tourbillon zips as flying-fish stars scatter
+    for (let i = 0; i < 5; i++) {
+      const ct = t + 0.14 + i * 0.11 + Math.random() * 0.06;
+      noiseBurst(ct, {
+        type: 'bandpass',
+        freq: Math.max(600, (1500 + Math.random() * 800) * air),
+        freqEnd: Math.max(900, (2900 + Math.random() * 700) * air),
+        q: 2.8,
+        gain: Math.max(0.001, 0.16 * fxFade),
+        attack: 0.012,
+        decay: 0.09,
         out,
       });
     }
