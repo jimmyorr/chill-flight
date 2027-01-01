@@ -2,21 +2,22 @@
 
 Daily counts from `scripts/perf-track.js` on main, preset mid, 844x390, seed pinned. Counts, not frame rates: the runner has no GPU.
 
-## Latest: 2026-12-30, a68759b Draw lightning bolts thin, crooked and far off, close ones very rarely
+## Latest: 2027-01-01, 834486e Refine terrain snow tree AO, sastrugi warp, and low-sun scatter
 
 | View | calls | tris | shadowCalls | shadowTris | reflCalls | reflTris | instances | lateCompiles | programs | heapMB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| land | 334 | 684,549 | 90 | 223,872 | 91 | 170,537 | 35,756 (-0.0%) | 0 | 109 | 60.9 (+1.5%) |
-| forest | 400 | 731,009 | 57 | 160,704 | 107 | 157,779 | 38,984 | 0 | 108 | 59.4 (+1.2%) |
-| swamp | 346 (+0.3%) | 767,748 (+0.1%) | 40 | 89,202 | 94 | 134,682 (-0.0%) | 42,018 | 0 | 107 | 68 (+0.4%) |
-| sunset | 265 | 317,277 (-0.0%) | 128 | 152,980 | 147 | 131,223 (-0.0%) | 9,280 | 0 | 107 | 65.9 (+1.1%) |
+| land | 334 | 684,549 | 90 | 223,872 | 91 | 170,537 | 35,756 | 0 | 110 (+0.9%) | 61 (+0.2%) |
+| forest | 400 | 731,009 | 57 | 160,704 | 107 | 157,779 | 38,984 | 0 | 109 (+0.9%) | 59.3 (-0.2%) |
+| swamp | 346 | 767,748 | 40 | 89,202 | 94 | 134,682 | 42,018 | 0 | 108 (+0.9%) | 68.1 (+0.1%) |
+| sunset | 265 | 317,277 | 128 | 152,980 | 147 | 131,223 | 9,280 | 0 | 108 (+0.9%) | 65.9 |
 
-Shapes sent to the graphics chip in the first 25 frames after takeoff: 26 (was 25)
+Shapes sent to the graphics chip in the first 25 frames after takeoff: 27 (was 26)
 
 ## History (main pass triangles / draw calls / heap MB per view)
 
 | Date | Commit | land | forest | swamp | sunset |
 |---|---|---|---|---|---|
+| 2027-01-01 | 834486e | 684,549 / 334 / 61 | 731,009 / 400 / 59.3 | 767,748 / 346 / 68.1 | 317,277 / 265 / 65.9 |
 | 2026-12-30 | a68759b | 684,549 / 334 / 60.9 | 731,009 / 400 / 59.4 | 767,748 / 346 / 68 | 317,277 / 265 / 65.9 |
 | 2026-12-29 | a3b2700 | 684,549 / 334 / 60 | 731,009 / 400 / 58.7 | 766,980 / 345 / 67.7 | 317,319 / 265 / 65.2 |
 | 2026-12-28 | 6bbb0c4 | 680,795 / 334 / 59.6 | 779,884 / 400 / 58.2 | 806,433 / 345 / 67.1 | 317,319 / 265 / 64.7 |
