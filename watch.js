@@ -19,6 +19,7 @@ import {uiImpactHaptic} from './haptics.js';
 import {
   activeFireworkShow,
   fireworksUp,
+  getFireworkThump,
   tonightFireworkVenues,
 } from './fireworks.js';
 import {lanternSite, lanternsUp} from './lanterns.js';
@@ -319,6 +320,11 @@ export function updateWatch(delta) {
   );
 }
 
+const reducedMotion =
+  typeof window !== 'undefined' &&
+  Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const _thumpView = {yaw: 0, pitch: 0};
+
 let time = 0;
 function watch(delta) {
   time += delta;
@@ -331,7 +337,23 @@ function watch(delta) {
   // (you do your own breathing in a headset)
   const breath = state.isVRPresenting ? 0 : Math.sin(time * 1.3) * 0.02;
   const {x, y, z} = LOOKOUT.EYE;
-  lookFrom(lookout.matrix, x, y + breath, z, view);
+  const allowThump =
+    place?.kind === 'fireworks' && !state.isVRPresenting && !reducedMotion;
+  if (allowThump) {
+    const thump = getFireworkThump();
+    _thumpView.yaw = view.yaw;
+    _thumpView.pitch = view.pitch + thump.strength * 0.0045;
+    lookFrom(
+      lookout.matrix,
+      x,
+      y + breath - thump.strength * 0.055,
+      z,
+      _thumpView,
+      thump.roll
+    );
+  } else {
+    lookFrom(lookout.matrix, x, y + breath, z, view);
+  }
   setFov(tall() ? FOV.TALL : FOV.WIDE);
   bringVehicle(at.x, at.y, at.z, at.yaw + Math.PI);
 }
