@@ -1488,7 +1488,6 @@ export default {
   'Chill mode on: sit back and watch': 'Mode santai aktif: duduk dan nikmati',
   'Chill mode off': 'Mode santai mati',
   'Hold to cast': 'Tahan untuk melempar',
-  'Reel in': 'Gulung pelan',
   'Reeling in...': 'Menggulung...',
   'It slipped the hook! Ease off when it pulls':
     'Terlepas dari kail! Kendurkan saat ikan menarik',
@@ -1523,8 +1522,6 @@ export default {
   Release: 'Lepaskan',
   'Chill mode': 'Mode santai',
   All: 'Semua',
-  'Hold to cast, drag to look around':
-    'Tahan untuk melempar, seret untuk melihat sekitar',
   '{name} started a dogfight': '{name} memulai pertempuran udara',
   Dogfight: 'Pertempuran udara',
   'Head back to the fight': 'Kembali ke pertempuran',
@@ -1563,4 +1560,33 @@ export default {
   '{name} has the star': '{name} memegang bintang',
   'Keepaway over': 'Rebut bintang selesai',
   'Stop keepaway': 'Hentikan Rebut bintang',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Seret untuk mendayung ke pelikan menyelam, ketuk Pancing untuk melempar',
+  Fish: 'Pancing',
+  Row: 'Dayung',
+  'Switch to fishing': 'Beralih ke memancing',
+  'Switch to rowing': 'Beralih ke mendayung',
+  'Twitch / Reel': 'Sentak / Gulung',
+  'Hold & lean': 'Tahan & miringkan',
+  'Feeding boil': 'Kawanan makan',
+  'Reef shallows': 'Karang dangkal',
+  'Open swell': 'Ombak lepas',
+  '{n} kept': '{n} disimpan',
+  Trophy: 'Trofi',
+  'Sharp hook!': 'Sentakan tepat!',
+  'Something huge is moving beneath the surface':
+    'Sesuatu yang besar bergerak di bawah permukaan',
+  'Pull down to cast, drag sideways to aim':
+    'Tarik ke bawah untuk melempar, geser ke samping untuk membidik',
+  'Nice cast!': 'Lemparan bagus!',
+  'Lean rod opposite the run': 'Miringkan joran berlawanan arah',
+  'Largemouth bass': 'Bass mulut besar',
+  'Lurked in the cool shade beside the lily pads':
+    'Mengintai di teduhnya dedaunan teratai',
+  'Harbor rockfish': 'Ikan karang pelabuhan',
+  'Bold russet ambush hunter near the pier pilings':
+    'Pemburu kemerahan pemberani di dekat tiang dermaga',
+  'Blue marlin': 'Marlin biru',
+  'Cobalt spear leaping clear off the open swell':
+    'Tombak biru kobalt melompat tinggi dari ombak lepas',
 };

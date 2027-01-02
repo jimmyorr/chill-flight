@@ -1480,7 +1480,6 @@ export default {
     'Modo tranquilo ligado: relaxe e assista',
   'Chill mode off': 'Modo tranquilo desligado',
   'Hold to cast': 'Segure para arremessar',
-  'Reel in': 'Recolher',
   'Reeling in...': 'Recolhendo...',
   'It slipped the hook! Ease off when it pulls':
     'Escapou do anzol! Alivie quando puxar',
@@ -1514,8 +1513,6 @@ export default {
   Release: 'Soltar',
   'Chill mode': 'Modo tranquilo',
   All: 'Todos',
-  'Hold to cast, drag to look around':
-    'Segure para arremessar, arraste para olhar ao redor',
   '{name} started a dogfight': '{name} começou um combate aéreo',
   Dogfight: 'Combate aéreo',
   'Head back to the fight': 'Volte para o combate',
@@ -1554,4 +1551,33 @@ export default {
   '{name} has the star': '{name} está com a estrela',
   'Keepaway over': 'Fim de Segure a estrela',
   'Stop keepaway': 'Parar Segure a estrela',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Arraste para remar até os pelicanos, toque em Pescar para arremessar',
+  Fish: 'Pescar',
+  Row: 'Remar',
+  'Switch to fishing': 'Alternar para pesca',
+  'Switch to rowing': 'Alternar para remo',
+  'Twitch / Reel': 'Toque / Recolher',
+  'Hold & lean': 'Segure e incline',
+  'Feeding boil': 'Cardume agitado',
+  'Reef shallows': 'Raso de recife',
+  'Open swell': 'Mar aberto',
+  '{n} kept': '{n} guardados',
+  Trophy: 'Troféu',
+  'Sharp hook!': 'Fisgada certeira!',
+  'Something huge is moving beneath the surface':
+    'Algo enorme está se movendo sob a superfície',
+  'Pull down to cast, drag sideways to aim':
+    'Puxe para baixo para arremessar, arraste para os lados para mirar',
+  'Nice cast!': 'Belo arremesso!',
+  'Lean rod opposite the run': 'Incline a vara para o lado oposto',
+  'Largemouth bass': 'Achigã',
+  'Lurked in the cool shade beside the lily pads':
+    'Espreitava na sombra fresca junto às vitórias-régias',
+  'Harbor rockfish': 'Peixe-pedra do porto',
+  'Bold russet ambush hunter near the pier pilings':
+    'Caçador avermelhado destemido perto das estacas do píer',
+  'Blue marlin': 'Marlim-azul',
+  'Cobalt spear leaping clear off the open swell':
+    'Lança azul-cobalto saltando livre sobre as ondas do mar aberto',
 };

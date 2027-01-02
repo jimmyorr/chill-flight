@@ -1443,7 +1443,6 @@ export default {
   'Chill mode on: sit back and watch': '여유 모드 켜짐: 편하게 감상하세요',
   'Chill mode off': '여유 모드 꺼짐',
   'Hold to cast': '길게 눌러 던지기',
-  'Reel in': '감아 들이기',
   'Reeling in...': '감는 중...',
   'It slipped the hook! Ease off when it pulls':
     '바늘에서 빠졌어요! 당길 때는 잠깐 힘을 빼세요',
@@ -1477,7 +1476,6 @@ export default {
   Release: '방생',
   'Chill mode': '여유 모드',
   All: '전체',
-  'Hold to cast, drag to look around': '길게 눌러 던지고, 드래그해 둘러보기',
   '{name} started a dogfight': '{name} 님이 공중전을 시작했습니다',
   Dogfight: '공중전',
   'Head back to the fight': '전투로 돌아가세요',
@@ -1515,4 +1513,33 @@ export default {
   '{name} has the star': '{name}님이 별을 가지고 있어요',
   'Keepaway over': '별 지키기 종료',
   'Stop keepaway': '별 지키기 그만하기',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    '드래그해 펠리컨 떼로 노 젓고, 낚시를 눌러 던지세요',
+  Fish: '낚시',
+  Row: '노 젓기',
+  'Switch to fishing': '낚시 모드로 전환',
+  'Switch to rowing': '노 젓기 모드로 전환',
+  'Twitch / Reel': '살짝 당기기 / 감기',
+  'Hold & lean': '누른 채 기울이기',
+  'Feeding boil': '먹이 떼',
+  'Reef shallows': '얕은 암초',
+  'Open swell': '먼 바다 너울',
+  '{n} kept': '{n}마리 보관',
+  Trophy: '대어',
+  'Sharp hook!': '완벽한 챔질!',
+  'Something huge is moving beneath the surface':
+    '수면 아래 거대한 그림자가 움직입니다',
+  'Pull down to cast, drag sideways to aim':
+    '아래로 당겨 던지고, 좌우로 드래그해 조준하세요',
+  'Nice cast!': '나이스 캐스트!',
+  'Lean rod opposite the run': '물고기 반대쪽으로 낚싯대를 기울이세요',
+  'Largemouth bass': '큰입배스',
+  'Lurked in the cool shade beside the lily pads':
+    '수련 잎 옆 시원한 그늘에 숨어 있었습니다',
+  'Harbor rockfish': '항구 우럭',
+  'Bold russet ambush hunter near the pier pilings':
+    '부두 기둥 근처를 지키는 대담한 적갈색 사냥꾼',
+  'Blue marlin': '청새치',
+  'Cobalt spear leaping clear off the open swell':
+    '먼 바다 너울 위로 솟구치는 코발트빛 창',
 };

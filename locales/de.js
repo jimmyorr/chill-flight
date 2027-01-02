@@ -1489,7 +1489,6 @@ export default {
   'Chill mode on: sit back and watch': 'Entspannungsmodus an: einfach zusehen',
   'Chill mode off': 'Entspannungsmodus aus',
   'Hold to cast': 'Halten zum Auswerfen',
-  'Reel in': 'Einholen',
   'Reeling in...': 'Wird eingeholt...',
   'It slipped the hook! Ease off when it pulls':
     'Vom Haken geschlüpft! Lass beim Ziehen kurz locker',
@@ -1524,8 +1523,6 @@ export default {
   Release: 'Freilassen',
   'Chill mode': 'Entspannungsmodus',
   All: 'Alle',
-  'Hold to cast, drag to look around':
-    'Halten zum Auswerfen, ziehen zum Umsehen',
   '{name} started a dogfight': '{name} hat einen Luftkampf gestartet',
   Dogfight: 'Luftkampf',
   'Head back to the fight': 'Zurück zum Kampf',
@@ -1564,4 +1561,33 @@ export default {
   '{name} has the star': '{name} hat den Stern',
   'Keepaway over': 'Sternjagd vorbei',
   'Stop keepaway': 'Sternjagd beenden',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Ziehen zum Rudern zu tauchenden Pelikanen, Angeln tippen zum Auswerfen',
+  Fish: 'Angeln',
+  Row: 'Rudern',
+  'Switch to fishing': 'Zum Angeln wechseln',
+  'Switch to rowing': 'Zum Rudern wechseln',
+  'Twitch / Reel': 'Zupfen / Einholen',
+  'Hold & lean': 'Halten & neigen',
+  'Feeding boil': 'Fressschwarm',
+  'Reef shallows': 'Riffuntiefe',
+  'Open swell': 'Offene Dünung',
+  '{n} kept': '{n} behalten',
+  Trophy: 'Trophäe',
+  'Sharp hook!': 'Scharfer Anhieb!',
+  'Something huge is moving beneath the surface':
+    'Etwas Riesiges bewegt sich unter der Oberfläche',
+  'Pull down to cast, drag sideways to aim':
+    'Nach unten ziehen zum Auswerfen, seitlich zielen',
+  'Nice cast!': 'Schöner Wurf!',
+  'Lean rod opposite the run': 'Rute gegen die Flucht neigen',
+  'Largemouth bass': 'Forellenbarsch',
+  'Lurked in the cool shade beside the lily pads':
+    'Lauerte im kühlen Schatten neben den Seerosen',
+  'Harbor rockfish': 'Hafen-Felsenbarsch',
+  'Bold russet ambush hunter near the pier pilings':
+    'Mutiger rotbrauner Lauerjäger an den Stegpfählen',
+  'Blue marlin': 'Blauer Marlin',
+  'Cobalt spear leaping clear off the open swell':
+    'Kobaltblauer Speer im Sprung über der offenen Dünung',
 };

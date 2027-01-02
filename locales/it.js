@@ -1481,7 +1481,6 @@ export default {
     'Modalità relax attiva: rilassati e guarda',
   'Chill mode off': 'Modalità relax disattivata',
   'Hold to cast': 'Tieni premuto per lanciare',
-  'Reel in': 'Riavvolgi',
   'Reeling in...': 'Riavvolgendo...',
   'It slipped the hook! Ease off when it pulls':
     'Si è slamato! Allenta quando tira',
@@ -1515,8 +1514,6 @@ export default {
   Release: 'Rilascia',
   'Chill mode': 'Modalità relax',
   All: 'Tutti',
-  'Hold to cast, drag to look around':
-    'Tieni premuto per lanciare, trascina per guardarti intorno',
   '{name} started a dogfight': '{name} ha iniziato un duello aereo',
   Dogfight: 'Duello aereo',
   'Head back to the fight': 'Torna nel combattimento',
@@ -1555,4 +1552,33 @@ export default {
   '{name} has the star': '{name} ha la stella',
   'Keepaway over': 'Tieni la stella: finito',
   'Stop keepaway': 'Ferma Tieni la stella',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Trascina per remare verso i pellicani, tocca Pesca per lanciare',
+  Fish: 'Pesca',
+  Row: 'Rema',
+  'Switch to fishing': 'Passa alla pesca',
+  'Switch to rowing': 'Passa ai remi',
+  'Twitch / Reel': 'Scatto / Recupera',
+  'Hold & lean': 'Tieni e inclina',
+  'Feeding boil': 'Mangiata in superficie',
+  'Reef shallows': 'Secca corallina',
+  'Open swell': 'Mare aperto',
+  '{n} kept': '{n} tenuti',
+  Trophy: 'Trofeo',
+  'Sharp hook!': 'Ferrata perfetta!',
+  'Something huge is moving beneath the surface':
+    'Qualcosa di enorme si muove sotto la superficie',
+  'Pull down to cast, drag sideways to aim':
+    'Tira verso il basso per lanciare, trascina ai lati per mirare',
+  'Nice cast!': 'Bel lancio!',
+  'Lean rod opposite the run': 'Inclina la canna dal lato opposto',
+  'Largemouth bass': 'Persico trota',
+  'Lurked in the cool shade beside the lily pads':
+    'In agguato all’ombra fresca vicino alle ninfee',
+  'Harbor rockfish': 'Scorfano del porto',
+  'Bold russet ambush hunter near the pier pilings':
+    'Audace predatore ramato vicino ai pali del molo',
+  'Blue marlin': 'Marlin blu',
+  'Cobalt spear leaping clear off the open swell':
+    'Lancia cobalto che balza fuori dalle onde del largo',
 };

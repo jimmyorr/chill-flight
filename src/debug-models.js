@@ -88,9 +88,11 @@ import {
 import {clubhouseModel, islandWorksModel} from '../golf-island-models.js';
 import {lookoutModel} from '../lookout-model.js';
 import {
+  BOAT_OARLOCKS,
   bobberModel,
   catchModel,
   fishingBoatModel,
+  fishingOarModel,
   fishingPierModel,
   fishingPondDeckModel,
   fishingRodModel,
@@ -1647,6 +1649,23 @@ function viewModel(type, e, colorSeed = 0) {
         pier.position.x = 0;
         const boat = new THREE.Mesh(fishingBoatModel(), boatMat);
         boat.position.set(22, 0, 2);
+        const oarGeo = fishingOarModel();
+        const oarL = new THREE.Mesh(oarGeo, boatMat);
+        oarL.position.set(
+          BOAT_OARLOCKS.left.x,
+          BOAT_OARLOCKS.left.y,
+          BOAT_OARLOCKS.left.z
+        );
+        oarL.rotation.z = -0.35;
+        const oarR = new THREE.Mesh(oarGeo, boatMat);
+        oarR.position.set(
+          BOAT_OARLOCKS.right.x,
+          BOAT_OARLOCKS.right.y,
+          BOAT_OARLOCKS.right.z
+        );
+        oarR.rotation.y = Math.PI;
+        oarR.rotation.z = -0.35;
+        boat.add(oarL, oarR);
         const rod = new THREE.Mesh(fishingRodModel(), boatMat);
         rod.position.set(22, 3.2, 2);
         const bobber = new THREE.Mesh(bobberModel(), boatMat);

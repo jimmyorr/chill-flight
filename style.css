@@ -7057,6 +7057,10 @@ body:is(.photo-mode, .riding)
   background: #7de8cf;
   color: #142220;
 }
+.fishing-catch-badges .badge-trophy {
+  background: linear-gradient(100deg, #f4c359, #fff0b8);
+  color: #2f2008;
+}
 .fishing-catch b {
   font-size: 19px;
   color: #fff;
@@ -7128,6 +7132,46 @@ body:is(.photo-mode, .riding)
   align-items: center;
   gap: 10px;
 }
+.fishing-fight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.fishing-fight[hidden],
+.fishing-row-btn[hidden],
+.fishing-action[hidden] {
+  display: none;
+}
+.fishing-lean {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.3);
+  background: rgba(20, 26, 34, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition:
+    transform 0.14s ease,
+    color 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+.fishing-lean.active {
+  color: #182026;
+  background: rgba(255, 217, 125, 0.94);
+  border-color: rgba(255, 245, 200, 0.96);
+  transform: scale(1.16);
+}
+.fishing-lean.sweet {
+  background: linear-gradient(135deg, #7de8cf, #ffd97d);
+  border-color: #fff;
+  color: #142220;
+}
 .fishing-meter,
 .fishing-reel {
   width: 172px;
@@ -7159,11 +7203,65 @@ body:is(.photo-mode, .riding)
 .fishing-reel.pulling i {
   background: linear-gradient(90deg, #f6c453, #ffd97d);
 }
+.fishing-reel.sweet {
+  border-color: rgba(125, 232, 207, 0.95);
+}
+.fishing-reel.sweet i {
+  background: linear-gradient(90deg, #7de8cf, #ffd97d);
+}
 .fishing-reel.danger {
   border-color: rgba(255, 118, 102, 0.95);
 }
 .fishing-reel.danger i {
   background: linear-gradient(90deg, #e86254, #ff9982);
+}
+.fishing-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.fishing-row-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 50px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: rgba(20, 26, 34, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.fishing-row-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fishing-row-btn:active {
+  transform: scale(0.96);
+}
+.fishing-row-btn.active {
+  background: var(--surface-floating);
+  border-color: var(--border-control);
+  box-shadow: var(--floating-shadow);
+  color: var(--text-primary);
+  min-width: 132px;
 }
 .fishing-action {
   min-width: 158px;
@@ -7196,6 +7294,11 @@ body:is(.photo-mode, .riding)
   background: rgba(42, 34, 22, 0.82);
   border-color: rgba(255, 217, 125, 0.92);
   color: #ffe5a8;
+}
+.fishing-action.sweet {
+  background: rgba(22, 54, 48, 0.86);
+  border-color: rgba(125, 232, 207, 0.94);
+  color: #d6fff4;
 }
 .fishing-action.danger {
   background: rgba(82, 24, 22, 0.88);

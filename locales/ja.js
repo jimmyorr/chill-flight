@@ -1457,7 +1457,6 @@ export default {
   'Chill mode on: sit back and watch': 'のんびりモードオン：ゆっくり眺めよう',
   'Chill mode off': 'のんびりモードオフ',
   'Hold to cast': '長押しで投げる',
-  'Reel in': '巻き上げる',
   'Reeling in...': '巻き上げ中...',
   'It slipped the hook! Ease off when it pulls':
     '針が外れた！引くときは少し緩めよう',
@@ -1491,7 +1490,6 @@ export default {
   Release: 'リリース',
   'Chill mode': 'のんびりモード',
   All: 'すべて',
-  'Hold to cast, drag to look around': '長押しで投げ、ドラッグで周囲を見る',
   '{name} started a dogfight': '{name}が空中戦を始めました',
   Dogfight: '空中戦',
   'Head back to the fight': '戦いに戻ろう',
@@ -1530,4 +1528,33 @@ export default {
   '{name} has the star': '{name}がスターを持っています',
   'Keepaway over': 'スターキープ終了',
   'Stop keepaway': 'スターキープをやめる',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'ドラッグでペリカンの群れへ漕ぎ、「釣る」で投げる',
+  Fish: '釣る',
+  Row: '漕ぐ',
+  'Switch to fishing': '釣りに切り替え',
+  'Switch to rowing': '漕ぐに切り替え',
+  'Twitch / Reel': '誘う / 巻く',
+  'Hold & lean': '長押し＆傾ける',
+  'Feeding boil': 'ナブラ',
+  'Reef shallows': '浅瀬のリーフ',
+  'Open swell': '外洋のうねり',
+  '{n} kept': '{n}匹キープ',
+  Trophy: '大物',
+  'Sharp hook!': 'ナイスフッキング！',
+  'Something huge is moving beneath the surface':
+    '水面下で巨大な影が動いている',
+  'Pull down to cast, drag sideways to aim':
+    '下に引いて投げ、左右ドラッグで狙う',
+  'Nice cast!': 'ナイスキャスト！',
+  'Lean rod opposite the run': '走る逆へ竿を傾けよう',
+  'Largemouth bass': 'ブラックバス',
+  'Lurked in the cool shade beside the lily pads':
+    'スイレンの葉陰で涼しく獲物を待っていた',
+  'Harbor rockfish': 'カサゴ',
+  'Bold russet ambush hunter near the pier pilings':
+    '桟橋の杭のそばに潜む赤褐色のハンター',
+  'Blue marlin': 'クロカジキ',
+  'Cobalt spear leaping clear off the open swell':
+    '外洋のうねりから高く跳ねるコバルト色の槍',
 };

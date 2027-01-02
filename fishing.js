@@ -33,6 +33,11 @@ import {skyUniforms} from './sky-uniforms.js';
 import {planeGroup} from './airplane.js';
 import {boatMat} from './boat-models.js';
 import {
+  birdVertexColorMat,
+  getBirdRig,
+  writeBirdMatrices,
+} from './bird-models.js';
+import {
   WATER_SWELL_GLSL,
   chunks,
   getElevation,
@@ -50,10 +55,13 @@ import {
   playFishingCatch,
   playFishingDogHappy,
   playFishingDrag,
+  playFishingLeap,
+  playFishingOar,
   playFishingPlop,
   playFishingReel,
   playFishingReelTick,
   playFishingRelease,
+  playFishingTwitch,
 } from './sfx-events.js';
 import {throwUp} from './particles.js';
 import {alphaTexture} from './road-traffic.js';
@@ -75,38 +83,55 @@ import {
 import {createDog, createDogMind} from './fishing-dog.js';
 import {lookAbout, tall} from './seat-view.js';
 import {
+  BOIL_COUNT,
   CATCH_DISPLAY_TIME,
   FISHING_CATCHES,
   LANDING_LEAP_TIME,
+  LEGENDS,
   LIFT_TIME,
   MAX_RIPPLES,
+  PELICANS_PER_BOIL,
   RIPPLE_DURATION,
+  SIGHT_CAST_RADIUS,
+  WATER_FISH_COUNT,
+  bitesNow,
   boatBuoyancy,
+  cancelCharge,
+  castArcHeightFor,
   castDistanceFor,
-  createAmbientFish,
+  createBoatState,
+  createBoils,
   createFishingState,
   createRipples,
   dismissCatch,
   findFishingSpots,
+  findNearBoil,
+  findNearFish,
   findNearSwirl,
+  isTrophyCatch,
+  kindsFound,
+  legendOf,
   maxWaterCastDist,
+  outNow,
+  pelicanPose,
   pullLine,
+  readJournal,
   releaseCast,
   setActionHeld,
+  setDirectCharge,
+  setRodLean,
   spawnRipple,
   spotCastMax,
   startCharge,
-  stepAmbientFish,
+  stepBoat,
+  stepBoils,
   stepFishing,
   stepSwirls,
-  bitesNow,
-  kindsFound,
-  LEGENDS,
-  legendOf,
-  outNow,
-  readJournal,
+  stepWaterFish,
+  twitchLine,
 } from './fishing-logic.js';
 import {
+  BOAT_OARLOCKS,
   FISHING_DOG_SEAT,
   FISHING_EYE,
   FISHING_LANTERN_LOCAL,
@@ -117,6 +142,7 @@ import {
   deformRodGeometry,
   fishShadowModel,
   fishingBoatModel,
+  fishingOarModel,
   fishingPierModel,
   fishingPondDeckModel,
   fishingRodModel,
@@ -132,14 +158,15 @@ const OUTER_WATER_RADIUS = 8500;
 const LOCAL_DEPTH_RES = 128;
 const LOCAL_DEPTH_SPAN = LOCAL_WATER_RADIUS * 2;
 const MAX_PILINGS = 6;
-const AMBIENT_FISH_COUNT = 6;
+const CAST_ARC_DOTS = 14;
 const FIREFLY_COUNT = 14;
 const SPRAY_COLOR = new THREE.Color(0xeef7fc);
 const HEART_COLOR = 0xff6f86;
 // Hearts over a petted dog: three a pet, with room for a second pet
 const HEARTS = {POOL: 6, EACH: 3, APART: 0.28, LIFE: 1.7, RISE: 1.5};
 const LINE_CALM_COLOR = new THREE.Color(0xeef5fa);
-const LINE_TENSE_COLOR = new THREE.Color(0xffd97d);
+const LINE_SWEET_COLOR = new THREE.Color(0xffdf82);
+const LINE_TENSE_COLOR = new THREE.Color(0xff7e6b);
 const RING_CREAM_COLOR = new THREE.Color(0xfff4d4);
 const RING_GOLD_COLOR = new THREE.Color(0xffd97d);
 const FLAT_CURIO_SHAPES = new Set(['compass', 'starfish', 'turtle']);
@@ -918,7 +945,40 @@ function ensureProps() {
   pondDeck.visible = false;
   pierDeck.visible = false;
   boatHull.visible = false;
+
+  // Animated wooden skiff oars pivoted at the brass oarlocks
+  const oarGeo = fishingOarModel();
+  const oarL = new THREE.Mesh(oarGeo, boatMat);
+  oarL.position.set(
+    BOAT_OARLOCKS.left.x,
+    BOAT_OARLOCKS.left.y,
+    BOAT_OARLOCKS.left.z
+  );
+  const oarR = new THREE.Mesh(oarGeo, boatMat);
+  oarR.position.set(
+    BOAT_OARLOCKS.right.x,
+    BOAT_OARLOCKS.right.y,
+    BOAT_OARLOCKS.right.z
+  );
+  boatHull.add(oarL, oarR);
   root.add(pondDeck, pierDeck, boatHull);
+
+  // Circling & diving brown pelicans marking open-sea feeding boils on the boat
+  // (reuses birdVertexColorMat compiled on the loading screen: zero new shaders)
+  const pelicanRig = getBirdRig('pelican');
+  const pelicanCount = BOIL_COUNT * PELICANS_PER_BOIL;
+  const pelicans = [
+    pelicanRig.bodyGeo,
+    pelicanRig.wingRGeo,
+    pelicanRig.wingLGeo,
+  ].map((geo) => {
+    const m = new THREE.InstancedMesh(geo, birdVertexColorMat, pelicanCount);
+    m.name = 'fishing-pelicans';
+    m.frustumCulled = false;
+    m.visible = false;
+    root.add(m);
+    return m;
+  });
 
   // Warm dusk/night self-lit lantern bulb + soft golden halo sprite
   const glowTex = makeFireflyTexture();
@@ -952,8 +1012,8 @@ function ensureProps() {
   lanternHalo.renderOrder = 2;
   root.add(lanternHalo);
 
-  // Vibrant catch showcase material: crisp 3-point studio key/fill/rim lighting
-  // with fog disabled so low-poly facets pop clearly even in dusk rain.
+  // Vibrant catch showcase & live fighting-fish material: crisp 3-point studio
+  // key/fill/rim lighting with fog disabled so low-poly facets pop clearly.
   const catchMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
@@ -982,14 +1042,14 @@ function ensureProps() {
   rodPivot.add(rodMesh);
   overlayRoot.add(rodPivot);
 
-  // Diegetic cast target ring gliding over the water while charging
-  const castRingGeo = new THREE.RingGeometry(1.05, 1.55, 28);
+  // Diegetic cast target ring + dotted trajectory arc while aiming a cast
+  const castRingGeo = new THREE.RingGeometry(1.15, 1.75, 28);
   castRingGeo.rotateX(-Math.PI / 2);
   const castRingMat = preservePostAlpha(
     new THREE.MeshBasicMaterial({
       color: RING_CREAM_COLOR.clone(),
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.78,
       side: THREE.DoubleSide,
       forceSinglePass: true,
       depthWrite: false,
@@ -1001,12 +1061,38 @@ function ensureProps() {
   castRing.renderOrder = 1;
   overlayRoot.add(castRing);
 
+  const castArcPos = new Float32Array(CAST_ARC_DOTS * 3);
+  const castArcGeo = new THREE.BufferGeometry();
+  castArcGeo.setAttribute('position', new THREE.BufferAttribute(castArcPos, 3));
+  const castArcMat = preservePostAlpha(
+    new THREE.PointsMaterial({
+      size: 1.05,
+      color: RING_CREAM_COLOR.clone(),
+      map: glowTex,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      sizeAttenuation: true,
+    }),
+    false
+  );
+  const castArc = new THREE.Points(castArcGeo, castArcMat);
+  castArc.visible = false;
+  castArc.renderOrder = 2;
+  castArc.frustumCulled = false;
+  overlayRoot.add(castArc);
+
   // Floating bobber
   const bobberMesh = new THREE.Mesh(bobberModel(), boatMat);
   bobberMesh.visible = false;
   overlayRoot.add(bobberMesh);
 
-  // Curved fishing line connecting rod tip to bobber (shifts warm under tension)
+  // Live 3D fighting fish surging & breaching at the end of the line
+  const fightPivot = new THREE.Group();
+  fightPivot.visible = false;
+  overlayRoot.add(fightPivot);
+
+  // Curved fishing line connecting rod tip to bobber/fish (shifts warm under tension)
   const linePos = new Float32Array((LINE_SEGS + 1) * 3);
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
@@ -1014,7 +1100,7 @@ function ensureProps() {
     new THREE.LineBasicMaterial({
       color: LINE_CALM_COLOR.clone(),
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.85,
     }),
     false
   );
@@ -1069,13 +1155,24 @@ function ensureProps() {
     hearts.push({mesh, age: Infinity, side: 0, from: new THREE.Vector3()});
   }
 
-  // Ambient underwater fish silhouettes swimming below the water surface
+  // Real sight-fishing underwater silhouettes swimming below the water surface
   const shadowGeo = fishShadowModel();
   const shadowMat = preservePostAlpha(
     new THREE.MeshBasicMaterial({
       color: 0x0c2433,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.6,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
+      depthWrite: false,
+    }),
+    false
+  );
+  const legendShadowMat = preservePostAlpha(
+    new THREE.MeshBasicMaterial({
+      color: 0x6f5b28,
+      transparent: true,
+      opacity: 0.72,
       side: THREE.DoubleSide,
       forceSinglePass: true,
       depthWrite: false,
@@ -1083,7 +1180,7 @@ function ensureProps() {
     false
   );
   const fishShadows = [];
-  for (let i = 0; i < AMBIENT_FISH_COUNT; i++) {
+  for (let i = 0; i < WATER_FISH_COUNT; i++) {
     const m = new THREE.Mesh(shadowGeo, shadowMat);
     m.renderOrder = -1;
     m.visible = false;
@@ -1128,6 +1225,9 @@ function ensureProps() {
     root,
     overlayRoot,
     decks: {pond: pondDeck, pier: pierDeck, boat: boatHull},
+    oarL,
+    oarR,
+    pelicans,
     shoreDecor: null,
     lanternBulb,
     lanternBulbMat,
@@ -1143,13 +1243,20 @@ function ensureProps() {
     rodMesh,
     castRing,
     castRingMat,
+    castArc,
+    castArcPos,
+    castArcMat,
     bobberMesh,
+    fightPivot,
+    fightMesh: null,
     lineMesh,
     lineMat,
     linePos,
     catchPivot,
     catchMesh: null,
     catchMeshKey: '',
+    shadowMat,
+    legendShadowMat,
     fishShadows,
     fireflies,
     ffPos,
@@ -1291,7 +1398,12 @@ function renderCatchLogList(filter = 'all') {
     const title = document.createElement('b');
     title.textContent = rec ? t(item.name) : '???';
     const sub = document.createElement('small');
-    sub.textContent = rec ? bestSize(rec.bestCm) : t(SPOT_NAMES[item.spot]);
+    const trophyBest = rec && isTrophyCatch({...item, sizeCm: rec.bestCm});
+    sub.textContent = rec
+      ? trophyBest
+        ? `★ ${bestSize(rec.bestCm)}`
+        : bestSize(rec.bestCm)
+      : t(SPOT_NAMES[item.spot]);
     const today = item === now.legend;
     if (today) sub.textContent = `${t("Today's legend")} · ${sub.textContent}`;
     const habit = document.createElement('small');
@@ -1319,6 +1431,8 @@ function setCatchLogOpen(open) {
     renderCatchLogList(ui.logFilter || 'all');
   }
 }
+
+const pullSpan = () => Math.min(260, Math.max(110, window.innerHeight * 0.34));
 
 function ensureUI() {
   if (ui) return ui;
@@ -1351,8 +1465,18 @@ function ensureUI() {
     </div>
     <div class="fishing-controls">
       <div class="fishing-meter" hidden><i></i></div>
-      <div class="fishing-reel" hidden><i></i></div>
-      <button type="button" class="fishing-action"></button>
+      <div class="fishing-fight" hidden>
+        <span class="fishing-lean fishing-lean-l" aria-hidden="true">‹</span>
+        <div class="fishing-reel"><i></i></div>
+        <span class="fishing-lean fishing-lean-r" aria-hidden="true">›</span>
+      </div>
+      <div class="fishing-btn-row">
+        <button type="button" class="fishing-row-btn" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 15 9m0 0 3.2-3.2a2 2 0 0 1 2.8 2.8L17.8 11.8M15 9l2.8 2.8M3 16c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0"></path></svg>
+          <span></span>
+        </button>
+        <button type="button" class="fishing-action"></button>
+      </div>
     </div>
     <div class="fishing-log-backdrop" hidden>
       <div class="fishing-log" role="dialog" aria-modal="true">
@@ -1397,8 +1521,13 @@ function ensureUI() {
   const controlsEl = root.querySelector('.fishing-controls');
   const meterEl = root.querySelector('.fishing-meter');
   const meterFillEl = meterEl.querySelector('i');
+  const fightEl = root.querySelector('.fishing-fight');
+  const leanLEl = root.querySelector('.fishing-lean-l');
+  const leanREl = root.querySelector('.fishing-lean-r');
   const reelEl = root.querySelector('.fishing-reel');
   const reelFillEl = reelEl.querySelector('i');
+  const rowBtn = root.querySelector('.fishing-row-btn');
+  const rowBtnText = rowBtn.querySelector('span');
   const actionBtn = root.querySelector('.fishing-action');
   const logModal = root.querySelector('.fishing-log-backdrop');
   const logTitleEl = root.querySelector('.fishing-log-title');
@@ -1418,6 +1547,7 @@ function ensureUI() {
     if (!fstate) return;
     fstate.chillMode = !fstate.chillMode;
     fstate.chillTimer = 0;
+    if (fstate.chillMode && boat?.rowingMode) setRowingMode(false);
     uiImpactHaptic('LIGHT');
     updateActionUI();
     showHint(
@@ -1440,6 +1570,11 @@ function ensureUI() {
     if (!spots.length) return;
     const nextIdx = (spotIdx + 1) % spots.length;
     behindCurtain(() => active && settleSpot(nextIdx), spotLandReady);
+  });
+  rowBtn.addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    if (!boat || !fstate || fstate.phase !== 'idle') return;
+    setRowingMode(!boat.rowingMode);
   });
   logCloseBtn.addEventListener('click', (e) => {
     e.currentTarget.blur();
@@ -1464,68 +1599,223 @@ function ensureUI() {
     handleDismissCatch('release');
   });
 
-  // Action button: hold to charge cast, hold to slowly retrieve, tap/hold to reel
-  let actionPointer = null;
+  // Action button: tap/hold to cast, short tap to twitch / hold to retrieve,
+  // tap to hook, hold & slide sideways to reel and lean the rod!
+  let waitHoldTimer = 0;
   actionBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     actionBtn.blur();
-    if (!active || !fstate) return;
-    actionPointer = e.pointerId;
+    if (!active || !fstate || boat?.rowingMode) return;
+    actionPointer = {
+      id: e.pointerId,
+      x0: e.clientX,
+      phaseAtDown: fstate.phase,
+      startedRetrieve: false,
+    };
     try {
       actionBtn.setPointerCapture?.(e.pointerId);
     } catch {
       // Ignore synthetic pointer events without an active browser pointer
     }
-    handleActionPress();
+    if (fstate.phase === 'waiting') {
+      clearTimeout(waitHoldTimer);
+      waitHoldTimer = setTimeout(() => {
+        if (actionPointer && fstate?.phase === 'waiting') {
+          actionPointer.startedRetrieve = true;
+          pullLine(fstate);
+          updateActionUI();
+        }
+      }, 240);
+    } else {
+      handleActionPress();
+    }
+  });
+  actionBtn.addEventListener('pointermove', (e) => {
+    if (actionPointer?.id !== e.pointerId || !fstate) return;
+    if (fstate.phase === 'reeling') {
+      setRodLean(fstate, (e.clientX - actionPointer.x0) / 52);
+    }
   });
   const endAction = (e) => {
-    if (actionPointer !== e.pointerId) return;
+    if (actionPointer?.id !== e.pointerId) return;
+    const ap = actionPointer;
     actionPointer = null;
+    clearTimeout(waitHoldTimer);
+    if (
+      ap.phaseAtDown === 'waiting' &&
+      !ap.startedRetrieve &&
+      fstate?.phase === 'waiting'
+    ) {
+      handleTwitch();
+      return;
+    }
     handleActionRelease();
   };
   actionBtn.addEventListener('pointerup', endAction);
   actionBtn.addEventListener('pointercancel', endAction);
 
-  // Drag on open background to look around; short tap on companion dog pets it!
-  let dragFinger = null;
+  // Direct one-thumb canvas gestures:
+  // - Boat rowing: virtual floating stick anywhere on water
+  // - Idle: pull down to aim & cast (golf-style), drag sideways to look, tap dog to pet
+  // - Waiting: tap water to twitch bobber, drag to look
+  // - Bite: press anywhere to hook and carry straight into reeling
+  // - Reeling: hold anywhere to reel, slide left/right to lean rod opposite fish's run
   root.addEventListener('pointerdown', (e) => {
-    if (e.target !== root || dragFinger) return;
-    dragFinger = {
-      id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      startX: e.clientX,
-      startY: e.clientY,
-      moved: 0,
-    };
+    if (e.target !== root || canvasGesture || !active || !fstate) return;
     try {
       root.setPointerCapture?.(e.pointerId);
     } catch {
       // Ignore synthetic pointer events
     }
+    if (boat?.rowingMode) {
+      canvasGesture = {
+        id: e.pointerId,
+        mode: 'row',
+        x0: e.clientX,
+        y0: e.clientY,
+        x: e.clientX,
+        y: e.clientY,
+        moved: 0,
+      };
+      return;
+    }
+    if (fstate.phase === 'bite') {
+      handleActionPress();
+      canvasGesture = {
+        id: e.pointerId,
+        mode: 'fight',
+        x0: e.clientX,
+        y0: e.clientY,
+        x: e.clientX,
+        y: e.clientY,
+        moved: 0,
+      };
+      return;
+    }
+    if (fstate.phase === 'reeling') {
+      setActionHeld(fstate, true);
+      canvasGesture = {
+        id: e.pointerId,
+        mode: 'fight',
+        x0: e.clientX,
+        y0: e.clientY,
+        x: e.clientX,
+        y: e.clientY,
+        moved: 0,
+      };
+      return;
+    }
+    canvasGesture = {
+      id: e.pointerId,
+      mode: fstate.phase === 'idle' ? 'idle' : 'look',
+      x0: e.clientX,
+      y0: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      moved: 0,
+    };
   });
   root.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== dragFinger?.id) return;
-    const dx = e.clientX - dragFinger.x;
-    const dy = e.clientY - dragFinger.y;
-    dragFinger.moved += Math.hypot(dx, dy);
-    look.drag(dx, dy);
-    dragFinger.x = e.clientX;
-    dragFinger.y = e.clientY;
-  });
-  const endDrag = (e) => {
-    if (e.pointerId !== dragFinger?.id) return;
-    const tap = dragFinger.moved < 8;
-    const cx = e.clientX;
-    const cy = e.clientY;
-    dragFinger = null;
-    if (tap) tryPetDogAt(cx, cy);
-  };
-  root.addEventListener('pointerup', endDrag);
-  root.addEventListener('pointercancel', () => {
-    dragFinger = null;
-  });
+    if (e.pointerId !== canvasGesture?.id || !fstate) return;
+    const g = canvasGesture;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    g.moved += Math.hypot(dx, dy);
+    g.x = e.clientX;
+    g.y = e.clientY;
 
+    if (g.mode === 'row') {
+      rowTouchInput.throttle = THREE.MathUtils.clamp(
+        (g.y0 - e.clientY) / 70,
+        -1,
+        1
+      );
+      rowTouchInput.steer = THREE.MathUtils.clamp(
+        (g.x0 - e.clientX) / 72,
+        -1,
+        1
+      );
+      return;
+    }
+    if (g.mode === 'fight') {
+      if (fstate.phase === 'reeling') {
+        setRodLean(fstate, (e.clientX - g.x0) / 60);
+      }
+      return;
+    }
+    if (g.mode === 'idle' && fstate.phase === 'idle' && !fstate.chillMode) {
+      const down = e.clientY - g.y0;
+      const horiz = Math.abs(e.clientX - g.x0);
+      if (down > 18 && down > horiz * 0.72) {
+        g.mode = 'pull';
+        showCatchCard(null);
+        showCatchModel(null);
+        fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
+        startCharge(fstate, true);
+        setDirectCharge(
+          fstate,
+          THREE.MathUtils.clamp((down - 18) / pullSpan(), 0.02, 1)
+        );
+        uiImpactHaptic('LIGHT');
+        updateActionUI();
+        return;
+      }
+    }
+    if (g.mode === 'pull' && fstate.phase === 'charging') {
+      const down = e.clientY - g.y0;
+      if (down < 10) {
+        cancelCharge(fstate);
+        g.mode = 'idle';
+        updateActionUI();
+        return;
+      }
+      setDirectCharge(
+        fstate,
+        THREE.MathUtils.clamp((down - 18) / pullSpan(), 0.02, 1)
+      );
+      // Smoothly fine-tune cast aim while holding pull-back (matches golf.js)
+      look.yaw = THREE.MathUtils.clamp(look.yaw - dx * 0.0024, -1.05, 1.05);
+      return;
+    }
+    look.drag(dx, dy);
+  });
+  const endCanvasGesture = (e) => {
+    if (e.pointerId !== canvasGesture?.id) return;
+    const g = canvasGesture;
+    canvasGesture = null;
+    if (g.mode === 'row') {
+      rowTouchInput.throttle = 0;
+      rowTouchInput.steer = 0;
+      return;
+    }
+    if (g.mode === 'fight') {
+      if (fstate) {
+        setActionHeld(fstate, false);
+        setRodLean(fstate, 0);
+      }
+      return;
+    }
+    if (g.mode === 'pull') {
+      if (e.type === 'pointerup' && fstate?.phase === 'charging') {
+        handleActionRelease();
+      } else if (fstate?.phase === 'charging') {
+        cancelCharge(fstate);
+        updateActionUI();
+      }
+      return;
+    }
+    if (g.moved < 10) {
+      if (!tryPetDogAt(e.clientX, e.clientY) && fstate?.phase === 'waiting') {
+        handleTwitch();
+      }
+    }
+  };
+  root.addEventListener('pointerup', endCanvasGesture);
+  root.addEventListener('pointercancel', endCanvasGesture);
+
+  let spaceWaitDownAt = 0;
+  let spaceWaitTimer = 0;
+  let spaceStartedRetrieve = false;
   window.addEventListener(
     'keydown',
     (e) => {
@@ -1542,9 +1832,28 @@ function ensureUI() {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat) return;
+      if (e.code === 'KeyR' && boat && fstate?.phase === 'idle') {
+        setRowingMode(!boat.rowingMode);
+        return;
+      }
       if (e.code === 'Space' || e.code === 'Enter') {
+        if (boat?.rowingMode) {
+          setRowingMode(false);
+          return;
+        }
         if (fstate?.phase === 'caught') {
           handleDismissCatch('keep');
+        } else if (fstate?.phase === 'waiting') {
+          spaceWaitDownAt = performance.now();
+          spaceStartedRetrieve = false;
+          clearTimeout(spaceWaitTimer);
+          spaceWaitTimer = setTimeout(() => {
+            if (spaceWaitDownAt && fstate?.phase === 'waiting') {
+              spaceStartedRetrieve = true;
+              pullLine(fstate);
+              updateActionUI();
+            }
+          }, 240);
         } else {
           handleActionPress();
         }
@@ -1560,6 +1869,17 @@ function ensureUI() {
       if (!active) return;
       heldKeys.delete(e.code);
       if (e.code === 'Space' || e.code === 'Enter') {
+        clearTimeout(spaceWaitTimer);
+        if (spaceWaitDownAt) {
+          const wasRetrieve = spaceStartedRetrieve;
+          spaceWaitDownAt = 0;
+          spaceStartedRetrieve = false;
+          if (!wasRetrieve && fstate?.phase === 'waiting') {
+            handleTwitch();
+            if (!state.isPaused) e.stopImmediatePropagation();
+            return;
+          }
+        }
         handleActionRelease();
       }
       if (!state.isPaused) e.stopImmediatePropagation();
@@ -1568,7 +1888,15 @@ function ensureUI() {
   );
   window.addEventListener('blur', () => {
     heldKeys.clear();
-    if (fstate) setActionHeld(fstate, false);
+    canvasGesture = null;
+    actionPointer = null;
+    keyLeanActive = false;
+    rowTouchInput.throttle = 0;
+    rowTouchInput.steer = 0;
+    if (fstate) {
+      setActionHeld(fstate, false);
+      setRodLean(fstate, 0);
+    }
   });
 
   ui = {
@@ -1593,8 +1921,13 @@ function ensureUI() {
     controlsEl,
     meterEl,
     meterFillEl,
+    fightEl,
+    leanLEl,
+    leanREl,
     reelEl,
     reelFillEl,
+    rowBtn,
+    rowBtnText,
     actionBtn,
     logModal,
     logTitleEl,
@@ -1621,11 +1954,13 @@ function showHint(text, ms = 3600) {
 let active = false;
 let spotIdx = 0;
 let spot = null;
+let boat = null;
 let deckY = WATER_LEVEL;
 let deckReady = false;
+let waterBakeX = 0;
+let waterBakeZ = 0;
 let fstate = null;
 let ripples = null;
-let ambientFish = null;
 let ambientRippleTimer = 0;
 let nibbleDip = 0;
 let landSettleAge = 9;
@@ -1643,6 +1978,14 @@ let catchSpinAngle = 0;
 let catchBaseYaw = 0;
 let lastPhase = '';
 let lastEffort = '';
+let lastCounter = false;
+let lastRingLocked = false;
+let shownLeanHint = false;
+let shownRowHint = false;
+let canvasGesture = null;
+let actionPointer = null;
+let keyLeanActive = false;
+const rowTouchInput = {throttle: 0, steer: 0};
 
 const _deckMatrix = new THREE.Matrix4();
 const _deckPos = new THREE.Vector3();
@@ -1659,22 +2002,37 @@ const _showcaseTarget = new THREE.Vector3();
 const _dogWorld = new THREE.Vector3();
 const _lanternWorld = new THREE.Vector3();
 const _swellOut = {height: 0, slopeX: 0, slopeZ: 0};
+const _pelicanPose = {
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  pitch: 0,
+  bank: 0,
+  flap: 0,
+  swoop: 0,
+};
 
 const swellHeightAt = (x, z, time) =>
   waterSwell(x, z, time, 12, _swellOut).height;
 
+const anchorX = () => (boat ? boat.x : spot.x);
+const anchorZ = () => (boat ? boat.z : spot.z);
+const anchorYaw = () => (boat ? boat.yaw : spot.yaw);
+
 function tryPetDogAt(clientX, clientY) {
-  if (!props || !active || !spot || ui?.logOpen) return;
-  // (between its head and the ground)
+  if (!props || !active || !spot || ui?.logOpen) return false;
   props.dog.headAt(_dogWorld);
   _dogWorld.y = (_dogWorld.y + props.dog.mesh.position.y) / 2 + 0.15;
   _dogWorld.project(camera);
-  if (_dogWorld.z > 1) return;
+  if (_dogWorld.z > 1) return false;
   const sx = (_dogWorld.x * 0.5 + 0.5) * window.innerWidth;
   const sy = (-_dogWorld.y * 0.5 + 0.5) * window.innerHeight;
   if (Math.hypot(clientX - sx, clientY - sy) <= 62) {
     petDog();
+    return true;
   }
+  return false;
 }
 
 function petDog() {
@@ -1722,37 +2080,88 @@ const _dogYou = {yaw: 0, up: 0};
 function dogLook(out, to, seatYaw) {
   const dx = to.x - _dogWorld.x;
   const dz = to.z - _dogWorld.z;
-  const yaw = Math.atan2(dx, dz) - spot.yaw - seatYaw;
+  const yaw = Math.atan2(dx, dz) - anchorYaw() - seatYaw;
   out.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   out.up = Math.atan2((to.y ?? WATER_LEVEL) - _dogWorld.y, Math.hypot(dx, dz));
   return out;
+}
+
+function setRowingMode(on) {
+  if (!boat || !fstate) return;
+  const want = Boolean(on);
+  if (want && fstate.phase !== 'idle') return;
+  boat.rowingMode = want;
+  rowTouchInput.throttle = 0;
+  rowTouchInput.steer = 0;
+  if (want) {
+    fstate.chillMode = false;
+    look.face(0, -0.14);
+    if (!shownRowHint) {
+      shownRowHint = true;
+      showHint(t('Drag to row toward diving pelicans, tap Fish to cast'), 4600);
+    }
+  } else {
+    look.face(0, -0.2);
+  }
+  uiImpactHaptic('LIGHT');
+  updateActionUI();
 }
 
 function updateActionUI() {
   if (!ui || !fstate) return;
   const p = fstate.phase;
   const isCaught = p === 'caught';
+  const isRowing = Boolean(boat?.rowingMode);
 
   ui.root.classList.toggle('showcasing', isCaught);
+  ui.root.classList.toggle('rowing', isRowing);
   ui.controlsEl.hidden = isCaught;
   ui.meterEl.hidden = p !== 'charging';
   if (p === 'charging') {
     ui.meterFillEl.style.width = `${Math.round(fstate.charge * 100)}%`;
   }
-  ui.reelEl.hidden = p !== 'reeling';
+
+  const showFight = p === 'reeling';
+  ui.fightEl.hidden = !showFight;
   const danger =
-    p === 'reeling' && (fstate.dragSlipping || fstate.overTensionTime > 0.05);
-  if (p === 'reeling') {
+    showFight && (fstate.dragSlipping || fstate.overTensionTime > 0.05);
+  const sweet = showFight && fstate.countering;
+  if (showFight) {
     ui.reelFillEl.style.width = `${Math.round(fstate.reelProgress * 100)}%`;
     ui.reelEl.classList.toggle('pulling', fstate.fishEffort === 'pulling');
+    ui.reelEl.classList.toggle('sweet', sweet);
     ui.reelEl.classList.toggle('danger', danger);
+    // Glow the arrow on the side the player should lean (opposite fish's run)
+    const wantLeft = fstate.fishEffort === 'pulling' && fstate.fishRunDir > 0;
+    const wantRight = fstate.fishEffort === 'pulling' && fstate.fishRunDir < 0;
+    ui.leanLEl.classList.toggle('active', wantLeft);
+    ui.leanLEl.classList.toggle('sweet', wantLeft && sweet);
+    ui.leanREl.classList.toggle('active', wantRight);
+    ui.leanREl.classList.toggle('sweet', wantRight && sweet);
   }
+
+  // Row / Fish toggle visible on the Fishing boat whenever the line is in
+  const canRow = spot?.id === 'boat' && p === 'idle';
+  ui.rowBtn.hidden = !canRow;
+  if (canRow) {
+    ui.rowBtn.classList.toggle('active', isRowing);
+    ui.rowBtnText.textContent = isRowing ? t('Fish') : t('Row');
+    const lbl = isRowing ? t('Switch to fishing') : t('Switch to rowing');
+    ui.rowBtn.setAttribute('aria-label', lbl);
+    ui.rowBtn.title = lbl;
+  }
+
+  ui.actionBtn.hidden = isRowing;
   ui.actionBtn.classList.toggle('bite', p === 'bite');
   ui.actionBtn.classList.toggle(
     'ease',
-    p === 'reeling' && fstate.fishEffort === 'pulling'
+    showFight &&
+      (fstate.fishEffort === 'leaping' ||
+        (fstate.fishEffort === 'pulling' && !sweet))
   );
+  ui.actionBtn.classList.toggle('sweet', sweet);
   ui.actionBtn.classList.toggle('danger', danger);
+
   if (p === 'idle') {
     ui.actionBtn.textContent = t('Hold to cast');
   } else if (p === 'charging') {
@@ -1760,14 +2169,19 @@ function updateActionUI() {
   } else if (p === 'casting') {
     ui.actionBtn.textContent = t('Casting...');
   } else if (p === 'waiting') {
-    ui.actionBtn.textContent = t('Reel in');
+    ui.actionBtn.textContent = t('Twitch / Reel');
   } else if (p === 'lifting') {
     ui.actionBtn.textContent = t('Reeling in...');
   } else if (p === 'bite') {
     ui.actionBtn.textContent = t('Hook!');
   } else if (p === 'reeling') {
-    ui.actionBtn.textContent =
-      fstate.fishEffort === 'pulling' ? t('Ease off') : t('Hold to reel');
+    if (fstate.fishEffort === 'leaping') {
+      ui.actionBtn.textContent = t('Ease off');
+    } else if (fstate.fishEffort === 'pulling') {
+      ui.actionBtn.textContent = danger ? t('Ease off') : t('Hold & lean');
+    } else {
+      ui.actionBtn.textContent = t('Hold to reel');
+    }
   } else if (p === 'landing') {
     ui.actionBtn.textContent = t('Reeling...');
   }
@@ -1776,7 +2190,19 @@ function updateActionUI() {
   ui.chillBtn.setAttribute('aria-pressed', fstate.chillMode ? 'true' : 'false');
 
   const found = kindsFound(journal);
-  ui.countEl.textContent = `${t('Catch log')} · ${found}/${FISHING_CATCHES.length}`;
+  if (isRowing && boat) {
+    const nearBoil = findNearBoil(fstate.boils, boat.x, boat.z, 130);
+    const zoneLabel = nearBoil
+      ? t('Feeding boil')
+      : boat.depth < 6.5
+        ? t('Reef shallows')
+        : t('Open swell');
+    ui.countEl.textContent = `${zoneLabel} · ${found}/${FISHING_CATCHES.length}`;
+  } else if (fstate.keptTripCount > 0) {
+    ui.countEl.textContent = `${t('{n} kept', {n: fstate.keptTripCount})} · ${found}/${FISHING_CATCHES.length}`;
+  } else {
+    ui.countEl.textContent = `${t('Catch log')} · ${found}/${FISHING_CATCHES.length}`;
+  }
 
   if (isCaught) {
     ui.catchTimerEl.hidden = !fstate.chillMode;
@@ -1811,6 +2237,12 @@ function showCatchCard(item, meta = null) {
     b.textContent = t('New best');
     ui.catchBadgesEl.appendChild(b);
   }
+  if (meta?.isTrophy && !item.isLegend) {
+    const b = document.createElement('em');
+    b.className = 'badge-trophy';
+    b.textContent = t('Trophy');
+    ui.catchBadgesEl.appendChild(b);
+  }
   ui.catchNameEl.textContent = t(item.name);
   const rec = journal[item.id];
   const sizeLine =
@@ -1822,6 +2254,22 @@ function showCatchCard(item, meta = null) {
   ui.keepBtn.textContent = t('Keep');
   ui.releaseBtn.textContent = t('Release');
   ui.catchEl.hidden = false;
+}
+
+function showFightModel(item) {
+  const p = ensureProps();
+  if (p.fightMesh) {
+    p.fightPivot.remove(p.fightMesh);
+    p.fightMesh.geometry.dispose();
+    p.fightMesh = null;
+  }
+  if (!item) {
+    p.fightPivot.visible = false;
+    return;
+  }
+  p.fightMesh = new THREE.Mesh(catchModel(item.shape, item.colors), p.catchMat);
+  p.fightPivot.add(p.fightMesh);
+  p.fightPivot.visible = true;
 }
 
 function showCatchModel(item) {
@@ -1850,11 +2298,12 @@ function showCatchModel(item) {
 
 function castOriginWorld() {
   const eye = FISHING_EYE[spot.id];
-  const sin = Math.sin(spot.yaw);
-  const cos = Math.cos(spot.yaw);
+  const yaw = anchorYaw();
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
   return {
-    x: spot.x + sin * (eye.z + 8),
-    z: spot.z + cos * (eye.z + 8),
+    x: anchorX() + sin * (eye.z + 8),
+    z: anchorZ() + cos * (eye.z + 8),
   };
 }
 
@@ -1886,17 +2335,39 @@ function handleDismissCatch(action = 'keep') {
       size: 0.45,
     });
   } else {
+    playFishingPlop(0.45);
     uiImpactHaptic('LIGHT');
+    dogAlertTimer = Math.max(dogAlertTimer, 0.9);
   }
   updateActionUI();
 }
 
+function handleTwitch() {
+  if (!fstate || fstate.phase !== 'waiting') return;
+  if (twitchLine(fstate) === 'twitch') {
+    playFishingTwitch();
+    uiImpactHaptic('LIGHT');
+    spawnRipple(
+      ripples,
+      fstate.bobber.x,
+      fstate.bobber.z,
+      waterUniforms.uTime.value,
+      0.85
+    );
+    emitSplash(fstate.bobber.x, WATER_LEVEL + 0.18, fstate.bobber.z, 4, {
+      color: SPRAY_COLOR,
+      speed: 8.5,
+      size: 0.36,
+    });
+  }
+}
+
 function handleActionPress() {
-  if (!fstate || !spot) return;
+  if (!fstate || !spot || boat?.rowingMode) return;
   if (fstate.phase === 'idle') {
     showCatchCard(null);
     showCatchModel(null);
-    fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.45, 0.45);
+    fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
     if (startCharge(fstate)) {
       uiImpactHaptic('LIGHT');
       updateActionUI();
@@ -1906,7 +2377,7 @@ function handleActionPress() {
     if (res === 'hooked') {
       // Carry pointer/key hold smoothly into reeling so players need not re-press
       setActionHeld(fstate, true);
-      onFishHooked();
+      onFishHooked(fstate.sharpHook);
       updateActionUI();
     }
   } else if (fstate.phase === 'waiting') {
@@ -1921,9 +2392,9 @@ function handleActionRelease() {
   if (!fstate || !spot) return;
   if (fstate.phase === 'charging') {
     const orig = castOriginWorld();
-    fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.45, 0.45);
+    fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
     if (
-      releaseCast(fstate, orig.x, orig.z, spot.yaw, WATER_LEVEL, (angle) =>
+      releaseCast(fstate, orig.x, orig.z, anchorYaw(), WATER_LEVEL, (angle) =>
         waterCapFor(orig, angle)
       )
     ) {
@@ -1933,31 +2404,50 @@ function handleActionRelease() {
     }
   } else {
     setActionHeld(fstate, false);
+    setRodLean(fstate, 0);
   }
 }
 
-function onFishHooked() {
-  uiImpactHaptic('MEDIUM');
+function onFishHooked(sharp = false) {
+  uiImpactHaptic(sharp ? 'HEAVY' : 'MEDIUM');
   playFishingReel();
+  if (fstate.hookedCatch) {
+    showFightModel(fstate.hookedCatch);
+  }
   spawnRipple(
     ripples,
     fstate.bobber.x,
     fstate.bobber.z,
     waterUniforms.uTime.value,
-    1.25
+    sharp ? 1.5 : 1.25
   );
-  emitSplash(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
-    color: SPRAY_COLOR,
-    speed: 13,
-    size: 0.55,
-  });
+  emitSplash(
+    fstate.bobber.x,
+    WATER_LEVEL + 0.3,
+    fstate.bobber.z,
+    sharp ? 14 : 10,
+    {
+      color: sharp ? RING_GOLD_COLOR : SPRAY_COLOR,
+      speed: sharp ? 14 : 13,
+      size: 0.55,
+    }
+  );
+  if (sharp) {
+    showHint(t('Sharp hook!'), 1600);
+  }
 }
 
 function settleSpot(which) {
   const spots = getSpots();
   spotIdx = ((which % spots.length) + spots.length) % spots.length;
   spot = spots[spotIdx];
+  boat = spot.id === 'boat' ? createBoatState(spot) : null;
   deckReady = false;
+  canvasGesture = null;
+  actionPointer = null;
+  keyLeanActive = false;
+  rowTouchInput.throttle = 0;
+  rowTouchInput.steer = 0;
 
   const prevChill = fstate ? fstate.chillMode : false;
   fstate = createFishingState(
@@ -1967,9 +2457,17 @@ function settleSpot(which) {
   );
   fstate.caughtCount = sessionCaughtCount;
   fstate.chillMode = prevChill;
+  if (spot.id === 'boat') {
+    fstate.boils = createBoils(
+      boat.x,
+      boat.z,
+      getElevation,
+      WATER_LEVEL,
+      fstate.rng
+    );
+  }
   ripples = createRipples();
-  ambientFish = createAmbientFish(AMBIENT_FISH_COUNT, fstate.rng);
-  ambientRippleTimer = 1.6;
+  ambientRippleTimer = 4.2;
   nibbleDip = 0;
   landSettleAge = 9;
   rodBend = 0;
@@ -1985,6 +2483,8 @@ function settleSpot(which) {
   dripAccum = 0;
   lastPhase = '';
   lastEffort = '';
+  lastCounter = false;
+  lastRingLocked = false;
 
   const p = ensureProps();
   p.root.visible = true;
@@ -1992,9 +2492,12 @@ function settleSpot(which) {
   p.decks.pond.visible = spot.id === 'pond';
   p.decks.pier.visible = spot.id === 'pier';
   p.decks.boat.visible = spot.id === 'boat';
+  for (const pm of p.pelicans) pm.visible = spot.id === 'boat';
   p.bobberMesh.visible = false;
   p.lineMesh.visible = false;
   p.castRing.visible = false;
+  p.castArc.visible = false;
+  showFightModel(null);
   showCatchModel(null);
 
   // Build Pond shoreline foliage & mossy river rocks (1 draw call)
@@ -2017,16 +2520,31 @@ function settleSpot(which) {
   // Configure single close-up-to-horizon water surface for this spot
   const w = ensureFishingWater();
   const calmByte = spot.id === 'pond' ? 230 : spot.id === 'pier' ? 110 : 30;
-  bakeLocalDepthMap(spot.x, spot.z, calmByte, w.depthData, w.depthTex);
+  waterBakeX = anchorX();
+  waterBakeZ = anchorZ();
+  bakeLocalDepthMap(waterBakeX, waterBakeZ, calmByte, w.depthData, w.depthTex);
   w.uniforms.uSpotClarity.value =
-    spot.id === 'pond' ? 0.92 : spot.id === 'pier' ? 0.68 : 0.25;
+    spot.id === 'pond' ? 0.92 : spot.id === 'pier' ? 0.7 : 0.42;
   w.uniforms.uWaveCalm.value =
     spot.id === 'pond' ? 0.92 : spot.id === 'pier' ? 0.48 : 0.08;
   w.uniforms.uSwellScale.value = SPOT_SWELL_SCALE[spot.id];
   w.uniforms.uRippleCount.value = 0;
-  w.mesh.position.set(spot.x, WATER_LEVEL, spot.z);
+  w.mesh.position.set(waterBakeX, WATER_LEVEL, waterBakeZ);
   w.mesh.visible = true;
   hideChunkWater();
+
+  // Populate real sight-fishing fish immediately so shadows appear from frame 1
+  const orig = castOriginWorld();
+  stepWaterFish(
+    fstate,
+    0.016,
+    orig.x,
+    orig.z,
+    anchorYaw(),
+    conditions(),
+    getElevation,
+    WATER_LEVEL
+  );
 
   // Upload pier piling world positions for concentric piling rings
   if (spot.id === 'pier') {
@@ -2044,8 +2562,8 @@ function settleSpot(which) {
     w.uniforms.uPilingCount.value = 0;
   }
   if (spot.id === 'boat') {
-    w.uniforms.uBoatHull.value.set(spot.x, spot.z, 8.2, 3.4);
-    w.uniforms.uBoatDir.value.set(Math.sin(spot.yaw), Math.cos(spot.yaw));
+    w.uniforms.uBoatHull.value.set(boat.x, boat.z, 8.2, 3.4);
+    w.uniforms.uBoatDir.value.set(Math.sin(boat.yaw), Math.cos(boat.yaw));
   } else {
     w.uniforms.uBoatHull.value.set(0, 0, 0, 0);
   }
@@ -2056,6 +2574,11 @@ function settleSpot(which) {
   u.spotEl.textContent = t(spot.name);
   showCatchCard(null);
   updateActionUI();
+
+  if (fstate.waterFish.some((f) => f.item.isLegend)) {
+    dogAlertTimer = 2.0;
+    showHint(t('Something huge is moving beneath the surface'), 4600);
+  }
 
   log.info(`[Fishing] ${spot.name}: X = ${spot.x | 0}, Z = ${spot.z | 0}`);
 }
@@ -2077,7 +2600,7 @@ function deckGroundMax(s, xs, zs) {
 
 const spotLandReady = () => {
   if (!active || !spot) return true;
-  if (!isGroundDrawn(spot.x, spot.z)) return false;
+  if (!isGroundDrawn(anchorX(), anchorZ())) return false;
   if (deckReady) return true;
   if (spot.id === 'boat') {
     deckY = WATER_LEVEL;
@@ -2139,18 +2662,26 @@ export function goFishing(spotId = 'pond') {
     u.root.hidden = false;
     setCatchLogOpen(false);
     heldKeys.clear();
-    showHint(t('Hold to cast, drag to look around'), 4500);
+    if (!fstate.waterFish.some((f) => f.item.isLegend)) {
+      showHint(t('Pull down to cast, drag sideways to aim'), 4800);
+    }
   }, spotLandReady);
 }
 
 function leftFishing() {
   active = false;
   heldKeys.clear();
+  canvasGesture = null;
+  actionPointer = null;
+  keyLeanActive = false;
+  rowTouchInput.throttle = 0;
+  rowTouchInput.steer = 0;
   restoreChunkWater();
   disposeShoreDecor();
   if (props) {
     props.root.visible = false;
     props.overlayRoot.visible = false;
+    showFightModel(null);
     showCatchModel(null);
   }
   if (waterObj) {
@@ -2168,18 +2699,20 @@ function leaveFishing() {
   if (!active) return;
   behindCurtain(() => {
     if (!active) return;
-    const cur = spot;
+    const cx = anchorX();
+    const cz = anchorZ();
+    const cyaw = anchorYaw();
     getOff();
-    const dx = Math.sin(cur.yaw);
-    const dz = Math.cos(cur.yaw);
+    const dx = Math.sin(cyaw);
+    const dz = Math.cos(cyaw);
     let maxH = WATER_LEVEL;
     for (let d = 0; d <= 1200; d += 100) {
-      maxH = Math.max(maxH, getElevation(cur.x + dx * d, cur.z + dz * d));
+      maxH = Math.max(maxH, getElevation(cx + dx * d, cz + dz * d));
     }
     backToVehicle({
-      x: cur.x,
+      x: cx,
       y: maxH + 110,
-      z: cur.z,
+      z: cz,
       yaw: Math.atan2(-dx, -dz),
     });
   });
@@ -2187,6 +2720,7 @@ function leaveFishing() {
 
 // --- PER-FRAME FISHING UPDATE ---
 const keyDown = (...codes) => codes.some((c) => heldKeys.has(c));
+const noKeys = () => false;
 
 function stepFishingFrame(delta) {
   if (!active || !spot || !fstate) return;
@@ -2194,12 +2728,210 @@ function stepFishingFrame(delta) {
   const dt = Math.min(delta, 0.1);
   const wTime = waterUniforms.uTime.value;
   const sunY = terrainUniforms.uSunDirection.value.y;
+  const cond = conditions();
+  const p = ensureProps();
+
+  // 1. Rowable Fishing Boat physics, pelican boils & streaming local depth map
+  if (boat) {
+    const keyThrottle =
+      (keyDown('KeyW', 'ArrowUp') ? 1 : 0) -
+      (keyDown('KeyS', 'ArrowDown') ? 1 : 0);
+    const keySteer =
+      (keyDown('KeyA', 'ArrowLeft') ? 1 : 0) -
+      (keyDown('KeyD', 'ArrowRight') ? 1 : 0);
+    const rowInput = {
+      throttle: THREE.MathUtils.clamp(
+        rowTouchInput.throttle + keyThrottle,
+        -1,
+        1
+      ),
+      steer: THREE.MathUtils.clamp(rowTouchInput.steer + keySteer, -1, 1),
+    };
+    const boatEvents = stepBoat(boat, dt, rowInput, getElevation, WATER_LEVEL);
+    for (const bev of boatEvents) {
+      if (bev === 'oar_dip') {
+        playFishingOar();
+        const sin = Math.sin(boat.yaw);
+        const cos = Math.cos(boat.yaw);
+        // Subtle twin splashes where the oar blades enter the water
+        for (const s of [-1, 1]) {
+          const ox = boat.x + s * cos * 8.2 - sin * 0.5;
+          const oz = boat.z - s * sin * 8.2 - cos * 0.5;
+          spawnRipple(ripples, ox, oz, wTime, 0.55);
+          emitSplash(ox, WATER_LEVEL + 0.15, oz, 3, {
+            color: SPRAY_COLOR,
+            speed: 6.5,
+            size: 0.34,
+          });
+        }
+      } else if (bev === 'wake') {
+        const sin = Math.sin(boat.yaw);
+        const cos = Math.cos(boat.yaw);
+        spawnRipple(
+          ripples,
+          boat.x - sin * 8.5,
+          boat.z - cos * 8.5,
+          wTime,
+          0.62
+        );
+      }
+    }
+
+    // Re-center and re-bake local depth map smoothly as you row across bays
+    if (waterObj) {
+      waterObj.uniforms.uBoatHull.value.set(boat.x, boat.z, 8.2, 3.4);
+      waterObj.uniforms.uBoatDir.value.set(
+        Math.sin(boat.yaw),
+        Math.cos(boat.yaw)
+      );
+      if (Math.hypot(boat.x - waterBakeX, boat.z - waterBakeZ) > 48) {
+        waterBakeX = boat.x;
+        waterBakeZ = boat.z;
+        bakeLocalDepthMap(
+          waterBakeX,
+          waterBakeZ,
+          30,
+          waterObj.depthData,
+          waterObj.depthTex
+        );
+        waterObj.mesh.position.set(waterBakeX, WATER_LEVEL, waterBakeZ);
+      }
+    }
+
+    // Animate wooden skiff oars (tucked aft along gunwales when fishing, sweeping & dipping when rowing)
+    const ob = boat.oarBlend;
+    const ph = boat.oarPhase;
+    const sweepL = -Math.cos(ph) * 0.42 * boat.leftEffort * ob;
+    const sweepR = Math.cos(ph) * 0.42 * boat.rightEffort * ob;
+    const dipL =
+      Math.sin(ph) * 0.22 * Math.min(1, Math.abs(boat.leftEffort)) * ob;
+    const dipR =
+      Math.sin(ph) * 0.22 * Math.min(1, Math.abs(boat.rightEffort)) * ob;
+    p.oarL.rotation.set(
+      0,
+      THREE.MathUtils.lerp(Math.PI * 0.52, -0.18, ob) + sweepL,
+      THREE.MathUtils.lerp(-0.04, -0.26, ob) - dipL
+    );
+    p.oarR.rotation.set(
+      0,
+      THREE.MathUtils.lerp(Math.PI * 0.48, Math.PI + 0.18, ob) + sweepR,
+      THREE.MathUtils.lerp(-0.04, -0.26, ob) - dipR
+    );
+
+    // Pelican feeding boils across open coastal waters
+    const busyPt =
+      fstate.phase === 'waiting' ||
+      fstate.phase === 'bite' ||
+      fstate.phase === 'reeling'
+        ? fstate.bobber
+        : null;
+    const pulsedBoils = stepBoils(
+      fstate.boils,
+      dt,
+      boat.x,
+      boat.z,
+      getElevation,
+      WATER_LEVEL,
+      fstate.rng,
+      busyPt
+    );
+    for (const b of pulsedBoils) {
+      const rx = b.x + (fstate.rng() - 0.5) * 16;
+      const rz = b.z + (fstate.rng() - 0.5) * 16;
+      spawnRipple(ripples, rx, rz, wTime, 0.92);
+      if (Math.hypot(b.x - boat.x, b.z - boat.z) < 260) {
+        emitSplash(rx, WATER_LEVEL + 0.25, rz, 4, {
+          color: SPRAY_COLOR,
+          speed: 9.5,
+          size: 0.46,
+        });
+      }
+    }
+
+    // Update wheeling & swooping brown pelicans over each boil (3 draw calls)
+    const [pBody, pWingR, pWingL] = p.pelicans.map(
+      (m) => m.instanceMatrix.array
+    );
+    let pIdx = 0;
+    for (let bi = 0; bi < fstate.boils.length && bi < BOIL_COUNT; bi++) {
+      const b = fstate.boils[bi];
+      for (let j = 0; j < PELICANS_PER_BOIL; j++) {
+        const pose = pelicanPose(b, j, fstate.time, WATER_LEVEL, _pelicanPose);
+        writeBirdMatrices(
+          pBody,
+          pWingR,
+          pWingL,
+          pIdx++,
+          pose.x,
+          pose.y,
+          pose.z,
+          pose.pitch,
+          pose.yaw,
+          pose.bank,
+          pose.flap,
+          1.25
+        );
+      }
+    }
+    for (const m of p.pelicans) {
+      m.count = pIdx;
+      m.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  const curX = anchorX();
+  const curZ = anchorZ();
+  const curYaw = anchorYaw();
   const orig = castOriginWorld();
   const maxDistAt = (angle) => waterCapFor(orig, angle);
 
-  // Update look camera (clamped horizontally so you stay oriented over the water)
-  look.update(dt, keyDown);
+  // Keyboard rod leaning during active fights (without fighting touch/button slides)
+  const keyboardFighting =
+    fstate.phase === 'reeling' &&
+    !fstate.chillMode &&
+    !canvasGesture &&
+    !actionPointer;
+  if (keyboardFighting) {
+    const keyLean =
+      (keyDown('ArrowRight', 'KeyD') ? 1 : 0) -
+      (keyDown('ArrowLeft', 'KeyA') ? 1 : 0);
+    if (keyLean !== 0 || keyLeanActive) {
+      keyLeanActive = keyLean !== 0 || Math.abs(fstate.rodLean) > 0.02;
+      setRodLean(
+        fstate,
+        keyLeanActive
+          ? fstate.rodLean + (keyLean - fstate.rodLean) * Math.min(1, dt * 10)
+          : 0
+      );
+    }
+  } else {
+    keyLeanActive = false;
+  }
+
+  // Update look camera (suppress arrow-key look while rowing or leaning the rod)
+  const allowKeyLook = !boat?.rowingMode && fstate.phase !== 'reeling';
+  look.update(dt, allowKeyLook ? keyDown : noKeys);
   look.yaw = THREE.MathUtils.clamp(look.yaw, -1.35, 1.35);
+
+  // Real sight-fishing fish cruising & surfacing across all spots
+  const fishRises = stepWaterFish(
+    fstate,
+    dt,
+    orig.x,
+    orig.z,
+    curYaw,
+    cond,
+    getElevation,
+    WATER_LEVEL
+  );
+  for (const r of fishRises) {
+    spawnRipple(ripples, r.x, r.z, wTime, r.isLegend ? 1.15 : 0.88);
+    emitSplash(r.x, WATER_LEVEL + 0.18, r.z, r.isLegend ? 6 : 3, {
+      color: r.isLegend ? RING_GOLD_COLOR : SPRAY_COLOR,
+      speed: r.isLegend ? 9.5 : 7.5,
+      size: r.isLegend ? 0.48 : 0.36,
+    });
+  }
 
   // Rising-fish surface swirl targets (purely uses existing ripple ring buffer)
   const pulsedSwirls = stepSwirls(
@@ -2207,20 +2939,20 @@ function stepFishingFrame(delta) {
     dt,
     orig.x,
     orig.z,
-    spot.yaw,
+    curYaw,
     maxDistAt
   );
   for (const sw of pulsedSwirls) {
-    spawnRipple(ripples, sw.x, sw.z, wTime, 0.68);
+    spawnRipple(ripples, sw.x, sw.z, wTime, 0.82);
   }
 
   // Advance fishing state machine and react to discrete events
   const events = stepFishing(
     fstate,
     dt,
-    conditions(),
+    cond,
     orig,
-    spot.yaw,
+    curYaw,
     WATER_LEVEL,
     maxDistAt
   );
@@ -2242,11 +2974,19 @@ function stepFishingFrame(delta) {
         speed: 10.5,
         size: 0.45,
       });
+    } else if (ev === 'sight_cast') {
+      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.15);
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.25, fstate.bobber.z, 5, {
+        color: RING_GOLD_COLOR,
+        speed: 9.0,
+        size: 0.38,
+      });
+      if (!fstate.chillMode) showHint(t('Nice cast!'), 1400);
     } else if (ev === 'nibble') {
       nibbleDip = 0.7;
       dogAlertTimer = Math.max(dogAlertTimer, 0.8);
       playFishingPlop(0.42);
-      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.72);
+      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.78);
       uiImpactHaptic('LIGHT');
     } else if (ev === 'bite') {
       nibbleDip = 1.4;
@@ -2254,21 +2994,43 @@ function stepFishingFrame(delta) {
       playFishingBite();
       playFishingDogHappy();
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.45);
-      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.25, fstate.bobber.z, 9, {
+      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.25, fstate.bobber.z, 10, {
         color: SPRAY_COLOR,
-        speed: 12,
-        size: 0.52,
+        speed: 12.5,
+        size: 0.54,
       });
       notificationHaptic('SUCCESS');
     } else if (ev === 'hooked') {
-      onFishHooked();
+      onFishHooked(fstate.sharpHook);
     } else if (ev === 'fish_pull') {
       playFishingDrag();
-      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.05);
-      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.22, fstate.bobber.z, 6, {
+      spawnRipple(ripples, fstate.fishX, fstate.fishZ, wTime, 1.1);
+      emitSplash(fstate.fishX, WATER_LEVEL + 0.25, fstate.fishZ, 7, {
         color: SPRAY_COLOR,
-        speed: 10,
-        size: 0.45,
+        speed: 10.5,
+        size: 0.46,
+      });
+      if (!shownLeanHint && !fstate.chillMode) {
+        shownLeanHint = true;
+        showHint(t('Lean rod opposite the run'), 3600);
+      }
+    } else if (ev === 'fish_leap') {
+      playFishingLeap();
+      uiImpactHaptic('MEDIUM');
+      dogAlertTimer = Math.max(dogAlertTimer, 1.4);
+      spawnRipple(ripples, fstate.fishX, fstate.fishZ, wTime, 1.4);
+      emitSplash(fstate.fishX, WATER_LEVEL + 0.4, fstate.fishZ, 14, {
+        color: SPRAY_COLOR,
+        speed: 14.5,
+        size: 0.56,
+      });
+    } else if (ev === 'fish_splashdown') {
+      playFishingPlop(0.95);
+      spawnRipple(ripples, fstate.fishX, fstate.fishZ, wTime, 1.3);
+      emitSplash(fstate.fishX, WATER_LEVEL + 0.3, fstate.fishZ, 11, {
+        color: SPRAY_COLOR,
+        speed: 12,
+        size: 0.5,
       });
     } else if (ev === 'lift') {
       playFishingPlop(0.35);
@@ -2276,6 +3038,7 @@ function stepFishingFrame(delta) {
     } else if (ev === 'swam_away') {
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.6);
     } else if (ev === 'escaped') {
+      showFightModel(null);
       playFishingRelease();
       uiImpactHaptic('MEDIUM');
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.35);
@@ -2286,20 +3049,22 @@ function stepFishingFrame(delta) {
       });
       showHint(t('It slipped the hook! Ease off when it pulls'), 3400);
     } else if (ev === 'landing') {
+      showFightModel(null);
       const special =
         fstate.hookedCatch &&
-        (!journal[fstate.hookedCatch.id] ||
+        (fstate.hookedCatch.isLegend ||
+          isTrophyCatch(fstate.hookedCatch) ||
+          !journal[fstate.hookedCatch.id] ||
           fstate.hookedCatch.sizeCm > journal[fstate.hookedCatch.id].bestCm);
       playFishingCatch(Boolean(special));
       notificationHaptic('SUCCESS');
-      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.45);
-      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.35, fstate.bobber.z, 14, {
-        color: SPRAY_COLOR,
-        speed: 14,
-        size: 0.55,
+      spawnRipple(ripples, fstate.fishX, fstate.fishZ, wTime, 1.45);
+      emitSplash(fstate.fishX, WATER_LEVEL + 0.35, fstate.fishZ, 15, {
+        color: special ? RING_GOLD_COLOR : SPRAY_COLOR,
+        speed: 14.5,
+        size: 0.58,
       });
-      // Spawn the actual 3D catch right at the water so it leaps into view
-      _leapStart.set(fstate.bobber.x, WATER_LEVEL + 0.4, fstate.bobber.z);
+      _leapStart.set(fstate.fishX, WATER_LEVEL + 0.4, fstate.fishZ);
       if (fstate.hookedCatch) {
         showCatchModel(fstate.hookedCatch);
       }
@@ -2323,19 +3088,22 @@ function stepFishingFrame(delta) {
   if (
     fstate.phase !== lastPhase ||
     fstate.fishEffort !== lastEffort ||
+    fstate.countering !== lastCounter ||
     fstate.phase === 'charging' ||
     fstate.phase === 'reeling' ||
+    boat?.rowingMode ||
     (fstate.phase === 'caught' && fstate.chillMode)
   ) {
     lastPhase = fstate.phase;
     lastEffort = fstate.fishEffort;
+    lastCounter = fstate.countering;
     updateActionUI();
   }
 
-  // Soft rhythmic reel ticks & wake ripples while slowly retrieving or reeling in
+  // Soft rhythmic reel ticks & wake ripples while retrieving or fighting
   const activelyReeling =
     fstate.phase === 'reeling' &&
-    (fstate.chillMode ? fstate.fishEffort === 'resting' : fstate.actionHeld);
+    (fstate.chillMode ? fstate.fishEffort !== 'leaping' : fstate.actionHeld);
   if (fstate.isRetrieving) {
     reelTickAccum += dt;
     if (reelTickAccum >= 0.24) {
@@ -2354,30 +3122,36 @@ function stepFishingFrame(delta) {
         dragTickAccum = 0;
         playFishingDrag();
       }
-    } else if (activelyReeling) {
+    } else if (activelyReeling && fstate.fishEffort !== 'leaping') {
       reelTickAccum += dt;
-      if (reelTickAccum >= 0.14) {
+      if (reelTickAccum >= (fstate.countering ? 0.11 : 0.14)) {
         reelTickAccum = 0;
         playFishingReelTick(fstate.tension);
       }
     }
     wakeRippleAccum += dt;
-    const wakeInterval = fstate.fishEffort === 'pulling' ? 0.2 : 0.3;
-    if (wakeRippleAccum >= wakeInterval) {
+    const wakeInterval = fstate.fishEffort === 'pulling' ? 0.18 : 0.28;
+    if (wakeRippleAccum >= wakeInterval && fstate.fishEffort !== 'leaping') {
       wakeRippleAccum = 0;
       spawnRipple(
         ripples,
-        fstate.bobber.x,
-        fstate.bobber.z,
+        fstate.fishX,
+        fstate.fishZ,
         wTime,
-        fstate.fishEffort === 'pulling' ? 0.85 : 0.58
+        fstate.fishEffort === 'pulling' ? 0.92 : 0.6
       );
-      if (fstate.reelProgress > 0.62 && !fstate.isInanimate) {
-        emitSplash(fstate.bobber.x, WATER_LEVEL + 0.2, fstate.bobber.z, 4, {
-          color: SPRAY_COLOR,
-          speed: 8.5,
-          size: 0.4,
-        });
+      if (!fstate.isInanimate) {
+        emitSplash(
+          fstate.fishX,
+          WATER_LEVEL + 0.22,
+          fstate.fishZ,
+          fstate.fishEffort === 'pulling' ? 5 : 3,
+          {
+            color: SPRAY_COLOR,
+            speed: fstate.fishEffort === 'pulling' ? 10 : 7.5,
+            size: 0.42,
+          }
+        );
       }
     }
   } else {
@@ -2386,18 +3160,18 @@ function stepFishingFrame(delta) {
     wakeRippleAccum = 0;
   }
 
-  // Gentle periodic ambient water rings so the pond/bay always feels alive
+  // Quiet occasional ambient ripple (dialed back so real fish rises stand out!)
   ambientRippleTimer -= dt;
   if (ambientRippleTimer <= 0) {
-    ambientRippleTimer = 2.8 + fstate.rng() * 3.0;
-    const dist = 20 + fstate.rng() * 75;
-    const offYaw = spot.yaw + (fstate.rng() - 0.5) * 1.1;
+    ambientRippleTimer = 5.5 + fstate.rng() * 4.5;
+    const dist = 28 + fstate.rng() * 75;
+    const offYaw = curYaw + (fstate.rng() - 0.5) * 1.1;
     spawnRipple(
       ripples,
-      spot.x + Math.sin(offYaw) * dist,
-      spot.z + Math.cos(offYaw) * dist,
+      curX + Math.sin(offYaw) * dist,
+      curZ + Math.cos(offYaw) * dist,
       wTime,
-      0.5
+      0.34
     );
   }
   // Extra pulsing ring during an active bite
@@ -2406,7 +3180,7 @@ function stepFishingFrame(delta) {
     Math.floor(fstate.phaseTime * 2.5) !==
       Math.floor((fstate.phaseTime - dt) * 2.5)
   ) {
-    spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.95);
+    spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.05);
   }
 
   // Push only active ripples compacted to the front of the shader buffer
@@ -2423,30 +3197,34 @@ function stepFishingFrame(delta) {
   }
 
   // Position the spot's deck or buoyant fishing boat
-  const p = ensureProps();
   let pitch = 0;
   let roll = 0;
   let curY = deckY;
-  if (spot.id === 'boat') {
+  if (boat) {
     const buoy = boatBuoyancy(
-      spot.x,
-      spot.z,
-      spot.yaw,
+      curX,
+      curZ,
+      curYaw,
       wTime,
       7.2,
       3.0,
       swellHeightAt
     );
     curY = WATER_LEVEL + buoy.y * SPOT_SWELL_SCALE.boat;
-    pitch = buoy.pitch * SPOT_SWELL_SCALE.boat * 0.78;
-    roll = buoy.roll * SPOT_SWELL_SCALE.boat * 0.78;
+    // Slight bow lift on strong oar strokes
+    const strokeLift =
+      boat.rowingMode && boat.speed > 2
+        ? -Math.min(0.04, boat.speed * 0.0012)
+        : 0;
+    pitch = buoy.pitch * SPOT_SWELL_SCALE.boat * 0.78 + strokeLift;
+    roll = buoy.roll * SPOT_SWELL_SCALE.boat * 0.78 - boat.yawRate * 0.05;
   }
-  _deckEuler.set(pitch, spot.yaw, roll);
+  _deckEuler.set(pitch, curYaw, roll);
   _deckQuat.setFromEuler(_deckEuler);
-  _deckMatrix.compose(_deckPos.set(spot.x, curY, spot.z), _deckQuat, _one);
+  _deckMatrix.compose(_deckPos.set(curX, curY, curZ), _deckQuat, _one);
 
   const deckMesh = p.decks[spot.id];
-  deckMesh.position.set(spot.x, curY, spot.z);
+  deckMesh.position.set(curX, curY, curZ);
   deckMesh.quaternion.copy(_deckQuat);
 
   // Dusk/night warm lantern bulb, soft golden halo & analytic water sheen
@@ -2472,7 +3250,7 @@ function stepFishingFrame(delta) {
   lookFrom(_deckMatrix, eye.x, eye.y + breath, eye.z, look);
   setFov(tall() ? FOV.TALL : FOV.WIDE);
 
-  // The dog, beside you on the left, with a mind of its own (fishing-dog.js)
+  // Companion dog watches the float, leaps, or nearest pelican boil when rowing
   dogPetTimer = Math.max(0, dogPetTimer - dt);
   dogAlertTimer = Math.max(0, dogAlertTimer - dt);
   const seat = FISHING_DOG_SEAT[spot.id];
@@ -2480,12 +3258,23 @@ function stepFishingFrame(delta) {
   dogMesh.position.set(seat.x, seat.y, seat.z).applyMatrix4(_deckMatrix);
   dogMesh.updateMatrix();
   p.dog.headAt(_dogWorld);
+  let dogWatchTarget = fstate.bobber;
+  if (fstate.phase === 'reeling') {
+    dogWatchTarget = {
+      x: fstate.fishX,
+      y: WATER_LEVEL + fstate.fishLeapHeight,
+      z: fstate.fishZ,
+    };
+  } else if (boat?.rowingMode && fstate.boils.length) {
+    const nb = findNearBoil(fstate.boils, curX, curZ, 800) || fstate.boils[0];
+    dogWatchTarget = {x: nb.x, y: WATER_LEVEL + 16, z: nb.z};
+  }
   dogMind.step(dt, {
-    phase: fstate.phase,
+    phase: boat?.rowingMode ? 'casting' : fstate.phase,
     phaseTime: fstate.phaseTime,
     petting: dogPetTimer,
     alert: dogAlertTimer,
-    float: dogLook(_dogFloat, fstate.bobber, seat.yaw),
+    float: dogLook(_dogFloat, dogWatchTarget, seat.yaw),
     fish: dogLook(_dogFish, p.catchPivot.position, seat.yaw),
     you: dogLook(_dogYou, camera.position, seat.yaw),
   });
@@ -2494,10 +3283,10 @@ function stepFishingFrame(delta) {
   p.dog.apply(dogMind.pose);
   stepHearts(dt);
 
-  // Pose & dynamically flex the bamboo fishing rod; stow cleanly aside during showcase
+  // Pose & dynamically flex the bamboo fishing rod; stow during showcase or rowing
   nibbleDip = Math.max(0, nibbleDip - dt * 2.8);
   landSettleAge += dt;
-  const wantStow = fstate.phase === 'caught' ? 1 : 0;
+  const wantStow = fstate.phase === 'caught' || boat?.rowingMode ? 1 : 0;
   rodStow += (wantStow - rodStow) * Math.min(1, dt * (wantStow ? 5.2 : 6.8));
 
   let rodPitch;
@@ -2505,32 +3294,43 @@ function stepFishingFrame(delta) {
   let targetBend;
   let targetSway = 0;
   if (fstate.phase === 'charging') {
-    rodPitch = -0.12 + fstate.charge * 0.54;
-    targetBend = -0.28 * fstate.charge;
+    rodPitch = -0.1 + fstate.charge * 0.58;
+    targetBend = -0.3 * fstate.charge;
   } else if (fstate.phase === 'casting') {
     const u = Math.min(1, fstate.phaseTime / 0.34);
     const ease = 1 - Math.pow(1 - u, 3);
     const whipBounce = Math.sin(u * Math.PI * 2.1) * Math.exp(-u * 3.4) * 0.12;
-    rodPitch = 0.42 - ease * 0.64 + whipBounce;
-    targetBend = Math.sin(u * Math.PI) * 0.34;
+    rodPitch = 0.44 - ease * 0.66 + whipBounce;
+    targetBend = Math.sin(u * Math.PI) * 0.36;
   } else if (fstate.phase === 'lifting') {
     const u = Math.min(1, fstate.phaseTime / LIFT_TIME);
     rodPitch = -0.14 + Math.sin(u * Math.PI) * 0.36;
     targetBend = 0.18;
   } else if (fstate.phase === 'bite') {
     rodPitch = -0.28 - Math.abs(Math.sin(fstate.time * 12)) * 0.1;
-    targetBend = 0.45 + Math.abs(Math.sin(fstate.time * 14)) * 0.18;
+    targetBend = 0.48 + Math.abs(Math.sin(fstate.time * 14)) * 0.18;
   } else if (fstate.phase === 'reeling') {
     const pulling = fstate.fishEffort === 'pulling';
-    rodPitch = pulling
-      ? 0.04 + Math.sin(fstate.time * 9) * 0.05
-      : 0.18 + (activelyReeling ? Math.sin(fstate.time * 5.5) * 0.03 : 0);
-    targetBend = pulling
-      ? 0.72 + fstate.tension * 0.22
-      : activelyReeling
-        ? 0.38
-        : 0.2;
-    targetSway = THREE.MathUtils.clamp(fstate.fishSway * 0.09, -0.55, 0.55);
+    const leaping = fstate.fishEffort === 'leaping';
+    // Visually swing the rod opposite the run as the player leans left/right!
+    rodYaw += -fstate.rodLean * 0.46;
+    const shudder = fstate.dragSlipping ? Math.sin(fstate.time * 28) * 0.05 : 0;
+    rodPitch = leaping
+      ? 0.28 + Math.sin(fstate.time * 10) * 0.04
+      : pulling
+        ? (fstate.countering ? 0.14 : 0.02) +
+          Math.sin(fstate.time * 9) * 0.045 +
+          shudder
+        : 0.2 + (activelyReeling ? Math.sin(fstate.time * 5.5) * 0.03 : 0);
+    targetBend = leaping
+      ? 0.28
+      : pulling
+        ? 0.72 + fstate.tension * 0.28
+        : activelyReeling
+          ? 0.42
+          : 0.2;
+    // Tip flexes toward the fish's screen-side pull (negated for local +X = left)
+    targetSway = THREE.MathUtils.clamp(-fstate.fishSway * 0.085, -0.6, 0.6);
   } else if (fstate.phase === 'landing') {
     rodPitch = 0.36;
     targetBend = 0.18;
@@ -2538,15 +3338,21 @@ function stepFishingFrame(delta) {
     rodPitch = -0.18;
     targetBend = 0.0;
   } else {
-    rodPitch = -0.15 - nibbleDip * 0.09 + Math.sin(fstate.time * 1.35) * 0.014;
-    targetBend = fstate.isRetrieving ? 0.14 : nibbleDip * 0.16;
+    rodPitch =
+      -0.15 -
+      nibbleDip * 0.09 +
+      fstate.twitchImpulse * 0.24 +
+      Math.sin(fstate.time * 1.35) * 0.014;
+    targetBend = fstate.isRetrieving
+      ? 0.15
+      : fstate.twitchImpulse * 0.22 + nibbleDip * 0.16;
   }
-  const bendRate = Math.min(1, dt * 9);
+  const bendRate = Math.min(1, dt * 10);
   rodBend += (targetBend - rodBend) * bendRate;
   rodSway += (targetSway - rodSway) * bendRate;
   deformRodGeometry(p.rodGeo, rodBend, rodSway, _tipLocal);
 
-  // Tuck rod naturally down-right out of center frame during catch showcase
+  // Tuck rod cleanly aside during catch showcase or boat rowing
   rodYaw -= rodStow * 0.78;
   rodPitch -= rodStow * 0.72;
   _tmpVec.set(
@@ -2561,13 +3367,13 @@ function stepFishingFrame(delta) {
   p.rodPivot.rotateX(-rodPitch);
   p.rodPivot.updateMatrixWorld();
 
-  // Exact world-space flexed rod tip for the fishing line
+  // Exact world-space flexed rod tip for the fishing line & cast arc
   _tipWorld.copy(_tipLocal).applyMatrix4(p.rodPivot.matrixWorld);
 
-  // Diegetic water landing ring while charging a cast (water-clamped & distance-scaled)
+  // Diegetic water landing ring + dotted cast trajectory arc while aiming
   if (fstate.phase === 'charging') {
-    const aim = THREE.MathUtils.clamp(look.yaw, -0.45, 0.45);
-    const castYaw = spot.yaw + aim;
+    const aim = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
+    const castYaw = curYaw + aim;
     const dist = castDistanceFor(fstate.charge, maxDistAt(castYaw));
     const rx = orig.x + Math.sin(castYaw) * dist;
     const rz = orig.z + Math.cos(castYaw) * dist;
@@ -2576,29 +3382,60 @@ function stepFishingFrame(delta) {
       waterSwell(rx, rz, wTime, spot.waterDepth || 4, _swellOut).height *
         SPOT_SWELL_SCALE[spot.id];
     p.castRing.visible = true;
-    p.castRing.position.set(rx, waveY + 0.12, rz);
+    p.castRing.position.set(rx, waveY + 0.14, rz);
     const distScale = Math.min(2.6, 1 + Math.max(0, dist - 26) * 0.014);
-    const pulse = distScale * (1 + 0.06 * Math.sin(fstate.time * 4.2));
+    const locked = Boolean(
+      findNearFish(fstate.waterFish, rx, rz, SIGHT_CAST_RADIUS) ||
+      findNearBoil(fstate.boils, rx, rz) ||
+      findNearSwirl(fstate.swirls, rx, rz)
+    );
+    if (locked && !lastRingLocked) uiImpactHaptic('LIGHT');
+    lastRingLocked = locked;
+    const pulse =
+      distScale *
+      (locked
+        ? 1.12 + 0.09 * Math.sin(fstate.time * 7.5)
+        : 1 + 0.05 * Math.sin(fstate.time * 4.2));
     p.castRing.scale.setScalar(pulse);
-    const nearSwirl = findNearSwirl(fstate.swirls, rx, rz);
-    p.castRingMat.color.copy(nearSwirl ? RING_GOLD_COLOR : RING_CREAM_COLOR);
+    const targetCol = locked ? RING_GOLD_COLOR : RING_CREAM_COLOR;
+    p.castRingMat.color.copy(targetCol);
+    p.castArcMat.color.copy(targetCol);
+
+    // Dotted parabolic preview arc from flexed rod tip to water target ring
+    const arcH = castArcHeightFor(fstate.charge, dist);
+    const ap = p.castArcPos;
+    for (let i = 0; i < CAST_ARC_DOTS; i++) {
+      const u = 0.12 + (i / Math.max(1, CAST_ARC_DOTS - 1)) * 0.84;
+      const o = i * 3;
+      ap[o] = _tipWorld.x + (rx - _tipWorld.x) * u;
+      ap[o + 1] =
+        _tipWorld.y +
+        (waveY + 0.25 - _tipWorld.y) * u +
+        Math.sin(u * Math.PI) * arcH * 0.52;
+      ap[o + 2] = _tipWorld.z + (rz - _tipWorld.z) * u;
+    }
+    p.castArc.geometry.attributes.position.needsUpdate = true;
+    p.castArc.visible = true;
   } else {
     p.castRing.visible = false;
+    p.castArc.visible = false;
+    lastRingLocked = false;
   }
 
-  // Update cork bobber and fishing line
-  const showBobber =
+  // Update cork bobber, visible 3D fighting fish, and fishing line
+  const showLine =
     fstate.phase === 'casting' ||
     fstate.phase === 'waiting' ||
     fstate.phase === 'lifting' ||
     fstate.phase === 'bite' ||
     fstate.phase === 'reeling';
+  const showBobber = showLine && fstate.phase !== 'reeling';
   p.bobberMesh.visible = showBobber;
-  p.lineMesh.visible = showBobber;
+  p.lineMesh.visible = showLine;
 
-  if (showBobber) {
-    const bx = fstate.bobber.x;
-    const bz = fstate.bobber.z;
+  if (showLine) {
+    const bx = fstate.phase === 'reeling' ? fstate.fishX : fstate.bobber.x;
+    const bz = fstate.phase === 'reeling' ? fstate.fishZ : fstate.bobber.z;
     const waveY =
       WATER_LEVEL +
       waterSwell(bx, bz, wTime, spot.waterDepth || 4, _swellOut).height *
@@ -2618,37 +3455,91 @@ function stepFishingFrame(delta) {
       const u = Math.min(1, fstate.phaseTime / LIFT_TIME);
       by = waveY + (_tipWorld.y - waveY) * u + Math.sin(u * Math.PI) * 1.4;
     } else if (fstate.phase === 'bite') {
-      by = waveY - 0.65 - Math.abs(Math.sin(fstate.time * 11)) * 0.3;
+      by = waveY - 0.72 - Math.abs(Math.sin(fstate.time * 12)) * 0.34;
     } else if (fstate.phase === 'waiting') {
       const settle =
         landSettleAge < 0.7
           ? Math.exp(-landSettleAge * 7) * Math.cos(landSettleAge * 16) * 0.35
           : 0;
       by =
-        waveY + settle + Math.sin(fstate.time * 2.4) * 0.07 - nibbleDip * 0.38;
+        waveY +
+        settle +
+        fstate.twitchImpulse * 0.65 +
+        Math.sin(fstate.time * 2.4) * 0.07 -
+        nibbleDip * 0.38;
     } else if (fstate.phase === 'reeling') {
       by =
-        waveY -
-        (fstate.fishEffort === 'pulling' ? 0.25 : 0.05) +
-        Math.sin(fstate.time * 7) * 0.12;
+        fstate.fishEffort === 'leaping'
+          ? waveY + fstate.fishLeapHeight
+          : waveY - 0.14 + Math.sin(fstate.time * 11) * 0.18;
     }
     fstate.bobber.y = by;
-    p.bobberMesh.position.set(bx, by, bz);
-    p.bobberMesh.rotation.z = Math.sin(fstate.time * 2.2) * 0.14;
-    // Gently scale bobber with distance so 120-165 u casts stay cleanly legible
-    const camDist = camera.position.distanceTo(p.bobberMesh.position);
-    const bobScale = Math.min(2.3, 1 + Math.max(0, camDist - 26) * 0.013);
-    p.bobberMesh.scale.setScalar(bobScale);
 
-    // Warm line tint as fish tension rises above 0.5
-    const warm = THREE.MathUtils.clamp((fstate.tension - 0.5) * 2.2, 0, 1);
-    p.lineMat.color.copy(LINE_CALM_COLOR).lerp(LINE_TENSE_COLOR, warm);
+    let endOffsetY = 0.25;
+    const camDist = Math.hypot(
+      camera.position.x - bx,
+      camera.position.y - by,
+      camera.position.z - bz
+    );
+    if (showBobber) {
+      p.bobberMesh.position.set(bx, by, bz);
+      p.bobberMesh.rotation.z =
+        Math.sin(fstate.time * 2.2) * 0.14 + fstate.twitchImpulse * 0.32;
+      const bobScale = Math.min(2.3, 1 + Math.max(0, camDist - 26) * 0.013);
+      p.bobberMesh.scale.setScalar(bobScale);
+      endOffsetY = 0.55 * bobScale;
+    }
 
-    // Curved catenary fishing line between flexed rod tip and bobber
+    // Live 3D fighting fish surging & leaping right at the end of the line!
+    if (fstate.phase === 'reeling' && p.fightMesh && fstate.hookedCatch) {
+      const item = fstate.hookedCatch;
+      const cmNorm = THREE.MathUtils.clamp((item.sizeCm - 14) / 72, 0, 1);
+      const fightScale =
+        (0.92 + cmNorm * 1.25) *
+        (item.isLegend ? 1.25 : 1) *
+        Math.min(1.85, 1 + Math.max(0, camDist - 28) * 0.01);
+      p.fightPivot.visible = true;
+      p.fightPivot.position.set(bx, by, bz);
+      p.fightPivot.scale.setScalar(fightScale);
+      const leaping = fstate.fishEffort === 'leaping';
+      const leapPitch = leaping
+        ? (fstate.fishLeap - 0.5) * 1.5
+        : fstate.fishEffort === 'pulling'
+          ? -0.14
+          : 0.06;
+      const bankRoll = leaping
+        ? Math.sin(fstate.fishLeap * Math.PI * 2) * 0.45
+        : fstate.fishRunDir * 0.36;
+      p.fightPivot.rotation.order = 'YXZ';
+      p.fightPivot.rotation.set(leapPitch, fstate.fishHeading, bankRoll);
+      deformCatchGeometry(
+        p.fightMesh.geometry,
+        fstate.time * (fstate.fishEffort === 'pulling' || leaping ? 18 : 10),
+        0.34
+      );
+      endOffsetY = leaping ? 0.15 : 0.05;
+    } else if (p.fightPivot.visible) {
+      p.fightPivot.visible = false;
+    }
+
+    // Line tint: calm silver -> warm gold in counter sweet spot -> coral near redline
+    if (fstate.phase === 'reeling' && fstate.countering) {
+      p.lineMat.color.copy(LINE_SWEET_COLOR);
+    } else if (fstate.tension > 0.65) {
+      const hot = THREE.MathUtils.clamp((fstate.tension - 0.65) * 2.8, 0, 1);
+      p.lineMat.color.copy(LINE_SWEET_COLOR).lerp(LINE_TENSE_COLOR, hot);
+    } else {
+      const warm = THREE.MathUtils.clamp((fstate.tension - 0.35) * 2.4, 0, 1);
+      p.lineMat.color.copy(LINE_CALM_COLOR).lerp(LINE_SWEET_COLOR, warm);
+    }
+
+    // Curved catenary fishing line between flexed rod tip and bobber/fish
     const lp = p.linePos;
     const sag =
       fstate.phase === 'reeling' || fstate.phase === 'bite'
-        ? 0.28
+        ? fstate.fishEffort === 'leaping'
+          ? 0.9
+          : 0.24
         : fstate.isRetrieving
           ? 0.55
           : Math.min(5.2, 1.8 + camDist * 0.025);
@@ -2658,11 +3549,13 @@ function stepFishingFrame(delta) {
       lp[o] = _tipWorld.x + (bx - _tipWorld.x) * u;
       lp[o + 1] =
         _tipWorld.y +
-        (by + 0.55 * bobScale - _tipWorld.y) * u -
+        (by + endOffsetY - _tipWorld.y) * u -
         Math.sin(u * Math.PI) * sag;
       lp[o + 2] = _tipWorld.z + (bz - _tipWorld.z) * u;
     }
     p.lineMesh.geometry.attributes.position.needsUpdate = true;
+  } else if (p.fightPivot.visible) {
+    p.fightPivot.visible = false;
   }
 
   // Seamless 3D catch landing leap & studio-framed catch showcase
@@ -2708,27 +3601,26 @@ function stepFishingFrame(delta) {
       const settle = Math.min(1, fstate.phaseTime / 0.35);
       const bob = Math.sin(fstate.phaseTime * 1.8) * 0.06;
       p.catchPivot.position.copy(_showcaseTarget).addScaledVector(_camUp, bob);
-      catchSpinAngle += dt * 0.36; // serene ~17.5s per full revolution
+      catchSpinAngle += dt * 0.36;
       const tiltX = FLAT_CURIO_SHAPES.has(activeCatch.shape)
         ? 0.54
         : 0.08 + Math.sin(fstate.phaseTime * 1.3) * 0.04;
       p.catchPivot.rotation.set(tiltX, catchBaseYaw + catchSpinAngle, 0);
       p.catchPivot.scale.setScalar(sizeScale);
 
-      // Gentle living tail flutter for fish & squid (no-op for inanimate curios)
       if (p.catchMesh) {
         deformCatchGeometry(p.catchMesh.geometry, fstate.time * 4.8, 0.2);
       }
 
-      // Subtle warm glow sprite tucked cleanly behind the showcased catch
       p.catchHalo.visible = true;
       p.catchHalo.position
         .copy(p.catchPivot.position)
         .addScaledVector(_camFwd, 2.0);
+      const glowBoost =
+        activeCatch.isLegend || isTrophyCatch(activeCatch) ? 0.2 : 0.12;
       p.catchHaloMat.opacity =
-        settle * (0.12 + 0.025 * Math.sin(fstate.time * 2.2));
+        settle * (glowBoost + 0.03 * Math.sin(fstate.time * 2.2));
 
-      // Shimmering water droplets dripping off a freshly landed catch
       if (fstate.phaseTime < 1.6) {
         dripAccum += dt;
         if (dripAccum >= 0.26) {
@@ -2751,37 +3643,15 @@ function stepFishingFrame(delta) {
     p.catchHalo.visible = false;
   }
 
-  // Ambient underwater fish silhouettes swimming beneath the translucent water
-  const showFish = spot.id !== 'boat';
-  const aheadX = Math.sin(spot.yaw);
-  const aheadZ = Math.cos(spot.yaw);
-  if (showFish) {
-    stepAmbientFish(
-      ambientFish,
-      dt,
-      spot.x,
-      spot.z,
-      aheadX,
-      aheadZ,
-      fstate.phase === 'waiting' || fstate.phase === 'bite'
-        ? {
-            active: true,
-            x: fstate.bobber.x,
-            z: fstate.bobber.z,
-            biting: fstate.phase === 'bite',
-            retrieving: fstate.isRetrieving,
-          }
-        : null,
-      fstate.swirls
-    );
-  }
+  // Real sight-fishing underwater fish shadows (sized & tinted for Legends!)
+  p.shadowMat.opacity = spot.id === 'boat' ? 0.42 : 0.62;
   for (let i = 0; i < p.fishShadows.length; i++) {
     const m = p.fishShadows[i];
-    if (!showFish) {
+    const f = fstate.waterFish[i];
+    if (!f) {
       m.visible = false;
       continue;
     }
-    const f = ambientFish[i];
     const groundY = getElevation(f.x, f.z);
     const depth = WATER_LEVEL - groundY;
     if (depth < 0.8) {
@@ -2789,12 +3659,13 @@ function stepFishingFrame(delta) {
       continue;
     }
     m.visible = true;
+    m.material = f.item.isLegend ? p.legendShadowMat : p.shadowMat;
     const swimY = Math.max(
       groundY + 0.35,
       WATER_LEVEL - Math.min(f.depth, depth * 0.55)
     );
     m.position.set(f.x, swimY, f.z);
-    m.rotation.set(0, f.heading + Math.sin(f.wiggle) * 0.09, 0);
+    m.rotation.set(0, f.heading + Math.sin(f.wiggle) * 0.1, 0);
     m.scale.setScalar(f.size);
   }
 
@@ -2808,7 +3679,7 @@ function stepFishingFrame(delta) {
     for (let i = 0; i < FIREFLY_COUNT; i++) {
       const s = p.fireflySeeds[i];
       const a =
-        spot.yaw + s.angle + Math.sin(fstate.time * s.speed + s.phase) * 0.12;
+        curYaw + s.angle + Math.sin(fstate.time * s.speed + s.phase) * 0.12;
       const d = s.dist + Math.cos(fstate.time * s.speed * 0.7 + s.phase) * 2.0;
       const o = i * 3;
       arr[o] = orig.x + Math.sin(a) * d;
@@ -2823,7 +3694,7 @@ function stepFishingFrame(delta) {
     p.fireflies.visible = false;
   }
 
-  bringVehicle(spot.x, curY, spot.z, spot.yaw + Math.PI);
+  bringVehicle(curX, curY, curZ, curYaw + Math.PI);
 }
 
 // --- IN-FLIGHT PROXIMITY OFFER & START LINK ---
@@ -2878,6 +3749,7 @@ export const isFishing = () => active;
 export const __fishing = {
   spots: () => getSpots(),
   state: () => fstate,
+  boat: () => boat,
   log: () => journal,
   cast: () => {
     handleActionPress();
@@ -2885,6 +3757,9 @@ export const __fishing = {
   },
   press: () => handleActionPress(),
   release: () => handleActionRelease(),
+  twitch: () => handleTwitch(),
+  lean: (v) => fstate && setRodLean(fstate, v),
+  row: (on) => setRowingMode(on),
   dog: () => ({...dogMind, dog: props?.dog}),
   pet: () => petDog(),
   quiet: (seconds) => (dogMind.quiet = seconds),

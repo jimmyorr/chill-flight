@@ -1482,7 +1482,6 @@ export default {
   'Chill mode on: sit back and watch': 'Mode détente activé : détendez-vous',
   'Chill mode off': 'Mode détente désactivé',
   'Hold to cast': 'Maintenir pour lancer',
-  'Reel in': 'Ramener',
   'Reeling in...': 'Remontée...',
   'It slipped the hook! Ease off when it pulls':
     "Il s'est décroché ! Relâche quand il tire",
@@ -1517,8 +1516,6 @@ export default {
   Release: 'Relâcher',
   'Chill mode': 'Mode détente',
   All: 'Tout',
-  'Hold to cast, drag to look around':
-    'Maintenir pour lancer, glisser pour regarder',
   '{name} started a dogfight': '{name} a lancé un combat aérien',
   Dogfight: 'Combat aérien',
   'Head back to the fight': 'Retourne au combat',
@@ -1557,4 +1554,33 @@ export default {
   '{name} has the star': "{name} a l'étoile",
   'Keepaway over': "Garde l'étoile : terminé",
   'Stop keepaway': "Arrêter Garde l'étoile",
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Glissez pour ramer vers les pélicans, touchez Pêcher pour lancer',
+  Fish: 'Pêcher',
+  Row: 'Ramer',
+  'Switch to fishing': 'Passer à la pêche',
+  'Switch to rowing': 'Passer à la rame',
+  'Twitch / Reel': 'Animer / Ramener',
+  'Hold & lean': 'Maintenir et incliner',
+  'Feeding boil': 'Chasse en surface',
+  'Reef shallows': 'Hauts-fonds du récif',
+  'Open swell': 'Houle du large',
+  '{n} kept': '{n} gardés',
+  Trophy: 'Trophée',
+  'Sharp hook!': 'Ferrage net !',
+  'Something huge is moving beneath the surface':
+    'Quelque chose d’énorme bouge sous la surface',
+  'Pull down to cast, drag sideways to aim':
+    'Tirez vers le bas pour lancer, glissez sur le côté pour viser',
+  'Nice cast!': 'Joli lancer !',
+  'Lean rod opposite the run': 'Inclinez la canne à l’opposé',
+  'Largemouth bass': 'Achigan à grande bouche',
+  'Lurked in the cool shade beside the lily pads':
+    'Tapi dans l’ombre fraîche près des nénuphars',
+  'Harbor rockfish': 'Sébaste du port',
+  'Bold russet ambush hunter near the pier pilings':
+    'Chasseur roux audacieux embusqué près des pilotis',
+  'Blue marlin': 'Makaire bleu',
+  'Cobalt spear leaping clear off the open swell':
+    'Lance cobalt bondissant hors de la houle du large',
 };

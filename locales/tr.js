@@ -1479,7 +1479,6 @@ export default {
   'Chill mode on: sit back and watch': 'Sakin mod açık: arkana yaslan ve izle',
   'Chill mode off': 'Sakin mod kapalı',
   'Hold to cast': 'Atmak için basılı tut',
-  'Reel in': 'Sarmaya başla',
   'Reeling in...': 'Sarılıyor...',
   'It slipped the hook! Ease off when it pulls':
     'Kancadan kurtuldu! Çekerken biraz bırak',
@@ -1514,8 +1513,6 @@ export default {
   Release: 'Bırak',
   'Chill mode': 'Sakin mod',
   All: 'Tümü',
-  'Hold to cast, drag to look around':
-    'Atmak için basılı tut, etrafa bakmak için sürükle',
   '{name} started a dogfight': '{name} it dalaşı başlattı',
   Dogfight: 'İt dalaşı',
   'Head back to the fight': 'Savaşa geri dön',
@@ -1553,4 +1550,33 @@ export default {
   '{name} has the star': 'Yıldız şu an {name} adlı oyuncuda',
   'Keepaway over': 'Yıldız kapmaca bitti',
   'Stop keepaway': 'Yıldız kapmacayı durdur',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Dalan pelikanlara kürek çekmek için sürükle, atmak için Balık’a dokun',
+  Fish: 'Balık',
+  Row: 'Kürek',
+  'Switch to fishing': 'Balık tutmaya geç',
+  'Switch to rowing': 'Kürek çekmeye geç',
+  'Twitch / Reel': 'Titret / Sar',
+  'Hold & lean': 'Basılı tut ve eğ',
+  'Feeding boil': 'Beslenme sürüsü',
+  'Reef shallows': 'Resif sığlığı',
+  'Open swell': 'Açık deniz',
+  '{n} kept': '{n} tutuldu',
+  Trophy: 'Trofe',
+  'Sharp hook!': 'Keskin tasmalama!',
+  'Something huge is moving beneath the surface':
+    'Yüzeyin altında devasa bir şey hareket ediyor',
+  'Pull down to cast, drag sideways to aim':
+    'Atmak için aşağı çek, nişan almak için yana sürükle',
+  'Nice cast!': 'Harika atış!',
+  'Lean rod opposite the run': 'Oltayı kaçışın tersine eğ',
+  'Largemouth bass': 'İri ağızlı levrek',
+  'Lurked in the cool shade beside the lily pads':
+    'Nilüfer yapraklarının yanındaki serin gölgede pusuda bekliyordu',
+  'Harbor rockfish': 'Liman iskorpiti',
+  'Bold russet ambush hunter near the pier pilings':
+    'İskele kazıklarının yakınında cesur kızıl pusu avcısı',
+  'Blue marlin': 'Mavi marlin',
+  'Cobalt spear leaping clear off the open swell':
+    'Açık dalgalardan göğe sıçrayan kobalt mızrak',
 };

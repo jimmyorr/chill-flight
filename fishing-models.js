@@ -393,10 +393,10 @@ export function fishingBoatModel() {
   // Small triangular bow cap
   box(b, -1.2, 1.2, 1.38, 1.62, 5.4, 7.2, WOOD);
 
-  // Tucked wooden oars resting along the gunwales
+  // Brass oarlock pins on port (+x) and starboard (-x) gunwales, framed cleanly in rowing view
   for (const s of [-1, 1]) {
-    box(b, s * 2.45 - 0.12, s * 2.45 + 0.12, 1.58, 1.78, -4.6, 3.5, BAMBOO);
-    box(b, s * 2.45 - 0.28, s * 2.45 + 0.28, 1.6, 1.74, -6.2, -4.5, LIGHT_WOOD);
+    post(b, s * 2.96, 2.2, 1.66, 1.96, 0.08, 0.08, BRASS, 6);
+    box(b, s * 2.96 - 0.14, s * 2.96 + 0.14, 1.86, 1.96, 2.06, 2.34, BRASS);
   }
 
   // Bait bucket on forward bench (right side); tackle box tucked on aft seat
@@ -410,6 +410,28 @@ export function fishingBoatModel() {
   post(b, 0, 6.6, 2.6, 3.25, 0.28, 0.28, LANTERN_GLOW, 6);
   post(b, 0, 6.6, 3.25, 3.55, 0.34, 0.12, BRASS, 6);
 
+  return b.geometry();
+}
+
+export const BOAT_OARLOCKS = {
+  left: {x: 2.96, y: 1.88, z: 2.2},
+  right: {x: -2.96, y: 1.88, z: 2.2},
+};
+
+/**
+ * Wooden skiff oar pivoted at its oarlock collar (origin).
+ * Grip extends along -x (inboard), loom and flat paddle blade extend along +x (outboard).
+ */
+export function fishingOarModel() {
+  const b = new Builder();
+  // Inboard handle grip & leather collar
+  box(b, -2.0, -0.35, -0.075, 0.075, -0.075, 0.075, CORK);
+  box(b, -0.35, 0.38, -0.1, 0.1, -0.1, 0.1, DARK_WOOD);
+  // Outboard bamboo loom
+  box(b, 0.38, 4.95, -0.085, 0.085, -0.085, 0.085, BAMBOO);
+  // Sculpted tapered wooden paddle blade with painted trim tip
+  box(b, 4.95, 6.65, -0.26, 0.26, -0.055, 0.055, LIGHT_WOOD);
+  box(b, 6.65, 7.25, -0.24, 0.24, -0.05, 0.05, HULL_BLUE);
   return b.geometry();
 }
 
@@ -1432,6 +1454,77 @@ const FISH_SPECS = {
         tipF: [0.64, -0.28, -0.64],
         tRoot: 0.022,
         tTip: 0.01,
+      },
+    ],
+  },
+
+  // Blue marlin: long tapered spear bill, sleek torpedo body, high sail dorsal, crescent sickle tail
+  marlin: {
+    nose: [0, 0.08, 2.72],
+    tailCap: [0, 0, -1.78],
+    eye: {x: 0.24, y: 0.16, z: 1.24, r: 0.11, ring: 0xd9ecff},
+    stripes: true,
+    stations: [
+      {z: 1.72, rx: 0.045, yTop: 0.13, yBot: 0.03},
+      {z: 1.38, rx: 0.22, yTop: 0.3, yBot: -0.2},
+      {z: 0.82, rx: 0.34, yTop: 0.5, yBot: -0.38},
+      {z: 0.18, rx: 0.37, yTop: 0.52, yBot: -0.42},
+      {z: -0.48, rx: 0.28, yTop: 0.4, yBot: -0.32},
+      {z: -1.12, rx: 0.16, yTop: 0.22, yBot: -0.18},
+      {z: -1.58, rx: 0.08, yTop: 0.12, yBot: -0.11},
+    ],
+    dorsals: [
+      // Tall sweeping marlin sail crest tapering along the spine
+      {
+        pts: [
+          [0.44, 0.92],
+          [0.24, -0.82],
+          [0.52, -0.78],
+          [0.72, 0.15],
+          [1.24, 0.52],
+          [1.14, 0.86],
+        ],
+        thicks: [0.042, 0.025, 0.015, 0.018, 0.016, 0.02],
+        accent: true,
+      },
+    ],
+    tails: [
+      // Dramatic high-aspect crescent sickle tail
+      {
+        pts: [
+          [0.0, -1.54],
+          [0.0, -1.96],
+          [0.98, -2.56],
+          [0.24, -1.62],
+        ],
+        thicks: [0.045, 0.02, 0.013, 0.036],
+      },
+      {
+        pts: [
+          [-0.22, -1.62],
+          [-0.94, -2.52],
+          [0.0, -1.96],
+          [0.0, -1.54],
+        ],
+        thicks: [0.036, 0.013, 0.02, 0.045],
+      },
+    ],
+    anal: {
+      pts: [
+        [-0.28, -0.58],
+        [-0.62, -1.04],
+        [-0.18, -1.08],
+      ],
+      thicks: [0.036, 0.014, 0.024],
+    },
+    sideFins: [
+      {
+        rootF: [0.3, -0.16, 0.72],
+        rootB: [0.28, -0.24, 0.36],
+        tipB: [0.98, -0.52, -0.12],
+        tipF: [0.96, -0.38, 0.24],
+        tRoot: 0.03,
+        tTip: 0.012,
       },
     ],
   },

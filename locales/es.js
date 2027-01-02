@@ -1483,7 +1483,6 @@ export default {
     'Modo tranquilo activado: relájate y mira',
   'Chill mode off': 'Modo tranquilo desactivado',
   'Hold to cast': 'Mantén para lanzar',
-  'Reel in': 'Recoger',
   'Reeling in...': 'Recogiendo...',
   'It slipped the hook! Ease off when it pulls':
     '¡Se soltó del anzuelo! Afloja cuando tire',
@@ -1517,8 +1516,6 @@ export default {
   Release: 'Soltar',
   'Chill mode': 'Modo tranquilo',
   All: 'Todos',
-  'Hold to cast, drag to look around':
-    'Mantén para lanzar, arrastra para mirar',
   '{name} started a dogfight': '{name} ha empezado un combate aéreo',
   Dogfight: 'Combate aéreo',
   'Head back to the fight': 'Vuelve al combate',
@@ -1557,4 +1554,33 @@ export default {
   '{name} has the star': '{name} tiene la estrella',
   'Keepaway over': 'Quédate la estrella: fin',
   'Stop keepaway': 'Terminar el juego de la estrella',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Arrastra para remar hacia los pelícanos, toca Pescar para lanzar',
+  Fish: 'Pescar',
+  Row: 'Remar',
+  'Switch to fishing': 'Cambiar a pesca',
+  'Switch to rowing': 'Cambiar a remo',
+  'Twitch / Reel': 'Tironcitos / Recoger',
+  'Hold & lean': 'Mantén e inclina',
+  'Feeding boil': 'Cardumen activo',
+  'Reef shallows': 'Bajos del arrecife',
+  'Open swell': 'Mar abierto',
+  '{n} kept': '{n} guardados',
+  Trophy: 'Trofeo',
+  'Sharp hook!': '¡Buen tirón!',
+  'Something huge is moving beneath the surface':
+    'Algo enorme se mueve bajo la superficie',
+  'Pull down to cast, drag sideways to aim':
+    'Tira hacia abajo para lanzar, arrastra a los lados para apuntar',
+  'Nice cast!': '¡Buen lance!',
+  'Lean rod opposite the run': 'Inclina la caña al lado opuesto',
+  'Largemouth bass': 'Lobina negra',
+  'Lurked in the cool shade beside the lily pads':
+    'Acechaba en la sombra fresca junto a los nenúfares',
+  'Harbor rockfish': 'Pez roca del puerto',
+  'Bold russet ambush hunter near the pier pilings':
+    'Atrevido cazador cobrizo junto a los pilotes del muelle',
+  'Blue marlin': 'Marlín azul',
+  'Cobalt spear leaping clear off the open swell':
+    'Lanza cobalto saltando libre sobre el oleaje abierto',
 };

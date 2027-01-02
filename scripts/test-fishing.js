@@ -16,25 +16,37 @@ import {ChillFlightLogic} from '../chill-flight-logic.js';
 import {simplex} from '../noise.js';
 import {
   BITE_WINDOW,
+  BOIL_COUNT,
   CAST_RANGE,
   CATCH_DISMISS_GUARD,
   CATCH_DISPLAY_TIME,
   CHARGE_RISE_TIME,
   FISHING_CATCHES,
   LEGENDS,
+  PELICANS_PER_BOIL,
+  SHARP_HOOK_WINDOW,
+  WATER_FISH_COUNT,
   computeFightTier,
+  isTrophyCatch,
   kindsFound,
   legendOf,
   FISHING_SPOTS,
   MAX_RIPPLES,
   boatBuoyancy,
+  cancelCharge,
   createAmbientFish,
+  createBoatState,
+  createBoils,
   createFishingState,
   createRipples,
+  createWaterFish,
   dismissCatch,
   findFishingSpots,
+  findNearBoil,
+  findNearFish,
   makeFishingRng,
   maxWaterCastDist,
+  pelicanPose,
   FAIR_DAY,
   bitesNow,
   outNow,
@@ -44,14 +56,24 @@ import {
   pullLine,
   releaseCast,
   setActionHeld,
+  setDirectCharge,
+  setRodLean,
   spawnRipple,
   spawnSwirl,
   spotCastMax,
   startCharge,
   stepAmbientFish,
+  stepBoat,
+  stepBoils,
   stepFishing,
+  stepWaterFish,
+  twitchLine,
 } from '../fishing-logic.js';
-import {catchModel, deformCatchGeometry} from '../fishing-models.js';
+import {
+  catchModel,
+  deformCatchGeometry,
+  fishingOarModel,
+} from '../fishing-models.js';
 import * as THREE from 'three';
 import {DOG_POSES, DOG_REST, createDog, createDogMind} from '../fishing-dog.js';
 
@@ -614,6 +636,323 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     at.count / 3 < 2400 && Object.keys(DOG_POSES).length === 4,
     `The dog is ${at.count / 3} triangles`
   );
+}
+
+// 8. Sight-fishing, direct drag cast, lure twitch, directional rod fight, leaps, rowable boat, boils, trophies, and oar model
+{
+  // Direct golf-style cast charge & cancel
+  const fs = createFishingState('pond', 501);
+  check(
+    startCharge(fs, true) &&
+      fs.directCharge === true &&
+      fs.phase === 'charging',
+    'direct charge enters charging without auto-oscillation'
+  );
+  setDirectCharge(fs, 0.72);
+  stepFishing(fs, 0.4);
+  check(
+    Math.abs(fs.charge - 0.72) < 0.001,
+    `direct drag charge holds exact distance (${fs.charge.toFixed(2)})`
+  );
+  check(
+    cancelCharge(fs) && fs.phase === 'idle' && fs.charge === 0,
+    'cancelCharge aborts cleanly back to idle'
+  );
+
+  // Sight-fishing: real catchable fish shadows + sight_cast hooks that exact fish
+  const legend = LEGENDS.find((l) => l.spot === 'pond');
+  const duskWithLegend = {...outNow(0.1), legend};
+  let sawLegendShadow = false;
+  for (let s = 1; s <= 12 && !sawLegendShadow; s++) {
+    const school = createWaterFish(
+      'pond',
+      0,
+      0,
+      0,
+      duskWithLegend,
+      makeFishingRng(s)
+    );
+    if (school.some((f) => f.item.id === legend.id)) sawLegendShadow = true;
+  }
+  check(
+    sawLegendShadow,
+    'sight-fishing spawns Today’s legend as a visible fish when active'
+  );
+
+  const sightFs = createFishingState('pond', 612);
+  sightFs.waterFish = createWaterFish(
+    'pond',
+    0,
+    0,
+    0,
+    FAIR_DAY,
+    makeFishingRng(612)
+  );
+  check(
+    sightFs.waterFish.length === WATER_FISH_COUNT &&
+      sightFs.waterFish.every((f) => f.item && f.item.spot === 'pond'),
+    `createWaterFish populates ${WATER_FISH_COUNT} real spot-matched fish`
+  );
+  // Place a known fish straight ahead at 60 u and cast onto it
+  const target = sightFs.waterFish[0];
+  target.x = 0;
+  target.z = 60;
+  target.homeX = 0;
+  target.homeZ = 60;
+  const near = findNearFish(sightFs.waterFish, 2, 61);
+  check(
+    near?.id === target.id,
+    'findNearFish locates the closest visible fish'
+  );
+  startCharge(sightFs, true);
+  setDirectCharge(
+    sightFs,
+    (60 - CAST_RANGE.MIN) / (spotCastMax('pond') - CAST_RANGE.MIN)
+  );
+  releaseCast(sightFs, 0, 0, 0, WATER_LEVEL);
+  let sawSight = false;
+  let sawRise = false;
+  for (let i = 0; i < 60 && sightFs.phase === 'casting'; i++) {
+    if (stepFishing(sightFs, 0.05, FAIR_DAY).includes('sight_cast')) {
+      sawSight = true;
+    }
+    const rises = stepWaterFish(sightFs, 0.05, 0, 0, 0, FAIR_DAY);
+    if (rises.length) sawRise = true;
+  }
+  check(
+    sawSight &&
+      sightFs.targetFishId === target.id &&
+      sightFs.waitDuration < 4.5,
+    'sight-casting onto a visible fish emits sight_cast and locks that fish'
+  );
+
+  // Active lure twitch hops bobber closer and attracts the fish
+  const beforeZ = sightFs.bobber.z;
+  const elapsedBefore = sightFs.waitElapsed;
+  check(
+    twitchLine(sightFs) === 'twitch' &&
+      sightFs.bobber.z < beforeZ &&
+      sightFs.waitElapsed > elapsedBefore,
+    'twitchLine hops bobber inward and speeds up nearby fish interest'
+  );
+  check(
+    twitchLine(sightFs) === null,
+    'twitchLine enforces cooldown between rapid taps'
+  );
+
+  // Step until bite (also exercising stepWaterFish rise events)
+  for (let i = 0; i < 160 && sightFs.phase !== 'bite'; i++) {
+    stepFishing(sightFs, 0.05, FAIR_DAY);
+    const rises = stepWaterFish(sightFs, 0.05, 0, 0, 0, FAIR_DAY);
+    if (rises.length) sawRise = true;
+  }
+  // Run a few extra seconds on a separate school to verify rise events fire reliably
+  if (!sawRise) {
+    for (let i = 0; i < 200 && !sawRise; i++) {
+      if (stepWaterFish(sightFs, 0.05, 0, 0, 0, FAIR_DAY).length)
+        sawRise = true;
+    }
+  }
+  check(sawRise, 'stepWaterFish emits surface rise events from real fish');
+
+  // Hook immediately within SHARP_HOOK_WINDOW -> sharp hook-set bonus + exact species
+  const hookRes = pullLine(sightFs, FAIR_DAY);
+  check(
+    hookRes === 'hooked' &&
+      sightFs.sharpHook === true &&
+      sightFs.reelProgress >= 0.13 &&
+      sightFs.hookedCatch?.id === target.item.id &&
+      sightFs.hookedCatch?.sizeCm === target.item.sizeCm,
+    `sharp hook-set (<=${SHARP_HOOK_WINDOW}s) grants bonus and hooks the exact sight-fished species (${target.item.id})`
+  );
+
+  // Directional rod fight countering + airborne leaps on a blue marlin
+  const marlin = FISHING_CATCHES.find((c) => c.id === 'blue-marlin');
+  check(
+    Boolean(marlin) &&
+      isTrophyCatch({...marlin, sizeCm: marlin.maxCm}) &&
+      !isTrophyCatch({...marlin, sizeCm: marlin.minCm}),
+    'isTrophyCatch marks top-15% catches as Trophy'
+  );
+  const runFight = (counterMode) => {
+    const f = createFishingState('boat', 909);
+    f.phase = 'bite';
+    f.phaseTime = SHARP_HOOK_WINDOW + 0.5; // no sharp bonus, pure fight test
+    f.bobber.startX = 0;
+    f.bobber.startZ = 0;
+    f.bobber.x = 0;
+    f.bobber.z = 95;
+    f.hookDist = 95;
+    f.waterFish = [
+      {
+        id: 99,
+        item: {...marlin, sizeCm: 175},
+        x: 0,
+        z: 95,
+        homeX: 0,
+        homeZ: 95,
+        homeR: 10,
+        angle: 0,
+        orbitSpeed: 0.2,
+        depth: 2,
+        size: 1.4,
+        heading: 0,
+        wiggle: 0,
+        mood: 'strike',
+        riseTimer: 5,
+        boilId: null,
+      },
+    ];
+    f.targetFishId = 99;
+    pullLine(f, FAIR_DAY);
+    let secs = 0;
+    let sawCounter = false;
+    let sawLeap = false;
+    let sawSplashdown = false;
+    let maxLeapH = 0;
+    for (
+      let i = 0;
+      i < 420 && (f.phase === 'reeling' || f.phase === 'landing');
+      i++
+    ) {
+      if (f.phase === 'reeling') {
+        if (counterMode === 'counter') {
+          // Hold reel and lean rod opposite the fish's run; ease off while airborne
+          setActionHeld(f, f.fishEffort !== 'leaping');
+          setRodLean(f, f.fishRunDir ? -f.fishRunDir : 0);
+        } else {
+          // Passive push-and-pull (no leaning)
+          setActionHeld(f, f.fishEffort === 'resting');
+          setRodLean(f, 0);
+        }
+        secs += 0.05;
+      }
+      const evs = stepFishing(f, 0.05, FAIR_DAY);
+      if (f.countering) sawCounter = true;
+      if (evs.includes('fish_leap')) sawLeap = true;
+      if (evs.includes('fish_splashdown')) sawSplashdown = true;
+      if (f.fishLeapHeight > maxLeapH) maxLeapH = f.fishLeapHeight;
+    }
+    return {
+      caught: f.phase === 'caught',
+      secs,
+      sawCounter,
+      sawLeap,
+      sawSplashdown,
+      maxLeapH,
+      sharp: f.sharpHook,
+    };
+  };
+  const countered = runFight('counter');
+  const passive = runFight('passive');
+  check(
+    !countered.sharp &&
+      countered.caught &&
+      countered.sawCounter &&
+      countered.secs < passive.secs,
+    `counter-leaning opposite the fish run lands a marlin faster (${countered.secs.toFixed(1)}s vs ${passive.secs.toFixed(1)}s passive)`
+  );
+  check(
+    countered.sawLeap && countered.sawSplashdown && countered.maxLeapH > 3,
+    `marlin leaps clear of the water mid-fight (peak ${countered.maxLeapH.toFixed(1)} u)`
+  );
+
+  // Rowable boat physics, oar cycles, and shoreline cushion
+  const boat = createBoatState({x: 0, z: 0, yaw: 0, waterDepth: 12});
+  boat.rowingMode = true;
+  let oarDips = 0;
+  let wakes = 0;
+  for (let i = 0; i < 120; i++) {
+    const evs = stepBoat(
+      boat,
+      0.05,
+      {throttle: 1, steer: 0.4},
+      null,
+      WATER_LEVEL
+    );
+    if (evs.includes('oar_dip')) oarDips++;
+    if (evs.includes('wake')) wakes++;
+  }
+  const movedDist = Math.hypot(boat.x, boat.z);
+  check(
+    movedDist > 40 &&
+      boat.yaw > 0.5 &&
+      boat.oarBlend > 0.95 &&
+      oarDips >= 2 &&
+      wakes >= 4,
+    `rowing moves and steers skiff cleanly (${movedDist.toFixed(0)} u, ${oarDips} strokes)`
+  );
+
+  // Shoreline cushion keeps rowboat safely off shallow banks
+  const shoreBoat = createBoatState({x: 0, z: 0, yaw: 0, waterDepth: 10});
+  shoreBoat.rowingMode = true;
+  const shoreElev = (_x, z) => (z > 30 ? WATER_LEVEL - 0.5 : WATER_LEVEL - 10);
+  for (let i = 0; i < 160; i++) {
+    stepBoat(shoreBoat, 0.05, {throttle: 1, steer: 0}, shoreElev, WATER_LEVEL);
+  }
+  check(
+    shoreBoat.nearShore && shoreBoat.z < 36,
+    `shoreline cushion keeps rowboat off dry banks (stopped at z=${shoreBoat.z.toFixed(1)})`
+  );
+
+  // Pelican feeding boils & pelican dive pose
+  const boils = createBoils(
+    0,
+    0,
+    () => WATER_LEVEL - 12,
+    WATER_LEVEL,
+    makeFishingRng(77)
+  );
+  check(
+    boils.length === BOIL_COUNT &&
+      boils.every((b) => Math.hypot(b.x, b.z) >= 80 && b.radius > 0),
+    `createBoils places ${BOIL_COUNT} deep-water feeding boils`
+  );
+  let sawDive = false;
+  let sawPulse = false;
+  let minDiveY = Infinity;
+  const boilRng = makeFishingRng(77);
+  for (let t = 0; t < 12; t += 0.1) {
+    const pulsed = stepBoils(
+      boils,
+      0.1,
+      0,
+      0,
+      () => WATER_LEVEL - 12,
+      WATER_LEVEL,
+      boilRng
+    );
+    if (pulsed.length) sawPulse = true;
+    for (const b of boils) {
+      for (let i = 0; i < PELICANS_PER_BOIL; i++) {
+        const p = pelicanPose(b, i, t, WATER_LEVEL);
+        if (p.swoop > 0.5) {
+          sawDive = true;
+          minDiveY = Math.min(minDiveY, p.y);
+        }
+      }
+    }
+  }
+  check(
+    sawDive &&
+      sawPulse &&
+      Number.isFinite(minDiveY) &&
+      minDiveY < WATER_LEVEL + 10 &&
+      Boolean(findNearBoil(boils, boils[0].x + 5, boils[0].z - 5)),
+    `pelicans circle and dive cleanly into feeding boils (lowest ${minDiveY.toFixed(1)} u)`
+  );
+
+  // Oar model builds valid finite geometry
+  const oarGeo = fishingOarModel();
+  const oarPos = oarGeo.attributes.position;
+  let oarOk = Boolean(oarPos && oarPos.count > 20);
+  if (oarOk) {
+    for (let i = 0; i < oarPos.array.length; i++) {
+      if (!Number.isFinite(oarPos.array[i])) oarOk = false;
+    }
+  }
+  oarGeo.dispose();
+  check(oarOk, 'fishingOarModel builds clean finite geometry');
 }
 
 if (failed) process.exit(1);

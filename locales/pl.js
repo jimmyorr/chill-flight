@@ -1476,7 +1476,6 @@ export default {
   'Chill mode on: sit back and watch': 'Tryb relaksu włączony: usiądź i patrz',
   'Chill mode off': 'Tryb relaksu wyłączony',
   'Hold to cast': 'Przytrzymaj, by zarzucić',
-  'Reel in': 'Zwijaj',
   'Reeling in...': 'Zwijanie...',
   'It slipped the hook! Ease off when it pulls':
     'Zeszła z haczyka! Popuść, gdy ciągnie',
@@ -1511,8 +1510,6 @@ export default {
   Release: 'Wypuść',
   'Chill mode': 'Tryb relaksu',
   All: 'Wszystkie',
-  'Hold to cast, drag to look around':
-    'Przytrzymaj, by zarzucić, przeciągnij, by się rozejrzeć',
   '{name} started a dogfight': '{name} zaczyna walkę powietrzną',
   Dogfight: 'Walka powietrzna',
   'Head back to the fight': 'Wracaj do walki',
@@ -1551,4 +1548,33 @@ export default {
   '{name} has the star': '{name} ma gwiazdę',
   'Keepaway over': 'Koniec pogoni za gwiazdą',
   'Stop keepaway': 'Zakończ pogoń za gwiazdą',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Przeciągnij, by wiosłować do pelikanów, stuknij Łów, by zarzucić',
+  Fish: 'Łów',
+  Row: 'Wiosłuj',
+  'Switch to fishing': 'Przełącz na łowienie',
+  'Switch to rowing': 'Przełącz na wiosłowanie',
+  'Twitch / Reel': 'Podszarpnij / Zwijaj',
+  'Hold & lean': 'Przytrzymaj i przechyl',
+  'Feeding boil': 'Żerująca ławica',
+  'Reef shallows': 'Płycizna rafy',
+  'Open swell': 'Otwarta fala',
+  '{n} kept': 'Zachowano: {n}',
+  Trophy: 'Trofeum',
+  'Sharp hook!': 'Pewne zacięcie!',
+  'Something huge is moving beneath the surface':
+    'Coś ogromnego porusza się pod powierzchnią',
+  'Pull down to cast, drag sideways to aim':
+    'Pociągnij w dół, by zarzucić, przeciągnij na boki, by celować',
+  'Nice cast!': 'Świetny rzut!',
+  'Lean rod opposite the run': 'Przechyl wędkę w przeciwną stronę',
+  'Largemouth bass': 'Bass wielkogębowy',
+  'Lurked in the cool shade beside the lily pads':
+    'Czatował w chłodnym cieniu przy liściach lilii',
+  'Harbor rockfish': 'Karmazyn portowy',
+  'Bold russet ambush hunter near the pier pilings':
+    'Śmiały rudy drapieżnik z zasadzki przy palach pomostu',
+  'Blue marlin': 'Marlin błękitny',
+  'Cobalt spear leaping clear off the open swell':
+    'Kobaltowa włócznia wyskakująca nad otwartą falę',
 };

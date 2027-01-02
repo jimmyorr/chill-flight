@@ -1477,7 +1477,6 @@ export default {
     'Спокійний режим увімкнено: просто відпочивайте',
   'Chill mode off': 'Спокійний режим вимкнено',
   'Hold to cast': 'Утримуйте для закидання',
-  'Reel in': 'Підмотати',
   'Reeling in...': 'Підмотування...',
   'It slipped the hook! Ease off when it pulls':
     'Зірвалася з гачка! Послаб, коли тягне',
@@ -1511,8 +1510,6 @@ export default {
   Release: 'Відпустити',
   'Chill mode': 'Спокійний режим',
   All: 'Усі',
-  'Hold to cast, drag to look around':
-    'Утримуйте для закидання, тягніть, щоб озирнутися',
   '{name} started a dogfight': '{name} починає повітряний бій',
   Dogfight: 'Повітряний бій',
   'Head back to the fight': 'Повертайся до бою',
@@ -1551,4 +1548,33 @@ export default {
   '{name} has the star': '{name} має зірку',
   'Keepaway over': 'Полювання на зірку завершено',
   'Stop keepaway': 'Зупинити полювання на зірку',
+  'Drag to row toward diving pelicans, tap Fish to cast':
+    'Потягніть, щоб веслувати до пеліканів, торкніться Рибалити для закидання',
+  Fish: 'Рибалити',
+  Row: 'Веслувати',
+  'Switch to fishing': 'Перейти до риболовлі',
+  'Switch to rowing': 'Перейти до веслування',
+  'Twitch / Reel': 'Посмикати / Тягнути',
+  'Hold & lean': 'Тримайте й нахиляйте',
+  'Feeding boil': 'Кипіння косяка',
+  'Reef shallows': 'Рифова мілина',
+  'Open swell': 'Відкрита хвиля',
+  '{n} kept': 'Залишено: {n}',
+  Trophy: 'Трофей',
+  'Sharp hook!': 'Чітке підсікання!',
+  'Something huge is moving beneath the surface':
+    'Щось величезне рухається під поверхнею',
+  'Pull down to cast, drag sideways to aim':
+    'Потягніть вниз для закидання, вбік для прицілювання',
+  'Nice cast!': 'Гарне закидання!',
+  'Lean rod opposite the run': 'Нахиляйте вудку у протилежний бік',
+  'Largemouth bass': 'Великоротий окунь',
+  'Lurked in the cool shade beside the lily pads':
+    'Чатував у прохолодній тіні біля латаття',
+  'Harbor rockfish': 'Портовий морський окунь',
+  'Bold russet ambush hunter near the pier pilings':
+    'Сміливий рудий мисливець із засідки біля паль пірса',
+  'Blue marlin': 'Блакитний марлін',
+  'Cobalt spear leaping clear off the open swell':
+    'Кобальтовий спис, що вистрибує з відкритої хвилі',
 };

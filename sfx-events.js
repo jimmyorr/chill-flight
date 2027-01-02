@@ -427,6 +427,54 @@ export function playFishingDogHappy(force = false) {
   });
 }
 
+// Crisp topwater pop when twitching the bobber to attract fish
+export function playFishingTwitch(force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  tone(t, {freq: 340, freqEnd: 620, gain: 0.16, attack: 0.003, decay: 0.065});
+  noiseBurst(t + 0.01, {
+    type: 'bandpass',
+    freq: 1500,
+    freqEnd: 780,
+    q: 1.6,
+    gain: 0.08,
+    attack: 0.004,
+    decay: 0.08,
+  });
+}
+
+// Energetic splash burst when a fighting fish breaches clear of the water
+export function playFishingLeap(force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 920,
+    freqEnd: 2100,
+    q: 0.9,
+    gain: 0.24,
+    attack: 0.01,
+    decay: 0.24,
+  });
+  tone(t, {freq: 180, freqEnd: 410, gain: 0.14, attack: 0.008, decay: 0.14});
+}
+
+// Gentle muffled wooden oar dip and water swirl when rowing the skiff
+export function playFishingOar(force = false) {
+  if ((!force && !isSfxEventEnabled('splash')) || !ready(force)) return;
+  const t = ctx.currentTime;
+  noiseBurst(t, {
+    type: 'bandpass',
+    freq: 420,
+    freqEnd: 260,
+    q: 1.0,
+    gain: 0.14,
+    attack: 0.035,
+    decay: 0.34,
+  });
+  tone(t, {freq: 155, freqEnd: 92, gain: 0.08, attack: 0.012, decay: 0.11});
+}
+
 // Whether the landing gear plays its motor whir, as well as the clunk when it
 // locks
 const GEAR_WHIR = false;
