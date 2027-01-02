@@ -53,12 +53,11 @@ import {
 import {newScarf, stepScarf} from '../scarf.js';
 import {
   WRECK,
-  bendPole,
   catchPassing,
+  hitsPole,
   hitsSign,
-  newBendy,
+  newPole,
   shove,
-  stepBendy,
   stepPiece,
 } from '../ski-wreck-logic.js';
 
@@ -894,18 +893,17 @@ check(
     least > 0.29 && last < 8,
     `a broken sign's pieces come to rest on the snow (within ${last.toFixed(1)} s)`
   );
-  const gate = newBendy({x: 0, z: 0}, {x: 10, z: 0}, 0, 6.4);
-  const s = {x: 5, y: 0, z: 2, vx: 20, vz: 60};
-  const hit = bendPole(gate, s, {x: 5, z: -2});
-  let most = 0;
-  let t = 0;
-  while (stepBendy(gate, 1 / 60) && t < 10) {
-    most = Math.max(most, gate.angle);
-    t += 1 / 60;
-  }
+  const gate = newPole({x: 0, z: 0}, {x: 10, z: 0}, 0, 6.4);
+  const past = (x, more) =>
+    hitsPole({...gate, ...more}, {x, y: more?.up ?? 0, z: 5}, {x, z: -4});
   check(
-    hit && gate.uz > 0.99 && most > 0.6 && most <= WRECK.OVER && t < 5,
-    `a gate bends ${most.toFixed(1)} the way you go and is upright in ${t.toFixed(1)} s`
+    past(0.5) < 0.1 &&
+      past(-1) === 0 &&
+      past(9) > 0.85 &&
+      past(13) === -1 &&
+      past(5, {up: 7}) === -1 &&
+      past(5, {broken: true}) === -1,
+    'a gate is knocked over once, by whoever skis into it and not over it'
   );
   const you = {x: 1, y: 0, z: -2, vx: 0, vz: 70, yaw: 0};
   const them = {x: 0, y: 0, z: 0, yaw: 0, speed: 25, sideways: 0};

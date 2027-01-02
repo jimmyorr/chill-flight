@@ -1,22 +1,22 @@
 // --- WHAT A SKIER RUNS INTO ---
 // Ski into a signpost and it snaps: its boards and post fly off ahead of you
 // in splinters and lie in the snow until you start again from the top. The
-// slalom gates and the jumps' pennants bend and spring back, and other skiers
-// get a shove. ski-wreck-logic.js has the maths, ski.js calls it.
+// slalom gates tear in two and the jumps' pennants are knocked out of the snow,
+// and other skiers get a shove. ski-wreck-logic.js has the maths, ski.js calls it.
 import * as THREE from 'three';
 import {scene} from './scene.js';
 import {boatMat} from './boat-models.js';
-import {forkSignPieces} from './cable-models.js';
+import {forkSignPieces, gateHalf} from './cable-models.js';
+import {pennant} from './ski-snow.js';
 import {snowFleck, snowPuff} from './particles.js';
 import {playSmash, playSnowBrush, playSnowThump} from './sfx-events.js';
 import {uiImpactHaptic} from './haptics.js';
 import {tumble} from './ski-logic.js';
 import {
   WRECK,
-  bendPole,
+  hitsPole,
   hitsSign,
   shove,
-  stepBendy,
   stepPiece,
 } from './ski-wreck-logic.js';
 
@@ -36,7 +36,8 @@ const spread = (by) => (Math.random() - 0.5) * by;
 const around = new THREE.Sphere(new THREE.Vector3(), 400);
 function add(mesh) {
   mesh.matrixAutoUpdate = false;
-  mesh.boundingSphere = around;
+  // (a piece has its model's own, which moves with it)
+  if (mesh.isInstancedMesh) mesh.boundingSphere = around;
   mesh.receiveShadow = true;
   mesh.userData.skipWaterReflection = true;
   scene.add(mesh);
@@ -136,8 +137,9 @@ function step(p, delta) {
       4,
       p.ground(x, z - 2) - p.ground(x, z + 2)
     ).normalize();
-    const board = p.flat === 'z';
-    _v.set(0, board ? 0 : 1, board ? 1 : 0).applyQuaternion(p.q);
+    const board = p.flat !== 'y'; // (or cloth)
+    _v.set(p.flat === 'x' ? 1 : 0, board ? 0 : 1, p.flat === 'z' ? 1 : 0);
+    _v.applyQuaternion(p.q);
     if (board) {
       if (_v.dot(_n) < 0) _n.negate();
     } else {
@@ -153,7 +155,82 @@ function step(p, delta) {
   return true;
 }
 
-let moving = []; // what's bent, and not upright again yet
+// What's light: out of the snow, end over end, and you hardly notice
+function knocked(pole, s) {
+  pole.broken = true;
+  pole.stand(pole);
+  down.push(pole);
+  s.vx *= WRECK.LIGHT;
+  s.vz *= WRECK.LIGHT;
+  playSmash(false, 0.4, 0.45);
+  playSnowBrush(0.5);
+  uiImpactHaptic('MEDIUM');
+  for (const {x, z} of new Set([pole.a, pole.b])) {
+    for (let k = 0; k < 5; k++) {
+      _vel.x = s.vx * 0.3 + spread(12);
+      _vel.y = 5 + Math.random() * 8;
+      _vel.z = s.vz * 0.3 + spread(12);
+      snowPuff(x, pole.y + 0.5, z, _vel, 1.2 + Math.random() * 1.4, 0.5);
+    }
+  }
+}
+
+// A gate tears in two, the half you hit going further
+function tearGate(car, gate, s, t) {
+  const {a, b, hex} = gate;
+  const along = Math.atan2(-(b.z - a.z), b.x - a.x);
+  const model = lightModel(hex, () => gateHalf(hex));
+  [a, b].forEach((foot, k) => {
+    _q.setFromAxisAngle(_n.set(0, 1, 0), along + (k ? Math.PI : 0));
+    const y = car.snow.ground(foot.x, foot.z);
+    const near = 1 - Math.abs(t - k);
+    throwLight(car, model, 'z', {x: foot.x, y, z: foot.z}, s, near);
+  });
+  knocked(gate, s);
+}
+
+function knockFlag(car, pole, s) {
+  _q.setFromAxisAngle(_n.set(0, 1, 0), pole.yaw);
+  const model = lightModel('flag', () => pennant(-1));
+  throwLight(car, model, 'x', {...pole.a, y: pole.y}, s, 1);
+  knocked(pole, s);
+}
+
+// (each about its own middle, and where that was)
+function lightModel(key, make) {
+  if (!models.has(key)) {
+    const geo = make();
+    geo.computeBoundingBox();
+    const at = geo.boundingBox.getCenter(new THREE.Vector3());
+    geo.translate(-at.x, -at.y, -at.z);
+    geo.computeBoundingSphere();
+    models.set(key, {geo, at});
+  }
+  return models.get(key);
+}
+
+// Turned as _q has it, its foot at `foot`; `near` (0 to 1) how squarely hit
+function throwLight(car, {geo, at}, flat, foot, s, near) {
+  const mesh = add(new THREE.Mesh(geo, boatMat));
+  mesh.name = 'ski-light-piece';
+  _v.copy(at).applyQuaternion(_q);
+  const p = {mesh, flat, half: 0.2, q: _q.clone(), ground: car.snow.ground};
+  Object.assign(p, {x: foot.x + _v.x, y: foot.y + _v.y, z: foot.z + _v.z});
+  launch(p, s, 0);
+  // Batted on ahead a little quicker than you go, so you see it fly
+  const hard = 0.55 + 0.45 * near;
+  const fast = hard * (1.15 + Math.random() * 0.25);
+  p.vx = s.vx * fast + spread(16);
+  p.vz = s.vz * fast + spread(16);
+  p.vy = s.vy + (16 + Math.random() * 7) * hard;
+  // The skis take its foot: it goes over backwards, away from you
+  p.axis.set(-s.vz, spread(s.speed * 0.5), s.vx).normalize();
+  p.spin = (5 + Math.random() * 4) * hard;
+  pieces.push(p);
+  place(p);
+}
+
+const down = []; // what's been knocked out of the snow
 /** Whatever you ran into between `from` and where `s` is now. Returns how
  *  hard you went into another skier, or -1. */
 export function smashThrough(car, s, from) {
@@ -177,15 +254,12 @@ export function smashThrough(car, s, from) {
       s.bendRate += 5;
     }
   }
-  for (const list of [car.bendy, car.snow.poles]) {
-    for (const pole of list) {
-      if (!pole || !bendPole(pole, s, from)) continue;
-      if (!moving.includes(pole)) moving.push(pole);
-      s.vx *= 0.97;
-      s.vz *= 0.97;
-      playSnowBrush(0.45);
-      uiImpactHaptic('LIGHT');
-    }
+  for (const gate of car.gatesAt) {
+    const t = hitsPole(gate, s, from);
+    if (t >= 0) tearGate(car, gate, s, t);
+  }
+  for (const pole of car.snow.poles) {
+    if (pole && hitsPole(pole, s, from) >= 0) knockFlag(car, pole, s);
   }
   let most = -1;
   if (!(s.fallen > 0)) {
@@ -198,12 +272,7 @@ export function smashThrough(car, s, from) {
 
 /** Each frame while skiing. */
 export function stepWreck(delta) {
-  delta = Math.min(delta, 0.05);
-  moving = moving.filter((pole) => {
-    const on = stepBendy(pole, delta);
-    if (on) pole.bend(pole);
-    return on;
-  });
+  delta = Math.min(delta, 0.1); // (as far as you go in a frame: ski.js)
   for (const p of pieces) {
     if (!step(p, delta)) continue;
     place(p);
@@ -228,12 +297,11 @@ export function mendAll(car) {
   for (const {mesh} of pieces) scene.remove(mesh);
   pieces.length = bits.length = 0;
   if (splinters) splinters.count = 0;
-  for (const pole of moving) {
-    pole.angle = pole.rate = 0;
-    pole.since = 9;
-    pole.bend(pole);
+  for (const pole of down) {
+    pole.broken = false;
+    pole.stand(pole);
   }
-  moving = [];
+  down.length = 0;
   for (const at of [car.signAt, ...car.branchesAt]) {
     if (at?.broken) car.breakSign(at, false);
   }

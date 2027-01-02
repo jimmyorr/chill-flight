@@ -783,7 +783,7 @@ export function gatesModel(line, ground) {
   const b = new Builder();
   const at = {};
   const n = Math.floor((runLength(line) - RUN.GATE0 - 60) / RUN.GATES);
-  // (where each is, and which corners are its own, to bend it: ski-wreck.js)
+  // (where each is, and which corners are its own, to knock it over: ski-wreck.js)
   const gates = [];
   for (let k = 0; k <= n; k++) {
     const from = b.corners;
@@ -820,12 +820,41 @@ export function gatesModel(line, ground) {
       }
     }
     if (feet.length === 2) {
-      gates.push({from, count: b.corners - from, feet, y: foot + line.y0});
+      gates.push({
+        ...{from, count: b.corners - from, feet, hex},
+        y: foot + line.y0,
+      });
     }
   }
   const geo = b.geometry();
   geo.userData.gates = gates;
   return geo;
+}
+
+/** Half a gate, torn from the other: its pole at 0, knocked out of the snow,
+ *  and its end of the panel, to +x (ski-wreck.js). */
+export function gateHalf(hex) {
+  const b = new Builder();
+  box(b, -0.22, 0.22, -1, 6.4, -0.22, 0.22, hex);
+  for (const toward of [false, true]) {
+    // (ragged where it tore)
+    for (const [y0, y1, x0, x1] of [
+      [3.2, 4.1, 4.2, 5.3],
+      [4.1, 5, 5.3, 4.1],
+      [5, 6, 4.1, 5.2],
+    ]) {
+      b.quad(
+        [0, y0, 0],
+        [x0, y0, 0],
+        [x1, y1, 0],
+        [0, y1, 0],
+        hex,
+        [2, 4, -5],
+        toward
+      );
+    }
+  }
+  return b.geometry();
 }
 
 /** The sign where a run round the mountain leaves the one straight down: a

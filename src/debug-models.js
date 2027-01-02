@@ -106,6 +106,7 @@ import {
   cabinModel,
   forkSignModel,
   forkSignPieces,
+  gateHalf,
   skierModel,
   stationModel,
 } from '../cable-models.js';
@@ -1763,6 +1764,10 @@ function viewModel(type, e, colorSeed = 0) {
         const body = new THREE.Mesh(skierModel(), boatMat);
         body.position.set(14, 0, 4);
         previewGroup.add(new THREE.Mesh(forkSignModel(), boatMat), body);
+        // (half a slalom gate, as you leave those)
+        const half = new THREE.Mesh(gateHalf(0xd2372c), boatMat);
+        half.position.set(22, 0, 4);
+        previewGroup.add(half);
         // and in the pieces a skier leaves of it, a little apart
         for (const {geo, at} of forkSignPieces()) {
           const piece = new THREE.Mesh(geo, boatMat);

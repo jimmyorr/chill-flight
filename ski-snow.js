@@ -12,7 +12,7 @@ import {onTopOfSnow} from './tire-tracks.js';
 import {Builder} from './rail-models.js';
 import {box} from './ferry-models.js';
 import {runAt} from './cable-logic.js';
-import {newBendy} from './ski-wreck-logic.js';
+import {newPole} from './ski-wreck-logic.js';
 import {JUMP, jumpHeight, jumpsAt, jumpsOn} from './ski-jumps.js';
 
 const SNOW = new THREE.Color(0xdadbe8);
@@ -25,9 +25,10 @@ const ALONG = [
 const ACROSS = [-1.03, -0.86, -0.68, -0.4, 0, 0.4, 0.68, 0.86, 1.03];
 const EACH = ALONG.length * ACROSS.length;
 
-function pennant() {
+/** A jump's pennant on its pole, which goes down to `foot`. */
+export function pennant(foot = -3) {
   const b = new Builder();
-  box(b, -0.17, 0.17, -3, 10.2, -0.17, 0.17, 0x5f3d29);
+  box(b, -0.17, 0.17, foot, 10.2, -0.17, 0.17, 0x5f3d29);
   for (const toward of [false, true]) {
     b.quad(
       [0, 10, 0],
@@ -129,17 +130,11 @@ export function snowOn(line) {
   }
 
   const m = new THREE.Matrix4();
-  // The pennants' poles, which give when you ski into them (ski-wreck.js)
+  // The pennants' poles, which you can knock out of the snow (ski-wreck.js)
   const poles = [];
-  const turn = new THREE.Quaternion();
-  const over = new THREE.Quaternion();
-  const axis = new THREE.Vector3();
-  const one = new THREE.Vector3(1, 1, 1);
-  const UP = new THREE.Vector3(0, 1, 0);
   function standPole(pole) {
-    turn.setFromAxisAngle(UP, pole.yaw);
-    over.setFromAxisAngle(axis.set(pole.uz, 0, -pole.ux), pole.angle);
-    m.compose(pt.set(pole.a.x, pole.y, pole.a.z), over.multiply(turn), one);
+    m.makeRotationY(pole.yaw).setPosition(pole.a.x, pole.y, pole.a.z);
+    if (pole.broken) m.makeScale(0, 0, 0);
     flags.setMatrixAt(pole.slot, m);
     flags.instanceMatrix.needsUpdate = true;
   }
@@ -165,10 +160,10 @@ export function snowOn(line) {
         runAt(line, jump.down, off, at);
         const n = slot * 2 + side;
         const foot = {x: at.x, z: at.z};
-        const pole = (poles[n] ??= Object.assign(newBendy(foot, foot, 0, 10), {
+        const pole = (poles[n] ??= Object.assign(newPole(foot, foot, 0, 10), {
           slot: n,
           yaw: line.yaw + (side ? 0.5 : -0.5) + Math.PI / 2,
-          bend: standPole,
+          stand: standPole,
         }));
         pole.y = drawnGroundHeight(at.x, at.z);
         standPole(pole);

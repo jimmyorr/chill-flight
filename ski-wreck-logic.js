@@ -1,6 +1,6 @@
 // --- WHAT A SKIER RUNS INTO: THE MATHS ---
 // Signposts snap and their boards fly (ski-wreck.js draws the pieces), the
-// slalom gates and the jumps' pennants bend over and spring back, and other
+// slalom gates and the jumps' pennants are knocked out of the snow, and other
 // skiers get a shove. No THREE.js or page here (npm run test:ski).
 import {closestOnSegment} from './breakables-logic.js';
 
@@ -25,10 +25,8 @@ export const WRECK = {
   GRAVITY: 46,
   BOUNCE: 0.34,
   RUB: 0.62,
-  // The bendy poles: how stiff, how soon they're still, and the furthest over
-  SPRING: 95,
-  CALM: 4.2,
-  OVER: 1.25,
+  // The speed left after a gate or a pennant
+  LIGHT: 0.95,
   // Another skier: how near you come (units), and how much each gives
   ROOM: 3.4,
   SHOVE: 0.6,
@@ -116,72 +114,27 @@ export function stepPiece(p, dt, ground, half) {
   return into;
 }
 
-/** A pole that gives: {a, b} its feet ({x, z}, the same for a lone one) and
- *  its height, foot at `y`. */
-export const newBendy = (a, b, y, tall) => ({
-  ...{a, b, y, tall},
-  ux: 0, // the way it's pushed
-  uz: 1,
-  angle: 0, // how far over, in radians
-  rate: 0,
-  since: 9, // seconds since it was last hit
-});
+/** Something light that's knocked out of the snow: {a, b} its feet ({x, z},
+ *  the same for a lone pole) and its height, foot at `y`. */
+export const newPole = (a, b, y, tall) => ({a, b, y, tall, broken: false});
 
-/** Whether you run into one between `from` and where `s` is, and bends it. */
-export function bendPole(pole, s, from) {
-  if (pole.since < 0.5 || s.y > pole.y + pole.tall) return false;
+/** Where between its feet (0 to 1) you run into one, going from `from` to
+ *  where `s` is, or -1. */
+export function hitsPole(pole, s, from) {
   const {a, b} = pole;
+  if (pole.broken || s.y > pole.y + pole.tall) return -1;
   const mx = (a.x + b.x) / 2;
   const mz = (a.z + b.z) / 2;
   const half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
-  if (Math.hypot(s.x - mx, s.z - mz) > half + 14) return false;
-  const reach = WRECK.WIDE;
-  let hit = false;
+  if (Math.hypot(s.x - mx, s.z - mz) > half + 14) return -1;
   // (a few places along the frame's way: poles stand well apart)
-  for (let i = 1; i <= 4 && !hit; i++) {
-    const x = from.x + ((s.x - from.x) * i) / 4;
-    const z = from.z + ((s.z - from.z) * i) / 4;
+  for (let i = 1; i <= 8; i++) {
+    const x = from.x + ((s.x - from.x) * i) / 8;
+    const z = from.z + ((s.z - from.z) * i) / 8;
     const at = closestOnSegment(a.x, a.z, b.x, b.z, x, z, _near);
-    const cx = a.x + (b.x - a.x) * at.t;
-    const cz = a.z + (b.z - a.z) * at.t;
-    hit = Math.hypot(x - cx, z - cz) < reach;
+    if (at.distSq < WRECK.WIDE ** 2) return at.t;
   }
-  if (!hit) return false;
-  const speed = Math.hypot(s.vx, s.vz) || 1;
-  pole.ux = s.vx / speed;
-  pole.uz = s.vz / speed;
-  // A gate can only fold square to itself
-  if (half > 0.1) {
-    const nx = (b.z - a.z) / (2 * half);
-    const nz = -(b.x - a.x) / (2 * half);
-    const way = pole.ux * nx + pole.uz * nz < 0 ? -1 : 1;
-    pole.ux = nx * way;
-    pole.uz = nz * way;
-  }
-  pole.angle = Math.max(0, pole.angle);
-  pole.rate = clamp(speed * 0.22, 4, 14);
-  pole.since = 0;
-  return true;
-}
-
-/** Springs it back. Returns whether it has moved. */
-export function stepBendy(pole, dt) {
-  pole.since += dt;
-  if (!pole.angle && !pole.rate) return false;
-  const n = Math.ceil(dt * 120);
-  for (let i = 0; i < n; i++) {
-    const h = dt / n;
-    pole.rate -= (pole.angle * WRECK.SPRING + pole.rate * WRECK.CALM) * h;
-    pole.angle += pole.rate * h;
-    if (pole.angle > WRECK.OVER) {
-      pole.angle = WRECK.OVER;
-      pole.rate = Math.min(0, pole.rate);
-    }
-  }
-  if (Math.abs(pole.angle) < 0.004 && Math.abs(pole.rate) < 0.05) {
-    pole.angle = pole.rate = 0;
-  }
-  return true;
+  return -1;
 }
 
 /** You against another skier at `p` ({x, y, z, yaw, speed}): both give way.

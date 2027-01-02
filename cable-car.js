@@ -24,7 +24,7 @@ import {globalInstancer} from './terrain-chunks.js';
 import {boatMat} from './boat-models.js';
 import {CABLE, RUN, cabinAt, runLength} from './cable-logic.js';
 import {moveSkier, newcomer} from './ski-crowd.js';
-import {newBendy} from './ski-wreck-logic.js';
+import {newPole} from './ski-wreck-logic.js';
 import {branchSigns} from './branch-logic.js';
 import {forkSign, wayRoundLength} from './round-logic.js';
 import {
@@ -106,7 +106,7 @@ function cableCar(line) {
   let middle;
   let roam = line.length / 2; // how far from there anyone skis
   let gates;
-  const bendy = []; // the gates, which give (ski-wreck.js)
+  const gatesAt = []; // each, to knock over (ski-wreck.js)
   let sign;
   let signAt; // {x, z, yaw}, where two runs part
   let signs; // where the branches leave them
@@ -171,10 +171,11 @@ function cableCar(line) {
       gates.setMatrixAt(0, _m.makeTranslation(line.x0, line.y0, line.z0));
       const {position} = gates.geometry.attributes;
       const upright = position.array.slice();
-      for (const {from, count, feet, y} of gates.geometry.userData.gates) {
-        bendy.push(
-          Object.assign(newBendy(...feet, y, 6.4), {
-            bend: (gate) => bendGate(gate, position, upright, from, count),
+      for (const {from, count, feet, y, hex} of gates.geometry.userData.gates) {
+        gatesAt.push(
+          Object.assign(newPole(...feet, y, 6.4), {
+            hex,
+            stand: (gate) => standGate(gate, position, upright, from, count),
           })
         );
       }
@@ -277,20 +278,10 @@ function cableCar(line) {
     }
   }
 
-  // A gate's corners, turned about its feet as far as it's bent
-  function bendGate(gate, position, upright, from, count) {
-    const {a, ux, uz, y, angle} = gate;
-    const sin = Math.sin(angle);
-    const cos = Math.cos(angle) - 1;
-    for (let i = from * 3; i < (from + count) * 3; i += 3) {
-      const up = upright[i + 1] + line.y0 - y;
-      const along =
-        (upright[i] + line.x0 - a.x) * ux +
-        (upright[i + 2] + line.z0 - a.z) * uz;
-      const push = along * cos + up * sin;
-      position.array[i] = upright[i] + ux * push;
-      position.array[i + 1] = upright[i + 1] + up * cos - along * sin;
-      position.array[i + 2] = upright[i + 2] + uz * push;
+  // A gate's corners where they belong, or all in one place once it's gone
+  function standGate(gate, position, upright, from, count) {
+    for (let i = from * 3; i < (from + count) * 3; i++) {
+      position.array[i] = upright[gate.broken ? from * 3 + (i % 3) : i];
     }
     position.addUpdateRange(from * 3, count * 3);
     position.needsUpdate = true;
@@ -548,7 +539,7 @@ function cableCar(line) {
   };
   return {
     ...{line, snow, lights, signAt, branchesAt, landmarks, update, forEachPart},
-    ...{clearTheWay, boardCabin, moveCabin, breakSign, bendy, people},
+    ...{clearTheWay, boardCabin, moveCabin, breakSign, gatesAt, people},
   };
 }
 
