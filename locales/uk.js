@@ -1478,8 +1478,6 @@ export default {
   'Chill mode off': 'Спокійний режим вимкнено',
   'Hold to cast': 'Утримуйте для закидання',
   'Reeling in...': 'Підмотування...',
-  'It slipped the hook! Ease off when it pulls':
-    'Зірвалася з гачка! Послаб, коли тягне',
   'Hook!': 'Клює!',
   'Ease off': 'Послабити',
   'Hold to reel': 'Утримуйте, щоб змотувати',

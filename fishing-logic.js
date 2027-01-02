@@ -23,11 +23,11 @@ export const LANDING_LEAP_TIME = 0.56; // joyful 3D fish leap out of water into 
 export const BITE_WINDOW = 4.8; // generous, low-stress hook window (seconds)
 export const SHARP_HOOK_WINDOW = 1.15; // crisp reaction window for sharp-hook boost
 export const FISH_LEAP_DURATION = 0.78; // mid-fight airborne breach duration
-export const OVER_TENSION_ESCAPE_TIME = 1.45; // sustained redline before fighting fish slips hook
+export const OVER_TENSION_ESCAPE_TIME = 0.95; // sustained redline before fighting fish slips hook
 export const CATCH_DISMISS_GUARD = 0.45; // ignore accidental dismiss right at landing
 export const CATCH_DISPLAY_TIME = 5.5; // chill-mode showcase display duration
 export const SWIRL_RADIUS = 10.5; // bonus landing radius around a rising-fish swirl
-export const SIGHT_CAST_RADIUS = 18.0; // landing near a cruising fish hooks its attention fast
+export const SIGHT_CAST_RADIUS = 14.0; // landing near a cruising fish hooks its attention fast
 export const BOIL_RADIUS = 30.0; // radius of a pelican pelagic feeding boil
 export const SWIRL_LIFETIME = 16.0; // seconds a surface swirl stays active
 export const TROPHY_RATIO = 0.85; // top 15% of a species' size span earns Trophy badge
@@ -1418,7 +1418,7 @@ function spawnWaterFishEntry(
     depth = getElevation ? waterLevel - getElevation(homeX, homeZ) : 10;
   } else {
     const maxCast = spotCastMax(spotId);
-    const spread = spotId === 'boat' ? 1.55 : 0.86;
+    const spread = spotId === 'boat' ? Math.PI : spotId === 'pier' ? 1.1 : 0.9;
     let found = false;
     for (let tries = 0; tries < 18; tries++) {
       const aimOff = (rng() - 0.5) * spread * 2;
@@ -1932,14 +1932,14 @@ export function twitchLine(fs) {
   fs.twitchImpulse = 1.0;
 
   // Draw the nearest visible fish sharply toward the popped bobber
-  const near = findNearFish(fs.waterFish, fs.bobber.x, fs.bobber.z, 52);
+  const near = findNearFish(fs.waterFish, fs.bobber.x, fs.bobber.z, 46);
   if (near) {
     fs.targetFishId = near.id;
     fs.sightCast = true;
     const dFish = Math.hypot(near.x - fs.bobber.x, near.z - fs.bobber.z);
-    fs.waitElapsed += dFish < 12 ? 1.85 : 1.25;
+    fs.waitElapsed += dFish < 12 ? 1.65 : 1.1;
   } else {
-    fs.waitElapsed += 0.95;
+    fs.waitElapsed += 0.85;
   }
   return 'twitch';
 }
@@ -1991,8 +1991,8 @@ function beginReeling(fs, now, allowSharpBonus = true) {
   fs.effortTimer = inanimate
     ? 99
     : style === 'dart'
-      ? 0.95 + fs.rng() * 0.45
-      : 1.25 + fs.rng() * 0.45;
+      ? 0.38 + fs.rng() * 0.24
+      : 0.48 + fs.rng() * 0.28;
   fs.leapsLeft = inanimate
     ? 0
     : style === 'dart' || catchItem.isLegend
@@ -2159,7 +2159,7 @@ export function stepFishing(
         SIGHT_CAST_RADIUS
       );
       const midFish =
-        closeFish || findNearFish(fs.waterFish, fs.bobber.x, fs.bobber.z, 48);
+        closeFish || findNearFish(fs.waterFish, fs.bobber.x, fs.bobber.z, 38);
 
       fs.inSwirl = Boolean(hitSwirl || hitBoil);
       fs.inBoil = Boolean(hitBoil);
@@ -2167,16 +2167,16 @@ export function stepFishing(
       fs.targetFishId = midFish ? midFish.id : null;
 
       if (closeFish || hitBoil) {
-        fs.waitDuration = 1.4 + fs.rng() * 1.4;
+        fs.waitDuration = 5.0 + fs.rng() * 3.0;
       } else if (hitSwirl) {
-        fs.waitDuration = 2.4 + fs.rng() * 1.8;
+        fs.waitDuration = 5.2 + fs.rng() * 3.0;
       } else if (midFish) {
-        fs.waitDuration = 2.8 + fs.rng() * 2.2;
+        fs.waitDuration = 8.5 + fs.rng() * 4.0;
       } else {
-        fs.waitDuration = 4.0 + fs.rng() * 3.0;
+        fs.waitDuration = 12.0 + fs.rng() * 6.0;
       }
-      fs.nibblesLeft = 1 + (fs.rng() < 0.5 ? 1 : 0);
-      fs.nextNibbleAt = fs.waitDuration * (0.46 + fs.rng() * 0.18);
+      fs.nibblesLeft = 1 + (fs.rng() < 0.75 ? 1 : 0);
+      fs.nextNibbleAt = fs.waitDuration * (0.38 + fs.rng() * 0.18);
       events.push('landed');
       if (fs.inSwirl) events.push('swirl_hit');
       if (fs.sightCast) events.push('sight_cast');
@@ -2227,7 +2227,7 @@ export function stepFishing(
       fs.nibblesLeft--;
       fs.nextNibbleAt =
         fs.waitElapsed +
-        Math.max(0.75, (fs.waitDuration - fs.waitElapsed) * 0.55);
+        Math.max(1.2, (fs.waitDuration - fs.waitElapsed) * 0.55);
       events.push('nibble');
     }
     if (fs.waitElapsed >= fs.waitDuration) {
@@ -2262,9 +2262,9 @@ export function stepFishing(
       fs.phase = 'waiting';
       fs.phaseTime = 0;
       fs.waitElapsed = 0;
-      fs.waitDuration = 3.5 + fs.rng() * 3.2;
+      fs.waitDuration = 6.5 + fs.rng() * 4.0;
       fs.nibblesLeft = 1;
-      fs.nextNibbleAt = fs.waitDuration * 0.55;
+      fs.nextNibbleAt = fs.waitDuration * 0.5;
       fs.targetFishId = null;
       events.push('swam_away');
     }
@@ -2289,23 +2289,24 @@ export function stepFishing(
         fs.fishLeap = 0;
         fs.fishLeapHeight = 0;
         fs.effortTimer -= delta;
-        if (fs.effortTimer <= 0 && fs.reelProgress < 0.88) {
+        if (fs.effortTimer <= 0 && fs.reelProgress < 0.9) {
           fs.fishEffort = 'pulling';
           const basePull =
             fs.fightStyle === 'heavy'
-              ? 1.55
+              ? 1.85
               : fs.fightStyle === 'pulse'
-                ? 0.9
-                : 1.25;
+                ? 1.35
+                : 1.6;
           fs.effortTimer = basePull + fs.rng() * 0.55;
           fs.swayDir = fs.rng() < 0.5 ? -1 : 1;
           fs.fishRunDir = fs.swayDir;
           events.push('fish_pull');
         }
       } else if (fs.fishEffort === 'pulling') {
-        // Counter-leaning opposite the run tires the fish fastest (~2.3x);
-        // easing off also tires it (~1.6x) vs brute-forcing against the run (0.65x)
-        const drainRate = countering ? 2.3 : pullingNow ? 0.65 : 1.6;
+        // Counter-leaning opposite the run tires the fish fastest (~2.4x);
+        // easing off also tires it cleanly (~1.8x). Brute-forcing straight
+        // against the run barely tires it (0.08x) so you must lean or ease off.
+        const drainRate = countering ? 2.4 : pullingNow ? 0.08 : 1.8;
         fs.effortTimer -= delta * drainRate;
         if (fs.effortTimer <= 0) {
           const canLeap =
@@ -2324,7 +2325,7 @@ export function stepFishing(
             fs.fishEffort = 'resting';
             fs.fishRunDir = 0;
             fs.effortTimer =
-              (fs.fightStyle === 'pulse' ? 1.35 : 1.75) + fs.rng() * 0.7;
+              (fs.fightStyle === 'pulse' ? 1.25 : 1.6) + fs.rng() * 0.65;
             events.push('fish_rest');
           }
         }
@@ -2341,7 +2342,7 @@ export function stepFishing(
           fs.fishLeap = 0;
           fs.fishLeapHeight = 0;
           fs.fishRunDir = 0;
-          fs.effortTimer = 2.1 + fs.rng() * 0.6;
+          fs.effortTimer = 2.0 + fs.rng() * 0.6;
           events.push('fish_splashdown');
           events.push('fish_rest');
         }
@@ -2353,12 +2354,12 @@ export function stepFishing(
       Math.min(1.62, Math.sqrt((fs.hookDist || 64) / 64))
     );
     const baseRate =
-      (fs.isInanimate ? 0.42 : [0.38, 0.3, 0.24][fs.fightTier] || 0.3) /
+      (fs.isInanimate ? 0.42 : [0.36, 0.29, 0.24][fs.fightTier] || 0.29) /
       distFactor;
 
     if (fs.fishEffort === 'resting') {
       fs.dragSlipping = false;
-      fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.5);
+      fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 1.5);
       if (pullingNow) {
         fs.reelProgress = Math.min(1, fs.reelProgress + baseRate * delta);
         fs.tension = Math.min(0.45, fs.tension + delta * 0.4);
@@ -2367,12 +2368,17 @@ export function stepFishing(
       }
       fs.fishSway += (0 - fs.fishSway) * Math.min(1, delta * 3.2);
     } else if (fs.fishEffort === 'leaping') {
-      fs.dragSlipping = false;
       fs.fishSway += (0 - fs.fishSway) * Math.min(1, delta * 2.0);
       if (pullingNow) {
-        fs.tension = Math.min(0.95, fs.tension + delta * 0.42);
+        // Reefing on a jumping fish spikes tension and strips line back out (no fail state)
+        fs.tension = Math.min(1, fs.tension + delta * 0.95);
+        fs.dragSlipping = fs.tension > 0.62;
+        if (fs.dragSlipping) {
+          fs.reelProgress = Math.max(0.06, fs.reelProgress - delta * 0.24);
+        }
       } else {
-        fs.tension = Math.max(0.1, fs.tension - delta * 1.25);
+        fs.dragSlipping = false;
+        fs.tension = Math.max(0.1, fs.tension - delta * 1.4);
         fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.4);
       }
     } else {
@@ -2383,51 +2389,47 @@ export function stepFishing(
       if (pullingNow && countering) {
         // Fighting the fish on the rod bend: controlled tension + steady gain!
         fs.dragSlipping = false;
-        fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.0);
-        const sweetTension = 0.56;
-        fs.tension += (sweetTension - fs.tension) * Math.min(1, delta * 3.5);
+        fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.4);
+        const sweetTension = 0.52;
+        fs.tension += (sweetTension - fs.tension) * Math.min(1, delta * 4.0);
         fs.reelProgress = Math.min(
           1,
-          fs.reelProgress + baseRate * 0.58 * delta
+          fs.reelProgress + baseRate * 0.62 * delta
         );
       } else if (pullingNow) {
-        fs.tension = Math.min(1, fs.tension + delta * 0.55);
-        if (fs.tension > 0.72) {
-          // Drag clutch slips and strips line back; sustained redline on
-          // fighting fish (tier >= 1) lets the fish gently slip the hook
+        const wrongWay =
+          fs.fishRunDir !== 0 && fs.rodLean * fs.fishRunDir > 0.25;
+        fs.tension = Math.min(
+          1,
+          fs.tension + delta * (wrongWay ? 1.25 : 0.95 + fs.fightTier * 0.14)
+        );
+        if (fs.tension > 0.62) {
+          // Chill zero-fail tension: drag clutch screams and the fish visibly
+          // strips line back out until you lean opposite or ease off.
           fs.dragSlipping = true;
-          fs.reelProgress = Math.max(0.06, fs.reelProgress - delta * 0.12);
-          if (!fs.isInanimate && fs.fightTier >= 1 && fs.tension >= 0.98) {
+          fs.reelProgress = Math.max(
+            0.06,
+            fs.reelProgress - delta * (0.28 + fs.fightTier * 0.06)
+          );
+          if (!fs.isInanimate && fs.tension >= 0.9) {
             fs.overTensionTime += delta;
             if (fs.overTensionTime >= OVER_TENSION_ESCAPE_TIME) {
-              fs.phase = 'idle';
-              fs.phaseTime = 0;
-              fs.hookedCatch = null;
-              fs.tension = 0;
               fs.overTensionTime = 0;
-              fs.dragSlipping = false;
-              fs.actionHeld = false;
-              fs.rodLean = 0;
-              fs.fishRunDir = 0;
-              fs.fishLeap = 0;
-              fs.fishLeapHeight = 0;
-              fs.chillTimer = 0;
-              events.push('escaped');
-              return events;
+              fs.reelProgress = Math.max(0.06, fs.reelProgress - 0.08);
+              events.push('line_slip');
             }
           }
         } else {
           fs.dragSlipping = false;
-          fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 1.2);
           fs.reelProgress = Math.min(
             1,
-            fs.reelProgress + baseRate * 0.22 * delta
+            fs.reelProgress + baseRate * 0.08 * delta
           );
         }
       } else {
         fs.dragSlipping = false;
-        fs.tension = Math.max(0, fs.tension - delta * 1.15);
-        fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.2);
+        fs.tension = Math.max(0, fs.tension - delta * 1.4);
+        fs.overTensionTime = Math.max(0, fs.overTensionTime - delta * 2.4);
       }
     }
 

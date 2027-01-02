@@ -173,6 +173,8 @@ const FLAT_CURIO_SHAPES = new Set(['compass', 'starfish', 'turtle']);
 // Shared vertical swell scale between the fishing water vertex shader,
 // floating bobber, and buoyant skiff so nothing slices or drifts apart.
 const SPOT_SWELL_SCALE = {pond: 0.06, pier: 0.45, boat: 0.85};
+// Unified horizontal look and cast range per spot (boat sits in 360-degree open water)
+const SPOT_LOOK_YAW_LIMIT = {pond: 0.95, pier: 1.15};
 
 const params = new URLSearchParams(window.location.search);
 const fishingParam = params.get('fishing');
@@ -1602,6 +1604,14 @@ function ensureUI() {
   // Action button: tap/hold to cast, short tap to twitch / hold to retrieve,
   // tap to hook, hold & slide sideways to reel and lean the rod!
   let waitHoldTimer = 0;
+  actionBtn.addEventListener(
+    'touchstart',
+    (e) => {
+      // Prevent iOS Safari double-tap zoom on rapid twitch taps (uses Pointer Events)
+      if (e.cancelable) e.preventDefault();
+    },
+    {passive: false}
+  );
   actionBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     actionBtn.blur();
@@ -1750,7 +1760,7 @@ function ensureUI() {
         g.mode = 'pull';
         showCatchCard(null);
         showCatchModel(null);
-        fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
+        fstate.castAimOffset = clampLookYaw(look.yaw);
         startCharge(fstate, true);
         setDirectCharge(
           fstate,
@@ -1774,7 +1784,7 @@ function ensureUI() {
         THREE.MathUtils.clamp((down - 18) / pullSpan(), 0.02, 1)
       );
       // Smoothly fine-tune cast aim while holding pull-back (matches golf.js)
-      look.yaw = THREE.MathUtils.clamp(look.yaw - dx * 0.0024, -1.05, 1.05);
+      look.yaw = clampLookYaw(look.yaw - dx * 0.0024);
       return;
     }
     look.drag(dx, dy);
@@ -2123,9 +2133,12 @@ function updateActionUI() {
 
   const showFight = p === 'reeling';
   ui.fightEl.hidden = !showFight;
-  const danger =
-    showFight && (fstate.dragSlipping || fstate.overTensionTime > 0.05);
   const sweet = showFight && fstate.countering;
+  const danger =
+    showFight &&
+    (fstate.dragSlipping ||
+      fstate.overTensionTime > 0.02 ||
+      (fstate.fishEffort !== 'resting' && fstate.tension > 0.65 && !sweet));
   if (showFight) {
     ui.reelFillEl.style.width = `${Math.round(fstate.reelProgress * 100)}%`;
     ui.reelEl.classList.toggle('pulling', fstate.fishEffort === 'pulling');
@@ -2296,14 +2309,20 @@ function showCatchModel(item) {
   dripAccum = 0;
 }
 
-function castOriginWorld() {
+function clampLookYaw(yaw) {
+  const lim = spot ? SPOT_LOOK_YAW_LIMIT[spot.id] : 0.95;
+  return lim ? THREE.MathUtils.clamp(yaw, -lim, lim) : yaw;
+}
+
+function castOriginWorld(aimYaw = null) {
   const eye = FISHING_EYE[spot.id];
-  const yaw = anchorYaw();
-  const sin = Math.sin(yaw);
-  const cos = Math.cos(yaw);
+  const baseYaw = anchorYaw();
+  const seatX = anchorX() + Math.sin(baseYaw) * eye.z;
+  const seatZ = anchorZ() + Math.cos(baseYaw) * eye.z;
+  const yaw = aimYaw ?? baseYaw;
   return {
-    x: anchorX() + sin * (eye.z + 8),
-    z: anchorZ() + cos * (eye.z + 8),
+    x: seatX + Math.sin(yaw) * 8,
+    z: seatZ + Math.cos(yaw) * 8,
   };
 }
 
@@ -2327,7 +2346,7 @@ function handleDismissCatch(action = 'keep') {
   showCatchModel(null);
   if (res === 'released') {
     playFishingRelease();
-    const orig = castOriginWorld();
+    const orig = castOriginWorld(anchorYaw() + clampLookYaw(look.yaw));
     spawnRipple(ripples, orig.x, orig.z, waterUniforms.uTime.value, 0.85);
     emitSplash(orig.x, WATER_LEVEL + 0.25, orig.z, 7, {
       color: SPRAY_COLOR,
@@ -2367,7 +2386,7 @@ function handleActionPress() {
   if (fstate.phase === 'idle') {
     showCatchCard(null);
     showCatchModel(null);
-    fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
+    fstate.castAimOffset = clampLookYaw(look.yaw);
     if (startCharge(fstate)) {
       uiImpactHaptic('LIGHT');
       updateActionUI();
@@ -2391,10 +2410,12 @@ function handleActionPress() {
 function handleActionRelease() {
   if (!fstate || !spot) return;
   if (fstate.phase === 'charging') {
-    const orig = castOriginWorld();
-    fstate.castAimOffset = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
+    const aim = clampLookYaw(look.yaw);
+    const baseYaw = anchorYaw();
+    const orig = castOriginWorld(baseYaw + aim);
+    fstate.castAimOffset = aim;
     if (
-      releaseCast(fstate, orig.x, orig.z, anchorYaw(), WATER_LEVEL, (angle) =>
+      releaseCast(fstate, orig.x, orig.z, baseYaw, WATER_LEVEL, (angle) =>
         waterCapFor(orig, angle)
       )
     ) {
@@ -2911,7 +2932,7 @@ function stepFishingFrame(delta) {
   // Update look camera (suppress arrow-key look while rowing or leaning the rod)
   const allowKeyLook = !boat?.rowingMode && fstate.phase !== 'reeling';
   look.update(dt, allowKeyLook ? keyDown : noKeys);
-  look.yaw = THREE.MathUtils.clamp(look.yaw, -1.35, 1.35);
+  look.yaw = clampLookYaw(look.yaw);
 
   // Real sight-fishing fish cruising & surfacing across all spots
   const fishRises = stepWaterFish(
@@ -3037,17 +3058,18 @@ function stepFishingFrame(delta) {
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.5);
     } else if (ev === 'swam_away') {
       spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 0.6);
-    } else if (ev === 'escaped') {
-      showFightModel(null);
-      playFishingRelease();
+    } else if (ev === 'line_slip') {
+      playFishingDrag();
       uiImpactHaptic('MEDIUM');
-      spawnRipple(ripples, fstate.bobber.x, fstate.bobber.z, wTime, 1.35);
-      emitSplash(fstate.bobber.x, WATER_LEVEL + 0.3, fstate.bobber.z, 10, {
+      spawnRipple(ripples, fstate.fishX, fstate.fishZ, wTime, 1.35);
+      emitSplash(fstate.fishX, WATER_LEVEL + 0.3, fstate.fishZ, 10, {
         color: SPRAY_COLOR,
         speed: 12,
         size: 0.5,
       });
-      showHint(t('It slipped the hook! Ease off when it pulls'), 3400);
+      if (!fstate.chillMode) {
+        showHint(t('Lean rod opposite the run'), 2600);
+      }
     } else if (ev === 'landing') {
       showFightModel(null);
       const special =
@@ -3290,7 +3312,7 @@ function stepFishingFrame(delta) {
   rodStow += (wantStow - rodStow) * Math.min(1, dt * (wantStow ? 5.2 : 6.8));
 
   let rodPitch;
-  let rodYaw = look.yaw * 0.35 + 0.04;
+  let rodYaw = look.yaw + 0.04;
   let targetBend;
   let targetSway = 0;
   if (fstate.phase === 'charging') {
@@ -3314,7 +3336,9 @@ function stepFishingFrame(delta) {
     const leaping = fstate.fishEffort === 'leaping';
     // Visually swing the rod opposite the run as the player leans left/right!
     rodYaw += -fstate.rodLean * 0.46;
-    const shudder = fstate.dragSlipping ? Math.sin(fstate.time * 28) * 0.05 : 0;
+    const shudder = fstate.dragSlipping
+      ? Math.sin(fstate.time * 28) * 0.065
+      : 0;
     rodPitch = leaping
       ? 0.28 + Math.sin(fstate.time * 10) * 0.04
       : pulling
@@ -3352,13 +3376,17 @@ function stepFishingFrame(delta) {
   rodSway += (targetSway - rodSway) * bendRate;
   deformRodGeometry(p.rodGeo, rodBend, rodSway, _tipLocal);
 
-  // Tuck rod cleanly aside during catch showcase or boat rowing
+  // Pivot the rod around the angler's eye so it stays cleanly in hand as you look around
   rodYaw -= rodStow * 0.78;
   rodPitch -= rodStow * 0.72;
+  const rxOff = -2.55 - rodStow * 1.15;
+  const rzOff = 2.08;
+  const cL = Math.cos(look.yaw);
+  const sL = Math.sin(look.yaw);
   _tmpVec.set(
-    eye.x - 2.55 - rodStow * 1.15,
+    eye.x + rxOff * cL + rzOff * sL,
     eye.y - 2.18 - rodStow * 0.95 + breath * 0.6,
-    eye.z + 2.08
+    eye.z - rxOff * sL + rzOff * cL
   );
   _tmpVec.applyMatrix4(_deckMatrix);
   p.rodPivot.position.copy(_tmpVec);
@@ -3372,11 +3400,12 @@ function stepFishingFrame(delta) {
 
   // Diegetic water landing ring + dotted cast trajectory arc while aiming
   if (fstate.phase === 'charging') {
-    const aim = THREE.MathUtils.clamp(look.yaw, -0.65, 0.65);
+    const aim = clampLookYaw(look.yaw);
     const castYaw = curYaw + aim;
-    const dist = castDistanceFor(fstate.charge, maxDistAt(castYaw));
-    const rx = orig.x + Math.sin(castYaw) * dist;
-    const rz = orig.z + Math.cos(castYaw) * dist;
+    const castOrig = castOriginWorld(castYaw);
+    const dist = castDistanceFor(fstate.charge, waterCapFor(castOrig, castYaw));
+    const rx = castOrig.x + Math.sin(castYaw) * dist;
+    const rz = castOrig.z + Math.cos(castYaw) * dist;
     const waveY =
       WATER_LEVEL +
       waterSwell(rx, rz, wTime, spot.waterDepth || 4, _swellOut).height *

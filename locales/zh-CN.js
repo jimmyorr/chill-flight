@@ -1411,7 +1411,6 @@ export default {
   'Chill mode off': '悠闲模式已关闭',
   'Hold to cast': '按住抛竿',
   'Reeling in...': '收线中...',
-  'It slipped the hook! Ease off when it pulls': '脱钩了！鱼拉扯时记得松手',
   'Hook!': '咬钩了！',
   'Ease off': '松一松',
   'Hold to reel': '按住收线',

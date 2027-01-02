@@ -1481,8 +1481,6 @@ export default {
   'Chill mode off': 'Modo tranquilo desligado',
   'Hold to cast': 'Segure para arremessar',
   'Reeling in...': 'Recolhendo...',
-  'It slipped the hook! Ease off when it pulls':
-    'Escapou do anzol! Alivie quando puxar',
   'Hook!': 'Fisgou!',
   'Ease off': 'Alivie a linha',
   'Hold to reel': 'Segure para recolher',

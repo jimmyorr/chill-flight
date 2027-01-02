@@ -1489,8 +1489,6 @@ export default {
   'Chill mode off': 'Mode santai mati',
   'Hold to cast': 'Tahan untuk melempar',
   'Reeling in...': 'Menggulung...',
-  'It slipped the hook! Ease off when it pulls':
-    'Terlepas dari kail! Kendurkan saat ikan menarik',
   'Hook!': 'Sambar!',
   'Ease off': 'Kendurkan',
   'Hold to reel': 'Tahan untuk menggulung',

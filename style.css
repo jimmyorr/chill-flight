@@ -6444,6 +6444,14 @@ body:is(.photo-mode, .riding)
     -apple-system,
     sans-serif;
 }
+#golf button,
+#fishing button,
+#skiing button,
+#gliding button,
+.seat-view button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 #photo-mode[hidden],
 .seat-view[hidden],
 #golf [hidden],
@@ -7131,6 +7139,7 @@ body:is(.photo-mode, .riding)
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  touch-action: none;
 }
 .fishing-fight {
   display: flex;
@@ -7210,7 +7219,9 @@ body:is(.photo-mode, .riding)
   background: linear-gradient(90deg, #7de8cf, #ffd97d);
 }
 .fishing-reel.danger {
-  border-color: rgba(255, 118, 102, 0.95);
+  border-color: rgba(255, 118, 102, 0.98);
+  box-shadow: 0 0 12px rgba(255, 100, 84, 0.55);
+  animation: fishing-danger-pulse 0.28s ease-in-out infinite alternate;
 }
 .fishing-reel.danger i {
   background: linear-gradient(90deg, #e86254, #ff9982);
@@ -7220,6 +7231,7 @@ body:is(.photo-mode, .riding)
   align-items: center;
   justify-content: center;
   gap: 10px;
+  touch-action: none;
 }
 .fishing-row-btn {
   display: inline-flex;
@@ -7263,7 +7275,7 @@ body:is(.photo-mode, .riding)
   color: var(--text-primary);
   min-width: 132px;
 }
-.fishing-action {
+#fishing .fishing-action {
   min-width: 158px;
   min-height: 50px;
   padding: 12px 26px;
@@ -7276,6 +7288,7 @@ body:is(.photo-mode, .riding)
   font-size: 15px;
   white-space: nowrap;
   cursor: pointer;
+  touch-action: none;
   transition:
     transform 0.12s ease,
     background 0.2s ease,
@@ -7301,9 +7314,10 @@ body:is(.photo-mode, .riding)
   color: #d6fff4;
 }
 .fishing-action.danger {
-  background: rgba(82, 24, 22, 0.88);
-  border-color: rgba(255, 126, 112, 0.96);
-  color: #ffd5cf;
+  background: rgba(98, 22, 20, 0.92);
+  border-color: rgba(255, 126, 112, 0.98);
+  color: #ffe0db;
+  animation: fishing-danger-pulse 0.28s ease-in-out infinite alternate;
 }
 @keyframes fishing-bite-pulse {
   from {
@@ -7313,6 +7327,14 @@ body:is(.photo-mode, .riding)
   to {
     transform: scale(1.05);
     box-shadow: 0 0 0 12px rgba(255, 217, 125, 0);
+  }
+}
+@keyframes fishing-danger-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(255, 112, 96, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 8px rgba(255, 112, 96, 0);
   }
 }
 .fishing-log-backdrop {

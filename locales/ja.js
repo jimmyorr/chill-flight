@@ -1458,8 +1458,6 @@ export default {
   'Chill mode off': 'のんびりモードオフ',
   'Hold to cast': '長押しで投げる',
   'Reeling in...': '巻き上げ中...',
-  'It slipped the hook! Ease off when it pulls':
-    '針が外れた！引くときは少し緩めよう',
   'Hook!': 'ヒット！',
   'Ease off': 'ゆるめる',
   'Hold to reel': '長押しで巻く',

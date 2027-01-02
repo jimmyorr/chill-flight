@@ -1480,8 +1480,6 @@ export default {
   'Chill mode off': 'Sakin mod kapalı',
   'Hold to cast': 'Atmak için basılı tut',
   'Reeling in...': 'Sarılıyor...',
-  'It slipped the hook! Ease off when it pulls':
-    'Kancadan kurtuldu! Çekerken biraz bırak',
   'Hook!': 'Takıldı!',
   'Ease off': 'Gevşet',
   'Hold to reel': 'Sarmak için basılı tut',

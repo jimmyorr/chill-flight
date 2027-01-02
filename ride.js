@@ -242,22 +242,61 @@ export function setFov(fov) {
 }
 
 /** Keeps a control's touches and clicks from the flight controls, as in
- *  photo mode. */
+ *  photo mode, and guards full-screen ride overlays against iOS double-tap zoom. */
 export function keepTouches(element) {
+  const isButton = element.tagName === 'BUTTON';
+  let lastTouchEnd = 0;
   for (const type of [
-    'touchstart',
     'touchmove',
-    'touchend',
     'touchcancel',
     'mousedown',
     'mousemove',
     'mouseup',
     'click',
-    'dblclick',
     'wheel',
   ]) {
     element.addEventListener(type, (e) => e.stopPropagation(), {passive: true});
   }
+  element.addEventListener(
+    'touchstart',
+    (e) => {
+      e.stopPropagation();
+      // Guard multi-finger pinch anywhere and direct touches on non-button
+      // activity overlays (which use Pointer Events) against Safari zoom.
+      if (
+        e.cancelable &&
+        (e.touches.length > 1 || (!isButton && e.target === element))
+      ) {
+        e.preventDefault();
+      }
+    },
+    {passive: false}
+  );
+  element.addEventListener(
+    'touchend',
+    (e) => {
+      e.stopPropagation();
+      const now = performance.now();
+      if (
+        e.cancelable &&
+        !isButton &&
+        e.target === element &&
+        now - lastTouchEnd < 380
+      ) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    },
+    {passive: false}
+  );
+  element.addEventListener(
+    'dblclick',
+    (e) => {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+    },
+    {passive: false}
+  );
 }
 
 /** The button that pauses a ride, for its screen: returns {name()}, which

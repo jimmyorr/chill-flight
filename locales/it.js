@@ -1482,8 +1482,6 @@ export default {
   'Chill mode off': 'Modalità relax disattivata',
   'Hold to cast': 'Tieni premuto per lanciare',
   'Reeling in...': 'Riavvolgendo...',
-  'It slipped the hook! Ease off when it pulls':
-    'Si è slamato! Allenta quando tira',
   'Hook!': 'Abbocca!',
   'Ease off': 'Allenta',
   'Hold to reel': 'Tieni premuto per riavvolgere',

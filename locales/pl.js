@@ -1477,8 +1477,6 @@ export default {
   'Chill mode off': 'Tryb relaksu wyłączony',
   'Hold to cast': 'Przytrzymaj, by zarzucić',
   'Reeling in...': 'Zwijanie...',
-  'It slipped the hook! Ease off when it pulls':
-    'Zeszła z haczyka! Popuść, gdy ciągnie',
   'Hook!': 'Zacięcie!',
   'Ease off': 'Poluzuj',
   'Hold to reel': 'Przytrzymaj, by zwijać',

@@ -179,7 +179,7 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   let landed = false;
   let sawNibble = false;
   let sawBite = false;
-  for (let t = 0; t < 20 && !sawBite; t += 0.05) {
+  for (let t = 0; t < 25 && !sawBite; t += 0.05) {
     const evs = stepFishing(fs, 0.05, false);
     if (evs.includes('landed')) landed = true;
     if (evs.includes('nibble')) sawNibble = true;
@@ -201,7 +201,7 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
 
   // Wait for next bite and hook
   let nextBite = false;
-  for (let t = 0; t < 15 && !nextBite; t += 0.05) {
+  for (let t = 0; t < 20 && !nextBite; t += 0.05) {
     if (stepFishing(fs, 0.05).includes('bite')) nextBite = true;
   }
   check(
@@ -302,8 +302,8 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     if (stepFishing(fs, 0.05).includes('swirl_hit')) swirlHit = true;
   }
   check(
-    swirlHit && fs.inSwirl && fs.waitDuration < 5.0,
-    'casting into a rising-fish swirl triggers swirl_hit and shortens wait'
+    swirlHit && fs.inSwirl && fs.waitDuration >= 5.0 && fs.waitDuration <= 8.5,
+    `casting into a rising-fish swirl triggers swirl_hit with meditative shortened wait (${fs.waitDuration.toFixed(1)}s)`
   );
 
   // Full-strength cast reaches far out over open water and clamps cleanly short of a bank
@@ -336,12 +336,12 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     st.phaseTime = 2.2;
     st.charge = charge;
     releaseCast(st, 0, 0, 0, WATER_LEVEL);
-    for (let i = 0; i < 400 && st.phase !== 'bite'; i++) {
+    for (let i = 0; i < 500 && st.phase !== 'bite'; i++) {
       stepFishing(st, 0.05);
     }
     pullLine(st, false);
     let secs = 0;
-    for (let i = 0; i < 400 && st.phase === 'reeling'; i++) {
+    for (let i = 0; i < 500 && st.phase === 'reeling'; i++) {
       setActionHeld(st, st.fishEffort === 'resting');
       stepFishing(st, 0.05);
       secs += 0.05;
@@ -355,25 +355,44 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
     `reeling scales naturally with cast distance (${shortReel.toFixed(1)}s short vs ${longReel.toFixed(1)}s long)`
   );
 
-  // Ignoring Ease off at sustained redline tension lets fighting fish slip the hook
+  // Holding straight down without leaning or easing off strips line and stalls (zero fail state)
   {
-    const brute = createFishingState('boat', 888);
-    brute.phase = 'reeling';
-    brute.hookDist = 120;
-    brute.fightTier = 2;
-    brute.isInanimate = false;
-    brute.fishEffort = 'pulling';
-    brute.effortTimer = 4.0;
-    brute.tension = 0.85;
-    brute.reelProgress = 0.35;
+    const brute = createFishingState('pond', 888);
+    brute.phase = 'bite';
+    brute.phaseTime = 0.2;
+    brute.bobber.startX = 0;
+    brute.bobber.startZ = 0;
+    brute.bobber.x = 0;
+    brute.bobber.z = 55;
+    const trout = FISHING_CATCHES.find((c) => c.id === 'rainbow-trout');
+    brute.waterFish = [
+      {
+        id: 501,
+        item: {...trout, sizeCm: 36},
+        x: 0,
+        z: 55,
+      },
+    ];
+    brute.targetFishId = 501;
+    pullLine(brute, FAIR_DAY);
     setActionHeld(brute, true);
-    let escaped = false;
-    for (let i = 0; i < 60 && !escaped; i++) {
-      if (stepFishing(brute, 0.05).includes('escaped')) escaped = true;
+    setRodLean(brute, 0);
+    let sawLineSlip = false;
+    for (let i = 0; i < 240; i++) {
+      const evs = stepFishing(brute, 0.05, FAIR_DAY);
+      if (evs.includes('line_slip')) sawLineSlip = true;
+    }
+    const stalled =
+      brute.phase === 'reeling' && sawLineSlip && brute.reelProgress < 0.2;
+    // Once the player starts easing off or counter-leaning, the same fish lands cleanly
+    for (let i = 0; i < 300 && brute.phase !== 'caught'; i++) {
+      setActionHeld(brute, brute.fishEffort !== 'leaping');
+      setRodLean(brute, brute.fishRunDir ? -brute.fishRunDir : 0);
+      stepFishing(brute, 0.05, FAIR_DAY);
     }
     check(
-      escaped && brute.phase === 'idle',
-      'ignoring Ease off at sustained redline lets fighting fish slip the hook'
+      stalled && brute.phase === 'caught',
+      'holding blindly strips line and stalls indefinitely without losing the fish, then lands once you lean/ease off'
     );
   }
 
@@ -722,8 +741,9 @@ check(boatDeepEnough, 'fishing boat spot sits in deep open water');
   check(
     sawSight &&
       sightFs.targetFishId === target.id &&
-      sightFs.waitDuration < 4.5,
-    'sight-casting onto a visible fish emits sight_cast and locks that fish'
+      sightFs.waitDuration >= 5.0 &&
+      sightFs.waitDuration <= 8.0,
+    `sight-casting onto a visible fish emits sight_cast and locks that fish (${sightFs.waitDuration.toFixed(1)}s wait)`
   );
 
   // Active lure twitch hops bobber closer and attracts the fish
